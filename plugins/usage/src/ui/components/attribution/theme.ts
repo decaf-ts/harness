@@ -10,6 +10,7 @@ import type { IProgressPaletteEntry } from "@decaf-ts/for-angular";
  * @property {string} root - the column.
  * @property {string} cardBody - the body of a settings card.
  * @property {string} cardHead - the extra parts at the top of a settings card.
+ * @property {string} filters - the period and provider selects.
  * @property {string} tiles - the numbers of the overview.
  * @property {string} tileLabel - the name of a number.
  * @property {string} tileValue - the number.
@@ -42,6 +43,7 @@ export interface IHarnessUsageAttributionTheme {
   readonly root: string;
   readonly cardBody: string;
   readonly cardHead: string;
+  readonly filters: string;
   readonly tiles: string;
   readonly tileLabel: string;
   readonly tileValue: string;
@@ -82,6 +84,7 @@ export const harnessUsageAttributionTheme = {
   root: "flex min-w-0 flex-col gap-6 text-sm text-[var(--dcf-harness-fg)]",
   cardBody: "flex min-w-0 flex-col gap-3 px-6 py-4",
   cardHead: "flex flex-wrap items-center justify-end gap-2",
+  filters: "flex flex-wrap items-center gap-2",
   tiles: "grid grid-cols-[repeat(auto-fit,minmax(min(100%,11rem),1fr))] gap-x-6 gap-y-5",
   tileLabel: "m-0 text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
   tileValue: "m-0 mt-1 text-xl font-bold tabular-nums",

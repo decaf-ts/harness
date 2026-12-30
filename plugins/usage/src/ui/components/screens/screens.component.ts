@@ -1,43 +1,164 @@
 /**
  * @module harness-usage/ui/components/screens
- * @description The usage: what the calls cost and, under it, the calls.
- * @summary Reads the sums of the calls and the first page of the calls together — again on Retry — and gives them
- * to the two screens: the groups to the attribution and the page of calls to the summary, which asks the next page
- * on Show more. The export reads every call only when its button is pressed. The layout of the usage
- * section of the settings and of the page `/usage` draws this same component and the title line whose export buttons
- * call `exportRows`; it has no title of its own.
- * As the view Usage of the orchestration page (`workspaceId` given) it reads only what one orchestration spent, once
- * and again at each board update, and draws the attribution with its three tables; with no orchestration open it
- * reads nothing.
+ * @description The usage screen: the overview with what the calls cost and the calls, the budgets with every limit,
+ * and the window that changes a limit.
+ * @summary Reads the sums, the first page of calls, the names, the budgets and the provider accounts together —
+ * again on Retry or when the period or the provider changes — and gives the overview to the attribution and the
+ * summary. The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
+ * one update with only the fields that changed. The tabs live in the address of `/usage` and in memory in the
+ * settings. As the view Usage of the orchestration page (`workspaceId` given) it keeps what the teams slice gave it.
  */
+import { NgClass, SlicePipe } from "@angular/common";
 import { ChangeDetectionStrategy, Component, DestroyRef, OnInit, computed, effect, inject, input, model, signal, untracked } from "@angular/core";
-import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { Dynamic, generateRandomValue, getNgxToast, mergeTheme } from "@decaf-ts/for-angular";
+import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
+import {
+  DcfAlertComponent,
+  DcfBadgeComponent,
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfLabelComponent,
+  DcfProgressComponent,
+  DcfSelectComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  generateRandomValue,
+  getNgxToast,
+  mergeTheme,
+} from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HARNESS_PAGE_UPDATES, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessCostRow, OrchestrationUsage } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
-import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
+import {
+  HARNESS_PAGE_UPDATES,
+  HarnessUiApi,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import type {
+  BudgetAlertView,
+  BudgetUpdateRequest,
+  BudgetView,
+  BudgetsView,
+  ChangeRecordView,
+  HarnessCostRow,
+  OrchestrationUsage,
+} from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  DcfHarnessModalSectionComponent,
+  DcfHarnessSettingsCardComponent,
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsRowsComponent,
+  DcfHarnessSettingsTabsComponent,
+  harnessSettingsRowTheme,
+} from "@decaf-ts/harness-core/ui";
+import { BOARD_UPDATES, BUDGET_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import { catchError, forkJoin, of } from "rxjs";
+import { catchError, filter, firstValueFrom, forkJoin, map, of, startWith } from "rxjs";
+import { usageAddress, type UsageView } from "../../helpers/address";
 import { downloadUsage } from "../../helpers/export";
-import { lastDays } from "../../helpers/period";
+import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
+import { dayOf, lastDays } from "../../helpers/period";
 import { followTheme } from "../../helpers/theme";
 import { UsageHeadingHandler } from "../../handlers/heading.handler";
+import type { HarnessCostNames } from "../../transport/cost-client";
 import { USAGE_COST_CLIENT } from "../../transport/cost.client";
-import { DcfHarnessUsageAttributionComponent } from "../attribution/attribution.component";
+import { USAGE_ACCOUNT_TRANSPORT } from "../../transport/account.client";
+import type { UsageAccount } from "../../../shared/accounts";
+import {
+  DcfHarnessUsageAttributionComponent,
+  type HarnessBudgetGuardrails,
+  type HarnessProviderBalance,
+  type HarnessProviderLimit,
+  type HarnessUsageBudget,
+} from "../attribution/attribution.component";
 import { DcfHarnessUsageSummaryComponent } from "../summary/summary.component";
 import { harnessUsageScreensTheme, type IHarnessUsageScreensTheme } from "./theme";
 
-/** Days on screen, today included. The text `harness.ai.usage.subtitle` names the number. */
-const DAYS = 92;
-
+/** Periods offered, in days. */
+const PERIODS = [7, 14, 30, 92] as const;
+/** Days on screen when no period was chosen. */
+const DEFAULT_PERIOD = 92;
 /** Calls read by each page of the table, and again on each Show more. */
 const CALLS_PAGE = 50;
+/** Changes read by each page of the card Changes. */
+const CHANGES_PAGE = 10;
+/** Decimal marks accepted in a field of an amount. */
+const NUMBER = /^[+-]?\d+(?:[.,]\d+)?$/;
+/** Values read when the window of the limits opened, to send only what changed. */
+interface BudgetBaseline {
+  readonly limit: number | null;
+  readonly daily: number | null;
+  readonly perTask: number | null;
+  readonly perRun: number | null;
+  readonly askAbove: number | null;
+  readonly currency: string;
+  readonly alert: number;
+  readonly onCap: "stop" | "ask";
+  readonly cheaper: boolean;
+  readonly providerCaps: Record<string, number>;
+  readonly agentCaps: Record<string, number>;
+}
+
+/** One limit of a provider or an agent as typed in the window. */
+interface CapDraft {
+  readonly key: string;
+  readonly value: string;
+}
+
+/** What is typed in the window of the limits. */
+interface BudgetDraft {
+  readonly limit: string;
+  readonly daily: string;
+  readonly perTask: string;
+  readonly perRun: string;
+  readonly askAbove: string;
+  readonly currency: string;
+  readonly alert: string;
+  readonly onCap: "stop" | "ask";
+  readonly cheaper: boolean;
+  readonly providerCaps: readonly CapDraft[];
+  readonly agentCaps: readonly CapDraft[];
+}
+
+/** Scope whose limits the window opens with. */
+interface BudgetTarget {
+  readonly scope: "company" | "project";
+  readonly projectId: string | null;
+}
+
+/** Result of validating the window before Save. */
+interface BudgetSave {
+  readonly body: BudgetUpdateRequest;
+  readonly errors: Readonly<Record<string, string>>;
+  readonly changed: boolean;
+}
+
+const NOT_NUMBER = "harness.ai.usage.budget.notNumber";
+
+/** Reads the raw text of a control event. */
+function textOf(event: unknown): string {
+  if (event && typeof event === "object" && "value" in event) {
+    const value = (event as { value?: unknown }).value;
+    return value === undefined || value === null ? "" : String(value);
+  }
+  return event === undefined || event === null ? "" : String(event);
+}
+
+/** Rounds a ratio of the budget to whole percent. */
+function percentOf(ratio: number): number {
+  return Math.round(ratio * 100);
+}
+
+/** Sorted keys of a cap map, for a stable comparison. */
+function capsText(map: Readonly<Record<string, number>>): string {
+  return JSON.stringify(Object.keys(map).sort().map((key) => [key, map[key]]));
+}
 
 /**
- * @description The two usage screens (`ngx-decaf-harness-usage-screens`)
+ * @description The usage screen (`ngx-decaf-harness-usage-screens`)
  * @class DcfHarnessUsageScreensComponent
  * @category Harness UI
  */
@@ -50,6 +171,23 @@ const CALLS_PAGE = 50;
     DcfHarnessUsageSummaryComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsRowsComponent,
+    DcfHarnessSettingsTabsComponent,
+    DcfAlertComponent,
+    DcfBadgeComponent,
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfIconComponent,
+    DcfInputFieldComponent,
+    DcfLabelComponent,
+    DcfProgressComponent,
+    DcfSelectComponent,
+    DcfTranslatePipe,
+    DcfHarnessModalComponent,
+    DcfHarnessModalSectionComponent,
+    NgClass,
+    SlicePipe,
   ],
   templateUrl: "./screens.component.html",
   styleUrl: "./screens.component.scss",
@@ -75,12 +213,61 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   readonly workspaceId = input<string | null | undefined>(undefined);
   /** Conversation of the orchestration; none is no orchestration open. */
   readonly sessionId = input<string | null | undefined>(undefined);
+  /** Whether the address of the page `/usage` keeps the open tab and project. */
+  readonly routed = input(false);
 
   private readonly client = inject(USAGE_COST_CLIENT);
+  private readonly accountTransport = inject(USAGE_ACCOUNT_TRANSPORT);
   private readonly api = inject(HarnessUiApi);
+  private readonly router = inject(Router);
+  private readonly route = inject(ActivatedRoute);
   private readonly updates = inject(HARNESS_PAGE_UPDATES, { optional: true });
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
+
+  /** The address of the router as it changed last. */
+  private readonly pageUrl = toSignal(
+    this.router.events.pipe(
+      filter((event) => event instanceof NavigationEnd),
+      map(() => this.router.url),
+      startWith(this.router.url)
+    ),
+    { initialValue: this.router.url }
+  );
+  private readonly language = toSignal(this.translate.onLangChange);
+
+  /** Whether the address has the path `/usage`. */
+  private readonly pagePath = computed(() => {
+    try {
+      return new URL(this.pageUrl() || "/", "http://harness.local").pathname === "/usage";
+    } catch {
+      return false;
+    }
+  });
+  /** The address is the one read and written. */
+  private readonly addressIsPage = computed(() => this.routed() && this.pagePath());
+  private readonly address = computed(() => usageAddress(this.pageUrl()));
+  private readonly memoryView = signal<UsageView>("overview");
+  private readonly memoryProject = signal<string | null>(null);
+  /** The view asked by the address or memory, including those with no tab yet. */
+  protected readonly askedView = computed<UsageView>(() =>
+    this.addressIsPage() ? this.address().view : this.memoryView()
+  );
+  /** The open tab: a view with no tab yet is the overview. */
+  protected readonly view = computed<"overview" | "budgets">(() =>
+    this.askedView() === "budgets" ? "budgets" : "overview"
+  );
+  /** Index of the open tab. */
+  protected readonly tabIndex = computed(() => (this.view() === "budgets" ? 1 : 0));
+  /** Project whose limits are shown, or `null` for all projects. */
+  protected readonly project = computed<string | null>(() =>
+    this.addressIsPage() ? this.address().project : this.memoryProject()
+  );
+  protected readonly tabs = [
+    { key: "overview", title: "harness.ai.usage.view.overview" },
+    { key: "budgets", title: "harness.ai.usage.view.budgets" },
+  ] as const;
+
   /** Whether the screen is the view Usage of the orchestration page. */
   protected readonly asView = computed(() => this.workspaceId() !== undefined);
   /** The calls equal where the screens group them, as the server added them up. */
@@ -89,6 +276,16 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   protected readonly calls = signal<readonly HarnessCostRow[]>([]);
   /** How many calls the range has. */
   protected readonly total = signal(0);
+  /** Names of the projects, tasks and agents; absent when the names could not be read. */
+  protected readonly names = signal<HarnessCostNames | null>(null);
+  /** Calls of the month when the period is shorter than the days gone; today and month to date read them. */
+  protected readonly monthRows = signal<readonly HarnessCostRow[] | null>(null);
+  /** Budgets and alerts of the installation. */
+  protected readonly budgets = signal<BudgetsView | null>(null);
+  protected readonly budgetsLoading = signal(true);
+  protected readonly budgetsFailed = signal(false);
+  /** Accounts of the providers. */
+  protected readonly accounts = signal<readonly UsageAccount[]>([]);
   protected readonly loading = signal(true);
   protected readonly failed = signal(false);
   protected readonly moreError = signal<string | null>(null);
@@ -100,18 +297,239 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   protected readonly viewError = signal<string | null>(null);
   /** Name of each agent by its id, for the table by agent. */
   protected readonly agentNames = signal<Readonly<Record<string, string>>>({});
+
+  /** Chosen period in days. */
+  protected readonly period = signal<number>(DEFAULT_PERIOD);
+  protected readonly periods = PERIODS;
+  /** Chosen provider, or empty for all. */
+  protected readonly provider = signal("");
+  /** Providers that have calls in the range. */
+  protected readonly providers = computed(() => {
+    const seen = new Set<string>();
+    for (const row of this.groups()) if (row.provider) seen.add(row.provider);
+    const list = [...seen].sort((left, right) => left.localeCompare(right));
+    const chosen = this.provider();
+    return chosen && !seen.has(chosen) ? [...list, chosen] : list;
+  });
+  /** Groups of the chosen provider. */
+  protected readonly visibleGroups = computed(() =>
+    this.provider() ? this.groups().filter((row) => row.provider === this.provider()) : this.groups()
+  );
+  /** Calls of the chosen provider. */
+  protected readonly visibleCalls = computed(() =>
+    this.provider() ? this.calls().filter((row) => row.provider === this.provider()) : this.calls()
+  );
+  /** Total the summary shows: the filtered rows while a provider is chosen. */
+  protected readonly visibleTotal = computed(() =>
+    this.provider() ? this.visibleCalls().length : this.total()
+  );
+
+  /** Options of the period select, in the language of the page. */
+  protected readonly periodOptions = computed(() => {
+    this.language();
+    return PERIODS.map((days) => ({
+      value: String(days),
+      text: this.translate.instant("harness.ai.usage.period.days", { days }),
+    }));
+  });
+  /** Options of the provider select, all providers first. */
+  protected readonly providerOptions = computed(() => {
+    this.language();
+    return [
+      { value: "", text: this.translate.instant("harness.ai.usage.allProviders") },
+      ...this.providers().map((provider) => ({ value: provider, text: provider })),
+    ];
+  });
+
+  /** Budget of the month of the overview, from the company layer. */
+  protected readonly budget = computed<HarnessUsageBudget | null>(() => {
+    const view = this.budgets()?.company;
+    if (!view || !(view.limit > 0)) return null;
+    return { currency: view.currency, limit: view.limit, spent: view.spent };
+  });
+  /** Guardrails of the company layer of the overview. */
+  protected readonly guardrails = computed<HarnessBudgetGuardrails | null>(() => {
+    const view = this.budgets()?.company;
+    if (!view) return null;
+    return {
+      perRunCap: view.perRun ?? undefined,
+      hardStop: view.onCap === "stop",
+      askFirst: view.onCap === "ask",
+      askAbove: view.askAbove ?? undefined,
+      alertAt: percentOf(view.warningThreshold),
+      fallback: view.cheaperAtAlert,
+    };
+  });
+  /** Limits of the provider accounts that answered. */
+  protected readonly providerLimits = computed<readonly HarnessProviderLimit[]>(() => {
+    this.language();
+    const limits: HarnessProviderLimit[] = [];
+    for (const account of this.accounts()) {
+      if (account.status !== "ok") continue;
+      if (this.provider() && account.id !== this.provider()) continue;
+      const label = account.label || account.id;
+      for (const window of account.windows ?? []) {
+        limits.push({
+          id: `${account.id}-${window.kind}${window.model ? `-${window.model}` : ""}`,
+          label: `${label} · ${this.windowLabel(window.kind)}`,
+          used: window.usedPercent,
+          limit: 100,
+          usedPercent: window.usedPercent,
+        });
+      }
+    }
+    return limits;
+  });
+  /** Balances left at the provider accounts, written as text. */
+  protected readonly providerBalances = computed<readonly HarnessProviderBalance[]>(() => {
+    const balances: HarnessProviderBalance[] = [];
+    for (const account of this.accounts()) {
+      if (account.status !== "ok" || !account.balance) continue;
+      if (this.provider() && account.id !== this.provider()) continue;
+      balances.push({
+        id: account.id,
+        label: account.label || account.id,
+        amount: account.balance.remaining,
+        currency: account.balance.currency,
+      });
+    }
+    return balances;
+  });
+  /** Limit of each project by its id, for the tree and the card of projects. */
+  protected readonly projectBudgets = computed<Readonly<Record<string, number>>>(() => {
+    const limits: Record<string, number> = {};
+    for (const project of this.budgets()?.projects ?? []) {
+      if (project.view.limit > 0) limits[project.projectId] = project.view.limit;
+    }
+    return limits;
+  });
+
+  /** Worst alert over the tabs, or `null` when none is at alert. */
+  protected readonly worstAlert = computed<BudgetAlertView | null>(() => {
+    const alerts = this.budgets()?.alerts ?? [];
+    return alerts.find((alert) => alert.state === "hard-stop") ?? alerts[0] ?? null;
+  });
+  protected readonly alertText = computed(() => {
+    this.language();
+    const alert = this.worstAlert();
+    if (!alert) return "";
+    const name = alert.label || alert.name || this.translate.instant("harness.ai.usage.budget.company");
+    const main =
+      alert.state === "hard-stop"
+        ? this.translate.instant("harness.ai.usage.alert.full", { name })
+        : this.translate.instant("harness.ai.usage.alert.near", {
+            name,
+            percent: alert.cap > 0 ? Math.round((alert.spent / alert.cap) * 100) : 100,
+          });
+    const others = (this.budgets()?.alerts?.length ?? 1) - 1;
+    return others > 0
+      ? `${main} ${this.translate.instant("harness.ai.usage.alert.more", { count: others })}`
+      : main;
+  });
+
+  /** Scope options of the budgets tab. */
+  protected readonly scopeOptions = computed(() => {
+    this.language();
+    const options = [{ value: "", text: this.translate.instant("harness.ai.usage.budget.company") }];
+    const projects = new Map<string, string>();
+    for (const project of this.budgets()?.projects ?? []) projects.set(project.projectId, project.name);
+    const named = this.names()?.projects ?? {};
+    for (const [id, entry] of Object.entries(named)) {
+      if (!projects.has(id)) projects.set(id, typeof entry === "string" ? entry : entry.name);
+    }
+    for (const [id, name] of [...projects.entries()].sort((left, right) => left[1].localeCompare(right[1]))) {
+      options.push({ value: id, text: name || id });
+    }
+    const chosen = this.project();
+    if (chosen && !projects.has(chosen)) options.push({ value: chosen, text: chosen });
+    return options;
+  });
+  /** Scope of the budgets tab: `null` is the company. */
+  protected readonly budgetScope = computed<string | null>(() => this.project());
+  /** Layer shown by the budgets tab. */
+  protected readonly layer = computed<BudgetView | null>(() => {
+    const budgets = this.budgets();
+    if (!budgets) return null;
+    const project = this.project();
+    if (!project) return budgets.company ?? null;
+    return budgets.projects?.find((entry) => entry.projectId === project)?.view ?? null;
+  });
+  /** Name of the scope whose limits are shown. */
+  protected readonly scopeName = computed(() => {
+    this.language();
+    const project = this.project();
+    if (!project) return this.translate.instant("harness.ai.usage.budget.company");
+    const found = this.budgets()?.projects?.find((entry) => entry.projectId === project);
+    return found?.name || this.projectName(project);
+  });
+  /** Providers with a cap in the shown layer. */
+  protected readonly budgetProviders = computed(() =>
+    (this.layer()?.providerUsage ?? []).filter((entry) => entry.cap !== null)
+  );
+  /** Agents with a cap in the shown layer. */
+  protected readonly budgetAgents = computed(() =>
+    (this.layer()?.agentUsage ?? []).filter((entry) => entry.cap !== null)
+  );
+  /** Projects with a limit, the ones at alert first. */
+  protected readonly budgetProjects = computed(() => {
+    const order: Record<string, number> = { "hard-stop": 0, warning: 1, ok: 2, unset: 3 };
+    return [...(this.budgets()?.projects ?? [])].sort((left, right) => {
+      const state = (order[left.view.state] ?? 3) - (order[right.view.state] ?? 3);
+      if (state !== 0) return state;
+      const ratio = right.view.usageRatio - left.view.usageRatio;
+      if (ratio !== 0 && !Number.isNaN(ratio)) return ratio;
+      return left.name.localeCompare(right.name);
+    });
+  });
+
+  /** Changes read for the budgets tab. */
+  protected readonly changesRows = signal<readonly ChangeRecordView[]>([]);
+  protected readonly changesTotal = signal(0);
+  protected readonly changesLoading = signal(false);
+  protected readonly changesError = signal<string | null>(null);
+  protected readonly changesMoreError = signal<string | null>(null);
+  private readonly changesScope = signal<string | null>(null);
+  private readonly changesPage = signal(0);
+  /** Subject of the changes shown: the company or the project. */
+  protected readonly changesSubject = computed(() => this.project() || "company");
+
+  /** The window of the limits. */
+  protected readonly modalOpen = signal(false);
+  protected readonly modalDraft = signal<BudgetDraft | null>(null);
+  protected readonly modalErrors = signal<Readonly<Record<string, string>>>({});
+  protected readonly modalSaveError = signal<string | null>(null);
+  protected readonly saving = signal(false);
+  protected readonly modalScope = signal<BudgetTarget>({ scope: "company", projectId: null });
+  private readonly modalBaseline = signal<BudgetBaseline | null>(null);
+  /** Provider chosen to add a limit of a provider. */
+  protected readonly providerAdd = signal("");
+  /** Agent chosen to add a limit of an agent. */
+  protected readonly agentAdd = signal("");
+  protected readonly rowTheme = harnessSettingsRowTheme;
+
+  protected readonly count = formatCount;
+  protected readonly money = formatMoney;
+  protected readonly timestamp = formatTimestamp;
+
   /** Page to read on the next Show more. */
   private nextPage = 2;
   private joined = false;
   private observing = false;
   private stopUpdates: (() => void) | null = null;
+  private stopBudgetUpdates: (() => void) | null = null;
+  private destroyed = false;
   private request = 0;
+  private costRequest = 0;
+  private budgetRequest = 0;
+  private accountRequest = 0;
 
   constructor() {
     followTheme(this.enableDarkMode);
     this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
       this.leaveHeading();
       this.stopObserving();
+      this.stopBudgetUpdates?.();
     });
     effect(() => {
       const off = !this.groups().length || this.exporting();
@@ -130,47 +548,220 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       }
       untracked(() => this.observe());
     });
+    effect(() => {
+      if (this.asView() || this.view() !== "budgets") return;
+      const subject = this.changesSubject();
+      untracked(() => {
+        if (subject && this.changesScope() !== subject) this.loadChanges(true);
+      });
+    });
   }
 
-  /** Joins the heading of the usage page and reads the sums and the first page of calls. */
+  /** Joins the heading, reads the data and observes the budget changes. */
   ngOnInit(): void {
     if (this.asView()) return;
     this.joinHeading();
     this.load();
+    if (!this.stopBudgetUpdates) {
+      this.stopBudgetUpdates = this.updates?.observe(BUDGET_UPDATES, "all", () => this.loadBudgets()) ?? null;
+    }
   }
 
-  /** Reads the sums and the first page of calls, or what the orchestration spent when it is the view. */
+  /** Reads the sums, the names, the budgets and the accounts together. */
   load(): void {
     if (this.asView()) {
       this.loadView(this.sessionId());
       return;
     }
+    this.loadCost();
+    this.loadBudgets();
+    this.loadAccounts();
+  }
+
+  /** Reads the sums, the first page of calls and the names of the chosen period. */
+  private loadCost(): void {
+    const request = ++this.costRequest;
     this.loading.set(true);
     this.failed.set(false);
     this.moreError.set(null);
     this.nextPage = 2;
-    const range = lastDays(DAYS);
-    Promise.all([this.client.groups(range), this.client.page(range, 1, CALLS_PAGE)])
+    const days = this.period();
+    const range = lastDays(days);
+    const month = this.monthRange(days);
+    Promise.all([
+      this.client.groups(range),
+      this.client.page(range, 1, CALLS_PAGE),
+      month ? this.client.groups(month).catch(() => null) : Promise.resolve(null),
+    ])
       .then(
-        ([groups, page]) => {
+        ([groups, page, monthGroups]) => {
+          if (this.destroyed || request !== this.costRequest) return;
           this.groups.set(groups);
           this.calls.set(page.rows);
           this.total.set(page.total);
+          this.monthRows.set(monthGroups);
         },
-        () => this.failed.set(true)
+        () => {
+          if (this.destroyed || request !== this.costRequest) return;
+          this.failed.set(true);
+        }
       )
-      .finally(() => this.loading.set(false));
+      .finally(() => {
+        if (!this.destroyed && request === this.costRequest) this.loading.set(false);
+      });
+    this.client.names(range).then(
+      (names) => {
+        if (!this.destroyed && request === this.costRequest) this.names.set(names);
+      },
+      () => {
+        if (!this.destroyed && request === this.costRequest) this.names.set(null);
+      }
+    );
   }
 
-  /**
-   * Reads the next page of calls and adds the rows not already on screen, by their `id`.
-   * A short page is the last one: `total` becomes the rows read, so Show more goes away even
-   * when a call recorded meanwhile kept the server total above them. A failed page keeps the
-   * rows and says why; nothing is asked again by itself.
-   */
+  /** Reads the budgets; its failure shows in the budgets tab with Retry. */
+  loadBudgets(): void {
+    const request = ++this.budgetRequest;
+    this.budgetsLoading.set(true);
+    this.budgetsFailed.set(false);
+    firstValueFrom(this.api.budgets()).then(
+      (view) => {
+        if (this.destroyed || request !== this.budgetRequest) return;
+        if (view && typeof view === "object" && view.company) {
+          this.budgets.set(view);
+        } else {
+          this.budgets.set(null);
+          this.budgetsFailed.set(true);
+        }
+        this.budgetsLoading.set(false);
+      },
+      () => {
+        if (this.destroyed || request !== this.budgetRequest) return;
+        this.budgetsFailed.set(true);
+        this.budgetsLoading.set(false);
+      }
+    );
+  }
+
+  /** Reads the accounts of the providers; a failure leaves the part absent. */
+  private loadAccounts(): void {
+    const request = ++this.accountRequest;
+    this.accountTransport.accounts().then(
+      (accounts) => {
+        if (!this.destroyed && request === this.accountRequest) this.accounts.set(Array.isArray(accounts) ? accounts : []);
+      },
+      () => {
+        if (!this.destroyed && request === this.accountRequest) this.accounts.set([]);
+      }
+    );
+  }
+
+  /** First day of the month to today, when the period is shorter than the days gone in the month. */
+  private monthRange(days: number): { from: string; to: string } | null {
+    const now = new Date();
+    if (days >= now.getDate()) return null;
+    return {
+      from: dayOf(new Date(now.getFullYear(), now.getMonth(), 1)),
+      to: dayOf(now),
+    };
+  }
+
+  /** A tab was chosen. */
+  protected chooseTab(index: number): void {
+    const view: UsageView = index === 1 ? "budgets" : "overview";
+    this.setView(view);
+  }
+
+  /** Opens the budgets tab. */
+  protected openBudgets(): void {
+    this.setView("budgets");
+  }
+
+  /** Writes the view in the address of the page or in memory. */
+  private setView(view: UsageView): void {
+    if (this.addressIsPage()) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { view },
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      });
+    } else {
+      this.memoryView.set(view);
+    }
+  }
+
+  /** A project was chosen in the budgets tab. */
+  protected chooseProject(project: string | null): void {
+    const value = project && project.trim() ? project : null;
+    if (this.addressIsPage()) {
+      void this.router.navigate([], {
+        relativeTo: this.route,
+        queryParams: { project: value },
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      });
+    } else {
+      this.memoryProject.set(value);
+    }
+  }
+
+  /** A project of the card of projects was chosen. */
+  protected openProject(project: string): void {
+    this.chooseProject(project);
+  }
+
+  /** Whether the project is the one shown. */
+  protected isProject(project: string): boolean {
+    return this.project() === project;
+  }
+
+  /** A period was chosen in the select. */
+  protected changePeriod(event: unknown): void {
+    const days = Number(textOf(event));
+    if (!Number.isFinite(days) || days <= 0 || days === this.period()) return;
+    this.period.set(days);
+    this.loadCost();
+  }
+
+  /** A scope was chosen in the budgets tab. */
+  protected chooseScope(event: unknown): void {
+    const value = textOf(event);
+    this.chooseProject(value || null);
+  }
+
+  /** A provider was chosen to add a limit of a provider. */
+  protected setProviderAdd(event: unknown): void {
+    this.providerAdd.set(textOf(event));
+  }
+
+  /** An agent was chosen to add a limit of an agent. */
+  protected setAgentAdd(event: unknown): void {
+    this.agentAdd.set(textOf(event));
+  }
+
+  /** Raw text of an event. */
+  protected textOfEvent(event: unknown): string {
+    return textOf(event);
+  }
+
+  /** Id of a control of the window, linked by its label. */
+  protected fieldId(name: string): string {
+    return `${this.uid()}-${name}`;
+  }
+
+  /** A provider was chosen in the select. */
+  protected changeProvider(event: unknown): void {
+    const provider = textOf(event);
+    if (provider === this.provider()) return;
+    this.provider.set(provider);
+    this.loadCost();
+  }
+
+  /** Reads the next page of calls and adds the rows not already on screen, by their `id`. */
   more(): void {
     if (this.moreLoading() || this.calls().length >= this.total()) return;
-    const range = lastDays(DAYS);
+    const range = lastDays(this.period());
     const page = this.nextPage;
     this.moreLoading.set(true);
     this.moreError.set(null);
@@ -178,21 +769,24 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       .page(range, page, CALLS_PAGE)
       .then(
         (answer) => {
+          if (this.destroyed) return;
           this.nextPage = page + 1;
           const seen = new Set(this.calls().map((row) => row.id).filter(Boolean));
           const fresh = answer.rows.filter((row) => !row.id || !seen.has(row.id));
           this.calls.update((rows) => [...rows, ...fresh]);
-          // A page with fewer rows than one holds is the last one: nothing is left to read.
           this.total.set(answer.rows.length < CALLS_PAGE ? this.calls().length : answer.total);
         },
-        () => this.moreError.set("harness.ai.usage.moreError")
+        () => {
+          if (!this.destroyed) this.moreError.set("harness.ai.usage.moreError");
+        }
       )
-      .finally(() => this.moreLoading.set(false));
+      .finally(() => {
+        if (!this.destroyed) this.moreLoading.set(false);
+      });
   }
 
   /**
    * @description Downloads every call of the range, in the asked format
-   * @summary Reads all the calls only when called; the heading buttons are off while it reads. A failure is a toast.
    * @param {"csv"|"json"} format - format of the file.
    * @return {void}
    */
@@ -200,12 +794,492 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     if (!this.groups().length || this.exporting()) return;
     this.exporting.set(true);
     this.client
-      .list(lastDays(DAYS))
+      .list(lastDays(this.period()))
       .then(
-        (rows) => downloadUsage(rows, format),
-        () => void getNgxToast().error(this.translate.instant("harness.ai.usage.exportError"))
+        (rows) => {
+          if (!this.destroyed) downloadUsage(rows, format);
+        },
+        () => {
+          if (!this.destroyed) void getNgxToast().error(this.translate.instant("harness.ai.usage.exportError"));
+        }
       )
-      .finally(() => this.exporting.set(false));
+      .finally(() => {
+        if (!this.destroyed) this.exporting.set(false);
+      });
+  }
+
+  /** Name of a project, task or agent by its id; an id with no name stays the id. */
+  protected nameOf(kind: "project" | "task" | "agent", id: string | undefined): string {
+    if (!id) return "—";
+    const names = this.names();
+    if (kind === "project") {
+      const project = names?.projects?.[id];
+      return typeof project === "string" ? project : project?.name || id;
+    }
+    const map = kind === "task" ? names?.tasks : names?.agents;
+    return map?.[id] || id;
+  }
+
+  /** Name of a project by its id, also from the budgets. */
+  protected projectName(id: string): string {
+    const found = this.budgets()?.projects?.find((entry) => entry.projectId === id);
+    return found?.name || this.nameOf("project", id);
+  }
+
+  /** Name of an agent by its id. */
+  protected agentName(id: string): string {
+    const alert = this.budgets()?.alerts?.find((entry) => entry.limit === `agent:${id}`);
+    return alert?.label || this.nameOf("agent", id);
+  }
+
+  /** Label of a provider by its id, from the alerts when one names it. */
+  protected providerName(provider: string): string {
+    const alert = this.budgets()?.alerts?.find((entry) => entry.limit === `provider:${provider}`);
+    return alert?.label || provider;
+  }
+
+  /** Label of a window of a provider account. */
+  private windowLabel(kind: string): string {
+    const known = ["week", "window", "quota"];
+    return known.includes(kind) ? this.translate.instant(`harness.ai.usage.account.window.${kind}`) : kind;
+  }
+
+  /** Whole percent of a ratio, never over 100. */
+  protected percent(used: number, limit: number): number {
+    return limit ? Math.min(100, Math.max(0, Math.round((used / limit) * 100))) : 0;
+  }
+
+  /** Color of a badge for the state of a limit. */
+  protected stateColor(state: string): "error" | "warning" | "light" {
+    return state === "hard-stop" ? "error" : state === "warning" ? "warning" : "light";
+  }
+
+  /** Percent of the alert threshold of a layer. */
+  protected alertPercent(layer: BudgetView): number {
+    return percentOf(layer.warningThreshold);
+  }
+
+  /** Amounts of the other currencies of the layer, joined. */
+  protected otherCurrencies(layer: BudgetView): string {
+    return (layer.uncounted ?? []).map((entry) => formatMoney(entry.amount, entry.currency)).join(", ");
+  }
+
+  /** Reads one page of the changes of the subject shown. */
+  protected loadChanges(reset: boolean): void {
+    const subject = this.changesSubject();
+    if (!subject || this.changesLoading()) return;
+    const page = reset ? 1 : this.changesPage() + 1;
+    this.changesLoading.set(true);
+    if (reset) {
+      this.changesScope.set(subject);
+      this.changesMoreError.set(null);
+      this.changesError.set(null);
+      this.changesRows.set([]);
+      this.changesTotal.set(0);
+      this.changesPage.set(0);
+    }
+    this.api
+      .changes("budget", subject, page, CHANGES_PAGE)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (answer) => {
+          if (subject !== this.changesSubject()) return;
+          const rows = answer?.rows ?? [];
+          if (reset) {
+            this.changesRows.set(rows);
+          } else {
+            const seen = new Set(this.changesRows().map((row) => row.id));
+            this.changesRows.update((current) => [...current, ...rows.filter((row) => !seen.has(row.id))]);
+          }
+          this.changesTotal.set(answer?.total ?? rows.length);
+          this.changesPage.set(page);
+          this.changesLoading.set(false);
+        },
+        error: () => {
+          if (subject !== this.changesSubject()) return;
+          if (reset) this.changesError.set("harness.ai.usage.error");
+          else this.changesMoreError.set("harness.ai.usage.error");
+          this.changesLoading.set(false);
+        },
+      });
+  }
+
+  /** Reads the next page of changes. */
+  protected moreChanges(): void {
+    if (this.changesLoading()) return;
+    if (this.changesRows().length >= this.changesTotal() && !this.changesMoreError()) return;
+    this.changesMoreError.set(null);
+    this.loadChanges(false);
+  }
+
+  /** Who made a change, in the language of the page. */
+  protected changeWho(row: ChangeRecordView): string {
+    this.language();
+    if (!row.by || row.by === "person") return this.translate.instant("harness.ai.usage.budget.you");
+    if (row.by.startsWith("device:")) {
+      return this.translate.instant("harness.ai.usage.budget.device", { name: row.by.slice("device:".length) });
+    }
+    return row.by;
+  }
+
+  /** What changed in one change row, one line for each field. */
+  protected changeText(row: ChangeRecordView): string {
+    this.language();
+    const before = row.before ?? {};
+    const after = row.after ?? {};
+    const keys = [...new Set([...Object.keys(before), ...Object.keys(after)])].sort();
+    const currency = String(after["currency"] ?? before["currency"] ?? this.budgets()?.company?.currency ?? "USD");
+    const lines: string[] = [];
+    for (const key of keys) {
+      const old = before[key];
+      const now = after[key];
+      if (capsTextLess(old) === capsTextLess(now)) continue;
+      lines.push(
+        this.translate.instant("harness.ai.usage.budget.changed", {
+          field: key,
+          before: this.changeValue(key, old, currency),
+          after: this.changeValue(key, now, currency),
+        })
+      );
+    }
+    return lines.join("; ") || this.timestamp(row.at);
+  }
+
+  /** Formats one value of a change row. */
+  private changeValue(field: string, value: unknown, currency: string): string {
+    if (value === undefined || value === null) return this.translate.instant("harness.ai.usage.budget.none");
+    if (typeof value === "boolean") {
+      return this.translate.instant(value ? "harness.ai.usage.on" : "harness.ai.usage.off");
+    }
+    if (field === "warningThreshold" && typeof value === "number") return `${percentOf(value)}%`;
+    if (field === "onCap") {
+      return this.translate.instant(
+        value === "ask" ? "harness.ai.usage.budget.ask" : "harness.ai.usage.budget.stop"
+      );
+    }
+    if (field === "currency") return String(value);
+    if (typeof value === "object") {
+      return Object.entries(value as Record<string, unknown>)
+        .map(([key, item]) => `${key}: ${String(item)}`)
+        .join(", ");
+    }
+    if (typeof value === "number" && ["limit", "daily", "perTask", "perRun", "askAbove"].includes(field)) {
+      return formatMoney(value, currency);
+    }
+    return String(value);
+  }
+
+  /** Opens the window of the limits with the layer of the scope shown. */
+  protected startChange(): void {
+    const project = this.project();
+    const target: BudgetTarget = { scope: project ? "project" : "company", projectId: project };
+    const view = this.layer();
+    const baseline: BudgetBaseline = {
+      limit: view && view.limit > 0 ? view.limit : null,
+      daily: view?.daily ?? null,
+      perTask: view?.perTask ?? null,
+      perRun: view?.perRun ?? null,
+      askAbove: view?.askAbove ?? null,
+      currency: view?.currency ?? "USD",
+      alert: view ? percentOf(view.warningThreshold) : 80,
+      onCap: view?.onCap ?? "stop",
+      cheaper: view?.cheaperAtAlert ?? false,
+      providerCaps: { ...(view?.providerCaps ?? {}) },
+      agentCaps: { ...(view?.agentCaps ?? {}) },
+    };
+    const draft: BudgetDraft = {
+      limit: baseline.limit !== null ? String(baseline.limit) : "",
+      daily: baseline.daily !== null ? String(baseline.daily) : "",
+      perTask: baseline.perTask !== null ? String(baseline.perTask) : "",
+      perRun: baseline.perRun !== null ? String(baseline.perRun) : "",
+      askAbove: baseline.askAbove !== null ? String(baseline.askAbove) : "",
+      currency: baseline.currency,
+      alert: String(baseline.alert),
+      onCap: baseline.onCap,
+      cheaper: baseline.cheaper,
+      providerCaps: Object.entries(baseline.providerCaps).map(([key, value]) => ({ key, value: String(value) })),
+      agentCaps: Object.entries(baseline.agentCaps).map(([key, value]) => ({ key, value: String(value) })),
+    };
+    this.modalScope.set(target);
+    this.modalBaseline.set(baseline);
+    this.modalDraft.set(draft);
+    this.modalErrors.set({});
+    this.modalSaveError.set(null);
+    this.saving.set(false);
+    this.providerAdd.set("");
+    this.agentAdd.set("");
+    this.modalOpen.set(true);
+  }
+
+  /** Providers that can take a limit, besides the ones already typed. */
+  protected readonly providerChoices = computed(() => {
+    const seen = new Set<string>();
+    for (const row of this.groups()) if (row.provider) seen.add(row.provider);
+    for (const entry of this.budgets()?.company?.providerUsage ?? []) seen.add(entry.provider);
+    for (const project of this.budgets()?.projects ?? []) {
+      for (const entry of project.view.providerUsage ?? []) seen.add(entry.provider);
+    }
+    return [...seen].sort((left, right) => left.localeCompare(right));
+  });
+  /** Agent ids that can take a limit. */
+  protected readonly agentChoices = computed(() => {
+    const seen = new Set<string>();
+    for (const id of Object.keys(this.names()?.agents ?? {})) seen.add(id);
+    for (const entry of this.budgets()?.company?.agentUsage ?? []) seen.add(entry.agentId);
+    for (const project of this.budgets()?.projects ?? []) {
+      for (const entry of project.view.agentUsage ?? []) seen.add(entry.agentId);
+    }
+    return [...seen].sort((left, right) => this.agentName(left).localeCompare(this.agentName(right)));
+  });
+  protected readonly providerAddOptions = computed(() => {
+    this.language();
+    const taken = new Set((this.modalDraft()?.providerCaps ?? []).map((entry) => entry.key));
+    return this.providerChoices()
+      .filter((provider) => !taken.has(provider))
+      .map((provider) => ({ value: provider, text: this.providerName(provider) }));
+  });
+  protected readonly agentAddOptions = computed(() => {
+    this.language();
+    const taken = new Set((this.modalDraft()?.agentCaps ?? []).map((entry) => entry.key));
+    return this.agentChoices()
+      .filter((agent) => !taken.has(agent))
+      .map((agent) => ({ value: agent, text: this.agentName(agent) }));
+  });
+  protected readonly onCapOptions = computed(() => {
+    this.language();
+    return [
+      { value: "stop", text: this.translate.instant("harness.ai.usage.budget.stop") },
+      { value: "ask", text: this.translate.instant("harness.ai.usage.budget.ask") },
+    ];
+  });
+
+  /** Set one text field of the draft. */
+  protected setField(field: keyof Pick<BudgetDraft, "limit" | "daily" | "perTask" | "perRun" | "askAbove" | "currency" | "alert">, event: unknown): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    const native = event && typeof event === "object" ? (event as { event?: Event }).event?.target : undefined;
+    const bad = native instanceof HTMLInputElement && !!native.validity?.badInput;
+    this.modalDraft.set({ ...draft, [field]: bad ? "invalid" : textOf(event) });
+  }
+
+  /** Set the action at the limit of the draft. */
+  protected setOnCap(event: unknown): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    const value = textOf(event);
+    this.modalDraft.set({ ...draft, onCap: value === "ask" ? "ask" : "stop" });
+  }
+
+  /** Set whether the cheaper model is used from the alert on. */
+  protected setCheaper(event: unknown): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    this.modalDraft.set({ ...draft, cheaper: textOf(event) === "true" });
+  }
+
+  /** Add a limit of a provider to the draft. */
+  protected addProviderCap(): void {
+    const draft = this.modalDraft();
+    const provider = this.providerAdd();
+    if (!draft || !provider) return;
+    if (draft.providerCaps.some((entry) => entry.key === provider)) return;
+    this.modalDraft.set({ ...draft, providerCaps: [...draft.providerCaps, { key: provider, value: "" }] });
+    this.providerAdd.set("");
+  }
+
+  /** Add a limit of an agent to the draft. */
+  protected addAgentCap(): void {
+    const draft = this.modalDraft();
+    const agent = this.agentAdd();
+    if (!draft || !agent) return;
+    if (draft.agentCaps.some((entry) => entry.key === agent)) return;
+    this.modalDraft.set({ ...draft, agentCaps: [...draft.agentCaps, { key: agent, value: "" }] });
+    this.agentAdd.set("");
+  }
+
+  /** Change the value of one provider cap. */
+  protected setProviderCap(index: number, event: unknown): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    const providerCaps = draft.providerCaps.map((entry, at) =>
+      at === index ? { ...entry, value: textOf(event) } : entry
+    );
+    this.modalDraft.set({ ...draft, providerCaps });
+  }
+
+  /** Change the value of one agent cap. */
+  protected setAgentCap(index: number, event: unknown): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    const agentCaps = draft.agentCaps.map((entry, at) =>
+      at === index ? { ...entry, value: textOf(event) } : entry
+    );
+    this.modalDraft.set({ ...draft, agentCaps });
+  }
+
+  /** Take a provider limit out of the draft. */
+  protected removeProviderCap(index: number): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    this.modalDraft.set({ ...draft, providerCaps: draft.providerCaps.filter((_, at) => at !== index) });
+  }
+
+  /** Take an agent limit out of the draft. */
+  protected removeAgentCap(index: number): void {
+    const draft = this.modalDraft();
+    if (!draft) return;
+    this.modalDraft.set({ ...draft, agentCaps: draft.agentCaps.filter((_, at) => at !== index) });
+  }
+
+  /** Why a field of the window is not valid, or `null`. */
+  protected fieldError(key: string): string | null {
+    return this.modalErrors()[key] ?? null;
+  }
+
+  /** Parses one amount or percent of the draft. */
+  private parse(raw: string, max?: number): { value: number | null; invalid: boolean } {
+    const trimmed = raw.trim();
+    if (!trimmed) return { value: null, invalid: false };
+    if (!NUMBER.test(trimmed)) return { value: null, invalid: true };
+    const value = Number(trimmed.replace(",", "."));
+    if (!Number.isFinite(value) || value <= 0 || (value < 1 && max !== undefined)) {
+      return { value: null, invalid: true };
+    }
+    if (max !== undefined && value > max) return { value: null, invalid: true };
+    return { value, invalid: false };
+  }
+
+  /** Builds what Save sends from the draft and what was read when the window opened. */
+  private buildSave(draft: BudgetDraft, baseline: BudgetBaseline): BudgetSave {
+    const target = this.modalScope();
+    const errors: Record<string, string> = {};
+    const body: BudgetUpdateRequest = {
+      scope: target.scope,
+      ...(target.scope === "project" && target.projectId ? { projectId: target.projectId } : {}),
+    };
+    let changed = false;
+    const amounts = [
+      ["limit", draft.limit, baseline.limit],
+      ["daily", draft.daily, baseline.daily],
+      ["perTask", draft.perTask, baseline.perTask],
+      ["perRun", draft.perRun, baseline.perRun],
+      ["askAbove", draft.askAbove, baseline.askAbove],
+    ] as const;
+    const values: Record<string, number | null> = {};
+    for (const [field, raw, before] of amounts) {
+      const parsed = this.parse(raw);
+      if (parsed.invalid) {
+        errors[field] = NOT_NUMBER;
+        changed = true;
+        continue;
+      }
+      values[field] = parsed.value;
+      if (parsed.value !== before) changed = true;
+    }
+    const limitChanged = "limit" in values && values["limit"] !== baseline.limit;
+    const currency = draft.currency.trim().toUpperCase();
+    const currencyChanged = currency !== baseline.currency.toUpperCase();
+    if (currencyChanged) changed = true;
+    if (limitChanged || currencyChanged) {
+      if ("limit" in values) body.limit = values["limit"];
+      body.currency = currency;
+    }
+    for (const field of ["daily", "perTask", "perRun", "askAbove"] as const) {
+      if (field in values && values[field] !== baseline[field]) body[field] = values[field];
+    }
+    const alertParsed = this.parse(draft.alert, 100);
+    if (alertParsed.invalid || alertParsed.value === null) {
+      errors["alert"] = NOT_NUMBER;
+      changed = true;
+    } else {
+      const alert = Math.round(alertParsed.value * 100) / 100;
+      if (alert !== baseline["alert"]) {
+        body.warningThreshold = alert / 100;
+        changed = true;
+      }
+    }
+    if (draft.onCap !== baseline.onCap) {
+      body.onCap = draft.onCap;
+      changed = true;
+    }
+    if (draft.cheaper !== baseline.cheaper) {
+      body.cheaperAtAlert = draft.cheaper;
+      changed = true;
+    }
+    for (const [kind, entries, before] of [
+      ["provider", draft.providerCaps, baseline.providerCaps],
+      ["agent", draft.agentCaps, baseline.agentCaps],
+    ] as const) {
+      const map: Record<string, number> = {};
+      let invalid = false;
+      entries.forEach((entry, index) => {
+        const parsed = this.parse(entry.value);
+        if (parsed.invalid || parsed.value === null) {
+          errors[`${kind}:${index}`] = NOT_NUMBER;
+          invalid = true;
+          changed = true;
+          return;
+        }
+        map[entry.key] = parsed.value;
+      });
+      if (!invalid && capsText(map) !== capsText(before)) {
+        if (kind === "provider") body.providerCaps = map;
+        else body.agentCaps = map;
+        changed = true;
+      }
+    }
+    return { body, errors, changed };
+  }
+
+  /** What Save would send now. */
+  protected readonly pendingSave = computed<BudgetSave>(() => {
+    const draft = this.modalDraft();
+    const baseline = this.modalBaseline();
+    if (!draft || !baseline) {
+      const target = this.modalScope();
+      return {
+        body: {
+          scope: target.scope,
+          ...(target.scope === "project" && target.projectId ? { projectId: target.projectId } : {}),
+        },
+        errors: {},
+        changed: false,
+      };
+    }
+    return this.buildSave(draft, baseline);
+  });
+  /** Whether Save can be pressed. */
+  protected readonly saveDisabled = computed(() => this.saving() || !this.pendingSave().changed);
+
+  /** Sends one update with only the fields that changed. */
+  protected save(): void {
+    if (this.saving()) return;
+    const result = this.pendingSave();
+    this.modalErrors.set(result.errors);
+    this.modalSaveError.set(null);
+    if (Object.keys(result.errors).length || !result.changed) return;
+    this.saving.set(true);
+    this.api
+      .updateBudget(result.body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.saving.set(false);
+          this.modalOpen.set(false);
+          this.loadBudgets();
+          this.loadChanges(true);
+        },
+        error: (failure: unknown) => {
+          this.saving.set(false);
+          this.modalSaveError.set(harnessErrorMessage(failure));
+        },
+      });
+  }
+
+  /** Closes the window of the limits. */
+  protected cancelChange(): void {
+    if (this.saving()) return;
+    this.modalOpen.set(false);
   }
 
   private joinHeading(): void {
@@ -218,7 +1292,6 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     if (!this.joined) return;
     this.joined = false;
     UsageHeadingHandler.screens.update((all) => all.filter((entry) => entry !== this));
-    // No place is left to export: the buttons of the closed headings go with the last screen.
     if (!UsageHeadingHandler.screens().length) UsageHeadingHandler.buttons.set([]);
   }
 
@@ -269,4 +1342,9 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
         },
       });
   }
+}
+
+/** Compares any change value by its stable text. */
+function capsTextLess(value: unknown): string {
+  return value === undefined ? "undefined" : JSON.stringify(value);
 }

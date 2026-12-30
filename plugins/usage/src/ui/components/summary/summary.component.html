@@ -59,9 +59,9 @@
                     <td [ngClass]="slots.cell">{{ timestamp(row.createdAt) }}</td>
                     <td [ngClass]="slots.cell">{{ row.provider }}</td>
                     <td [ngClass]="slots.cell">{{ row.model }}</td>
-                    <td [ngClass]="slots.cell">{{ row.projectId || "—" }}</td>
-                    <td [ngClass]="slots.cell">{{ row.taskId || "—" }}</td>
-                    <td [ngClass]="slots.cell">{{ row.agentId || "—" }}</td>
+                    <td [ngClass]="slots.cell">{{ nameOf("project", row.projectId) }}</td>
+                    <td [ngClass]="slots.cell">{{ nameOf("task", row.taskId) }}</td>
+                    <td [ngClass]="slots.cell">{{ nameOf("agent", row.agentId) }}</td>
                     <td [ngClass]="[slots.cell, slots.secondary]">{{ row.runId || "—" }}</td>
                     <td [ngClass]="[slots.cell, slots.secondary]">{{ row.sessionId || "—" }}</td>
                     <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>

@@ -1,8 +1,9 @@
 # summary
 
 `DcfHarnessUsageSummaryComponent` (`ngx-decaf-harness-usage-summary`): the widgets the plugins registered and one line for each
-call. It only draws. Inputs: `rows`, `total`, `moreError`, `moreLoading`, `loading`, `error`, `catalog`, `usageWidgets`, `theme`,
-`className`, `uid`. Outputs: `retryEvent`, when Retry is pressed in the card of the calls; `moreEvent`, when Show more is pressed
+call. It only draws. Inputs: `rows`, `total`, `names`, `moreError`, `moreLoading`, `loading`, `error`, `catalog`,
+`usageWidgets`, `theme`, `className`, `uid`. The project, task and agent columns show `names` by id (`nameOf`); an id
+with no name stays the id. Outputs: `retryEvent`, when Retry is pressed in the card of the calls; `moreEvent`, when Show more is pressed
 (to read the next page of calls).
 
 - Two settings cards: the widgets (`harness.ai.usage.widgets`), only with widgets, as badges; and the calls

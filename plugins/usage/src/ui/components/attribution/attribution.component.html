@@ -21,6 +21,32 @@
           <ngx-decaf-badge color="light" data-testid="usage-cost-calls">
             {{ count(totalCalls()) }} {{ "harness.ai.usage.calls" | translate }}
           </ngx-decaf-badge>
+          @if (!orchestration()) {
+            <div [ngClass]="slots.filters" data-testid="usage-cost-filters">
+              @if (periods().length) {
+                <ngx-decaf-select
+                  data-testid="usage-period"
+                  [options]="periodOptions()"
+                  [value]="period()"
+                  [label]="'harness.ai.usage.period.label' | translate"
+                  [translatable]="false"
+                  [disableClear]="true"
+                  (changeEvent)="changePeriod($event)"
+                />
+              }
+              @if (providers().length) {
+                <ngx-decaf-select
+                  data-testid="usage-provider"
+                  [options]="providerOptions()"
+                  [value]="provider()"
+                  [label]="'harness.ai.usage.provider' | translate"
+                  [translatable]="false"
+                  [disableClear]="true"
+                  (changeEvent)="changeProvider($event)"
+                />
+              }
+            </div>
+          }
         </div>
         <div [ngClass]="slots.tiles" data-testid="usage-cost-tiles">
           @for (total of totals(); track total.currency) {
@@ -77,7 +103,9 @@
                 {{ money(today(), currency()) }}
               }
             </p>
-            <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.todayHint" | translate }}</p>
+            <p [ngClass]="slots.tileNote">
+              {{ "harness.ai.usage.vsYesterday" | translate: { percent: vsYesterday() } }}
+            </p>
           </div>
           <div data-testid="usage-cost-mtd">
             <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.monthToDate" | translate }}</p>
@@ -131,7 +159,16 @@
                 {{ money(projected(), currency()) }}
               }
             </p>
-            <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.projectedHint" | translate }}</p>
+            <p [ngClass]="slots.tileNote">
+              @if (budget()) {
+                {{
+                  (projectedOver() ? "harness.ai.usage.overLimit" : "harness.ai.usage.underLimit")
+                    | translate: { amount: money(projectedDelta() < 0 ? -projectedDelta() : projectedDelta(), budget()!.currency) }
+                }}
+              } @else {
+                {{ "harness.ai.usage.projectedHint" | translate }}
+              }
+            </p>
           </div>
           }
         </div>
@@ -378,18 +415,18 @@
             @for (project of drilldown(); track project.key) {
               <details [ngClass]="slots.branch" [attr.data-testid]="'usage-cost-drill-project-' + project.key">
                 <summary [ngClass]="slots.branchHead">
-                  <ng-container *ngTemplateOutlet="node; context: { $implicit: project }" />
+                  <ng-container *ngTemplateOutlet="node; context: { $implicit: project, kind: 'project' }" />
                 </summary>
                 <div [ngClass]="slots.branchBody">
                   @for (task of project.children; track task.key) {
                     <details [ngClass]="slots.branch" [attr.data-testid]="'usage-cost-drill-task-' + task.key">
                       <summary [ngClass]="slots.branchHead">
-                        <ng-container *ngTemplateOutlet="node; context: { $implicit: task }" />
+                        <ng-container *ngTemplateOutlet="node; context: { $implicit: task, kind: 'task' }" />
                       </summary>
                       <ul [ngClass]="slots.branchBody" role="list">
                         @for (agent of task.children; track agent.key) {
                           <li [ngClass]="slots.leaf" [attr.data-testid]="'usage-cost-drill-agent-' + agent.key">
-                            <ng-container *ngTemplateOutlet="node; context: { $implicit: agent }" />
+                            <ng-container *ngTemplateOutlet="node; context: { $implicit: agent, kind: 'agent' }" />
                           </li>
                         }
                       </ul>
@@ -404,10 +441,10 @@
     }
 
     @if (budget() || guardrails()) {
-      <ngx-decaf-harness-settings-card title="harness.ai.usage.budget" data-testid="usage-cost-budget">
+      <ngx-decaf-harness-settings-card title="harness.ai.usage.budget.heading" data-testid="usage-cost-budget">
         <div [ngClass]="slots.cardBody">
-          @if (budget()) {
-            <div [ngClass]="slots.cardHead">
+          <div [ngClass]="slots.cardHead">
+            @if (budget()) {
               <ngx-decaf-badge
                 size="small"
                 [color]="budgetRatio() >= 1 ? 'error' : budgetRatio() >= 0.8 ? 'warning' : 'light'"
@@ -415,14 +452,23 @@
               >
                 {{ (budgetRatio() >= 1 ? "harness.ai.usage.hardStop" : "harness.ai.usage.ask") | translate }}
               </ngx-decaf-badge>
-            </div>
-          }
+            }
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              data-testid="usage-budget-edit"
+              (clickEvent)="editBudgetEvent.emit()"
+            >
+              {{ "harness.ai.usage.budget.edit" | translate }}
+            </ngx-decaf-button>
+          </div>
           <div [ngClass]="slots.list">
             @if (budget(); as plan) {
               <div [ngClass]="slots.meter">
                 <ngx-decaf-progress
                   [value]="percent(plan.spent, plan.limit)"
-                  [ariaLabel]="'harness.ai.usage.budget' | translate"
+                  [ariaLabel]="'harness.ai.usage.budget.heading' | translate"
                   [palette]="slots.budgetPalette"
                   [className]="slots.meterBar"
                 />
@@ -445,6 +491,9 @@
               @for (rule of switches(); track rule.id) {
                 <p [ngClass]="slots.setting" [attr.data-testid]="'usage-guardrail-' + rule.id">
                   {{ rule.label | translate }}
+                  @if (rule.amount !== undefined) {
+                    <span [ngClass]="slots.amount">{{ money(rule.amount, budget()?.currency ?? currency()) }}</span>
+                  }
                   <ngx-decaf-badge size="small" [color]="rule.on ? 'primary' : 'light'" [attr.data-state]="rule.on ? 'on' : 'off'">
                     {{ (rule.on ? "harness.ai.usage.on" : "harness.ai.usage.off") | translate }}
                   </ngx-decaf-badge>
@@ -487,7 +536,7 @@
               <tbody>
                 @for (row of attribution(); track row.key) {
                   <tr [attr.data-testid]="'usage-cost-row-' + row.key">
-                    <td [ngClass]="slots.cell">{{ row.projectId }}</td>
+                    <td [ngClass]="slots.cell">{{ nameOf("project", row.projectId) }}</td>
                     <td [ngClass]="slots.cell">
                       <code>{{ row.model }}</code>
                     </td>
@@ -511,7 +560,7 @@
       </ngx-decaf-harness-settings-card>
     }
 
-    @if (providerLimits().length) {
+    @if (providerLimits().length || providerBalances().length) {
       <ngx-decaf-harness-settings-card title="harness.ai.usage.providerLimits" data-testid="usage-cost-provider-limits">
         <div [ngClass]="slots.cardBody">
           <div [ngClass]="slots.list">
@@ -519,12 +568,20 @@
               <div [ngClass]="slots.meter" [attr.data-testid]="'usage-cost-limit-' + limit.id">
                 <span>{{ limit.label }}</span>
                 <ngx-decaf-progress
-                  [value]="percent(limit.used, limit.limit)"
+                  [value]="limitPercent(limit)"
                   [ariaLabel]="limit.label"
                   [palette]="slots.limitPalette"
                   [className]="slots.meterBar"
                 />
-                <span [ngClass]="slots.amount">{{ percent(limit.used, limit.limit) }}%</span>
+                <span [ngClass]="slots.amount">{{ limitPercent(limit) }}%</span>
+              </div>
+            }
+            @for (balance of providerBalances(); track balance.id) {
+              <div [ngClass]="slots.setting" [attr.data-testid]="'usage-cost-balance-' + balance.id">
+                <span>{{ balance.label }}</span>
+                <span [ngClass]="slots.amount">
+                  {{ "harness.ai.usage.balanceLeft" | translate: { amount: money(balance.amount, balance.currency) } }}
+                </span>
               </div>
             }
           </div>
@@ -539,8 +596,8 @@
     <div [ngClass]="slots.list">
       @for (row of rows; track row.key) {
         <div [ngClass]="slots.breakdownRow" [attr.data-testid]="'usage-cost-' + id + '-' + row.key">
-          <span [ngClass]="slots.breakdownLabel" [title]="row.label">{{ row.label }}</span>
-          <ngx-decaf-progress [value]="share(row, rows)" [ariaLabel]="row.label" />
+          <span [ngClass]="slots.breakdownLabel" [title]="id === 'project' ? nameOf('project', row.label) : row.label">{{ id === 'project' ? nameOf('project', row.label) : row.label }}</span>
+          <ngx-decaf-progress [value]="share(row, rows)" [ariaLabel]="id === 'project' ? nameOf('project', row.label) : row.label" />
           @if (row.hasUnknownPrice) {
             <span [ngClass]="slots.amount">{{ row.cost > 0 ? money(row.cost, row.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</span>
           } @else {
@@ -552,12 +609,24 @@
   </div>
 </ng-template>
 
-<ng-template #node let-node>
-  <span [ngClass]="slots.branchName">{{ node.label }}</span>
+<ng-template #node let-node let-kind="kind">
+  <span [ngClass]="slots.branchName">{{ nameOf(kind, node.id) }}</span>
   <span [ngClass]="slots.muted">{{ count(node.calls) }} {{ "harness.ai.usage.calls" | translate }}</span>
+  <span [ngClass]="slots.muted">
+    {{ count(node.inputTokens) }} {{ "harness.ai.usage.tokensIn" | translate }} /
+    {{ count(node.outputTokens) }} {{ "harness.ai.usage.tokensOut" | translate }}
+  </span>
   @if (node.hasUnknownPrice) {
     <span [ngClass]="slots.amount">{{ node.cost > 0 ? money(node.cost, node.currency) + ' · ' : '' }}{{ "harness.ai.usage.priceUnknown" | translate }}</span>
   } @else {
     <span [ngClass]="slots.amount">{{ money(node.cost, node.currency) }}</span>
+  }
+  @if (kind === "project") {
+    @if (projectLimit(node.id); as limit) {
+      <span [ngClass]="slots.muted" [attr.data-testid]="'usage-cost-limit-' + node.key">
+        {{ money(node.cost, node.currency) }} / {{ money(limit, budget()?.currency ?? node.currency) }}
+        <ngx-decaf-progress size="small" [value]="percent(node.cost, limit)" [ariaLabel]="nameOf(kind, node.id)" />
+      </span>
+    }
   }
 </ng-template>

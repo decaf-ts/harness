@@ -60,6 +60,6 @@ export class UsageLayoutModel extends HarnessLayoutModel {
   @uislot(UsageHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  @uislot(DcfHarnessUsageScreensComponent)
+  @uislot(DcfHarnessUsageScreensComponent, { routed: true })
   override main!: string;
 }

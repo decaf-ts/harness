@@ -82,7 +82,11 @@ export class DcfHarnessUsageAccountComponent {
     this.failed.set(false);
     this.account.set(null);
     if (!provider) return;
-    const transport: UsageAccountTransport = this.provided ?? new UsageAccountClient(this.apiBaseUrl().trim(), this.apiToken());
+    const baseUrl = this.apiBaseUrl().trim();
+    const transport: UsageAccountTransport =
+      baseUrl || this.apiToken()
+        ? new UsageAccountClient(baseUrl, this.apiToken())
+        : (this.provided ?? new UsageAccountClient(baseUrl, this.apiToken()));
     try {
       const account = await transport.account(provider);
       if (reading === this.reading) this.account.set(account);

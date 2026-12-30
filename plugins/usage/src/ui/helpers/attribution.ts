@@ -46,9 +46,13 @@ export interface BreakdownRow {
 /** One level of the project, task and agent tree. */
 export interface DrillNode {
   readonly key: string;
+  /** Id of the project, task or agent, or a dash when the call has none. */
+  readonly id: string;
   readonly label: string;
   readonly currency: string;
   readonly calls: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
   readonly cost: number;
   /** Whether any call of the node has no known price; `cost` then holds only the known calls. */
   readonly hasUnknownPrice: boolean;
@@ -87,6 +91,24 @@ export function tokenTotals(rows: readonly HarnessCostRow[]): TokenTotals {
  */
 export function spendWithin(rows: readonly HarnessCostRow[], scope: "day" | "month", now: Date = new Date()): number {
   return rows.reduce((total, row) => (inSpendScope(row, scope, now) ? total + (row.totalCost ?? 0) : total), 0);
+}
+
+/**
+ * @description Spend of one local day
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {Date} day - the local day.
+ * @return {number} the spend of that day.
+ * @function spendOnDay
+ */
+export function spendOnDay(rows: readonly HarnessCostRow[], day: Date): number {
+  return rows.reduce((total, row) => {
+    const date = new Date(row.createdAt);
+    const same =
+      date.getFullYear() === day.getFullYear() &&
+      date.getMonth() === day.getMonth() &&
+      date.getDate() === day.getDate();
+    return same ? total + (row.totalCost ?? 0) : total;
+  }, 0);
 }
 
 function inSpendScope(row: HarnessCostRow, scope: "day" | "month", now: Date): boolean {
@@ -203,9 +225,12 @@ export function drilldownOf(rows: readonly HarnessCostRow[], level = 0, prefix =
   return [...groups]
     .map(([key, calls]) => ({
       key,
+      id: calls[0][field] || NONE,
       label: calls[0][field] || NONE,
       currency: calls[0].currency,
       calls: calls.reduce((total, row) => total + (row.calls ?? 1), 0),
+      inputTokens: calls.reduce((total, row) => total + (row.inputTokens ?? 0), 0),
+      outputTokens: calls.reduce((total, row) => total + (row.outputTokens ?? 0), 0),
       cost: calls.reduce((total, row) => total + (row.totalCost ?? 0), 0),
       hasUnknownPrice: calls.some((row) => row.priceKnown === false),
       children: drilldownOf(calls, level + 1, `${key}-`),

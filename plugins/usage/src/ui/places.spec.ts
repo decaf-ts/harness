@@ -143,18 +143,19 @@ describe('the places of the usage', () => {
     const { from, to } = lastDays(92);
     return `http://harness.test/ai/cost?from=${from}&to=${to}`;
   };
-  const readUrls = (): string[] => [groupsUrl(), pageUrl()];
+  const namesUrl = (): string => {
+    const { from, to } = lastDays(92);
+    return `http://harness.test/ai/cost/names?from=${from}&to=${to}`;
+  };
+  const readUrls = (): string[] => [groupsUrl(), pageUrl(), namesUrl()];
   async function expectScreens(target: ComponentFixture<unknown>): Promise<void> {
     const root = rootOf(target);
     await until(target, () => {
       expect(root.querySelector('[data-testid="usage-cost-row-project-1-openai-gpt-4o"]')).not.toBeNull();
       expect(root.querySelectorAll('ngx-decaf-harness-usage-summary tbody tr')).toHaveLength(1);
     });
-    const screens = root.querySelector('ngx-decaf-harness-usage-screens > div')!;
-    expect([...screens.children].map(({ localName }) => localName)).toEqual([
-      'ngx-decaf-harness-usage-attribution',
-      'ngx-decaf-harness-usage-summary',
-    ]);
+    expect(root.querySelector('[data-testid="usage-overview"] ngx-decaf-harness-usage-attribution')).not.toBeNull();
+    expect(root.querySelector('[data-testid="usage-overview"] ngx-decaf-harness-usage-summary')).not.toBeNull();
   }
 
   it('is the section usage of the settings, in the data group, drawn by the plugin layout', async () => {
@@ -176,7 +177,8 @@ describe('the places of the usage', () => {
     expect(costs()).toEqual(readUrls());
     expect(titles(page)).toEqual([en.settings.menu.usage]);
     expect(flat(rootOf(page))).toContain(en.harness.ai.usage.subtitle);
-    expect(rootOf(page).querySelector('[role="tab"], ngx-decaf-harness-settings-page')).toBeNull();
+    expect(rootOf(page).querySelectorAll('[role="tab"]')).toHaveLength(2);
+    expect(rootOf(page).querySelector('ngx-decaf-harness-settings-page')).toBeNull();
   });
 
   it('draws the same sequence of settings-card titles in both places', async () => {

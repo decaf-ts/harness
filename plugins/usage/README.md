@@ -54,10 +54,24 @@ While the plugin is on, its `start()` listens to the notices of the tab (`DcfHar
 `{name}` being the project name or `harness.ai.usage.alert.company` ("All projects"). Limits, alerts and
 `GET /ai/budgets` live in core, so they stay when the plugin is off; only the toast goes away.
 
+## The page and the limits
+
+The Usage page and the usage section of the settings draw the same screen with the tabs **Overview** and **Budgets**
+(the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the chosen period (7, 14, 30 or
+92 days), the first page of calls, the names of the projects, tasks and agents from core `GET /ai/cost/names`, the
+budgets of `GET /ai/budgets` and the accounts of `GET /usage/accounts` together; it shows the tiles, the charts with the
+budget line, the tree by project, task and agent, the budget card with Edit, the provider limits with balances and the
+calls table by names. Budgets shows every limit of the installation or of a project (monthly cap, day, task, run, ask
+above, alert, at limit, cheaper model, provider and agent caps), the projects with a limit at alert first, the changes
+of `GET /changes` by page, and the "Change" window (`PUT /ai/budget` with only the changed fields, `null` for an emptied
+field, currency together with limit, and caps whole when changed). The address of `/usage` keeps the open tab and
+project (`?view=budgets&project=<id>`); in the settings the open tab stays in memory. When the plugin is off the page
+leads Home; the limits and `/ai/cost` stay in core.
+
 ## What it contributes
 
-- **Usage & Cost page** at `/usage` — token usage and spend across models and
-  agents.
+- **Usage & Cost page** at `/usage` — the tabs Overview and Budgets: token usage and spend across models,
+  projects, tasks and agents, the budget and its guardrails, provider limits and the window that changes every limit.
 - **Usage section** of the settings (`/settings/usage`, key `usage`, group `data`) — the same screens as the page,
   in the settings menu.
 - **Usage widget** `usage.by-model` — cost and token totals grouped by provider

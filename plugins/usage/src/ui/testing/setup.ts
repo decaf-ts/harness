@@ -17,7 +17,7 @@ const under = (app: any, plugin: typeof pluginEn) => ({
   ...app,
   harness: {
     ...app.harness,
-    ai: { ...app.harness.ai, usage: { ...plugin.harness.ai.usage, ...app.harness.ai.usage } },
+    ai: { ...app.harness.ai, usage: { ...app.harness.ai.usage, ...plugin.harness.ai.usage } },
   },
   settings: {
     ...app.settings,
