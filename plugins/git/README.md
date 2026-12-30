@@ -95,7 +95,8 @@ left in it, and finds work left behind in the reflog. `merge` refuses the
 wrong branch, an operation in progress and the changes of the person (a staged
 change, or a path the merge would touch) in that order, aborts a conflict
 unless `leaveConflict` is set, and merges with `--no-ff`. `close` removes the
-folder and the branch only when nothing would be lost. `open`, `commitAll`,
+folder only when nothing would be lost; with `{ keepBranch: true }` it keeps the branch
+(`removeWorktree` receives `deleteBranch: false`). `open`, `commitAll`,
 `merge` and `close` run one at a time for each repository. `merged` answers
 whether the branch of the task is inside its base (`merge-base --is-ancestor`),
 which the task flow asks only to finish a merge that a restart cut. `pullRequest`

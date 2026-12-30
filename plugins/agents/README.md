@@ -19,8 +19,9 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
 - Settings: `GET`/`PUT /agents/settings` reads and saves `AgentsSettings`
   (table `harness_agents_settings`), the limits of a team run (`maxDepth`,
   `maxChildren`, `maxSteps`, `maxTokens`, `maxOutputTokens`), the defaults of
-  every team (`worktrees` on, `tasksAtOnce` 3, `reviewRounds` 2, `talk` `under`,
-  `checkMinutes` 5, `stallMinutes` 20, `protectedBranches` `main, master`), the
+  every team (`worktrees` on, `afterMerge` `remove`, `tasksAtOnce` 3,
+  `reviewRounds` 2, `talk` `under`, `checkMinutes` 5, `stallMinutes` 20,
+  `protectedBranches` `main, master`, `taskNotices` off), the
   instructions of the lead, of an agent on a task and of the reviewer (a
   template: blank reads as its default text and storing the default stores the
   empty text) and the limits of the test bench (`testCalls`, `testSpend`). A
@@ -45,6 +46,18 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   `AgenticRunService.initialize` and `AgentProfileService.configureTestBenchLimits`
   at the start and after every save. The bounds, defaults and ceilings have one
   home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
+
+An agent also holds an optional instructions folder (`instructionsFolder`,
+absolute path up to 4,096 characters, outside the forbidden places) and the
+name of a file inside it (`instructionsFile`, up to 255, default `AGENTS.md`);
+`null` clears either. The save refuses them with `400` naming the field when the
+path is not absolute, in a protected place or the file leaves the folder; a
+limited device sending either key gets `403`. `publish` accepts an empty
+persona when the agent has a folder. At each turn `runtimeOfSession` reads
+`SOUL.md` and the file with the persona text between them (a folder that cannot
+be read keeps the text of the form and warns once per conversation); a run start
+(`runtimeForRun`) refuses a folder it cannot read with the error text, and
+`runtimeOf` never reads files.
 
 The agent record, its versions, the hierarchy, the run engine and the
 `/agents/runs*` routes stay in core. The plugin reaches those services by key
@@ -97,6 +110,9 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   - **Test**: runs the draft with one message, shows the cost warning before, and the answer with
     provider, model, tokens and cost; a note says when a reserve answered.
 
+  Under the project-instructions switch the Instructions card holds the folder
+  field (`ngx-decaf-harness-folder-field`) and, while a folder is set, the file
+  field; both save on leaving the field and a refusal shows under it.
   A window closes on Cancel without a question; Escape, the mask and the close button ask when
   something changed; the focus goes back to the button that opened it. A refused wide save asks
   the shared `ngx-decaf-harness-approval-question` (PIN once, credential for the page).
@@ -106,7 +122,9 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   no limit of them, how often the lead looks at the progress, the criteria of the review, tasks at
   once and the rules for every agent), the phases (`interview`, `plan`, `research`, `execute`,
   `verify`, `repair`, `review`) with the instructions and skills of each, and, on the chosen place,
-  its reviewer and what happens after repeated failures, saved in that team alone. An empty number
+  its reviewer and what happens after repeated failures, saved in that team alone. Copy in the
+  team menu (before Delete) asks first about unsaved changes, calls `POST /hierarchies/:id/copy`
+  and chooses the new team. An empty number
   means the default and shows `Default: {n}`; a cleared field, `""`, `false` and an empty set of
   phases are sent as `null`, and a field not changed is not sent. Delete after a question, the
   add-child form, the editable graph of places (select, move among siblings, label and
@@ -122,7 +140,10 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   default button, saved on each change through the settings handler.
 - **Limits**: `AgentsSettings` in three cards, "Team run", "Test" and "Tasks of a team", each read
   and saved through a settings handler; a value over the bounds, over the operator ceiling or a
-  wrong choice shows the refusal in its field.
+  wrong choice shows the refusal in its field. The tasks card holds "After the merge" after the
+  worktrees and, last, the task-notices switch: turning it on asks the browser for the notice
+  permission before saving, and a refusal or no `Notification` shows the
+  `agents.settings.taskNotices.refused` toast while the switch stays on.
 - **View Team** of the orchestration page (`/orchestration/:workspaceId?view=agents.team-at-work`):
   the graph of the team, with one line per agent under it — who works, waits or rests, its task
   (opens the board drawer) and the last activity — read from the conversation and followed by board

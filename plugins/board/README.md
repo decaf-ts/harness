@@ -14,6 +14,16 @@ work, with canonical columns and a local board source.
 - Contributes the board page (`HarnessBoardPage`), its new-task window
   (`DcfHarnessBoardNewTaskComponent`) and the orchestration views
   (`DcfHarnessBoardViewsComponent`).
+- Announces a task that waits for the person outside the page: `DcfHarnessBoardWaitingNoticesService`
+  (`src/ui/services/waiting-notices.service.ts`, started and stopped by `BoardPlugin.start()`) does
+  nothing while the page is in front; when it leaves the front, with `Notification.permission === "granted"`
+  and `AgentsSettings.taskNotices` on, it reads the board, keeps what already waited (by
+  `<task id>:<messageId or why>` using `waitsForPerson` of `src/ui/helpers/waiting.ts`, the same test as
+  `orchestration.service.ts` `waitingTasks`) and observes `BOARD_UPDATES` `all` hidden; each new task that
+  waits gives one notice (title of the task, body of `harness.board.waiting.*`, never the question text,
+  `tag: "task-" + id`), more than three at once give one `harness.board.notice.many` (`tag: "tasks"`); a
+  click focuses the window and opens `/orchestration/<workspace>?sessionId=<main>&task=<id>` (without the
+  session when the main task has none); the page in front again stops observing.
 - Contributes the six canonical board columns (Intake, Planned, In progress,
   Review, Blocked, Done) as `boardColumn` descriptors.
 - Contributes the local `boardSource`, so tasks created in the harness never
