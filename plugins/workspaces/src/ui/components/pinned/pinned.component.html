@@ -2,7 +2,8 @@
 @let foldedState = folded() ?? store.foldedPinned();
 @let sectionRows = rows() ?? group.pinnedRows;
 @if (!hideEmpty() || sectionRows.length || (agents() && (store.agents().length || store.agentsError()))) {
-  <div [class]="agents() ? theme.sectionHeaderAgents : theme.sectionHeader">
+  <div [class]="theme.sectionHeader">
+    <div [class]="theme.hostFull">
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -43,6 +44,7 @@
         />
       </span>
     }
+    </div>
   </div>
   @if (agents()) {
     @if (store.agentsApprovalPrompt(); as prompt) {

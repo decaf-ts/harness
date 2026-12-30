@@ -10,7 +10,6 @@ import { harnessWorkspacesConversationsTheme } from "../conversations/theme";
 export interface IHarnessWorkspacesPinnedTheme {
   readonly hostFull: string;
   readonly sectionHeader: string;
-  readonly sectionHeaderAgents: string;
   readonly sectionHeaderButton: string;
   readonly sectionChevron: string;
   readonly sectionTitle: string;
@@ -23,7 +22,6 @@ export interface IHarnessWorkspacesPinnedTheme {
 export const harnessWorkspacesPinnedTheme = {
   hostFull: sessionListSectionTheme.hostFull,
   sectionHeader: sessionListSectionTheme.sectionHeader,
-  sectionHeaderAgents: "mt-2 flex items-center gap-1",
   sectionHeaderButton: sessionListSectionTheme.sectionHeaderButton,
   sectionChevron: sessionListSectionTheme.sectionChevron,
   sectionTitle: sessionListSectionTheme.sectionTitle,
