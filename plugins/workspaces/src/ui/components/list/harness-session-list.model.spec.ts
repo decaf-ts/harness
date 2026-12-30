@@ -453,9 +453,16 @@ describe('harness-session-list.model', () => {
       expect(pinned.pinnedRows.map((row) => row.sessionId)).toEqual(['main']);
       expect(pinned.agentRows).toEqual([]);
 
-      const open = derive([agentSession('open', { workspaceId: 'ws-a' })]);
+      const open = deriveGroups({
+        workspaces: [workspace('ws-a', { sessionIds: ['other'] })],
+        workspaceId: 'ws-a',
+        sessions: [
+          agentSession('open', { workspaceId: 'ws-a' }),
+          session('other', { workspaceId: 'ws-a', updatedAt: NOW - 1000 }),
+        ],
+      })[0];
       expect(open.agentRows.map((row) => row.sessionId)).toEqual(['open']);
-      expect(open.unpinnedRows).toEqual([]);
+      expect(open.unpinnedRows.map((row) => row.sessionId)).toEqual(['other']);
 
       const fork = derive([
         agentSession('main'),

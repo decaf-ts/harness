@@ -299,6 +299,71 @@ class AgentsHostComponent {
   }
 }
 
+@Component({
+  imports: [DcfHarnessWorkspacesPinnedComponent],
+  template: `@if (group(); as group) {
+    <ngx-decaf-harness-workspaces-pinned
+      [sessionGroup]="group"
+      [rows]="group.agentRows"
+      titleKey="harness.sessionsList.section.agents"
+      [folded]="false"
+      testId="sessions-list-agents"
+      [agents]="true"
+    />
+  }`,
+})
+class AgentsSwitchHostComponent {
+  readonly group = signal<IHarnessSessionGroup | null>(null);
+}
+
+describe("DcfHarnessWorkspacesPinnedComponent agents section across workspaces", () => {
+  const groupOf = (workspaceId: string): IHarnessSessionGroup =>
+    deriveGroups({
+      workspaces: [],
+      workspaceId,
+      sessions: Array.from({ length: 7 }, (_, index) => ({
+        sessionId: `${workspaceId}-${index}`,
+        title: `Agent ${index}`,
+        workspaceId,
+        createdAt: NOW,
+        updatedAt: NOW - index * 1000,
+        agentMain: true,
+        agentProfileId: `a${index}`,
+      })),
+    })[0];
+
+  it("cuts the rows again when the workspace changes", () => {
+    TestBed.configureTestingModule({
+      imports: [AgentsSwitchHostComponent],
+      providers: [
+        DcfHarnessWorkspacesListStore,
+        { provide: HarnessUiApi, useValue: createFakeHarnessApi() },
+        { provide: TranslateService, useValue: translateStub() },
+      ],
+    });
+    const fixture = TestBed.createComponent(AgentsSwitchHostComponent);
+    fixture.componentInstance.group.set(groupOf("ws-a"));
+    fixture.detectChanges();
+    const find = (testId: string): HTMLElement | null =>
+      (fixture.nativeElement as HTMLElement).querySelector(`[data-testid="${testId}"]`);
+    const rowCount = (): number =>
+      find("sessions-list-agents-list")!.querySelectorAll("ngx-decaf-harness-workspaces-row").length;
+    expect(rowCount()).toBe(5);
+    find("sessions-list-agents-more")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(rowCount()).toBe(7);
+
+    fixture.componentInstance.group.set(groupOf("ws-b"));
+    fixture.detectChanges();
+    expect(rowCount()).toBe(5);
+    expect(find("sessions-list-agents-more")).not.toBeNull();
+  });
+
+  afterEach(() => {
+    TestBed.resetTestingModule();
+  });
+});
+
 describe("DcfHarnessWorkspacesPinnedComponent agents section", () => {
   let api: ReturnType<typeof createFakeHarnessApi>;
 

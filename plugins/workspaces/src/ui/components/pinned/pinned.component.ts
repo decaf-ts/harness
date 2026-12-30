@@ -7,7 +7,7 @@
  * the Orchestrations section through its optional inputs. State and actions belong to {@link DcfHarnessWorkspacesListStore};
  * the host element is `contents`.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, output, signal, untracked } from "@angular/core";
 import {
   DcfAlertComponent,
   DcfButtonComponent,
@@ -78,6 +78,8 @@ export class DcfHarnessWorkspacesPinnedComponent {
   protected readonly agentsMenuOpen = signal(false);
   /** Whether the Agents section shows every row after "Show more". */
   protected readonly expanded = signal(false);
+  /** Workspace whose rows are cut at five; a change of workspace cuts the rows again. */
+  private shownWorkspace: string | null | undefined = undefined;
   /** Rows of the Agents section drawn: the first five until "Show more". */
   protected readonly visibleRows = computed<readonly IHarnessSessionRow[]>(() => {
     const rows = this.rows() ?? this.sessionGroup().pinnedRows;
@@ -98,6 +100,21 @@ export class DcfHarnessWorkspacesPinnedComponent {
       },
     },
   ]);
+
+  constructor() {
+    effect(() => {
+      const workspace = this.sessionGroup().workspaceId ?? null;
+      untracked(() => {
+        if (this.shownWorkspace === undefined) {
+          this.shownWorkspace = workspace;
+          return;
+        }
+        if (workspace === this.shownWorkspace) return;
+        this.shownWorkspace = workspace;
+        this.expanded.set(false);
+      });
+    });
+  }
 
   /**
    * @description Fold or unfold the section.

@@ -2698,6 +2698,16 @@ describe('agents in the side menu', () => {
     expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')?.textContent).toContain('Reviewer');
   });
 
+  it('the open main conversation that no page has is in the section', async () => {
+    const openMain = agentMain('main-open', { title: 'Open agent main', updatedAt: AGENTS_NOW + 1000 });
+    api['session'] = vi.fn((id: string) =>
+      of(id === 'main-open' ? openMain : sessionSummary({ sessionId: id, workspaceId: 'ws-1' }))
+    );
+    const fixture = mount({ activeSessionId: 'main-open' });
+    expect(rowIn(fixture, 'sessions-list-agents-list', 'main-open')).not.toBeNull();
+    expect(rowIn(fixture, 'sessions-list-sessions', 'main-open')).toBeNull();
+  });
+
   it('a main conversation of the first page is in the section and the count of the others does not change', async () => {
     const fixture = mount();
     expect(rowIn(fixture, 'sessions-list-agents-list', 'main-1')).not.toBeNull();

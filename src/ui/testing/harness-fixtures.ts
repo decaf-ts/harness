@@ -392,6 +392,10 @@ export function sessionSummary(overrides: Partial<SessionSummary> & { sessionId:
  * @return {WorkspaceActivityView} The assembled activity payload.
  * @function workspaceActivity
  */
+export function workspaceActivity(overrides: Partial<WorkspaceActivityView> = {}): WorkspaceActivityView {
+  return { ...overrides };
+}
+
 /**
  * @description a fake {@link AgentConversationRow} for tests and stories.
  * @summary Defaults the call name and name to the agent id and the state to `rests`.
@@ -408,10 +412,6 @@ export function agentConversationRow(
     state: 'rests',
     ...overrides,
   };
-}
-
-export function workspaceActivity(overrides: Partial<WorkspaceActivityView> = {}): WorkspaceActivityView {
-  return { ...overrides };
 }
 
 /**
