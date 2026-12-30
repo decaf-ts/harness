@@ -36,6 +36,7 @@ import { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/
 import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import { forgetRightPanelSession } from "@decaf-ts/harness-side-panel/ui/registry";
 import { DELEGATED_SESSION_ORIGINS, SESSION_NO_WORKSPACE, type HarnessNotice } from "@decaf-ts/harness/shared";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
 import {
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
@@ -194,6 +195,7 @@ export class DcfHarnessWorkspacesListStore {
   private readonly workspaceApi = inject(HARNESS_WORKSPACE_API, { optional: true });
   private readonly apiBase = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly reads = inject(HARNESS_READS);
 
   /** Workspace scope; `null` renders every workspace grouped, and an empty text waits for one. Signal of the list input. */
   workspaceId: Signal<string | null> = signal<string | null>(null);
@@ -1375,7 +1377,7 @@ export class DcfHarnessWorkspacesListStore {
 
   /** The client that lists and launches the applications of this computer. */
   private openInClientInstance(): OpenInAppClient {
-    this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.() });
+    this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.(), reads: this.reads });
     return this.openInClient;
   }
 

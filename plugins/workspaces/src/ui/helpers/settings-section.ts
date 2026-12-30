@@ -2,6 +2,7 @@
  * @module harness-workspaces/ui/helpers/settings-section
  * @description The Workspace group of the settings page: load and save of {@link WorkspaceSettings}.
  */
+import type { HarnessReads } from "@decaf-ts/harness/shared";
 import { providerModelOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
 import {
@@ -35,6 +36,8 @@ export interface WorkspaceSettingsApi {
   baseUrl: string;
   /** Bearer token of the application, when there is one. */
   token?: string;
+  /** In-memory read cache of the page; the applications read goes through it when given. */
+  reads?: HarnessReads;
 }
 
 /** Store of the application that saves the group and updates every open screen. */
@@ -45,7 +48,12 @@ export interface WorkspaceSettingsStore {
 
 async function load(api: WorkspaceSettingsApi): Promise<Record<string, unknown>> {
   // Independent reads: all start before any answer, so no one waits for another.
-  const apps = new OpenInAppClient(api.baseUrl, { token: api.token }).apps().catch(() => undefined);
+  const apps = new OpenInAppClient(api.baseUrl, {
+    token: api.token,
+    ...(api.reads ? { reads: api.reads } : {}),
+  })
+    .apps()
+    .catch(() => undefined);
   const [values, providers, selected, found] = await Promise.all([
     api.workspaceSettings(),
     api.aiProviders().catch(() => []),

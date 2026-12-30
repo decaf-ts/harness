@@ -122,7 +122,7 @@ const orderOf = (key: string, declared: number | undefined): number | undefined 
 /** What the sections ask the providers plugin, on the address and token of the application. */
 function providersOf(api: HarnessApiClient) {
   return providersApiOf(
-    new ProvidersClient(api.baseUrl, { token: resolveHarnessApiToken() })
+    new ProvidersClient(api.baseUrl, { token: resolveHarnessApiToken(), reads: api.reads })
   );
 }
 
@@ -136,6 +136,7 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
     const providers = providersOf(api);
     return WORKSPACE_SECTION.load({
       ...apiTarget(api),
+      reads: api.reads,
       workspaceSettings: () => api.workspaceSettings(),
       aiProviders: providers.aiProviders,
       providerDefault: providers.providerDefault,
@@ -158,6 +159,7 @@ const WORKSPACE_BLOCK: PluginSettingsEntry = {
 const apiTarget = (api: HarnessApiClient) => ({
   baseUrl: api.baseUrl,
   token: resolveHarnessApiToken(),
+  reads: api.reads,
   pluginStatuses: () => api.pluginStatuses(),
 });
 

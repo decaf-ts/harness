@@ -32,6 +32,7 @@ import { Logging } from "@decaf-ts/logging";
 import { firstValueFrom } from "rxjs";
 import {
   HarnessError,
+  READ_ITEM,
 } from "@decaf-ts/harness/shared";
 import type {
   BrandingTarget,
@@ -49,6 +50,8 @@ import type {
 import type { AtFileSettings, AtFileSettingsUpdate } from "@decaf-ts/harness-files/ui";
 import { generalSettingsValues } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
+import type { HarnessReads } from "@decaf-ts/harness/shared";
 import type { GeneralSettingsValues } from "@decaf-ts/harness-core/ui/shell";
 import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
 import type { WorkspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
@@ -1114,6 +1117,8 @@ export class HarnessApiClient {
   private readonly http = inject(HttpClient);
   private readonly log = Logging.for("HarnessApiClient");
   private readonly notices = inject(DcfHarnessNoticesService, { optional: true });
+  /** The in-memory read cache of the page, shared with the clients and the plugins. */
+  readonly reads: HarnessReads = inject(HARNESS_READS);
   private pluginStatusesPromise: Promise<HarnessPluginStatus[]> | null = null;
   readonly baseUrl = resolveHarnessApiBase();
   /** Defaults of the core plugin, for the core screens (`HarnessPreferencesApi`). */
@@ -1908,24 +1913,36 @@ export class HarnessApiClient {
     return this.request<HarnessSettingsDocument>("PUT", "/settings", { values });
   }
 
-  /** Read the general settings; rejects with `404` while the core plugin is off. */
+  /** Read the general settings, from the cache when held; rejects with `404` while the core plugin is off. */
   async generalSettings(): Promise<GeneralSettingsValues> {
-    return this.request<GeneralSettingsValues>("GET", "/general-settings", undefined, { quiet: true });
+    return this.reads.read(READ_ITEM.GeneralSettings, "/general-settings", () =>
+      this.request<GeneralSettingsValues>("GET", "/general-settings", undefined, { quiet: true })
+    );
   }
 
-  /** Save some general settings; the others keep their value. */
+  /** Save some general settings; the others keep their value. Drops the held general settings, also on refusal. */
   async saveGeneralSettings(values: Partial<GeneralSettingsValues>): Promise<GeneralSettingsValues> {
-    return this.request<GeneralSettingsValues>("PUT", "/general-settings", values);
+    try {
+      return await this.request<GeneralSettingsValues>("PUT", "/general-settings", values);
+    } finally {
+      this.reads.drop(READ_ITEM.GeneralSettings);
+    }
   }
 
-  /** Read the workspace settings of the workspaces plugin. */
+  /** Read the workspace settings of the workspaces plugin, from the cache when held. */
   async workspaceSettings(): Promise<WorkspaceSettingsValues> {
-    return this.request<WorkspaceSettingsValues>("GET", "/workspace-settings", undefined, { quiet: true });
+    return this.reads.read(READ_ITEM.WorkspaceSettings, "/workspace-settings", () =>
+      this.request<WorkspaceSettingsValues>("GET", "/workspace-settings", undefined, { quiet: true })
+    );
   }
 
-  /** Save some workspace settings; the others keep their value. */
+  /** Save some workspace settings; the others keep their value. Drops the held workspace settings, also on refusal. */
   async saveWorkspaceSettings(values: Partial<WorkspaceSettingsValues>): Promise<WorkspaceSettingsValues> {
-    return this.request<WorkspaceSettingsValues>("PUT", "/workspace-settings", values);
+    try {
+      return await this.request<WorkspaceSettingsValues>("PUT", "/workspace-settings", values);
+    } finally {
+      this.reads.drop(READ_ITEM.WorkspaceSettings);
+    }
   }
 
   /** List installed plugins. */
@@ -1948,7 +1965,7 @@ export class HarnessApiClient {
       return (await this.notices.pluginStatuses()) as HarnessPluginStatus[];
     }
     if (!this.pluginStatusesPromise) {
-      const pending = this.plugins({ quiet: true });
+      const pending = this.reads.read(READ_ITEM.Plugins, "/plugins", () => this.plugins({ quiet: true }));
       this.pluginStatusesPromise = pending;
       const clear = (): void => {
         if (this.pluginStatusesPromise === pending) {

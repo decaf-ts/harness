@@ -10,7 +10,7 @@
  * `sessions/` plus one line in `SESSIONS`.
  */
 import { GENERAL_VALUES, WORKSPACE_VALUES } from '@harness/testing/general-values';
-import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
+import { ReadCache, type HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import { createHarnessStoryApi, harnessStoryValue } from '../harness-story-data';
 import { sessionEvents, turnEvents, type MockSession } from './session-fixture';
 import type { HarnessSession, HarnessSessionEvent } from '@decaf-ts/harness-core/ui/common';
@@ -242,7 +242,10 @@ export class MockServer implements MockServerContract {
    * @return {HarnessUpdates} the updates entry of the mock.
    */
   updates(): HarnessUpdates {
+    const reads = new ReadCache();
     return {
+      read: (name, key, load) => reads.read(name, key, load),
+      drop: (name) => reads.drop(name),
       observe: (name, id, changed, options) => {
         const listener: ItemListener = { name, id, changed };
         const previous = [...this.itemListeners].filter((entry) => entry.name === name && entry.id === id);

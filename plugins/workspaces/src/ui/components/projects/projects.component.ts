@@ -33,6 +33,7 @@ import {
   isPluginActive,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
@@ -155,6 +156,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   private readonly injector = inject(EnvironmentInjector);
   private readonly apiBase = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly apiToken = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly reads = inject(HARNESS_READS);
   private openInClient: OpenInAppClient | null = null;
   private openInLoaded = false;
   private loadingSubscription?: Subscription;
@@ -242,7 +244,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   /** Reads the applications of this computer once, while the open-in-app plugin is on. */
   private loadOpenInApps(): void {
     if (this.openInLoaded || !isPluginActive("open-in-app")) return;
-    const client = (this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.() }));
+    const client = (this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.(), reads: this.reads }));
     void client
       .apps()
       .then(async (apps) => {
@@ -343,7 +345,7 @@ export class DcfHarnessWorkspacesProjectsComponent implements IDecafComponent, O
   private launchOpenIn(ws: WorkspaceView, appId: string): void {
     const entry = this.openInApps().find(({ app }) => app.id === appId);
     if (!entry) return;
-    const client = this.openInClient ?? new OpenInAppClient(this.apiBase, { token: this.apiToken?.() });
+    const client = this.openInClient ?? new OpenInAppClient(this.apiBase, { token: this.apiToken?.(), reads: this.reads });
     void client
       .launch(ws.workspaceId, appId)
       .then((reason) => {

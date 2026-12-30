@@ -30,8 +30,10 @@ export { HARNESS_SHORTCUTS, shortcutDefaults } from "./shortcuts";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";
-export { DcfHarnessConnectionService, HARNESS_UPDATES } from "./connection/connection.service";
+export { DcfHarnessConnectionService, HARNESS_READS, HARNESS_UPDATES } from "./connection/connection.service";
 export type { HarnessUpdates } from "./connection/connection.service";
+export { ReadCache } from "./connection/ReadCache";
+export type { ReadCacheOptions } from "./connection/ReadCache";
 export {
   DcfHarnessNoticesService,
   applyPluginStatuses,

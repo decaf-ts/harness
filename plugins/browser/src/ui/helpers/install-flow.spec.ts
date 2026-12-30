@@ -59,6 +59,8 @@ interface Observation {
 function fakeUpdates() {
   const observed: Observation[] = [];
   const updates: HarnessUpdates = {
+    read: (_name, _key, load) => load(),
+    drop: () => undefined,
     observe: (name, id, changed, options) => {
       const entry: Observation = { name, id, changed, options, stopped: false };
       observed.push(entry);
