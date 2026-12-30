@@ -42,16 +42,22 @@ interface BudgetView {
   scope: string;
   projectId: string | null;
   limit: number;
+  daily: number | null;
   currency: string;
   warningThreshold: number;
   hardStopThreshold: number;
   providerCaps: Record<string, number>;
   spent: number;
+  spentToday: number;
   spentCurrency: string;
   warningAt: number;
   hardStopAt: number;
   usageRatio: number;
   state: string;
+  dailyState: string;
+  month: string;
+  callsWithoutPrice: number;
+  uncounted: { currency: string; amount: number }[];
   providerUsage: BudgetProviderUsage[];
   updatedAt: string | null;
 }
@@ -305,7 +311,7 @@ describe("harness server integration: /ai/budget REST surface", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 5 - spend is derived from recorded cost rows and stays compatible with /ai/cost/totals",
+    "STEP 5 - spend counts only the currency of the limit and names the others",
     async () => {
       const report = newReport();
       const cost = await libService<CostServiceLike>("harness-cost");
@@ -345,9 +351,19 @@ describe("harness server integration: /ai/budget REST surface", () => {
 
       const company = await request<BudgetView>(`${baseUrl}/ai/budget`);
       report.assertToBe(200, company.status, "company budget status");
-      report.assertToBe(6, company.body.spent, "company spend matches totals()");
-      report.assertToBe("USD", company.body.spentCurrency, "spend currency from source");
-      report.assertToBe(0.05, company.body.usageRatio, "company usage ratio");
+      report.assertToBe(
+        0,
+        company.body.spent,
+        "USD calls do not count in an EUR limit"
+      );
+      report.assertToBe("EUR", company.body.spentCurrency, "limit currency");
+      report.assertToEqual(
+        [{ currency: "USD", amount: 6 }],
+        company.body.uncounted,
+        "USD amount named, not added"
+      );
+      report.assertToBe(0, company.body.callsWithoutPrice, "no unknown price");
+      report.assertToBe(0, company.body.usageRatio, "company usage ratio");
       report.assertToBe("ok", company.body.state, "company state ok");
       report.assertToEqual(
         ["alpha", "beta", "gamma"],
@@ -357,24 +373,33 @@ describe("harness server integration: /ai/budget REST surface", () => {
 
       const alpha = providerUsage(company.body, "alpha");
       report.assertToBe(30, alpha.cap, "alpha cap echoed");
-      report.assertToBe(2, alpha.spent, "alpha spend grouped");
+      report.assertToBe(0, alpha.spent, "alpha spend in the limit currency");
       report.assertToBe("ok", alpha.state, "alpha state ok");
 
       const beta = providerUsage(company.body, "beta");
       report.assertToBe(0, beta.cap, "beta zero cap echoed");
-      report.assertToBe(3, beta.spent, "beta spend grouped");
-      report.assertToBe("hard-stop", beta.state, "zero cap with spend is hard-stop");
+      report.assertToBe(0, beta.spent, "beta spend in the limit currency");
+      report.assertToBe("ok", beta.state, "zero cap with no spend is ok");
 
       const gamma = providerUsage(company.body, "gamma");
       report.assertToBe(null, gamma.cap, "uncapped provider has null cap");
-      report.assertToBe(1, gamma.spent, "gamma spend grouped");
+      report.assertToBe(0, gamma.spent, "gamma spend in the limit currency");
       report.assertToBe("unset", gamma.state, "uncapped provider state unset");
 
       const project = await request<BudgetView>(
         `${baseUrl}/ai/budget?scope=project&projectId=proj-alpha`
       );
       report.assertToBe(200, project.status, "project budget status");
-      report.assertToBe(3, project.body.spent, "project spend filters rows by projectId");
+      report.assertToBe(
+        0,
+        project.body.spent,
+        "project spend in the limit currency"
+      );
+      report.assertToEqual(
+        [{ currency: "USD", amount: 3 }],
+        project.body.uncounted,
+        "project other currency named"
+      );
       report.assertToEqual(
         ["alpha", "gamma"],
         project.body.providerUsage.map((entry) => entry.provider),
@@ -385,17 +410,91 @@ describe("harness server integration: /ai/budget REST surface", () => {
         `${baseUrl}/ai/cost/totals`
       );
       report.assertToBe(200, costTotals.status, "cost totals status");
-      report.assertToBe(
-        company.body.spent,
-        costTotals.body.totalCost,
-        "GET /ai/cost/totals agrees with budget spend"
-      );
+      report.assertToBe(6, costTotals.body.totalCost, "cost totals unchanged");
       report.assertToBe(3, costTotals.body.calls, "cost totals call count unchanged");
 
       await submitReport(reporter, report, {
         status: company.status,
         data: { company: company.body, project: project.body, costTotals: costTotals.body },
       });
+    }
+  );
+
+  void itReportsOnFailure(
+    "limit null is stored as none, and an absent one is still 400 when nothing else changes",
+    async () => {
+      const report = newReport();
+      const set = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-clear",
+        limit: 10,
+        currency: "USD",
+      });
+      report.assertToBe(200, set.status, "set limit");
+      const cleared = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-clear",
+        limit: null,
+        currency: "USD",
+      });
+      report.assertToBe(200, cleared.status, "null limit accepted");
+      report.assertToBe(0, cleared.body.limit, "null stored as none");
+      report.assertToBe("unset", cleared.body.state, "state unset");
+      const absent = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-clear",
+        currency: "USD",
+      });
+      report.assertToBe(400, absent.status, "absent limit alone refused");
+      const absentCurrency = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-clear",
+        limit: 5,
+      });
+      report.assertToBe(400, absentCurrency.status, "absent currency alone refused");
+      const after = await request<BudgetView>(
+        `${baseUrl}/ai/budget?scope=project&projectId=proj-clear`
+      );
+      report.assertToBe(0, after.body.limit, "limit stayed none");
+      await submitReport(reporter, report, { status: cleared.status, data: cleared.body });
+    }
+  );
+
+  void itReportsOnFailure(
+    "a request with only a daily limit keeps the limit and the currency",
+    async () => {
+      const report = newReport();
+      const set = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-daily",
+        limit: 40,
+        currency: "cad",
+      });
+      report.assertToBe(200, set.status, "set limit and currency");
+      const daily = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-daily",
+        daily: 5,
+      });
+      report.assertToBe(200, daily.status, "daily accepted alone");
+      report.assertToBe(40, daily.body.limit, "limit kept");
+      report.assertToBe("CAD", daily.body.currency, "currency kept");
+      report.assertToBe(5, daily.body.daily, "daily stored");
+      const removed = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-daily",
+        daily: null,
+      });
+      report.assertToBe(200, removed.status, "daily null accepted");
+      report.assertToBe(null, removed.body.daily, "daily taken out");
+      report.assertToBe(40, removed.body.limit, "limit still kept");
+      const invalid = await putJson<BudgetView>(`${baseUrl}/ai/budget`, {
+        scope: "project",
+        projectId: "proj-daily",
+        daily: 0,
+      });
+      report.assertToBe(400, invalid.status, "daily zero refused");
+      await submitReport(reporter, report, { status: daily.status, data: daily.body });
     }
   );
 });

@@ -2,6 +2,13 @@ import "reflect-metadata";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
 import type { CostTotals } from "../../core/cost/CostService";
 import type { CostRow } from "../../core/cost/CostRow";
+import { localDay } from "../../core/cost/days";
+import {
+  spentIn,
+  type SpendFilter,
+  type SpendPeriod,
+  type SpendSum,
+} from "../../core/cost/spent";
 import { rowsOfTree, taskOfRow } from "../../core/task/cost";
 import type { BudgetStop } from "../../core/task/budget";
 import type { TaskView } from "../../core/task/types";
@@ -47,11 +54,16 @@ export interface BudgetCheckScope {
 export interface BudgetServiceDeps {
   settings: Pick<SettingsService, "get" | "update">;
   cost?: () => BudgetCostSource | undefined;
+  /** Clock of the service; `Date.now` when absent. */
+  now?: () => number;
 }
 
 interface SpendSummary {
   spent: number;
   currency: string;
+  uncounted: { currency: string; amount: number }[];
+  calls: number;
+  callsWithoutPrice: number;
   byProvider: Map<string, number>;
 }
 
@@ -78,8 +90,19 @@ function totalsOf(rows: readonly CostRow[]): CostTotals {
   );
 }
 
+function hasProviderCap(layer: BudgetLayer, provider: string | undefined): boolean {
+  return Boolean(
+    provider &&
+      Object.prototype.hasOwnProperty.call(layer.providerCaps, provider)
+  );
+}
+
 export class BudgetService {
-  constructor(private readonly deps: BudgetServiceDeps) {}
+  private readonly now: () => number;
+
+  constructor(private readonly deps: BudgetServiceDeps) {
+    this.now = deps.now ?? (() => Date.now());
+  }
 
   async get(
     options: BudgetScopeInput = {},
@@ -87,7 +110,12 @@ export class BudgetService {
   ): Promise<HarnessBudgetView> {
     const target = resolveBudgetScope(options);
     const layer = await this.layer(target, context);
-    return this.view(target, layer);
+    const source = this.cost();
+    const rows = await this.rowsOf(
+      source,
+      context === undefined ? [] : [context]
+    );
+    return this.view(target, layer, source, rows);
   }
 
   async update(input: unknown, context?: unknown): Promise<HarnessBudgetView> {
@@ -131,9 +159,13 @@ export class BudgetService {
    * tokens), then each task above it; the provider, in the company and then in
    * the project; the project; the company. A task counts the rows of its whole
    * subtree, money in USD and tokens as input plus output, and stops when what
-   * was spent is equal to the limit or above it. The provider, project and
-   * company stop where the budget view already says `hard-stop`. A layer with
-   * no limit and no cap for the provider is not in force.
+   * was spent is equal to the limit or above it. The provider and the layer
+   * limits (installation and project) are of the present local month, in the
+   * currency of the layer: the month limit stops when the spend reaches it, and
+   * then the `daily` of that layer stops when the spend of the local day
+   * reaches `hardStopThreshold` of it. A row with no project takes the project
+   * of its task. A layer with no limit, no daily and no cap for the provider is
+   * not in force.
    * @param {BudgetCheckScope} scope - the project, provider, task and tasks known.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<BudgetStop | undefined>} the cap reached, or `undefined`.
@@ -167,22 +199,26 @@ export class BudgetService {
     );
     const layerCaps = (layer: BudgetLayer): boolean =>
       layer.limit > 0 ||
-      Boolean(
-        scope.provider &&
-          Object.prototype.hasOwnProperty.call(layer.providerCaps, scope.provider)
-      );
+      (layer.daily !== undefined && layer.daily > 0) ||
+      hasProviderCap(layer, scope.provider);
     if (!taskCaps && !layerCaps(company) && !(project && layerCaps(project))) {
       return undefined;
     }
     const cost = this.cost();
-    let rows: readonly CostRow[];
-    if (!cost) {
-      rows = [];
-    } else if (typeof cost.all === "function") {
-      rows = await cost.all(...args);
-    } else {
-      rows = cost.rows();
+    const all = await this.rowsOf(cost, args);
+    if (all === undefined) {
+      return this.legacyCheck(
+        scope,
+        tasks,
+        byId,
+        chain,
+        company,
+        project,
+        projectId,
+        cost
+      );
     }
+    const rows = all;
     // A row with no projectId takes the one of its task.
     const normalized: CostRow[] = rows.map((row) => {
       if (row.projectId) return row;
@@ -190,8 +226,134 @@ export class BudgetService {
       const projectOf = owner ? byId.get(owner)?.projectId : undefined;
       return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
     });
+    const taskReached = this.taskStop(chain, normalized, tasks);
+    if (taskReached) return taskReached;
+    const now = this.now();
+    const sumFor = (
+      filter: SpendFilter,
+      period: SpendPeriod,
+      currency: string
+    ): SpendSummary =>
+      this.sumOf(normalized, filter, period, currency, now);
+    const scopeFilter = (target: ResolvedBudgetScope): SpendFilter =>
+      target.projectId ? { projectId: target.projectId } : {};
+    const providerStop = (
+      target: ResolvedBudgetScope,
+      layer: BudgetLayer
+    ): BudgetStop | undefined => {
+      if (!hasProviderCap(layer, scope.provider)) return undefined;
+      const cap = layer.providerCaps[scope.provider as string];
+      const sum = sumFor(
+        { ...scopeFilter(target), provider: scope.provider },
+        "month",
+        layer.currency
+      );
+      let state: BudgetState;
+      if (cap <= 0) {
+        state = sum.spent > 0 ? "hard-stop" : "ok";
+      } else {
+        state = ratioState(
+          sum.spent / cap,
+          layer.warningThreshold,
+          layer.hardStopThreshold
+        );
+      }
+      if (state !== "hard-stop") return undefined;
+      return {
+        cap: "provider",
+        name: scope.provider,
+        spent: round(sum.spent),
+        limit: cap,
+        unit: "money",
+        currency: layer.currency,
+        priceUnknown: sum.callsWithoutPrice > 0,
+        period: "month",
+      };
+    };
+    const layerStop = (
+      cap: "company" | "project",
+      target: ResolvedBudgetScope,
+      layer: BudgetLayer
+    ): BudgetStop | undefined => {
+      const filter = scopeFilter(target);
+      const name = cap === "project" ? target.projectId ?? undefined : undefined;
+      if (layer.limit > 0) {
+        const sum = sumFor(filter, "month", layer.currency);
+        if (sum.spent >= layer.limit) {
+          return {
+            cap,
+            ...(name ? { name } : {}),
+            spent: round(sum.spent),
+            limit: layer.limit,
+            unit: "money",
+            currency: layer.currency,
+            priceUnknown: sum.callsWithoutPrice > 0,
+            period: "month",
+          };
+        }
+      }
+      if (layer.daily !== undefined && layer.daily > 0) {
+        const sum = sumFor(filter, "day", layer.currency);
+        if (sum.spent / layer.daily >= layer.hardStopThreshold) {
+          return {
+            cap,
+            ...(name ? { name } : {}),
+            spent: round(sum.spent),
+            limit: layer.daily,
+            unit: "money",
+            currency: layer.currency,
+            priceUnknown: sum.callsWithoutPrice > 0,
+            period: "day",
+          };
+        }
+      }
+      return undefined;
+    };
+    const companyProvider = providerStop(
+      { scope: "company", projectId: null },
+      company
+    );
+    if (companyProvider) return companyProvider;
+    if (project && projectId) {
+      const projectProvider = providerStop(
+        { scope: "project", projectId },
+        project
+      );
+      if (projectProvider) return projectProvider;
+      const projectStop = layerStop(
+        "project",
+        { scope: "project", projectId },
+        project
+      );
+      if (projectStop) return projectStop;
+    }
+    const companyStop = layerStop(
+      "company",
+      { scope: "company", projectId: null },
+      company
+    );
+    if (companyStop) return companyStop;
+    return undefined;
+  }
+
+  /**
+   * @description Find a task cap reached in the chain, counting the whole life of each task
+   * @summary A task money cap counts USD rows of the task and every task below it;
+   * a token cap counts input plus output tokens. The nearest task in `chain`
+   * wins, money before tokens.
+   * @param {readonly TaskView[]} chain - the task and its ancestors.
+   * @param {readonly CostRow[]} rows - the normalized rows.
+   * @param {readonly TaskView[]} tasks - every task known.
+   * @return {BudgetStop | undefined} the task cap reached, or `undefined`.
+   * @private
+   */
+  private taskStop(
+    chain: readonly TaskView[],
+    rows: readonly CostRow[],
+    tasks: readonly TaskView[]
+  ): BudgetStop | undefined {
     for (const task of chain) {
-      const tree = rowsOfTree(task.id, normalized, tasks);
+      const tree = rowsOfTree(task.id, rows, tasks);
       const priceUnknown = tree.some((row) => row.priceKnown === false);
       if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
         const spent = tree
@@ -233,6 +395,43 @@ export class BudgetService {
         }
       }
     }
+    return undefined;
+  }
+
+  /**
+   * @description Check caps for a cost source without `all`, as before
+   * @summary The rows are the ones in memory; the limits count all of them,
+   * without a period or a currency filter.
+   * @param {BudgetCheckScope} scope - the project, provider, task and tasks known.
+   * @param {readonly TaskView[]} tasks - every task known.
+   * @param {Map<string, TaskView>} byId - the tasks by id.
+   * @param {readonly TaskView[]} chain - the task and its ancestors.
+   * @param {BudgetLayer} company - layer of the installation.
+   * @param {BudgetLayer | undefined} project - layer of the project, if any.
+   * @param {string | undefined} projectId - the project of the call.
+   * @param {BudgetCostSource | undefined} cost - the cost source in memory.
+   * @return {BudgetStop | undefined} the cap reached, or `undefined`.
+   * @private
+   */
+  private legacyCheck(
+    scope: BudgetCheckScope,
+    tasks: readonly TaskView[],
+    byId: Map<string, TaskView>,
+    chain: readonly TaskView[],
+    company: BudgetLayer,
+    project: BudgetLayer | undefined,
+    projectId: string | undefined,
+    cost: BudgetCostSource | undefined
+  ): BudgetStop | undefined {
+    const rows = cost ? cost.rows() : [];
+    const normalized: CostRow[] = rows.map((row) => {
+      if (row.projectId) return row;
+      const owner = taskOfRow(row, tasks);
+      const projectOf = owner ? byId.get(owner)?.projectId : undefined;
+      return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
+    });
+    const taskReached = this.taskStop(chain, normalized, tasks);
+    if (taskReached) return taskReached;
     const source: BudgetCostSource = {
       rows: () => normalized,
       totals: () => totalsOf(normalized),
@@ -241,13 +440,8 @@ export class BudgetService {
       target: ResolvedBudgetScope,
       layer: BudgetLayer
     ): BudgetStop | undefined => {
-      if (
-        !scope.provider ||
-        !Object.prototype.hasOwnProperty.call(layer.providerCaps, scope.provider)
-      ) {
-        return undefined;
-      }
-      const answer = this.view(target, layer, source);
+      if (!hasProviderCap(layer, scope.provider)) return undefined;
+      const answer = this.view(target, layer, source, undefined);
       const usage = answer.providerUsage.find(
         (entry) => entry.provider === scope.provider
       );
@@ -263,6 +457,7 @@ export class BudgetService {
           (row) =>
             row.provider === scope.provider && row.priceKnown === false
         ),
+        period: "month",
       };
     };
     const companyProvider = providerStop(
@@ -276,7 +471,7 @@ export class BudgetService {
         project
       );
       if (projectProvider) return projectProvider;
-      const answer = this.view({ scope: "project", projectId }, project, source);
+      const answer = this.view({ scope: "project", projectId }, project, source, undefined);
       if (answer.state === "hard-stop") {
         return {
           cap: "project",
@@ -288,13 +483,15 @@ export class BudgetService {
           priceUnknown: normalized.some(
             (row) => row.projectId === projectId && row.priceKnown === false
           ),
+          period: "month",
         };
       }
     }
     const companyAnswer = this.view(
       { scope: "company", projectId: null },
       company,
-      source
+      source,
+      undefined
     );
     if (companyAnswer.state === "hard-stop") {
       return {
@@ -304,6 +501,7 @@ export class BudgetService {
         unit: "money",
         currency: companyAnswer.currency,
         priceUnknown: normalized.some((row) => row.priceKnown === false),
+        period: "month",
       };
     }
     return undefined;
@@ -336,6 +534,58 @@ export class BudgetService {
     }
   }
 
+  private async rowsOf(
+    source: BudgetCostSource | undefined,
+    args: readonly unknown[]
+  ): Promise<readonly CostRow[] | undefined> {
+    if (!source || typeof source.all !== "function") return undefined;
+    try {
+      return await source.all(...(args as MaybeContextualArg<any>[]));
+    } catch (error: unknown) {
+      throw new HarnessError(
+        error instanceof Error ? error.message : String(error),
+        "BudgetSpendError",
+        500
+      );
+    }
+  }
+
+  /**
+   * @description Sum the calls that pass a filter in a period, in one currency
+   * @summary The only place that asks {@link spentIn} for a sum. The amount of
+   * `currency` is `spent`; the nonzero amounts of the other currencies are
+   * `uncounted` and never added to it.
+   * @param {readonly CostRow[]} rows - the calls to look at.
+   * @param {SpendFilter} filter - project, provider, agent or run to keep.
+   * @param {SpendPeriod} period - the present local month or day.
+   * @param {string} currency - the currency of the layer, in capitals.
+   * @param {number} now - the instant whose local month or day is the period.
+   * @return {SpendSummary} the amount in `currency`, the others, and the counts.
+   * @private
+   */
+  private sumOf(
+    rows: readonly CostRow[],
+    filter: SpendFilter,
+    period: SpendPeriod,
+    currency: string,
+    now: number
+  ): SpendSummary {
+    const wanted = currency.toUpperCase();
+    const sum: SpendSum = spentIn(rows, filter, period, now);
+    const uncounted = Object.entries(sum.amounts)
+      .filter(([code, amount]) => code !== wanted && amount !== 0)
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([code, amount]) => ({ currency: code, amount: round(amount) }));
+    return {
+      spent: sum.amounts[wanted] ?? 0,
+      currency: wanted,
+      uncounted,
+      calls: sum.calls,
+      callsWithoutPrice: sum.callsWithoutPrice,
+      byProvider: new Map<string, number>(),
+    };
+  }
+
   private spend(
     target: ResolvedBudgetScope,
     fallbackCurrency: string,
@@ -344,7 +594,14 @@ export class BudgetService {
     const byProvider = new Map<string, number>();
     const cost = source;
     if (!cost) {
-      return { spent: 0, currency: fallbackCurrency, byProvider };
+      return {
+        spent: 0,
+        currency: fallbackCurrency,
+        uncounted: [],
+        calls: 0,
+        callsWithoutPrice: 0,
+        byProvider,
+      };
     }
     try {
       const rows =
@@ -364,6 +621,9 @@ export class BudgetService {
         return {
           spent: totals.totalCost,
           currency: totals.currency || fallbackCurrency,
+          uncounted: [],
+          calls: totals.calls,
+          callsWithoutPrice: 0,
           byProvider,
         };
       }
@@ -376,7 +636,14 @@ export class BudgetService {
         rows.find(
           (row) => typeof row.currency === "string" && row.currency.length
         )?.currency ?? fallbackCurrency;
-      return { spent, currency, byProvider };
+      return {
+        spent,
+        currency,
+        uncounted: [],
+        calls: rows.length,
+        callsWithoutPrice: 0,
+        byProvider,
+      };
     } catch (error: unknown) {
       throw new HarnessError(
         error instanceof Error ? error.message : String(error),
@@ -389,33 +656,129 @@ export class BudgetService {
   private view(
     target: ResolvedBudgetScope,
     layer: BudgetLayer,
-    source: BudgetCostSource | undefined = this.cost()
+    source: BudgetCostSource | undefined,
+    rows: readonly CostRow[] | undefined
   ): HarnessBudgetView {
-    const spend = this.spend(target, layer.currency, source);
+    const now = this.now();
+    const month = localDay(now).slice(0, 7);
+    const filter: SpendFilter =
+      target.scope === "project" && target.projectId
+        ? { projectId: target.projectId }
+        : {};
+    const hasLimit = layer.limit > 0 || layer.daily !== undefined;
+    let spend: SpendSummary;
+    let spentToday: number;
+    let providers: string[];
+    const providerSpent = new Map<string, number>();
+    if (rows !== undefined) {
+      const monthSum = this.sumOf(
+        rows,
+        filter,
+        "month",
+        layer.currency,
+        now
+      );
+      const todaySum = this.sumOf(rows, filter, "day", layer.currency, now);
+      spentToday = round(todaySum.spent);
+      if (hasLimit) {
+        spend = monthSum;
+      } else {
+        const scoped = filter.projectId
+          ? rows.filter((row) => row.projectId === filter.projectId)
+          : rows;
+        spend = {
+          spent: scoped.reduce(
+            (total, row) =>
+              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
+            0
+          ),
+          currency:
+            scoped.find(
+              (row) => typeof row.currency === "string" && row.currency.length
+            )?.currency ?? layer.currency,
+          uncounted: monthSum.uncounted,
+          calls: scoped.length,
+          callsWithoutPrice: monthSum.callsWithoutPrice,
+          byProvider: new Map<string, number>(),
+        };
+      }
+      const names = new Set<string>(Object.keys(layer.providerCaps));
+      for (const row of rows) {
+        if (filter.projectId && row.projectId !== filter.projectId) continue;
+        if (typeof row.provider === "string" && row.provider) {
+          names.add(row.provider);
+        }
+      }
+      providers = [...names]
+        .map((provider) => ({
+          provider,
+          sum: this.sumOf(
+            rows,
+            { ...filter, provider },
+            "month",
+            layer.currency,
+            now
+          ),
+        }))
+        .filter(
+          (entry) =>
+            layer.providerCaps[entry.provider] !== undefined ||
+            entry.sum.calls > 0
+        )
+        .map((entry) => entry.provider);
+      for (const provider of providers) {
+        providerSpent.set(
+          provider,
+          round(
+            this.sumOf(
+              rows,
+              { ...filter, provider },
+              "month",
+              layer.currency,
+              now
+            ).spent
+          )
+        );
+      }
+    } else {
+      spend = this.spend(target, layer.currency, source);
+      spentToday = 0;
+      providers = [
+        ...new Set([
+          ...Object.keys(layer.providerCaps),
+          ...spend.byProvider.keys(),
+        ]),
+      ];
+      for (const provider of providers) {
+        providerSpent.set(provider, spend.byProvider.get(provider) ?? 0);
+      }
+    }
     const limit = layer.limit;
     const usageRatio = limit > 0 ? spend.spent / limit : 0;
     const state: BudgetState =
       limit > 0
+        ? spend.spent >= limit
+          ? "hard-stop"
+          : usageRatio >= layer.warningThreshold
+            ? "warning"
+            : "ok"
+        : "unset";
+    const daily = layer.daily ?? null;
+    const dailyState: BudgetState =
+      rows !== undefined && daily !== null && daily > 0
         ? ratioState(
-            usageRatio,
+            spentToday / daily,
             layer.warningThreshold,
             layer.hardStopThreshold
           )
         : "unset";
-    const providers = new Set<string>([
-      ...Object.keys(layer.providerCaps),
-      ...spend.byProvider.keys(),
-    ]);
-    const providerUsage: BudgetProviderUsage[] = [...providers]
+    const providerUsage: BudgetProviderUsage[] = providers
       .sort((left, right) => left.localeCompare(right))
       .map((provider) => {
-        const cap = Object.prototype.hasOwnProperty.call(
-          layer.providerCaps,
-          provider
-        )
+        const cap = hasProviderCap(layer, provider)
           ? layer.providerCaps[provider]
           : null;
-        const spent = spend.byProvider.get(provider) ?? 0;
+        const spent = providerSpent.get(provider) ?? 0;
         let providerRatio: number | null = null;
         let providerState: BudgetState;
         if (cap === null) {
@@ -434,7 +797,7 @@ export class BudgetService {
           provider,
           cap,
           spent,
-          currency: spend.currency,
+          currency: rows !== undefined ? layer.currency : spend.currency,
           usageRatio: providerRatio,
           state: providerState,
         };
@@ -443,16 +806,22 @@ export class BudgetService {
       scope: target.scope,
       projectId: target.projectId,
       limit,
+      daily,
       currency: layer.currency,
       warningThreshold: layer.warningThreshold,
       hardStopThreshold: layer.hardStopThreshold,
       providerCaps: { ...layer.providerCaps },
       spent: round(spend.spent),
+      spentToday,
       spentCurrency: spend.currency,
       warningAt: round(limit * layer.warningThreshold),
       hardStopAt: round(limit * layer.hardStopThreshold),
       usageRatio: round(usageRatio),
       state,
+      dailyState,
+      month,
+      callsWithoutPrice: spend.callsWithoutPrice,
+      uncounted: spend.uncounted,
       providerUsage,
       updatedAt: layer.updatedAt,
     };

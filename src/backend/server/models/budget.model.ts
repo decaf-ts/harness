@@ -6,6 +6,8 @@ export type BudgetState = "unset" | "ok" | "warning" | "hard-stop";
 
 export interface BudgetLayer {
   limit: number;
+  /** Limit of the present local day in `currency`; absent means none. */
+  daily?: number;
   currency: string;
   warningThreshold: number;
   hardStopThreshold: number;
@@ -31,16 +33,24 @@ export interface HarnessBudgetView {
   scope: BudgetScope;
   projectId: string | null;
   limit: number;
+  daily: number | null;
   currency: string;
   warningThreshold: number;
   hardStopThreshold: number;
   providerCaps: Record<string, number>;
   spent: number;
+  spentToday: number;
   spentCurrency: string;
   warningAt: number;
   hardStopAt: number;
   usageRatio: number;
   state: BudgetState;
+  dailyState: BudgetState;
+  /** Local month of the sums, `YYYY-MM`. */
+  month: string;
+  callsWithoutPrice: number;
+  /** Amounts of the other currencies of the month; never added to `spent`. */
+  uncounted: { currency: string; amount: number }[];
   providerUsage: BudgetProviderUsage[];
   updatedAt: string | null;
 }
@@ -53,6 +63,7 @@ export interface BudgetScopeInput {
 
 export interface BudgetUpdateInput extends BudgetScopeInput {
   limit?: unknown;
+  daily?: unknown;
   currency?: unknown;
   warningThreshold?: unknown;
   hardStopThreshold?: unknown;
@@ -127,8 +138,10 @@ function parseLayer(value: unknown): BudgetLayer | null {
     finite(value.hardStopThreshold) ?? DEFAULT_BUDGET_HARD_STOP_THRESHOLD;
   if (warningThreshold <= 0 || hardStopThreshold <= 0) return null;
   if (warningThreshold > hardStopThreshold) return null;
+  const daily = finite(value.daily);
   return {
     limit,
+    ...(daily !== undefined && daily > 0 ? { daily } : {}),
     currency: currency.toUpperCase(),
     warningThreshold,
     hardStopThreshold,
@@ -209,17 +222,59 @@ export function normalizeBudgetLayer(
   input: BudgetUpdateInput,
   existing: BudgetLayer
 ): BudgetLayer {
-  const limit = finite(input.limit);
-  if (limit === undefined || limit <= 0) {
-    throw budgetValidationError(
-      "Budget limit must be a positive finite number"
-    );
+  const scopeFields = new Set(["scope", "scopeId", "projectId", "limit", "currency"]);
+  const changesAnotherField = Object.entries(input as Record<string, unknown>).some(
+    ([key, value]) => value !== undefined && !scopeFields.has(key)
+  );
+  let limit: number;
+  if (input.limit === null) {
+    limit = 0;
+  } else if (input.limit === undefined) {
+    if (!changesAnotherField) {
+      throw budgetValidationError(
+        "Budget limit must be a positive finite number"
+      );
+    }
+    limit = existing.limit;
+  } else {
+    const value = finite(input.limit);
+    if (value === undefined || value <= 0) {
+      throw budgetValidationError(
+        "Budget limit must be a positive finite number"
+      );
+    }
+    limit = value;
   }
-  const currency = text(input.currency);
-  if (!currency || !CURRENCY_PATTERN.test(currency)) {
-    throw budgetValidationError(
-      "Budget currency must be a three-letter ISO 4217 code"
-    );
+  let currency: string;
+  if (input.currency === undefined) {
+    if (!changesAnotherField) {
+      throw budgetValidationError(
+        "Budget currency must be a three-letter ISO 4217 code"
+      );
+    }
+    currency = existing.currency;
+  } else {
+    const value = text(input.currency);
+    if (!value || !CURRENCY_PATTERN.test(value)) {
+      throw budgetValidationError(
+        "Budget currency must be a three-letter ISO 4217 code"
+      );
+    }
+    currency = value.toUpperCase();
+  }
+  let daily: number | undefined;
+  if (input.daily === undefined) {
+    daily = existing.daily;
+  } else if (input.daily === null) {
+    daily = undefined;
+  } else {
+    const value = finite(input.daily);
+    if (value === undefined || value <= 0) {
+      throw budgetValidationError(
+        "daily must be a positive finite number, or null"
+      );
+    }
+    daily = value;
   }
   const warningThreshold =
     input.warningThreshold === undefined
@@ -250,7 +305,8 @@ export function normalizeBudgetLayer(
       : normalizeProviderCaps(input.providerCaps);
   return {
     limit,
-    currency: currency.toUpperCase(),
+    ...(daily !== undefined ? { daily } : {}),
+    currency,
     warningThreshold,
     hardStopThreshold,
     providerCaps,
