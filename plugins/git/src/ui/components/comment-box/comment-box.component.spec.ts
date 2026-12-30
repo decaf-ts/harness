@@ -1,0 +1,85 @@
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import en from "../../i18n/en.json";
+import { DcfHarnessGitCommentBoxComponent } from "./comment-box.component";
+
+describe("DcfHarnessGitCommentBoxComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessGitCommentBoxComponent>;
+  const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
+  const one = (testid: string) => root().querySelector<HTMLElement>(`[data-testid="${testid}"]`);
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitCommentBoxComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.setDefaultLang("en");
+    translate.use("en");
+  });
+
+  afterEach(() => fixture?.destroy());
+
+  function mount(inputs: Record<string, unknown> = {}): void {
+    fixture = TestBed.createComponent(DcfHarnessGitCommentBoxComponent);
+    fixture.componentRef.setInput("line", 13);
+    for (const [name, value] of Object.entries(inputs)) fixture.componentRef.setInput(name, value);
+    fixture.detectChanges();
+  }
+
+  it("[GP-C40] shows Line n, placeholder, pencil and send, sends on Enter and closes on Escape", async () => {
+    const sent: string[] = [];
+    let closed = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitCommentBoxComponent);
+    fixture.componentInstance.sendEvent.subscribe((text) => sent.push(text));
+    fixture.componentInstance.closeEvent.subscribe(() => (closed += 1));
+    fixture.componentRef.setInput("line", 13);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
+    const field = one("git-comment-text") as HTMLTextAreaElement;
+    expect(field.placeholder).toBe("Tell the agent what to change");
+    expect(document.activeElement).toBe(field);
+    expect(one("git-comment-next")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(true);
+    field.value = "rename this";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    expect(one("git-comment-next")!.hasAttribute("disabled")).toBe(false);
+    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(false);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true }));
+    fixture.detectChanges();
+    expect(sent).toEqual([]);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    expect(sent).toEqual(["rename this"]);
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    expect(closed).toBe(1);
+    expect((one("git-comment-text") as HTMLTextAreaElement).value).toBe("");
+  });
+
+  it("[GP-C41] emits the text with pencil, labels removed lines and blocks send without a chat", () => {
+    const added: string[] = [];
+    fixture = TestBed.createComponent(DcfHarnessGitCommentBoxComponent);
+    fixture.componentInstance.addEvent.subscribe((text) => added.push(text));
+    fixture.componentRef.setInput("line", 4);
+    fixture.componentRef.setInput("removed", true);
+    fixture.componentRef.setInput("sendDisabled", true);
+    fixture.detectChanges();
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 4 (removed)");
+    const field = one("git-comment-text") as HTMLTextAreaElement;
+    field.value = "keep this line";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    expect(one("git-comment-send")!.hasAttribute("disabled")).toBe(true);
+    expect(one("git-comment-send")!.getAttribute("title")).toBe("No conversation on screen");
+    one("git-comment-next")!.click();
+    fixture.detectChanges();
+    expect(added).toEqual(["keep this line"]);
+    mount({ sendDisabled: false });
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
+  });
+});
