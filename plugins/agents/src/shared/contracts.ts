@@ -61,7 +61,10 @@ export interface AgentTeamView {
   readonly name?: string;
   readonly reviewerAgentId?: string;
   readonly nodes?: ReadonlyArray<{
+    readonly id?: string;
     readonly agentProfileId?: string;
     readonly reviewerAgentId?: string;
+    /** Place above this one in the team; absent at the top. */
+    readonly parentNodeId?: string;
   }>;
 }

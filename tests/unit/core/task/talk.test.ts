@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { TeamRules } from "../../../../src/backend/core/hierarchy/types";
-import { mayTalk, talkReach } from "../../../../src/backend/core/task/talk";
+import { mayAskCode, mayTalk, talkReach } from "../../../../src/backend/core/task/talk";
 
 /** A team tree: each key is an agent and its value the children directly under it. */
 function team(id: string, tree: Record<string, string[]>): TeamRules {
@@ -202,5 +202,30 @@ describe("mayTalk with the value any", () => {
     );
     expect(decision.allowed).toBe(true);
     expect(decision.targets).toEqual(["person", "lead"]);
+  });
+});
+
+describe("who may ask for code", () => {
+  const rules = team("one", { lead: ["mid"], mid: ["leaf"], leaf: [] });
+  const table: Array<{
+    name: string;
+    agent: string;
+    stored: boolean | undefined;
+    teams: TeamRules[];
+    expected: boolean;
+  }> = [
+    { name: "root with no stored choice asks", agent: "lead", stored: undefined, teams: [rules], expected: true },
+    { name: "middle with no stored choice asks", agent: "mid", stored: undefined, teams: [rules], expected: true },
+    { name: "leaf with no stored choice does not ask", agent: "leaf", stored: undefined, teams: [rules], expected: false },
+    { name: "who is in no team and stored nothing does not ask", agent: "solo", stored: undefined, teams: [], expected: false },
+    { name: "stored true lets a leaf ask", agent: "leaf", stored: true, teams: [rules], expected: true },
+    { name: "stored true lets who is in no team ask", agent: "solo", stored: true, teams: [], expected: true },
+    { name: "stored false stops a root", agent: "lead", stored: false, teams: [rules], expected: false },
+    { name: "stored false stops a middle", agent: "mid", stored: false, teams: [rules], expected: false },
+    { name: "stored false stops who is in no team", agent: "solo", stored: false, teams: [], expected: false },
+  ];
+
+  it.each(table)("$name", ({ agent, stored, teams, expected }) => {
+    expect(mayAskCode(agent, stored, teams)).toBe(expected);
   });
 });

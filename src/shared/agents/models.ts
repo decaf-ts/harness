@@ -99,6 +99,9 @@ export class AgentProfile extends Model {
   @column("use_memory")
   useMemory?: boolean;
 
+  @column("ask_code")
+  askCode?: boolean;
+
   @column("project_instructions")
   projectInstructions?: boolean;
 

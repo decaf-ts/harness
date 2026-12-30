@@ -347,6 +347,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
     effect(() => {
       void this.state.loadModels();
       void this.state.ensureLoaded();
+      void this.state.loadTeams();
     });
     // The instructions draft follows the agent on screen and a stored change (a restore), never
     // another field save or the echo of the save of the text being typed.
@@ -418,6 +419,25 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   /** Whether a switch of an agent is on; absent means the default of the server. */
   protected switchOn(agent: AgentProfileView, field: "useMemory" | "projectInstructions"): boolean {
     return agent[field] !== false;
+  }
+
+  /** Whether the agent on screen leads others in a team: a place with another place under it. */
+  protected readonly leads = computed<boolean>(() => {
+    const agent = this.agent();
+    const teams = this.state.teams();
+    if (!agent || !teams) return false;
+    return teams.some((team) => {
+      const nodes = team.nodes ?? [];
+      return nodes.some(
+        (node) =>
+          node.agentProfileId === agent.id && nodes.some((other) => other.parentNodeId === node.id)
+      );
+    });
+  });
+
+  /** Whether the code switch of an agent is on: the stored choice, else whether it leads others. */
+  protected askCodeOn(agent: AgentProfileView): boolean {
+    return agent.askCode ?? this.leads();
   }
 
   /** Publication state of the agent. */
@@ -536,7 +556,7 @@ export class DcfHarnessAgentsPaneComponent implements IDecafComponent, OnInit, O
   }
 
   /** Saves a switch of the agent. */
-  protected commitSwitch(field: "useMemory" | "projectInstructions", event: unknown): void {
+  protected commitSwitch(field: "useMemory" | "projectInstructions" | "askCode", event: unknown): void {
     this.patchField(field, textOf(event) === "true");
   }
 

@@ -687,6 +687,48 @@ describe("harness server integration: the agents plugin", () => {
     }
   });
 
+  it("the permission of code is kept, published and taken away", async () => {
+    const { server, base } = await boot();
+    try {
+      const created = await createAgent(base, { name: "Code Asker", persona: "asks" });
+      expect(created.askCode).toBeUndefined();
+      const patched = await call(base, "PATCH", `/agents/${created.id}`, { askCode: true });
+      expect(patched.status, patched.text).toBe(200);
+      expect(patched.body.askCode).toBe(true);
+      const fetched = await call(base, "GET", `/agents/${created.id}`);
+      expect(fetched.status, fetched.text).toBe(200);
+      expect(fetched.body.askCode).toBe(true);
+      const published = await call(base, "POST", `/agents/${created.id}/publish`);
+      expect(published.status, published.text).toBe(201);
+      const first = await call(base, "GET", `/agents/${created.id}/versions/1`);
+      expect(first.status, first.text).toBe(200);
+      expect(first.body.snapshot.askCode).toBe(true);
+      const cleared = await call(base, "PATCH", `/agents/${created.id}`, { askCode: null });
+      expect(cleared.status, cleared.text).toBe(200);
+      expect(cleared.body.askCode).toBeUndefined();
+      const afterClear = await call(base, "GET", `/agents/${created.id}`);
+      expect(afterClear.status, afterClear.text).toBe(200);
+      expect(afterClear.body.askCode).toBeUndefined();
+      expect(afterClear.body.state).toBe("changed");
+      const off = await call(base, "PATCH", `/agents/${created.id}`, { askCode: false });
+      expect(off.status, off.text).toBe(200);
+      expect(off.body.askCode).toBe(false);
+      const second = await call(base, "POST", `/agents/${created.id}/publish`);
+      expect(second.status, second.text).toBe(201);
+      const versionTwo = await call(base, "GET", `/agents/${created.id}/versions/2`);
+      expect(versionTwo.status, versionTwo.text).toBe(200);
+      expect(versionTwo.body.snapshot.askCode).toBe(false);
+      const restored = await call(base, "POST", `/agents/${created.id}/versions/1/restore`);
+      expect(restored.status, restored.text).toBe(201);
+      expect(restored.body.askCode).toBe(true);
+      const refused = await call(base, "PATCH", `/agents/${created.id}`, { askCode: "yes" });
+      expect(refused.status, refused.text).toBe(400);
+      expect(refused.text).toContain("askCode");
+    } finally {
+      await close(server);
+    }
+  });
+
   it("a text above the limit is refused with its name", async () => {
     const { server, base } = await boot();
     try {

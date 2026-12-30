@@ -176,6 +176,10 @@ export class Task extends Model {
   @prop()
   endedBy?: "failed" | "stopped";
 
+  /** The person stopped who asked: the end of the card wakes nobody. */
+  @prop()
+  quiet?: boolean;
+
   /** Whether worktrees are asked for the task. */
   @prop()
   worktrees?: boolean;

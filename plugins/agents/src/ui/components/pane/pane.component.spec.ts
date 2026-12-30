@@ -52,7 +52,12 @@ let fixture: ComponentFixture<HostComponent>;
 let rows: AgentProfileView[];
 let api: Record<string, ReturnType<typeof vi.fn>>;
 let transport: Record<string, ReturnType<typeof vi.fn>>;
-let listTeams: (next: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[]) => void;
+type SpecTeam = {
+  id: string;
+  name?: string;
+  nodes?: { id?: string; agentProfileId?: string; parentNodeId?: string }[];
+};
+let listTeams: (next: SpecTeam[]) => void;
 
 const all = (selector: string): HTMLElement[] => [...document.querySelectorAll<HTMLElement>(selector)];
 const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null => document.querySelector<T>(selector);
@@ -106,7 +111,8 @@ async function pick(testId: string, text: string): Promise<void> {
 
 async function mount(
   initial: AgentProfileView[] = [agent("a", "Alpha"), agent("b", "Beta")],
-  workspaceId: string | null = null
+  workspaceId: string | null = null,
+  initialTeams: SpecTeam[] = []
 ): Promise<void> {
   rows = initial.map((entry) => ({ ...entry }));
   api = createHarnessApi<ReturnType<typeof vi.fn>>((implementation) => vi.fn(implementation));
@@ -128,7 +134,7 @@ async function mount(
     selectWorkspace: async () => undefined,
     newSession: async () => undefined,
   };
-  const teams: { id: string; name?: string; nodes?: { agentProfileId?: string }[] }[] = [];
+  const teams: SpecTeam[] = [...initialTeams];
   transport = fakeAgentsTransport(rows, { teams });
   listTeams = (next) => teams.splice(0, teams.length, ...next);
   TestBed.resetTestingModule();
@@ -404,17 +410,73 @@ describe("the agent pane", () => {
   it("B15/R7 the first row under a heading has no top padding; Memória keeps its line; the last row of a section has no bottom padding", async () => {
     await mount();
     const rows = [...document.querySelectorAll<HTMLElement>('[data-testid="agents-section-use"] [data-testid="settings-item"]')];
-    expect(rows.length).toBe(3);
+    expect(rows.length).toBe(4);
     expect(rows[0].className).toContain("pt-0");
-    // Memória is followed by fields: it is not the last row and keeps its hairline (SPEC 2).
+    // Memória is followed by the code switch and fields: neither is the last row and both keep their hairline (SPEC 2).
     expect(rows[2].className).not.toContain("pb-0");
     expect(rows[2].className).not.toContain("border-b-0");
     expect(rows[2].className).toContain("border-b ");
+    expect(rows[3].className).not.toContain("border-b-0");
+    expect(rows[3].className).toContain("border-b ");
     const model = [...document.querySelectorAll<HTMLElement>('[data-testid="agents-section-model"] [data-testid="settings-item"]')].at(-1)!;
     expect(model.className).toContain("pb-0");
     expect(model.className).toContain("border-b-0");
   });
 
+
+  it("the switch of code is on for who leads, and sends what the person chose", async () => {
+    await mount(
+      [
+        agent("a", "Alpha"),
+        agent("b", "Beta"),
+        agent("c", "Gamma", { askCode: false }),
+      ],
+      null,
+      [
+        {
+          id: "t1",
+          name: "Core team",
+          nodes: [
+            { id: "n1", agentProfileId: "a" },
+            { id: "n2", agentProfileId: "b", parentNodeId: "n1" },
+            { id: "n3", agentProfileId: "c", parentNodeId: "n1" },
+          ],
+        },
+      ]
+    );
+    const state = TestBed.inject(DcfHarnessAgentsService);
+    await until(() => expect(state.selectedId()).toBe("a"));
+    await until(() => expect(state.teams()).not.toBeNull());
+    await settle();
+    const box = (): HTMLInputElement =>
+      byId("agents-ask-code")!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    expect(box().checked).toBe(true);
+    transport["update"].mockClear();
+    box().click();
+    await settle();
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("a", { askCode: false }, {}));
+    expect(box().checked).toBe(false);
+    row("b")!.click();
+    await settle();
+    await until(() => expect(state.selectedId()).toBe("b"));
+    expect(box().checked).toBe(false);
+    transport["update"].mockClear();
+    box().click();
+    await settle();
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("b", { askCode: true }, {}));
+    expect(box().checked).toBe(true);
+    row("c")!.click();
+    await settle();
+    await until(() => expect(state.selectedId()).toBe("c"));
+    expect(box().checked).toBe(false);
+    transport["update"].mockClear();
+    box().click();
+    await settle();
+    await until(() => expect(transport["update"]).toHaveBeenCalledWith("c", { askCode: true }, {}));
+    state.teams.set(null);
+    fixture.detectChanges();
+    expect(box().disabled).toBe(true);
+  });
 
   it("R6 starts a new undo history when another agent has the same instructions", async () => {
     await mount([

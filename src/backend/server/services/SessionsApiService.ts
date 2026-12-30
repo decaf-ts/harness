@@ -2199,7 +2199,7 @@ export class SessionsApiService extends Service {
       try {
         await Service.get<TaskFlowService>(
           "harness-task-flow"
-        ).conversationClosed(sessionId, ...args);
+        ).conversationClosed(sessionId, { stop: true }, ...args);
       } catch (error: unknown) {
         log.warn(`Could not end the talks of "${sessionId}"`, error);
       }
