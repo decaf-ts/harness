@@ -361,7 +361,7 @@ describe('HarnessBoardPage', () => {
     expect(fixture.componentInstance.selectedTask()?.status).toBe('done');
   });
 
-  it('dragging to In progress asks to start and shows the refusal', () => {
+  it('sends the column by drag and by keyboard and shows a refusal', () => {
     const task = taskView({ id: 't1', title: 'Ship the board', status: 'todo' });
     api.board.mockReturnValue(
       of(
@@ -371,11 +371,36 @@ describe('HarnessBoardPage', () => {
         ])
       )
     );
-    api.startTask.mockReturnValue(
-      throwError(() => ({ status: 409, error: { message: 'Choose an agent first' } }))
+    api.moveTaskToColumn.mockReturnValue(
+      of(taskView({ id: 't1', title: 'Ship the board', status: 'in_progress', columnId: 'in_progress' }))
     );
 
     const fixture = mount();
+    const root = harnessRoot(fixture);
+    fixture.componentInstance.onMoved({
+      task,
+      fromColumn: 'todo',
+      toColumn: 'in_progress',
+      previousIndex: 0,
+      currentIndex: 0,
+    });
+    fixture.detectChanges();
+    expect(api.moveTaskToColumn).toHaveBeenNthCalledWith(1, 't1', 'in_progress', undefined);
+    expect(api.transitionTask).not.toHaveBeenCalled();
+
+    const key = (name: string, code = '') => {
+      const card = root.querySelector('[data-kanban-task-id="t1"]') as HTMLElement;
+      card.dispatchEvent(new KeyboardEvent('keydown', { key: name, code, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    key(' ', 'Space');
+    key('ArrowRight');
+    key('Enter');
+    expect(api.moveTaskToColumn).toHaveBeenNthCalledWith(2, 't1', 'in_progress', undefined);
+
+    api.moveTaskToColumn.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: { message: 'Choose an agent first' } }))
+    );
     fixture.componentInstance.onMoved({
       task,
       fromColumn: 'todo',
@@ -385,13 +410,145 @@ describe('HarnessBoardPage', () => {
     });
     fixture.detectChanges();
 
-    expect(api.startTask).toHaveBeenCalledWith('t1');
-    expect(api.transitionTask).not.toHaveBeenCalled();
     const alert = harnessRoot(fixture).querySelector('ngx-decaf-alert[data-testid="board-alert"]');
     expect(normalizeText(alert?.textContent)).toContain('Choose an agent first');
+    expect(root.querySelector('[data-column-id="todo"] [data-testid="board-card-t1"]')).not.toBeNull();
     (alert!.querySelector('button') as HTMLButtonElement).click();
     fixture.detectChanges();
     expect(fixture.componentInstance.actionError()).toBeNull();
+  });
+
+  it('asks before a column that cancels', async () => {
+    const task = taskView({ id: 't1', title: 'Ship the board', status: 'todo' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [task]),
+          boardColumn('cancelled', ['cancelled'], []),
+        ])
+      )
+    );
+    api.moveTaskToColumn.mockReturnValue(of(taskView({ id: 't1', title: 'Ship the board', status: 'cancelled', columnId: 'cancelled' })));
+
+    const fixture = mount();
+    confirmBoard.mockResolvedValue(false);
+    fixture.componentInstance.onMoved({
+      task,
+      fromColumn: 'todo',
+      toColumn: 'cancelled',
+      previousIndex: 0,
+      currentIndex: 0,
+    });
+    await flushBoard(fixture);
+    expect(confirmBoard).toHaveBeenCalled();
+    expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+    expect(api.board).toHaveBeenCalledTimes(2);
+
+    confirmBoard.mockResolvedValue(true);
+    fixture.componentInstance.onMoved({
+      task,
+      fromColumn: 'todo',
+      toColumn: 'cancelled',
+      previousIndex: 0,
+      currentIndex: 0,
+    });
+    await flushBoard(fixture);
+    expect(api.moveTaskToColumn).toHaveBeenCalledWith('t1', 'cancelled', undefined);
+  });
+
+  it('draws each card in the column the server gave', () => {
+    const first = taskView({ id: 'task-a', title: 'First', status: 'todo' });
+    const second = taskView({ id: 'task-b', title: 'Second', status: 'todo' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [first]),
+          { ...boardColumn('qa', ['todo'], [second]), title: 'QA', origin: 'plugin' },
+        ])
+      )
+    );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+
+    expect(root.querySelector('[data-column-id="todo"] [data-testid="board-card-task-a"]')).not.toBeNull();
+    expect(root.querySelector('[data-column-id="qa"] [data-testid="board-card-task-b"]')).not.toBeNull();
+    expect(root.querySelector('[data-column-id="todo"] [data-testid="board-card-task-b"]')).toBeNull();
+    expect(fixture.componentInstance.kanbanConfig().status(first)).toBe('todo');
+    expect(fixture.componentInstance.kanbanConfig().status(second)).toBe('qa');
+  });
+
+  it('uses the title of a plugin column', () => {
+    const translate = TestBed.inject(TranslateService) as unknown as { instant: Mock };
+    translate.instant.mockImplementation((key: string) => {
+      const titles: Record<string, string> = {
+        'harness.board.column.todo': 'Planned',
+        'harness.board.column.qa': 'QA from key',
+        'QA Review': 'QA Review',
+      };
+      return titles[key] ?? key;
+    });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], []),
+          { ...boardColumn('qa', ['todo'], []), title: 'QA Review', origin: 'plugin' },
+          { ...boardColumn('qa-key', ['todo'], []), title: 'harness.board.column.qa', origin: 'plugin' },
+        ])
+      )
+    );
+
+    const fixture = mount();
+
+    expect(fixture.componentInstance.kanbanConfig().columns).toEqual([
+      { id: 'todo', title: 'Planned' },
+      { id: 'qa', title: 'QA Review' },
+      { id: 'qa-key', title: 'QA from key' },
+    ]);
+  });
+
+  it('a wide agent asks for the credential and sends the column again', async () => {
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    const task = taskView({ id: 't1', title: 'Ship the board', status: 'todo' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [task]),
+          boardColumn('in_progress', ['in_progress'], []),
+        ])
+      )
+    );
+    api.moveTaskToColumn
+      .mockReturnValueOnce(
+        throwError(() => ({ status: 401, error: '[ApprovalRequiredError][401] approval required' }))
+      )
+      .mockReturnValue(
+        of(taskView({ id: 't1', title: 'Ship the board', status: 'in_progress', columnId: 'in_progress' }))
+      );
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    fixture.componentInstance.onMoved({
+      task,
+      fromColumn: 'todo',
+      toColumn: 'in_progress',
+      previousIndex: 0,
+      currentIndex: 0,
+    });
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-approval"]')).not.toBeNull();
+    const input = root
+      .querySelector('[data-testid="board-approval-token"]')!
+      .querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await flushBoard(fixture);
+    root.querySelector('[data-testid="board-approval-submit"]')!.querySelector('button')!.click();
+    await flushBoard(fixture);
+
+    expect(api.moveTaskToColumn).toHaveBeenCalledTimes(2);
+    expect(api.moveTaskToColumn).toHaveBeenLastCalledWith('t1', 'in_progress', { token: 'the-token' });
+    expect(root.querySelector('[data-testid="board-approval"]')).toBeNull();
   });
 
   it('shows for whom a card waits', () => {

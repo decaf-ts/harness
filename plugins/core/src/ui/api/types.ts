@@ -427,6 +427,8 @@ export interface TaskView {
   title: string;
   description?: string;
   status: TaskStatus;
+  /** Board column the task was placed in, when one was chosen; absent reads the column of its status. */
+  columnId?: string;
   priority: TaskPriority;
   projectId?: string;
   /** Workspace the task belongs to, inside its project. */
@@ -826,7 +828,9 @@ export interface CommandDispatchResult {
 /**
  * @description One column of the harness board.
  * @summary Groups the tasks currently in its {@link TaskStatus} band under a
- * display title.
+ * display title. `status` is the one status the column holds, `origin` says
+ * who owns it (a base column, a plugin column or one of a person) and `total`
+ * counts every card of the column, which may exceed the cards drawn.
  * @interface BoardColumnView
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -834,7 +838,14 @@ export interface CommandDispatchResult {
 export interface BoardColumnView {
   id: string;
   title: string;
+  /** The one status the column holds. */
+  status: TaskStatus;
+  /** Statuses grouped by the column; kept for the boards that read it. */
   statuses: TaskStatus[];
+  /** Who owns the column: the base, a plugin, or a person. */
+  origin: 'core' | 'plugin' | 'person';
+  /** Number of cards of the column, including the ones not drawn. */
+  total: number;
   tasks: TaskView[];
 }
 
