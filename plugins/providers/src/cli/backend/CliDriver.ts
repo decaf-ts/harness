@@ -35,6 +35,28 @@ export interface CliConfig {
   processes: CliProcesses;
 }
 
+/** One tool of the harness given to the program. */
+export interface CliHostTool {
+  /** Canonical name of the tool in the harness. */
+  name: string;
+  /** What the tool does, as the model reads it. */
+  description: string;
+  /** JSON Schema of its arguments. */
+  parameters: Record<string, unknown>;
+  /**
+   * Runs the tool for the conversation through the registry of the harness.
+   * @param input - arguments of the call.
+   * @param callId - id of the call.
+   * @param signal - aborts the call when the program stops waiting.
+   * @return the model-facing content and whether it failed.
+   */
+  run(
+    input: Record<string, unknown>,
+    callId: string,
+    signal: AbortSignal
+  ): Promise<{ content: string; isError?: boolean }>;
+}
+
 /** What the person answered, or a rule decided, about one tool of the CLI. */
 export type CliVerdict = { allowed: true } | { allowed: false; message: string };
 
@@ -97,6 +119,8 @@ export interface CliRequest {
   signal?: AbortSignal;
   /** Told for each message the program reads and each tool it opens or closes, so the task flow sees it work. */
   onActivity?: (tool?: { id: string; name: string; done?: true }) => void;
+  /** Tools of the harness the program may call in this conversation, given in the same process. */
+  hostTools?: CliHostTool[];
 }
 
 /** One part of an answer; `session` has the id the CLI gave to its session. A failure is thrown. */
@@ -157,6 +181,8 @@ export interface CliDriver {
    * is `false`. A driver that does not declare `true` has the turn refused instead of loading them.
    */
   readonly honorsProjectInstructions?: boolean;
+  /** Whether the driver can give the program tools of the harness (`request.hostTools`) in the same process. */
+  readonly hostTools?: boolean;
   /** One message answered by a process of its own. */
   turn(request: CliRequest): AsyncIterable<CliChunk>;
   /**

@@ -86,6 +86,7 @@ export class CliModels {
       service: this.serviceOf(row.id, llmCore),
       pluginId: this.host.deps.pluginId ?? "providers",
       ownTools: true,
+      ...(this.host.known(row.id).driver.hostTools ? { hostTools: true } : {}),
     };
     this.offered.set(row.id, registerLlmProvider(contribution));
   }

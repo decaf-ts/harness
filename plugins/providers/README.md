@@ -255,6 +255,17 @@ by the next process.
 - `stale: true` marks a last known state. Its `reason` is `unanswered`, when the program was asked and did not tell, or `renewal`: the
   login expired and can be renewed, so only a conversation starts the program.
 
+### Tools of a team
+
+In a conversation of a team, the `task_*` tools that the team listener chose for the turn and `skill` while the conversation has
+the skills of its phases reach the program as a server in the same process, named `harness_team` (`mcp__harness_team__<tool>`), always
+loaded. A call runs through the tool registry of the harness with the conversation as its session; nothing is given in an ordinary
+conversation, and no port, file or socket is opened. `harness_team` is refused for a server of the person, and a row stored before
+with that name is left out. A kept process starts again when the tools of the turn change (an agent added under the lead is in the
+description and the enum of `task_plan`). In a reviewer conversation nobody is asked: the reading tools pass, `shell` only with a
+command of the reading list and no shell metacharacter, and every other tool is refused with the review text. The Agent SDK and
+`zod` are loaded when the server is built, so a computer without them keeps every other part of the plugin.
+
 ## Models
 
 - A provider may have no model: it is stored, its connection test and its model
