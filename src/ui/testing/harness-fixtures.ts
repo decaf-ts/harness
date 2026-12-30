@@ -332,6 +332,7 @@ export function projectView(overrides: Partial<ProjectView> & { id: string; name
   return {
     description: undefined,
     workspaceId: undefined,
+    workspaceIds: overrides.workspaceId ? [overrides.workspaceId] : [],
     defaultBranch: undefined,
     visibility: 'team',
     createdAt: NOW,

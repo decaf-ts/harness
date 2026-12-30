@@ -29,7 +29,7 @@ export interface BudgetGateDependencies {
   budget: Promise<Pick<BudgetService, "check">>;
   sessions: Pick<SessionLogService, "getSession">;
   tasks: Pick<TaskService, "list">;
-  projects: Pick<ProjectService, "listByWorkspace">;
+  projects: Pick<ProjectService, "projectOf">;
   flow: TaskFlowService | (() => TaskFlowService);
 }
 
@@ -110,14 +110,12 @@ export function registerBudgetGate(
       task = session.taskId
         ? tasks.find((entry) => entry.id === session!.taskId)
         : openMainTask(session, tasks) ?? openConsult(session, tasks);
-      let projectId = task?.projectId ?? session.projectId;
-      if (!projectId && session.workspaceId) {
-        const projects = await deps.projects.listByWorkspace(
-          session.workspaceId,
+      const projectId =
+        task?.projectId ??
+        (await deps.projects.projectOf(
+          { projectId: session.projectId, workspaceId: session.workspaceId },
           ...args
-        );
-        if (projects.length === 1) projectId = projects[0].id;
-      }
+        ));
       const budget = await deps.budget;
       stop = await budget.check(
         {

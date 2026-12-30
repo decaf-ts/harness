@@ -430,7 +430,7 @@ export class IntegrationBindingService extends Service {
     }
     if (scope.scopeType === "project" && credential.scopeType === "workspace") {
       const project = await this.projects().get(scope.scopeId, ...args);
-      if (project.workspaceId === credential.scopeId) return;
+      if (this.projects().holds(project, credential.scopeId)) return;
     }
     throw new ScopeError(
       "SCOPE_FORBIDDEN",
