@@ -181,3 +181,47 @@ Files: `plugins/git/src/ui/helpers/diff-state.ts` (new), `changes.component.{ts,
 `changes-large.component.spec.ts`, `workdocs/ai/skills/harness-ui/api.json`.
 
 FIX1: DONE
+
+## Fix round 2
+
+Stale kept state removed with the simplest freshness rules:
+
+- `DcfHarnessGitDiffStateStore.drop(path)` and `clear()` empty each state in place (same signal
+  identity) instead of deleting entries: a mounted diff keeps reacting, a dropped path starts
+  with `patch` undefined and reads again on return, and stale comment drafts are cleared.
+- `DcfHarnessGitChangesComponent`: `syncFiles` drops the state of every path that left the file
+  list (`diffStates.drop`, `embeddedCache.delete`, measured height removed, open file comment
+  closed). `noteCheckout` tracks the branch/HEAD identity (`status.branch`, current worktree
+  branch and HEAD oid) after each status read and after worktrees refresh; a change runs
+  `dropCheckout()` (clears the diff states, embedded cache, heights and closes the file comment).
+  The embedded reload key also carries that checkout identity, so mounted rows get a new input and
+  reload. `pickCommit` and `pickUncommitted` close the file comment and clear diff states.
+- Regression tests in `changes-large.component.spec.ts`, rendering the real component:
+  - `[GP-V6]`: All branch changes filter, line and file comment drafts typed on branch A, branch
+    switched via the header selector; the new diff (`branchBold`) is shown, `branchAold` gone,
+    the diff was read again, and both comment boxes are closed.
+  - `[GP-V7]`: file with a line comment draft leaves the status list (empty `pollStatus`), then
+    returns with the same signature but new content; the new diff (`secondold`) is shown, the
+    diff was read again and the comment box is gone.
+  With the source changes reverted both tests fail (`expected ... to contain 'branchBold'` /
+  `'secondold'`); with the fix: 7 passed in the file.
+
+Commit:
+
+- `25d197bb9` `DECAF-895 drop stale diff state on checkout and file list changes`
+- report commit follows
+
+Gates:
+
+- `npx tsc -p tsconfig.json --noEmit` — pass
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` — pass
+- git UI + artifact-diff specs — 29 files, 193 tests passed
+- `tests/unit/structure` (with `DECAF_FOR_ANGULAR_DIR` worktree override) — 45 files, 608 tests passed
+- `tests/unit/plugins/git` + `tests/integration/server/git-*.test.ts` — 20 files, 136 tests passed
+- scoped ESLint on changed files — clean
+- `npm run build:plugins` — exit 0; build side-effect edits to `plugins/memory/package.json` and `plugins/modlens/package.json` restored
+
+Files: `plugins/git/src/ui/helpers/diff-state.ts`, `changes.component.ts`,
+`changes-large.component.spec.ts`, changes and diff READMEs.
+
+FIX2: DONE
