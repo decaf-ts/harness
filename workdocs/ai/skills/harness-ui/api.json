@@ -7092,6 +7092,16 @@
         "type": "string",
         "default": "`dcf-harness-project-settings-${generateRandomValue()}`",
         "required": false
+      },
+      "projectId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "workFailure": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
       }
     },
     "outputs": {
@@ -7100,6 +7110,15 @@
       },
       "refreshingChange": {
         "type": "boolean"
+      },
+      "savedEvent": {
+        "type": "void"
+      },
+      "pauseEvent": {
+        "type": "ProjectLine"
+      },
+      "resumeEvent": {
+        "type": "ProjectLine"
       }
     },
     "internal": true

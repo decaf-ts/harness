@@ -37,6 +37,8 @@ export function modelOfProvider(
 export interface IModelMemory {
   /** Route of the last run of an existing conversation. */
   used?: IModelRoute | null;
+  /** Default of the project that holds the workspace folder. */
+  project?: IModelRoute | null;
   /** Last route used in the workspace. */
   workspace?: IModelRoute | null;
   /** Default of Settings, Workspace. */
@@ -45,17 +47,20 @@ export interface IModelMemory {
 
 /**
  * @description The model a conversation starts with
- * @summary The remembered route is the one of the conversation, else of the workspace, else the saved
- * default. When it is not offered: the first model of its provider, then the default, then the first.
+ * @summary The remembered route is the one of the conversation, else of the project, else of the workspace,
+ * else the saved default. A project route that is not offered is ignored. When the remembered route is
+ * not offered: the first model of its provider, then the saved default, then the first.
  * @param {AgentChatModel[]} models - the offered models, in the order of preference.
  * @param {IModelMemory} memory - what is remembered.
  * @return {AgentChatModel | null} the model, or `null` when none is offered.
  */
 export function startingModel(
   models: readonly AgentChatModel[],
-  { used, workspace, saved }: IModelMemory
+  memory: IModelMemory
 ): AgentChatModel | null {
-  const remembered = used ?? workspace ?? saved;
+  const { used, workspace, saved } = memory;
+  const project = findModel(models, memory.project) ? memory.project : null;
+  const remembered = used ?? project ?? workspace ?? saved;
   return (
     findModel(models, remembered) ??
     (remembered ? modelOfProvider(models, remembered.provider) : null) ??

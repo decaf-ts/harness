@@ -1365,6 +1365,41 @@ describe('DcfHarnessConversationService fork and rewind', () => {
     expect(service.selectedModel()).toEqual(beta);
   });
 
+  it('a new conversation starts with the model and mode of the project, and one with a message keeps its own', async () => {
+    const alpha = { id: 'alpha', name: 'alpha', provider: 'P', providerId: 'p' };
+    const beta = { id: 'beta', name: 'beta', provider: 'P', providerId: 'p' };
+    Object.assign(api, {
+      workspaceProject: vi.fn(async () => ({
+        id: 'proj-1',
+        name: 'Project',
+        key: 'PROJ',
+        defaults: { provider: 'p', model: 'beta', approvalMode: 'auto' },
+      })),
+    });
+    const chat = TestBed.inject(HARNESS_CHAT_ENGINE) as unknown as { send: ReturnType<typeof vi.fn> };
+    chat.send = vi.fn().mockResolvedValue(undefined);
+    try {
+      page.models.set([alpha, beta]);
+      TestBed.tick();
+      await vi.waitFor(() => expect(page.projectDefaults()?.approvalMode).toBe('auto'));
+
+      service.setNewSessionMode(page.projectDefaults()?.approvalMode ?? null);
+      await service.newSession();
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.selectedModel()).toEqual(beta));
+      await vi.waitFor(() => expect(service.approvalMode()).toBe('auto'));
+
+      page.sessions.set([{ ...row('source', 'Conversation'), provider: 'p', model: 'alpha' } as never]);
+      await service.openSession('source', 'Conversation', 'ws-1');
+      TestBed.tick();
+      await vi.waitFor(() => expect(service.selectedModel()).toEqual(alpha));
+      await vi.waitFor(() => expect(service.approvalMode()).toBe('edits'));
+      expect(api.selectSessionPermission).not.toHaveBeenCalledWith('source', 'auto');
+    } finally {
+      delete (api as Record<string, unknown>)['workspaceProject'];
+    }
+  });
+
   it('tells two providers with the same model apart and reads the efforts of the model', async () => {
     const catalogue = [
       { id: 'p', label: 'Same', models: ['m'], efforts: ['low'] },

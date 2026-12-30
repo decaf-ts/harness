@@ -1140,8 +1140,14 @@ export class DcfHarnessConversationService {
     const used = (conversation ? this.drafts.pickOf(conversation) : undefined) ?? stored;
     if (!used && !this.workspaces.sessionSettled(this.activeSessionId())) return;
     const workspaceId = this.activeWorkspaceId();
+    const defaults = this.workspaces.projectDefaults();
+    const project =
+      defaults?.provider && defaults.model
+        ? { provider: defaults.provider, model: defaults.model }
+        : null;
     const model = startingModel(models, {
       used,
+      project,
       workspace: workspaceId ? this.workspaces.lastUsed().workspaces[workspaceId] : null,
       saved: this.workspaces.savedDefault(),
     });

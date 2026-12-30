@@ -440,6 +440,60 @@ describe("effective binding resolution and tenant isolation (integration)", () =
     }
   });
 
+  it("a folder asks its project first", async () => {
+    const { credentials, projects, effective } = unit;
+    const folder = await unit.newWorkspace("Folder");
+    const project = await projects.create({
+      name: "Folder project",
+      key: "FPROJ",
+      workspaceId: folder,
+    });
+    const orgBinding = await credentials.create("organization", undefined, {
+      key: "KEY",
+      secretRef: "secretRef:ORG_SECRET",
+    });
+    const folderBinding = await credentials.create("workspace", folder, {
+      key: "KEY",
+      secretRef: "secretRef:FOLDER_SECRET",
+    });
+    const projectBinding = await credentials.create("project", project.id, {
+      key: "KEY",
+      secretRef: "secretRef:PROJECT_SECRET",
+    });
+
+    const atFolder = await effective.resolveCredential(
+      { workspaceId: folder },
+      "KEY"
+    );
+    expect(atFolder).toMatchObject({
+      effectiveScope: "project",
+      sourceId: project.id,
+    });
+    expect(atFolder.binding.id).toBe(projectBinding.id);
+
+    await credentials.delete(projectBinding.id);
+    const atWorkspace = await effective.resolveCredential(
+      { workspaceId: folder },
+      "KEY"
+    );
+    expect(atWorkspace).toMatchObject({
+      effectiveScope: "workspace",
+      sourceId: folder,
+    });
+    expect(atWorkspace.binding.id).toBe(folderBinding.id);
+
+    await credentials.delete(folderBinding.id);
+    const atOrganization = await effective.resolveCredential(
+      { workspaceId: folder },
+      "KEY"
+    );
+    expect(atOrganization).toMatchObject({
+      effectiveScope: "organization",
+      sourceId: "organization",
+    });
+    expect(atOrganization.binding.id).toBe(orgBinding.id);
+  });
+
   it("rejects a spaced, unsubstitutable credential token with BINDING_REFERENCE_UNRESOLVED (F7)", async () => {
     const { credentials, projects, effective } = unit;
     const project = await projects.create({ name: "Project", key: "PROJ" });

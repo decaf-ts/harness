@@ -3,6 +3,7 @@ import { HttpClient, HttpErrorResponse } from "@angular/common/http";
 import type {
   HarnessGeneralValues,
   HarnessWorkspaceValues,
+  ProjectView,
   SessionDeleteValue,
   SessionForkValue,
   SessionRenameValue,
@@ -1266,6 +1267,24 @@ export class HarnessApiClient {
       { quiet: true },
     );
     return Array.isArray(value) ? (value as any[]) : [];
+  }
+
+  /**
+   * @description The project that holds a workspace folder
+   * @summary Calls `GET /workspaces/:id/projects` quietly: exactly one project is it; none or more
+   * than one answers `null`.
+   * @param {string} workspaceId - workspace id.
+   * @returns {Promise<ProjectView | null>} the project, or `null`.
+   * @method
+   */
+  async workspaceProject(workspaceId: string): Promise<ProjectView | null> {
+    const value = await this.request<ProjectView[]>(
+      "GET",
+      `/workspaces/${encodeURIComponent(workspaceId)}/projects`,
+      undefined,
+      { quiet: true },
+    );
+    return Array.isArray(value) && value.length === 1 ? value[0] : null;
   }
 
   /**

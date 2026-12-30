@@ -13,9 +13,12 @@ projects data, bindings and graph engine stay in the core and their services. It
 - `src/ui/`: `plugin.ts` (`ProjectsPlugin`, with `texts` from `i18n/` and `panels`),
   `panels.ts` (`ProjectsOrchestrationGraphPanel`, slot `orchestration.view`), `shell.ts`
   (`@decaf-ts/harness-projects/ui/shell`) and `public-api.ts` (`@decaf-ts/harness-projects/ui`).
-- `src/ui/components/`: `harness-projects-page`, `harness-project-settings`,
-  `harness-workspace-picker`, `harness-integrations`, `graph-canvas` and `replan`, each with its
-  template, styles, theme, spec and README where the folder holds a component or page.
+- `src/ui/components/`: `harness-projects-page` (portfolio, task lists, one project with overview,
+  tasks and `view=settings`, inspector with Keys and Defaults rows), `harness-project-settings`
+  (the cards About, Folders, New conversations, Keys, Integrations, Budget, Work of this project
+  and Changes of one project, through the settings kit), `harness-workspace-picker`,
+  `harness-integrations`, `graph-canvas` and `replan`, each with its template, styles, theme, spec
+  and README where the folder holds a component or page.
 - `src/ui/services/orchestration-graph.service.ts` (`DcfHarnessProjectsOrchestrationGraphService`):
   the data and actions of the graph view (graph read, board updates, profiles, "Run now" with the
   approval owner, "Open the task", the fill of "Plan again"); `src/ui/helpers/export.ts`: Mermaid
@@ -31,6 +34,10 @@ projects data, bindings and graph engine stay in the core and their services. It
   live in the application shell (`src/frontend/src/app`), and the slot `orchestration.view` draws
   the graph view on the orchestration page. Turning the plugin off while `/projects` is open sends
   the page to Home from `ProjectsPlugin.start()`.
+- The defaults of a project's new conversations live on the `Project` (`defaults`, `@prop()`):
+  whole object written, `null` clears, a model without provider or an unknown mode is `400`.
+  The page's pause window is one `#pauseDialog` template; `harness-project-settings` emits
+  `pauseEvent`/`resumeEvent` and the page owns the window and the resume approval flow.
 - Do not import host internals. The UI uses `@decaf-ts/harness-core/ui/shell`,
   `@decaf-ts/harness-core/ui/common`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`.

@@ -1901,6 +1901,10 @@ export class SessionsApiService extends Service {
           ...(!agentOwned && reasoningEffort ? { reasoningEffort } : {}),
           ...(typed?.fastMode === true ? { fastMode: true } : {}),
         },
+        {
+          ...(session.workspaceId ? { workspaceId: session.workspaceId } : {}),
+          ...(session.projectId ? { projectId: session.projectId } : {}),
+        },
         controller,
         log,
         ctx
@@ -2307,6 +2311,7 @@ export class SessionsApiService extends Service {
    * @param {string} sessionId - the session running the turn.
    * @param {Object} message - `{ content, id, message? }`; `message` is the composed user message with attachment references when attachments were sent.
    * @param {Object} selection - the resolved `{provider, model, reasoningEffort?, fastMode?}` selection.
+   * @param {Object} scope - workspace and project of the session, given to the agent loop for the scope chain.
    * @param {AbortController} controller - the turn's controller.
    * @param {object} log - the scoped logger.
    * @param {unknown} ctx - the request context, when present.
@@ -2323,6 +2328,7 @@ export class SessionsApiService extends Service {
       reasoningEffort?: string;
       fastMode?: boolean;
     },
+    scope: { workspaceId?: string; projectId?: string },
     controller: AbortController,
     log: { error: (message: string, error: unknown) => void },
     ctx: unknown
@@ -2366,6 +2372,8 @@ export class SessionsApiService extends Service {
             ? { reasoningEffort: selection.reasoningEffort as never }
             : {}),
           ...(selection.fastMode === true ? { fastMode: true } : {}),
+          ...(scope.workspaceId ? { workspaceId: scope.workspaceId } : {}),
+          ...(scope.projectId ? { projectId: scope.projectId } : {}),
           signal: controller.signal,
         },
         ...(ctx ? [ctx as any] : [])

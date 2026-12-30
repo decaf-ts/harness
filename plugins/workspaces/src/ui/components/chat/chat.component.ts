@@ -324,7 +324,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   constructor() {
     afterNextRender(() => this.chatReady.set(true), { injector: this.injector });
     effect(() => {
-      const mode = this.preferences.general().sessionPermission;
+      const mode =
+        this.page.projectDefaults()?.approvalMode ?? this.preferences.general().sessionPermission;
       untracked(() => this.conversation.setNewSessionMode(mode || null));
     });
     // The composer disables while the worktree is created; its text area loses focus and gets it back.

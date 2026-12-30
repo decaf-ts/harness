@@ -58,7 +58,26 @@
       "moreFailed": "Não foi possível ler mais: {reason}",
       "view": {
         "overview": "Visão geral",
-        "tasks": "Tarefas"
+        "tasks": "Tarefas",
+        "settings": "Configurações"
+      },
+      "settings": {
+        "about": "Sobre",
+        "billing": "Código de cobrança",
+        "billingHint": "Escrito no extrato e na exportação.",
+        "start": "Novas conversas",
+        "model": "Modelo",
+        "mode": "Modo de aprovação",
+        "none": "Sem padrão",
+        "keys": "Chaves",
+        "keysHint": "Uma chave do projeto é usada antes da chave da pasta e da geral.",
+        "openKeys": "Ver chaves",
+        "defaults": "Padrões",
+        "budget": "Orçamento",
+        "budgetChange": "Alterar orçamento",
+        "budgetOff": "Ligue o plugin de uso para alterar.",
+        "work": "Trabalho deste projeto",
+        "archivedHint": "Este projeto está arquivado. Restaure para alterar."
       },
       "sidebar": {
         "pinned": "Fixados",
@@ -161,7 +180,27 @@
       "folder": {
         "add": "Adicionar pasta",
         "disk": "Pasta neste computador",
-        "remove": "Retirar {name}"
+        "remove": "Retirar {name}",
+        "moveConfirm": "Esta pasta pertence ao projeto {name}. Mover para este?",
+        "move": "Mover"
+      },
+      "archive": {
+        "title": "Arquivar {name}",
+        "action": "Arquivar",
+        "text": "Ele sai da lista e não inicia nada. Tarefas, conversas e custos são mantidos."
+      },
+      "changes": {
+        "title": "Alterações",
+        "none": "Nenhuma alteração ainda.",
+        "person": "Você",
+        "device": "Dispositivo {name}",
+        "program": "O programa",
+        "create": "Criado",
+        "update": "Alterado: {fields}",
+        "pause": "Pausado",
+        "resume": "Retomado",
+        "archive": "Arquivado",
+        "restore": "Restaurado"
       },
       "pause": {
         "title": "Pausar {name}",

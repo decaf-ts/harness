@@ -99,7 +99,6 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "harness.board.status": taskStatuses,
   "harness.graph.priority": declared(TYPES, /const TASK_PRIORITIES/),
   "harness.board.source": declared(TYPES, /type TaskSource/),
-  "harness.projects.visibility": declared(TYPES, /type ProjectVisibility/),
   "harness.credentials.level": declared(TYPES, /type BindingScopeType/),
   "harness.workflow.class": declared(TYPES, /type BlockClass/),
   "harness.workflow.badge": declared(TYPES, /type BlockMixBadge/),

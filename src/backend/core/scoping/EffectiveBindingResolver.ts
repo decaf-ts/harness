@@ -66,7 +66,9 @@ export class EffectiveBindingResolver extends Service {
    * @description Build the ordered scope chain for a selector.
    * @summary The chain is project, then workspace, then organization. The
    * project's assigned workspace is used unless the caller explicitly names a
-   * workspace. Every entry carries the same organization id.
+   * workspace. With a `workspaceId` and no `projectId`, the folder's project is
+   * asked first through `projectOf`; a failure of that lookup leaves the chain
+   * as without it. Every entry carries the same organization id.
    * @param {BindingScope} [scope] - project, workspace, and/or organization
    * selector.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -95,6 +97,23 @@ export class EffectiveBindingResolver extends Service {
       }
       chain.push({ scopeType: "project", scopeId: projectId, organizationId });
       if (!workspaceId && project.workspaceId) workspaceId = project.workspaceId;
+    }
+    if (!scope.projectId?.trim() && workspaceId) {
+      try {
+        const projectId = await this.projects().projectOf(
+          { workspaceId },
+          ...args
+        );
+        if (projectId) {
+          chain.push({
+            scopeType: "project",
+            scopeId: projectId,
+            organizationId,
+          });
+        }
+      } catch {
+        // A question that fails leaves the chain as without it.
+      }
     }
     if (workspaceId) {
       const workspace = await this.workspaces().get(workspaceId, ...args);

@@ -15,6 +15,7 @@ import type {
   TerminalQuestionResult,
 } from '@decaf-ts/for-angular/terminal';
 import type { AtFileSettings } from '../mentions/types';
+import type { ProjectView } from '../api/types';
 
 /** One registered workspace as returned by `GET /workspaces`. */
 export interface WorkspaceSummary {
@@ -191,6 +192,8 @@ export interface HarnessWorkspaceIndex {
 export interface HarnessWorkspaceApi {
   /** List registered workspaces. */
   listWorkspaces(): Promise<Array<{ workspaceId: string; title: string; path: string }>>;
+  /** The project that holds a workspace folder, or `null` when none or more than one does. */
+  workspaceProject(workspaceId: string): Promise<ProjectView | null>;
   /** Read the current git branch of one workspace, or `null` when unavailable. */
   branch(workspaceId: string): Promise<{ branch: string | null }>;
   /** List durable sessions newest first. */

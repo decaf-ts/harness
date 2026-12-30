@@ -682,6 +682,61 @@ describe('HarnessProjectsPage', () => {
     expect(byTestId(noResult, 'projects-cards')).toBeNull();
   });
 
+  it('a pause failure from the settings stays in its work card', () => {
+    const { fixture } = configureWithRouter('/projects/p1?view=settings', (fake) => {
+      fake.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      fake.projectDetail.mockReturnValue(of(detailOf()));
+      fake.pauseProject.mockReturnValue(throwError(() => ({ status: 500, error: 'cannot pause' })));
+    });
+    const toggle = byTestId(fixture, 'settings-paused')?.querySelector('input') as HTMLInputElement | null;
+    expect(toggle).not.toBeNull();
+    toggle!.click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'projects-pause')).not.toBeNull();
+    click(fixture, 'projects-pause-confirm');
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'settings-work-error')?.textContent)).toContain('cannot pause');
+    expect(byTestId(fixture, 'projects-action-error')).toBeNull();
+  });
+
+  it('a cancelled pause restores the paused switch to the stored state', () => {
+    const { fixture } = configureWithRouter('/projects/p1?view=settings', (fake) => {
+      fake.projectsOverview.mockReturnValue(of(overview([ALPHA])));
+      fake.projectDetail.mockReturnValue(of(detailOf()));
+    });
+    const toggle = byTestId(fixture, 'settings-paused')?.querySelector('input') as HTMLInputElement | null;
+    expect(toggle).not.toBeNull();
+    expect(toggle!.checked).toBe(false);
+    toggle!.click();
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'projects-pause')).not.toBeNull();
+    click(fixture, 'projects-pause-cancel');
+    fixture.detectChanges();
+    const restored = byTestId(fixture, 'settings-paused')?.querySelector('input') as HTMLInputElement | null;
+    expect(restored).not.toBeNull();
+    expect(restored!.checked).toBe(false);
+  });
+
+  it('a resume failure from the settings stays in its work card', async () => {
+    const paused = detailOf({ pausedAt: 1_699_000_000_000 });
+    const { fixture } = configureWithRouter('/projects/p1?view=settings', (fake) => {
+      fake.projectsOverview.mockReturnValue(of(overview([{ ...ALPHA, pausedAt: 1_699_000_000_000 }])));
+      fake.projectDetail.mockReturnValue(of(paused));
+      fake.resumeProject.mockReturnValue(throwError(() => ({ status: 500, error: 'cannot resume' })));
+    });
+    const toggle = byTestId(fixture, 'settings-paused')?.querySelector('input') as HTMLInputElement | null;
+    expect(toggle).not.toBeNull();
+    expect(toggle!.checked).toBe(true);
+    toggle!.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'settings-work-error')).not.toBeNull();
+    });
+    expect(normalizeText(byTestId(fixture, 'settings-work-error')?.textContent)).toContain('cannot resume');
+    expect(byTestId(fixture, 'projects-action-error')).toBeNull();
+  });
+
   it('no accessibility violation, light and dark', async () => {
     api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
     const fixture = mount();

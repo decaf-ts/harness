@@ -53,9 +53,13 @@ and branch coordination live outside it.
   queue, tab and attachments). What was typed, queued and attached in the open conversation goes to the new one that takes
   its place; a `session-title` notice updates the
   list and the open tab at once, keeping the same signals when the title does not change.
-- **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state),
-  the top bar host and its tab bar, the bottom part and the new-workspace dialog, the approval selector, and the lists of
-  workspaces on the Home page with their card. The undrawn `harness-workspaces-page` and `harness-workspace-session`
+- **The Workspace page** — `WorkspaceService` (the open page, its tabs, composer, approval mode, queue and draft state,
+  and the defaults of the project that holds the active folder: `projectDefaults`, read from
+  `GET /workspaces/:id/projects` and again when a `Project` update arrives), the top bar host and its tab bar,
+  the bottom part and the new-workspace dialog, the approval selector, and the lists of workspaces on the Home page
+  with their card. A new conversation starts with the model and approval mode of the project of its folder when it
+  sets them, else the last model and saved default and the mode of Settings > General; a conversation that has a
+  message keeps its own model and mode. The undrawn `harness-workspaces-page` and `harness-workspace-session`
   screens live in `src/ui/undrawn/`. Files, git and terminal ask the page through `HARNESS_WORKSPACE_PAGE`.
 - **First-workspace onboarding step** — `workspaces.onboarding` (slot `onboarding.step`, order 30, skippable): picks a
   folder through the shared core folder field (`ngx-decaf-harness-folder-field`) and its folder browser (breadcrumb, Git

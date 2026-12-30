@@ -90,6 +90,7 @@ function snapshot(view: ProjectView): Record<string, unknown> {
     ["workspaceId", view.workspaceId],
     ["workspaceIds", view.workspaceIds],
     ["defaultBranch", view.defaultBranch],
+    ["defaults", view.defaults],
     ["visibility", view.visibility],
     ["pinned", view.pinned],
     ["pausedAt", view.pausedAt],

@@ -5,135 +5,95 @@ touching the component internals.
 
 ## What it is
 
-Settings section for one selected project of the harness project screens (`plugins/projects/src/ui/components/harness-project-settings`,
-entry `@decaf-ts/harness-projects/ui`). It shows a read-only summary (workspace, branch,
-visibility, description) and reveals a single collapsible edit panel for the mutable
-settings: description, default git branch, linked workspace and visibility. It hosts the
-scoped credentials and scoped integrations panels of the selected project. Styling comes
-from `harnessProjectSettingsTheme` (`theme.ts`); the component implements
-`IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark
-palette.
+Settings of one project of the harness (`plugins/projects/src/ui/components/harness-project-settings`,
+entry `@decaf-ts/harness-projects/ui`). It reads `GET /projects/:id/overview` and draws the
+cards of the settings kit in this order: **About** (name, key, branch, billing code,
+description and Save), **Folders** (the folders of the project, badge `main`, take out, add a
+registered folder or one from the disk), **New conversations** (default model and approval
+mode), **Keys** and **Integrations** (the scoped panels of the project), **Budget** (bar and
+link to `/usage?view=budgets&project=<id>`), **Work of this project** (paused switch and
+Archive or Restore) and **Changes** (who changed what, ten rows a page). Without a
+`projectId` it shows a project selector and reads the chosen project the same way. Styling
+comes from `harnessProjectSettingsTheme` (`root` is `harnessSettingsCardsClass`, `body` pads alerts and panels) and the kit.
 
 ## Consumer API
 
 ```html
 <ngx-decaf-harness-project-settings
-  [className]="extra"         <!-- appended to the root slot -->
-  [enableDarkMode]="true"     <!-- follows NgxMediaService.isDarkModeSignal() when true -->
+  [projectId]="'p1'"           <!-- null: project selector mode -->
+  (savedEvent)="reload()"      <!-- a change of the project was saved -->
+  (pauseEvent)="askPause($event)"   <!-- the page owns the pause window -->
+  (resumeEvent)="resume($event)"
+  [className]="extra"
+  [enableDarkMode]="true"
 ></ngx-decaf-harness-project-settings>
 ```
 
 | Member | Default | Contract |
 | --- | --- | --- |
-| `projects` | `[]` | Signal; loaded project list. |
-| `workspaces` | `[]` | Signal; registered workspace catalog backing the picker. |
-| `loading` | `false` | Signal; the project list is loading. |
-| `error` | `null` | Signal; load/save failure message. |
-| `saving` | `false` | Signal; a save is in flight (blocks a second submit). |
-| `saved` | `false` | Signal; the last save succeeded. |
-| `editing` | `false` | Signal; the edit panel is open. |
-| `selectedId` | `null` | Signal; selected project id. |
-| `pendingWorkspaceChange` | `null` | Signal; `{ from, to }` awaiting inline confirmation. |
-| `selectedProject` | Computed | The selected `ProjectView`, or `null`. |
-| `form` | non-nullable group | `description`, `defaultBranch`, `workspaceId`, `visibility`. |
-| `loadWorkspaces()` / `load()` | - | Load the workspace catalog and the project list. |
-| `selectProject(id)` | - | Select a project, resetting the form and the saved flag. |
-| `toggleEdit(trigger?)` / `cancel()` | - | Open/close the panel; cancel resets and restores focus. |
-| `save()` / `confirmWorkspaceChange()` / `cancelWorkspaceChange()` | - | Persistence and the confirmation state machine. |
-| `uid` | Generated | `dcf-harness-project-settings-<value>` instance id. |
-| `locale` / `refreshing` | `''` / `false` | Shared `IDecafComponent` models. |
-| `className` / `elementClass` | `''` / computed | Caller classes appended to the root theme slot. |
-| `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
+| `projectId` | `null` | Input; id of the project read with `projectDetail(id)`. Null draws the selector. |
+| `savedEvent` | output | Emitted after a successful change of the project. |
+| `pauseEvent` / `resumeEvent` | output | The paused switch turned on / off; the page opens its window and resumes. |
+| `workFailure` | `null` | Input; failure of a pause or resume asked from this card, shown in the Work card. |
+| `detail` | `null` | Signal; `ProjectDetail` on screen. |
+| `loading` / `loadError` | `false` / `null` | First card loading and failure with Retry. |
+| `name`, `key`, `description`, `branch`, `billingCode` | `''` | About fields; Save sends only what changed. |
+| `saved`, `aboutError`, `keyError` | `false` / `null` | Saved status, card alert and the key-in-use text beside the key. |
+| `foldersError`, `folderBusy`, `diskPath`, `addingFolder`, `diskError` | state | Folders card. |
+| `defaultsError`, `defaultsSaving`, `defaultModel`, `defaultMode` | state | Whole defaults object saved; empty sends `null`. |
+| `workError`, `workBusy` | state | Archive (asked with `presentModalConfirm`) and Restore. |
+| `restricted` | `null` | Reason of a `403`; fields disabled. |
+| `changesRows`, `changesTotal`, `changesLoading`, `changesError`, `changesMoreReason` | state | Changes card, page by page (`HarnessUiApi.changes('project', id, page, 10)`). |
+| `archived` / `locked` | computed | Archived project: every field disabled but Restore. |
+| `usageActive` | computed | `isPluginActive('usage')`; gates Change budget and shows the reason when off. |
+| `loadDetail`, `retry`, `saveAbout`, `addFolderWorkspace`, `addDiskFolder`, `removeFolder`, `saveDefaults`, `onPauseToggle`, `archive`, `restore`, `changeBudget`, `loadChanges`, `loadMoreChanges` | methods | Behaviour of the cards. |
 
-No inputs, no outputs beyond the `IDecafComponent` models.
+## Rules
 
-## API flow
-
-`load()` reads `HarnessUiApi.projects()` and selects the first project; `loadWorkspaces()`
-reads `HarnessUiApi.workspaces()` and a failure leaves the picker showing the stored value
-as unknown. A save first sends the scalar fields through `updateProject(id, body)` (never
-`workspaceId`), then reconciles the workspace through `assignProjectWorkspace(id, target,
-reassign)` or `clearProjectWorkspace(id)`, and finally updates the local project row in
-place.
-
-## Workspace confirmation rule
-
-- A first assignment (project had no workspace) is applied directly.
-- Moving between existing workspaces, or unassigning, records
-  `pendingWorkspaceChange` and freezes the picker; the inline `role="alert"` card names
-  the transition.
-- Confirm applies the FROZEN target named by the card, even if the (disabled) picker was
-  changed programmatically while pending. Cancel restores the stored workspace and
-  unlocks the picker.
+- **A folder of another project is moved only after the question.** A `409` of
+  `addProjectWorkspace` carries the owner name; `presentModalConfirm` asks
+  `harness.projects.folder.moveConfirm` and the retry sends `move: true`.
+- **Defaults are written whole, never merged.** `{ provider, model, approvalMode }` with the
+  parts chosen, or `null` when none is.
+- **A failure stays in the card it belongs to** (`ngx-decaf-alert`), and what was typed stays.
+  A `403` also locks the fields with its reason.
+- **The pause window is the page's.** The component emits `pauseEvent`/`resumeEvent`; the
+  page draws the one pause `ng-template` shared with the inspector.
+- **No secret is typed or shown here.** The keys panel keeps references only.
 
 ## i18n keys
 
-`harness.projects.settingsTitle|loading|empty`,
-`harness.projects.field.{project,workspace,branch,visibility,description}`,
-`harness.projects.card.{noWorkspace,noBranch,noDescription}`,
-`harness.projects.visibility.{private,team,public}`,
-`harness.projects.workspace.{confirm,reassignConfirm,unassignConfirm}` and
-`harness.common.{cancel,edit,save,saved}`. No key is added or renamed here.
+`harness.projects.settings.*` (`about`, `billing`, `billingHint`, `start`, `model`, `mode`,
+`none`, `keys`, `keysHint`, `openKeys`, `defaults`, `budget`, `budgetChange`, `budgetOff`,
+`work`, `archivedHint`), `harness.projects.field.*`, `harness.projects.detail.*`,
+`harness.projects.folder.*`, `harness.projects.archive.*`, `harness.projects.changes.*`,
+`harness.projects.inspector.*`, `harness.workspace.approval.mode.*` and
+`harness.common.{save,saved}`.
 
-## data-testid contract (do not regress)
+## data-testid contract
 
 | testid | Element |
 | --- | --- |
 | `project-settings` | Root section with `aria-busy`. |
-| `settings-project-select` | `ngx-decaf-select` host of the project select. |
-| `settings-edit` | Edit/cancel trigger with `aria-expanded`/`aria-controls`. |
-| `settings-edit-panel` | Edit `<form>` (also `[hidden]` while collapsed). |
-| `settings-error` / `settings-empty` | Error and empty states. |
-| `settings-saved` | Saved status line. |
-| `settings-facts` | Facts `<dl>`. |
-| `settings-fact-<key>` | One fact row (`workspace`, `branch`, `visibility`, `description`). |
-| `settings-workspace-confirm` | Inline confirmation card. |
-| `settings-workspace-confirm-button` / `-cancel` | Confirmation actions. |
-| `settings-save` | Submit button (`ngx-decaf-button`, inner `type="submit"`). |
-| `settings-description-input` | `ngx-decaf-text-area` host of the description field. |
-| `settings-branch-input` | `ngx-decaf-input` host of the default-branch field. |
-| `settings-visibility-select` | `ngx-decaf-select` host of the visibility field. |
-
-Every control id derives from the component `uid` and is unique per instance:
-`<uid>-project`, `<uid>-edit-panel`, `<uid>-description`, `<uid>-branch`,
-`<uid>-visibility`, `<uid>-workspace`; every `for`/`aria-controls` reference matches the
-rendered inner control. The project and visibility selects bind the library `[label]` input, so
-the library renders the internal label (`<uid>-project-label` / `<uid>-visibility-label`) and
-`aria-labelledby` on the `div role="combobox"`; there is no external `<label for>` targeting the
-combobox.
-
-## Hosted child components
-
-`ngx-decaf-harness-workspace-picker` (`formControlName="workspaceId"`, `controlId`
-`<uid>-workspace`, `testIdPrefix` `settings-workspace-picker`),
-`ngx-decaf-harness-scoped-credentials` and `ngx-decaf-harness-scoped-integrations`
-(`scopeKind="project"`, `scopeId`, `workspaceId`). The bindings are part of this
-component's contract.
-
-## Gotchas
-
-- **The confirmed target wins over the frozen picker.** Never read the live form value
-  when `confirmed` is true; the dialog named the target.
-- **The form stays in the DOM while collapsed.** `[hidden]` is restored through the
-  `form` slot's `[&[hidden]]:hidden` utility; removing it makes the UA rule lose to the
-  grid display and the collapsed form reappears.
-- **`buttonGhost` is a full replacement, not an addition.** It carries the base classes
-  plus the transparent skin so the primary fill never competes with the reset.
-- **The dark palette comes from the media service, not from CSS alone.** The
-  `IDecafComponent` effect toggles `dcf-palette-dark` on the host.
-- **The 480 px collapse is a utility** (`max-[480px]:grid-cols-1` on the `form` slot);
-  do not reintroduce a media query in the `.scss`.
-- **No off-palette hex and no `color-mix` literal.** Colours come from the Tailwind
-  palette utilities in `theme.ts`, each with its `dark:` counterpart.
+| `project-settings-{about,folders,defaults,keys,integrations,budget,work,changes}` | The eight cards in order. |
+| `settings-project-select` | Project selector (only without `projectId`). |
+| `settings-name-input`, `settings-key-input`, `settings-branch-input`, `settings-billing-input`, `settings-description-input` | About fields. |
+| `settings-save`, `settings-saved`, `settings-about-error`, `settings-key-error` | Save, status and failures. |
+| `settings-folder-row-<id>`, `settings-folder-main-<id>`, `settings-folder-remove-<id>`, `settings-folder-picker-select`, `settings-folder-disk`, `settings-folder-add` | Folders. |
+| `settings-default-model`, `settings-default-mode`, `settings-defaults-error` | New conversations. |
+| `settings-budget-change` | Change budget. |
+| `settings-paused`, `settings-archive`, `settings-restore`, `settings-work-error` | Work of the project. |
+| `settings-change-<id>`, `settings-changes-empty` | Changes rows and empty text. |
+| `settings-restricted` | Limited-device reason. |
 
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/projects/harness-project-settings/harness-project-settings.component.spec.ts'
+npm run test:frontend -- '../../../plugins/projects/src/ui/components/harness-project-settings/harness-project-settings.component.spec.ts'
 ```
 
-`harness-project-settings.component.spec.ts` proves the load/empty/error states, the
-summary and its refresh, the edit panel (prefill, reset, focus restore), the save pipeline
-and saved status, the workspace confirmation state machine, the disabled states, every
-theme slot through the DOM, the `IDecafComponent` surface, the dark palette reaction and
-both axe renders.
+Proves the cards in order, loading/failure with Retry, saving only what changed and keeping
+what was typed, key in use beside the key, adding/taking out/moving a folder, saving and
+clearing defaults, keys and integrations scoped to the project, the budget link and plugin
+gate, archive after the question and restore, paged changes, the archived state, axe and the
+dark palette.

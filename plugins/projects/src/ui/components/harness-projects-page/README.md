@@ -8,15 +8,17 @@ touching the component internals.
 Projects page of the harness (`plugins/projects/src/ui/components/harness-projects-page`, entry
 `@decaf-ts/harness-projects/ui`). It has one screen per address: the portfolio at `/projects`, the
 lists of all projects at `/projects?view=tasks` and `/projects?view=attention`, and one project at
-`/projects/:projectId` (`view=overview` or `view=tasks`). It reads `HarnessUiApi.projectsOverview()`,
+`/projects/:projectId` (`view=overview`, `view=tasks` or `view=settings`). It reads `HarnessUiApi.projectsOverview()`,
 `projectDetail(id)` and `projectTasks({ view, page, limit, projectId })` and draws three regions:
 the sidebar (Views rows, search, Pinned, All projects, optional Archived, foot count), the main
-column (portfolio tiles/cards/activity, the task list card, or the one-project overview: tiles,
-Folders, Last tasks, Last conversations, Integrations) and the inspector of the selected project
-(chips, agents, monthly budget, pause switch or Restore, pin switch, Open project overview). One
-`#centreTable` template holds the only native `<table>` and draws the activity, task list and last
-task rows. Two windows live in the same component: New project and the Pause confirmation; a resume
-refused with `401` shows the shared approval question. Styling comes from `harnessProjectsPageTheme`
+column (portfolio tiles/cards/activity, the task list card, the one-project overview: tiles,
+Folders, Last tasks, Last conversations, Integrations, or `ngx-decaf-harness-project-settings` for
+`view=settings`) and the inspector of the selected project
+(chips, agents, monthly budget, Keys row leading to the settings, Defaults row, pause switch or
+Restore, pin switch, Open project overview). One `#centreTable` template holds the only native
+`<table>` and draws the activity, task list and last task rows. Two windows live in the same
+component: New project and the Pause confirmation, the latter in one `#pauseDialog` template shared
+with the project settings; a resume refused with `401` shows the shared approval question. Styling comes from `harnessProjectsPageTheme`
 (`theme.ts`); the component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and
 follows the media service's dark palette. Every project identity colour is one of the five palette
 tones of `theme.markTones`, chosen by a stable project-name hash.
@@ -44,7 +46,7 @@ No inputs beyond the shared `IDecafComponent` surface and no outputs.
 | `loading` / `error` / `saving` / `formError` / `keyError` | `false` / `null` | Public page and window state. |
 | `createOpen` / `pauseOpen` / `pauseTarget` | `false` / `false` / `null` | Window state. |
 | `address` | `projectsAddress('/projects')` | Parsed address; re-read at each `NavigationEnd`. |
-| `screen` | computed | `projectsScreen(address())`: `portfolio`, `tasks`, `attention`, `overview` or `project-tasks`. |
+| `screen` | computed | `projectsScreen(address())`: `portfolio`, `tasks`, `attention`, `overview`, `project-tasks` or `project-settings`. |
 | `detail` / `detailLoading` / `detailError` / `detailUnknown` | `null` / `false` | One-project reading (`projectDetail(id)`); a `404` sets `detailUnknown`. |
 | `taskRows` / `taskTotal` / `taskLoading` / `taskError` / `taskMoreReason` / `taskMoreLoading` | `[]` / `0` / `false` / `null` | Task list reading (`projectTasks`), its total and Show more state. |
 | `usageActive` / `boardActive` | computed | `isPluginActive('usage')` / `isPluginActive('board')`; they gate the spend row and task links. |
@@ -96,9 +98,11 @@ Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
   project filters the list (`?project`, replaced) and choosing the same one again clears it. A task
   with a folder opens `/orchestration/<folder>?task=<id>` when the `board` plugin is active;
   otherwise there is no button, and a task without a folder shows `tasks.noFolder` beside the title.
-- `/projects/:projectId` with `view=overview` (absent is the same) or `view=tasks` — one project;
+- `/projects/:projectId` with `view=overview` (absent is the same), `view=tasks` or `view=settings` — one project;
   choosing a project in the title line goes to that project with the same view, and the view group
-  switches `overview`/`tasks` keeping the project.
+  switches `overview`/`tasks`/`settings` keeping the project. `view=settings` draws
+  `ngx-decaf-harness-project-settings` in the centre; its pause and resume events use the page's
+  one pause window and resume flow, and a saved change reloads the overview and the detail.
 - An unknown `view` is the default of its address form. The task list reads `projectTasks({ view,
   page: 1, limit: 50, projectId })` (then `page: 2` ...), first 50 then Show more (rows deduped by id; a failed next page
   keeps rows and shows `moreFailed` with the reason). A `Board` update re-reads the list in one
@@ -117,7 +121,7 @@ Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
 | --- | --- |
 | `harness-projects-page` | Root section (`aria-busy`). |
 | `projects-header`, `projects-new` | Header row, month subtitle and create action. |
-| `projects-project-field`, `projects-project-select`, `projects-view-group`, `projects-tab-overview`, `projects-tab-tasks` | One-project title line and view group. |
+| `projects-project-field`, `projects-project-select`, `projects-view-group`, `projects-tab-overview`, `projects-tab-tasks`, `projects-tab-settings` | One-project title line and view group. |
 | `projects-views`, `projects-view-portfolio`, `projects-view-spend`, `projects-view-tasks`, `projects-view-attention`, `projects-attention-count` | Sidebar Views section, its four rows (spend only while `usage` is active) and attention count. |
 | `projects-tasks-card`, `projects-tasks-head`, `projects-tasks-total`, `projects-tasks-empty`, `projects-tasks-more`, `projects-tasks-more-error` | Task list card, title, total badge, empty text, Show more and its failure text. |
 | `projects-task-row-<id>`, `projects-task-title-<id>`, `projects-task-no-folder-<id>` | Task row, title button and no-folder text. |
@@ -139,7 +143,7 @@ Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
 | `projects-no-result` | Card card with the filtered-empty message, only while the search has text. |
 | `projects-card-new`, `projects-card-new-button` | Dashed New project card and action. |
 | `projects-activity`, `projects-period`, `projects-agent`, `projects-table`, `project-activity-<id>` | Activity card, its two select fields, table and rows. |
-| `projects-inspector`, `projects-inspector-chips`, `projects-inspector-members`, `projects-budget` | Inspector aside and its blocks. |
+| `projects-inspector`, `projects-inspector-chips`, `projects-inspector-members`, `projects-budget`, `projects-keys-row`, `projects-open-keys`, `projects-defaults-row` | Inspector aside and its blocks. |
 | `projects-paused-row`, `projects-paused`, `projects-pin-row`, `projects-pin`, `projects-restore` | Pause and pin rows, switches and Restore. |
 | `projects-create`, `projects-create-form`, `projects-create-error` | New-project window and form. |
 | `projects-create-name`, `-key`, `-key-error`, `-description`, `-branch` | Form fields and key conflict. |
@@ -161,10 +165,11 @@ semantic `<table>` inside a labelled focusable region, and windows go through
 Every rendered string is a key in `plugins/projects/src/ui/i18n/{en,pt}.json` under
 `harness.projects.*` (`month`, `priceUnknown`, `restore`, `more`, `moreFailed`, `sidebar.*`, `view.*`,
 `tile.*`, `card.*`, `health.*`, `reason.*`, `activity.*`, `table.*`, `tasks.*`, `attention.none`,
-`detail.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`) plus the
+`detail.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`, `settings.*`, `archive.*`,
+`changes.*`) plus the
 keys the page still uses from the application catalogue (`title`, `new`, `empty`,
 `emptyFiltered`, `search`, `createTitle`, `card.*`, `table.*`, `health.*`, `inspector.*`, `field.*`,
-`summary.blocked`, `visibility.*`) and `harness.common.cancel`. None is rendered raw.
+`summary.blocked`) and `harness.common.cancel`. None is rendered raw.
 
 ## Gotchas
 

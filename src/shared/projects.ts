@@ -23,6 +23,26 @@ export type ProjectHealthReason =
   | "no-folder";
 
 /**
+ * @description Approval mode a project may set for its new conversations
+ * @typedef {('agent'|'edits'|'auto'|'full')} ProjectApprovalMode
+ * @category Projects
+ */
+export type ProjectApprovalMode = "agent" | "edits" | "auto" | "full";
+
+/**
+ * @description Defaults a project gives to its new conversations
+ * @summary Written whole, never merged: a model is chosen with its provider,
+ * and a mode is one of the four approval modes.
+ * @interface ProjectDefaults
+ * @category Projects
+ */
+export interface ProjectDefaults {
+  provider?: string;
+  model?: string;
+  approvalMode?: ProjectApprovalMode;
+}
+
+/**
  * @description An amount in one currency
  * @summary Amounts of two currencies are never added.
  * @interface ProjectMoney
@@ -44,6 +64,8 @@ export interface ProjectLine {
   key: string;
   description?: string;
   billingCode?: string;
+  /** Defaults of its new conversations: model and approval mode. */
+  defaults?: ProjectDefaults;
   pinned: boolean;
   pausedAt?: number;
   archivedAt?: number;
