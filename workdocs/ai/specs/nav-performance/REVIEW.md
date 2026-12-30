@@ -142,3 +142,41 @@ Test Files  1 failed (1)
 CHANGES REQUESTED
 
 STATUS: REREVIEWED
+
+## Re-review 2
+
+- **Verdict:** APPROVED
+- **Range:** `82a304f99..HEAD` (`00f78c4d8`), working tree clean (apart from this review edit). No source edit, no commit, no browser validation.
+- **Scope:** Re-review 1 finding 1 only: the reset acts on the Settings page's own `ion-content`, also when cached and hidden, keeps the `#tab` rule, and the specs fail without it.
+
+### Verified
+
+- **Settings page's own scroller, cached and hidden:** `SettingsMenuService.scrollTop` (`src/frontend/src/app/components/settings-menu/settings-menu.component.ts:300-311`) now queries every `[data-testid="root-shell-main"] .ion-page ion-content` (no `:not(.ion-page-hidden)` filter) and resets the `ion-content` that hosts `app-main` (`resetContentScroll`, `:313-328`). In the real tree that chain is the Settings page: `MainComponent` selector is `app-main` (`main.component.ts:128`) and it is the `main` slot of `SettingsPage` (`SettingsPage.ts:36`), rendered inside `DcfPageComponent`'s `<ion-content>` (`decaf-ts-for-angular.mjs:52240` template) of the routed `.ion-page` (Ionic `stack-controller.js:278,337`). Only the Settings page renders `app-main`, so cached Home keeps its scroll.
+- **`#tab` rule:** `if (key !== this.lastSection)` in `loadMain` unchanged (`:367-370`); the existing hash case still passes.
+- **Specs fail without the fix:** the new case in `settings-route.spec.ts:263-307` mounts the cached hidden Settings page hosting `app-main` (scroller 300) plus the active Home page (50); at `82a304f99` the old selector matched only the active `.ion-page:not(.ion-page-hidden)` (Home), zeroing 50 and leaving 300, so both assertions fail. The Re-review 1 probe failed at `82a304f99` (`expected 300 to be +0`) and passes at head (run below).
+- **Real behaviour check:** leaving Settings clears `lastSection` and returns before `scrollTop` (`syncMain`); returning to another section resets the hidden cached Settings `ion-content`; returning to the same section resets it too (`lastSection` is `null`); a `#tab` change inside the section does not reset. No defect found.
+
+### Gates run at head `00f78c4d8`
+
+| Gate | Result |
+| --- | --- |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/pages/settings/*.spec.ts' 'src/app/components/settings-menu/*.spec.ts'` | 3 files, 32 passed |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0, 0 errors |
+| `evidence/review-scroll-probe.spec.ts` (run from `src/frontend`) | 1 passed |
+| `evidence/rereview-cached-page-probe.spec.ts` (run from `src/frontend`) | 1 passed |
+
+### Code index
+
+`codegraph explore "SettingsMenuService scrollTop resetContentScroll"` -> `scrollTop` (`settings-menu.component.ts:300`) 1 caller (`loadMain`), `resetContentScroll` (`:314`) 1 caller (`scrollTop`), `SettingsMenuService` 4 callers (`settings-menu-top.component.ts` + specs); no caller outside the service.
+
+### Notes (non-refusing)
+
+- The fallback resets every `.ion-page ion-content` in the outlet when no page hosts `app-main` (bare probe DOM); in the product the Settings page hosts `app-main`, so cached Home/other pages keep their scroll. The Re-review 1 probe has no `app-main` and passes via the fallback; the route spec asserts the cached hidden Settings scroller is reset while Home stays at 50.
+- **Sensitive data:** none in `82a304f99..HEAD` (source, specs, evidence, `REPORT.md`, `REVIEW.md`).
+- **AI attribution:** commit body is the single subject line; no byline.
+- **Documented symbols:** `SettingsMenuService.scrollTop` comment updated (hidden class not a filter, `app-main` marker, fallback); `resetContentScroll` has a one-line JSDoc; README/skill unchanged (private helper, no public contract change).
+- **Tokens:** reviewer: not available
+
+APPROVED
+
+STATUS: REREVIEWED2
