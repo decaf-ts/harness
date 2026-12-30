@@ -2740,7 +2740,7 @@
       },
       "videoAcceleration": {
         "label": "Aceleração de vídeo",
-        "description": "Renderiza a janela pelos buffers de memória compartilhada da placa de vídeo. Ligar ou desligar reinicia o aplicativo e para o que estiver rodando: respostas do agente, terminais e gravações.",
+        "description": "Renderiza e compõe a janela com a placa de vídeo. Ligar ou desligar reinicia o aplicativo e para o que estiver rodando: respostas do agente, terminais e gravações.",
         "confirm": {
           "title": "Reiniciar para aplicar a aceleração de vídeo?",
           "message": "O aplicativo vai reiniciar para aplicar a mudança. O que estiver rodando para: respostas do agente, terminais e gravações.",

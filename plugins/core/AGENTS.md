@@ -108,9 +108,10 @@
   `ngx-decaf-harness-modal`, Confirm saves through `HarnessPreferencesService.saveGeneral` and invokes the desktop
   command `restart_app_at` with the current path and query; Cancel, close, Escape and the mask revert the switch
   without saving, and are ignored while the save or restart runs (`closeDisabled` of `ngx-decaf-harness-modal`). The
-  shell reads the stored row before its first webview, sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` when the choice is off
-  and the person did not set the variable, and drops its own value before every relaunch so a stored "on" applies
-  after the restart (`desktop/src-tauri/src/video.rs`).
+  shell reads the stored row before its first webview, sets `WEBKIT_DISABLE_DMABUF_RENDERER=1` and
+  `WEBKIT_DISABLE_COMPOSITING_MODE=1` when the choice is off (each variable left alone when the person set it), and
+  drops its own values before every relaunch so a stored "on" applies after the restart
+  (`desktop/src-tauri/src/video.rs`).
 - `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
   "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
   the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.
