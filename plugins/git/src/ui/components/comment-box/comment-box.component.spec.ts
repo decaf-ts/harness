@@ -85,6 +85,17 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 13");
   });
 
+  it("[GP-C46] labels a range and a removed range", () => {
+    mount({ line: 5, lineEnd: 9 });
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Lines 5–9");
+    mount({ line: 5, lineEnd: 5 });
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Line 5");
+    mount({ line: 9, lineEnd: 5 });
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Lines 5–9");
+    mount({ line: 5, lineEnd: 9, removed: true });
+    expect(one("git-comment-label")?.textContent?.trim()).toBe("Lines 5–9 (removed)");
+  });
+
   it("[GP-F1] draws icons the library sprite ships", () => {
     mount({ sendDisabled: false });
     const sprite = readFileSync(

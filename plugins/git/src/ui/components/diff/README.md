@@ -23,7 +23,10 @@ Contracts:
   between hunks both; arrow reveals 20 lines on that side, text reveals all; lines are materialised
   from both sides only when a fold is revealed), a 3 px gutter bar on changed lines and one line
   comment box (`commentFooter`, `activeLine`) when `comments !== false`. `closeFooter` refocuses
-  the line's `+` button. Send submits through `DcfHarnessComposerInsertService.submit`; the pencil
+  the line's `+` button. Shift+click or Shift+Enter/Shift+Space on another line of the same side
+  extends the box to a contiguous range ("Lines n–m"; removed and added lines never share a range,
+  a shift-click on the other side starts a single-line selection there). Send submits `` `path` line n: text ``,
+  `` `path` lines n-m: text `` or `` `path`: text `` through `DcfHarnessComposerInsertService.submit`; the pencil
   adds the comment to `DcfHarnessGitCommentsService` (composer chip).
 - Source files start open; tests, documents and generated files closed.
 - An empty asked side shows the other; an untracked file shows as added; a fold whose sides cannot

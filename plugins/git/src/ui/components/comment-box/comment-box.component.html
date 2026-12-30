@@ -1,11 +1,11 @@
 @let t = theme;
 <div [class]="t.box" data-testid="git-comment-box">
   <span [class]="t.label" data-testid="git-comment-label">
-    {{ (removed() ? 'harness.git.comment.lineRemoved' : 'harness.git.comment.line') | translate: { n: line() } }}
+    {{ labelKey() | translate: labelParams() }}
   </span>
   <ngx-decaf-text-area
-    [for]="'git-comment-input-' + line()"
-    [name]="'git-comment-input-' + line()"
+    [for]="fieldId()"
+    [name]="fieldId()"
     [rows]="2"
     data-testid="git-comment-text"
     [label]="''"

@@ -124,6 +124,8 @@
                 [lineFooter]="embedded() && embedded()!.comments !== false ? commentFooter : undefined"
                 [activeLine]="embedded() ? commentLine() : null"
                 (activeLineChange)="embedded() ? commentLine.set($event) : null"
+                [rangeEnd]="embedded() ? commentRangeEnd() : null"
+                (rangeEndChange)="embedded() ? commentRangeEnd.set($event) : null"
               />
               @for (note of item.notes; track $index) {
                 <p [class]="theme.note">{{ note }}</p>
@@ -197,13 +199,14 @@
 </ng-template>
 
 
-<ng-template #commentFooter let-line let-side="side" let-close="close">
+<ng-template #commentFooter let-line let-side="side" let-range="range" let-close="close">
   <ngx-decaf-harness-git-comment-box
-    [line]="line.number"
+    [line]="range?.from ?? line.number"
+    [lineEnd]="range?.to ?? line.number"
     [removed]="side === 'previous'"
     [sendDisabled]="!canSubmit()"
-    (sendEvent)="sendComment(line, $event, close)"
-    (addEvent)="addComment(line, $event, close)"
+    (sendEvent)="sendComment(line, range, $event, close)"
+    (addEvent)="addComment(line, range, $event, close)"
     (closeEvent)="close()"
   />
 </ng-template>

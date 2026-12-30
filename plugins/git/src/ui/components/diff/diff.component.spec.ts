@@ -339,6 +339,73 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     await until(() => expect(document.activeElement).toBe(action.querySelector("button")));
   });
 
+  it("[GP-C46] shift-click, Shift+Enter and Shift+Space extend a comment to a range on one side", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { fixture, root, until } = await setup(transport);
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    const comments = TestBed.inject(DcfHarnessGitCommentsService);
+    comments.clear();
+    const sent: string[] = [];
+    const dispose = composer.registerSubmit(async (text) => {
+      sent.push(text);
+    });
+    const label = () => root.querySelector('[data-testid="git-comment-label"]')?.textContent?.trim();
+    const press = (id: string, shiftKey = false) => {
+      const host = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      (host.querySelector("button") ?? host).dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey })
+      );
+      fixture.detectChanges();
+    };
+    const selected = () => Array.from(root.querySelectorAll<HTMLElement>('[data-line-selected="true"]'));
+    const fill = (text: string) => {
+      const field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      fixture.detectChanges();
+    };
+    await until(() => expect(root.querySelector('[data-testid="artifact-diff-action-current-20"]')).toBeTruthy());
+    press("artifact-diff-action-current-20");
+    await until(() => expect(label()).toBe("Line 20"));
+    press("artifact-diff-action-current-21", true);
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    expect(selected()).toHaveLength(2);
+    expect(selected().every((line) => line.classList.contains("ring-1"))).toBe(true);
+    fill("fix range");
+    press("git-comment-send");
+    await until(() => expect(sent).toEqual(["`src/a.ts` lines 20-21: fix range"]));
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeNull());
+
+    press("artifact-diff-action-current-20");
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeTruthy());
+    const nextButton = root.querySelector<HTMLElement>('[data-testid="artifact-diff-action-current-21"] button')!;
+    nextButton.focus();
+    nextButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    fill("range note");
+    press("git-comment-next");
+    await until(() => expect(composer.readReferences("").length).toBe(1));
+    const chip = composer.readReferences("")[0].reference;
+    expect(chip.text).toBe("`src/a.ts` lines 20-21: range note");
+    expect(chip.rows[0].name).toBe("Lines 20–21");
+    chip.removeRow(0);
+    expect(composer.readReferences("")).toEqual([]);
+
+    press("artifact-diff-action-previous-11");
+    await until(() => expect(label()).toBe("Line 11 (removed)"));
+    press("artifact-diff-action-current-21", true);
+    await until(() => expect(label()).toBe("Line 21"));
+    expect(selected()).toHaveLength(1);
+    const otherSide = root.querySelector<HTMLElement>('[data-testid="artifact-diff-action-current-20"] button')!;
+    otherSide.focus();
+    otherSide.dispatchEvent(new KeyboardEvent("keydown", { key: " ", shiftKey: true, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    dispose();
+  });
+
   it("[GP-C41] Send submits the path, line and text and the pencil adds a removable comment chip", async () => {
     const transport = fakeTransport();
     transport.diff.mockResolvedValue({ diff: patch });

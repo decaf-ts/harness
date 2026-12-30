@@ -36,6 +36,8 @@ export interface IArtifactDiffTheme {
   readonly lineState: Readonly<Record<"equal" | "added" | "removed", string>>;
   readonly barAdded: string;
   readonly barRemoved: string;
+  /** A line inside the open comment range (anchor to shift-clicked line). */
+  readonly lineRange: string;
   /** Footer drawn under the line whose action is open. */
   readonly footer: string;
   /** Round `+` of a line. */
@@ -77,6 +79,7 @@ export const artifactDiffTheme = {
   },
   barAdded: "border-l-[3px] border-l-[var(--dcf-harness-color-text-success)]",
   barRemoved: "border-l-[3px] border-l-[var(--dcf-harness-color-text-danger)]",
+  lineRange: "ring-1 ring-inset ring-[var(--dcf-harness-color-brand-primary)]",
   footer: "col-span-2 border-t border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-elevated)] p-2 font-sans",
   action:
     "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center self-start rounded-full border-0 bg-[var(--dcf-harness-color-brand-primary)] p-0 text-white opacity-0 outline-hidden hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] group-hover:opacity-100 group-focus-within:opacity-100",

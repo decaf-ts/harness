@@ -446,7 +446,10 @@
         "next": "Adicionar à próxima mensagem",
         "send": "Enviar",
         "noChat": "Nenhuma conversa na tela",
-        "chip": "Comentários nas alterações ({n})"
+        "chip": "Comentários nas alterações ({n})",
+        "lines": "Linhas {from}–{to}",
+        "linesRemoved": "Linhas {from}–{to} (removidas)",
+        "file": "Arquivo {path}"
       },
       "list": {
         "commits": "Commits",

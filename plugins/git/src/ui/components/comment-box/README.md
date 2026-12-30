@@ -4,8 +4,10 @@
 
 | Binding | Kind | Meaning |
 |:--|:--|:--|
-| `line` | input (required) | one-based line number |
-| `removed` | input | line belongs to the removed side; label reads "Line n (removed)" |
+| `line` | input | one-based line number; absent for a comment on the whole file |
+| `lineEnd` | input | last line of a range on the same side, shown as "Lines {from}–{to}"; omitted or equal to `line` for one line |
+| `file` | input | file path used in the label of a file comment ("File {path}") |
+| `removed` | input | line belongs to the removed side; label reads "Line n (removed)" or "Lines n–m (removed)" |
 | `sendDisabled` | input | no chat can take the message; Send is disabled with title "No conversation on screen" |
 | `sendEvent` | output | trimmed text, Enter or Send arrow |
 | `addEvent` | output | trimmed text from the pencil ("Add to next message") |

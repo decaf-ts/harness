@@ -51,7 +51,10 @@ import { GIT_HOST, type GitDiffRef } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { GitClient } from "../../transport/git.client";
 import { GitPluginError } from "../../../shared/index";
-import { DcfHarnessGitArtifactDiffComponent } from "@decaf-ts/harness-core/ui";
+import {
+  DcfHarnessGitArtifactDiffComponent,
+  type ArtifactDiffLineRange,
+} from "@decaf-ts/harness-core/ui";
 import { harnessGitDiffTheme } from "./theme";
 import type { IHarnessGitDiffTheme } from "./theme";
 
@@ -213,6 +216,7 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
   protected readonly loading = signal(false);
   protected readonly failure = signal<string | undefined>(undefined);
   protected readonly commentLine = signal<string | null>(null);
+  protected readonly commentRangeEnd = signal<string | null>(null);
   private readonly foldRows = signal<ReadonlyMap<string, readonly DiffRow[]>>(new Map());
   private readonly foldReveals = signal<ReadonlyMap<string, { top: number; bottom: number; all: boolean }>>(new Map());
   private foldMeta = new Map<FoldSegment, FoldMeta>();
@@ -519,17 +523,31 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     return this.composerInsert.canSubmit();
   }
 
-  protected addComment(line: { number: number }, text: string, close: () => void): void {
+  protected addComment(
+    line: { number: number },
+    range: ArtifactDiffLineRange | undefined,
+    text: string,
+    close: () => void
+  ): void {
     const path = this.embedded()?.path;
     if (!path) return;
-    this.comments.add(path, line.number, text);
+    const from = range?.from ?? line.number;
+    const to = range?.to ?? line.number;
+    this.comments.add(path, from, text, to === from ? undefined : to);
     close();
   }
 
-  protected sendComment(line: { number: number }, text: string, close: () => void): void {
+  protected sendComment(
+    line: { number: number },
+    range: ArtifactDiffLineRange | undefined,
+    text: string,
+    close: () => void
+  ): void {
     const path = this.embedded()?.path;
     if (!path) return;
-    if (this.composerInsert.submit(commentMessage(path, line.number, text))) close();
+    const from = range?.from ?? line.number;
+    const to = range?.to ?? line.number;
+    if (this.composerInsert.submit(commentMessage(path, from, text, to === from ? undefined : to))) close();
   }
 
   protected readonly renderable = computed<RenderMode | undefined>(() => {
@@ -766,6 +784,7 @@ export class DcfHarnessGitDiffComponent implements OnDestroy {
     this.failure.set(undefined);
     this.patch.set(undefined);
     this.commentLine.set(null);
+    this.commentRangeEnd.set(null);
     this.foldRows.set(new Map());
     this.foldReveals.set(new Map());
     this.mode.set(undefined);

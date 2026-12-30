@@ -52,9 +52,11 @@ Layout and behavior:
   re-check branch and HEAD after the question and report "target changed" when they moved.
 - Inline diff: embedded mode has no header or resize handle, folds with up/down arrows (20 lines on
   that side) and text (all lines), both line numbers, find highlight, and one line comment box at a
-  time (`+` on hover/focus; Escape closes and returns focus). Send submits `` `path` line n: text ``
-  through the composer submitter, or is disabled when no chat is on screen; the pencil adds a
-  removable row to the composer chip "Comments on changes (n)".
+  time (`+` on hover/focus; Escape closes and returns focus). Shift+click or Shift+Enter/Shift+Space
+  on another line of the same side marks a contiguous range ("Lines n–m", ringed rows); removed and
+  added lines stay separate sides. Send submits `` `path` line n: text ``, `` `path` lines n-m: text ``
+  or `` `path`: text `` through the composer submitter, or is disabled when no chat is on screen;
+  the pencil adds a removable row to the composer chip "Comments on changes (n)".
 - Commit dialog (`ngx-decaf-harness-git-commit-dialog`): branch/totals, message with Generate,
   Include unstaged with file list when off, Commit/Commit and push/Push with busy lock and push
   failure kept. The typed message survives closes and persists until a commit or checkout change.

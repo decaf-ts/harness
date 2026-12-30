@@ -217,7 +217,14 @@ export function trimViewed(viewed: Readonly<Record<string, string>>): Record<str
   return entries.length <= 500 ? { ...viewed } : Object.fromEntries(entries.slice(-500));
 }
 
-/** Text sent to the conversation for a comment on one line. */
-export function commentMessage(path: string, line: number, text: string): string {
-  return `\`${path}\` line ${line}: ${text}`;
+/**
+ * Text sent to the conversation for a comment on the whole file (`line` absent), one line or a
+ * range of lines on one side.
+ */
+export function commentMessage(path: string, line: number | undefined, text: string, lineEnd?: number): string {
+  if (line === undefined) return `\`${path}\`: ${text}`;
+  if (lineEnd === undefined || lineEnd === line) return `\`${path}\` line ${line}: ${text}`;
+  const from = Math.min(line, lineEnd);
+  const to = Math.max(line, lineEnd);
+  return `\`${path}\` lines ${from}-${to}: ${text}`;
 }

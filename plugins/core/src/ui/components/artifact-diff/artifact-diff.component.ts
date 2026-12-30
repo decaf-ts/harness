@@ -61,11 +61,22 @@ export interface ArtifactDiffLineAction {
   readonly line: GitDiffLine;
 }
 
+/** Lines of one side marked from the line whose footer is open to the shift-clicked line. */
+export interface ArtifactDiffLineRange {
+  readonly side: "previous" | "current";
+  /** First line of the range on that side. */
+  readonly from: number;
+  /** Last line of the range on that side. */
+  readonly to: number;
+}
+
 /** What `lineFooter` draws under the line whose action is active. */
 export interface ArtifactDiffLineFooterContext {
   readonly $implicit: GitDiffLine;
   readonly side: "previous" | "current";
   readonly key: string;
+  /** Contiguous range on the footer's side; a single line when no second line was chosen. */
+  readonly range: ArtifactDiffLineRange;
   /** Closes the footer under this line. */
   readonly close: () => void;
 }
@@ -250,6 +261,8 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   readonly lineFooter = input<TemplateRef<ArtifactDiffLineFooterContext> | undefined>(undefined);
   /** Key (`<side>:<number>`) of the line whose footer is open, or `null`. */
   readonly activeLine = model<string | null>(null);
+  /** Key (`<side>:<number>`) of the last line of the range, on the side of `activeLine`; `null` for one line. */
+  readonly rangeEnd = model<string | null>(null);
   /** The line action was pressed. */
   readonly lineActionEvent = output<ArtifactDiffLineAction>();
 
@@ -294,17 +307,57 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
     return `${side}:${number}`;
   }
 
-  /** Opens the footer of that line, or closes it when it is the open one. */
-  protected toggleLine(side: "previous" | "current", line: GitDiffLine): void {
+  /** Range of the open footer: anchor line to shift-clicked line on the same side. */
+  protected readonly range = computed<ArtifactDiffLineRange | null>(() => {
+    const active = this.activeLine();
+    if (!active) return null;
+    const [side, number] = active.split(":");
+    if (side !== "previous" && side !== "current") return null;
+    const from = Number(number);
+    if (!Number.isFinite(from)) return null;
+    const end = this.rangeEnd();
+    const [endSide, endNumber] = (end ?? active).split(":");
+    const to = endSide === side && Number.isFinite(Number(endNumber)) ? Number(endNumber) : from;
+    return { side, from: Math.min(from, to), to: Math.max(from, to) };
+  });
+
+  /** Whether a line of one side is inside the marked range. */
+  protected inRange(side: "previous" | "current", number: number): boolean {
+    const range = this.range();
+    return !!range && range.side === side && number >= range.from && number <= range.to;
+  }
+
+  /**
+   * Opens the footer of that line, closes it when it is the open anchor, or extends the open
+   * range to that line when Shift is held and the line is on the same side. A shift-click on the
+   * other side starts a new single-line selection there.
+   */
+  protected toggleLine(side: "previous" | "current", line: GitDiffLine, event?: unknown): void {
     const key = this.lineKey(side, line.number);
-    const next = this.activeLine() === key ? null : key;
+    const shift = (event as { shiftKey?: boolean } | undefined)?.shiftKey === true;
+    const anchor = this.activeLine();
+    if (shift && anchor?.startsWith(`${side}:`)) {
+      this.rangeEnd.set(key);
+      return;
+    }
+    const next = anchor === key ? null : key;
     this.activeLine.set(next);
+    this.rangeEnd.set(null);
     if (next) this.lineActionEvent.emit({ key, side, line });
+  }
+
+  /** Shift+Enter or Shift+Space on a focused line action extends the range like a shift-click. */
+  protected handleLineKeydown(event: KeyboardEvent, side: "previous" | "current", line: GitDiffLine): void {
+    if (!event.shiftKey || (event.key !== "Enter" && event.key !== " ")) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.toggleLine(side, line, event);
   }
 
   protected readonly closeFooter = (): void => {
     const key = this.activeLine();
     this.activeLine.set(null);
+    this.rangeEnd.set(null);
     if (!key) return;
     const [side, number] = key.split(":");
     const host = this.host.nativeElement.querySelector<HTMLElement>(
@@ -320,8 +373,8 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
     return side === "previous" ? "removed" : "added";
   }
 
-  /** Classes of an inline line. */
-  protected lineClass(kind: "equal" | "added" | "removed"): string {
+  /** Classes of an inline line, marked when inside the open comment range. */
+  protected lineClass(kind: "equal" | "added" | "removed", side: "previous" | "current", number: number): string {
     const t = this.slots();
     return [
       t.line,
@@ -329,13 +382,14 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
       this.wrap() ? t.lineWrap : t.lineNoWrap,
       this.gutterBar() && kind !== "equal" ? (kind === "added" ? t.barAdded : t.barRemoved) : "",
       t.lineState[kind],
+      this.inRange(side, number) ? t.lineRange : "",
     ]
       .filter(Boolean)
       .join(" ");
   }
 
-  /** Classes of one cell of a side-by-side row. */
-  protected cellClass(kind: "equal" | "added" | "removed"): string {
+  /** Classes of one cell of a side-by-side row, marked when inside the open comment range. */
+  protected cellClass(kind: "equal" | "added" | "removed", side: "previous" | "current", number: number): string {
     const t = this.slots();
     return [
       t.cell,
@@ -343,6 +397,7 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
       this.wrap() ? t.lineWrap : t.lineNoWrap,
       this.gutterBar() && kind !== "equal" ? (kind === "added" ? t.barAdded : t.barRemoved) : "",
       t.lineState[kind],
+      this.inRange(side, number) ? t.lineRange : "",
     ]
       .filter(Boolean)
       .join(" ");

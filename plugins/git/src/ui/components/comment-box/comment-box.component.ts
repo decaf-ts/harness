@@ -2,15 +2,26 @@
  * @module harness-git/ui/components/comment-box
  * @description Box drawn under a diff line to tell the agent what to change.
  */
-import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal } from "@angular/core";
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+} from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, Dynamic } from "@decaf-ts/for-angular";
 import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./theme";
 
 /**
- * @description Comment box of one diff line (`ngx-decaf-harness-git-comment-box`)
- * @summary Label "Line n" (or "Line n (removed)"), a textarea and the pencil and send buttons.
- * Enter sends, Shift+Enter is a new line, Escape closes and drops the text.
+ * @description Comment box of one diff line, a range of lines or a file (`ngx-decaf-harness-git-comment-box`)
+ * @summary Label "Line n", "Lines n–m" (with "(removed)" on the removed side) or the file path, a
+ * textarea and the pencil and send buttons. Enter sends, Shift+Enter is a new line, Escape closes
+ * and drops the text.
  * @class DcfHarnessGitCommentBoxComponent
  */
 @Dynamic()
@@ -26,8 +37,12 @@ export class DcfHarnessGitCommentBoxComponent {
   /** Class slots. */
   readonly theme: IHarnessGitCommentBoxTheme = harnessGitCommentBoxTheme;
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
-  /** One-based line number. */
-  readonly line = input.required<number>();
+  /** One-based line number; absent for a comment on the whole file. */
+  readonly line = input<number | undefined>(undefined);
+  /** Last line of a range on the same side; omitted or equal to `line` for a single line. */
+  readonly lineEnd = input<number | undefined>(undefined);
+  /** Path of the file for a comment on the whole file. */
+  readonly file = input<string | undefined>(undefined);
   /** Line drawn on the removed side. */
   readonly removed = input(false);
   /** No chat can take the message now. */
@@ -40,6 +55,32 @@ export class DcfHarnessGitCommentBoxComponent {
   readonly closeEvent = output<void>();
 
   protected readonly text = signal("");
+  protected readonly from = computed(() => {
+    const line = this.line();
+    if (line === undefined) return undefined;
+    const end = this.lineEnd();
+    return end !== undefined && end < line ? end : line;
+  });
+  protected readonly to = computed(() => {
+    const line = this.line();
+    if (line === undefined) return undefined;
+    const end = this.lineEnd();
+    return end !== undefined && end > line ? end : line;
+  });
+  protected readonly ranged = computed(() => this.from() !== undefined && this.to() !== this.from());
+  protected readonly labelKey = computed(() => {
+    if (this.line() === undefined) return "harness.git.comment.file";
+    if (this.ranged()) return this.removed() ? "harness.git.comment.linesRemoved" : "harness.git.comment.lines";
+    return this.removed() ? "harness.git.comment.lineRemoved" : "harness.git.comment.line";
+  });
+  protected readonly labelParams = computed(() =>
+    this.line() === undefined
+      ? { path: this.file() ?? "" }
+      : this.ranged()
+        ? { from: this.from(), to: this.to() }
+        : { n: this.line() }
+  );
+  protected readonly fieldId = computed(() => `git-comment-input-${this.line() ?? "file"}`);
 
   constructor() {
     afterNextRender(() => this.host.nativeElement.querySelector("textarea")?.focus());

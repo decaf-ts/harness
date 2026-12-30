@@ -1,18 +1,20 @@
 /**
  * @module harness-git/ui/helpers/comments
- * @description Chips over the composer with the line comments of the Changes panel.
- * @summary Pencil adds one comment to the chip "Comments on changes (n)"; the chip's text goes
- * with the next message, one `path` line n: text block per row.
+ * @description Chips over the composer with the line and file comments of the Changes panel.
+ * @summary Pencil adds one comment (a line, a range of lines on one side or the whole file) to the
+ * chip "Comments on changes (n)"; the chip's text goes with the next message, one block per row.
  */
 import { Injectable, inject, signal } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessComposerInsertService, HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { commentMessage } from "./git-panel";
 
-/** One comment of the chip. */
+/** One comment of the chip: a line, a range of lines on one side, or the whole file (`line` absent). */
 export interface GitLineComment {
   readonly path: string;
-  readonly line: number;
+  readonly line?: number;
+  /** Last line of a range; omitted for a single line. */
+  readonly lineEnd?: number;
   readonly text: string;
 }
 
@@ -33,8 +35,11 @@ export class DcfHarnessGitCommentsService {
   readonly comments = this.items.asReadonly();
 
   /** Adds one comment to the chip of the open conversation. */
-  add(path: string, line: number, text: string): void {
-    this.items.update((items) => [...items, { path, line, text }]);
+  add(path: string, line: number, text: string, lineEnd?: number): void {
+    this.items.update((items) => [
+      ...items,
+      { path, line, ...(lineEnd !== undefined && lineEnd !== line ? { lineEnd } : {}), text },
+    ]);
     this.sync();
   }
 
@@ -48,6 +53,17 @@ export class DcfHarnessGitCommentsService {
   clear(): void {
     this.items.set([]);
     this.sync();
+  }
+
+  private rowName(item: GitLineComment): string {
+    if (item.line === undefined) return item.path;
+    if (item.lineEnd !== undefined && item.lineEnd !== item.line) {
+      return this.translate.instant("harness.git.comment.lines", {
+        from: Math.min(item.line, item.lineEnd),
+        to: Math.max(item.line, item.lineEnd),
+      });
+    }
+    return this.translate.instant("harness.git.comment.line", { n: item.line });
   }
 
   private session(): string {
@@ -67,9 +83,9 @@ export class DcfHarnessGitCommentsService {
       {
         label,
         fullLabel: label,
-        text: items.map((item) => commentMessage(item.path, item.line, item.text)).join("\n"),
+        text: items.map((item) => commentMessage(item.path, item.line, item.text, item.lineEnd)).join("\n"),
         rows: items.map((item) => ({
-          name: this.translate.instant("harness.git.comment.line", { n: item.line }),
+          name: this.rowName(item),
           code: item.text,
           page: item.path,
         })),
