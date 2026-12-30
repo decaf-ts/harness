@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 7B of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 6 of this spec is approved and merged in your base (`chain.ts`, `TaskFlowService.chainOf` and `createTalk` exist). Slice 7B is not needed. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A room is one conversation of the person with several agents. The person names who answers; each one answers in turn, reads what was said before, and may call another of the room. The room runs no model of its own: each answer is a talk of the engine that exists.
 

@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** `workdocs/ai/reports/REPORT-board-columns-13.md` ends with `STATUS: DONE` and the slices of `board-columns` are in your base, `WorkflowService` has `onRunState` (Teams 17). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 17 of the teams spec is approved and in your base (`WorkflowService.onRunState`, `startWorkflowNow` and `routeToWorkflow` exist): it may run while teams 18, 18B and 20 run. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A run says and runs the version it names, says who started it, ends when the server that ran it is gone, and is listed by page. A version can come back as the draft.
 
@@ -42,7 +42,7 @@ export interface WorkflowRunCause {
 
 **`listRunsPage(workflowId, { page, limit }, ...args)`** → `{ runs, total }`, by the store: `where` the workflow, `startedAt` newest first, then `id`; `page` from 1, `limit` 1 to 100 (25 when absent), else `400`; a page after the last → none, with the right total. `GET /workflows/:id/runs`: with `page` this answer; without it the list of today.
 
-**`restore(id, revision, ...args)`**: the document of that version becomes the draft; `updatedAt` changes, the published fields do not. Route `POST /workflows/:id/versions/:revision/restore`, `403` to a limited device (`assertComputerOnly` of `src/backend/server/auth/limited-device.ts`, `board-columns` 3).
+**`restore(id, revision, ...args)`**: the document of that version becomes the draft; `updatedAt` changes, the published fields do not. Route `POST /workflows/:id/versions/:revision/restore`, `403` to a limited device (`assertComputerOnly` of `src/backend/server/auth/limited-device.ts`: create it in this slice by moving `isLimitedDevice` and `assertTasksComputerOnly` out of `tasks.controller.ts`, and use it from both).
 
 `HarnessUiApi`: `workflowRunsPage(id, page)`, `restoreWorkflowVersion(id, revision)`, `runWorkflow` with `revision`; the types in `plugins/core/src/ui/api/`. The page uses them in slice 7.
 

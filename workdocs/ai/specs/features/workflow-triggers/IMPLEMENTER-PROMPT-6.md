@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 5 of this spec is approved and merged in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 2 of this spec is approved and merged in your base (`harness-workflow-triggers`, `fire` and `useNote` exist). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A signed delivery of GitHub starts the workflows that wait for that event, once.
 

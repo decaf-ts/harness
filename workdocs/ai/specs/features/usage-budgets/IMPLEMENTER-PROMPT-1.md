@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is written here. If something this page needs is missing, or two lines of it disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** The spec `projects-page` is delivered: `workdocs/ai/reports/REPORT-projects-page-7.md` ends with `STATUS: DONE` and its commits are in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 3 of `projects-page` is approved and in your base (`GET /projects/overview`, `tests/integration/server/projects-overview.test.ts`), and `TaskChecksService.last` (`workspace-checks-screen` 1) is there. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The state of every limit is the sum of the stored calls of the present month, or day, in the currency of the limit; and a limit can be taken away.
 

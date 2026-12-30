@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is written here. If something this page needs is missing, or two lines of it disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** The specs `teams`, `pull-request-follow` and `workspace-checks-screen` are delivered, in this order: `workdocs/ai/reports/REPORT-workspace-checks-screen-4.md` ends with `STATUS: DONE` and its commits are in your base; `grep -n "last(" src/backend/core/task/checks/TaskChecksService.ts` prints a line. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 20 of the teams spec is approved and in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A project has more than one folder, one service answers of which project a folder is, and each call of an ordinary conversation is stored with that project.
 

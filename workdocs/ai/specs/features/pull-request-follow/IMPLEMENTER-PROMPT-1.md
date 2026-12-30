@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 20 of the teams spec is approved and in your base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 16B of the teams spec is approved and in your base (`close` takes its third argument), and no slice of teams 18, 18B or 20 touches this change: it may run while they run. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The delivery of tasks can say how a pull request stands, send commits to it, and bring a branch of the remote into a folder. Nobody calls it yet, and the creation of a pull request by the person goes on as it is.
 

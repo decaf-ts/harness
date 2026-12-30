@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 6 of this spec is approved and merged in your base, and `src/backend/core/schedule/schedulerLease.ts` takes a third argument, `prefix`. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slices 5 and 6 of this spec are approved and merged in your base (`BoardSyncService` and `TaskService.archive` exist); `src/backend/core/schedule/schedulerLease.ts` already takes the third argument `prefix` in the base. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** The server reads each source at its interval, puts each ticket in the mapped column, does what was asked when a ticket changes, brings tickets by address, and keeps a log that explains.
 

@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 4 of the spec `pull-request-follow` is approved and in your base (`src/backend/core/task/pull-request/PullRequestFollowService.ts` exists), and with it slice 20 of the teams spec. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slices 20 of the teams spec and 1 of `pull-request-follow` are approved and in your base (`src/backend/core/task/delivery.ts` carries the pull-request methods). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** Each run of a check leaves a row with its result and its log, for a task or for a person. A person can run the checks of a workspace, stop them, and read the last results and the history, by routes.
 

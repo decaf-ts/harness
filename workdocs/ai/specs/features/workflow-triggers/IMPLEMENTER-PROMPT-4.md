@@ -2,7 +2,7 @@
 
 You run alone: nobody answers a question. Everything is decided here. If something needed is missing or two lines of this page disagree, change nothing more and end with `STATUS: BLOCKED - <the question>`.
 
-**Start condition.** Slice 3 of this spec is approved and merged in your base, and `TaskService` has `onTask` (`board-columns` 8). Otherwise reply `STATUS: BLOCKED - <what is missing>`.
+**Start condition.** Slice 2 of this spec is approved and merged in your base (`WorkflowTriggerService.fire` and `useNote` exist), `BoardColumnService.find`, `onChange` and `columns.ts` `placeOf` (`board-columns` 1) and `TaskService.onTask` and `TaskFlowService.settled` (`board-columns` 8) are there. Otherwise reply `STATUS: BLOCKED - <what is missing>`.
 
 **Goal.** A card that is created, moved to a column, or approved starts the workflows that wait for it.
 
