@@ -165,3 +165,31 @@ Documented symbols: `SettingsMenuService.scrollTop` (doc comment unchanged, now 
 DECISION FLAGGED FOR REVIEW: scoped the scroller lookup to the active `.ion-page:not(.ion-page-hidden)` inside `[data-testid="root-shell-main"]` vs a plain `ion-content` query — Ionic keeps previously visited pages hidden in the outlet, and resetting a cached page's scroller would target another page.
 
 STATUS: DONE
+
+## Fix round 2
+
+Addresses finding 1 of "Re-review 1" in `REVIEW.md`:
+
+- `SettingsMenuService.scrollTop` (`src/frontend/src/app/components/settings-menu/settings-menu.component.ts`) now resets the scroller of the `ion-content` of every settings page in the outlet (the one hosting `app-main`), hidden or not, instead of the single `.ion-page:not(.ion-page-hidden)` — Ionic keeps the cached Settings page hidden until its transition, after `NavigationEnd`. The scroll-element resolution (`getScrollElement()`, else shadow `.inner-scroll`, else the element) moved to `resetContentScroll`, unchanged. Without any settings page marker (bare DOM chain), every page scroller in the outlet is reset. The `#tab` rule is unchanged.
+- `settings-route.spec.ts` adds "scroll resets the cached settings page returning from another route": mounts `main[data-testid="root-shell-main"] > div.outlet > ngx-decaf-page.ion-page.ion-page-hidden > ion-content` (hosting `app-main`, scroller at 300) plus the active Home page (scroller at 50), navigates from `/home` to `/settings/providers`, and asserts the cached Settings scroller is 0 while Home keeps 50.
+
+Gates:
+
+| Gate | Result |
+| --- | --- |
+| `evidence/review-scroll-probe.spec.ts` (from `src/frontend`) | 1 passed |
+| `evidence/rereview-cached-page-probe.spec.ts` (from `src/frontend`) | 1 passed |
+| `NO_COLOR=1 npm run test:frontend -- 'src/app/pages/settings/*.spec.ts' 'src/app/components/settings-menu/*.spec.ts'` | 3 files, 32 passed |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | exit 0, 0 errors |
+| `npx eslint src/frontend/src/app/components/settings-menu/settings-menu.component.ts` | exit 0, 0 errors, 0 warnings |
+
+Documented symbols: `SettingsMenuService.scrollTop` (comment updated: settings page chosen by `app-main`, hidden class not a filter), new private `SettingsMenuService.resetContentScroll` (one-line doc comment).
+
+DECISION FLAGGED FOR REVIEW: identify the Settings page by its `app-main` content with fallback to every `.ion-page ion-content` when no page hosts it (the bare probe DOM) vs resetting every page scroller unconditionally — the filter keeps cached Home/other pages' scroll intact in the product; the fallback keeps the probes passing.
+
+Tokens:
+
+- implementer: not available
+
+STATUS: DONE

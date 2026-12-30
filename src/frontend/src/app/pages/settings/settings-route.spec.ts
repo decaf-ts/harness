@@ -260,6 +260,51 @@ describe("settings route", () => {
     }
   });
 
+  it("scroll resets the cached settings page returning from another route", async () => {
+    const context = await setup();
+    try {
+      // The Settings page cached by Ionic: hidden at NavigationEnd (Ionic reveals it after the
+      // router event), hosting the settings content `app-main`. Home is the active page.
+      const main = document.createElement("div");
+      main.setAttribute("data-testid", "root-shell-main");
+      const outlet = document.createElement("div");
+      outlet.className = "outlet";
+      const settings = document.createElement("ngx-decaf-page");
+      settings.classList.add("ion-page", "ion-page-hidden");
+      const settingsContent = document.createElement("ion-content");
+      const settingsInner = document.createElement("div");
+      settingsInner.className = "inner-scroll";
+      settingsInner.scrollTop = 300;
+      settingsContent.appendChild(settingsInner);
+      settingsContent.appendChild(document.createElement("app-main"));
+      Object.defineProperty(settingsContent, "getScrollElement", { value: () => Promise.resolve(settingsInner) });
+      settings.appendChild(settingsContent);
+      const home = document.createElement("ngx-decaf-page");
+      home.classList.add("ion-page");
+      const homeContent = document.createElement("ion-content");
+      const homeInner = document.createElement("div");
+      homeInner.className = "inner-scroll";
+      homeInner.scrollTop = 50;
+      homeContent.appendChild(homeInner);
+      Object.defineProperty(homeContent, "getScrollElement", { value: () => Promise.resolve(homeInner) });
+      home.appendChild(homeContent);
+      outlet.appendChild(settings);
+      outlet.appendChild(home);
+      main.appendChild(outlet);
+      document.body.appendChild(main);
+      try {
+        await context.router.navigateByUrl("/settings/providers");
+        context.fixture.detectChanges();
+        await vi.waitFor(() => expect(settingsInner.scrollTop).toBe(0));
+        expect(homeInner.scrollTop).toBe(50);
+      } finally {
+        main.remove();
+      }
+    } finally {
+      context.restore();
+    }
+  });
+
   it("menu slot across sections", async () => {
     const context = await setup();
     try {

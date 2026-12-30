@@ -299,12 +299,19 @@ export class SettingsMenuService {
   /** Puts the settings content at its top when the section changes; a `#tab` change keeps the position. */
   private scrollTop(): void {
     // The settings page scrolls inside the `ion-content` of `DcfPageComponent`, which Ionic keeps
-    // mounted across sections; the shell `<main>` never overflows. Resolve its scroll element as
-    // `DcfHarnessSettingsRowsComponent` does.
-    const content = this.document.querySelector?.<HTMLElement>(
-      '[data-testid="root-shell-main"] .ion-page:not(.ion-page-hidden) ion-content'
+    // mounted across sections; the shell `<main>` never overflows. The settings page is the one
+    // that hosts `app-main`; Ionic keeps a cached page `.ion-page-hidden` until its transition
+    // reveals it, after `NavigationEnd`, so the hidden class is not a filter. Without that marker
+    // (a bare chain in tests), every page scroller found is reset.
+    const contents = Array.from(
+      this.document.querySelectorAll?.<HTMLElement>('[data-testid="root-shell-main"] .ion-page ion-content') ?? []
     );
-    if (!content) return;
+    const owned = contents.filter((content) => !!content.querySelector('app-main'));
+    for (const content of owned.length ? owned : contents) this.resetContentScroll(content);
+  }
+
+  /** Sets the scroll element of one `ion-content` to its top, as `DcfHarnessSettingsRowsComponent` resolves it. */
+  private resetContentScroll(content: HTMLElement): void {
     const get = (content as unknown as { getScrollElement?: () => Promise<HTMLElement> }).getScrollElement;
     if (typeof get === 'function') {
       void Promise.resolve(get.call(content))

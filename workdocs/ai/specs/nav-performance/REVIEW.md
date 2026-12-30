@@ -94,3 +94,51 @@ Summary saved in `evidence/review-head-gates.txt`.
 CHANGES REQUESTED
 
 STATUS: DONE
+
+## Re-review 1
+
+- **Verdict:** CHANGES REQUESTED
+- **Range:** `ba2a244ae..HEAD` (`82a304f99`, tree clean apart from this review's new evidence files). No source edit, no commit.
+- **Scope:** the two findings above only.
+
+### Refusing finding
+
+#### 1. Blocker (still) - the scroll reset misses the cached Settings page when returning from another route
+
+**Where:** `src/frontend/src/app/components/settings-menu/settings-menu.component.ts:303-307`
+(`SettingsMenuService.scrollTop`), selector `[data-testid="root-shell-main"] .ion-page:not(.ion-page-hidden) ion-content`.
+
+**Defect:** the `:not(.ion-page-hidden)` filter excludes the Settings page with any cached page (it is hidden by Ionic, `node_modules/@ionic/angular/dist/common/directives/navigation/stack-controller.js:337`, and `syncMain` clears `lastSection` on the other route). On return to `/settings/<other>`, the reset runs at `NavigationEnd`, but the cached page's `ion-page-hidden` is still applied at that moment:
+
+- Angular emits `NavigationEnd` synchronously right after `ActivateRoutes.activate()` (`node_modules/@angular/router/fesm2022/_router-chunk.mjs:3903-3909`), so the service runs before Ionic's transition.
+- Ionic removes `ion-page-hidden` (`setPageHidden(enteringEl, false)`) inside `beforeTransition`, which runs in `writeTask` (`node_modules/@ionic/core/dist/collection/utils/transition/index.js:22,58`), after `NavigationEnd`.
+- At that moment the outgoing page (e.g. Home, itself a `DcfPageComponent` with `ion-content`, `src/frontend/src/app/pages/home/HomePage.ts`) is the one `.ion-page:not(.ion-page-hidden)`, so the selector resets the wrong page's scroller (or matches nothing when the outgoing page has no `ion-content`); the Settings scroller keeps its offset. This was the second half of finding 1's failure scenario ("Same after leaving Settings and returning to another section").
+
+**Proof at head (`82a304f99`):** `evidence/rereview-cached-page-probe.spec.ts` mounts `main[data-testid="root-shell-main"] > div.outlet > ngx-decaf-page.ion-page.ion-page-hidden > ion-content` (cached Settings, scroller at 300) followed by `ngx-decaf-page.ion-page > ion-content` (active Home, scroller at 50), injects the service on `/` and fires `NavigationEnd` for `/settings/providers`:
+
+```
+cd src/frontend && NO_COLOR=1 npx ng test harness-client --watch=false \
+  --ts-config=../../workdocs/ai/specs/nav-performance/evidence/tsconfig.rereview-probe.json \
+  --include='../../../workdocs/ai/specs/nav-performance/evidence/rereview-cached-page-probe.spec.ts'
+× rereview probe: cached settings page hidden at NavigationEnd > resets the cached settings scroller when returning to another section
+  → expected 300 to be +0 // Object.is equality
+Test Files  1 failed (1)
+     Tests  1 failed (1)
+```
+
+**Required output:** the Settings page's `ion-content` scroll element is `0` after returning from another route (e.g. Home) to a different Settings section, including when the page is still `.ion-page-hidden` at `NavigationEnd`. Fix direction: reset the Settings page's own scroller instead of the generic active `.ion-page` (for example in the Settings page once Ionic shows it / after the transition, `ionViewDidEnter`, or deferred past Ionic's write task), and keep the `#tab` rule.
+
+### Checked and passing
+
+- **Active Settings page:** `evidence/review-scroll-probe.spec.ts` passed at head (1 passed) and failed at `ba2a244ae` (`expected 300 to be +0`), so the active-page section-change reset and the async `getScrollElement()` path work; the old implementation never touched the `ion-content` scroller, so the new route spec fails without the fix by construction.
+- **`#tab` rule:** `if (key !== this.lastSection)` unchanged; `settings-route.spec.ts` asserts the offset stays 200 on `#theme`.
+- **Gates at head:** `npm run test:frontend -- 'src/app/pages/settings/*.spec.ts' 'src/app/components/settings-menu/*.spec.ts'` -> 3 files, 31 passed; `npx tsc -p tsconfig.json --noEmit` -> exit 0; `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> exit 0; `npx eslint src/frontend/src/app/components/settings-menu/settings-menu.component.ts` -> exit 0.
+- **Finding 2 (Major, tautological C5 spec):** addressed for the in-Settings case — the spec now mounts the rendered chain and asserts the `getScrollElement()` element; add a case for the cached return above.
+- **Sensitive data:** none in `ba2a244ae..HEAD` (new probe files carry none).
+- **AI attribution:** commit body empty.
+- **Documented symbols:** none changed by this re-review; `SettingsMenuService.scrollTop` doc comment unchanged.
+- **Tokens:** reviewer: not available
+
+CHANGES REQUESTED
+
+STATUS: REREVIEWED
