@@ -274,6 +274,42 @@ export class AgentsController {
   }
 
   /**
+   * @description Pause an agent, with a reason or none
+   * @param {string} id - the agent profile id.
+   * @param {{ reason?: string }} [body] - why the person pauses it; may be empty.
+   * @param {ApprovalAccessHeaders} [headers] - the request headers; a limited device is refused.
+   * @return {Promise<AgentProfileView>} the paused profile.
+   * @throws {HarnessError} `400` for a wrong reason, `403` for a limited device, `404` for an unknown agent.
+   * @method pause
+   */
+  @Post(":id/pause")
+  pause(
+    @Param("id") id: string,
+    @Body() body?: { reason?: string },
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<AgentProfileView> {
+    assertAgentsComputerOnly(headers);
+    return agents().pause(id, body?.reason, this.context);
+  }
+
+  /**
+   * @description Resume a paused agent
+   * @param {string} id - the agent profile id.
+   * @param {ApprovalAccessHeaders} [headers] - the request headers; a limited device is refused.
+   * @return {Promise<AgentProfileView>} the profile.
+   * @throws {HarnessError} `403` for a limited device, `404` for an unknown agent.
+   * @method resume
+   */
+  @Post(":id/resume")
+  resume(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<AgentProfileView> {
+    assertAgentsComputerOnly(headers);
+    return agents().resume(id, this.context);
+  }
+
+  /**
    * @description Run the test bench against an agent profile.
    * @param {string} id - the agent profile id.
    * @param {AgentTestBenchRequest} body - the prompt.
