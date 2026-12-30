@@ -440,6 +440,9 @@ describe("a paused agent on the real server", () => {
     const resumed = await resume(agent.id);
     expect(resumed.status, resumed.text).toBe(201);
     expect(resumed.body.paused).toBeUndefined();
+    const stored = await (profiles as any).row(agent.id);
+    expect(stored.paused).toBeUndefined();
+    expect(await profiles.pausedOf(agent.id)).toBeUndefined();
     expect(resumed.body.state).toBe(before.body.state);
     expect(resumed.body.revision).toBe(before.body.revision);
     expect(resumed.body.updatedAt).toBe(before.body.updatedAt);

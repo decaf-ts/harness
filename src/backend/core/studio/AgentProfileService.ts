@@ -1333,10 +1333,7 @@ export class AgentProfileService extends Service {
     return this.withAgentLock(id, async () => {
       const current = await this.row(id, ...args);
       if (!current.paused) return this.viewOf(id, false, ...args);
-      const next = new AgentProfile({
-        ...current,
-        paused: null as unknown as AgentPause,
-      });
+      const next = new AgentProfile({ ...current, paused: null });
       await this.profiles().update(next, ...args);
       await this.notifyChanged();
       this.notifyPause(id, false);

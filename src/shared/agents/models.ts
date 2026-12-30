@@ -117,9 +117,9 @@ export class AgentProfile extends Model {
   @column("settings")
   settings?: Record<string, any>;
 
-  /** Why and since when a person paused the agent; absent while it is not paused. */
+  /** Why and since when a person paused the agent; null while it is not paused. */
   @column("paused")
-  paused?: AgentPause;
+  paused?: AgentPause | null;
 
   @required()
   @column("revision")
