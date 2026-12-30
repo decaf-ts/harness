@@ -20,7 +20,7 @@ Restore, pin switch, Open project overview). One `#centreTable` template holds t
 component: New project, the Pause confirmation (the latter in one `#pauseDialog` template shared
 with the project settings, also used by the bulk pause) and the Archive confirmation of the bulk
 actions; a resume refused with `401` shows the shared approval question, asked once for a bulk
-resume. On the portfolio the title line toggles a selection of the cards and exports the projects
+resume, and closing that question leaves the projects not yet resumed untouched and the bulk idle. On the portfolio the title line toggles a selection of the cards and exports the projects
 the search shows as CSV (`harness-projects-<YYYY-MM>.csv`); while selecting, the bulk bar over the
 cards counts the chosen projects and opens a menu with Pause, Resume and Archive, which run one
 project after the other through the single-project routes and keep a failure alert naming the

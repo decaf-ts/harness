@@ -1336,6 +1336,16 @@ export class HarnessProjectsPage implements IDecafComponent {
     });
   }
 
+  /**
+   * @description Closes the approval question and stops the bulk resume it belonged to, leaving the rest untouched
+   * @return {void}
+   * @method
+   */
+  cancelApproval(): void {
+    this.approval.cancel();
+    if (this.bulkWorking()) this.finishBulk([]);
+  }
+
   private finishBulk(failures: readonly string[]): void {
     this.bulkWorking.set(false);
     this.bulkError.set(

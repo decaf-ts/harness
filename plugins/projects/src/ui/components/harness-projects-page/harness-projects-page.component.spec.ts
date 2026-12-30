@@ -1172,6 +1172,36 @@ describe('HarnessProjectsPage', () => {
     expect(byTestId(fixture, 'projects-bulk-error')).toBeNull();
   });
 
+  it('cancelling the PIN prompt leaves the bulk idle and the rest untouched', async () => {
+    const first = { ...ALPHA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    const second = { ...BETA, pausedAt: 1_699_000_000_000, health: 'paused' as const };
+    api.projectsOverview.mockReturnValue(of(overview([first, second])));
+    api.resumeProject.mockReturnValue(throwError(() => ({ status: 401, error: 'A PIN is required' })));
+    api.approvalAccess.mockReturnValue(of({ secret: 'pin', pinLength: 4 }));
+    const fixture = mount();
+
+    click(fixture, 'projects-select-toggle');
+    choose(fixture, 'p1');
+    choose(fixture, 'p2');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-resume"]')).not.toBeNull()
+    );
+    (document.querySelector('[data-testid="projects-bulk-menu-resume"]') as HTMLElement).click();
+    await vi.waitFor(() => expect(byTestId(fixture, 'projects-approval')).not.toBeNull());
+
+    click(fixture, 'projects-approval-cancel');
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'projects-approval')).toBeNull();
+    expect(fixture.componentInstance.bulkWorking()).toBe(false);
+    expect(api.resumeProject).toHaveBeenCalledTimes(1);
+    expect(api.resumeProject).toHaveBeenCalledWith('p1');
+    click(fixture, 'projects-bulk-actions');
+    await vi.waitFor(() =>
+      expect(document.querySelector('[data-testid="projects-bulk-menu-pause"]')).not.toBeNull()
+    );
+  });
+
   it('archives the chosen ones and names the one that failed', async () => {
     api.projectsOverview.mockReturnValue(of(overview([ALPHA, BETA])));
     api.archiveProject.mockImplementation((id: string) =>
