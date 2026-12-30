@@ -823,6 +823,18 @@
                   data-testid="board-cost-bar"
                 ></ngx-decaf-progress>
               }
+              @if (!taskEnded(task)) {
+                @if (drawer.left(); as left) {
+                  <div [class]="theme.costRow" data-slot="cost-row" data-testid="board-cost-left">
+                    @if (left.known) {
+                      <span>{{ 'harness.board.budget.left' | translate }}</span>
+                      <b [class]="theme.costValue">{{ leftCostText(left) }}</b>
+                    } @else {
+                      <span>{{ 'harness.board.budget.leftUnknown' | translate }}</span>
+                    }
+                  </div>
+                }
+              }
               @if ((task.rounds ?? 0) > 0) {
                 <div [class]="theme.costRow" data-testid="board-drawer-rounds">
                   <span>{{ 'harness.board.drawer.rounds' | translate: { n: task.rounds } }}</span>

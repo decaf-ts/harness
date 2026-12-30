@@ -383,7 +383,8 @@
         "branch": "Branch",
         "turns": "Turns: {count}",
         "input": "Input tokens: {count}",
-        "output": "Output tokens: {count}"
+        "output": "Output tokens: {count}",
+        "estimate": "Next message: about {count}"
       },
       "chat": {
         "resize": "Resize conversation width",

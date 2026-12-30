@@ -634,6 +634,75 @@ describe("budget limits on the real server", () => {
     ).toHaveLength(0);
   });
 
+  it("asks above the amount, and denied makes no call", async () => {
+    await clearBudget();
+    await setBudget({ askAbove: 1 });
+    const sessionId = await newConversation("Ask above denied", { workspaceId });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      sessionId,
+      usage: { inputTokens: 2000, outputTokens: 0 },
+      pricing: PRICE_MOCK,
+    });
+    const callsBefore = modelCallCount();
+    const pending = send(sessionId, "go", undefined, false);
+    const [approval] = await waitFor(
+      () => pendingApprovals(sessionId),
+      (rows) => rows.length === 1,
+      60_000,
+      50
+    );
+    expect(String(approval.payload?.arguments?.spent ?? "")).toBe("2");
+    expect(String(approval.payload?.arguments?.limit ?? "")).toBe("1");
+    expect(modelCallCount()).toBe(callsBefore);
+    const denied = await answerApproval(approval.id, false);
+    expect(denied.status, denied.text).toBe(201);
+    const failure = await pending;
+    expect(failure).toContain("This request may cost about");
+    expect(modelCallCount()).toBe(callsBefore);
+    expect(await pendingApprovals(sessionId)).toEqual([]);
+  });
+
+  it("a stop of the person ends that question too", async () => {
+    await clearBudget();
+    await setBudget({ askAbove: 1 });
+    const sessionId = await newConversation("Ask above stopped", { workspaceId });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      sessionId,
+      usage: { inputTokens: 2000, outputTokens: 0 },
+      pricing: PRICE_MOCK,
+    });
+    const callsBefore = modelCallCount();
+    const pending = send(sessionId, "go", undefined, false);
+    await waitFor(
+      () => pendingApprovals(sessionId),
+      (rows) => rows.length === 1,
+      60_000,
+      50
+    );
+    const cancelled = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(sessionId)}/turns/current/cancel`,
+      {}
+    );
+    expect(cancelled.status, cancelled.text).toBe(201);
+    await pending;
+    await waitFor(
+      () => pendingApprovals(sessionId),
+      (rows) => rows.length === 0,
+      30_000,
+      25
+    );
+    expect(modelCallCount()).toBe(callsBefore);
+    const history = await sessions.history(sessionId);
+    expect(
+      history.filter((event) => event.type === "assistant/message")
+    ).toHaveLength(0);
+  });
+
   it("a limited device cannot allow it", async () => {
     await clearBudget();
     await setReachedLimit("ask");

@@ -20,6 +20,7 @@ import type {
   CommandDescriptor,
   CommandDispatchRequest,
   CommandDispatchResult,
+  CostProjection,
   CreateAgentHierarchyRequest,
   CreateCredentialBindingRequest,
   CreateIntegrationBindingRequest,
@@ -643,6 +644,18 @@ export class HarnessUiApi {
    */
   taskEvidence(id: string): Observable<TaskEvidence> {
     return this.http.get<TaskEvidence>(this.url(`/tasks/${encodeURIComponent(id)}/evidence`));
+  }
+
+  /**
+   * @description About how much is left to spend in a branch of a task
+   * @param {string} id - the task id.
+   * @return {Observable<CostProjection>} the projection of the branch, the same number the graph gives its node.
+   * @method
+   */
+  taskCostLeft(id: string): Observable<CostProjection> {
+    let params = new HttpParams();
+    params = withParam(params, 'taskId', id);
+    return this.http.get<CostProjection>(this.url('/ai/cost/estimate'), { params });
   }
 
   /**

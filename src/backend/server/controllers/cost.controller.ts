@@ -3,9 +3,11 @@ import { Controller, Get, Query } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import { expose } from "@decaf-ts/for-nest";
 import { CostService, type CostTotals } from "../../core/cost/CostService";
+import { HarnessError } from "../../../shared/errors";
 import { CostRow } from "../../core/cost/CostRow";
 import type { CostDay, CostGroup } from "../../core/cost/days";
-import { CostReportService, type CostReportAgents, type CostReportNames, type CostReportSessionsPage, type CostReportStatement } from "../services/CostReportService";
+import { CostReportService, type CostReportAgents, type CostReportNames, type CostReportNextCall, type CostReportSessionsPage, type CostReportStatement } from "../services/CostReportService";
+import type { CostProjection } from "../../../shared/tasks/cost";
 
 // Core cannot import `expose`; a generated route would write calls around the service.
 expose("never")(CostRow);
@@ -183,6 +185,56 @@ export class CostController {
   @Get("cost/statement")
   statement(@Query("month") month: string): Promise<CostReportStatement> {
     return this.reports.statement(month);
+  }
+
+  /**
+   * @description About what the next call may cost, or about how much is left to spend in a task
+   * @summary With `sessionId`, `provider` and `model`, the estimate of the next call of
+   * that conversation; with `taskId`, the `CostProjection` of the branch of the task,
+   * the same number the graph gives its node. Neither scope, a partial conversation
+   * scope, or both scopes together is `400`.
+   * @param {string} [sessionId] - the conversation of the next call.
+   * @param {string} [provider] - the provider of the next call.
+   * @param {string} [model] - the model of the next call.
+   * @param {string} [taskId] - the task whose branch is measured.
+   * @return {Promise<CostReportNextCall | CostProjection>} the estimate or the projection of the task.
+   * @throws {HarnessError} (400) when neither scope is complete or both are given, and
+   * `NotFoundError` (404) when the task is unknown.
+   * @method
+   * @memberOf CostController
+   */
+  @Get("cost/estimate")
+  estimate(
+    @Query("sessionId") sessionId?: string,
+    @Query("provider") provider?: string,
+    @Query("model") model?: string,
+    @Query("taskId") taskId?: string
+  ): Promise<CostReportNextCall | CostProjection> {
+    const text = (value?: string): string =>
+      typeof value === "string" ? value.trim() : "";
+    const id = text(taskId);
+    const parts = [text(sessionId), text(provider), text(model)];
+    const hasScope = parts.some((part) => part.length > 0);
+    if (id && hasScope) {
+      throw new HarnessError(
+        "Give either taskId, or sessionId, provider and model, not both",
+        "ValidationError",
+        400
+      );
+    }
+    if (id) return this.reports.leftOf(id);
+    if (parts.every((part) => part.length > 0)) {
+      return this.reports.nextCall({
+        sessionId: parts[0],
+        provider: parts[1],
+        model: parts[2],
+      });
+    }
+    throw new HarnessError(
+      "Give taskId, or sessionId, provider and model",
+      "ValidationError",
+      400
+    );
   }
 
   /**

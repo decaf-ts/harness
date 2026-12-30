@@ -2,9 +2,12 @@ import "reflect-metadata";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import { computeCost } from "../../core/ai/pricing";
 import type { CostRow } from "../../core/cost/CostRow";
 import type { CostService } from "../../core/cost/CostService";
 import { dayRange } from "../../core/cost/days";
+import { projectCost } from "../../core/task/cost";
+import type { CostProjection } from "../../../shared/tasks/cost";
 import type { ProjectService } from "../../core/project/ProjectService";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
@@ -112,6 +115,29 @@ export interface CostReportStatement {
   totals: CostReportStatementTotal[];
 }
 
+/**
+ * @description Scope of the estimate of the next call of a conversation
+ * @summary The conversation, the provider and the model of the call about to be made.
+ * @interface CostReportNextCallInput
+ * @category Cost
+ */
+export interface CostReportNextCallInput {
+  sessionId: string;
+  provider: string;
+  model: string;
+}
+
+/**
+ * @description About what the next call of a conversation may cost
+ * @summary `known` is false when the model has no registered price or the
+ * conversation has no stored call; else `amount` and `currency` are the estimate.
+ * @typedef {Object} CostReportNextCall
+ * @category Cost
+ */
+export type CostReportNextCall =
+  | { known: false }
+  | { known: true; amount: number; currency: string };
+
 /** Query of the conversations report. */
 export interface CostReportSessionsQuery {
   from?: unknown;
@@ -135,7 +161,7 @@ const SESSIONS_PAGE_SIZE = 50;
 
 /** Collaborators of {@link CostReportService}. */
 export interface CostReportDependencies {
-  cost?: () => Pick<CostService, "groups" | "saved"> | undefined;
+  cost?: () => Pick<CostService, "groups" | "saved" | "all" | "priceFor"> | undefined;
   projects?: () => Pick<ProjectService, "list"> | undefined;
   tasks?: () => Pick<TaskService, "list"> | undefined;
   profiles?: () => Pick<AgentProfileService, "list"> | undefined;
@@ -574,7 +600,106 @@ export class CostReportService {
     };
   }
 
-  private cost(): Pick<CostService, "groups" | "saved"> | undefined {
+  /**
+   * @description About what the next call of a conversation may cost
+   * @summary `{ known: false }` when the provider and model have no registered
+   * price or the conversation has no stored call. Else the last call of the
+   * conversation gives the size of the request (`inputTokens` plus the cache
+   * tokens); the cache tokens are priced at the cache rates when the last call
+   * had the same provider and model and that rate is known, else at the input
+   * rate; the mean of the `outputTokens` of the last ten calls is priced at the
+   * output rate. Both through {@link computeCost}.
+   * @param {CostReportNextCallInput} input - the conversation, provider and model of the next call.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CostReportNextCall>} the estimate, or that it is not known.
+   * @category Cost
+   */
+  async nextCall(
+    input: CostReportNextCallInput,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CostReportNextCall> {
+    const service = this.cost();
+    const price = service?.priceFor?.(input.provider, input.model);
+    if (!service || !price) return { known: false };
+    const rows = service.all
+      ? await service.all(...args)
+      : [];
+    const calls = rows
+      .filter((row) => row.sessionId === input.sessionId)
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt ||
+          (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+      );
+    if (!calls.length) return { known: false };
+    const last = calls[calls.length - 1];
+    const recent = calls.slice(-10);
+    const meanOutputTokens =
+      recent.reduce((sum, row) => sum + (row.outputTokens ?? 0), 0) /
+      recent.length;
+    const sameModel =
+      last.provider === input.provider && last.model === input.model;
+    let inputTokens = last.inputTokens ?? 0;
+    let cacheReadTokens = 0;
+    let cacheWriteTokens = 0;
+    const cacheRead = last.cacheReadTokens ?? 0;
+    const cacheWrite = last.cacheWriteTokens ?? 0;
+    if (sameModel && typeof price.cacheReadPerMillion === "number") {
+      cacheReadTokens = cacheRead;
+    } else {
+      inputTokens += cacheRead;
+    }
+    if (sameModel && typeof price.cacheWritePerMillion === "number") {
+      cacheWriteTokens = cacheWrite;
+    } else {
+      inputTokens += cacheWrite;
+    }
+    const computed = computeCost(
+      {
+        inputTokens,
+        outputTokens: meanOutputTokens,
+        cacheReadTokens,
+        cacheWriteTokens,
+      },
+      price
+    );
+    return {
+      known: true,
+      amount: computed.totalCost,
+      currency: computed.currency,
+    };
+  }
+
+  /**
+   * @description About what the work at and below a task may still spend
+   * @summary `projectCost(taskId, tasks, rows, Date.now())` over every task
+   * (`tasks.list({})`) and every stored call (`CostService.all`), with no
+   * calculation of its own. An unknown task is `404`.
+   * @param {string} taskId - the task at the top of the branch.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CostProjection>} the projection of the branch of the task.
+   * @throws {HarnessError} `NotFoundError` (404) when the task is unknown.
+   * @category Cost
+   */
+  async leftOf(
+    taskId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CostProjection> {
+    const list = this.deps.tasks?.();
+    const tasks = list ? await list.list({}, ...args) : [];
+    if (!tasks.some((task) => task.id === taskId)) {
+      throw new HarnessError(
+        `Task "${taskId}" was not found`,
+        "NotFoundError",
+        404
+      );
+    }
+    const service = this.cost();
+    const rows = service?.all ? await service.all(...args) : [];
+    return projectCost(taskId, tasks, rows, Date.now());
+  }
+
+  private cost(): Pick<CostService, "groups" | "saved" | "all" | "priceFor"> | undefined {
     try {
       return this.deps.cost?.();
     } catch {

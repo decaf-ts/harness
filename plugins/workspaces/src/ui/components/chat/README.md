@@ -121,6 +121,13 @@ The open session adds up to three counters: turns (`ti-brand-speedtest`), input 
 is 468 px wide or less each one shows only icon and value. The full label (`Turns: N`) stays for
 screen readers and as the item `title`.
 
+The open session also adds a next-message estimate (`id: "estimate"`, `ti-coin`) when
+`HarnessWorkspaceApi.nextCallCost(sessionId, provider, model)` answers `known` with an amount:
+label `harness.workspace.footer.estimate` with the money. It is read once on opening a session
+and when the model changes, and again when a turn ends, never on a timer; it is absent with no
+session or model, when the answer is unknown or fails, and an answer that arrives after a turn
+started is dropped (the next one is read when it ends).
+
 ## Composer microphone seat
 
 The composer's end row draws the always-disabled `ngx-decaf-harness-chat-mic-button`. A plugin may take
