@@ -61,6 +61,7 @@
   `HarnessSessionFollower` (`src/frontend/src/app/transport/session.follower.ts`): the application binds it to `HARNESS_SESSION_FOLLOWER` of `@decaf-ts/harness-core/ui/common`
   (`plugins/core/src/ui/workspace/session-follower.ts`), which `WorkspaceService` and the chat transport use; it reads `GET /sessions/:id/history?after=<last seq>`
   and hands each durable event once and each text piece once.
+- `plugins/core/src/ui/connection/ReadCache.ts` (no Angular) is the in-memory read cache of the page, exposed as `HARNESS_UPDATES.read(name, key, load)` / `drop(name)` and the root `HARNESS_READS` token: it holds only the items of `READ_ITEM` (`src/shared/updates.ts`), drops on the page's own writes, token change, CLI Refresh and plugin turns, and has no server announcement; `HarnessPlugin.warm()` names the warm reads run by the start owner.
 - `plugins/core/src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
   (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
   `harness-update-sources`.

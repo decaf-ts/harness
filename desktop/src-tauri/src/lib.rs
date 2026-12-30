@@ -87,6 +87,7 @@ pub fn run() {
             app::splash_close,
             app::restart_app,
             app::restart_app_at,
+            app::page_ready,
             app::orb_drag_start,
             app::orb_drag_end,
             app::orb_resize,

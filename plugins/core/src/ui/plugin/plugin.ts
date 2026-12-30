@@ -39,6 +39,14 @@ export interface HarnessPluginOptions {
 /** Values of a settings form, by field. */
 export type HarnessPluginSettings = Record<string, unknown>;
 
+/** One read a plugin asks the start owner to run once the first route ended. */
+export interface WarmRead {
+  /** Runs the read; its answer is kept by the read cache of the page. */
+  readonly load: () => Promise<unknown>;
+  /** A read that must not hold the splash: it starts with the others and ends on its own. */
+  readonly background?: boolean;
+}
+
 /** Group of the settings menu that holds a section, in the order of the type. */
 export type SettingsGroup = "basics" | "agents" | "tools" | "data";
 
@@ -128,6 +136,16 @@ export abstract class HarnessPlugin {
    * setting). Its panels and its declared `shortcuts` are registered by `provideHarnessPlugins` under the same rule.
    */
   page(): void {}
+
+  /**
+   * @description Reads the plugin asks for once the first route ended
+   * @summary Called inside the injector of the plugin only while it is on. A read with `background`
+   * never holds the splash; the others do, for at most the limit of the start owner. Empty by default.
+   * @returns {readonly WarmRead[]} the reads to start; their answers are kept by the read cache.
+   */
+  warm(): readonly WarmRead[] {
+    return [];
+  }
 
   /**
    * @description Reads the values of the settings form (`GET /<id>/settings`)

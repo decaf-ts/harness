@@ -2,6 +2,7 @@
  * @module harness-providers/cli/ui/transport/cli.client
  * @description HTTP client of the CLIs of this computer.
  */
+import { READ_ITEM } from "@decaf-ts/harness/shared";
 import type { ProvidersClientOptions } from "../../../ui/transport/providers.client";
 import { requestJson } from "../../../ui/transport/request";
 import type {
@@ -35,19 +36,30 @@ export class CliClient implements CliTransport {
   }
 
   list(): Promise<CliSummary[]> {
-    return this.request("GET", "/cli");
+    const load = (): Promise<CliSummary[]> => this.request("GET", "/cli");
+    return this.options.reads ? this.options.reads.read(READ_ITEM.Cli, "/cli", load) : load();
   }
 
   get(id: string): Promise<CliView> {
-    return this.request("GET", this.path(id));
+    const key = this.path(id);
+    const load = (): Promise<CliView> => this.request("GET", key);
+    return this.options.reads ? this.options.reads.read(READ_ITEM.Cli, key, load) : load();
   }
 
-  update(id: string, body: CliUpdateRequest): Promise<CliView> {
-    return this.request("PUT", this.path(id), body);
+  async update(id: string, body: CliUpdateRequest): Promise<CliView> {
+    try {
+      return await this.request("PUT", this.path(id), body);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.Cli);
+    }
   }
 
-  fetchModels(id: string): Promise<CliView> {
-    return this.request("POST", `${this.path(id)}/models`);
+  async fetchModels(id: string): Promise<CliView> {
+    try {
+      return await this.request("POST", `${this.path(id)}/models`);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.Cli);
+    }
   }
 
   usage(id: string, refresh?: boolean): Promise<CliUsage> {
@@ -58,16 +70,28 @@ export class CliClient implements CliTransport {
     return this.request("GET", `${this.path(id)}/profiles`);
   }
 
-  createProfile(id: string, name: string): Promise<CliProfileView> {
-    return this.request("POST", `${this.path(id)}/profiles`, { name });
+  async createProfile(id: string, name: string): Promise<CliProfileView> {
+    try {
+      return await this.request("POST", `${this.path(id)}/profiles`, { name });
+    } finally {
+      this.options.reads?.drop(READ_ITEM.Cli);
+    }
   }
 
-  updateProfile(id: string, profile: string, body: CliProfileUpdateRequest): Promise<CliProfileView> {
-    return this.request("PUT", `${this.path(id)}/profiles/${encodeURIComponent(profile)}`, body);
+  async updateProfile(id: string, profile: string, body: CliProfileUpdateRequest): Promise<CliProfileView> {
+    try {
+      return await this.request("PUT", `${this.path(id)}/profiles/${encodeURIComponent(profile)}`, body);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.Cli);
+    }
   }
 
-  removeProfile(id: string, profile: string): Promise<unknown> {
-    return this.request("DELETE", `${this.path(id)}/profiles/${encodeURIComponent(profile)}`);
+  async removeProfile(id: string, profile: string): Promise<unknown> {
+    try {
+      return await this.request("DELETE", `${this.path(id)}/profiles/${encodeURIComponent(profile)}`);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.Cli);
+    }
   }
 
   private path(id: string): string {

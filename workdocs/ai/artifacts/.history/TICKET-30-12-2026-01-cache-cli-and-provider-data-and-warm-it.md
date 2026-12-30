@@ -2,6 +2,10 @@
 author: claude/sonnet-5-6
 session: d5729872-ec63-431a-96a7-84c6245b8968
 date: 2026-12-30
+resolved_by: "claude/sonnet-5-6"
+resolved_session: "d5729872-ec63-431a-96a7-84c6245b8968"
+resolved_at: "2026-12-30"
+resolution: "fixed"
 ---
 
 # Ticket: cache CLI and provider data and warm it at boot

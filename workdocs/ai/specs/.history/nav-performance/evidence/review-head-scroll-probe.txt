@@ -1,0 +1,172 @@
+Using Vitest configuration file: /home/demerson/development/pdm/harness/src/frontend/src/vitest.config.ts
+❯ Building...
+✔ Building...
+Initial chunk files         | Names                    |  Raw size
+chunk-DFTFX2EE.js           | -                        |   2.06 MB | 
+spec-review-scroll-probe.js | spec-review-scroll-probe | 937.84 kB | 
+styles.css                  | styles                   | 508.25 kB | 
+chunk-74DXOCZV.js           | -                        | 352.03 kB | 
+chunk-Y2N7E5SA.js           | -                        | 314.99 kB | 
+chunk-FDXH3PBB.js           | -                        | 211.89 kB | 
+chunk-RC2JXNVR.js           | -                        | 206.50 kB | 
+chunk-737DBWZ4.js           | -                        | 161.63 kB | 
+chunk-SLNTRVO6.js           | -                        | 157.93 kB | 
+polyfills.js                | polyfills                |  89.92 kB | 
+chunk-XKWR2UJW.js           | -                        |  76.97 kB | 
+chunk-3TAJLD2T.js           | -                        |  76.86 kB | 
+chunk-JKKBNVIP.js           | -                        |  71.35 kB | 
+chunk-6TFK5AAV.js           | -                        |  67.04 kB | 
+chunk-WBLXYYD4.js           | -                        |  64.92 kB | 
+chunk-CP5P2PLN.js           | -                        |  63.51 kB | 
+chunk-2BGYCZIY.js           | -                        |  53.40 kB | 
+chunk-C3OHDC5F.js           | -                        |  43.69 kB | 
+chunk-5NA5OPJG.js           | -                        |  34.87 kB | 
+chunk-DVYIYYXT.js           | -                        |  30.89 kB | 
+chunk-D5YAI7IL.js           | -                        |  29.15 kB | 
+chunk-VUO3VXYN.js           | -                        |  29.09 kB | 
+chunk-2LZHOUDD.js           | -                        |  27.16 kB | 
+chunk-CQ4DIEEU.js           | -                        |  21.83 kB | 
+chunk-JZNLSE75.js           | -                        |  21.21 kB | 
+chunk-LTKFCHZ5.js           | -                        |  21.12 kB | 
+chunk-XFHDGQTI.js           | -                        |  20.18 kB | 
+chunk-MTDGGLST.js           | -                        |  18.14 kB | 
+chunk-NR5BIBTV.js           | -                        |  16.30 kB | 
+chunk-R4BUY5K7.js           | -                        |  16.07 kB | 
+chunk-45553RN7.js           | -                        |  13.29 kB | 
+chunk-TCLTLLXI.js           | -                        |  13.06 kB | 
+chunk-65A4H5PJ.js           | -                        |  10.93 kB | 
+chunk-CZDMMEQ2.js           | -                        |   9.14 kB | 
+chunk-O3CXCQO3.js           | -                        |   8.97 kB | 
+chunk-UHDMSGUY.js           | -                        |   8.47 kB | 
+chunk-L236UI5D.js           | -                        |   7.98 kB | 
+chunk-UE45XBNN.js           | -                        |   7.89 kB | 
+chunk-Y5LSAMIA.js           | -                        |   7.70 kB | 
+chunk-DWWCP5Q2.js           | -                        |   6.67 kB | 
+chunk-M7OWSRPE.js           | -                        |   6.37 kB | 
+chunk-2XIYXC3M.js           | -                        |   6.00 kB | 
+chunk-TMRPLRP5.js           | -                        |   5.86 kB | 
+chunk-BBVJOYVJ.js           | -                        |   5.73 kB | 
+chunk-W7CTX7BK.js           | -                        |   5.69 kB | 
+chunk-WVBIMVVF.js           | -                        |   3.75 kB | 
+chunk-LUD2CYX2.js           | -                        |   3.53 kB | 
+chunk-GPGX4OKF.js           | -                        |   3.30 kB | 
+chunk-7BSZ2FMJ.js           | -                        |   3.25 kB | 
+chunk-FJQL4MPL.js           | -                        |   3.09 kB | 
+chunk-ASDA5CJF.js           | -                        |   3.07 kB | 
+chunk-ZL6OWZEU.js           | -                        |   2.89 kB | 
+chunk-TSPFFFIQ.js           | -                        |   2.51 kB | 
+chunk-I5GTCWOY.js           | -                        |   2.37 kB | 
+chunk-O4KZICOR.js           | -                        |   2.13 kB | 
+chunk-NJ5YXISM.js           | -                        |   2.06 kB | 
+chunk-FVR5PPWP.js           | -                        |   2.01 kB | 
+setup-test-setup.js         | setup-test-setup         |   1.72 kB | 
+chunk-H63DDKHC.js           | -                        |   1.68 kB | 
+init-testbed.js             | init-testbed             |   1.38 kB | 
+vitest-mock-patch.js        | vitest-mock-patch        | 974 bytes | 
+chunk-W34SFVUA.js           | -                        | 635 bytes | 
+chunk-ECOGHYAC.js           | -                        | 582 bytes | 
+chunk-INDHBE3W.js           | -                        | 372 bytes | 
+
+                            | Initial total            |   5.97 MB
+
+Lazy chunk files            | Names                    |  Raw size
+chunk-D2MNL7PA.js           | icon-data-full           |   1.01 MB | 
+chunk-JOFWC7FX.js           | AgentsTabsLayoutModel    | 474.91 kB | 
+chunk-ASBDZ7BI.js           | ProvidersTabsLayoutModel | 278.67 kB | 
+chunk-WCGYOWBI.js           | HooksLayoutModel         | 217.72 kB | 
+chunk-2EHQHXGC.js           | panel-component          | 200.88 kB | 
+chunk-BVRRYO5P.js           | RemoteLayoutModel        | 190.51 kB | 
+chunk-LWQKF7LA.js           | VoiceLayoutModel         | 178.82 kB | 
+chunk-EIENHVK7.js           | SettingsLayoutModel      | 153.85 kB | 
+chunk-DGYSMJ4G.js           | changes-component        | 143.34 kB | 
+chunk-MZFJG4ZE.js           | -                        | 106.21 kB | 
+chunk-IMFSR3O6.js           | branch-component         |  98.14 kB | 
+chunk-MGEZ6KUY.js           | CommandsLayoutModel      |  91.51 kB | 
+chunk-AI5UDFE4.js           | SkillsLayoutModel        |  74.58 kB | 
+chunk-ZLTM7GFC.js           | pull-request-component   |  68.03 kB | 
+chunk-FGSDIVKI.js           | WorktreesLayoutModel     |  58.58 kB | 
+...and 39 more lazy chunks files. Use "--verbose" to show all the files.
+
+Application bundle generation complete. [14.530 seconds] - 2026-12-30T11:05:30.184Z
+
+▲ [WARNING] NG8113: DcfLabelComponent is not used within the template of DcfHarnessOnboardingSettingsComponent [plugin angular-compiler]
+
+    ../../plugins/core/src/ui/components/onboarding-settings/onboarding-settings.component.ts:47:4:
+      47 │     DcfLabelComponent,
+         ╵     ~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8102: NG8102: The left side of this nullish coalescing operation does not include 'null' or 'undefined' in its type, therefore the '??' operator can be safely removed. Find more at https://v21.angular.dev/extended-diagnostics/NG8102 [plugin angular-compiler]
+
+    ../../plugins/providers/src/ui/components/pane/pane.component.html:70:69:
+      70 │ ...harness.ai.providers.menu' | translate: (menuLabelParams() ?? {})"
+         ╵                                             ~~~~~~~~~~~~~~~~~~~~~~~
+
+  Warning occurs in the template of component DcfHarnessProvidersPaneComponent.
+
+    ../../plugins/providers/src/ui/components/pane/pane.component.ts:75:15:
+      75 │   templateUrl: "./pane.component.html",
+         ╵                ~~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8113: DcfInputFieldComponent is not used within the template of DcfHarnessWorkspacesListComponent [plugin angular-compiler]
+
+    ../../plugins/workspaces/src/ui/components/list/list.component.ts:86:4:
+      86 │     DcfInputFieldComponent,
+         ╵     ~~~~~~~~~~~~~~~~~~~~~~
+
+
+▲ [WARNING] NG8113: DcfLabelComponent is not used within the template of DcfHarnessWorkspacesListComponent [plugin angular-compiler]
+
+    ../../plugins/workspaces/src/ui/components/list/list.component.ts:87:4:
+      87 │     DcfLabelComponent,
+         ╵     ~~~~~~~~~~~~~~~~~
+
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (src/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+
+ RUN  v4.1.12 /home/demerson/development/pdm/harness/src/frontend
+
+stdout | ../../workdocs/ai/specs/nav-performance/evidence/review-scroll-probe.spec.ts
+decaf's angular rendering engine loaded
+
+ × |harness-client| ../../workdocs/ai/specs/nav-performance/evidence/review-scroll-probe.spec.ts > review probe: settings scroll scroller > puts a section change at the top of the page ion-content scroller 62ms
+   → expected 300 to be +0 // Object.is equality
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |harness-client| ../../workdocs/ai/specs/nav-performance/evidence/review-scroll-probe.spec.ts > review probe: settings scroll scroller > puts a section change at the top of the page ion-content scroller
+AssertionError: expected 300 to be +0 // Object.is equality
+
+- Expected
++ Received
+
+- 0
++ 300
+
+ ❯ ../../workdocs/ai/specs/nav-performance/evidence/review-scroll-probe.spec.ts:83:29
+     81|     router.events.next(new NavigationEnd(1, "/settings/providers", "/s…
+     82|     await new Promise((resolve) => setTimeout(resolve, 20));
+     83|     expect(inner.scrollTop).toBe(0);
+       |                             ^
+     84|   });
+     85| });
+ ❯ fulfilled chunk-2XIYXC3M.js:94:24
+ ❯ _ZoneDelegate.invoke ../../node_modules/zone.js/fesm2015/zone.js:398:28
+ ❯ ZoneImpl.run ../../node_modules/zone.js/fesm2015/zone.js:113:43
+ ❯ ../../node_modules/zone.js/fesm2015/zone.js:2537:40
+ ❯ _ZoneDelegate.invokeTask ../../node_modules/zone.js/fesm2015/zone.js:431:33
+ ❯ ZoneImpl.runTask ../../node_modules/zone.js/fesm2015/zone.js:161:47
+ ❯ drainMicroTaskQueue ../../node_modules/zone.js/fesm2015/zone.js:612:35
+ ❯ invokeTask ../../node_modules/zone.js/fesm2015/zone.js:519:21
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed (1)
+   Start at  08:05:30
+   Duration  4.89s (transform 2.91s, setup 2.37s, import 2.01s, tests 63ms, environment 327ms)
+

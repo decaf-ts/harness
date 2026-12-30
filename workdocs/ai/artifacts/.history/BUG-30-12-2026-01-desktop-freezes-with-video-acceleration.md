@@ -2,6 +2,10 @@
 author: claude/sonnet-5-6
 session: d5729872-ec63-431a-96a7-84c6245b8968
 date: 2026-12-30
+resolved_by: "claude/sonnet-5-6"
+resolved_session: "d5729872-ec63-431a-96a7-84c6245b8968"
+resolved_at: "2026-12-30"
+resolution: "fixed"
 ---
 
 # Bug: desktop app freezes with video acceleration on
@@ -25,3 +29,7 @@ The middle ground is now applied in `desktop/src-tauri/src/video.rs`: `WEBKIT_DI
 A backtrace of the next freeze (do not close the window) tells whether it is the same path.
 
 The agent that resolves this MUST move this file to `workdocs/ai/artifacts/.history/` in the same change that completes it.
+
+## Closing note
+
+Closed on 2026-12-30 at the owner's request. The change meant for this freeze is the DMABUF renderer always disabled (`video.rs`); the navigation performance work did not target it. No backtrace or timed run proves it on the installed app: reopen with a backtrace if it freezes again.

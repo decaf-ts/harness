@@ -93,6 +93,27 @@ the first answer every listed plugin is on: its `start()` has run (and, with `in
 `page()` ran); once the answer arrives, those off lose their injector and their screens. A plugin the app lists but the
 server does not enable stays in the bundle (its class is loaded) and its screens are never mounted.
 
+## Splash and start owner
+
+The harness application draws a static splash in `src/frontend/src/index.html` (`#harness-splash`,
+the logo and name of `desktop/splash`) before any script of the application, with inline styles and
+a 10000 ms fail-safe. `DcfHarnessStartService` (`src/frontend/src/app/start/start.service.ts`) is
+started by an app initializer (`src/frontend/src/app/app.config.ts`): it waits for the first
+`NavigationEnd`, runs the `warm()` of every plugin that is on (`HarnessPlugin.warm()`, empty by
+default), and removes the splash once the non-background reads settle, at most 3000 ms after the
+first route; a failed read never blocks it. `main.ts` removes the splash when the bootstrap fails.
+
+On the desktop page (`HARNESS_DESKTOP = true`) an inline script in `index.html` adds the
+`harness-desktop` class before the first paint, so the browser splash is never drawn; the Tauri
+shell keeps the main window hidden and its own splash up until the page sends `page_ready` (or its
+10 s limit), and keeps a hidden start hidden. The page sends `page_ready` when the start owner ends.
+
+The held reads are behind the root `HARNESS_READS` token (`@decaf-ts/harness-core/ui/shell`,
+`ReadCache`, no Angular); the plugins' warm reads and the clients (`ProvidersClient`, `CliClient`,
+`OpenInAppClient`) share it. An application that adopts the splash copies its markup and id, wires
+`DcfHarnessStartService.start()` in an app initializer, and gives `HARNESS_UI_API_BASE` /
+`HARNESS_UI_API_TOKEN` so the cache and clients can read.
+
 ## What another application needs besides the front end
 
 1. **A harness server** (`@decaf-ts/harness`, this repository's Nest application) reachable at an address, with the

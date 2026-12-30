@@ -17,5 +17,5 @@
       "http://127.0.0.1:17489"
     ]
   },
-  "permissions": ["allow-restart-app", "allow-restart-app-at"]
+  "permissions": ["allow-restart-app", "allow-restart-app-at", "allow-page-ready"]
 }

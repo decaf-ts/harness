@@ -50,6 +50,17 @@ export function isPluginActive(id: string | null | undefined): boolean {
   return current.has(id);
 }
 
+/**
+ * @description Whether the plugin statuses have been read
+ * @summary False until the first status list arrives (or every plugin is marked active again); while
+ * false {@link isPluginActive} counts every plugin as active.
+ * @returns {boolean} true once the statuses are known.
+ * @function activePluginsKnown
+ */
+export function activePluginsKnown(): boolean {
+  return active() !== null;
+}
+
 const isGroup = (value: unknown): value is TranslationObject => !!value && typeof value === 'object';
 
 /**

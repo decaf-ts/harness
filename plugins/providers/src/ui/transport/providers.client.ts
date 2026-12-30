@@ -2,7 +2,7 @@
  * @module harness-providers/ui/transport/providers.client
  * @description HTTP client of the providers plugin.
  */
-import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import { READ_ITEM, type HarnessReads, type LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type {
   ProviderConnectionTestResult,
   ProviderDefaultView,
@@ -26,6 +26,8 @@ export interface ProvidersClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** In-memory read cache of the page; without it every read asks the server. */
+  reads?: HarnessReads;
 }
 
 /**
@@ -56,16 +58,50 @@ export class ProvidersClient implements ProvidersTransport {
     return this.request("GET", "/ai/providers");
   }
 
-  create(body: ProviderWriteRequest): Promise<ProviderSettingsView> {
-    return this.request("POST", "/providers", body);
+  /**
+   * @description Create a provider
+   * @summary Drops the held default after the write, also when the server refuses; the server may
+   * clear or change the stored default on any provider write.
+   * @param {ProviderWriteRequest} body - provider fields.
+   * @return {Promise<ProviderSettingsView>} the stored provider.
+   */
+  async create(body: ProviderWriteRequest): Promise<ProviderSettingsView> {
+    try {
+      return await this.request("POST", "/providers", body);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.ProviderDefault);
+    }
   }
 
-  update(id: string, body: ProviderUpdateRequest): Promise<ProviderSettingsView> {
-    return this.request("PUT", this.path(id), body);
+  /**
+   * @description Update a provider
+   * @summary Drops the held default after the write, also when the server refuses; an update that
+   * disables the provider or drops its default model clears it on the server.
+   * @param {string} id - provider id.
+   * @param {ProviderUpdateRequest} body - fields to change.
+   * @return {Promise<ProviderSettingsView>} the stored provider.
+   */
+  async update(id: string, body: ProviderUpdateRequest): Promise<ProviderSettingsView> {
+    try {
+      return await this.request("PUT", this.path(id), body);
+    } finally {
+      this.options.reads?.drop(READ_ITEM.ProviderDefault);
+    }
   }
 
-  remove(id: string): Promise<ProviderRemovalResult> {
-    return this.request("DELETE", this.path(id));
+  /**
+   * @description Remove a provider
+   * @summary Drops the held default after the write, also when the server refuses; removing the
+   * default provider clears the stored default on the server.
+   * @param {string} id - provider id.
+   * @return {Promise<ProviderRemovalResult>} the removal receipt.
+   */
+  async remove(id: string): Promise<ProviderRemovalResult> {
+    try {
+      return await this.request("DELETE", this.path(id));
+    } finally {
+      this.options.reads?.drop(READ_ITEM.ProviderDefault);
+    }
   }
 
   test(id: string): Promise<ProviderConnectionTestResult> {
@@ -84,16 +120,37 @@ export class ProvidersClient implements ProvidersTransport {
     return this.request("POST", "/providers/models", body);
   }
 
+  /**
+   * @description Read the default provider and model
+   * @summary Held by the read cache when one is given; `undefined` while no complete default is stored.
+   * @return {Promise<ProviderDefaultView | undefined>} the default, or `undefined`.
+   */
   async getDefault(): Promise<ProviderDefaultView | undefined> {
-    const stored = await this.request<ProviderDefaultView | null | undefined>(
-      "GET",
-      "/providers/default"
-    );
-    return stored?.provider && stored.model ? stored : undefined;
+    const load = async (): Promise<ProviderDefaultView | undefined> => {
+      const stored = await this.request<ProviderDefaultView | null | undefined>(
+        "GET",
+        "/providers/default"
+      );
+      return stored?.provider && stored.model ? stored : undefined;
+    };
+    return this.options.reads
+      ? this.options.reads.read(READ_ITEM.ProviderDefault, "/providers/default", load)
+      : load();
   }
 
-  setDefault(provider: string, model?: string): Promise<ProviderDefaultView> {
-    return this.request("PUT", "/providers/default", { provider, model });
+  /**
+   * @description Store the default provider and model
+   * @summary Drops the held default, also when the server refuses; the provider list is never held.
+   * @param {string} provider - provider id.
+   * @param {string} [model] - model id; the server takes the provider's own when absent.
+   * @return {Promise<ProviderDefaultView>} the stored default.
+   */
+  async setDefault(provider: string, model?: string): Promise<ProviderDefaultView> {
+    try {
+      return await this.request("PUT", "/providers/default", { provider, model });
+    } finally {
+      this.options.reads?.drop(READ_ITEM.ProviderDefault);
+    }
   }
 
   async pinnedSessions(

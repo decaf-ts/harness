@@ -103,6 +103,7 @@
     "desktop:pack": "node desktop/scripts/pack.mjs",
     "desktop:deb": "node desktop/scripts/build-deb.mjs",
     "desktop:release": "node bin/desktop-release.mjs",
+    "desktop:install": "npm run desktop:release && pkexec apt-get install --reinstall -y \"$PWD/desktop/decaf-harness_${npm_package_version}_amd64.deb\"",
     "prebuild:prod": "npm run patch-env && npm run plugin-list",
     "build:prod": "npm --prefix harness-plugin-sdk run build && build-scripts --prod && npm run build:plugins",
     "cli": "node ./bin/dev-cli.mjs",

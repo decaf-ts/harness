@@ -7,6 +7,7 @@
  * application, the reading of the refusal reason and the icon data URL live here; a network
  * failure rejects, and the screen shows its message.
  */
+import { READ_ITEM, type HarnessReads } from "@decaf-ts/harness/shared";
 import type {
   OpenInApp,
   OpenInAppKind,
@@ -15,6 +16,9 @@ import type {
 } from "../../shared/contracts";
 
 const KINDS: readonly OpenInAppKind[] = ["file-manager", "terminal", "editor"];
+
+/** Thrown inside a cached read when the server refused it, so the read cache does not hold the refusal. */
+const REFUSED = Symbol("open-in-app: refused");
 
 function isOpenInApp(value: unknown): value is OpenInApp {
   if (!value || typeof value !== "object") return false;
@@ -41,6 +45,8 @@ export interface OpenInAppClientOptions {
   token?: string;
   /** Fetch implementation; defaults to the global `fetch`. */
   fetchImpl?: typeof fetch;
+  /** In-memory read cache of the page; without it every read asks the server. */
+  reads?: HarnessReads;
 }
 
 /**
@@ -58,16 +64,28 @@ export class OpenInAppClient implements OpenInAppTransport {
 
   /**
    * @description List the applications discovered on the machine
-   * @summary Calls `GET /open-in-app/apps`. A refusal or `404` gives nothing.
+   * @summary Calls `GET /open-in-app/apps`. A refusal or `404` gives nothing and is not held by the
+   * read cache; a network failure rejects.
    * @return {Promise<OpenInApp[] | undefined>} the valid rows, or `undefined`.
    */
   async apps(): Promise<OpenInApp[] | undefined> {
-    const response = await this.send(`${this.base}/open-in-app/apps`, {
-      headers: this.headers(false),
-    });
-    if (!response.ok) return undefined;
-    const body = (await response.json()) as { apps?: unknown } | null;
-    return Array.isArray(body?.apps) ? body.apps.filter(isOpenInApp) : [];
+    const load = async (): Promise<OpenInApp[]> => {
+      const response = await this.send(`${this.base}/open-in-app/apps`, {
+        headers: this.headers(false),
+      });
+      if (!response.ok) throw REFUSED;
+      const body = (await response.json()) as { apps?: unknown } | null;
+      return Array.isArray(body?.apps) ? body.apps.filter(isOpenInApp) : [];
+    };
+    const read = this.options.reads
+      ? this.options.reads.read(READ_ITEM.OpenInApp, "/open-in-app/apps", load)
+      : load();
+    try {
+      return await read;
+    } catch (error) {
+      if (error === REFUSED) return undefined;
+      throw error;
+    }
   }
 
   /**
@@ -98,16 +116,20 @@ export class OpenInAppClient implements OpenInAppTransport {
    * @return {Promise<string | undefined>} the reason of a refusal, or `undefined`.
    */
   async launch(workspaceId: string, appId: string): Promise<string | undefined> {
-    const response = await this.send(`${this.base}/open-in-app/launch`, {
-      method: "POST",
-      headers: this.headers(true),
-      body: JSON.stringify({ workspaceId, appId }),
-    });
-    if (!response.ok) return this.errorReason(response);
-    await (response.json() as Promise<OpenInAppLaunchResponse>).catch(
-      () => undefined
-    );
-    return undefined;
+    try {
+      const response = await this.send(`${this.base}/open-in-app/launch`, {
+        method: "POST",
+        headers: this.headers(true),
+        body: JSON.stringify({ workspaceId, appId }),
+      });
+      if (!response.ok) return this.errorReason(response);
+      await (response.json() as Promise<OpenInAppLaunchResponse>).catch(
+        () => undefined
+      );
+      return undefined;
+    } finally {
+      this.options.reads?.drop(READ_ITEM.OpenInApp);
+    }
   }
 
   private send(input: string, init?: RequestInit): Promise<Response> {

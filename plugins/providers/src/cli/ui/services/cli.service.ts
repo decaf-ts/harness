@@ -10,6 +10,8 @@ import { DOCUMENT, Injectable, computed, inject, signal } from "@angular/core";
 import type { Subscription } from "rxjs";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessSettingsItemComponent, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
+import { READ_ITEM } from "@decaf-ts/harness/shared";
 import type { ProviderUpdateRequest } from "../../../shared/contracts";
 import { reasonOf, textOf } from "../../../ui/helpers/values";
 import {
@@ -69,6 +71,7 @@ function overlay(view: CliView, change: CliUpdateRequest): CliView {
 export class DcfHarnessProvidersCliService implements ProvidersViewState {
   readonly panelId = "dcf-harness-cli-panel";
   private readonly transport = inject(CLI_TRANSPORT);
+  private readonly reads = inject(HARNESS_READS);
   private readonly translate = inject(TranslateService);
   private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
   private readonly document = inject(DOCUMENT);
@@ -146,6 +149,12 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
       return view.reason === "renewal" ? "harness.ai.cli.renewal" : "harness.ai.cli.fetched";
     },
   };
+
+  /** Reads the CLIs again after Refresh: drops what was held of them first. */
+  async refresh(): Promise<void> {
+    this.reads.drop(READ_ITEM.Cli);
+    await this.load();
+  }
 
   /** Reads the CLIs; the changes not saved yet stay over what the server answers. */
   async load(): Promise<void> {

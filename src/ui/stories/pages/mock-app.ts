@@ -19,7 +19,7 @@ import {
 } from '@angular/core';
 import { Router, provideRouter, withDisabledInitialNavigation } from '@angular/router';
 import { NgxMenuService } from '@decaf-ts/for-angular';
-import { HARNESS_UPDATES, type HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_UPDATES, ReadCache, type HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
 import { provideIonicAngular } from '@ionic/angular';
 import { applicationConfig, moduleMetadata, type Meta } from '@storybook/angular-vite';
 import { AppComponent } from '../../../frontend/src/app/app.component';
@@ -91,7 +91,10 @@ export function mockAppProviders(
       provide: HARNESS_UPDATES,
       useFactory: (): HarnessUpdates => {
         let entry: HarnessUpdates | undefined;
+        const reads = new ReadCache();
         return {
+          read: (name, key, load) => reads.read(name, key, load),
+          drop: (name) => reads.drop(name),
           observe: (name, id, changed, options) => {
             entry ??= holder.server?.updates();
             return entry ? entry.observe(name, id, changed, options) : () => undefined;

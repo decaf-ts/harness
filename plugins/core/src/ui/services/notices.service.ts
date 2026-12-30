@@ -17,12 +17,12 @@ import { DestroyRef, Injectable, Injector, inject, signal } from "@angular/core"
 import { TranslateService } from "@ngx-translate/core";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import { firstValueFrom } from "rxjs";
-import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
+import { HarnessError, NOTICE_UPDATES, READ_ITEM, type HarnessNotice, type HarnessReads } from "@decaf-ts/harness/shared";
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
 import { isDesktopApplication } from "../helpers/desktop";
 import { setActivePlugins } from "../plugin/plugin-activity";
-import { HARNESS_UPDATES } from "../connection/connection.service";
+import { HARNESS_READS, HARNESS_UPDATES } from "../connection/connection.service";
 import { DESKTOP_ISOLATION_NOTICE_KEY } from "../../shared/desktop";
 
 /** One language of a text of the onboarding block of a plugin (`en` required, `pt` optional). */
@@ -92,6 +92,24 @@ function idsOf(status: HarnessPluginStatusView): string[] {
 /** Previous active set, shared by every status read of the tab. */
 let lastActiveKey: string | null = null;
 
+/** Items the cache holds that belong to a plugin, named by its manifest id or package name. */
+function readItemsOfPlugin(id: string): string[] {
+  const name = id.toLowerCase();
+  const bare = /(?:^|\/)harness-([^/]+)$/.exec(name)?.[1] ?? name;
+  switch (bare) {
+    case "core":
+      return [READ_ITEM.GeneralSettings];
+    case "workspaces":
+      return [READ_ITEM.WorkspaceSettings];
+    case "providers":
+      return [READ_ITEM.ProviderDefault, READ_ITEM.Cli];
+    case "open-in-app":
+      return [READ_ITEM.OpenInApp];
+    default:
+      return [];
+  }
+}
+
 /**
  * @description Publish the active plugins from a status list
  * @summary Enabled statuses contribute their ids; the answer key lets a caller know whether the
@@ -141,6 +159,7 @@ export class DcfHarnessNoticesService {
   private readonly baseUrl = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
+  private readonly reads: HarnessReads = inject(HARNESS_READS);
 
   private readonly statusList = signal<readonly HarnessPluginStatusView[]>([]);
   private readonly sections = signal<readonly HarnessSettingsSectionView[]>([]);
@@ -240,14 +259,15 @@ export class DcfHarnessNoticesService {
   }
 
   /**
-   * Reads the installed plugin statuses, sharing a read in flight.
+   * Reads the installed plugin statuses, sharing a read in flight and the value held by the read cache.
    * @return {Promise<readonly HarnessPluginStatusView[]>} the statuses; rejects when the read fails.
    * @method
    */
   pluginStatuses(): Promise<readonly HarnessPluginStatusView[]> {
     if (this.statusesPromise) return this.statusesPromise;
     const version = this.statusVersion;
-    const pending = this.fetchJson<HarnessPluginStatusView[]>("/plugins")
+    const pending = this.reads
+      .read(READ_ITEM.Plugins, "/plugins", () => this.fetchJson<HarnessPluginStatusView[]>("/plugins"))
       .then((list) => {
         // A read that started before a toggle must not undo it.
         if (version !== this.statusVersion) return this.statusList();
@@ -298,29 +318,36 @@ export class DcfHarnessNoticesService {
     const seq = (this.toggleSeq.get(id) ?? 0) + 1;
     this.toggleSeq.set(id, seq);
     this.statusVersion += 1;
-    const result = await this.fetchJson<HarnessPluginStatusView>(
-      `/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`,
-      { method: "POST" }
-    );
-    const current = this.statusList();
-    if (!result || typeof result.name !== "string" || typeof result.enabled !== "boolean") {
-      throw new HarnessError(
-        `The server answered the toggle of "${id}" without the plugin state`,
-        "NoticesRequestError",
-        500
+    // The toggle changes the list and whatever the toggled plugin serves: drop both, also on refusal.
+    this.reads.drop(READ_ITEM.Plugins);
+    try {
+      const result = await this.fetchJson<HarnessPluginStatusView>(
+        `/plugins/${encodeURIComponent(id)}/${enabled ? "enable" : "disable"}`,
+        { method: "POST" }
       );
+      const current = this.statusList();
+      if (!result || typeof result.name !== "string" || typeof result.enabled !== "boolean") {
+        throw new HarnessError(
+          `The server answered the toggle of "${id}" without the plugin state`,
+          "NoticesRequestError",
+          500
+        );
+      }
+      const status: HarnessPluginStatusView = result;
+      if (this.toggleSeq.get(id) !== seq) return status;
+      this.statusVersion += 1;
+      const next = current.some((row) => row.name === status.name || row.id === status.id)
+        ? current.map((row) =>
+            row.name === status.name || (status.id && row.id === status.id) ? status : row
+          )
+        : [...current, status];
+      this.statusList.set(next);
+      applyPluginStatuses(next);
+      return status;
+    } finally {
+      this.reads.drop(READ_ITEM.Plugins);
+      for (const item of readItemsOfPlugin(id)) this.reads.drop(item);
     }
-    const status: HarnessPluginStatusView = result;
-    if (this.toggleSeq.get(id) !== seq) return status;
-    this.statusVersion += 1;
-    const next = current.some((row) => row.name === status.name || row.id === status.id)
-      ? current.map((row) =>
-          row.name === status.name || (status.id && row.id === status.id) ? status : row
-        )
-      : [...current, status];
-    this.statusList.set(next);
-    applyPluginStatuses(next);
-    return status;
   }
 
   /**
@@ -349,6 +376,8 @@ export class DcfHarnessNoticesService {
 
   /** Reads once and tells the listeners that the connection came back. */
   private resync(): void {
+    // The present state the server asks for is read again, not taken from the cache.
+    this.reads.drop(READ_ITEM.Plugins);
     void this.pageEntered();
     for (const listener of [...this.connectedListeners]) listener();
   }
@@ -394,6 +423,7 @@ export class DcfHarnessNoticesService {
    */
   private async refreshAfterPluginNotice(): Promise<void> {
     const before = statusesKey(this.statusList());
+    this.reads.drop(READ_ITEM.Plugins);
     await this.pageEntered().catch(() => undefined);
     if (statusesKey(this.statusList()) !== before && this.rereadTimer !== null) {
       clearTimeout(this.rereadTimer);
@@ -402,6 +432,7 @@ export class DcfHarnessNoticesService {
     if (statusesKey(this.statusList()) === before && this.rereadTimer === null) {
       this.rereadTimer = setTimeout(() => {
         this.rereadTimer = null;
+        this.reads.drop(READ_ITEM.Plugins);
         void this.pageEntered();
       }, NOTICE_DEBOUNCE_MS);
     }

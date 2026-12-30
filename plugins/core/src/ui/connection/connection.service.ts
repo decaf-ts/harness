@@ -11,6 +11,7 @@ import {
   connectionKey,
   connectionType,
   type ConnectionType,
+  type HarnessReads,
   type UpdateOptions,
 } from "@decaf-ts/harness/shared";
 import { Logging } from "@decaf-ts/logging";
@@ -18,9 +19,10 @@ import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.se
 import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
 import type { HarnessPluginConnection } from "../plugin/plugin";
 import type { ConnectionAdapter } from "./ConnectionAdapter";
+import { ReadCache } from "./ReadCache";
 
-/** How a screen asks to be told when something changes; it knows no address and no type. */
-export interface HarnessUpdates {
+/** How a screen asks to be told when something changes, and reads held values; it knows no address and no type. */
+export interface HarnessUpdates extends HarnessReads {
   /**
    * @param {string} name - what is listened to.
    * @param {string} id - the item.
@@ -45,6 +47,18 @@ export const HARNESS_UPDATES = new InjectionToken<HarnessUpdates>("HARNESS_UPDAT
 });
 
 /**
+ * @description The one in-memory read cache of the page
+ * @summary Shared by every {@link HarnessUpdates} entry and by the clients of the application.
+ * It needs only the bearer token, so a reader that the connection depends on can inject it
+ * without waiting for the connection.
+ * @const HARNESS_READS
+ */
+export const HARNESS_READS = new InjectionToken<HarnessReads>("HARNESS_READS", {
+  providedIn: "root",
+  factory: () => new ReadCache({ token: inject(HARNESS_UI_API_TOKEN, { optional: true }) ?? undefined }),
+});
+
+/**
  * @description One connection for each type, shared by the plugins of the page, and one for each plugin with its own
  * @summary The type is the one the plugin gives, else the stored setting as it was when the page
  * loaded, else SSE. The connection code is loaded on the first item. A hidden SSE page lets go
@@ -57,6 +71,7 @@ export class DcfHarnessConnectionService {
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly preferences = inject(HarnessPreferencesService);
   private readonly document = inject(DOCUMENT);
+  private readonly reads = inject(HARNESS_READS);
   private readonly stored = this.preferences.loaded.then(() => this.preferences.general().connection);
   /** A connection type the serving page forced once at load (the temporary address). */
   private readonly forced = (() => {
@@ -95,6 +110,8 @@ export class DcfHarnessConnectionService {
           this.run(async () => stop?.());
         };
       },
+      read: (name, key, load) => this.reads.read(name, key, load),
+      drop: (name) => this.reads.drop(name),
     };
   }
 
