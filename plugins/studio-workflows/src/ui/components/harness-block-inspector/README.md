@@ -5,6 +5,9 @@ component internals.
 
 ## What it is
 
+It is the right region (`workflow-inspector-region`) of the workflow page, next to the list and
+runs at the left and the canvas in the middle.
+
 The kind-specific editor of one workflow block (`plugins/studio-workflows/src/ui/components/harness-block-inspector`, entry
 `@decaf-ts/harness-studio-workflows/ui`). It renders only the fields the bound block needs and emits
 patch and remove events; it never fetches or persists. Styling comes from

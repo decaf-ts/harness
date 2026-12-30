@@ -76,9 +76,15 @@ export const AddBlock: Story = {
   name: 'Add block',
   play: async ({ canvasElement }) => {
     await waitFor(() => expect(canvasElement.querySelectorAll('li[data-testid^="workflow-node-"]')).toHaveLength(5));
-    const item = canvasElement.querySelector('[data-testid="block-palette-item-llm"] button') as HTMLButtonElement | null;
-    expect(item).not.toBeNull();
-    await userEvent.click(item as HTMLButtonElement);
+    const trigger = canvasElement.querySelector('[data-testid="workflow-add-block"] button') as HTMLButtonElement | null;
+    expect(trigger).not.toBeNull();
+    await userEvent.click(trigger as HTMLButtonElement);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-testid="workflow-add-block-menu-llm"]')).not.toBeNull()
+    );
+    await userEvent.click(
+      canvasElement.querySelector('[data-testid="workflow-add-block-menu-llm"]') as HTMLButtonElement
+    );
     await waitFor(() => expect(canvasElement.querySelectorAll('li[data-testid^="workflow-node-"]')).toHaveLength(6));
     expect(canvasElement.querySelector('[data-testid="inspector-kind"]')?.textContent?.trim()).toBe('llm');
   },

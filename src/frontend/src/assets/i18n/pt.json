@@ -1263,6 +1263,7 @@
         "started": "Início",
         "starting": "A iniciar…",
         "status": "Estado",
+        "test": "Testar",
         "title": "Execução",
         "tokens": "Tokens",
         "total": "Custo total",
@@ -1272,6 +1273,8 @@
         "empty": "Ainda não há execuções",
         "hint": "Selecione uma execução para inspecionar blocos, custo e registos",
         "load": "Carregar",
+        "more": "Mostrar mais ({shown} de {total})",
+        "test": "teste",
         "title": "Execuções"
       },
       "title": "Fluxos de trabalho",
@@ -1281,6 +1284,39 @@
         "hint": "Adicione um bloco aqui ou a partir da paleta e selecione qualquer bloco para o editar no inspetor.",
         "noSelection": "Nenhum bloco selecionado",
         "selectLabel": "Selecionar bloco"
+      },
+      "cause": {
+        "github": "Pelo GitHub",
+        "person": "Iniciado por você",
+        "schedule": "Por horário",
+        "task": "Por um cartão",
+        "ticket": "Por um ticket"
+      },
+      "held": "à sua espera",
+      "list": {
+        "empty": "Ainda não há fluxos",
+        "emptyHint": "Crie um em Novo.",
+        "filter": "Filtrar",
+        "none": "Nenhum com este nome.",
+        "title": "Fluxos"
+      },
+      "trigger": {
+        "kind": {
+          "github": "Pelo GitHub",
+          "manual": "À mão",
+          "schedule": "Por horário",
+          "task": "Por um cartão",
+          "ticket": "Por um ticket"
+        }
+      },
+      "versions": {
+        "draft": "Rascunho sobre v{n}",
+        "menu": "Versões",
+        "never": "Não publicado",
+        "published": "Publicada v{n}",
+        "question": "Trazer a versão {n} de volta como rascunho? As alterações não publicadas se perdem.",
+        "restored": "A versão {n} é agora o rascunho. Publique para usá-la.",
+        "row": "v{n}, {date}"
       },
       "validation": {
         "invalid": "O fluxo tem problemas",

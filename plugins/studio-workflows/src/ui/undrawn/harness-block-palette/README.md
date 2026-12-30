@@ -5,8 +5,9 @@ touching the component internals.
 
 ## What it is
 
-Block palette of the harness workflow editor (`plugins/studio-workflows/src/ui/components/harness-block-palette`, entry
-`@decaf-ts/harness-studio-workflows/ui`). It renders the nine `BLOCK_PALETTE` entries grouped by
+Block palette of the harness workflow editor (`plugins/studio-workflows/src/ui/undrawn/harness-block-palette`, entry
+`@decaf-ts/harness-studio-workflows/ui`). No screen draws it today: the workflow canvas adds blocks from its `+ node`
+menu; the component stays exported with its spec and stories. It renders the nine `BLOCK_PALETTE` entries grouped by
 block class and emits the chosen `BlockKind`; it fetches nothing, persists nothing and holds no
 state beyond the shared `IDecafComponent` surface and the media-driven dark class. Styling comes
 from `harnessBlockPaletteTheme` (`theme.ts`); the component implements `IDecafComponent`, carries

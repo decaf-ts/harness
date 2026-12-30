@@ -99,7 +99,7 @@ describe('harness.studio + harness.workflow i18n', () => {
 
     expect(rendered).not.toContain('harness.workflow.');
     expect(rendered).toContain(EN['harness.workflow.title']);
-    expect(rendered).toContain(EN['harness.workflow.palette.title']);
+    expect(rendered).toContain(EN['harness.workflow.list.empty']);
     expect(rendered).toContain(EN['harness.workflow.inspector.title']);
   });
 });

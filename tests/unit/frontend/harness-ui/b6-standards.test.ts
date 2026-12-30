@@ -11,7 +11,7 @@ const B6_FOLDERS = [
   "plugins/board/src/ui/components/harness-board-page",
   "plugins/projects/src/ui/components/graph-canvas",
   "plugins/studio-workflows/src/ui/components/harness-block-inspector",
-  "plugins/studio-workflows/src/ui/components/harness-block-palette",
+  "plugins/studio-workflows/src/ui/undrawn/harness-block-palette",
   "plugins/studio-workflows/src/ui/components/harness-workflow-canvas",
 ];
 

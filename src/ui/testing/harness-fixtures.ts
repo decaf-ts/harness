@@ -179,6 +179,7 @@ export type HarnessApiMethod =
   | 'publishWorkflow'
   | 'workflowVersions'
   | 'restoreWorkflowVersion'
+  | 'workflowTriggers'
   | 'runWorkflow'
   | 'workflowRuns'
   | 'workflowRunsPage'
@@ -1385,6 +1386,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     resumeWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     cancelWorkflowRun: spy(() => of({ runId: 'run-1', cancelled: true, status: 'cancelled' as const })),
     workflowRunEvents: spy(() => of([])),
+    workflowTriggers: spy(() => of({ triggers: [], waitingRuns: [] })),
     startAgenticRun: spy(() => of(agenticRunView())),
     agenticRun: spy(() => of(agenticRunView())),
     cancelAgenticRun: spy(() => of({ runId: 'run-1', cancelled: true })),

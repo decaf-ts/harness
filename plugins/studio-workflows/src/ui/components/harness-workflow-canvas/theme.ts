@@ -48,8 +48,8 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
 
 /**
  * @description Tailwind class slots rendered by the workflow canvas.
- * @summary Modifier slots (`buttonPrimary`, `buttonDanger`, `chipActive`,
- * `nodeActive`, `nodeHeld`, `runChipActive`, `linkNeutral`, `logLineError`)
+ * @summary Modifier slots (`buttonDanger`, `chipActive`, `nodeActive`,
+ * `nodeHeld`, `runChipActive`, `linkNeutral`, `logLineError`)
  * repeat the base classes they compose, so one class binding renders the whole
  * element; the property each modifier overrides is carried only by the
  * modifier, never duplicated from its base. Record entries are selected by the
@@ -62,9 +62,8 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} mix - Mix badge row holding the badge and the counts.
  * @property {string} counts - Deterministic/LLM/total counts, tabular.
  * @property {string} meta - Node/gate/cap meta line.
- * @property {string} actions - Header action button row.
+ * @property {string} actions - Header action button row, reused by the bar over the canvas.
  * @property {string} button - Secondary action button, disabled state included.
- * @property {string} buttonPrimary - Primary action button (solid brand fill; dark foreground flips on the near-white dark primary).
  * @property {string} buttonDanger - Destructive action button (solid danger fill; dark foreground flips on the bright dark danger).
  * @property {string} alert - Error paragraph.
  * @property {string} status - Success/status paragraph.
@@ -72,13 +71,12 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} chip - Workflow chip surface.
  * @property {string} chipActive - Workflow chip surface for the selected workflow.
  * @property {string} chipMeta - Chip revision/badge meta line.
- * @property {string} body - Palette/canvas/inspector grid, stacked below `md`.
+ * @property {string} body - List/canvas/inspector grid, stacked below `md` with the list first.
  * @property {string} canvas - Centre editor column.
  * @property {string} field - Name field column.
  * @property {string} input - Library field surface (`ngx-decaf-input`/`ngx-decaf-select`), focus indicator and disabled state.
- * @property {string} toolbar - Add/select toolbar surface.
- * @property {string} toolbarField - Toolbar select column.
- * @property {string} toolbarHint - Toolbar hint paragraph.
+ * @property {string} bar - Bar over the canvas holding the meta line and the held/add controls.
+ * @property {string} emptyActions - Action row under the empty state of a first run.
  * @property {string} canvasframe - Stage frame (border, surface, overflow).
  * @property {string} stagescroll - Scrollable stage region with its dot grid.
  * @property {string} stage - Positioned stage canvas.
@@ -159,7 +157,6 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly meta: string;
   readonly actions: string;
   readonly button: string;
-  readonly buttonPrimary: string;
   readonly buttonDanger: string;
   readonly alert: string;
   readonly status: string;
@@ -173,9 +170,8 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly inspector: string;
   readonly field: string;
   readonly input: string;
-  readonly toolbar: string;
-  readonly toolbarField: string;
-  readonly toolbarHint: string;
+  readonly bar: string;
+  readonly emptyActions: string;
   readonly canvasframe: string;
   readonly stagescroll: string;
   readonly stage: string;
@@ -257,8 +253,6 @@ export const harnessWorkflowCanvasTheme = {
   actions: 'flex flex-wrap gap-1.5',
   button:
     'cursor-pointer rounded-lg border border-gray-200 bg-white px-2.5 py-1.5 text-gray-900 disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
-  buttonPrimary:
-    'cursor-pointer rounded-lg border border-transparent bg-primary-500 px-2.5 py-1.5 text-white hover:bg-primary-600 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-primary-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-primary-500 dark:text-gray-950 dark:hover:bg-primary-400 dark:focus-visible:outline-primary-400',
   buttonDanger:
     'cursor-pointer rounded-lg border border-transparent bg-error-600 px-2.5 py-1.5 text-white hover:bg-error-700 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-error-500 disabled:cursor-not-allowed disabled:opacity-60 dark:bg-error-500 dark:text-gray-950 dark:hover:bg-error-400 dark:focus-visible:outline-error-400',
   alert: 'm-0 text-error-600 dark:text-error-400',
@@ -268,19 +262,16 @@ export const harnessWorkflowCanvasTheme = {
   chipActive:
     'flex cursor-pointer flex-col items-start rounded-lg border border-primary-500 bg-white px-2.5 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
   chipMeta: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
-  body: 'grid grid-cols-1 items-start gap-3 lg:grid-cols-[15rem_minmax(0,1fr)_18rem]',
+  body: 'grid grid-cols-1 items-start gap-3 md:grid-cols-[minmax(8.5rem,10rem)_minmax(0,1fr)_minmax(11rem,14rem)]',
   side: 'flex min-w-0 flex-col gap-3',
   canvas: 'flex min-w-0 flex-col gap-3',
   inspector: 'min-w-0',
   field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)]',
   input:
     'rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden disabled:cursor-not-allowed disabled:opacity-60 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white dark:focus:border-primary-300',
-  toolbar:
-    'flex flex-wrap items-end gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-2 dark:border-gray-700 dark:bg-white/[0.03]',
-  toolbarField:
-    'flex flex-col gap-1 text-xs text-gray-500 dark:text-gray-400',
-  toolbarHint:
-    'm-0 flex-1 basis-48 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
+  bar:
+    'flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-200 bg-gray-50 px-2.5 py-1.5 dark:border-gray-700 dark:bg-white/[0.03]',
+  emptyActions: 'flex justify-end gap-1.5',
   canvasframe:
     'relative min-w-0 overflow-hidden rounded-lg border border-gray-200 bg-gray-50 dark:border-gray-700 dark:bg-white/[0.03]',
   stagescroll:
@@ -334,9 +325,9 @@ export const harnessWorkflowCanvasTheme = {
   hint: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   runList: 'm-0 flex list-none flex-col gap-1 p-0',
   runChip:
-    'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
+    'flex w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-gray-200 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-gray-700 dark:bg-white/[0.03] dark:text-white',
   runChipActive:
-    'grid w-full cursor-pointer grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-2 rounded-lg border border-primary-500 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
+    'flex w-full cursor-pointer flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-primary-500 bg-white px-2 py-1.5 text-left text-gray-900 dark:border-primary-400 dark:bg-white/[0.03] dark:text-white',
   runChipId: 'truncate font-mono text-xs',
   runChipStatus: 'text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold',
   runChipCost: 'text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 tabular-nums dark:text-gray-400',
