@@ -261,6 +261,12 @@ async function resolvePort(requested) {
       );
       return requested;
     }
+  } else if (!pid || !isAlive(pid)) {
+    // Ending the old API also ends its page server, whose port may still be closing here.
+    if (await waitForFree(requested, 5000)) {
+      console.log(`harness: port ${requested} was closing; using it`);
+      return requested;
+    }
   }
   const owner = describeOwner(pid);
   for (

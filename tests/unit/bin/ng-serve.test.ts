@@ -561,6 +561,27 @@ describe("ng-serve.mjs", () => {
     expect(isAlive(pid)).toBe(true);
   });
 
+  it("waits for a port that is closing and has no owner to name", async () => {
+    const { port: webPort } = await findPortPair();
+    const project = prepareProject(await findFreePort(), webPort);
+    const child = spawn(
+      process.execPath,
+      [
+        "-e",
+        "require('node:net').createServer().listen(Number(process.env.HOLDER_PORT), '127.0.0.1'); setTimeout(() => process.exit(0), 2500)",
+      ],
+      { cwd: tmpdir(), env: { ...process.env, HOLDER_PORT: String(webPort) }, stdio: "ignore" },
+    );
+    holders.push(child);
+    await waitForOccupied(webPort);
+
+    const result = runServe(project, ["--no-patch"]);
+
+    expect(result.status).toBe(0);
+    expect(result.stdout).toContain(`harness: port ${webPort} was closing; using it`);
+    expect(concurrentlyLog(project)).not.toContain("--port");
+  });
+
   it("treats a holder under a sibling <root>-suffix path as foreign", async () => {
     const { port: apiPort, next } = await findPortPair();
     const webPort = await findFreePort();
