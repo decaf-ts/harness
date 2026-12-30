@@ -21,6 +21,7 @@ import { claudeSdk } from "./control";
 import { claudeEnvironment } from "./environment";
 import { hidden } from "./hidden";
 import { readProjectInstructions } from "./instructions";
+import { TEAM_SERVER, hostToolOf, teamServer } from "./team-server";
 import { claudeToolCall, toolSummaries } from "./tool-calls";
 import { claudeQuota } from "./usage";
 
@@ -114,6 +115,7 @@ const CLAUDE_MD_EXCLUDES = [
 function mcpServers(config: CliConfig): NonNullable<Options["mcpServers"]> {
   const servers: NonNullable<Options["mcpServers"]> = {};
   for (const { name, command, url } of config.mcpServers) {
+    if (name === TEAM_SERVER) continue;
     const [program, ...args] = command ?? [];
     if (url) servers[name] = { type: "http", url };
     else if (program) servers[name] = { type: "stdio", command: program, args };
@@ -228,7 +230,9 @@ async function leave(config: CliConfig, child: ChildProcess, reason: string): Pr
  * first message starts it, with the options of its request: the folder, the login, the model, the
  * level, the permission mode and the session to resume are fixed from then on. The `gate`, the
  * `forbids` and the signal are the ones of the message being answered; a tool asked after it ended is
- * decided as for it. When the mode of the chat gets narrower while a message is answered, the program
+ * decided as for it. The tools of the harness of the turn (`hostTools`) are given as the in-process
+ * server `harness_team` and allowed directly in the hook and in `canUseTool` while the message offers
+ * them. When the mode of the chat gets narrower while a message is answered, the program
  * is put in the narrower one and the process ends after the answer. A stop or the time limit of a
  * message ends the process.
  * @class ClaudeProcess
@@ -443,6 +447,9 @@ export class ClaudeProcess implements CliConversation {
       };
     }
     const answering = this.current;
+    if (hostToolOf(name, answering?.request.hostTools)) {
+      return { behavior: "allow", updatedInput: input };
+    }
     const gate = answering?.request.conversation ? answering.request.gate : undefined;
     if (!answering || !gate) {
       return { behavior: "deny", message: "Tools are not available for this request." };
@@ -466,6 +473,15 @@ export class ClaudeProcess implements CliConversation {
   private readonly beforeTool: HookCallback = async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
     const answering = this.current;
+    if (answering && hostToolOf(input.tool_name, answering.request.hostTools)) {
+      answering.shown = true;
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "allow",
+        },
+      };
+    }
     const started = this.first.permission ?? "ask";
     let now = started;
     let refused: string | undefined;
@@ -498,8 +514,22 @@ export class ClaudeProcess implements CliConversation {
 
   private async start(answering: Answering): Promise<void> {
     const { config, conversation, model, effort, cwd, resume } = this.first;
+    const fromSources = await sources(this.first);
+    const hostTools = this.first.hostTools;
     const options: Options = {
-      ...(await sources(this.first)),
+      ...fromSources,
+      ...(hostTools?.length
+        ? {
+            mcpServers: {
+              ...fromSources.mcpServers,
+              [TEAM_SERVER]: await teamServer(
+                hostTools,
+                () => (this.current?.done ? undefined : this.current?.request.hostTools),
+                this.abort.signal
+              ),
+            },
+          }
+        : {}),
       abortController: this.abort,
       pathToClaudeCodeExecutable: config.command,
       cwd,

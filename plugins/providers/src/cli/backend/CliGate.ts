@@ -67,7 +67,10 @@ function untilStopped<T>(answer: Promise<T>, signal?: AbortSignal): Promise<T> {
 
 /**
  * @description Decide the tools of a CLI for one conversation
- * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A write to
+ * @summary Each call reads the mode of the conversation again, by {@link cliPermission}. A review
+ * conversation (its `harness-task-flow` says it reads only) decides everything first and asks nobody:
+ * a read passes, a command only while its text has no shell metacharacter and the reading list of
+ * `reviewDenial` allows it, and every other tool is refused with the review text. A write to
  * the persistence root of the server, or to a path that may land elsewhere than it reads, is denied
  * in every mode, without asking. Full access allows the rest; the other modes deny all the data of
  * the server, its home included. In the other modes a tool that only reads passes
@@ -112,6 +115,45 @@ export function createCliGate(options: CliGateOptions): CliGate {
       : undefined;
   };
 
+  /** What a review allows and refuses; `undefined` when the conversation is not a review. */
+  const reviewOf = async (call: CliToolCall): Promise<CliVerdict | undefined> => {
+    let flow:
+      | {
+          readsOnly(sessionId: string): Promise<boolean>;
+          reviewDenial(
+            toolName: string,
+            args: Record<string, unknown>
+          ): string | undefined;
+        }
+      | undefined;
+    try {
+      flow = options.lookup("harness-task-flow") as typeof flow;
+    } catch {
+      flow = undefined;
+    }
+    if (!flow) return undefined;
+    let reviewing: boolean;
+    try {
+      reviewing = await flow.readsOnly(sessionId);
+    } catch {
+      return deny(`${call.name} was refused: nobody could decide it`);
+    }
+    if (!reviewing) return undefined;
+    if (call.access === "read") return { allowed: true };
+    if (call.access === "command") {
+      const command =
+        typeof call.input["command"] === "string" ? call.input["command"] : "";
+      // A shell reads this text: a quote, `$`, `*` or `\` could write an option the list refuses.
+      const argv = /^[A-Za-z0-9_@%+=:,./ -]+$/.test(command)
+        ? command.trim().split(/ +/)
+        : undefined;
+      const why = flow.reviewDenial("shell", argv ? { argv } : {});
+      return why ? deny(why) : { allowed: true };
+    }
+    const why = flow.reviewDenial("fs_write", {});
+    return why ? deny(why) : { allowed: true };
+  };
+
   const ask = async (call: CliToolCall, reason: string): Promise<CliVerdict> => {
     if (call.signal?.aborted) return deny(`${call.name} was not run: the answer was stopped`);
     const answer = await untilStopped(
@@ -145,6 +187,8 @@ export function createCliGate(options: CliGateOptions): CliGate {
 
     async gate(call) {
       try {
+        const review = await reviewOf(call);
+        if (review) return review;
         if (call.access === "write") {
           const why = await unwritable(call);
           if (why) return deny(why);
@@ -173,6 +217,12 @@ export function createCliGate(options: CliGateOptions): CliGate {
     },
 
     async forbids(call) {
+      try {
+        const review = await reviewOf(call);
+        if (review) return review.allowed ? undefined : review.message;
+      } catch {
+        return `${call.name} was refused: nobody could decide it`;
+      }
       if (call.access !== "write") return undefined;
       try {
         const why = await unwritable(call);

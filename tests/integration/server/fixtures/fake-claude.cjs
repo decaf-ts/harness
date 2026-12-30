@@ -69,6 +69,45 @@ function answer() {
 }
 
 /**
+ * Requests of this program that wait for the answer of the Agent SDK.
+ */
+const waiting = new Map();
+let asked = {};
+
+/**
+ * Asks the Agent SDK something, as the real program does, and gives its answer.
+ */
+function ask(request) {
+  const request_id = `fake-${waiting.size + 1}`;
+  console.log(JSON.stringify({ type: "control_request", request_id, request }));
+  return new Promise((done) => waiting.set(request_id, done));
+}
+
+/**
+ * With `turn.use`, lists the tools of each server given in the same process, and uses one of them or
+ * a tool of its own, by the hook and the question of the real program. Written in `fake-tools.jsonl`.
+ */
+async function use({ name, input = {} }) {
+  const mcp = async (server_name, method, params = {}) =>
+    (await ask({ subtype: "mcp_message", server_name, message: { jsonrpc: "2.0", id: 1, method, params } })).mcp_response;
+  const listed = [];
+  for (const server of asked.sdkMcpServers ?? []) {
+    await mcp(server, "initialize", { protocolVersion: "2025-06-18", capabilities: {}, clientInfo: { name: "fake", version: "1" } });
+    const { result } = await mcp(server, "tools/list");
+    listed.push(...result.tools.map((tool) => `mcp__${server}__${tool.name}`));
+  }
+  const tool = { tool_name: name, tool_input: input, tool_use_id: "fake-use" };
+  const [callback_id] = (asked.hooks?.PreToolUse ?? []).flatMap(({ hookCallbackIds }) => hookCallbackIds);
+  const hook = await ask({ subtype: "hook_callback", callback_id, tool_use_id: "fake-use", input: { hook_event_name: "PreToolUse", ...tool } });
+  const decision = hook.hookSpecificOutput?.permissionDecision ?? "none";
+  const answer = decision === "ask" ? await ask({ subtype: "can_use_tool", input, tool_name: name, tool_use_id: "fake-use" }) : undefined;
+  const ran = decision === "allow" || answer?.behavior === "allow";
+  const [, server, own] = /^mcp__(.+?)__(.+)$/.exec(name) ?? [];
+  const result = ran && own ? (await mcp(server, "tools/call", { name: own, arguments: input })).result : undefined;
+  appendFileSync(join(__dirname, "fake-tools.jsonl"), `${JSON.stringify({ listed, name, decision, answer, ran, result })}\n`);
+}
+
+/**
  * The start of the Agent SDK: one JSON message a line, on both sides. Every message received is
  * written in `fake-input.jsonl`; control requests and messages of the user are answered.
  */
@@ -90,8 +129,12 @@ function stream() {
       appendFileSync(join(__dirname, "fake-input.jsonl"), `${line}\n`);
       const message = JSON.parse(line);
       if (state.turn?.stall) return;
-      if (message.type === "user") return answer();
+      if (message.type === "control_response") {
+        return waiting.get(message.response.request_id)?.(message.response.response ?? {});
+      }
+      if (message.type === "user") return state.turn?.use ? void use(state.turn.use).then(answer) : answer();
       if (message.type !== "control_request") return;
+      if (message.request.subtype === "initialize") asked = message.request;
       const response = {
         subtype: "success",
         request_id: message.request_id,

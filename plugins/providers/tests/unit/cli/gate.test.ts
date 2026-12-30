@@ -5,6 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as core from "../../../../../src/backend/core/llm/public";
 import { claudeToolCall, READ_TOOLS } from "../../../src/cli/backend/claude/tool-calls";
+import { REVIEW_DENIED_TEXT, reviewVerdict } from "../../../../../src/backend/core/task/reviewGuard";
 import { createCliGate } from "../../../src/cli/backend/CliGate";
 import { cliPermission } from "../../../src/cli/backend/permission";
 import { DEFAULT_PERMISSION_PRESETS } from "../../../../../src/backend/core/interaction/PermissionPresetService";
@@ -291,6 +292,51 @@ describe("the gate of a CLI", () => {
     }
     // Except for the data of the harness, which is refused without a question.
     expect(await did(() => write(join(data, "file")))).toBe("deny");
+  });
+
+  it("a review runs a command of its list, refuses the others and asks nobody", async () => {
+    const flow = {
+      readsOnly: async () => true,
+      reviewDenial: (name: string, args: Record<string, unknown>) => {
+        const verdict = reviewVerdict(name, args);
+        return verdict === "allow" ? undefined : verdict.deny;
+      },
+    };
+    services["harness-task-flow"] = flow;
+    preset = "read-only";
+    const before = asked.length;
+    const command = (text: string) => run("Bash", { command: text });
+    for (const text of ["git diff abc -- src/a.ts", "ls src"]) {
+      expect([text, await did(() => command(text))]).toEqual([text, "allow"]);
+    }
+    const refused = [
+      "git diff --outp''ut=x",
+      "git diff $X",
+      'git diff "a"',
+      "npm test",
+      "git diff; rm x",
+    ];
+    for (const text of refused) {
+      expect([text, await did(() => command(text))]).toEqual([text, "deny"]);
+    }
+    expect(await did(() => write(join(cwd, "file")))).toBe("deny");
+    expect(await did(() => run("mcp__other__tool"))).toBe("deny");
+    const denied = await command("npm test");
+    expect(denied).toMatchObject({ allowed: false, message: REVIEW_DENIED_TEXT });
+    expect(asked.length).toBe(before);
+
+    // A flow that throws refuses, and asks nobody.
+    services["harness-task-flow"] = {
+      readsOnly: () => Promise.reject(new Error("no read")),
+      reviewDenial: flow.reviewDenial,
+    };
+    expect(await did(() => command("ls src"))).toBe("deny");
+    expect(asked.length).toBe(before);
+
+    // With no flow nothing changes.
+    delete services["harness-task-flow"];
+    preset = "workspace-write";
+    expect(await did(() => command("npm test"))).toBe("ask");
   });
 
   it("C70 full access never asks: narrowed while a write is being checked", async () => {

@@ -54,6 +54,7 @@ import type { TaskPlanInput, TaskPlanOwner, TaskService } from "./TaskService";
 import { diffPlan, type PlanCurrent, type PlanDiff, type PlanTask } from "./replan";
 import { readStatusLine, readVerdict } from "./statusLine";
 import { reviewPrompt } from "./review";
+import { reviewVerdict } from "./reviewGuard";
 import { isProtected } from "./protectedBranches";
 import { mayTalk } from "./talk";
 import type {
@@ -11147,6 +11148,23 @@ export class TaskFlowService extends Service {
         )
       );
     }
+  }
+
+  /**
+   * @description Why a review refuses a tool call, when it does
+   * @summary The verdict of {@link reviewVerdict} when it denies; `undefined` when the call is
+   * allowed. A plugin cannot import the core, so it asks the flow by this name.
+   * @param {string} toolName - the canonical tool name.
+   * @param {Record<string, unknown>} args - the arguments of the call.
+   * @return {string | undefined} the refusal text, or `undefined` when it is allowed.
+   * @category Tasks
+   */
+  reviewDenial(
+    toolName: string,
+    args: Record<string, unknown>
+  ): string | undefined {
+    const verdict = reviewVerdict(toolName, args);
+    return verdict === "allow" ? undefined : verdict.deny;
   }
 }
 

@@ -66,6 +66,9 @@ function serverOf(entry: Record<string, unknown>): CliMcpServer {
   if (typeof name !== "string" || !SERVER_NAME.test(name)) {
     throw refused("The name of an MCP server has only letters, digits, dashes and underscores");
   }
+  if (name === "harness_team") {
+    throw refused("The name harness_team is of the harness");
+  }
   const enabled = flag(entry.enabled, "enabled", true);
   const parts = Array.isArray(command) && command.length ? command : undefined;
   if (!!parts === !!url) {

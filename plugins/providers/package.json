@@ -105,7 +105,8 @@
     "@decaf-ts/integrations": "^1.8.0",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "@nestjs/common": "^12.5.1",
-    "reflect-metadata": "^0.2.2"
+    "reflect-metadata": "^0.2.2",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",

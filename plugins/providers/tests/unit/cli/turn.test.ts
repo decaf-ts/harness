@@ -349,6 +349,55 @@ describe("a message to Claude Code", () => {
     expect(options.mcpServers).toEqual(mcpServers);
   });
 
+  it("only the tools of a team are given to the program", async () => {
+    const service = await open();
+    const baseLookup = service.conversations.lookup;
+    let skills: readonly string[] = [];
+    service.conversations.lookup = (name: string) =>
+      name === "harness-task-flow"
+        ? { skillsOf: async () => skills }
+        : name === "harness-tools"
+          ? { execute: async () => [{ content: "ok", isError: false }] }
+          : baseLookup(name);
+    const tools = [
+      { name: "task_list", description: "lists tasks", parameters: { type: "object", properties: {} } },
+      { name: "task_plan", description: "plans the work", parameters: { type: "object", properties: {} } },
+      { name: "skill", description: "loads a skill", parameters: { type: "object", properties: {} } },
+      { name: "fs_write", description: "writes", parameters: { type: "object", properties: {} } },
+    ];
+    const registered = () =>
+      Object.keys((last().options.mcpServers.harness_team as any).instance._registeredTools).sort();
+    await send({ ...first, tools });
+    expect(Object.keys(last().options.mcpServers)).toEqual(["harness_team"]);
+    expect(registered()).toEqual(["task_list", "task_plan"]);
+    skills = ["team-skill"];
+    await send({ ...second(), tools });
+    expect(registered()).toEqual(["skill", "task_list", "task_plan"]);
+  });
+
+  it("a server of a project with the same name goes on asking", async () => {
+    preset = "ask";
+    await open();
+    await send({
+      ...first,
+      tools: [{ name: "fs_write", description: "writes", parameters: {} }],
+    });
+    const { options } = last();
+    expect(options.mcpServers ?? {}).not.toHaveProperty("harness_team");
+    const hook = options.hooks.PreToolUse[0].hooks[0];
+    const output = await hook({
+      hook_event_name: "PreToolUse",
+      tool_name: "mcp__harness_team__task_list",
+      tool_input: {},
+      tool_use_id: "t",
+    });
+    expect(output.hookSpecificOutput?.permissionDecision).toBe("ask");
+    const signal = new AbortController().signal;
+    expect(
+      await options.canUseTool("mcp__harness_team__task_list", {}, { signal, toolUseID: "t" })
+    ).toMatchObject({ behavior: "deny" });
+  });
+
   it("C29 leaves out the prompt and tools of the harness", async () => {
     await open();
     await send({

@@ -29,7 +29,14 @@ export const MODEL_VARIABLES = [
 ] as const;
 
 // CLAUDECODE says the program runs inside another Claude Code, which it then refuses.
-const DROPPED = new Set<string>([...ACCOUNT_VARIABLES, ...MODEL_VARIABLES, "CLAUDECODE"]);
+// CLAUDE_AGENT_SDK_MCP_NO_PREFIX comes from another program and takes the prefix out of the tool
+// names, so the host tools of a team would not be found.
+const DROPPED = new Set<string>([
+  ...ACCOUNT_VARIABLES,
+  ...MODEL_VARIABLES,
+  "CLAUDECODE",
+  "CLAUDE_AGENT_SDK_MCP_NO_PREFIX",
+]);
 
 /**
  * @description The whole environment of a `claude` process

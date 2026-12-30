@@ -24,7 +24,7 @@ export interface FakeClaudeState {
    * How it answers a message; with `hang`, it starts a child and never ends the answer; with
    * `stall`, it never answers the start of the Agent SDK either.
    */
-  turn?: { session?: string; text?: string; thinking?: string; hang?: boolean; stall?: boolean };
+  turn?: { session?: string; text?: string; thinking?: string; hang?: boolean; stall?: boolean; use?: { name: string; input?: Record<string, unknown> } };
 }
 
 /** One start of the fake program. */
@@ -48,6 +48,8 @@ export interface FakeClaude {
   calls(): FakeClaudeCall[];
   /** Every message the program received from the Agent SDK since the last `forget`. */
   received(): Array<Record<string, any>>;
+  /** Every tool use of the program since the last `forget`. */
+  used(): Array<Record<string, any>>;
   forget(): void;
 }
 
@@ -100,6 +102,7 @@ export function installFakeClaude(folder: string, first: FakeClaudeState = {}): 
   chmodSync(path, 0o755);
   const log = join(folder, "fake-calls.jsonl");
   const input = join(folder, "fake-input.jsonl");
+  const tools = join(folder, "fake-tools.jsonl");
   const lines = (file: string) =>
     existsSync(file)
       ? readFileSync(file, "utf8")
@@ -123,9 +126,11 @@ export function installFakeClaude(folder: string, first: FakeClaudeState = {}): 
       ),
     calls: () => lines(log),
     received: () => lines(input),
+    used: () => lines(tools),
     forget: () => {
       rmSync(log, { force: true });
       rmSync(input, { force: true });
+      rmSync(tools, { force: true });
     },
   };
   fake.set(first);

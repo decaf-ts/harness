@@ -92,6 +92,13 @@
   the CLI cannot be asked, and starts nothing while the CLI is off.
 - `CliProvider` is the one settings model of this part. The default profile is its field `profile`. Secrets are in the encrypted
   store, by `cliSecretName`; no answer has their value.
+- Tools of a team reach the program only when the conversation offers them: `CliConversations` turns the `task_*` tools of the
+  turn and `skill` (while `TaskFlowService.skillsOf` has some) into `request.hostTools`; the Claude driver mounts them as an
+  in-process server `harness_team`, always loaded, and allows only the tools of the message being answered (its `hostTools`). The
+  name `harness_team` is reserved (the settings refuse it and a stored row with it is left out) and `CLAUDE_AGENT_SDK_MCP_NO_PREFIX`
+  is dropped from the program's environment. A kept process is replaced when the tools of the turn change. A reviewer
+  conversation is decided by `TaskFlowService.reviewDenial` in `CliGate`: reads pass, `shell` only with a reading command and no
+  shell metacharacter, everything else is refused, nobody is asked.
 - The provider id is `<cli>-cli` (`cliProviderId`, `src/cli/shared/provider-id.ts`, shared by the server and the screen). Its contribution carries the service class: the selector binds a registered
   adapter only to a provider with an address.
 - The program is asked for its version and login also while the CLI is off, as the settings show both; each question ends

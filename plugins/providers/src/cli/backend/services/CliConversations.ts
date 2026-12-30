@@ -5,10 +5,27 @@ import { tmpdir } from "node:os";
 import { ProviderConflictError } from "../../../shared/errors";
 import { CliSession, cliSessionKey } from "../../shared/models/CliSession";
 import type { CliUsage } from "../../shared/contracts";
-import type { CliChunk, CliConversation, CliDriver, CliRequest } from "../CliDriver";
+import type { CliChunk, CliConversation, CliDriver, CliHostTool, CliRequest } from "../CliDriver";
 import { createCliGate } from "../CliGate";
 import type { CliService } from "../CliService";
 import { answerMark, splitMessages } from "../messages";
+
+/** One tool definition as the request of the chat carries it. */
+interface RequestedTool {
+  name: string;
+  description: string;
+  parameters: Record<string, unknown>;
+}
+
+/** The part of the tool registry of the harness that the host tools ask. */
+interface HostToolsRegistry {
+  execute(
+    sessionId: string,
+    batch: Array<{ id: string; name: string; args: Record<string, unknown> }>,
+    limits: { signal?: AbortSignal },
+    ...args: any[]
+  ): Promise<Array<{ content: string; isError: boolean }>>;
+}
 
 /** Time a process waits for the next message before it ends. */
 const IDLE_MS = 10 * 60_000;
@@ -88,7 +105,9 @@ type Kept = Pick<CliSession, "profile" | "nativeId" | "answerHash">;
  * stays open for each conversation: it ends after 10 idle minutes, when the conversation is
  * archived, when the CLI, the plugin or the server stops and when its profile is removed, and no
  * more than 5 are open. A new model, level, approval mode, profile or setting takes a new process,
- * which resumes the session. A request without a conversation has no workspace, no tool and no session, and a
+ * which resumes the session. The `task_*` tools of a team turn and `skill`, when the conversation has
+ * skills of its phases, travel to the driver as `hostTools`, run through `harness-tools` with the
+ * conversation as the session. A request without a conversation has no workspace, no tool and no session, and a
  * process of its own.
  * @class CliConversations
  * @category Providers
@@ -221,11 +240,17 @@ export class CliConversations {
       };
       // Nobody can tell the mode: the CLI asks, and the gate refuses what it cannot decide.
       const allowed = await permission().catch(() => "ask" as const);
+      const hostTools = await this.hostToolsOf(
+        sessionId,
+        request.tools as RequestedTool[] | undefined,
+        ...args
+      );
       const asked: CliRequest = {
         ...message,
         conversation: sessionId,
         permission: allowed,
         currentPermission: permission,
+        ...(hostTools.length ? { hostTools } : {}),
         ...(resume ? { resume } : {}),
         gate: (call) => {
           shown = true;
@@ -263,6 +288,18 @@ export class CliConversations {
                 // The permission mode of the program, and its right to skip every question, are of
                 // its start.
                 allowed,
+                // Not only the names: the agents under a lead are in the description and the enum
+                // of task_plan.
+                hostTools
+                  .map(
+                    (entry) =>
+                      [entry.name, entry.description, entry.parameters] as [
+                        string,
+                        string,
+                        Record<string, unknown>,
+                      ]
+                  )
+                  .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0)),
               ]),
               mark,
               auto: way === "auto",
@@ -535,6 +572,64 @@ export class CliConversations {
         if (!(error instanceof NotFoundError)) throw error;
       }
     }
+  }
+
+  /**
+   * The tools of the harness the program may call in one message: the `task_*` tools the team
+   * listener chose for the turn and `skill` while the conversation has skills of its phases.
+   * @private
+   */
+  private async hostToolsOf(
+    sessionId: string,
+    tools: RequestedTool[] | undefined,
+    ...args: any[]
+  ): Promise<CliHostTool[]> {
+    let skills: readonly string[] = [];
+    if ((tools ?? []).some((tool) => tool.name === "skill")) {
+      try {
+        const flow = this.lookup("harness-task-flow") as
+          | {
+              skillsOf?: (
+                sessionId: string,
+                ...args: any[]
+              ) => Promise<readonly string[]>;
+            }
+          | undefined;
+        skills = (await flow?.skillsOf?.(sessionId, ...args)) ?? [];
+      } catch {
+        skills = [];
+      }
+    }
+    const chosen = (tools ?? []).filter(
+      (tool) =>
+        tool.name.startsWith("task_") ||
+        (tool.name === "skill" && skills.length > 0)
+    );
+    return chosen.map((tool) => ({
+      name: tool.name,
+      description: tool.description,
+      parameters: tool.parameters,
+      run: async (input, callId, signal) => {
+        try {
+          const registry = this.lookup("harness-tools") as HostToolsRegistry;
+          const [result] = await registry.execute(
+            sessionId,
+            [{ id: callId, name: tool.name, args: input }],
+            { signal },
+            ...args
+          );
+          if (!result) {
+            return { content: "The tool returned no result", isError: true };
+          }
+          return { content: result.content, isError: result.isError };
+        } catch (error: unknown) {
+          return {
+            content: error instanceof Error ? error.message : String(error),
+            isError: true,
+          };
+        }
+      },
+    }));
   }
 
   /** The folder of the workspace of a conversation; a CLI runs nowhere else. */
