@@ -90,3 +90,18 @@ export class AgentProfileConflictError extends StudioError {
     super(msg, 409);
   }
 }
+
+/**
+ * @description Raised when a turn no person asked for starts on a paused agent
+ * @summary Status is 409; the message is the pause text of the agent
+ * (`<name> is paused`, with the reason when there is one).
+ * @class AgentPausedError
+ * @extends StudioError
+ * @category Studio
+ * @memberOf module:harness/core/studio
+ */
+export class AgentPausedError extends StudioError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, 409);
+  }
+}

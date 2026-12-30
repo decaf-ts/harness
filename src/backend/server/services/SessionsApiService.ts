@@ -868,6 +868,7 @@ export class SessionsApiService extends Service {
         state,
         ...(on ? { on } : {}),
         ...(sessionId ? { sessionId } : {}),
+        ...(view.paused ? { paused: view.paused } : {}),
       };
     });
     rows.sort(

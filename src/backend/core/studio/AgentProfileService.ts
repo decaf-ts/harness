@@ -41,6 +41,7 @@ import {
   resolveAgentRoute,
   type AgentApprovalMode,
   type AgentModelRoute,
+  type AgentPause,
   type AgentProfileFillInput,
   type AgentProfileSnapshot,
   type AgentProfileState,
@@ -531,6 +532,7 @@ export class AgentProfileService extends Service {
   private versionRepo?: ModelService<AgentProfileVersion>;
   private readonly agentLocks = new Map<string, Promise<void>>();
   private readonly changeListeners = new Set<() => void | Promise<void>>();
+  private readonly pauseListeners = new Set<(id: string, paused: boolean) => void>();
   /** Conversations already warned that their instructions folder could not be read. */
   private readonly folderWarnings = new Set<string>();
   private readonly testBenchLedger = new Map<
@@ -652,6 +654,32 @@ export class AgentProfileService extends Service {
     for (const listener of [...this.changeListeners]) {
       try {
         await listener();
+      } catch {
+        // A listener cannot undo or fail the stored change.
+      }
+    }
+  }
+
+  /**
+   * @description Subscribe to a pause or a resume of an agent
+   * @summary The listener runs after the write, with the agent id and whether it
+   * is paused now; a failing listener never fails the write.
+   * @param {function(string, boolean): void} listener - called after each pause or resume.
+   * @return {function(): void} removes this listener.
+   * @category Studio
+   */
+  onPause(listener: (id: string, paused: boolean) => void): () => void {
+    this.pauseListeners.add(listener);
+    return () => {
+      this.pauseListeners.delete(listener);
+    };
+  }
+
+  /** Notify the registered pause listeners after the write; failures are ignored. */
+  private notifyPause(id: string, paused: boolean): void {
+    for (const listener of [...this.pauseListeners]) {
+      try {
+        listener(id, paused);
       } catch {
         // A listener cannot undo or fail the stored change.
       }
@@ -1247,6 +1275,104 @@ export class AgentProfileService extends Service {
       await this.notifyChanged();
       return this.viewOf(id, false, ...args);
     });
+  }
+
+  /**
+   * @description Pause an agent, with a reason or none
+   * @summary Stores why and since when the agent is paused; a second pause keeps
+   * the first `since` and takes the new reason. The reason is a text of at most
+   * 500 characters after trimming; absent is empty. The revision and `updatedAt`
+   * of the row do not change: a pause is no content. Listeners of
+   * {@link onPause} run after the write.
+   * @param {string} id - the agent profile id.
+   * @param {unknown} reason - why the person pauses it; may be empty.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView>} the profile as stored.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @throws {StudioError} `400` when the reason is not a text or is too long.
+   * @category Studio
+   */
+  async pause(
+    id: string,
+    reason: unknown,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView> {
+    return this.withAgentLock(id, async () => {
+      const current = await this.row(id, ...args);
+      const text = parseOptionalText(reason, "reason", 500) ?? "";
+      const existing = current.paused ?? undefined;
+      if (!existing || existing.reason !== text) {
+        const paused: AgentPause = {
+          reason: text,
+          since: existing?.since ?? Date.now(),
+        };
+        const next = new AgentProfile({ ...current, paused });
+        await this.profiles().update(next, ...args);
+        await this.notifyChanged();
+      }
+      this.notifyPause(id, true);
+      return this.viewOf(id, false, ...args);
+    });
+  }
+
+  /**
+   * @description Resume a paused agent
+   * @summary Clears the pause without changing the revision or `updatedAt`; an
+   * agent that is not paused answers its view. Listeners of {@link onPause} run
+   * after the write.
+   * @param {string} id - the agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentProfileView>} the profile as stored.
+   * @throws {AgentProfileNotFoundError} when no profile has that id.
+   * @category Studio
+   */
+  async resume(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentProfileView> {
+    return this.withAgentLock(id, async () => {
+      const current = await this.row(id, ...args);
+      if (!current.paused) return this.viewOf(id, false, ...args);
+      const next = new AgentProfile({
+        ...current,
+        paused: null as unknown as AgentPause,
+      });
+      await this.profiles().update(next, ...args);
+      await this.notifyChanged();
+      this.notifyPause(id, false);
+      return this.viewOf(id, false, ...args);
+    });
+  }
+
+  /**
+   * @description The pause of an agent, when a person paused it
+   * @summary An agent that does not exist answers `undefined`, as one that is
+   * not paused.
+   * @param {string} id - the agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentPause | undefined>} the pause, or `undefined`.
+   * @category Studio
+   */
+  async pausedOf(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentPause | undefined> {
+    const key = parseOptionalText(
+      id,
+      "agentProfileId",
+      AGENT_PROFILE_LIMITS.provider.max
+    );
+    if (!key) return undefined;
+    try {
+      const row = await this.profiles().read(key, ...args);
+      const paused = row.paused ?? undefined;
+      return paused
+        ? { reason: paused.reason ?? "", since: paused.since }
+        : undefined;
+    } catch (error) {
+      if (error instanceof NotFoundError) return undefined;
+      throw error instanceof HarnessError ? error : new StudioError(error);
+    }
   }
 
   /**
@@ -2145,6 +2271,14 @@ export class AgentProfileService extends Service {
       memory: content.memory,
       handoff: content.handoff,
       settings: redactSettings(content.settings),
+      ...(row.paused
+        ? {
+            paused: {
+              reason: row.paused.reason ?? "",
+              since: row.paused.since,
+            },
+          }
+        : {}),
       revision: row.revision ?? 0,
       publishedRevision: row.publishedRevision,
       state,

@@ -9,6 +9,7 @@ import {
 } from "@decaf-ts/decorator-validation";
 import type {
   AgentApprovalMode,
+  AgentPause,
   AgentReplyStyle,
   AgentToolsMode,
 } from "./types";
@@ -115,6 +116,10 @@ export class AgentProfile extends Model {
 
   @column("settings")
   settings?: Record<string, any>;
+
+  /** Why and since when a person paused the agent; absent while it is not paused. */
+  @column("paused")
+  paused?: AgentPause;
 
   @required()
   @column("revision")

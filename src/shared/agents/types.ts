@@ -43,6 +43,18 @@ export type AgentApprovalMode = "agent" | "edits" | "auto" | "full";
 export type AgentProfileState = "draft" | "changed" | "published";
 
 /**
+ * @description Why and since when a person paused an agent
+ * @interface AgentPause
+ * @category Agents
+ */
+export interface AgentPause {
+  /** Up to 500 characters; may be empty. */
+  reason: string;
+  /** Epoch ms. */
+  since: number;
+}
+
+/**
  * @description One provider and model pair that can serve a call
  * @interface AgentModelRoute
  * @category Agents
@@ -281,6 +293,8 @@ export interface AgentProfileView {
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
+  /** The pause of the agent, when a person paused it. */
+  paused?: AgentPause;
   revision: number;
   publishedRevision?: number;
   state?: AgentProfileState;
@@ -354,4 +368,6 @@ export interface AgentConversationRow {
   on?: string;
   /** Its main conversation in this workspace, when there is one that is not archived. */
   sessionId?: string;
+  /** The pause of the agent, when a person paused it. */
+  paused?: AgentPause;
 }
