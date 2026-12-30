@@ -175,6 +175,7 @@ export type HarnessApiMethod =
   | 'hierarchies'
   | 'hierarchy'
   | 'createHierarchy'
+  | 'copyHierarchy'
   | 'updateHierarchy'
   | 'deleteHierarchy'
   | 'addHierarchyNode'
@@ -1234,6 +1235,15 @@ export function createHarnessApi<S = HarnessApiStub>(
         agentHierarchyView({
           id: 'hierarchy-1',
           name: 'Hierarchy',
+          rootAgentId: 'agent-1',
+        })
+      )
+    ),
+    copyHierarchy: spy(() =>
+      of(
+        agentHierarchyView({
+          id: 'hierarchy-1',
+          name: 'Hierarchy (copy)',
           rootAgentId: 'agent-1',
         })
       )

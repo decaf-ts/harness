@@ -14,8 +14,9 @@ import {
 /**
  * @description The stored row of the agents plugin settings
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
- * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `tasksAtOnce`,
- * `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`, `protectedBranches`), the
+ * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `afterMerge`,
+ * `tasksAtOnce`, `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`,
+ * `protectedBranches`, `taskNotices`), the
  * instructions of the lead, of an agent on a task and of the reviewer, and the limits of
  * the test bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
  * generated route may write the row.

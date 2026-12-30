@@ -551,7 +551,7 @@ export class AgentHierarchyService extends Service {
   ): Promise<AgentHierarchyView> {
     const source = await this.get(id, ...args);
     const taken = new Set((await this.list({}, ...args)).map((team) => team.name));
-    let name = "";
+    let name: string;
     for (let count = 1; ; count += 1) {
       const suffix = count === 1 ? " (copy)" : ` (copy ${count})`;
       name = `${source.name.slice(0, MAX_NAME - suffix.length)}${suffix}`;

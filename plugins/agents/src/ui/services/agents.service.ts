@@ -399,8 +399,8 @@ export class DcfHarnessAgentsService {
 
   /**
    * @description Publish the draft of an agent
-   * @summary Waits for a save on its way first. An empty persona answers `422`: the refusal shows
-   * in the persona field. Any other refusal shows over the pane.
+   * @summary Waits for a save on its way first. An empty persona of an agent with no `instructionsFolder`
+   * answers `422`: the refusal shows in the persona field. Any other refusal shows over the pane.
    * @param {string} id - the agent.
    * @return {Promise<void>} resolves once it was published or refused.
    * @method

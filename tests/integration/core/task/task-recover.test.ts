@@ -739,6 +739,74 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
     expect((await unit.tasks.get(second.id)).status).toBe("done");
   });
 
+  it("keeps one folder-kept row when a restart lands after the keep decision", async () => {
+    const worktree = {
+      path: "/wt/kept-restart",
+      branch: "wt/task-kept-restart",
+      base: "main",
+      baseCommit: "base-1",
+      workspaceId: "wt-ws-1",
+    };
+    const task = await createTask({
+      title: "Kept",
+      status: "in_review",
+      agentProfileId: workerId,
+      kind: "code",
+      workspaceId,
+      worktrees: true,
+    });
+    await unit.tasks.settle(task.id, {
+      worktree,
+      holder: "merge-keep",
+      afterMerge: "keep",
+    });
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "report",
+      author: workerId,
+      text: "Done.\nSTATUS: DONE",
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "status",
+      author: "program",
+      text: "Merging",
+      facts: { step: "merge", by: "program" },
+    });
+    await new Promise((resolve) => setTimeout(resolve, 3));
+    await unit.tasks.say({
+      id: `merge-${worktree.branch}`,
+      taskId: task.id,
+      kind: "merge",
+      author: "program",
+      text: "Merged into main",
+      facts: {},
+    });
+    await unit.tasks.settle(task.id, { folderKept: "folder" });
+    await unit.tasks.say({
+      id: `folder-kept-${worktree.branch}`,
+      taskId: task.id,
+      kind: "status",
+      author: "program",
+      text: `The folder of this task is kept at ${worktree.path}`,
+    });
+    delivery.mergedValue = true;
+    await flow.recover();
+    const done = await unit.tasks.get(task.id);
+    expect(done.status).toBe("done");
+    expect(done.folderKept).toBe("folder");
+    expect(delivery.closes).toHaveLength(0);
+    const thread = await unit.tasks.wholeThread(task.id);
+    expect(
+      thread.filter(
+        (row) =>
+          row.kind === "status" &&
+          row.text === `The folder of this task is kept at ${worktree.path}`
+      )
+    ).toHaveLength(1);
+  });
+
   it("leaves a person's merge that did not happen for the person, and frees the holder", async () => {
     const worktree = {
       path: "/wt/refused",

@@ -525,6 +525,36 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     }
   });
 
+  it("keep-branch records the kept branch also when the close refuses to remove the folder", async () => {
+    flow.configure({ ...flow.settings(), afterMerge: "keep-branch" });
+    const task = await codeTask({ title: "Refused close" });
+    await flow.start(task.id, { by: "person" });
+    await drain();
+    await finishRun(runs.starts()[runs.starts().length - 1]!.runId!);
+    delivery.closes.length = 0;
+    delivery.closeQueue.push({
+      removed: false,
+      warning: "it holds work that is not committed",
+    });
+    await flow.approve(task.id, { by: "person" });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("done");
+    expect(stored.folderKept).toBe("branch");
+    expect(
+      delivery.closes.find((row) => row.path === stored.worktree?.path)
+        ?.keepBranch
+    ).toBe(true);
+    const thread = await unit.tasks.wholeThread(task.id);
+    expect(
+      thread.some(
+        (row) =>
+          row.kind === "warning" &&
+          row.text.includes("it holds work that is not committed")
+      )
+    ).toBe(true);
+  });
+
   it("a kept folder is removed when the person asks, and stays when it would lose something", async () => {
     flow.configure({ ...flow.settings(), afterMerge: "keep" });
     const first = await codeTask({ title: "Kept" });

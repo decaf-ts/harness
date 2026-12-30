@@ -18,6 +18,7 @@ describe('harness-fixtures (framework-agnostic core)', () => {
   it('defaults to plain functions returning synchronous of() values', () => {
     const api = createHarnessApi();
     expect(api.board()).toBeDefined();
+    expect(api.copyHierarchy).toBeTypeOf('function');
     expect(api.workflowRunEvents).not.toHaveProperty('mock');
     expect(api.workflowRunEvents).not.toHaveProperty('workflowRunStreamUrl');
     expect(api).not.toHaveProperty('streamWorkflowRun');

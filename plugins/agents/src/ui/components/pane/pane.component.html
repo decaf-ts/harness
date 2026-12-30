@@ -131,7 +131,7 @@
         <ngx-decaf-harness-text-editor
           testId="agents-persona-input"
           label="agents.field.persona"
-          [required]="true"
+          [required]="!text(agent, 'instructionsFolder')"
           language="markdown"
           height="xl"
           [resizable]="true"

@@ -277,7 +277,7 @@ async function parseInstructionsFolder(
   if (!isAbsolute(text)) {
     throw new StudioError("instructionsFolder must be an absolute path");
   }
-  let real = resolve(text);
+  let real: string;
   try {
     real = await realpath(text);
   } catch {
@@ -1304,7 +1304,7 @@ export class AgentProfileService extends Service {
 
   /**
    * @description Publish the current draft as a new immutable revision.
-   * @summary Requires a name and a persona; a pair is optional (an empty pair
+   * @summary Requires a name and a persona or an instructions folder; a pair is optional (an empty pair
    * follows the default of the application at run time). Freezes the runtime
    * content after the fill, computes a fresh content hash, links the
    * {@link AgentProfileVersion} and stamps the profile with the published

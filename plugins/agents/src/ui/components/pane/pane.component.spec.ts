@@ -440,6 +440,11 @@ describe("the agent pane", () => {
       const allIds = Array.from(section().querySelectorAll("[data-testid]"), (el) => el.getAttribute("data-testid") ?? "");
       return names.filter((name) => allIds.includes(name));
     };
+    const requiredMark = (testId: string): boolean =>
+      Array.from(byId(testId)!.querySelectorAll("label [aria-hidden='true']")).some(
+        (el) => el.textContent?.trim() === "*"
+      );
+    expect(requiredMark("agents-persona-input")).toBe(true);
     const names = [
       "agents-persona-input",
       "agents-open-notes",
@@ -466,6 +471,7 @@ describe("the agent pane", () => {
     expect(file.value).toBe("RULES.md");
     expect(file.getAttribute("placeholder")).toBe("AGENTS.md");
     expect(file.getAttribute("type")).toBe("text");
+    expect(requiredMark("agents-persona-input")).toBe(false);
   });
 
   it("saves the instructions folder and its file for the selected agent", async () => {

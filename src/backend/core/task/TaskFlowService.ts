@@ -8726,8 +8726,9 @@ export class TaskFlowService extends Service {
    * skips the close, and one that still holds work is kept with a warning. The
    * after-merge choice read at the merge decides: `remove` closes the folder and
    * the branch as before, `keep-branch` closes the folder and keeps the branch
-   * (`folderKept: "branch"`), and `keep` closes nothing, stores
-   * `folderKept: "folder"` and says in a `status` row where the folder is.
+   * (`folderKept: "branch"`, also when the close refused and kept the folder),
+   * and `keep` closes nothing, stores `folderKept: "folder"` and says in a
+   * `status` row with the fixed id `folder-kept-<branch>` where the folder is.
    * @private
    */
   private async afterMerge(
@@ -8768,6 +8769,7 @@ export class TaskFlowService extends Service {
       );
       await this.deps.tasks.say(
         {
+          id: `folder-kept-${worktree.branch}`,
           taskId: task.id,
           kind: "status",
           author: "program",
@@ -8797,7 +8799,8 @@ export class TaskFlowService extends Service {
           }`,
           ...args
         );
-      } else if (choice === "keep-branch") {
+      }
+      if (choice === "keep-branch") {
         await this.deps.tasks.settle(
           task.id,
           { folderKept: "branch" },
