@@ -5707,6 +5707,11 @@
         "default": "1",
         "required": false
       },
+      "rangeEnd": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
@@ -5747,6 +5752,9 @@
       },
       "localeChange": {
         "type": "string"
+      },
+      "rangeEndChange": {
+        "type": "string | null"
       },
       "refreshingChange": {
         "type": "boolean"
@@ -5873,10 +5881,20 @@
     "entry": "git",
     "file": "plugins/git/src/ui/components/comment-box/comment-box.component.ts",
     "inputs": {
+      "file": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "line": {
-        "type": "number",
-        "default": null,
-        "required": true
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "lineEnd": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
       },
       "removed": {
         "type": "boolean",
@@ -6253,6 +6271,9 @@
       }
     },
     "outputs": {
+      "commentRequest": {
+        "type": "void"
+      },
       "menuRequest": {
         "type": "IHarnessMenuPoint"
       },
