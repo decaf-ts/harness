@@ -117,12 +117,14 @@ export class DcfHarnessComposerInsertService {
 
   /**
    * Opens one workspace-relative file in the host's Files tab; no-op without a registered opener.
+   * The opener receives only the path when no target is given.
    * @param {string} path - Workspace-relative path using `/` separators.
    * @param {ComposerFileTarget} [target] - Lines to show, when the caller knows them.
    * @returns {void}
    */
   openFile(path: string, target?: ComposerFileTarget): void {
-    this.fileOpener?.(path, target);
+    if (target === undefined) this.fileOpener?.(path);
+    else this.fileOpener?.(path, target);
   }
 
   /**
