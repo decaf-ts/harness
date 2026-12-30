@@ -57,6 +57,12 @@ import type {
   TaskPullRequest,
 } from "./delivery";
 import { pullRequestOf } from "./pull-request/address";
+import {
+  newsFrame,
+  newsOf,
+  newsText,
+  type PullRequestNews,
+} from "./pull-request/news";
 import type {
   PullRequestFollowService,
   PullRequestReading,
@@ -203,6 +209,17 @@ function openQuestionRows(
       Boolean(row.question) &&
       row.question!.answer === undefined
   );
+}
+
+/** Index of the last item that matches, or -1. */
+function lastIndexWhere<T>(
+  items: readonly T[],
+  predicate: (item: T) => boolean
+): number {
+  for (let index = items.length - 1; index >= 0; index -= 1) {
+    if (predicate(items[index])) return index;
+  }
+  return -1;
 }
 
 /** The message the asked agent reads: who asks, the question, its options and how to answer. */
@@ -682,6 +699,10 @@ export class TaskFlowService extends Service {
   private readonly checkAborts = new Map<string, AbortController>();
   /** Tasks whose checks were started while bringing commits of a pull request in. */
   private readonly pullRequestChecks = new Set<string>();
+  /** Last reading of the pull request of each task, in memory. */
+  private readonly pullRequestStates = new Map<string, PullRequestState>();
+  /** First reading that saw a failed check of a commit, by head, in memory. */
+  private readonly failingSince = new Map<string, number>();
   private choosing: Promise<void> = Promise.resolve();
   private readonly missingAsked = new Set<string>();
   private readonly cancelledByFlow = new Set<string>();
@@ -4092,6 +4113,8 @@ export class TaskFlowService extends Service {
     this.pendingWakes.clear();
     this.checkAborts.clear();
     this.pullRequestChecks.clear();
+    this.pullRequestStates.clear();
+    this.failingSince.clear();
     this.givenHolders.clear();
     this.clearActivity();
     this.notes.clear();
@@ -7390,7 +7413,9 @@ export class TaskFlowService extends Service {
    * the rule: a subtask with a requester and `approveSubtasks: "reviewer"`
    * is approved at once (also with no reviewer); the main task is approved
    * only with `approveMain: "reviewer"` and a reviewer that approved; every
-   * other task waits for the person.
+   * other task waits for the person. A main task with a pull request that the
+   * last reading does not show merged or closed sends with `fix`, else waits
+   * for the person with "Corrected...".
    * @private
    */
   private async reviewed(
@@ -7404,6 +7429,52 @@ export class TaskFlowService extends Service {
       (await this.deps.tasks.get(task.id, ...args).catch(() => undefined)) ??
       task;
     if (fresh.status === "done" || fresh.status === "cancelled") return;
+    if (!fresh.parentId && fresh.pullRequest) {
+      const lastReading = this.pullRequestStates.get(fresh.id);
+      if (
+        !lastReading ||
+        lastReading.number !== fresh.pullRequest.number ||
+        (lastReading.state !== "merged" && lastReading.state !== "closed")
+      ) {
+        const number = fresh.pullRequest.number;
+        const setting = this.flowSettings.followPullRequests ?? "fix";
+        if (setting === "fix") {
+          let current = fresh;
+          if (summaryPatch.finished !== undefined) {
+            current =
+              (await this.settleQuiet(
+                fresh.id,
+                { finished: summaryPatch.finished },
+                ...args
+              )) ?? fresh;
+          }
+          await this.sendCommits(current, { by: "program" }, true, ...args);
+          return;
+        }
+        try {
+          await this.deps.tasks.settle(
+            fresh.id,
+            {
+              status: "in_review",
+              holder: null,
+              waiting: {
+                on: "person",
+                who: "person",
+                why: `Corrected. Approve to send it to pull request #${number}.`,
+              },
+              attempts: 0,
+              ...(summaryPatch.finished !== undefined
+                ? { finished: summaryPatch.finished }
+                : {}),
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskTransitionError)) throw error;
+        }
+        return;
+      }
+    }
     try {
       await this.park(
         fresh.id,
@@ -7662,6 +7733,8 @@ export class TaskFlowService extends Service {
           {
             ...facts,
             verdict: "approve",
+            // An approval is not given to the agent: marking it told keeps it from waiting.
+            told: true,
           },
           rowId,
           ...args
@@ -11718,8 +11791,9 @@ export class TaskFlowService extends Service {
    * request stops being followed; a task with a holder or not in review is left
    * as it is; a merged pull request finishes the task when everything was sent
    * or waits for the person, a closed one waits for the person, and an open one
-   * that waited for the person goes back to waiting for the pull request. A
-   * write only when something changed.
+   * that waited for the person goes back to waiting for the pull request; an
+   * open one that is followed applies what is new (`applyPullRequestNews`),
+   * else returns the task. A write only when something changed.
    * @param {string} taskId - the task.
    * @param {PullRequestState} state - the reading of the site.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -11746,7 +11820,7 @@ export class TaskFlowService extends Service {
     state: PullRequestState,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView | undefined> {
-    const task = await this.deps.tasks
+    let task = await this.deps.tasks
       .get(taskId, ...args)
       .catch(() => undefined);
     if (
@@ -11755,6 +11829,9 @@ export class TaskFlowService extends Service {
       task.status === "cancelled" ||
       !task.pullRequest
     ) {
+      if (task && (task.status === "done" || task.status === "cancelled")) {
+        this.failingSince.delete(state.head);
+      }
       this.unfollowPullRequest(taskId);
       return task;
     }
@@ -11768,6 +11845,7 @@ export class TaskFlowService extends Service {
     if (task.status !== "in_review") return task;
     const ref = task.pullRequest;
     const number = ref.number;
+    this.pullRequestStates.set(taskId, state);
     if (state.state === "merged") {
       if (await this.sent(task, ...args)) {
         return this.finishMerged(task, state, ...args);
@@ -11785,7 +11863,7 @@ export class TaskFlowService extends Service {
         ...args
       );
       const settled = await this.quiet(() => this.park(
-        task.id,
+        taskId,
         {
           holder: null,
           waiting: { on: "external", who: "person", why },
@@ -11812,7 +11890,7 @@ export class TaskFlowService extends Service {
         ...args
       );
       const settled = await this.quiet(() => this.park(
-        task.id,
+        taskId,
         {
           holder: null,
           waiting: { on: "external", who: "person", why },
@@ -11836,9 +11914,602 @@ export class TaskFlowService extends Service {
         },
         ...args
       );
-      return settled ?? this.deps.tasks.get(taskId, ...args);
+      task = settled ?? (await this.deps.tasks.get(taskId, ...args));
+    }
+    if (state.state === "open" && this.following(task)) {
+      return this.applyPullRequestNews(task, state, ...args);
     }
     return task;
+  }
+
+  /**
+   * @description Sends the rows kept for the person to who works on the task
+   * @summary Only for a task of a pull request in review with no holder. Each
+   * id must be a row of this task with `facts.told` false, else `TaskError`
+   * (400); an id already sent by the person answers `TaskTransitionError`
+   * "It was already sent". Tells the texts of those rows inside the frame of
+   * the news of the pull request in one message, then stores the status row of
+   * the person with `facts.sent` holding the ids joined by a space. A throw
+   * writes nothing.
+   * @param {string} taskId - the task.
+   * @param {readonly string[]} ids - ids of the rows kept for the person.
+   * @param {TaskOrder} order - who sends.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task after the sending.
+   * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, or an id was already sent.
+   * @throws {TaskError} (400) when no id is given or one is not a row kept for the person.
+   * @category Tasks
+   */
+  async sendPullRequest(
+    taskId: string,
+    ids: readonly string[],
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "sendPullRequest", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, () =>
+      runWithDeviceOrigin(false, () =>
+        this.sendPullRequestNow(id, ids, order, ...args)
+      )
+    );
+  }
+
+  /** The body of {@link TaskFlowService.sendPullRequest}, in the queue of the task. */
+  private async sendPullRequestNow(
+    taskId: string,
+    ids: readonly string[],
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const task = await this.deps.tasks.get(taskId, ...args);
+    this.assertCard(task);
+    if (task.status !== "in_review" || task.holder) {
+      throw new TaskTransitionError(
+        `Task "${taskId}" cannot send kept news from ${task.status}${
+          task.holder ? " while it is held" : ""
+        }`
+      );
+    }
+    if (!task.pullRequest) {
+      throw new TaskTransitionError("The task has no pull request");
+    }
+    const ref = task.pullRequest;
+    const list = Array.isArray(ids)
+      ? ids.filter(
+          (entry): entry is string =>
+            typeof entry === "string" && entry.length > 0
+        )
+      : [];
+    if (!list.length) throw new TaskError("A row id is required");
+    const thread = await this.deps.tasks.wholeThread(taskId, ...args);
+    const already = this.sentIdsByPerson(thread);
+    if (list.some((entry) => already.has(entry))) {
+      throw new TaskTransitionError("It was already sent");
+    }
+    const rows = list.map((entry) => {
+      const row = thread.find((candidate) => candidate.id === entry);
+      if (!row || row.facts?.told !== false) {
+        throw new TaskError(
+          `Task message "${entry}" is not kept for the person`
+        );
+      }
+      return row;
+    });
+    const rowId = `sent-${randomUUID()}`;
+    const text = newsFrame(
+      ref,
+      rows.map((row) => row.text).join("\n\n")
+    );
+    await this.tellNow(
+      taskId,
+      text,
+      `task-message-${rowId}`,
+      { by: order?.by ?? "person" },
+      ...args
+    );
+    await this.deps.tasks.say(
+      {
+        id: rowId,
+        taskId,
+        kind: "status",
+        author: "person",
+        text: "Sent to the agent",
+        facts: { sent: list.join(" ") },
+      },
+      ...args
+    );
+    return this.deps.tasks.get(taskId, ...args);
+  }
+
+  /**
+   * @description The rows kept for the person that no row of the person sent
+   * @summary Rows of the thread with `facts.told` false that no row of the
+   * person names in `facts.sent`, oldest first.
+   * @param {string} taskId - the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView[]>} the rows, oldest first.
+   * @category Tasks
+   */
+  async unsent(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView[]> {
+    await this.logCtx(args, "unsent", true);
+    const id = String(taskId ?? "");
+    if (!id) return [];
+    const thread = await this.deps.tasks.wholeThread(id, ...args);
+    const sent = this.sentIdsByPerson(thread);
+    return thread.filter(
+      (row) => row.facts?.told === false && !sent.has(row.id)
+    );
+  }
+
+  /** Ids of the rows a row of the person names in `facts.sent`. */
+  private sentIdsByPerson(thread: readonly TaskMessageView[]): Set<string> {
+    const sent = new Set<string>();
+    for (const row of thread) {
+      if (row.author !== "person") continue;
+      const value = row.facts?.sent;
+      if (typeof value !== "string") continue;
+      for (const entry of value.split(" ")) {
+        if (entry) sent.add(entry);
+      }
+    }
+    return sent;
+  }
+
+  /**
+   * Applies what is new in the reading of an open pull request of a task that
+   * follows it: the pass row, kept rows, bringing commits of somebody else or
+   * the base in, the logs of failed checks and one message to who works on the
+   * task.
+   * @private
+   */
+  private async applyPullRequestNews(
+    task: TaskView,
+    state: PullRequestState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const ref = task.pullRequest;
+    if (!ref) return task;
+    const number = ref.number;
+    const delivery = this.activeDelivery;
+    const thread: TaskMessageView[] = await this.deps.tasks
+      .wholeThread(task.id, ...args)
+      .catch(() => []);
+    const prefix = `pr-${number}-${task.id}-`;
+    const known = new Set<string>();
+    for (const row of thread) {
+      if (row.id.startsWith(prefix)) known.add(row.id.slice(prefix.length));
+    }
+    const checks = state.checks ?? [];
+    const failedChecks = checks.some((check) => check.result === "fail");
+    if (failedChecks) {
+      if (!this.failingSince.has(state.head)) {
+        this.failingSince.set(state.head, Date.now());
+      }
+    } else {
+      this.failingSince.delete(state.head);
+    }
+    if (
+      checks.length > 0 &&
+      checks.every((check) => check.result === "pass") &&
+      !known.has(`pass-${state.head}`)
+    ) {
+      const row = await this.deps.tasks.say(
+        {
+          id: `${prefix}pass-${state.head}`,
+          taskId: task.id,
+          kind: "check",
+          author: "program",
+          text: `The checks of pull request #${number} passed`,
+          facts: { name: "pull request", result: "pass", number },
+        },
+        ...args
+      );
+      thread.push(row);
+      known.add(`pass-${state.head}`);
+    }
+    const sentRow = [...thread]
+      .reverse()
+      .find((row) => row.id.startsWith(`${prefix}sent-`));
+    const sentHead = sentRow
+      ? sentRow.id.slice(`${prefix}sent-`.length)
+      : undefined;
+    const failingSince = this.failingSince.get(state.head);
+    const news = newsOf(state, known, {
+      now: Date.now(),
+      ...(failingSince !== undefined ? { failingSince } : {}),
+      ...(sentRow ? { sentAt: sentRow.createdAt } : {}),
+      ...(sentHead !== undefined ? { sentHead } : {}),
+    });
+    if (!news.length) return this.deps.tasks.get(task.id, ...args);
+
+    const setting = this.flowSettings.followPullRequests ?? "fix";
+    const lastPass = lastIndexWhere(thread, (row) =>
+      row.id.startsWith(`${prefix}pass-`)
+    );
+    const lastPerson = lastIndexWhere(
+      thread,
+      (row) => row.author === "person"
+    );
+    const threshold = Math.max(lastPass, lastPerson);
+    let checksTold = 0;
+    thread.forEach((row, index) => {
+      if (
+        index > threshold &&
+        row.id.startsWith(`${prefix}checks-`) &&
+        row.facts?.told === true
+      ) {
+        checksTold += 1;
+      }
+    });
+    const checksThird =
+      setting !== "off" &&
+      checksTold >= 3 &&
+      news.some((item) => item.kind === "checks");
+    const kept: PullRequestNews[] = [];
+    const told: PullRequestNews[] = [];
+    if (checksThird) {
+      kept.push(...news);
+    } else {
+      for (const item of news) {
+        let keep = setting === "off" || !item.trusted;
+        if (!keep && item.kind === "comment" && item.thread) {
+          const count = thread.filter(
+            (row) =>
+              row.facts?.thread === item.thread && row.facts?.told === true
+          ).length;
+          if (count >= 3) keep = true;
+        }
+        (keep ? kept : told).push(item);
+      }
+    }
+    const noTails = new Map<string, string>();
+    for (const item of kept) {
+      await this.sayPullRequestNewsRow(
+        task,
+        ref,
+        item,
+        false,
+        noTails,
+        ...args
+      );
+    }
+    if (checksThird) {
+      const names = (
+        news.find((item) => item.kind === "checks")?.failed ?? []
+      )
+        .map((check) => check.name)
+        .join(", ");
+      await this.settleQuiet(
+        task.id,
+        {
+          waiting: {
+            on: "person",
+            who: "person",
+            why: `The checks of pull request #${number} failed again after 3 corrections: ${names}`,
+          },
+        },
+        ...args
+      );
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    if (!told.length) return this.deps.tasks.get(task.id, ...args);
+
+    let holder: string | undefined;
+    const takeHolder = async (why: string): Promise<boolean> => {
+      if (holder) return true;
+      const id = `pull-request-${randomUUID()}`;
+      this.givenHolders.add(id);
+      try {
+        await this.deps.tasks.settle(
+          task.id,
+          {
+            status: "in_review",
+            holder: id,
+            waiting: { on: "external", who: "program", why },
+            expectedHolder: task.holder ?? null,
+          },
+          ...args
+        );
+        holder = id;
+        return true;
+      } catch (error: unknown) {
+        if (error instanceof TaskTransitionError) return false;
+        throw error;
+      }
+    };
+    const dropHolder = async (
+      waiting?: TaskWaiting
+    ): Promise<void> => {
+      if (!holder) return;
+      const current = holder;
+      holder = undefined;
+      await this.settleQuiet(
+        task.id,
+        {
+          holder: null,
+          waiting: waiting ?? {
+            on: "external",
+            who: "pull-request",
+            why: `Pull request #${number} is open`,
+          },
+          expectedHolder: current,
+        },
+        ...args
+      );
+    };
+
+    if (state.head !== sentHead && delivery?.bring && task.worktree) {
+      if (
+        !(await takeHolder(`Sending the work to pull request #${number}`))
+      ) {
+        return this.deps.tasks.get(task.id, ...args);
+      }
+      const fresh = await this.deps.tasks.get(task.id, ...args);
+      const worktree = fresh.worktree ?? task.worktree;
+      let brought:
+        | { ok: true; changed: boolean }
+        | { ok: false; reason: "conflict"; files: string[]; from: string }
+        | { ok: false; reason: "no-remote" | "failed"; detail: string };
+      try {
+        brought = await delivery.bring({
+          path: worktree.path,
+          branch: worktree.branch,
+          from: "branch",
+          base: worktree.base,
+          ref,
+        });
+      } catch (error: unknown) {
+        brought = {
+          ok: false,
+          reason: "failed",
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
+      if (brought.ok) {
+        let headNow: string | undefined;
+        try {
+          headNow = await delivery.head(worktree);
+        } catch {
+          headNow = undefined;
+        }
+        if (headNow === state.head) {
+          await this.deps.tasks.say(
+            {
+              id: `${prefix}sent-${state.head}`,
+              taskId: task.id,
+              kind: "status",
+              author: "program",
+              text: `Sent to pull request #${number}: ${state.head.slice(0, 7)}`,
+              facts: { pushed: state.head, number },
+            },
+            ...args
+          );
+        }
+      } else if (brought.reason === "conflict") {
+        await dropHolder({
+          on: "person",
+          who: "person",
+          why: `Somebody else sent commits to pull request #${number}, and they conflict in: ${brought.files.join(", ")}`,
+        });
+        return this.deps.tasks.get(task.id, ...args);
+      } else {
+        await dropHolder({
+          on: "person",
+          who: "person",
+          why: `The commits of pull request #${number} could not be brought in: ${brought.detail}`,
+        });
+        return this.deps.tasks.get(task.id, ...args);
+      }
+    }
+
+    const activeNews = [...told];
+    const conflictIndex = activeNews.findIndex(
+      (item) => item.kind === "conflict"
+    );
+    if (conflictIndex >= 0 && delivery?.bring && task.worktree) {
+      const fresh = await this.deps.tasks.get(task.id, ...args);
+      const worktree = fresh.worktree ?? task.worktree;
+      if (
+        !(await takeHolder(`Bringing ${state.base} into the branch of the task`))
+      ) {
+        return this.deps.tasks.get(task.id, ...args);
+      }
+      let brought:
+        | { ok: true; changed: boolean }
+        | { ok: false; reason: "conflict"; files: string[]; from: string }
+        | { ok: false; reason: "no-remote" | "failed"; detail: string };
+      try {
+        brought = await delivery.bring({
+          path: worktree.path,
+          branch: worktree.branch,
+          from: "base",
+          base: state.base,
+          ref,
+        });
+      } catch (error: unknown) {
+        brought = {
+          ok: false,
+          reason: "failed",
+          detail: error instanceof Error ? error.message : String(error),
+        };
+      }
+      if (brought.ok) {
+        if (activeNews.length === 1) {
+          await this.sayPullRequestNewsRow(
+            task,
+            ref,
+            activeNews[0],
+            true,
+            noTails,
+            ...args
+          );
+          return this.checkAndSend(fresh, holder, "brought", ...args);
+        }
+        activeNews.splice(conflictIndex, 1);
+      } else if (brought.reason === "conflict") {
+        const files = brought.files;
+        if (!fresh.runId) {
+          await this.deps.tasks.say(
+            {
+              taskId: task.id,
+              kind: "merge",
+              author: "program",
+              text: files.join("\n"),
+              facts: { bringIn: state.base },
+            },
+            ...args
+          );
+          activeNews[conflictIndex] = {
+            ...activeNews[conflictIndex],
+            text: `The pull request conflicts with ${state.base} in: ${files.join(", ")}. The next code subtask receives it with the marks; solve them keeping both intentions.`,
+          };
+        } else {
+          try {
+            await delivery.bring({
+              path: worktree.path,
+              branch: worktree.branch,
+              from: "base",
+              base: state.base,
+              ref,
+              leaveConflict: true,
+            });
+          } catch {
+            // The marks are best effort; the text still names the files.
+          }
+          activeNews[conflictIndex] = {
+            ...activeNews[conflictIndex],
+            text: `The branch ${state.base} was brought into your folder and has conflicts in: ${files.join(", ")}. Solve the marks keeping both intentions. Do not commit.`,
+          };
+        }
+      } else {
+        await this.sayPullRequestNewsRow(
+          task,
+          ref,
+          activeNews[conflictIndex],
+          false,
+          noTails,
+          ...args
+        );
+        await dropHolder({
+          on: "person",
+          who: "person",
+          why: `Pull request #${number} conflicts with ${state.base}, and it could not be brought in: ${brought.detail}`,
+        });
+        return this.deps.tasks.get(task.id, ...args);
+      }
+    }
+
+    const tails = new Map<string, string>();
+    const logSeam = delivery?.pullRequestLog;
+    if (logSeam) {
+      let count = 0;
+      for (const item of activeNews) {
+        if (item.kind !== "checks") continue;
+        for (const check of item.failed ?? []) {
+          if (!check.job || count >= 5) continue;
+          count += 1;
+          try {
+            const raw = await logSeam.call(delivery, ref, check.job);
+            if (typeof raw === "string" && raw.length > 0) {
+              tails.set(check.name, scrubSensitivePatterns(raw));
+            }
+          } catch {
+            // A log that cannot be read leaves the check without lines.
+          }
+        }
+      }
+    }
+    const text = newsText(ref, activeNews, tails);
+    const last = activeNews[activeNews.length - 1];
+    const messageId = `task-message-${this.pullRequestRowId(
+      task,
+      number,
+      last.what
+    )}`;
+    let outcome: TellOutcome;
+    try {
+      outcome = await this.tellNow(
+        task.id,
+        text,
+        messageId,
+        { by: "program" },
+        ...args
+      );
+    } catch (error: unknown) {
+      await dropHolder();
+      throw error;
+    }
+    if (outcome === "held") {
+      await dropHolder();
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    for (const item of activeNews) {
+      await this.sayPullRequestNewsRow(
+        task,
+        ref,
+        item,
+        true,
+        tails,
+        ...args
+      );
+    }
+    const after = await this.deps.tasks.get(task.id, ...args);
+    if (holder && after.holder === holder) {
+      await dropHolder();
+      return this.deps.tasks.get(task.id, ...args);
+    }
+    return after;
+  }
+
+  /** Stores one row of the news of a pull request in the thread of its task. */
+  private async sayPullRequestNewsRow(
+    task: TaskView,
+    ref: TaskPullRequest,
+    item: PullRequestNews,
+    told: boolean,
+    tails: ReadonlyMap<string, string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView> {
+    const text = this.pullRequestNewsPiece(ref, item, tails);
+    const isCheck = told && item.kind === "checks";
+    return this.deps.tasks.say(
+      {
+        id: this.pullRequestRowId(task, ref.number, item.what),
+        taskId: task.id,
+        kind: isCheck ? "check" : "status",
+        author: "program",
+        text,
+        facts: isCheck
+          ? {
+              name: "pull request",
+              result: "fail",
+              number: ref.number,
+              told: true,
+            }
+          : {
+              number: ref.number,
+              told,
+              ...(item.from !== undefined ? { from: item.from } : {}),
+              ...(item.url !== undefined ? { url: item.url } : {}),
+              ...(item.thread !== undefined ? { thread: item.thread } : {}),
+            },
+      },
+      ...args
+    );
+  }
+
+  /** The part of `newsText` about one item, with no opening and no closing line. */
+  private pullRequestNewsPiece(
+    ref: TaskPullRequest,
+    item: PullRequestNews,
+    tails: ReadonlyMap<string, string>
+  ): string {
+    const lines = newsText(ref, [item], tails).split("\n");
+    return lines.slice(1, -1).join("\n").trim();
   }
 
   /**
@@ -13117,7 +13788,19 @@ export class TaskFlowService extends Service {
       if (typeof id === "string") entry.tools.delete(id);
     }
     if (entry.lead && type === "turn/end") {
+      const taskId = entry.taskId;
       this.endActivity(sessionId);
+      this.follow(
+        runWithDeviceOrigin(false, async () => {
+          const task = await this.deps.tasks
+            .get(taskId, ...this.flowArgs)
+            .catch(() => undefined);
+          if (!task || task.status !== "in_progress" || !task.holder) return;
+          if (!this.givenHolders.has(task.holder)) return;
+          await this.freeHolder(task, ...this.flowArgs);
+          await this.resumeFolderApprovals(taskId, ...this.flowArgs);
+        })
+      );
       return;
     }
     entry.lastActivityAt = Date.now();

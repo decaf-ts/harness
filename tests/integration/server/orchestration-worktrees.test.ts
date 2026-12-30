@@ -4,7 +4,7 @@
  * the base branch of the repository after the person approves the main task.
  */
 import "reflect-metadata";
-import { existsSync } from "node:fs";
+import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -314,6 +314,12 @@ describe("the folders of the tasks of a team on the real server", () => {
   let workspaceId = "";
   let sessionId = "";
   let mainId = "";
+  let stopBus: (() => void) | undefined;
+  let leadProfile: any;
+  let workerProfile: any;
+  let correctionPlanned = false;
+  let fakeDir = "";
+  let savedPath: string | undefined;
 
   async function call(
     method: string,
@@ -340,6 +346,100 @@ describe("the folders of the tasks of a team on the real server", () => {
     gitCommand(repo, "config", "user.email", "test@example.com");
     gitCommand(repo, "add", ".");
     gitCommand(repo, "commit", "-q", "-m", "initial");
+    fakeDir = join(rootDir, "pr-gh");
+    const fakeBin = join(fakeDir, "bin");
+    mkdirSync(fakeBin, { recursive: true });
+    const script = join(fakeBin, "gh");
+    writeFileSync(
+      script,
+      `#!/usr/bin/env node
+const fs = require("node:fs");
+const path = require("node:path");
+const cp = require("node:child_process");
+const dir = process.env.FAKE_GH_DIR;
+let stdin = "";
+try { stdin = fs.readFileSync(0, "utf8"); } catch {}
+fs.appendFileSync(path.join(dir, "calls.jsonl"), JSON.stringify({
+  argv: process.argv.slice(2),
+  stdin,
+}) + "\\n");
+const state = JSON.parse(fs.readFileSync(path.join(dir, "state.json"), "utf8"));
+const gitOut = (args) => {
+  try { return cp.execFileSync("git", args, { encoding: "utf8" }).trim(); }
+  catch { return ""; }
+};
+const head = gitOut(["--git-dir", state.bare, "rev-parse", "refs/heads/" + state.branch]);
+const mainHead = gitOut(["--git-dir", state.bare, "rev-parse", "refs/heads/main"]) || head;
+const argv = process.argv.slice(2);
+if (argv.includes("graphql")) {
+  const request = JSON.parse(stdin || "{}");
+  const query = String(request.query || "");
+  if (query.includes("query PullRequest(")) {
+    const failed = state.phase !== "merged";
+    const check = {
+      __typename: "CheckRun",
+      databaseId: 7,
+      name: "test",
+      status: "COMPLETED",
+      conclusion: failed ? "FAILURE" : "SUCCESS",
+      startedAt: "2026-12-29T10:00:00Z",
+      detailsUrl: "https://github.com/o/r/actions/runs/1/job/7",
+      workflowRun: { workflow: { name: "CI" } },
+    };
+    const node = {
+      number: 42,
+      url: "https://github.com/o/r/pull/42",
+      state: failed ? "OPEN" : "MERGED",
+      mergeable: "MERGEABLE",
+      reviewDecision: null,
+      headRefOid: head,
+      baseRefName: "main",
+      author: { login: "alice" },
+      mergeCommit: failed ? null : { oid: head },
+      reviews: { nodes: [] },
+      comments: { nodes: [] },
+      reviewThreads: { nodes: [] },
+      commits: { nodes: [{ commit: { statusCheckRollup: { contexts: {
+        pageInfo: { hasNextPage: false, endCursor: null },
+        nodes: [check],
+      } } } }] },
+    };
+    process.stdout.write(JSON.stringify({ data: { repository: { pullRequest: node } } }));
+    process.exit(0);
+  }
+  if (query.includes("query PullRequestState")) {
+    const exists = fs.existsSync(path.join(dir, "created"));
+    process.stdout.write(JSON.stringify({ data: { repository: {
+      nameWithOwner: "o/r",
+      defaultBranchRef: { name: "main", target: { oid: mainHead } },
+      headRef: { target: { oid: head || null } },
+      typedBaseRef: { target: { oid: mainHead } },
+      pullRequestTemplates: [],
+      pullRequests: { nodes: exists ? [{
+        number: 42,
+        url: "https://github.com/o/r/pull/42",
+        headRefName: state.branch,
+        headRepository: { nameWithOwner: "o/r" },
+      }] : [] },
+      parent: null,
+    } } }));
+    process.exit(0);
+  }
+}
+if (argv.includes("repos/o/r/pulls")) {
+  fs.writeFileSync(path.join(dir, "created"), "");
+  process.stdout.write(JSON.stringify({ number: 42, html_url: "https://github.com/o/r/pull/42" }));
+  process.exit(0);
+}
+process.stderr.write("unexpected gh call: " + argv.join(" ") + "\\n");
+process.exit(1);
+`,
+      "utf8"
+    );
+    chmodSync(script, 0o755);
+    savedPath = process.env.PATH;
+    process.env.PATH = `${fakeBin}:${savedPath ?? ""}`;
+    process.env.FAKE_GH_DIR = fakeDir;
 
     const booted = await bootGitServer("orchestration-worktrees");
     server = booted.server;
@@ -363,7 +463,7 @@ describe("the folders of the tasks of a team on the real server", () => {
     }>("harness-event-bus");
     const profiles = await libService<any>("harness-agent-profiles");
     const hierarchies = await libService<any>("harness-agent-hierarchies");
-    const lead = await profiles.create({
+    leadProfile = await profiles.create({
       name: "Lead One",
       description: "Leads the team",
       persona: "LEAD_PERSONA",
@@ -371,7 +471,7 @@ describe("the folders of the tasks of a team on the real server", () => {
       model: "mock-model",
       tools: [],
     });
-    const worker = await profiles.create({
+    workerProfile = await profiles.create({
       name: "Worker One",
       description: "Does the work",
       persona: "WORKER_PERSONA",
@@ -381,12 +481,14 @@ describe("the folders of the tasks of a team on the real server", () => {
     });
     const team = await hierarchies.create({
       name: "Worktree team",
-      rootAgentId: lead.id,
-      nodes: [{ agentProfileId: worker.id, parentAgentProfileId: lead.id }],
+      rootAgentId: leadProfile.id,
+      nodes: [
+        { agentProfileId: workerProfile.id, parentAgentProfileId: leadProfile.id },
+      ],
     });
 
     // The mock answers each request according to which run asked.
-    bus.register("agent/request", "serial", (payload: LlmRequest) => {
+    stopBus = bus.register("agent/request", "serial", (payload: LlmRequest) => {
       const messages = payload.messages ?? [];
       const users = [...messages]
         .reverse()
@@ -394,6 +496,96 @@ describe("the folders of the tasks of a team on the real server", () => {
         .map((message) => textContent(message.content))
         .join("\n");
       const toolDone = hasToolResult(messages);
+      if (users.includes("needs more work")) {
+        if (!correctionPlanned) {
+          correctionPlanned = true;
+          mock.enqueue({
+            toolCalls: [
+              {
+                id: "call-fix-plan",
+                name: "task_plan",
+                arguments: JSON.stringify({
+                  tasks: [
+                    {
+                      key: "fix",
+                      title: "Fix the check",
+                      description: "Fix a.txt",
+                      agent: "worker-one",
+                      kind: "code",
+                    },
+                  ],
+                }),
+              },
+            ],
+            finishReason: "tool-calls",
+          });
+        } else {
+          mock.enqueue({ text: "Noted.", finishReason: "stop" });
+        }
+        return;
+      }
+      if (users.includes("Title: Write the file")) {
+        if (toolDone) {
+          mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+        } else {
+          mock.enqueue({
+            toolCalls: [
+              {
+                id: "call-write",
+                name: "fs_write",
+                arguments: JSON.stringify({ path: "a.txt", content: "hello\n" }),
+              },
+            ],
+            finishReason: "tool-calls",
+          });
+        }
+        return;
+      }
+      if (users.includes("Title: Fix the check")) {
+        if (toolDone) {
+          mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
+        } else {
+          mock.enqueue({
+            toolCalls: [
+              {
+                id: "call-fix-file",
+                name: "fs_write",
+                arguments: JSON.stringify({ path: "a.txt", content: "fixed\n" }),
+              },
+            ],
+            finishReason: "tool-calls",
+          });
+        }
+        return;
+      }
+      if (users.includes("Fix the pull request")) {
+        if (toolDone) {
+          mock.enqueue({ text: "Noted.", finishReason: "stop" });
+        } else {
+          mock.enqueue({
+            toolCalls: [
+              {
+                id: "call-pr-plan",
+                name: "task_plan",
+                arguments: JSON.stringify({
+                  main: { title: "Fix the pull request", description: "Fix the pull request" },
+                  tasks: [
+                    {
+                      key: "write",
+                      title: "Write the file",
+                      description: "Write a.txt",
+                      agent: "worker-one",
+                      kind: "code",
+                    },
+                  ],
+                }),
+              },
+            ],
+            finishReason: "tool-calls",
+          });
+        }
+        return;
+      }
       if (users.includes("Title: First file task")) {
         if (toolDone) {
           mock.enqueue({ text: "Done.\nSTATUS: DONE", finishReason: "stop" });
@@ -478,6 +670,10 @@ describe("the folders of the tasks of a team on the real server", () => {
   });
 
   afterAll(async () => {
+    stopBus?.();
+    if (savedPath === undefined) delete process.env.PATH;
+    else process.env.PATH = savedPath;
+    delete process.env.FAKE_GH_DIR;
     await server?.close();
     await removeDir(rootDir);
     await removeDir(harnessHome);
@@ -541,5 +737,236 @@ describe("the folders of the tasks of a team on the real server", () => {
       .split("\n")
       .filter((line) => line.startsWith("worktree "));
     expect(worktrees).toHaveLength(1);
+  });
+
+  it("a pull request with a failed check is corrected by the team, the commit reaches the remote, and the merge ends the task", async () => {
+    correctionPlanned = false;
+    const prRepo = join(rootDir, "pull-request-repository");
+    const prBare = join(rootDir, "pull-request-remote.git");
+    mkdirSync(prRepo, { recursive: true });
+    writeFileSync(join(prRepo, "README.md"), "hello\n", "utf8");
+    gitCommand(prRepo, "init", "-q", "-b", "main");
+    gitCommand(prRepo, "config", "user.name", "Test User");
+    gitCommand(prRepo, "config", "user.email", "test@example.com");
+    gitCommand(prRepo, "add", ".");
+    gitCommand(prRepo, "commit", "-q", "-m", "initial");
+    gitCommand(rootDir, "init", "-q", "--bare", prBare);
+    gitCommand(prRepo, "push", "-q", prBare, "main:refs/heads/main");
+    gitCommand(prRepo, "remote", "add", "origin", "https://github.com/o/r.git");
+    const prWorkspaceId = await createWorkspace(
+      baseUrl,
+      prRepo,
+      TOKEN,
+      "Pull request repo"
+    );
+    const hierarchies = await libService<any>("harness-agent-hierarchies");
+    const team = await hierarchies.create({
+      name: "Pull request team",
+      rootAgentId: leadProfile.id,
+      nodes: [
+        {
+          agentProfileId: workerProfile.id,
+          parentAgentProfileId: leadProfile.id,
+        },
+      ],
+      delivery: "pull-request",
+      approveMain: "person",
+    });
+    const flow = await libService<any>("harness-task-flow");
+    flow.configure({
+      ...flow.settings(),
+      followPullRequests: "fix",
+      pullRequestSeconds: 1,
+    });
+    const openedOrchestration = await call("POST", "/orchestrations", {
+      workspaceId: prWorkspaceId,
+      teamId: team.id,
+      title: "Pull request chat",
+      worktrees: true,
+    });
+    expect(openedOrchestration.status, openedOrchestration.text).toBe(201);
+    const prSessionId = openedOrchestration.body.sessionId as string;
+    const stateFile = join(fakeDir, "state.json");
+    const callsFile = join(fakeDir, "calls.jsonl");
+    const repoService = await libService<any>("harness-git-repository");
+    const original = repoService.gitRunner;
+    repoService.useRunner({
+      async run(argv: readonly string[], cwd: string, options?: Record<string, unknown>) {
+        const program = argv[0] ?? "";
+        if (program === "push") {
+          return original.run(
+            [
+              "-c",
+              `url.${prBare}.pushInsteadOf=https://github.com/o/r.git`,
+              "-c",
+              "protocol.file.allow=always",
+              ...argv,
+            ],
+            cwd,
+            options
+          );
+        }
+        if (program === "fetch" || program === "ls-remote") {
+          return original.run(
+            [
+              "-c",
+              `url.${prBare}.insteadOf=https://github.com/o/r.git`,
+              "-c",
+              "protocol.file.allow=always",
+              ...argv,
+            ],
+            cwd,
+            options
+          );
+        }
+        return original.run(argv, cwd, options);
+      },
+      dispose(): void {
+        original.dispose();
+      },
+    });
+    try {
+      const sent = await call(
+        "POST",
+        `/sessions/${encodeURIComponent(prSessionId)}/messages`,
+        { content: "Fix the pull request" }
+      );
+      expect(sent.status, sent.text).toBe(201);
+      const tasks = await libService<any>("harness-tasks");
+      const settled = await waitFor(
+        async () => {
+          const all = (await tasks.list({})) as Array<Record<string, any>>;
+          const main = all.find(
+            (task) =>
+              !task.parentId &&
+              task.sessionId === prSessionId &&
+              task.status !== "cancelled"
+          );
+          return {
+            main,
+            subtasks: all.filter((task) => main && task.parentId === main.id),
+          };
+        },
+        (value) =>
+          value.main?.status === "in_review" &&
+          value.main?.waiting?.on === "person" &&
+          value.subtasks.length === 1 &&
+          value.subtasks.every((task) => task.status === "done"),
+        120_000,
+        100
+      );
+      const prMainId = settled.main!.id;
+      const branch = settled.main!.worktree.branch as string;
+      writeFileSync(
+        stateFile,
+        JSON.stringify({ phase: "failed", bare: prBare, branch }),
+        "utf8"
+      );
+      const approved = await call("POST", `/tasks/${prMainId}/approve`, {});
+      expect(approved.status, approved.text).toBe(201);
+      const opened = await waitFor(
+        async () => tasks.get(prMainId),
+        (task) =>
+          task.pullRequest?.number === 42 &&
+          task.waiting?.who === "pull-request" &&
+          task.waiting?.on === "external",
+        60_000,
+        100
+      );
+      expect(opened.pullRequest.url).toBe("https://github.com/o/r/pull/42");
+      const firstHead = gitCommand(prBare, "rev-parse", `refs/heads/${branch}`).trim();
+      expect(firstHead).not.toBe("");
+      const told = await waitFor(
+        async () => tasks.wholeThread(prMainId),
+        (rows: Array<Record<string, any>>) =>
+          rows.some(
+            (row) =>
+              row.kind === "check" &&
+              row.facts?.told === true &&
+              row.facts?.result === "fail" &&
+              String(row.text).includes("test")
+          ),
+        120_000,
+        200
+      );
+      expect(told.some((row) => row.text.includes("CI / test"))).toBe(true);
+      const secondHead = await waitFor(
+        () => {
+          const head = gitCommand(prBare, "rev-parse", `refs/heads/${branch}`).trim();
+          return head !== firstHead ? head : "";
+        },
+        (head: string) => head !== "",
+        120_000,
+        200
+      );
+      const fixed = gitCommand(prBare, "show", `${secondHead}:a.txt`);
+      expect(fixed).toBe("fixed\n");
+      await waitFor(
+        async () => tasks.wholeThread(prMainId),
+        (rows: Array<Record<string, any>>) =>
+          rows.some(
+            (row) =>
+              row.kind === "status" &&
+              row.facts?.number === 42 &&
+              row.facts?.pushed === secondHead
+          ),
+        120_000,
+        200
+      );
+      writeFileSync(
+        stateFile,
+        JSON.stringify({ phase: "merged", bare: prBare, branch }),
+        "utf8"
+      );
+      const done = await waitFor(
+        async () => tasks.get(prMainId),
+        (task) => task.status === "done",
+        120_000,
+        200
+      );
+      expect(done.status).toBe("done");
+      const rows = (await tasks.wholeThread(prMainId)) as Array<Record<string, any>>;
+      expect(
+        rows.some(
+          (row) =>
+            row.kind === "merge" &&
+            row.text === "Pull request #42 was merged"
+        )
+      ).toBe(true);
+      const calls = readFileSync(callsFile, "utf8")
+        .trim()
+        .split("\n")
+        .filter((line) => line !== "")
+        .map((line) => JSON.parse(line) as { argv: string[]; stdin: string });
+      const creations = calls.filter((entry) =>
+        entry.argv.includes("repos/o/r/pulls")
+      );
+      expect(creations).toHaveLength(1);
+      expect(JSON.parse(creations[0]!.stdin)).toMatchObject({
+        base: "main",
+        head: branch,
+        title: "Fix the pull request",
+      });
+      for (const entry of calls) {
+        const query = String(JSON.parse(entry.stdin || "{}").query ?? "");
+        const reading =
+          entry.argv.includes("graphql") &&
+          (query.includes("query PullRequest(") ||
+            query.includes("query PullRequestState"));
+        expect(
+          Boolean(reading) || entry.argv.includes("repos/o/r/pulls"),
+          `unexpected gh call: ${entry.argv.join(" ")}`
+        ).toBe(true);
+      }
+      expect(
+        calls.some((entry) =>
+          String(JSON.parse(entry.stdin || "{}").query ?? "").includes(
+            "query PullRequest("
+          )
+        )
+      ).toBe(true);
+    } finally {
+      repoService.useRunner(original);
+    }
   });
 });
