@@ -66,13 +66,15 @@ function namesOf(body: { names?: unknown } | undefined): string[] | undefined {
  * @description REST surface for the checks of a workspace
  * @summary Mounted at `/workspaces/:id/checks`: reads what runs in the folder
  * of the workspace, saves the stored checks, approves the `.harness/checks.json`
- * file by its SHA-256, runs the checks for a person, stops them, and answers
+ * file by its SHA-256, suggests the checks of the folder, writes the file from
+ * the stored checks, runs the checks for a person, stops them, and answers
  * the last result of each check, one page of the runs and the log of one run.
  * A limited remote device reads the checks, the last results, the runs and the
- * log, and gets `403` on every write and on running or stopping; the writes ask
- * the human check of a widening (`401` when a credential is configured and none
- * is sent). An unknown workspace is `404`; a bad field, `400`; a refused run or
- * a file that changed, `409`.
+ * log, and gets `403` on every write, on the suggestion, and on running or
+ * stopping; the writes ask the human check of a widening (`401` when a
+ * credential is configured and none is sent). An unknown workspace is `404`; a
+ * bad field, `400`; a refused run or a file that changed, `409`. The suggestion
+ * and the file route are not in `device-routes.ts`.
  * @class WorkspaceChecksController
  * @category Tasks
  */
@@ -116,6 +118,32 @@ export class WorkspaceChecksController {
     assertComputerOnly(headers);
     await personCheck(headers)();
     return checks().approveFile(id, hashOf(body), this.context);
+  }
+
+  /**
+   * @description Suggest the checks of the folder of the workspace; stores and runs nothing.
+   */
+  @Get(":id/checks/suggest")
+  suggest(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertComputerOnly(headers);
+    return checks().suggest(id, this.context);
+  }
+
+  /**
+   * @description Write `.harness/checks.json` from the stored checks and approve it.
+   * @throws {TaskTransitionError} (409) when there is nothing to write, the folder is not real or the file exists.
+   */
+  @Post(":id/checks/file")
+  async writeFile(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertComputerOnly(headers);
+    await personCheck(headers)();
+    return checks().writeFile(id, this.context);
   }
 
   /**

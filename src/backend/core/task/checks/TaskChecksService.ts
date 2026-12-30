@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { existsSync } from "node:fs";
-import { lstat, mkdir, readFile, realpath } from "node:fs/promises";
+import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import {
@@ -37,8 +37,9 @@ import {
   type CheckRunResult,
   type WorkspaceCheck,
 } from "./models";
-import { validateCi } from "./parse";
+import { CHECKS_FILE_VERSION, validateCi } from "./parse";
 import { inferredSetup } from "./setup";
+import { suggestChecks, type CheckSuggestion } from "./suggest";
 
 /** Folder of the repository that holds the checks file. */
 const CHECKS_FOLDER = ".harness";
@@ -299,7 +300,9 @@ function runView(row: WorkspaceCheckRun): CheckRunView {
  * place are kept. A person can run the checks of a workspace (one at a time),
  * stop them, read the last result of each check and the history by page, and
  * read the log of one run. A copy of the repository without checks of its own
- * uses the stored row of the main copy.
+ * uses the stored row of the main copy. It suggests checks from the files of
+ * the folder (`suggest`) and writes `.harness/checks.json` from the stored row
+ * (`writeFile`), approving what it wrote.
  * @class TaskChecksService
  * @extends Service
  * @category Tasks
@@ -775,39 +778,162 @@ export class TaskChecksService extends Service {
     }
     const owner = await this.ownerOf(workspaceId, ...args);
     return this.enqueue(owner, async () => {
-      const ownerRow = await this.storedRow(owner, ...args);
-      if (owner === workspaceId || ownerRow?.approvedFileHash === read.hash) {
-        const row = ownerRow;
-        const before = row?.updatedAt ?? 0;
-        const next = new WorkspaceChecks({
-          ...(row ?? {}),
-          id: owner,
-          setupMinutes: row?.setupMinutes ?? DEFAULT_SETUP_MINUTES,
-          checks: row?.checks ?? [],
-          approvedFileHash: read.hash,
-          updatedAt: Math.max(Date.now(), before + 1),
-        });
-        if (row) await this.store().update(next, ...args);
-        else await this.store().create(next, ...args);
-        this.notify(owner);
-      } else {
-        const ownRow = await this.storedRow(workspaceId, ...args);
-        const before = ownRow?.updatedAt ?? 0;
-        const next = new WorkspaceChecks({
-          ...(ownRow ?? {}),
-          id: workspaceId,
-          ...(ownerRow?.setup ? { setup: ownerRow.setup } : {}),
-          setupMinutes: ownerRow?.setupMinutes ?? DEFAULT_SETUP_MINUTES,
-          checks: ownerRow?.checks ?? [],
-          approvedFileHash: read.hash,
-          updatedAt: Math.max(Date.now(), before + 1),
-        });
-        if (ownRow) await this.store().update(next, ...args);
-        else await this.store().create(next, ...args);
-        this.notify(workspaceId);
-      }
+      await this.storeApproval(workspaceId, owner, read.hash!, ...args);
       return this.resolve(workspaceId, root, undefined, ...args);
     });
+  }
+
+  /**
+   * Store an approved file hash in the row that owns it, or in the row of this
+   * workspace for a copy with another content; called inside the owner queue.
+   */
+  private async storeApproval(
+    workspaceId: string,
+    owner: string,
+    hash: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const ownerRow = await this.storedRow(owner, ...args);
+    if (owner === workspaceId || ownerRow?.approvedFileHash === hash) {
+      const row = ownerRow;
+      const before = row?.updatedAt ?? 0;
+      const next = new WorkspaceChecks({
+        ...(row ?? {}),
+        id: owner,
+        setupMinutes: row?.setupMinutes ?? DEFAULT_SETUP_MINUTES,
+        checks: row?.checks ?? [],
+        approvedFileHash: hash,
+        updatedAt: Math.max(Date.now(), before + 1),
+      });
+      if (row) await this.store().update(next, ...args);
+      else await this.store().create(next, ...args);
+      this.notify(owner);
+    } else {
+      const ownRow = await this.storedRow(workspaceId, ...args);
+      const before = ownRow?.updatedAt ?? 0;
+      const next = new WorkspaceChecks({
+        ...(ownRow ?? {}),
+        id: workspaceId,
+        ...(ownerRow?.setup ? { setup: ownerRow.setup } : {}),
+        setupMinutes: ownerRow?.setupMinutes ?? DEFAULT_SETUP_MINUTES,
+        checks: ownerRow?.checks ?? [],
+        approvedFileHash: hash,
+        updatedAt: Math.max(Date.now(), before + 1),
+      });
+      if (ownRow) await this.store().update(next, ...args);
+      else await this.store().create(next, ...args);
+      this.notify(workspaceId);
+    }
+  }
+
+  /**
+   * @description Suggest the checks of the folder of a workspace
+   * @summary Calls `suggestChecks` on the folder of the workspace: the setup of
+   * its lock file and one check for each script it knows, without storing or
+   * running anything ({@link suggestChecks}). An unknown workspace is `404`.
+   * @param {string} workspaceId - the workspace.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<CheckSuggestion>} the setup, its minutes and the suggested checks.
+   * @category Tasks
+   */
+  async suggest(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<CheckSuggestion> {
+    await this.logCtx(args, "suggest", true);
+    const root = await this.workspaceRoot(workspaceId);
+    return suggestChecks(root);
+  }
+
+  /**
+   * @description Write `.harness/checks.json` from the stored checks and approve it
+   * @summary Writes what is stored in the row of {@link ownerOf} into the folder
+   * of the workspace. Nothing stored is `409` "There are no checks to write".
+   * `.harness` is made when absent; when it is there and is a link or is not a
+   * folder, `409` "The folder .harness is not a real folder". The file is
+   * `{ "version": 1, "setup"?, "setupMinutes"?, "checks" }`, two spaces, a line
+   * break at the end, created with the flag `wx` in one write; when it exists,
+   * a link too, `409` "The file .harness/checks.json already exists" and
+   * nothing changes. Then its SHA-256 is approved like {@link approveFile}:
+   * in the owner's row, or in this workspace's row for a copy with another
+   * content, and listeners are told. An unknown workspace is `404`.
+   * @param {string} workspaceId - the workspace.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<ChecksView>} the new view of the workspace.
+   * @throws {TaskTransitionError} (409) when there is nothing to write, the folder is not real or the file exists.
+   * @category Tasks
+   */
+  async writeFile(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ChecksView> {
+    await this.logCtx(args, "writeFile", true);
+    const root = await this.workspaceRoot(workspaceId);
+    const owner = await this.ownerOf(workspaceId, ...args);
+    return this.enqueue(owner, async () => {
+      const row = await this.storedRow(owner, ...args);
+      if (!this.hasStored(row)) {
+        throw new TaskTransitionError("There are no checks to write");
+      }
+      const directory = join(root, CHECKS_FOLDER);
+      await this.ensureChecksFolder(directory);
+      const body = {
+        version: CHECKS_FILE_VERSION,
+        ...(row?.setup ? { setup: row.setup } : {}),
+        ...(row?.setupMinutes !== undefined
+          ? { setupMinutes: row.setupMinutes }
+          : {}),
+        checks: row?.checks ?? [],
+      };
+      const content = Buffer.from(
+        `${JSON.stringify(body, null, 2)}\n`,
+        "utf8"
+      );
+      const path = join(directory, CHECKS_FILE);
+      try {
+        await writeFile(path, content, { flag: "wx" });
+      } catch (error: unknown) {
+        if ((error as NodeJS.ErrnoException)?.code === "EEXIST") {
+          throw new TaskTransitionError(
+            `The file ${CHECKS_FOLDER}/${CHECKS_FILE} already exists`
+          );
+        }
+        throw error instanceof HarnessError ? error : new TaskError(error);
+      }
+      const hash = createHash("sha256").update(content).digest("hex");
+      await this.storeApproval(workspaceId, owner, hash, ...args);
+      return this.resolve(workspaceId, root, undefined, ...args);
+    });
+  }
+
+  /** Makes `.harness` when absent; refuses a link or anything that is not a folder. */
+  private async ensureChecksFolder(directory: string): Promise<void> {
+    let info;
+    try {
+      info = await lstat(directory);
+    } catch (error: unknown) {
+      if ((error as NodeJS.ErrnoException)?.code !== "ENOENT") {
+        throw error instanceof HarnessError ? error : new TaskError(error);
+      }
+      try {
+        await mkdir(directory);
+      } catch (createError: unknown) {
+        if ((createError as NodeJS.ErrnoException)?.code === "EEXIST") {
+          throw new TaskTransitionError(
+            `The folder ${CHECKS_FOLDER} is not a real folder`
+          );
+        }
+        throw createError instanceof HarnessError
+          ? createError
+          : new TaskError(createError);
+      }
+      return;
+    }
+    if (info.isSymbolicLink() || !info.isDirectory()) {
+      throw new TaskTransitionError(
+        `The folder ${CHECKS_FOLDER} is not a real folder`
+      );
+    }
   }
 
   /**

@@ -302,6 +302,96 @@ describe("workspace checks routes", () => {
     expect(approved.status, approved.text).toBe(201);
     expect(approved.body.id).toBe(taskId);
   });
+
+  it("GET suggest and POST file answer 200, 201, 401, 403, 404 and 409", async () => {
+    const dir = join(root, "suggest-repo");
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(
+      join(dir, "package.json"),
+      JSON.stringify({ scripts: { lint: "eslint ." } }),
+      "utf8"
+    );
+    const created = await call("POST", "/workspaces", {
+      path: dir,
+      title: "Suggest repo",
+    });
+    expect(created.status, created.text).toBe(201);
+    const id = created.body.workspace?.workspaceId ?? created.body.workspaceId;
+
+    const unauthSuggest = await call(
+      "GET",
+      `/workspaces/${id}/checks/suggest`,
+      undefined,
+      { auth: false }
+    );
+    expect(unauthSuggest.status, unauthSuggest.text).toBe(401);
+    const suggested = await call("GET", `/workspaces/${id}/checks/suggest`);
+    expect(suggested.status, suggested.text).toBe(200);
+    expect(suggested.body.setupMinutes).toBe(30);
+    expect(suggested.body.checks).toEqual([
+      { name: "lint", run: "npm run lint", minutes: 10 },
+    ]);
+    const missingSuggest = await call(
+      "GET",
+      "/workspaces/nope/checks/suggest"
+    );
+    expect(missingSuggest.status, missingSuggest.text).toBe(404);
+
+    const nothing = await call("POST", `/workspaces/${id}/checks/file`);
+    expect(nothing.status, nothing.text).toBe(409);
+    expect(nothing.text).toContain("There are no checks to write");
+    const saved = await call("PUT", `/workspaces/${id}/checks`, {
+      checks: [{ name: "lint", run: "npm run lint", minutes: 5 }],
+    });
+    expect(saved.status, saved.text).toBe(200);
+    const unauthFile = await call(
+      "POST",
+      `/workspaces/${id}/checks/file`,
+      undefined,
+      { auth: false }
+    );
+    expect(unauthFile.status, unauthFile.text).toBe(401);
+    const written = await call("POST", `/workspaces/${id}/checks/file`);
+    expect(written.status, written.text).toBe(201);
+    expect(written.body.source).toBe("file");
+    expect(written.body.file?.approved).toBe(true);
+    expect(written.body.checks).toEqual([
+      { name: "lint", run: "npm run lint", minutes: 5 },
+    ]);
+    const again = await call("POST", `/workspaces/${id}/checks/file`);
+    expect(again.status, again.text).toBe(409);
+    expect(again.text).toContain("already exists");
+    const missingFile = await call("POST", "/workspaces/nope/checks/file");
+    expect(missingFile.status, missingFile.text).toBe(404);
+
+    const limited: RemoteVisitor = {
+      id: "device-2",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    for (const [method, path] of [
+      ["GET", `/workspaces/${id}/checks/suggest`],
+      ["POST", `/workspaces/${id}/checks/file`],
+    ] as const) {
+      expect(matchDeviceRoute(method, path, limited)).toBeUndefined();
+    }
+    const injectLimited = (request: {
+      headers: Record<string | symbol, unknown>;
+    }) => withRemoteVisitor(request.headers, limited);
+    server.app.getHttpServer().prependListener("request", injectLimited);
+    try {
+      const refusedSuggest = await call(
+        "GET",
+        `/workspaces/${id}/checks/suggest`
+      );
+      expect(refusedSuggest.status, refusedSuggest.text).toBe(403);
+      const refusedFile = await call("POST", `/workspaces/${id}/checks/file`);
+      expect(refusedFile.status, refusedFile.text).toBe(403);
+    } finally {
+      server.app.getHttpServer().removeListener("request", injectLimited);
+    }
+  });
 });
 
 
