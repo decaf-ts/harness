@@ -600,6 +600,8 @@ export class CostService extends Service {
           typeof payload.projectId === "string" ? payload.projectId : undefined,
         taskId:
           typeof payload.taskId === "string" ? payload.taskId : undefined,
+        blockId:
+          typeof payload.blockId === "string" ? payload.blockId : undefined,
       };
       this.record(input);
     } catch (error) {

@@ -4962,6 +4962,7 @@ export class TaskFlowService extends Service {
           ...(order.agentProfileId
             ? { agentProfileId: order.agentProfileId }
             : {}),
+          ...(fresh.workspaceId ? { workspaceId: fresh.workspaceId } : {}),
           ...(workflow?.publishedRevision !== undefined
             ? { revision: "published" as const }
             : {}),

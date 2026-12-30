@@ -91,7 +91,7 @@ const HARD_MAX_TOKENS = agentsSettingCeiling("maxTokens");
 
 const MAX_PROMPT_CHARS = 20_000;
 /** Limit of the request of a task run; a card, a review or a finding may be long. */
-const MAX_TASK_PROMPT_CHARS = 400_000;
+export const MAX_TASK_PROMPT_CHARS = 400_000;
 
 function requiredText(value: unknown, field: string, max: number): string {
   if (typeof value !== "string") {
@@ -256,6 +256,12 @@ interface RunState {
   };
   /** Task the run works on, when it belongs to one. */
   taskId?: string;
+  /** Workflow run and block the run executes, when it is one block of a workflow. */
+  block?: { runId: string; blockId: string };
+  /** Listener of the model's pieces, when the caller asked for them. */
+  onChunk?: LlmChunkHandler;
+  /** Detaches the caller's signal from the run's controller. */
+  detachSignal?: () => void;
   /** What the run does for its task: work (`work`, absent reads as it) or review it (`review`). */
   role?: "work" | "review";
   /** 1 for the start, plus 1 for each `agentic/run-continue`. */
@@ -315,6 +321,11 @@ function frameOf(
   };
 }
 
+/**
+ * @description Wraps a provider so every call is counted against the run's token budget
+ * @summary Two children running at the same time may each pass the run's token
+ * limit by one call, because each decides with what was spent before its call.
+ */
 class BudgetedLlm implements LlmServiceLike {
   readonly modelName?: string;
 
@@ -567,7 +578,12 @@ export class AgenticRunService extends Service {
    * scope leaves the process-wide default-org credential in effect. The root
    * session and start event are written before execution; with `wait` the call
    * returns after the run finishes, otherwise it returns immediately with a
-   * running view.
+   * running view. A `block` request (`{ runId, blockId }` of a workflow block)
+   * runs like a task: no hierarchy, no child agents, the wider task prompt
+   * limit, the conversation stores the block as `origin: "agentic"`, the start
+   * event carries the same `block` for correlation, and the run follows the
+   * request's `agentRevision` (when given), `route` and `signal`, forwarding
+   * `onChunk` to the root turn.
    * @param {AgenticRunRequest} request - the root agent, prompt, budget, and
    * optional hierarchy id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
@@ -588,11 +604,20 @@ export class AgenticRunService extends Service {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
     const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
     const taskId = optionalText(request?.taskId);
+    const block = request?.block
+      ? {
+          runId: requiredText(request.block.runId, "block.runId", 200),
+          blockId: requiredText(request.block.blockId, "block.blockId", 200),
+        }
+      : undefined;
+    if (request?.signal?.aborted) {
+      throw new AgenticCancelledError("the agentic run was cancelled");
+    }
     const startMessageId = optionalText(request?.messageId);
     const prompt = requiredText(
       request?.prompt,
       "prompt",
-      taskId ? MAX_TASK_PROMPT_CHARS : MAX_PROMPT_CHARS
+      taskId || block ? MAX_TASK_PROMPT_CHARS : MAX_PROMPT_CHARS
     );
     const parentSessionId = optionalText(request?.parentSessionId);
     const role =
@@ -601,7 +626,8 @@ export class AgenticRunService extends Service {
         : request?.role === "work"
           ? ("work" as const)
           : undefined;
-    const hierarchy = taskId
+    const taskLike = Boolean(taskId || block);
+    const hierarchy = taskLike
       ? undefined
       : await this.loadHierarchy(
           request?.hierarchyId,
@@ -616,15 +642,32 @@ export class AgenticRunService extends Service {
           ? Math.min(hierarchy.resolved.maxDepth, HARD_MAX_DEPTH)
           : Math.min(budget.maxDepth, hierarchy.resolved.maxDepth);
     }
-    const childAgentIds = hierarchy
-      ? undefined
-      : this.normalizeChildIds(request?.childAgentIds, budget.maxChildren);
+    const childAgentIds =
+      hierarchy || taskLike
+        ? undefined
+        : this.normalizeChildIds(request?.childAgentIds, budget.maxChildren);
     const rootNode = hierarchy?.byAgent.get(rootAgentId);
-    const rootRuntime = await this.profiles.runtimeForRun(
-      rootAgentId,
-      taskId ? request?.placeInstructions : rootNode?.instructions,
-      ...args
-    );
+    const place = taskId || block
+      ? request?.placeInstructions
+      : rootNode?.instructions;
+    const route = request?.route
+      ? {
+          provider: requiredText(request.route.provider, "route.provider", 200),
+          model: requiredText(request.route.model, "route.model", 200),
+        }
+      : undefined;
+    const resolvedRuntime =
+      request?.agentRevision !== undefined
+        ? await this.profiles.runtimeOf(
+            rootAgentId,
+            request.agentRevision,
+            place,
+            ...args
+          )
+        : await this.profiles.runtimeForRun(rootAgentId, place, ...args);
+    const rootRuntime = route
+      ? { ...resolvedRuntime, route }
+      : resolvedRuntime;
     if (request.approve) {
       await Service.get<PermissionPresetService>(
         "harness-permissions"
@@ -671,10 +714,10 @@ export class AgenticRunService extends Service {
           : {}),
         status: "active",
         ...(workspaceId ? { workspaceId } : {}),
-        ...(taskId
+        ...(taskId || block
           ? {
               origin: "agentic",
-              taskId,
+              ...(taskId ? { taskId } : {}),
               ...(parentSessionId ? { parentSessionId } : {}),
             }
           : {}),
@@ -708,6 +751,8 @@ export class AgenticRunService extends Service {
           }
         : {}),
       ...(taskId ? { taskId } : {}),
+      ...(block ? { block } : {}),
+      ...(request?.onChunk ? { onChunk: request.onChunk } : {}),
       ...(role ? { role } : {}),
       turn: 1,
       credentialScope,
@@ -727,6 +772,18 @@ export class AgenticRunService extends Service {
       resolveCompletion,
     };
     this.active.set(runId, state);
+    if (request?.signal) {
+      const signal = request.signal;
+      const abort = () => {
+        state.controller.abort(new AgenticCancelledError("the agentic run was cancelled"));
+      };
+      if (signal.aborted) {
+        abort();
+      } else {
+        signal.addEventListener("abort", abort, { once: true });
+        state.detachSignal = () => signal.removeEventListener("abort", abort);
+      }
+    }
 
     if (role === "review") {
       await Service.get<PermissionPresetService>(
@@ -748,6 +805,7 @@ export class AgenticRunService extends Service {
             ? { hierarchyId: hierarchy.hierarchyId, hierarchyName: hierarchy.resolved.name }
             : {}),
           ...(taskId ? { taskId } : {}),
+          ...(block ? { block } : {}),
           ...(role ? { role } : {}),
           ...(credentialScope ? { credentialScope } : {}),
           session: rootMeta,
@@ -757,6 +815,7 @@ export class AgenticRunService extends Service {
       );
     } catch (error: unknown) {
       this.active.delete(runId);
+      state.detachSignal?.();
       throw error;
     }
     log.info(`Started agentic run "${runId}"`, {
@@ -1301,7 +1360,7 @@ export class AgenticRunService extends Service {
         await this.selector.ensureReady(...args);
       }
       state.baseLlm = this.llmRef ?? this.selector;
-      if (!state.taskId) await this.preloadRuntimes(state, ...args);
+      if (!state.taskId && !state.block) await this.preloadRuntimes(state, ...args);
       const outcome = await this.runAgent(
         state,
         this.rootResolution(state),
@@ -1359,7 +1418,7 @@ export class AgenticRunService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<{ content: string; cancelled: boolean }> {
     const children =
-      state.taskId
+      state.taskId || state.block
         ? []
         : depth < state.budget.maxDepth
           ? await this.resolveChildren(state, profile, depth, ...args)
@@ -1402,12 +1461,14 @@ export class AgenticRunService extends Service {
         .filter((text) => text.trim().length > 0)
         .join("\n\n");
       const cap = state.requestedOutputCap ?? agentOutputTokensCeiling();
-      const options: AgentTurnOptions = state.taskId
+      const options: AgentTurnOptions = state.taskId || state.block
         ? {
             agentId: profile.agentId,
-            runId: state.runId,
-            taskId: state.taskId,
+            runId: state.block ? state.block.runId : state.runId,
+            ...(state.block ? { blockId: state.block.blockId } : {}),
+            ...(state.taskId ? { taskId: state.taskId } : {}),
             signal: state.controller.signal,
+            ...(state.onChunk ? { onChunk: state.onChunk } : {}),
             ...(state.credentialScope ? state.credentialScope : {}),
             ...(systemPrompt ? { systemPrompt } : {}),
             // The default of the application is the one of the start of the run.
@@ -1428,7 +1489,6 @@ export class AgenticRunService extends Service {
             maxSteps: state.budget.maxSteps,
             ...(state.credentialScope ? state.credentialScope : {}),
             ...(toolName ? { toolNames: [toolName] } : {}),
-            toolLimits: { maxConcurrent: 1 },
             ...(systemPrompt ? { systemPrompt } : {}),
             maxTokens: this.outputLimitFor(state, runtime),
             // The default of the application is the one of the start of the run.
@@ -1444,7 +1504,7 @@ export class AgenticRunService extends Service {
             wrapClient: (client) => new BudgetedLlm(client, state, cap),
           };
       const turn = await this.agents.runTurn(sessionId, prompt, options, ...args);
-      if (state.taskId) addUsage(state.usage, turn.usage);
+      if (state.taskId || state.block) addUsage(state.usage, turn.usage);
       const cancelled = Boolean(turn.cancelled);
       if (cancelled && parentSessionId === null && !state.controller.signal.aborted) {
         state.controller.abort(new AgenticCancelledError("the agentic run was stopped"));
@@ -1504,6 +1564,8 @@ export class AgenticRunService extends Service {
         "INVALID_REQUEST"
       );
     }
+    // Before the first await: two calls at once must not both pass the last place.
+    state.childCount += 1;
     const { log } = (await this.logCtx(args, "delegate", true)).for(this.delegate);
     const childSessionId = `agentic-child-${randomUUID()}`;
     const childLabel = label ?? child.name;
@@ -1515,7 +1577,6 @@ export class AgenticRunService extends Service {
       depth,
     };
     state.sessions.set(childSessionId, meta);
-    state.childCount += 1;
     state.updatedAt = Date.now();
 
     const childRuntime = child.runtime ?? state.runtimes.get(child.agentId);
@@ -1908,6 +1969,7 @@ export class AgenticRunService extends Service {
     extra: { content?: string; error?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    state.detachSignal?.();
     state.status = status;
     state.updatedAt = Date.now();
     state.error = extra.error;

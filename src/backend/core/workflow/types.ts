@@ -601,6 +601,8 @@ export interface RunWorkflowRequest {
   model?: string;
   agentProfileId?: string;
   revision?: number | "published";
+  /** Workspace the agents of the run work in. */
+  workspaceId?: string;
   /**
    * @description Whether the run should be awaited before the request returns.
    * @summary Defaults to `true`, preserving the synchronous POST contract. Pass

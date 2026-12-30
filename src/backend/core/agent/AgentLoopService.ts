@@ -141,6 +141,8 @@ export interface AgentTurnOptions {
    */
   organizationId?: string;
   taskId?: string;
+  /** Workflow block of the run, when the turn is one block of a workflow. */
+  blockId?: string;
   runId?: string;
   /**
    * @description Model override as a bare id or a provider/model selection
@@ -1502,6 +1504,7 @@ export class AgentLoopService extends Service {
                 sessionId,
                 ...(options.projectId ? { projectId: options.projectId } : {}),
                 ...(options.taskId ? { taskId: options.taskId } : {}),
+                ...(options.blockId ? { blockId: options.blockId } : {}),
                 ...(partialUsage ? { usage: partialUsage } : {}),
               });
               if (partialUsage) addUsage(usage, partialUsage);
@@ -1555,6 +1558,7 @@ export class AgentLoopService extends Service {
           sessionId,
           ...(options.projectId ? { projectId: options.projectId } : {}),
           ...(options.taskId ? { taskId: options.taskId } : {}),
+          ...(options.blockId ? { blockId: options.blockId } : {}),
         };
         await appendAndEmit("assistant/message", assistantPayload);
 

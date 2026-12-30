@@ -9,6 +9,7 @@ import type {
   ResolvedAgentHierarchyNode,
 } from "../hierarchy/types";
 import type { LlmSelector } from "../llm/LlmSelector";
+import type { LlmChunkHandler } from "../llm/LlmService";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { AgentRuntime } from "../../../shared/agents";
 
@@ -111,6 +112,16 @@ export interface AgenticRunRequest {
   approve?: () => Promise<unknown>;
   /** Task the run works on. Such a run takes no limit of steps, tokens or children of the team run, and offers no child agent. */
   taskId?: string;
+  /** The run is one block of a workflow: no team, no child, no limit of the team run, and its conversation is never listed. */
+  block?: { runId: string; blockId: string };
+  /** Version of the agent the caller kept; absent is the present one. */
+  agentRevision?: number;
+  /** Provider and model the caller kept; absent are those of the agent. */
+  route?: { provider: string; model: string };
+  /** Stops the run. */
+  signal?: AbortSignal;
+  /** Every piece of the model, as `AgentTurnOptions.onChunk`. */
+  onChunk?: LlmChunkHandler;
   /** Id of the durable user message of the first turn, when the flow assigns one (a task that starts with messages waiting). */
   messageId?: string;
   /** Conversation that asked: the new one is its child, never wider than it, and never listed. */

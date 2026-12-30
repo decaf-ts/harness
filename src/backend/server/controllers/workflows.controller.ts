@@ -32,6 +32,11 @@ function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
 }
 
+/** Whether a document has an `agent` block, which runs tools. */
+function documentHasAgentBlock(document?: WorkflowDocument): boolean {
+  return (document?.nodes ?? []).some((node) => node.kind === "agent");
+}
+
 /**
  * @description REST surface for the workflow editor and engine.
  * @summary Mounted at `/workflows`. Exposes workflow CRUD, validation,
@@ -145,15 +150,21 @@ export class WorkflowController {
    * @description Resume a run paused at a human gate.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} body - the gate decision.
+   * @param {ApprovalAccessHeaders} [headers] - headers of the request.
    * @return {Promise<WorkflowRunView>} the updated run.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
    * @method
    * @memberOf WorkflowController
    */
   @Post("runs/:runId/resume")
-  resume(
+  async resume(
     @Param("runId") runId: string,
-    @Body() body: ResumeWorkflowRunRequest
+    @Body() body: ResumeWorkflowRunRequest,
+    @Headers() headers?: ApprovalAccessHeaders
   ) {
+    if (await workflows().runHasAgentBlock(runId, this.context)) {
+      assertComputerOnly(headers);
+    }
     return workflows().resume(runId, body, {}, this.context);
   }
 
@@ -272,15 +283,24 @@ export class WorkflowController {
    * @param {ApprovalAccessHeaders} [headers] - human credential for an agent with a wide mode.
    * @return {Promise<WorkflowRunView>} the resulting run.
    * @throws {HarnessError} `401` when the mode of an agent asks for a credential that was not sent.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/run")
-  run(
+  async run(
     @Param("id") id: string,
     @Body() body: RunWorkflowRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
+    const document = await workflows().documentForRun(
+      id,
+      body?.revision,
+      this.context
+    );
+    if (documentHasAgentBlock(document)) {
+      assertComputerOnly(headers);
+    }
     return workflows().run(
       id,
       body ?? {},

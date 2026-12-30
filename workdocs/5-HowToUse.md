@@ -347,9 +347,9 @@ With the default `web` profile the server exposes:
 | `/workflows/:id/validate` | `POST` | Validate the workflow's stored document and return a validation result (not the workflow view) |
 | `/workflows/:id/publish` | `POST` | Validate and publish an immutable workflow revision |
 | `/workflows/:id/versions`, `/workflows/:id/versions/:revision` | `GET` | Published workflow versions / one version |
-| `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs |
+| `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs; starting a document with an `agent` block (the revision asked for, else the draft) is `403` to a limited device |
 | `/workflows/runs/:runId` | `GET` | Read one run |
-| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`) and a concurrent second resume gets `409` |
+| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`), a concurrent second resume gets `409`, and a run whose stored document has an `agent` block is `403` to a limited device |
 | `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
 | `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin); approval-kind answers require a human credential/nonce |
@@ -1496,7 +1496,18 @@ The workflows screen is a single mixed-block canvas over the nine block kinds
 (`trigger`, `llm`, `agent`, `human`, `command`, `branch`, `parallel`, `merge`,
 `notify`) with a derived `deterministic`/`llm`/`mixed` badge, a block palette,
 an inspector, client and server validation, versioned publish, run, and the
-human-gate decision buttons. The agents screen is an agent library, a
+human-gate decision buttons. An `agent` block with an agent and no model of its
+own runs the agent as a full conversation with its tools, streaming its pieces
+as `workflow/chunk`; the block's prompt is interpolated (with none of
+`{{input}}`, `{{last}}` or `{{lastOutput}}`, an empty line and the previous
+output or input follow; `Do your work.` when empty) and keeps its last 400,000
+characters, the block output is the agent's last text (else the previous
+output), and its cost is the rows the loop recorded once for the run and block.
+The block conversation keeps the agent revision and route it began with, is
+never listed, and a wide agent needs the run approved; `POST
+/workflows/:id/run` and `POST /workflows/runs/:runId/resume` answer `403` to a
+limited remote device when the document they execute (the requested revision or
+draft, or the run's stored document) has an `agent` block. The agents screen is an agent library, a
 persona/model/tools editor, the published-version list, and the test bench.
 Both call the `/agents` and `/workflows` routes above through the
 `@decaf-ts/harness-core/ui/common` API layer.

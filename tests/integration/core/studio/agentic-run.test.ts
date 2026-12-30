@@ -7,7 +7,7 @@ import { Service } from "@decaf-ts/core";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import { MockLlmClient, type LlmClientStreamOptions, type LlmOfflineResponse, type LlmRequest } from "../../../../src/backend/core/llm/LlmService";
 import type { AgenticRunEventFrame, AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import type { AgenticRunService } from "../../../../src/backend/core/agentic/AgenticRunService";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
@@ -85,12 +85,37 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
     return response.body;
   }
 
+  function requestPersona(request: LlmRequest): string {
+    const rendered = [
+      typeof request.system === "string" ? request.system : "",
+      (request as { agentInstructions?: string }).agentInstructions ?? "",
+      ...(request.messages ?? []).map((message) =>
+        typeof message.content === "string"
+          ? message.content
+          : JSON.stringify(message.content)
+      ),
+    ].join("\n");
+    if (rendered.includes("ALPHA_PERSONA")) return "alpha";
+    if (rendered.includes("BETA_PERSONA")) return "beta";
+    return "root";
+  }
+
+  function responsePersona(response: LlmOfflineResponse): string {
+    if (response.toolCalls?.length) return "root";
+    const text = String(response.text ?? "").toLowerCase();
+    if (text.includes("root")) return "root";
+    if (text.includes("beta")) return "beta";
+    if (text.includes("alpha")) return "alpha";
+    return "root";
+  }
+
   /**
    * Runs one agentic run while scripting the booted mock provider. The
    * delegate tool name is generated per run, so the first `agent/request`
-   * dispatch learns it from the offered tool schemas and then queues the whole
-   * FIFO script. Tool calls execute sequentially (maxConcurrent 1), so the
-   * queue order is: root tool-call, child replies in call order, root final.
+   * dispatch learns it from the offered tool schemas and then splits the script
+   * by the persona of each answer. The mock answers by the persona of the
+   * request, so children that run at the same time never take each other's
+   * answer.
    */
   async function runScripted(
     script: (delegateToolName: string) => LlmOfflineResponse[],
@@ -98,6 +123,31 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
   ): Promise<{ view: AgenticRunView; enqueued: boolean }> {
     expect(mock.pendingResponses).toBe(0);
     let enqueued = false;
+    const queues = new Map<string, LlmOfflineResponse[]>();
+    const client = mock.mockClient as unknown as {
+      stream(
+        body: Record<string, unknown>,
+        options?: LlmClientStreamOptions
+      ): AsyncIterable<string>;
+    };
+    const original = client.stream;
+    client.stream = async function* (body, options = {}) {
+      const serialized = JSON.stringify(body.messages ?? []);
+      const persona = serialized.includes("ALPHA_PERSONA")
+        ? "alpha"
+        : serialized.includes("BETA_PERSONA")
+          ? "beta"
+          : "root";
+      const answer = queues.get(persona)?.shift() ?? {
+        text: `${persona}-default`,
+        finishReason: "stop",
+      };
+      const single = new MockLlmClient(
+        { provider: "mock", baseUrl: "", model: "mock-model" },
+        [answer]
+      );
+      yield* single.stream(body, options);
+    };
     const dispose = bus.register(
       "agent/request",
       "waterfall",
@@ -110,7 +160,12 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
         );
         if (!tool) return undefined;
         enqueued = true;
-        for (const response of script(tool.name)) mock.enqueue(response);
+        for (const response of script(tool.name)) {
+          const persona = responsePersona(response);
+          const queue = queues.get(persona) ?? [];
+          queue.push(response);
+          queues.set(persona, queue);
+        }
         return undefined;
       }
     );
@@ -123,6 +178,7 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
       return { view: response.body, enqueued };
     } finally {
       dispose();
+      client.stream = original;
     }
   }
 
@@ -612,6 +668,213 @@ describe("agentic Studio runs over the real harness (mock LLM, RAM persistence)"
     expect(failedResults.length).toBeGreaterThanOrEqual(1);
     const failureText = JSON.stringify(failedResults.map((event) => event.payload));
     expect(failureText.toLowerCase()).toContain("child limit");
+  });
+
+  it("two children work at the same time", async () => {
+    const seen: string[] = [];
+    let release!: () => void;
+    const together = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let waiting = 0;
+    const dispose = bus.register(
+      "agent/request",
+      "waterfall",
+      async (
+        llmRequest: LlmRequest,
+        next: (value?: LlmRequest) => Promise<LlmRequest>
+      ) => {
+        const persona = requestPersona(llmRequest);
+        if (persona === "alpha" || persona === "beta") {
+          seen.push(persona);
+          waiting += 1;
+          if (waiting === 2) release();
+          await new Promise<void>((resolve, reject) => {
+            const timer = setTimeout(
+              () =>
+                reject(
+                  new Error(
+                    "the second child did not start while the first waited"
+                  )
+                ),
+              3000
+            );
+            void together.then(() => {
+              clearTimeout(timer);
+              resolve();
+            });
+          });
+        }
+        return next();
+      }
+    );
+    try {
+      const { view } = await runScripted(
+        (delegateTool) => [
+          {
+            toolCalls: [
+              {
+                id: "call-alpha-together",
+                name: delegateTool,
+                arguments: JSON.stringify({
+                  agent: alpha.id,
+                  prompt: "alpha work",
+                }),
+              },
+              {
+                id: "call-beta-together",
+                name: delegateTool,
+                arguments: JSON.stringify({
+                  agent: beta.id,
+                  prompt: "beta work",
+                }),
+              },
+            ],
+            finishReason: "tool-calls",
+          },
+          { text: "ALPHA_TOGETHER_REPLY", finishReason: "stop" },
+          { text: "BETA_TOGETHER_REPLY", finishReason: "stop" },
+          { text: "ROOT_TOGETHER_FINAL", finishReason: "stop" },
+        ],
+        {
+          rootAgentId: root.id,
+          prompt: "Delegate to both children at once.",
+          wait: true,
+          budget: {
+            maxDepth: 1,
+            maxChildren: 4,
+            maxSteps: 4,
+            maxTokens: 24000,
+            maxOutputTokensPerCall: 512,
+          },
+        }
+      );
+      expect(view.status).toBe("done");
+      expect(seen.sort()).toEqual(["alpha", "beta"]);
+      expect(view.sessions).toHaveLength(3);
+    } finally {
+      dispose();
+    }
+  });
+
+  it("the parent makes one model call after both ended", async () => {
+    const rootRequests: LlmRequest[] = [];
+    const dispose = bus.register(
+      "agent/request",
+      "waterfall",
+      (
+        llmRequest: LlmRequest,
+        next: (value?: LlmRequest) => Promise<LlmRequest>
+      ) => {
+        if (requestPersona(llmRequest) === "root") rootRequests.push(llmRequest);
+        return next();
+      }
+    );
+    try {
+      const { view } = await runScripted(
+        (delegateTool) => [
+          {
+            toolCalls: [
+              {
+                id: "call-alpha-after",
+                name: delegateTool,
+                arguments: JSON.stringify({
+                  agent: alpha.id,
+                  prompt: "alpha work",
+                }),
+              },
+              {
+                id: "call-beta-after",
+                name: delegateTool,
+                arguments: JSON.stringify({
+                  agent: beta.id,
+                  prompt: "beta work",
+                }),
+              },
+            ],
+            finishReason: "tool-calls",
+          },
+          { text: "ALPHA_AFTER_REPLY", finishReason: "stop" },
+          { text: "BETA_AFTER_REPLY", finishReason: "stop" },
+          { text: "ROOT_AFTER_FINAL", finishReason: "stop" },
+        ],
+        {
+          rootAgentId: root.id,
+          prompt: "Delegate to both, then answer once.",
+          wait: true,
+          budget: {
+            maxDepth: 1,
+            maxChildren: 4,
+            maxSteps: 4,
+            maxTokens: 24000,
+            maxOutputTokensPerCall: 512,
+          },
+        }
+      );
+      expect(view.status).toBe("done");
+      expect(rootRequests).toHaveLength(2);
+      const second = JSON.stringify(rootRequests[1].messages ?? []);
+      expect(second).toContain("ALPHA_AFTER_REPLY");
+      expect(second).toContain("BETA_AFTER_REPLY");
+    } finally {
+      dispose();
+    }
+  });
+
+  it("the last place is given to one of two calls at once", async () => {
+    const { view } = await runScripted(
+      (delegateTool) => [
+        {
+          toolCalls: [
+            {
+              id: "call-alpha-slot-one",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "alpha slot one",
+              }),
+            },
+            {
+              id: "call-alpha-slot-two",
+              name: delegateTool,
+              arguments: JSON.stringify({
+                agent: alpha.id,
+                prompt: "alpha slot two",
+              }),
+            },
+          ],
+          finishReason: "tool-calls",
+        },
+        { text: "ALPHA_SLOT_REPLY", finishReason: "stop" },
+        { text: "ROOT_SLOT_FINAL", finishReason: "stop" },
+      ],
+      {
+        rootAgentId: root.id,
+        prompt: "One child slot only.",
+        wait: true,
+        budget: {
+          maxDepth: 1,
+          maxChildren: 1,
+          maxSteps: 4,
+          maxTokens: 24000,
+          maxOutputTokensPerCall: 512,
+        },
+      }
+    );
+    expect(view.status).toBe("done");
+    expect(view.budgetExceeded).toBe(true);
+    expect(view.sessions.filter((session) => session.depth === 1)).toHaveLength(1);
+    const rootEvents = await readEvents(view.rootSessionId);
+    const failures = rootEvents.filter(
+      (event) =>
+        event.type === "tool/result" &&
+        (event.payload?.result?.isError === true ||
+          event.payload?.isError === true)
+    );
+    expect(failures.length).toBeGreaterThanOrEqual(1);
+    expect(JSON.stringify(failures.map((event) => event.payload)).toLowerCase()).toContain(
+      "child limit"
+    );
   });
 
   it("respects maxSteps and does not run an extra LLM step", async () => {

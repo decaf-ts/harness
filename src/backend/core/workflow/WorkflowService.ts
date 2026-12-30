@@ -15,7 +15,13 @@ import {
 import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { normalizeVersion, updateIfVersion } from "./resume-cas";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
-import type { EventBus } from "../events/EventBus";
+import { SESSION_EVENT_CHANNEL, type EventBus } from "../events/EventBus";
+import type { LlmChunkHandler, LlmUsage } from "../llm/LlmService";
+import type { AgenticRunRequest, AgenticRunView } from "../agentic/types";
+import { AGENTIC_RUN_START_EVENT } from "../agentic/events";
+import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
+import type { SessionEvent } from "../../../shared/session/models";
+import type { ProjectService } from "../project/ProjectService";
 import {
   newLockOwner,
   ownerState,
@@ -34,6 +40,7 @@ import {
 import { Workflow, WorkflowRun, WorkflowRunEvent, WorkflowVersion } from "./models";
 import {
   WORKFLOW_CANCEL_EVENT,
+  WORKFLOW_CHUNK_EVENT,
   WORKFLOW_RUN_CHANNEL,
   WORKFLOW_RUN_END_EVENT,
   WORKFLOW_RUN_START_EVENT,
@@ -42,8 +49,10 @@ import {
   executeWorkflow,
   type WorkflowAgentSelection,
   type WorkflowCommandHandler,
+  type WorkflowCostRowLike,
   type WorkflowCostSink,
   type WorkflowExecutionResult,
+  type WorkflowExecutorOptions,
   type WorkflowRoutingLike,
 } from "./executor";
 import type { AgentProfileService } from "../studio/AgentProfileService";
@@ -120,6 +129,19 @@ interface ActiveWorkflowRun {
   reason?: string;
   done: Promise<void>;
   resolveDone: () => void;
+}
+
+/** The part of the agentic run service a workflow block uses. */
+interface AgenticRunsLike {
+  start(
+    request: AgenticRunRequest,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<AgenticRunView>;
+}
+
+/** The part of the cost service a workflow block reads. */
+interface WorkflowCostRowsLike {
+  rows(): Array<WorkflowCostRowLike & { runId?: string; blockId?: string }>;
 }
 
 const TERMINAL_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
@@ -742,6 +764,11 @@ export class WorkflowService extends Service {
       );
     }
     const now = Date.now();
+    const workspaceId = await this.workspaceIdFor(
+      workflow,
+      request.workspaceId,
+      ...args
+    );
     const row = new WorkflowRun({
       id: overrides.runId ?? randomUUID(),
       workflowId: id,
@@ -756,6 +783,8 @@ export class WorkflowService extends Service {
       },
       cause: normalizeCause(overrides.cause),
       ...(source.draft ? { draft: true } : {}),
+      ...(overrides.approve ? { approved: true } : {}),
+      ...(workspaceId ? { workspaceId } : {}),
       owner: await this.ownerForRuns(),
       totalCost: 0,
       totalTokens: 0,
@@ -956,6 +985,44 @@ export class WorkflowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     return this.runView(await this.runRow(runId, ...args));
+  }
+
+  /**
+   * @description Resolve the document a run of a workflow would execute.
+   * @summary Applies the same source rule as {@link run}: a number is that
+   * published version, `"published"` the latest published one, and absent the
+   * draft. Callers that must inspect what will run use this, never the draft
+   * alone.
+   * @param {string} id - the workflow id.
+   * @param {number|string} [revision] - the version asked for.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowDocument>} the document that would execute.
+   * @category Workflow
+   */
+  async documentForRun(
+    id: string,
+    revision?: number | "published",
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowDocument> {
+    const workflow = await this.row(id, ...args);
+    return (await this.sourceOf(id, workflow, revision, ...args)).document;
+  }
+
+  /**
+   * @description Whether the document stored on a run has an `agent` block.
+   * @summary `resume` executes the document stored on the run, not the current
+   * draft of its workflow.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<boolean>} true when the stored document has an `agent` block.
+   * @category Workflow
+   */
+  async runHasAgentBlock(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const run = await this.runRow(runId, ...args);
+    return (run.document?.nodes ?? []).some((node) => node.kind === "agent");
   }
 
   /**
@@ -1761,11 +1828,41 @@ export class WorkflowService extends Service {
   }
 
   /**
+   * @description The workspace agents of a workflow run work in
+   * @summary An explicit `workspaceId` wins; otherwise the workspace of the
+   * project of the workflow applies when the project has one. A project that
+   * does not exist leaves the run without a workspace.
+   * @param {Workflow} workflow - the workflow of the run.
+   * @param {string} [asked] - workspace id asked by the caller.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string | undefined>} the workspace id, if any.
+   */
+  private async workspaceIdFor(
+    workflow: Workflow,
+    asked: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const explicit = optionalText(asked, "workspaceId", 200);
+    if (explicit) return explicit;
+    const projectId = optionalText(workflow.projectId, "projectId", 200);
+    if (!projectId) return undefined;
+    try {
+      const projects = Service.get<ProjectService>("harness-projects");
+      const project = await projects.get(projectId, ...args);
+      return optionalText(project?.workspaceId, "workspaceId", 200);
+    } catch (error: unknown) {
+      if (error instanceof HarnessError && error.code === 404) return undefined;
+      throw error;
+    }
+  }
+
+  /**
    * @description What each agent of a document is, for a whole run
-   * @summary Asks `AgentProfileService.runtimeOf` once for each agent, when the
-   * run starts. The run keeps the answers, so a block after a pause, or after a
-   * restart, has the same agent and the same default model as the first one. A
-   * block that already ran is not asked for.
+   * @summary Asks `AgentProfileService.runtimeForRun` once for each agent, when
+   * the run starts, so the agent keeps a revision the run can go on with. The
+   * run keeps the answers, so a block after a pause, or after a restart, has
+   * the same agent and the same default model as the first one. A block that
+   * already ran is not asked for.
    * @param {WorkflowRun} run - the run about to go on.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<Record<string, WorkflowAgentSelection>>} the agents by id.
@@ -1783,7 +1880,7 @@ export class WorkflowService extends Service {
     results: Record<string, WorkflowBlockResult> | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<Record<string, WorkflowAgentSelection>> {
-    const profiles = tryService<Pick<AgentProfileService, "runtimeOf">>(
+    const profiles = tryService<Pick<AgentProfileService, "runtimeForRun">>(
       "harness-agent-profiles"
     );
     const agents: Record<string, WorkflowAgentSelection> = {};
@@ -1791,9 +1888,8 @@ export class WorkflowService extends Service {
     for (const node of document.nodes ?? []) {
       if (node.kind !== "agent" || !node.agentId || agents[node.agentId]) continue;
       if (results?.[node.id]?.status === "succeeded") continue;
-      const runtime = await profiles.runtimeOf(
+      const runtime = await profiles.runtimeForRun(
         node.agentId,
-        undefined,
         undefined,
         ...args
       );
@@ -1809,6 +1905,7 @@ export class WorkflowService extends Service {
         effort: runtime.effort,
         maxTokens: runtime.maxTokens,
         ...(runtime.approvalMode ? { approvalMode: runtime.approvalMode } : {}),
+        ...(runtime.revision !== undefined ? { revision: runtime.revision } : {}),
       };
     }
     return agents;
@@ -1840,6 +1937,118 @@ export class WorkflowService extends Service {
       if (!overrides.resolveAgent) {
         run.agents ??= await this.agentsOf(run, ...args);
       }
+      const agentic =
+        overrides.llm || overrides.resolveAgent
+          ? undefined
+          : tryService<AgenticRunsLike>("harness-agentic-runs");
+      let workflowName: string | undefined;
+      const runAgent: WorkflowExecutorOptions["runAgent"] = agentic
+        ? async (blockRequest) => {
+            const agentId = optionalText(blockRequest.agent.id, "agentId", 200);
+            if (!agentId) {
+              throw new WorkflowRunError("The agent block has no agent");
+            }
+            workflowName ??= (await this.row(run.workflowId, ...args)).name;
+            const node = (run.document.nodes ?? []).find(
+              (entry) => entry.id === blockRequest.blockId
+            );
+            const label = `${workflowName}: ${node?.label ?? blockRequest.blockId}`;
+            let conversation: string | undefined;
+            let textSent = false;
+            const disposeEvents = bus?.register<SessionEvent>(
+              SESSION_EVENT_CHANNEL,
+              "emit",
+              (event) => {
+                if (!event) return;
+                if (
+                  !conversation &&
+                  event.type === AGENTIC_RUN_START_EVENT &&
+                  event.payload?.block?.runId === run.id &&
+                  event.payload?.block?.blockId === blockRequest.blockId
+                ) {
+                  conversation = event.sessionId;
+                  return;
+                }
+                if (!conversation || event.sessionId !== conversation) return;
+                if (event.type !== LLM_FALLBACK_EVENT_TYPE || !textSent) return;
+                textSent = false;
+                emit(WORKFLOW_CHUNK_EVENT, {
+                  nodeId: blockRequest.blockId,
+                  text: "",
+                  restart: true,
+                });
+              }
+            );
+            const onChunk: LlmChunkHandler = (chunk) => {
+              if (chunk.type === "text-delta" && chunk.text) textSent = true;
+              return blockRequest.onChunk(chunk);
+            };
+            try {
+              const started = await agentic.start(
+                {
+                  rootAgentId: agentId,
+                  prompt: blockRequest.prompt,
+                  label,
+                  ...(run.workspaceId ? { workspaceId: run.workspaceId } : {}),
+                  ...(run.projectId ? { projectId: run.projectId } : {}),
+                  block: { runId: run.id, blockId: blockRequest.blockId },
+                  ...(typeof blockRequest.agent.revision === "number"
+                    ? { agentRevision: blockRequest.agent.revision }
+                    : {}),
+                  ...(blockRequest.agent.provider && blockRequest.agent.model
+                    ? {
+                        route: {
+                          provider: blockRequest.agent.provider,
+                          model: blockRequest.agent.model,
+                        },
+                      }
+                    : {}),
+                  ...(blockRequest.signal
+                    ? { signal: blockRequest.signal }
+                    : {}),
+                  onChunk,
+                  ...(run.approved
+                    ? {}
+                    : {
+                        approve: async () => {
+                          throw new WorkflowRunError(
+                            "This agent has a wider mode: start the workflow yourself"
+                          );
+                        },
+                      }),
+                  wait: true,
+                },
+                ...args
+              );
+              if (started.status === "error") {
+                throw new WorkflowRunError(started.error ?? "The agent failed");
+              }
+              if (started.status === "cancelled") {
+                if (blockRequest.signal?.aborted) {
+                  throw new WorkflowRunError("Workflow cancelled");
+                }
+                throw new WorkflowRunError("The agent was stopped");
+              }
+              const costRows = tryService<WorkflowCostRowsLike>("harness-cost");
+              const costs = (costRows?.rows() ?? []).filter(
+                (row) =>
+                  row.runId === run.id && row.blockId === blockRequest.blockId
+              );
+              const usage: LlmUsage = {
+                inputTokens: started.usage.inputTokens,
+                outputTokens: started.usage.outputTokens,
+                totalTokens: started.usage.totalTokens,
+              };
+              return {
+                output: started.content ?? "",
+                usage,
+                costs,
+              };
+            } finally {
+              disposeEvents?.();
+            }
+          }
+        : undefined;
       execution = await executeWorkflow(run.document, {
         input: run.input,
         variables: run.state?.variables ?? {},
@@ -1856,6 +2065,7 @@ export class WorkflowService extends Service {
         commands: overrides.commands,
         resolveAgent:
           overrides.resolveAgent ?? ((agentId) => run.agents?.[agentId]),
+        ...(runAgent ? { runAgent } : {}),
         signal: active?.controller.signal,
         emit,
       });

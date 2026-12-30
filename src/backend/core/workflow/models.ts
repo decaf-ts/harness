@@ -191,6 +191,14 @@ export class WorkflowRun extends Model {
   @prop()
   draft?: boolean;
 
+  /** Whether a person approved the start of this run, so its wide agents need no second check. */
+  @prop()
+  approved?: boolean;
+
+  /** Workspace the agents of the run work in. */
+  @prop()
+  workspaceId?: string;
+
   /**
    * @description The server that ran the row while its status is `running`.
    * @summary Cleared at every end and at a gate; a later start fails the run
