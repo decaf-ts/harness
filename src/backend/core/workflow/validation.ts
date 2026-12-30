@@ -361,7 +361,7 @@ export function validateWorkflowDocument(
     }
   }
 
-    const triggerProblems = validateTriggerFields(byId.values());
+  const triggerProblems = validateTriggerFields(byId.values());
   issues.push(...triggerProblems);
 
   const graphNodes = [...byId.keys()];

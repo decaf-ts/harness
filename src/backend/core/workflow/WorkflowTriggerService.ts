@@ -321,7 +321,29 @@ export class WorkflowTriggerService extends Service {
       );
     }
     this.disposers = subscriptions;
+    void this.reconcileAll(...args).catch(() => undefined);
     return () => this.dispose();
+  }
+
+  /** Applies the published rules to stored on triggers whose version changed. */
+  private async reconcileAll(...args: MaybeContextualArg<any>): Promise<void> {
+    const rows = await this.allRows(...args);
+    for (const row of rows) {
+      if (!row.on) continue;
+      try {
+        const workflow = await this.workflows().get(row.id, ...args);
+        if (
+          workflow.publishedRevision !== undefined &&
+          row.revision !== workflow.publishedRevision
+        ) {
+          await this.enqueue(row.id, () =>
+            this.reconcilePublished(row.id, undefined, ...args)
+          );
+        }
+      } catch {
+        // A stale row never stops the reconciliation of the others.
+      }
+    }
   }
 
   private dispose(): void {
@@ -367,7 +389,11 @@ export class WorkflowTriggerService extends Service {
     for (const row of rows) {
       if (!row.on || row.paused) continue;
       if (event.kind === "schedule" && event.workflowId !== row.id) continue;
-      await this.enqueue(row.id, () => this.fireFor(row.id, event, ...args));
+      try {
+        await this.enqueue(row.id, () => this.fireFor(row.id, event, ...args));
+      } catch {
+        // One failing trigger never stops the others from hearing the event.
+      }
     }
   }
 
@@ -386,7 +412,11 @@ export class WorkflowTriggerService extends Service {
       if (!row.on || row.paused) continue;
       const waiting = await this.waitingEvents(row.id, ...args);
       if (!waiting.length) continue;
-      await this.enqueue(row.id, () => this.take(row.id, ...args));
+      try {
+        await this.enqueue(row.id, () => this.take(row.id, ...args));
+      } catch {
+        // One failing trigger never stops the others from being asked.
+      }
     }
   }
 
@@ -751,10 +781,10 @@ export class WorkflowTriggerService extends Service {
     workflowId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowTriggerEvent[]> {
-    const rows = (await this.eventsRepo().select().execute(
-      ...args
-    )) as WorkflowTriggerEvent[];
-    return rows.filter((row) => row.workflowId === workflowId);
+    return (await this.eventRows()
+      .select()
+      .where(Condition.attr<WorkflowTriggerEvent>("workflowId").eq(workflowId))
+      .execute(...args)) as WorkflowTriggerEvent[];
   }
 
   private async waitingEvents(
@@ -833,7 +863,7 @@ export class WorkflowTriggerService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     if (!this.initialized || this.surface === 0) return;
-    const row = await this.row(workflowId, ...args);
+    let row = await this.row(workflowId, ...args);
     if (!row || !row.on || row.paused) return;
     const workflows = this.workflows();
     const workflow = await workflows.get(workflowId, ...args).catch((error: unknown) => {
@@ -841,6 +871,14 @@ export class WorkflowTriggerService extends Service {
       throw error;
     });
     if (!workflow) return;
+    if (
+      workflow.publishedRevision !== undefined &&
+      row.revision !== workflow.publishedRevision
+    ) {
+      const next = await this.reconcilePublished(workflowId, undefined, ...args);
+      if (!next || !next.on || next.paused) return;
+      row = next;
+    }
     if (event.kind === "schedule" && event.workflowId !== workflowId) return;
     const revision = row.revision ?? workflow.publishedRevision;
     if (revision === undefined) return;
@@ -952,7 +990,7 @@ export class WorkflowTriggerService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
     if (!this.initialized || this.surface === 0) return;
-    const row = await this.row(workflowId, ...args);
+    let row = await this.row(workflowId, ...args);
     if (!row || !row.on || row.paused) return;
     const workflows = this.workflows();
     const workflow = await workflows.get(workflowId, ...args).catch((error: unknown) => {
@@ -960,6 +998,14 @@ export class WorkflowTriggerService extends Service {
       throw error;
     });
     if (!workflow) return;
+    if (
+      workflow.publishedRevision !== undefined &&
+      row.revision !== workflow.publishedRevision
+    ) {
+      const next = await this.reconcilePublished(workflowId, undefined, ...args);
+      if (!next || !next.on || next.paused) return;
+      row = next;
+    }
     if (this.deps?.projects && workflow.projectId) {
       try {
         const stop = await this.deps.projects.stopped(
@@ -1059,7 +1105,11 @@ export class WorkflowTriggerService extends Service {
       if (!row.on || row.paused) continue;
       const waiting = await this.waitingEvents(row.id, ...args);
       if (!waiting.length) continue;
-      await this.enqueue(row.id, () => this.take(row.id, ...args));
+      try {
+        await this.enqueue(row.id, () => this.take(row.id, ...args));
+      } catch {
+        // One failing trigger never stops the others from being asked.
+      }
     }
   }
 
@@ -1096,8 +1146,23 @@ export class WorkflowTriggerService extends Service {
     by: { limited: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    await this.reconcilePublished(workflowId, by, ...args);
+  }
+
+  /**
+   * Applies the rules of the published version to an on trigger: turns it off
+   * when the version starts by hand, pauses it for a limited-device publish
+   * (`by`) or for a command or a wider agent, else stores the new revision.
+   * Without `by` it reconciles from the stored workflow. Returns the row after
+   * the rules, or undefined when nothing is left to run.
+   */
+  private async reconcilePublished(
+    workflowId: string,
+    by: { limited: boolean } | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowTriggerRow | undefined> {
     const row = await this.row(workflowId, ...args);
-    if (!row || !row.on) return;
+    if (!row || !row.on) return row;
     const workflows = this.workflows();
     const workflow = await workflows
       .get(workflowId, ...args)
@@ -1105,30 +1170,27 @@ export class WorkflowTriggerService extends Service {
         if (error instanceof HarnessError && error.code === 404) return undefined;
         throw error;
       });
-    if (!workflow || workflow.publishedRevision === undefined) return;
+    if (!workflow || workflow.publishedRevision === undefined) return undefined;
     const document = await this.publishedDocument(
       workflowId,
       workflow.publishedRevision,
       ...args
     );
-    if (!document) return;
+    if (!document) return undefined;
     const now = this.now();
     if (triggerOf(document).kind === "manual") {
       await this.turnOff(row, now, ...args);
-      return;
+      return undefined;
     }
     if (by?.limited) {
-      await this.storeRow(
-        new WorkflowTriggerRow({
-          ...row,
-          paused: "Published from another device",
-          updatedAt: now,
-        }),
-        true,
-        ...args
-      );
+      const paused = new WorkflowTriggerRow({
+        ...row,
+        paused: "Published from another device",
+        updatedAt: now,
+      });
+      await this.storeRow(paused, true, ...args);
       this.notify(workflowId);
-      return;
+      return paused;
     }
     const needs = await workflows.startNeeds(
       workflowId,
@@ -1136,28 +1198,23 @@ export class WorkflowTriggerService extends Service {
       ...args
     );
     if (needs.length) {
-      await this.storeRow(
-        new WorkflowTriggerRow({
-          ...row,
-          paused: "The new version needs your word",
-          updatedAt: now,
-        }),
-        true,
-        ...args
-      );
-      this.notify(workflowId);
-      return;
-    }
-    await this.storeRow(
-      new WorkflowTriggerRow({
+      const paused = new WorkflowTriggerRow({
         ...row,
-        revision: workflow.publishedRevision,
+        paused: "The new version needs your word",
         updatedAt: now,
-      }),
-      true,
-      ...args
-    );
+      });
+      await this.storeRow(paused, true, ...args);
+      this.notify(workflowId);
+      return paused;
+    }
+    const next = new WorkflowTriggerRow({
+      ...row,
+      revision: workflow.publishedRevision,
+      updatedAt: now,
+    });
+    await this.storeRow(next, true, ...args);
     this.notify(workflowId);
+    return next;
   }
 
   private async handleRemoved(
@@ -1172,6 +1229,3 @@ export class WorkflowTriggerService extends Service {
     this.notify(workflowId);
   }
 }
-
-export { triggerOf, matches };
-export type { WorkflowEvent, WorkflowTrigger };
