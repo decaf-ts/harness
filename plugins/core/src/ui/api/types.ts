@@ -1372,6 +1372,33 @@ export type BlockMixBadge = 'deterministic' | 'llm' | 'mixed';
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
+/**
+ * @description How a workflow starts by itself
+ * @summary The first block says it in `trigger`; absent reads as `manual`.
+ * @typedef {object} WorkflowTrigger
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export type WorkflowTrigger =
+  | { kind: 'manual' }
+  | { kind: 'schedule'; timing: WorkflowScheduleTiming }
+  | { kind: 'task'; event: 'created' | 'moved' | 'approved'; columnId?: string; source?: string; label?: string }
+  | { kind: 'ticket'; source: string; event: 'new' | 'moved'; status?: string }
+  | { kind: 'github'; event: string; action?: string; repository?: string; branch?: string };
+
+/**
+ * @description When a schedule trigger is due
+ * @typedef {object} WorkflowScheduleTiming
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export type WorkflowScheduleTiming =
+  | { kind: 'at'; at: number }
+  | { kind: 'every'; everySeconds: number; startAt: number }
+  | { kind: 'daily'; time: string; timeZone: string }
+  | { kind: 'weekly'; time: string; timeZone: string; weekdays: number[] }
+  | { kind: 'cron'; expression: string; timeZone: string };
+
 export interface WorkflowBlock {
   id: string;
   kind: BlockKind;
@@ -1389,6 +1416,8 @@ export interface WorkflowBlock {
   options?: string[];
   config?: Record<string, unknown>;
   position?: { x: number; y: number };
+  /** How the workflow starts by itself; only on the trigger block; absent is `manual`. */
+  trigger?: WorkflowTrigger;
 }
 
 /**
@@ -1622,6 +1651,82 @@ export interface WorkflowRunView {
 export interface WorkflowRunPage {
   runs: WorkflowRunView[];
   total: number;
+}
+
+/**
+ * @description The trigger of a workflow as the API shows it
+ * @summary `trigger` is the one of the published version, or of the draft
+ * when there is none; `note` is what keeps it from hearing while it is on.
+ * @interface WorkflowTriggerView
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowTriggerView {
+  workflowId: string;
+  name: string;
+  trigger: WorkflowTrigger;
+  on: boolean;
+  paused?: string;
+  note?: string;
+  nextAt?: number;
+  atOnce: number;
+  perHour: number;
+  revision?: number;
+  waiting: number;
+  last?: { at: number; outcome: string; why?: string; runId?: string };
+}
+
+/**
+ * @description One event a trigger received
+ * @interface WorkflowTriggerEventRow
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowTriggerEventRow {
+  id: string;
+  workflowId: string;
+  kind: string;
+  eventId: string;
+  text: string;
+  data: Record<string, unknown>;
+  outcome: 'waiting' | 'started' | 'skipped' | 'failed';
+  why?: string;
+  runId?: string;
+  createdAt: number;
+}
+
+/**
+ * @description One page of the events a trigger received, newest first
+ * @interface WorkflowTriggerEventsPage
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowTriggerEventsPage {
+  rows: WorkflowTriggerEventRow[];
+  total: number;
+}
+
+/**
+ * @description The triggers of the workflows, and the runs that wait
+ * @interface WorkflowTriggerOverview
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowTriggerOverview {
+  triggers: WorkflowTriggerView[];
+  waitingRuns: Array<{ runId: string; workflowId: string; name: string; since: number }>;
+}
+
+/**
+ * @description Request body for turning the trigger of a workflow on or off
+ * @interface SetWorkflowTriggerRequest
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface SetWorkflowTriggerRequest {
+  on: boolean;
+  atOnce?: number;
+  perHour?: number;
 }
 
 /**

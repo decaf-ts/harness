@@ -65,6 +65,10 @@ import type {
   WorkflowRunEvent,
   WorkflowRunPage,
   WorkflowRunView,
+  SetWorkflowTriggerRequest,
+  WorkflowTriggerEventRow,
+  WorkflowTriggerOverview,
+  WorkflowTriggerView,
   WorkflowValidationIssue,
   WorkflowVersionView,
   WorkflowView,
@@ -1897,6 +1901,71 @@ export class HarnessUiApi {
     return this.http.get<WorkflowRunEvent[]>(this.url(`/workflows/runs/${encodeURIComponent(runId)}/events`), {
       params: typeof after === 'number' ? new HttpParams().set('after', String(after)) : new HttpParams(),
     });
+  }
+
+  /**
+   * @description Read the trigger of one workflow, with its state and note
+   * @param {string} id - the workflow id.
+   * @return {Observable<WorkflowTriggerView>} the trigger view.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workflowTrigger(id: string): Observable<WorkflowTriggerView> {
+    return this.http.get<WorkflowTriggerView>(this.url(`/workflows/${encodeURIComponent(id)}/trigger`));
+  }
+
+  /**
+   * @description Turn the trigger of one workflow on or off
+   * @summary Sends the human credential headers when the workflow has a command or a wide agent.
+   * @param {string} id - the workflow id.
+   * @param {SetWorkflowTriggerRequest} body - `on`, and the two limits.
+   * @param {HarnessApprovalHeaders} [headers] - the approval headers of the person.
+   * @return {Observable<WorkflowTriggerView>} the trigger after the change.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  setWorkflowTrigger(
+    id: string,
+    body: SetWorkflowTriggerRequest,
+    headers?: HarnessApprovalHeaders
+  ): Observable<WorkflowTriggerView> {
+    return this.http.put<WorkflowTriggerView>(
+      this.url(`/workflows/${encodeURIComponent(id)}/trigger`),
+      body,
+      this.approvalOptions(headers)
+    );
+  }
+
+  /**
+   * @description One page of the events a trigger received, newest first
+   * @param {string} id - the workflow id.
+   * @param {number} page - page number from 1.
+   * @param {number} [limit] - rows of a page, 1 to 100.
+   * @return {Observable<{ rows: WorkflowTriggerEventRow[]; total: number }>} the rows and the total.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workflowTriggerEvents(
+    id: string,
+    page: number,
+    limit?: number
+  ): Observable<{ rows: WorkflowTriggerEventRow[]; total: number }> {
+    let params = new HttpParams().set('page', String(page));
+    params = withParam(params, 'limit', limit === undefined ? undefined : String(limit));
+    return this.http.get<{ rows: WorkflowTriggerEventRow[]; total: number }>(
+      this.url(`/workflows/${encodeURIComponent(id)}/trigger/events`),
+      { params }
+    );
+  }
+
+  /**
+   * @description List the triggers of the workflows and the runs that wait for the person
+   * @return {Observable<WorkflowTriggerOverview>} the triggers and the waiting runs.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workflowTriggers(): Observable<WorkflowTriggerOverview> {
+    return this.http.get<WorkflowTriggerOverview>(this.url('/workflows/triggers'));
   }
 
   // ---- Eval plane -------------------------------------------------------

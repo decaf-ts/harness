@@ -68,6 +68,9 @@ export const WORKSPACE_CHECKS_UPDATES = "WorkspaceChecks";
 /** Update item of the projects list; the item is always `all`. A page reads the projects again. */
 export const PROJECT_UPDATES = "Project";
 
+/** Update item of the workflow triggers; the item is always `all`. A page reads the triggers again. */
+export const WORKFLOWS_UPDATES = "Workflows";
+
 /**
  * @description Limits of the updates entry
  * @summary `retryMinMs` doubles up to `retryMaxMs` between two connections of a page.
