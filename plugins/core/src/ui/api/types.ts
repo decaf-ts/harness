@@ -1366,13 +1366,6 @@ export type BlockClass = 'deterministic' | 'llm' | 'control';
 export type BlockMixBadge = 'deterministic' | 'llm' | 'mixed';
 
 /**
- * @description A single node in a workflow document.
- * @summary Fields are shared across kinds; only the subset relevant to `kind` is read.
- * @interface WorkflowBlock
- * @category Harness UI
- * @memberOf module:harness-core/ui/api
- */
-/**
  * @description How a workflow starts by itself
  * @summary The first block says it in `trigger`; absent reads as `manual`.
  * @typedef {object} WorkflowTrigger
@@ -1399,6 +1392,13 @@ export type WorkflowScheduleTiming =
   | { kind: 'weekly'; time: string; timeZone: string; weekdays: number[] }
   | { kind: 'cron'; expression: string; timeZone: string };
 
+/**
+ * @description A single node in a workflow document.
+ * @summary Fields are shared across kinds; only the subset relevant to `kind` is read.
+ * @interface WorkflowBlock
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
 export interface WorkflowBlock {
   id: string;
   kind: BlockKind;
