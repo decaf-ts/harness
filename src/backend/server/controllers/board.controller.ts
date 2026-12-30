@@ -15,6 +15,8 @@ import {
   taskOfRow,
 } from "../../core/task/cost";
 import { taskMovable } from "../../core/task/moveTask";
+import { orchestrationUsage } from "../../core/task/usage";
+import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { TaskService } from "../../core/task/TaskService";
 import type { BoardView } from "../../core/task/types";
 import { requestIsLimitedDevice } from "../auth/approval-access";
@@ -107,6 +109,41 @@ export class BoardController {
       sessionId,
       this.context
     );
+  }
+
+  /**
+   * @description What an orchestration spent, by task, by agent and by model
+   * @summary Requires the id of the lead conversation; a conversation that is
+   * unknown answers zeros. The calls are the stored ones (`CostService.all`),
+   * the tasks are those of the conversation with their reports counted once,
+   * and the sum is made by `orchestrationUsage`.
+   * @param {string} [sessionId] - conversation of the lead.
+   * @return {Promise<OrchestrationUsage>} grouped calls, tasks, finished count and cost of each finished task.
+   */
+  @Get("board/usage")
+  async boardUsage(@Query("sessionId") sessionId?: string) {
+    const id = typeof sessionId === "string" ? sessionId.trim() : "";
+    if (!id) {
+      throw new HarnessError("sessionId is required", "ValidationError", 400);
+    }
+    const sessions = Service.get<SessionLogService>("harness-sessions");
+    try {
+      await sessions.getSession(id, this.context);
+    } catch (error: unknown) {
+      if (error instanceof SessionNotFoundError) {
+        return { rows: [], tasks: [], finished: 0 };
+      }
+      throw error;
+    }
+    const list = await tasks().list({ sessionId: id }, this.context);
+    const reports = await tasks().countReports(
+      list.map((task) => task.id),
+      this.context
+    );
+    const rows = await Service.get<CostService>("harness-cost").all(
+      this.context
+    );
+    return orchestrationUsage({ sessionId: id, rows, tasks: list, reports });
   }
 
   /**

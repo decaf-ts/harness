@@ -617,6 +617,7 @@ export class TaskService extends Service {
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
+   * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView[]>} matching tasks ordered by board order.
    */
@@ -628,6 +629,7 @@ export class TaskService extends Service {
       parentId?: string;
       source?: string;
       sessionId?: string;
+      sessionIds?: readonly string[];
     } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView[]> {
@@ -648,10 +650,20 @@ export class TaskService extends Service {
       );
     }
     let scoped: Set<string> | null = null;
-    if (filter.sessionId) {
+    const sessionIds = [
+      ...(filter.sessionId ? [filter.sessionId] : []),
+      ...(filter.sessionIds ?? []),
+    ];
+    if (sessionIds.length) {
+      const wanted = new Set(sessionIds);
       scoped = new Set(
         rows
-          .filter((row) => !row.parentId && row.sessionId === filter.sessionId)
+          .filter(
+            (row) =>
+              !row.parentId &&
+              row.sessionId !== undefined &&
+              wanted.has(row.sessionId)
+          )
           .map((row) => row.id)
       );
       let grew = true;
@@ -2331,6 +2343,38 @@ export class TaskService extends Service {
               : 0
       )
       .map((row) => this.messageView(row));
+  }
+
+  /**
+   * @description How many reports each of the given tasks has in its thread
+   * @summary Reads the thread rows once for all the tasks and counts the rows
+   * of kind `report` of each; a task with none answers 0. The stored `attempts`
+   * of a task is not this count: it goes back to 0.
+   * @param {readonly string[]} taskIds - the tasks to count.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Map<string, number>>} one count for each task asked.
+   */
+  async countReports(
+    taskIds: readonly string[],
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<Map<string, number>> {
+    const ids = new Set(
+      (taskIds ?? []).filter(
+        (id): id is string => typeof id === "string" && id.length > 0
+      )
+    );
+    const counts = new Map<string, number>();
+    for (const id of ids) counts.set(id, 0);
+    if (!ids.size) return counts;
+    const rows = (await this.messages()
+      .select()
+      .execute(...args)) as TaskMessage[];
+    for (const row of rows) {
+      if (row.kind === "report" && ids.has(row.taskId)) {
+        counts.set(row.taskId, (counts.get(row.taskId) ?? 0) + 1);
+      }
+    }
+    return counts;
   }
 
   private async findMessage(

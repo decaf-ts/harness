@@ -8,7 +8,8 @@ import { randomUUID } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Service } from "@decaf-ts/core";
+import { Repository, Service, type Repo } from "@decaf-ts/core";
+import { Session } from "../../../src/shared/session/models";
 import { DecafRequestContext } from "@decaf-ts/for-nest";
 import {
   REMOTE_VISITOR,
@@ -946,6 +947,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/plan/preview", { tasks: [] }],
       ["POST", "/tasks/missing/plan/apply", { tasks: [], token: "x" }],
       ["POST", "/orchestrations", { workspaceId, teamId }],
+      ["GET", "/board/usage?sessionId=missing"],
+      ["GET", `/orchestrations?workspaceId=${workspaceId}`],
     ];
     for (const [method, path, body] of routes) {
       const response = await call(method, path, body, { auth: false });
@@ -1003,11 +1006,29 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/orchestrations", {}],
       ["POST", "/orchestrations", { workspaceId, teamId: "" }],
       ["POST", "/orchestrations", { workspaceId, teamId, worktrees: "yes" }],
+      ["GET", "/board/usage"],
+      ["GET", "/board/usage?sessionId="],
+      ["GET", "/orchestrations"],
+      ["GET", "/orchestrations?workspaceId="],
+      ["GET", `/orchestrations?workspaceId=${workspaceId}&limit=0`],
+      ["GET", `/orchestrations?workspaceId=${workspaceId}&limit=101`],
+      ["GET", `/orchestrations?workspaceId=${workspaceId}&page=0`],
+      ["GET", `/orchestrations?workspaceId=${workspaceId}&page=1.5`],
     ];
     for (const [method, path, body] of wrongBodies) {
       const response = await call(method, path, body);
       expect(response.status, `${method} ${path}: ${response.text}`).toBe(400);
     }
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) => rule.method === "GET" && rule.path === "/board/usage"
+      )
+    ).toBe(true);
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) => rule.method === "GET" && rule.path === "/orchestrations"
+      )
+    ).toBe(true);
 
     const limited: RemoteVisitor = {
       id: "device-1",
@@ -1972,5 +1993,144 @@ describe("the lead of a team on the real server", () => {
     } finally {
       dispose();
     }
+  });
+
+  it("GET /board/usage gives what an orchestration spent, by task, agent and model", async () => {
+    const cost = Service.get<any>("harness-cost");
+    cost.registerPrice("mock", "mock-model", {
+      inputPerMillion: 1_000_000,
+      outputPerMillion: 0,
+      currency: "USD",
+    });
+    const teamId = await newTeam("Usage Team");
+    const leadSession = await openLead(teamId, { title: "Usage lead" });
+    const sessionId = leadSession.sessionId;
+    const main = await tasks.create({
+      title: "Usage main",
+      sessionId,
+      status: "done",
+      agentProfileId: lead.id,
+      teamId,
+    });
+    const child = await tasks.create({
+      title: "Usage child",
+      parentId: main.id,
+      status: "todo",
+      agentProfileId: worker.id,
+      teamId,
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: main.id,
+      sessionId,
+      agentId: lead.id,
+      usage: { inputTokens: 2, outputTokens: 0 },
+    });
+    cost.record({
+      provider: "mock",
+      model: "mock-model",
+      taskId: child.id,
+      agentId: worker.id,
+      usage: { inputTokens: 3, outputTokens: 0 },
+    });
+    await tasks.say({
+      taskId: child.id,
+      kind: "report",
+      author: worker.id,
+      text: "report 1",
+    });
+    const answer = await call(
+      "GET",
+      `/board/usage?sessionId=${encodeURIComponent(sessionId)}`
+    );
+    expect(answer.status, answer.text).toBe(200);
+    expect(answer.body.finished).toBe(1);
+    expect(
+      answer.body.tasks.map((task: any) => task.taskId).sort()
+    ).toEqual([child.id, main.id].sort());
+    const childEntry = answer.body.tasks.find(
+      (task: any) => task.taskId === child.id
+    );
+    expect(childEntry.reports).toBe(1);
+    const spend = answer.body.rows.reduce(
+      (sum: number, group: any) => sum + group.totalCost,
+      0
+    );
+    expect(spend).toBe(5);
+    expect(answer.body.costPerFinished).toEqual({
+      amount: 5,
+      currency: "USD",
+    });
+    const zeros = await call(
+      "GET",
+      `/board/usage?sessionId=${encodeURIComponent("missing-session")}`
+    );
+    expect(zeros.status, zeros.text).toBe(200);
+    expect(zeros.body).toEqual({ rows: [], tasks: [], finished: 0 });
+  });
+
+  it("the past orchestrations come by page", async () => {
+    const historyWorkspace = `history-ws-${randomUUID()}`;
+    const teamId = await newTeam("History Team");
+    const base = Date.UTC(2026, 0, 1, 0, 0);
+    // The first two were made in the same moment.
+    for (let index = 0; index < 25; index += 1) {
+      const sessionId = `hist-${String(index).padStart(2, "0")}`;
+      const at = new Date(index < 2 ? base : base + index * 60_000);
+      await Repository.forModel<Session, Repo<Session>>(Session).create(
+        new Session({
+          sessionId,
+          title: `Past ${index}`,
+          model: "mock-model",
+          status: "active",
+          workspaceId: historyWorkspace,
+          orchestration: { teamId, worktrees: false },
+          createdAt: at,
+          updatedAt: at,
+        })
+      );
+    }
+    const first = await call(
+      "GET",
+      `/orchestrations?workspaceId=${encodeURIComponent(historyWorkspace)}&page=1&limit=10`
+    );
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.total).toBe(25);
+    expect(first.body.rows).toHaveLength(10);
+    const second = await call(
+      "GET",
+      `/orchestrations?workspaceId=${encodeURIComponent(historyWorkspace)}&page=2&limit=10`
+    );
+    expect(second.body.rows).toHaveLength(10);
+    const third = await call(
+      "GET",
+      `/orchestrations?workspaceId=${encodeURIComponent(historyWorkspace)}&page=3&limit=10`
+    );
+    expect(third.body.rows).toHaveLength(5);
+    const ids = [
+      ...first.body.rows,
+      ...second.body.rows,
+      ...third.body.rows,
+    ].map((row: any) => row.sessionId);
+    expect(new Set(ids).size).toBe(25);
+    const times = [...first.body.rows, ...second.body.rows, ...third.body.rows].map(
+      (row: any) => row.createdAt
+    );
+    expect([...times].sort((left, right) => right - left)).toEqual(times);
+    const pair = third.body.rows.filter(
+      (row: any) =>
+        row.sessionId === "hist-00" || row.sessionId === "hist-01"
+    );
+    expect(pair.map((row: any) => row.sessionId)).toEqual([
+      "hist-00",
+      "hist-01",
+    ]);
+    const notFound = await call(
+      "GET",
+      `/orchestrations?workspaceId=${encodeURIComponent("missing-ws")}`
+    );
+    expect(notFound.status, notFound.text).toBe(200);
+    expect(notFound.body).toEqual({ rows: [], total: 0 });
   });
 });

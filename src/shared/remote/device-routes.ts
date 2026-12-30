@@ -268,6 +268,8 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("PATCH", "/evals/:id", "change an eval"),
   r("DELETE", "/evals/:id", "remove an eval"),
   r("GET", "/board", "read board"),
+  r("GET", "/board/usage", "read what an orchestration spent"),
+  r("GET", "/orchestrations", "read the past orchestrations"),
   r("GET", "/board/sources", "read board sources"),
   r("GET", "/board/sources/:sourceId/effective", "read board source settings"),
   r("GET", "/graph", "read graph"),

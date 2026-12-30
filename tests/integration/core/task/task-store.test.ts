@@ -263,6 +263,22 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     });
   });
 
+  it("the reports of several tasks are counted in one reading", async () => {
+    const { tasks } = unit;
+    const first = await tasks.create({ title: "First" });
+    const second = await tasks.create({ title: "Second" });
+    const none = await tasks.create({ title: "None" });
+    await tasks.say({ taskId: first.id, kind: "report", author: "agent-a", text: "r1" });
+    await tasks.say({ taskId: first.id, kind: "report", author: "agent-a", text: "r2" });
+    await tasks.say({ taskId: first.id, kind: "status", author: "agent-a", text: "s" });
+    await tasks.say({ taskId: second.id, kind: "report", author: "agent-b", text: "r1" });
+
+    const counts = await tasks.countReports([first.id, second.id, none.id]);
+    expect(counts.get(first.id)).toBe(2);
+    expect(counts.get(second.id)).toBe(1);
+    expect(counts.get(none.id)).toBe(0);
+  });
+
   it("the program may end a consult from in_progress, and no other kind", async () => {
     const { tasks } = unit;
     const consult = await tasks.create({ title: "Consult", kind: "consult" });
