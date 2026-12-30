@@ -709,7 +709,7 @@ export class BudgetService {
           names.add(row.provider);
         }
       }
-      providers = [...names]
+      const providerSums = [...names]
         .map((provider) => ({
           provider,
           sum: this.sumOf(
@@ -722,23 +722,11 @@ export class BudgetService {
         }))
         .filter(
           (entry) =>
-            layer.providerCaps[entry.provider] !== undefined ||
-            entry.sum.calls > 0
-        )
-        .map((entry) => entry.provider);
-      for (const provider of providers) {
-        providerSpent.set(
-          provider,
-          round(
-            this.sumOf(
-              rows,
-              { ...filter, provider },
-              "month",
-              layer.currency,
-              now
-            ).spent
-          )
+            hasProviderCap(layer, entry.provider) || entry.sum.calls > 0
         );
+      providers = providerSums.map((entry) => entry.provider);
+      for (const entry of providerSums) {
+        providerSpent.set(entry.provider, round(entry.sum.spent));
       }
     } else {
       spend = this.spend(target, layer.currency, source);

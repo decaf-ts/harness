@@ -1099,6 +1099,38 @@ describe("BudgetService store rows, thresholds and legacy source (unit)", () => 
         await unit.check({}),
         "100 reaches the month limit"
       );
+      const dailyLayer = layer({
+        limit: 0,
+        daily: 10,
+        warningThreshold: 0.2,
+        hardStopThreshold: 0.5,
+      });
+      const dailyAt = service(
+        store(() => [{ id: "d", totalCost: 5, currency: "USD" }]),
+        { budget: budgetState({ company: dailyLayer }) }
+      );
+      report.assertToEqual(
+        {
+          cap: "company",
+          spent: 5,
+          limit: 10,
+          unit: "money",
+          currency: "USD",
+          priceUnknown: false,
+          period: "day",
+        },
+        await dailyAt.check({}),
+        "today at half the daily limit stops with hardStopThreshold 0.5"
+      );
+      const dailyBelow = service(
+        store(() => [{ id: "e", totalCost: 4, currency: "USD" }]),
+        { budget: budgetState({ company: dailyLayer }) }
+      );
+      report.assertToBe(
+        undefined,
+        await dailyBelow.check({}),
+        "today below the daily hardStopThreshold does not stop"
+      );
       await submitReport(reporter, report, {
         status: 200,
         data: { state: (await unit.get()).state },

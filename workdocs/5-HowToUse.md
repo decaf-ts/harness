@@ -2078,7 +2078,8 @@ present local day compared with `hardStopThreshold`. `GET /ai/budget` returns
 `state` (`unset` | `ok` | `warning` | `hard-stop`), `dailyState`, `month`
 (`YYYY-MM`), `callsWithoutPrice`, `uncounted`, and per-provider usage (cap,
 spend, ratio, state). A month limit is `hard-stop` when the spend reaches the
-limit; `daily` and provider caps use `hardStopThreshold`. Pass `?scope=project&projectId=…` (or `scopeId=…`) for a
+limit; `daily` and provider caps use `hardStopThreshold`. `warningAt` and
+`hardStopAt` stay the markers `limit` × threshold. Pass `?scope=project&projectId=…` (or `scopeId=…`) for a
 project layer; the default is the company layer.
 
 ```bash

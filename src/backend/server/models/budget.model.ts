@@ -41,7 +41,9 @@ export interface HarnessBudgetView {
   spent: number;
   spentToday: number;
   spentCurrency: string;
+  /** Spend where the warning starts: `limit` × `warningThreshold` (marker only; the month limit stops at `limit`). */
   warningAt: number;
+  /** Threshold marker: `limit` × `hardStopThreshold` (the month limit itself is `hard-stop` at `limit`; `daily` and provider caps stop at `hardStopThreshold`). */
   hardStopAt: number;
   usageRatio: number;
   state: BudgetState;
