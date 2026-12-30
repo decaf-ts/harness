@@ -85,3 +85,47 @@ Restart the installed desktop app after installing the 0.5.3 deb: the old provis
 carries the rules routes.
 
 STATUS: DONE
+
+## Review
+
+Verdict: APPROVED (base `b76c9429a`, head `4475adee4`, branch `DECAF-895-agents-rules-tab`).
+
+Root cause is right: `findControllerRoute` used to return the first mounted matching controller
+route, so a parameter route could swallow a literal one. The fix picks the most specific match
+(more literal segments, then fewer parameters; tie keeps the first mounted). Checked against the
+full plugin controller route table; the only overlapping pattern pairs per HTTP method are fixed
+routes declared before their `:id` sibling (`/memory/skills/aliases`, `/audit/count`,
+`/inbox/badge`, `/providers/default` GET+PUT, `/agents/{settings,rules,tools}`), so no working
+route changes handler. Model generated routes use distinct `harness_*` tables. Wildcard and
+parameter compilation unchanged. Guards and the remote device-route policy are unaffected:
+`holdDeviceRoute` still receives `route.path`; a probe of `assertDeviceRoute` keeps the same
+outcome for every affected path (GET `/agents/{rules,settings,tools}` allowed as `/agents/:id`
+was; POST/PATCH/DELETE/PUT routes refused `403`).
+
+Gates rerun at head:
+
+- `npx vitest run tests/unit/plugins/agents-controller-routes.test.ts tests/unit/plugins/plugin-http-registry.test.ts tests/unit/plugins/plugin-http-registry-v2.test.ts`: 3 files, 24 passed.
+- Regression test against the pre-fix `PluginHttpRegistry` (from `master`, run in a temp copy):
+  2 failed | 2 passed, with `Agent "rules" was not found` and `Agent "settings" was not found`.
+- `npx vitest run tests/integration/server/agents-plugin.test.ts`: 6 passed.
+- `npm --prefix plugins/agents run test:unit`: 2 files, 45 passed.
+- `npx vitest run tests/unit/plugins/wp5-registry-scopes-seams.test.ts tests/integration/server/audit-inbox-generated-routes.test.ts`: 9 passed.
+- `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`: 124 passed.
+- `npx vitest run tests/unit/structure/chat-split.test.ts tests/unit/structure/terminal-plugin-structure.test.ts tests/unit/structure/ui-skill.test.ts`: 4 failed (same pre-existing failures: chat-split C35, terminal-plugin-structure 2, ui-skill 1).
+- `npx tsc -p tsconfig.json --noEmit`: clean.
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`: clean.
+- `npx eslint` on the touched TS files: clean.
+- Support review scripts: score 100/100, verdict APPROVE; structural checker grades `PluginHttpRegistry.ts` F on file length heuristics alone (non-refusing).
+
+Code index: `codegraph_explore "findControllerRoute mountController PluginHttpRegistry"` ->
+`findControllerRoute` has one caller (registry middleware in the same file); `mountController`
+callers in `src/backend/server/bootstrap.ts` and contribution context, plus the new spec.
+
+Notes (non-refusing):
+
+- The tie-break uses `keys.length`, so a wildcard route (no key) would outrank a parameter route
+  at equal literal-segment count; no such pair exists in the plugin route table today.
+- The bug file lists `staticSegmentCount` and `buildControllerRoutes` under documented symbols;
+  both are private helpers without JSDoc comments, matching the neighbouring private helpers.
+- No sensitive data found in the diff or this flow folder.
+- Reviewer token report: not available (the harness exposes no token counts).
