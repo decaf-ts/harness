@@ -997,7 +997,9 @@ export class TaskFlowService extends Service {
    * @summary The one way the program speaks to the agent of a task or to the
    * lead of its main task, in the queue of the task. An agent with a run gets
    * `continueRun`; the main task of a lead gets a turn whose text names the task
-   * and asks for a subtask. In both the task goes to `in_progress` (or the status
+   * and asks for a subtask; a task given to a workflow starts a new run from its
+   * first block, the text of the thread in the run's input. In all of them the
+   * task goes to `in_progress` (or the status
    * the caller gives) with a new `flow-` holder in the same settle. A task
    * `done` or `cancelled`, a conversation that is gone or being deleted, a busy
    * run and a task that nothing can receive deliver nothing. A task the person
@@ -1056,7 +1058,8 @@ export class TaskFlowService extends Service {
    * @description Stop the agent of a task and keep the task
    * @summary In the queue of the task: refuses `409` "Nothing of this task is
    * running" when the agent's run is not active (a review, a setup or the checks
-   * at work are not the agent: Cancel is the way); cancels the run, settles the
+   * at work are not the agent: Cancel is the way), and `409` for a task given to
+   * a workflow: cancel the task, or the run in the workflow; cancels the run, settles the
    * task `blocked` with no notice, `holder` clear and `stoppedBy` `person` or
    * `agent` (the waiting keeps the `messageId` of an open question), writes a
    * `status` row with who stopped it and the reason and, when an agent stopped
@@ -1066,7 +1069,7 @@ export class TaskFlowService extends Service {
    * @param {TaskOrder & { reason?: string }} order - who stops it and why.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the blocked task.
-   * @throws {TaskTransitionError} (409) when nothing of this task is running.
+   * @throws {TaskTransitionError} (409) when nothing of this task is running, or when the task is a workflow's.
    * @category Tasks
    */
   async stop(
@@ -1090,7 +1093,8 @@ export class TaskFlowService extends Service {
    * before, is open and its agent does not work, and the lead at once for the
    * open main task when no lead turn runs; otherwise the row waits and `ended`
    * or `promptOf` deliver it later. A task that never ran answers
-   * `when it starts`; a busy run, a busy lead turn or a closed task leaves the
+   * `when it starts`; so does a task given to a workflow, whose next run takes
+   * the stored row in its input. A busy run, a busy lead turn or a closed task leaves the
    * row waiting. A person writing to a task he stopped releases it in one turn
    * with his text first and the rows that waited after it; a message for a task
    * the person stopped answers `held`. A cancelled task delivers nothing. A
@@ -3554,13 +3558,13 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Approve a task in review
-   * @summary Only from `in_review` and with no open child; a program approval of a code task whose branch or content moved after the approving review re-runs its checks and review instead (once, then waits for the person); otherwise cancels a run still active, closes the task with a `status`
+   * @summary Only from `in_review` and with no open child; a program approval of a code task whose branch or content moved after the approving review re-runs its checks and review instead (once, then waits for the person); a workflow run that holds the task at a gate is refused: its answer is given in the workflow; otherwise cancels a run still active, closes the task with a `status`
    * row in the thread and starts what waited.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { note?: string }} order - who approves and an optional note.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the done task.
-   * @throws {TaskTransitionError} (409) when the task is not in review.
+   * @throws {TaskTransitionError} (409) when the task is not in review, or when a workflow holds it at a gate.
    * @category Tasks
    * @memberOf module:harness/core/task
    */
