@@ -292,7 +292,7 @@ src/
       llm/       BaseLlmService, Mock, provider selection and the `@decaf-ts/harness/llm` contract (`public.ts`); no vendor code
       tools/     tool contract, registry, guarded pipeline, built-ins
       prompt/    system prompt and tool-schema assembly
-      agent/     Agent model + turn/step loop
+      agent/     Agent model + turn/step loop; AgentRulesService (`harness-agent-rules`) is the one owner of which rules hold (built-in `ask-user` rule and the user's rules pushed by the agents plugin), read by the `harness:agent-rules` prompt section
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
@@ -350,7 +350,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   session-auto-resume/ interrupted-turn recovery, resume/ask/off policy, crash-loop protection and recovery endpoints
   side-panel/  the side panel, on and locked: tabs, launcher and split panes (`plugins/side-panel/src/ui`, `@decaf-ts/harness-side-panel/ui`, `.../ui/shell`, `.../ui/registry`), the page registered by the Workspace, and its three settings (`closedTabs`, `openInNewConversation`, `closeWithLastTab`) at `/side-panel/settings`
   skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
-  agents/      agents plugin, on and locked: the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster) and `AgentsSettings` (limits of team runs and the test bench) at `/agents/settings`; the agent record, versions, hierarchy and run engine stay in core
+  agents/      agents plugin, on and locked: the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster, rules) and `AgentsSettings` (limits of team runs and the test bench, plus the question-card switch) at `/agents/settings`; its `AgentRule` rows (`harness_agent_rules`, built-in `ask-user` rule first) feed the core rules owner, and each agent stores its rule choice in its record and versions; the agent record, versions, hierarchy and run engine stay in core
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`); the live events are the
                updates item `Terminal` (item: page client id), with a WebSocket connection of the plugin's own; needs Node `^22.21.0 || >=24.9.0` (`shouldUpgradeCallback`)
