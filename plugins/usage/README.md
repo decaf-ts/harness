@@ -56,22 +56,31 @@ While the plugin is on, its `start()` listens to the notices of the tab (`DcfHar
 
 ## The page and the limits
 
-The Usage page and the usage section of the settings draw the same screen with the tabs **Overview** and **Budgets**
-(the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the chosen period (7, 14, 30 or
-92 days), the first page of calls, the names of the projects, tasks and agents from core `GET /ai/cost/names`, the
-budgets of `GET /ai/budgets` and the accounts of `GET /usage/accounts` together; it shows the tiles, the charts with the
-budget line, the tree by project, task and agent, the budget card with Edit, the provider limits with balances and the
-calls table by names. Budgets shows every limit of the installation or of a project (monthly cap, day, task, run, ask
-above, alert, at limit, cheaper model, provider and agent caps), the projects with a limit at alert first, the changes
-of `GET /changes` by page, and the "Change" window (`PUT /ai/budget` with only the changed fields, `null` for an emptied
-field, currency together with limit, and caps whole when changed). The address of `/usage` keeps the open tab and
-project (`?view=budgets&project=<id>`); in the settings the open tab stays in memory. When the plugin is off the page
-leads Home; the limits and `/ai/cost` stay in core.
+The Usage page and the usage section of the settings draw the same screen with the tabs **Overview**, **Conversations**,
+**Agents** and **Budgets** (the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the
+chosen period (7, 14, 30 or 92 days), the first page of calls, the names of the projects, tasks and agents from core
+`GET /ai/cost/names`, the budgets of `GET /ai/budgets` and the accounts of `GET /usage/accounts` together; it shows the
+tiles (the savings tile shows the money the cache saved and the share of the prompt that came from it), the charts with
+the budget line, the tree by project, task and agent, the budget card with Edit, the provider limits with balances and
+the calls table by names. Conversations reads `GET /ai/cost/sessions?from&to&page&limit&projectId` when its tab is opened
+the first time and again with the period or project; the title button opens the calls of the conversation
+(`GET /ai/cost/page?...&sessionId=`) under the table, the open link goes to its workspace, and a deleted conversation
+keeps its line with no link. Agents reads `GET /ai/cost/agents?from&to`: calls, tokens, cost, finished tasks, cost of each
+finished task, tries again and what trying again cost, with the monthly limit of each agent as a bar. Budgets shows
+every limit of the installation or of a project (monthly cap, day, task, run, ask above, alert, at limit, cheaper model,
+provider and agent caps), the projects with a limit at alert first, the changes of `GET /changes` by page, and the
+"Change" window (`PUT /ai/budget` with only the changed fields, `null` for an emptied field, currency together with
+limit, and caps whole when changed). The address of `/usage` keeps the open tab and project (`?view=budgets&project=<id>`);
+in the settings the open tab stays in memory. When the plugin is off the page leads Home; the limits and `/ai/cost` stay
+in core. The report endpoints (`/ai/cost/sessions`, `/ai/cost/agents`, `/ai/cost/page?sessionId=`) live in core
+`CostReportService` and `CostService`, and the `attempt` of a task try reaches each saved call through
+`AgenticRunService` and the agent loop.
 
 ## What it contributes
 
-- **Usage & Cost page** at `/usage` — the tabs Overview and Budgets: token usage and spend across models,
-  projects, tasks and agents, the budget and its guardrails, provider limits and the window that changes every limit.
+- **Usage & Cost page** at `/usage` — the tabs Overview, Conversations, Agents and Budgets: token usage and spend across
+  models, projects, tasks and agents, the conversations and their calls, the cost of each agent and each finished task,
+  the budget and its guardrails, provider limits and the window that changes every limit.
 - **Usage section** of the settings (`/settings/usage`, key `usage`, group `data`) — the same screens as the page,
   in the settings menu.
 - **Usage widget** `usage.by-model` — cost and token totals grouped by provider

@@ -164,8 +164,28 @@
         },
         "view": {
           "overview": "Overview",
+          "sessions": "Conversations",
+          "agents": "Agents",
           "budgets": "Budgets"
         },
+        "sessions": {
+          "title": "Cost of each conversation",
+          "name": "Conversation",
+          "last": "Last call",
+          "deleted": "deleted",
+          "untitled": "No title",
+          "callsOf": "Calls of {name}",
+          "open": "Open {name}"
+        },
+        "agents": {
+          "title": "Cost of each agent",
+          "finished": "Finished tasks",
+          "perFinished": "Cost of each finished task",
+          "retries": "Tries again",
+          "retrySpend": "Cost of trying again",
+          "noAgent": "No agent"
+        },
+        "cacheHit": "{percent}% of the prompt came from the cache",
         "period": {
           "label": "Period",
           "days": "Last {days} days"

@@ -120,6 +120,16 @@ function positiveInt(value: unknown, fallback: number, hardMax: number): number 
   return Math.min(parsed, hardMax);
 }
 
+/** Number of the try of a task run; absent stays absent (the first try). */
+function optionalAttempt(value: unknown): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed) || parsed < 1) {
+    throw new AgenticRunError("attempt must be a positive integer", "INVALID_REQUEST");
+  }
+  return parsed;
+}
+
 function budgetFrom(input: AgenticRunBudgetInput | undefined): AgenticRunBudget {
   const raw = input ?? {};
   return {
@@ -257,6 +267,8 @@ interface RunState {
   };
   /** Task the run works on, when it belongs to one. */
   taskId?: string;
+  /** Number of the try of its task; absent is the first (`1`). */
+  attempt?: number;
   /** Workflow run and block the run executes, when it is one block of a workflow. */
   block?: { runId: string; blockId: string };
   /** Listener of the model's pieces, when the caller asked for them. */
@@ -615,6 +627,7 @@ export class AgenticRunService extends Service {
     const { log } = (await this.logCtx(args, "start", true)).for(this.start);
     const rootAgentId = requiredText(request?.rootAgentId, "rootAgentId", 200);
     const taskId = optionalText(request?.taskId);
+    const attempt = optionalAttempt(request?.attempt);
     const block = request?.block
       ? {
           runId: requiredText(request.block.runId, "block.runId", 200),
@@ -781,6 +794,7 @@ export class AgenticRunService extends Service {
           }
         : {}),
       ...(taskId ? { taskId } : {}),
+      ...(attempt ? { attempt } : {}),
       ...(block ? { block } : {}),
       ...(request?.onChunk ? { onChunk: request.onChunk } : {}),
       ...(role ? { role } : {}),
@@ -898,6 +912,7 @@ export class AgenticRunService extends Service {
     try {
       const prompt = requiredText(input?.prompt, "prompt", MAX_TASK_PROMPT_CHARS);
       const messageId = requiredText(input?.messageId, "messageId", 120);
+      const attempt = optionalAttempt(input?.attempt);
       const source = input?.source;
       if (
         !source ||
@@ -1016,6 +1031,7 @@ export class AgenticRunService extends Service {
           },
         },
         taskId,
+        ...(attempt ? { attempt } : {}),
         ...(role ? { role } : {}),
         turn: 1 + continues,
         ...(previousContent !== undefined ? { content: previousContent } : {}),
@@ -1497,6 +1513,7 @@ export class AgenticRunService extends Service {
             runId: state.block ? state.block.runId : state.runId,
             ...(state.block ? { blockId: state.block.blockId } : {}),
             ...(state.taskId ? { taskId: state.taskId } : {}),
+            ...(state.attempt ? { attempt: state.attempt } : {}),
             signal: state.controller.signal,
             ...(state.onChunk ? { onChunk: state.onChunk } : {}),
             ...(state.credentialScope ? state.credentialScope : {}),
@@ -1515,6 +1532,7 @@ export class AgenticRunService extends Service {
         : {
             agentId: profile.agentId,
             runId: state.runId,
+            ...(state.attempt ? { attempt: state.attempt } : {}),
             signal: state.controller.signal,
             maxSteps: state.budget.maxSteps,
             ...(state.credentialScope ? state.credentialScope : {}),

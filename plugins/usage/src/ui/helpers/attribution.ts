@@ -14,6 +14,8 @@ export interface TokenTotals {
   readonly cache: number;
   /** Share of the prompt that came from the cache, in whole percent. */
   readonly cacheHitRate: number;
+  /** Money the cache saved on the calls whose price snapshot has both rates. */
+  readonly cacheSaved: number;
 }
 
 /** Calls of one project with one model of one provider. */
@@ -78,6 +80,7 @@ export function tokenTotals(rows: readonly HarnessCostRow[]): TokenTotals {
     output: sum("outputTokens"),
     cache: read + sum("cacheWriteTokens"),
     cacheHitRate: read + input > 0 ? Math.round((read / (read + input)) * 100) : 0,
+    cacheSaved: rows.reduce((total, row) => total + (row.cacheSaved ?? 0), 0),
   };
 }
 

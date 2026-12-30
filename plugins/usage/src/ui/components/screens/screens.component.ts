@@ -1,10 +1,12 @@
 /**
  * @module harness-usage/ui/components/screens
- * @description The usage screen: the overview with what the calls cost and the calls, the budgets with every limit,
- * and the window that changes a limit.
+ * @description The usage screen: the overview with what the calls cost and the calls, the conversations with what
+ * each cost, the agents with their finished tasks and tries, the budgets with every limit, and the window that
+ * changes a limit.
  * @summary Reads the sums, the first page of calls, the names, the budgets and the provider accounts together —
  * again on Retry or when the period or the provider changes — and gives the overview to the attribution and the
- * summary. The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
+ * summary. Conversations and Agents read when their tab opens the first time, once by key (period and project
+ * for conversations, period for agents). The budgets tab draws every limit of the chosen scope and the changes kept of them, and the window sends
  * one update with only the fields that changed. The tabs live in the address of `/usage` and in memory in the
  * settings. As the view Usage of the orchestration page (`workspaceId` given) it keeps what the teams slice gave it.
  */
@@ -74,7 +76,8 @@ import {
   type HarnessProviderLimit,
   type HarnessUsageBudget,
 } from "../attribution/attribution.component";
-import { DcfHarnessUsageSummaryComponent } from "../summary/summary.component";
+import { DcfHarnessUsageSummaryComponent, type HarnessAgentLimit } from "../summary/summary.component";
+import type { HarnessCostAgentLine, HarnessCostSessionLine } from "../../transport/cost-client";
 import { harnessUsageScreensTheme, type IHarnessUsageScreensTheme } from "./theme";
 
 /** Periods offered, in days. */
@@ -83,6 +86,10 @@ const PERIODS = [7, 14, 30, 92] as const;
 const DEFAULT_PERIOD = 92;
 /** Calls read by each page of the table, and again on each Show more. */
 const CALLS_PAGE = 50;
+/** Conversations read by each page of the conversations table. */
+const SESSIONS_PAGE = 50;
+/** Views in the order of the tabs. */
+const TABS = ["overview", "sessions", "agents", "budgets"] as const;
 /** Changes read by each page of the card Changes. */
 const CHANGES_PAGE = 10;
 /** Decimal marks accepted in a field of an amount. */
@@ -254,17 +261,20 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     this.addressIsPage() ? this.address().view : this.memoryView()
   );
   /** The open tab: a view with no tab yet is the overview. */
-  protected readonly view = computed<"overview" | "budgets">(() =>
-    this.askedView() === "budgets" ? "budgets" : "overview"
-  );
+  protected readonly view = computed<"overview" | "sessions" | "agents" | "budgets">(() => {
+    const asked = this.askedView();
+    return asked === "budgets" || asked === "sessions" || asked === "agents" ? asked : "overview";
+  });
   /** Index of the open tab. */
-  protected readonly tabIndex = computed(() => (this.view() === "budgets" ? 1 : 0));
+  protected readonly tabIndex = computed(() => Math.max(0, TABS.indexOf(this.view())));
   /** Project whose limits are shown, or `null` for all projects. */
   protected readonly project = computed<string | null>(() =>
     this.addressIsPage() ? this.address().project : this.memoryProject()
   );
   protected readonly tabs = [
     { key: "overview", title: "harness.ai.usage.view.overview" },
+    { key: "sessions", title: "harness.ai.usage.view.sessions" },
+    { key: "agents", title: "harness.ai.usage.view.agents" },
     { key: "budgets", title: "harness.ai.usage.view.budgets" },
   ] as const;
 
@@ -499,6 +509,45 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   /** Subject of the changes shown: the company or the project. */
   protected readonly changesSubject = computed(() => this.project() || "company");
 
+  /** Conversations of the chosen period and project. */
+  protected readonly sessionLines = signal<readonly HarnessCostSessionLine[]>([]);
+  protected readonly sessionsTotal = signal(0);
+  protected readonly sessionsLoading = signal(false);
+  protected readonly sessionsFailed = signal(false);
+  protected readonly sessionsMoreLoading = signal(false);
+  protected readonly sessionsMoreError = signal<string | null>(null);
+  private readonly sessionsKey = signal<string | null>(null);
+  private sessionsNextPage = 2;
+  private sessionsRequest = 0;
+  /** Agents of the chosen period. */
+  protected readonly agentLines = signal<readonly HarnessCostAgentLine[]>([]);
+  protected readonly agentsLoading = signal(false);
+  protected readonly agentsFailed = signal(false);
+  private readonly agentsKey = signal<string | null>(null);
+  private agentsRequest = 0;
+  /** Conversation opened into its calls, and the calls read for it. */
+  protected readonly openSessionId = signal<string | null>(null);
+  protected readonly sessionCalls = signal<readonly HarnessCostRow[]>([]);
+  protected readonly sessionCallsTotal = signal(0);
+  protected readonly sessionCallsLoading = signal(false);
+  protected readonly sessionCallsFailed = signal(false);
+  protected readonly sessionCallsMoreLoading = signal(false);
+  protected readonly sessionCallsMoreError = signal<string | null>(null);
+  private sessionNextPage = 2;
+  private sessionRequest = 0;
+  /** Limit of the month of each agent, from the company layer. */
+  protected readonly agentLimits = computed<Readonly<Record<string, HarnessAgentLimit>>>(() => {
+    const company = this.budgets()?.company;
+    const limits: Record<string, HarnessAgentLimit> = {};
+    if (!company) return limits;
+    for (const entry of company.agentUsage ?? []) {
+      if (entry.cap && entry.cap > 0) {
+        limits[entry.agentId] = { spent: entry.spent, cap: entry.cap, currency: company.currency };
+      }
+    }
+    return limits;
+  });
+
   /** The window of the limits. */
   protected readonly modalOpen = signal(false);
   protected readonly modalDraft = signal<BudgetDraft | null>(null);
@@ -560,6 +609,20 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       const subject = this.changesSubject();
       untracked(() => {
         if (subject && this.changesScope() !== subject) this.loadChanges(true);
+      });
+    });
+    effect(() => {
+      if (this.asView() || this.view() !== "sessions") return;
+      const key = `${this.period()}|${this.project() ?? ""}`;
+      untracked(() => {
+        if (this.sessionsKey() !== key) this.loadSessions(key, true);
+      });
+    });
+    effect(() => {
+      if (this.asView() || this.view() !== "agents") return;
+      const key = String(this.period());
+      untracked(() => {
+        if (this.agentsKey() !== key) this.loadAgents(key);
       });
     });
   }
@@ -624,6 +687,8 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
         if (!this.destroyed && request === this.costRequest) this.names.set(null);
       }
     );
+    const opened = this.openSessionId();
+    if (opened) this.openSession(opened);
   }
 
   /** Reads the budgets; its failure shows in the budgets tab with Retry. */
@@ -675,8 +740,148 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
 
   /** A tab was chosen. */
   protected chooseTab(index: number): void {
-    const view: UsageView = index === 1 ? "budgets" : "overview";
+    const view: UsageView = TABS[index] ?? "overview";
     this.setView(view);
+  }
+
+  /** Reads the conversations of the chosen period and project from the first page. */
+  protected loadSessions(key: string, reset: boolean): void {
+    if (!reset && this.sessionsMoreLoading()) return;
+    const request = ++this.sessionsRequest;
+    const page = reset ? 1 : this.sessionsNextPage;
+    this.sessionsKey.set(key);
+    if (reset) {
+      this.sessionsLoading.set(true);
+      this.sessionsFailed.set(false);
+      this.sessionsMoreError.set(null);
+      this.sessionLines.set([]);
+      this.sessionsTotal.set(0);
+      this.sessionsNextPage = 2;
+    } else {
+      this.sessionsMoreLoading.set(true);
+      this.sessionsMoreError.set(null);
+    }
+    this.client
+      .sessions(lastDays(this.period()), this.project(), page, SESSIONS_PAGE)
+      .then(
+        (answer) => {
+          if (this.destroyed || request !== this.sessionsRequest) return;
+          if (reset) {
+            this.sessionLines.set(answer.rows);
+          } else {
+            const seen = new Set(this.sessionLines().map((line) => line.sessionId));
+            this.sessionLines.update((lines) => [...lines, ...answer.rows.filter((line) => !seen.has(line.sessionId))]);
+            this.sessionsNextPage = page + 1;
+          }
+          this.sessionsTotal.set(
+            !reset && answer.rows.length < SESSIONS_PAGE ? this.sessionLines().length : answer.total
+          );
+        },
+        () => {
+          if (this.destroyed || request !== this.sessionsRequest) return;
+          if (reset) this.sessionsFailed.set(true);
+          else this.sessionsMoreError.set("harness.ai.usage.moreError");
+        }
+      )
+      .finally(() => {
+        if (this.destroyed || request !== this.sessionsRequest) return;
+        this.sessionsLoading.set(false);
+        this.sessionsMoreLoading.set(false);
+      });
+  }
+
+  /** Retry of the conversations card reads its first page again. */
+  protected retrySessions(): void {
+    this.loadSessions(`${this.period()}|${this.project() ?? ""}`, true);
+  }
+
+  /** Reads the next page of conversations. */
+  protected moreSessions(): void {
+    if (this.sessionsMoreLoading() || this.sessionLines().length >= this.sessionsTotal()) return;
+    this.loadSessions(this.sessionsKey() ?? `${this.period()}|${this.project() ?? ""}`, false);
+  }
+
+  /** Reads the agents of the chosen period. */
+  protected loadAgents(key: string): void {
+    const request = ++this.agentsRequest;
+    this.agentsKey.set(key);
+    this.agentsLoading.set(true);
+    this.agentsFailed.set(false);
+    this.client.agents(lastDays(this.period())).then(
+      (agents) => {
+        if (this.destroyed || request !== this.agentsRequest) return;
+        this.agentLines.set(agents);
+        this.agentsLoading.set(false);
+      },
+      () => {
+        if (this.destroyed || request !== this.agentsRequest) return;
+        this.agentsFailed.set(true);
+        this.agentsLoading.set(false);
+      }
+    );
+  }
+
+  /** Retry of the agents card reads the period again. */
+  protected retryAgents(): void {
+    this.loadAgents(String(this.period()));
+  }
+
+  /** Opens one conversation into its calls, or closes it with `null`. */
+  protected openSession(sessionId: string | null): void {
+    this.openSessionId.set(sessionId);
+    const request = ++this.sessionRequest;
+    this.sessionCalls.set([]);
+    this.sessionCallsTotal.set(0);
+    this.sessionCallsFailed.set(false);
+    this.sessionCallsMoreError.set(null);
+    this.sessionCallsMoreLoading.set(false);
+    this.sessionNextPage = 2;
+    if (!sessionId) {
+      this.sessionCallsLoading.set(false);
+      return;
+    }
+    this.sessionCallsLoading.set(true);
+    this.client.page(lastDays(this.period()), 1, CALLS_PAGE, sessionId).then(
+      (answer) => {
+        if (this.destroyed || request !== this.sessionRequest) return;
+        this.sessionCalls.set(answer.rows);
+        this.sessionCallsTotal.set(answer.total);
+        this.sessionCallsLoading.set(false);
+      },
+      () => {
+        if (this.destroyed || request !== this.sessionRequest) return;
+        this.sessionCallsFailed.set(true);
+        this.sessionCallsLoading.set(false);
+      }
+    );
+  }
+
+  /** Reads the next page of calls of the open conversation. */
+  protected moreSessionCalls(): void {
+    const sessionId = this.openSessionId();
+    if (!sessionId || this.sessionCallsMoreLoading() || this.sessionCalls().length >= this.sessionCallsTotal()) return;
+    const request = ++this.sessionRequest;
+    const page = this.sessionNextPage;
+    this.sessionCallsMoreLoading.set(true);
+    this.sessionCallsMoreError.set(null);
+    this.client.page(lastDays(this.period()), page, CALLS_PAGE, sessionId).then(
+      (answer) => {
+        if (this.destroyed || request !== this.sessionRequest) return;
+        this.sessionNextPage = page + 1;
+        const seen = new Set(this.sessionCalls().map((row) => row.id).filter(Boolean));
+        const fresh = answer.rows.filter((row) => !row.id || !seen.has(row.id));
+        this.sessionCalls.update((rows) => [...rows, ...fresh]);
+        this.sessionCallsTotal.set(
+          answer.rows.length < CALLS_PAGE ? this.sessionCalls().length : answer.total
+        );
+        this.sessionCallsMoreLoading.set(false);
+      },
+      () => {
+        if (this.destroyed || request !== this.sessionRequest) return;
+        this.sessionCallsMoreError.set("harness.ai.usage.moreError");
+        this.sessionCallsMoreLoading.set(false);
+      }
+    );
   }
 
   /** Opens the budgets tab. */

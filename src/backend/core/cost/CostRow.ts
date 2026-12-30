@@ -51,6 +51,13 @@ export class CostRow extends Model {
   @column("block_id")
   blockId?: string;
 
+  /**
+   * @description Number of the try of the task when it was not the first
+   * @summary Absent means the first try (`1`); stored only above `1`.
+   */
+  @column("attempt")
+  attempt?: number;
+
   @required()
   @column("provider")
   provider!: string;

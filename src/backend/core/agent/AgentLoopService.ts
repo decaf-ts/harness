@@ -141,6 +141,8 @@ export interface AgentTurnOptions {
    */
   organizationId?: string;
   taskId?: string;
+  /** Number of the try of the task; absent is the first (`1`). Written into every `assistant/message` payload. */
+  attempt?: number;
   /** Workflow block of the run, when the turn is one block of a workflow. */
   blockId?: string;
   runId?: string;
@@ -1616,6 +1618,7 @@ export class AgentLoopService extends Service {
                 sessionId,
                 ...(options.projectId ? { projectId: options.projectId } : {}),
                 ...(options.taskId ? { taskId: options.taskId } : {}),
+                ...(options.attempt ? { attempt: options.attempt } : {}),
                 ...(options.blockId ? { blockId: options.blockId } : {}),
                 ...(partialUsage ? { usage: partialUsage } : {}),
               });
@@ -1670,6 +1673,7 @@ export class AgentLoopService extends Service {
           sessionId,
           ...(options.projectId ? { projectId: options.projectId } : {}),
           ...(options.taskId ? { taskId: options.taskId } : {}),
+          ...(options.attempt ? { attempt: options.attempt } : {}),
           ...(options.blockId ? { blockId: options.blockId } : {}),
         };
         await appendAndEmit("assistant/message", assistantPayload);

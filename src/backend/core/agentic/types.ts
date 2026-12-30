@@ -130,6 +130,8 @@ export interface AgenticRunRequest {
   placeInstructions?: string;
   /** What the run does for its task: work (`work`, the default) or review it (`review`, reads only). */
   role?: "work" | "review";
+  /** Number of the try of the task; absent is the first (`1`). Every call of the run is stored with it. */
+  attempt?: number;
 }
 
 /**
@@ -142,6 +144,8 @@ export interface AgenticRunContinueInput {
   prompt: string;
   messageId: string;
   source: { kind: "task"; taskId: string };
+  /** Number of the try of the task; absent is the first (`1`). Every call of the turn is stored with it. */
+  attempt?: number;
 }
 
 /**

@@ -5,7 +5,7 @@ import { expose } from "@decaf-ts/for-nest";
 import { CostService, type CostTotals } from "../../core/cost/CostService";
 import { CostRow } from "../../core/cost/CostRow";
 import type { CostDay, CostGroup } from "../../core/cost/days";
-import { CostReportService, type CostReportNames } from "../services/CostReportService";
+import { CostReportService, type CostReportAgents, type CostReportNames, type CostReportSessionsPage } from "../services/CostReportService";
 
 // Core cannot import `expose`; a generated route would write calls around the service.
 expose("never")(CostRow);
@@ -77,6 +77,7 @@ export class CostController {
    * @param {string} to - last day, included, `YYYY-MM-DD`.
    * @param {string} [page] - page number from 1; 1 when absent.
    * @param {string} [limit] - calls per page from 1 to 600; 50 when absent.
+   * @param {string} [sessionId] - only the calls of this conversation.
    * @return {Promise<{ rows: CostRow[], total: number }>} this page's calls and how many the range has.
    * @throws {HarnessError} (400) when a day is missing or not real, `from` is after `to`, or `page` or `limit`
    * is not a whole number in range.
@@ -88,9 +89,51 @@ export class CostController {
     @Query("from") from: string,
     @Query("to") to: string,
     @Query("page") page?: string,
-    @Query("limit") limit?: string
+    @Query("limit") limit?: string,
+    @Query("sessionId") sessionId?: string
   ): Promise<{ rows: CostRow[]; total: number }> {
-    return costs().page(from, to, page, limit);
+    return costs().page(from, to, page, limit, sessionId);
+  }
+
+  /**
+   * @description Read the conversations of a range of local days with what each one cost, the most expensive first
+   * @param {string} from - first day, `YYYY-MM-DD`.
+   * @param {string} to - last day, included, `YYYY-MM-DD`.
+   * @param {string} [projectId] - only the conversations with calls of this project.
+   * @param {string} [page] - page number from 1; 1 when absent.
+   * @param {string} [limit] - conversations per page from 1 to 100; 50 when absent.
+   * @return {Promise<CostReportSessionsPage>} the page of conversations and how many the range has.
+   * @throws {HarnessError} (400) when a day is missing or not real, `from` is after `to`, or `page` or `limit`
+   * is not a whole number in range.
+   * @method
+   * @memberOf CostController
+   */
+  @Get("cost/sessions")
+  sessions(
+    @Query("from") from: string,
+    @Query("to") to: string,
+    @Query("projectId") projectId?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ): Promise<CostReportSessionsPage> {
+    return this.reports.sessions({ from, to, projectId, page, limit });
+  }
+
+  /**
+   * @description Read the agents of a range of local days with what each one cost, its finished tasks and what trying again cost
+   * @param {string} from - first day, `YYYY-MM-DD`.
+   * @param {string} to - last day, included, `YYYY-MM-DD`.
+   * @return {Promise<CostReportAgents>} one line for each agent, the most expensive first.
+   * @throws {HarnessError} (400) when a day is missing or not real, or `from` is after `to`.
+   * @method
+   * @memberOf CostController
+   */
+  @Get("cost/agents")
+  async agents(
+    @Query("from") from: string,
+    @Query("to") to: string
+  ): Promise<CostReportAgents> {
+    return { agents: await this.reports.agents({ from, to }) };
   }
 
   /**

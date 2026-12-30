@@ -15,7 +15,7 @@
   }
 
   <ngx-decaf-harness-settings-card
-    title="harness.ai.usage.calls"
+    [title]="cardTitle()"
     [loading]="loading()"
     [error]="error() ?? ''"
     (retryEvent)="retryEvent.emit()"
@@ -23,68 +23,192 @@
     @if (!error()) {
       <div [ngClass]="slots.cardBody">
         <div [ngClass]="slots.cardHead">
+          <ng-content select="[summaryHead]" />
           <ngx-decaf-badge color="light" data-testid="usage-summary-calls">
-            {{ count(totalCalls()) }} {{ "harness.ai.usage.calls" | translate }}
+            {{ count(totalLines()) }} {{ badgeKey() | translate }}
           </ngx-decaf-badge>
         </div>
-        @if (rows().length) {
+        @if (hasLines()) {
           <div
             [ngClass]="slots.tableWrap"
             tabindex="0"
             role="region"
-            [attr.aria-label]="'harness.ai.usage.tableCaption' | translate"
+            [attr.aria-label]="cardTitle() | translate"
           >
-            <table [ngClass]="slots.table">
-              <caption class="sr-only">
-                {{ "harness.ai.usage.tableCaption" | translate }}
-              </caption>
-              <thead>
-                <tr>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.createdAt" | translate }}</th>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.provider" | translate }}</th>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.model" | translate }}</th>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.project" | translate }}</th>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.task" | translate }}</th>
-                  <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.agent" | translate }}</th>
-                  <th scope="col" [ngClass]="[slots.headCell, slots.secondary]">{{ "harness.ai.usage.run" | translate }}</th>
-                  <th scope="col" [ngClass]="[slots.headCell, slots.secondary]">{{ "harness.ai.usage.session" | translate }}</th>
-                  <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
-                  <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
-                  <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (row of rows(); track row.id ?? $index) {
+            @if (kind() === "sessions") {
+              <table [ngClass]="slots.table" data-testid="usage-summary-sessions">
+                <caption class="sr-only">
+                  {{ cardTitle() | translate }}
+                </caption>
+                <thead>
                   <tr>
-                    <td [ngClass]="slots.cell">{{ timestamp(row.createdAt) }}</td>
-                    <td [ngClass]="slots.cell">{{ row.provider }}</td>
-                    <td [ngClass]="slots.cell">{{ row.model }}</td>
-                    <td [ngClass]="slots.cell">{{ nameOf("project", row.projectId) }}</td>
-                    <td [ngClass]="slots.cell">{{ nameOf("task", row.taskId) }}</td>
-                    <td [ngClass]="slots.cell">{{ nameOf("agent", row.agentId) }}</td>
-                    <td [ngClass]="[slots.cell, slots.secondary]">{{ row.runId || "—" }}</td>
-                    <td [ngClass]="[slots.cell, slots.secondary]">{{ row.sessionId || "—" }}</td>
-                    <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
-                    <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
-                    <td [ngClass]="[slots.cell, slots.numeric]">
-                      @if (row.priceKnown === false) {
-                        @if (row.totalCost > 0) {
-                          {{ money(row.totalCost, row.currency) }} ·
-                        }
-                        {{ "harness.ai.usage.priceUnknown" | translate }}
-                      } @else {
-                        {{ money(row.totalCost, row.currency) }}
-                      }
-                    </td>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.sessions.name" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.project" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.calls" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.secondary]">{{ "harness.ai.usage.sessions.last" | translate }}</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (line of sessionLines(); track line.sessionId) {
+                    <tr [attr.data-testid]="'usage-session-row-' + line.sessionId">
+                      <td [ngClass]="slots.cell">
+                        <div [ngClass]="slots.sessionName">
+                          <ngx-decaf-button
+                            type="button"
+                            fill="clear"
+                            size="small"
+                            [ariaExpanded]="opened() === line.sessionId"
+                            [ariaLabel]="('harness.ai.usage.sessions.callsOf' | translate: { name: sessionName(line) })"
+                            [attr.data-testid]="'usage-session-toggle-' + line.sessionId"
+                            (clickEvent)="toggleSession(line)"
+                          >
+                            {{ sessionName(line) }}
+                          </ngx-decaf-button>
+                          @if (line.deleted) {
+                            <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light">
+                              {{ "harness.ai.usage.sessions.deleted" | translate }}
+                            </ngx-decaf-badge>
+                          }
+                          @if (!line.deleted && line.workspaceId) {
+                            <ngx-decaf-button
+                              type="button"
+                              fill="outline"
+                              color="default"
+                              size="small"
+                              [className]="rowButtonClass"
+                              [ariaLabel]="('harness.ai.usage.sessions.open' | translate: { name: sessionName(line) })"
+                              [attr.data-testid]="'usage-session-open-' + line.sessionId"
+                              (clickEvent)="openConversation(line)"
+                            >
+                              <ngx-decaf-icon name="external-link" size="small" aria-hidden="true" />
+                            </ngx-decaf-button>
+                          }
+                        </div>
+                      </td>
+                      <td [ngClass]="slots.cell">{{ nameOf("project", line.projectId) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.calls) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.inputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.outputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ costText(line.spend, line.priceUnknown) }}</td>
+                      <td [ngClass]="[slots.cell, slots.secondary]">{{ timestamp(line.lastAt) }}</td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else if (kind() === "agents") {
+              <table [ngClass]="slots.table" data-testid="usage-summary-agents">
+                <caption class="sr-only">
+                  {{ cardTitle() | translate }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.agent" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.calls" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.agents.finished" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.agents.perFinished" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.agents.retries" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.agents.retrySpend" | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (line of agentLines(); track line.agentId ?? "none") {
+                    <tr [attr.data-testid]="'usage-agent-row-' + (line.agentId ?? 'none')">
+                      <td [ngClass]="slots.cell">
+                        <div [ngClass]="slots.agentName">
+                          <span>{{ agentLabel(line) }}</span>
+                          @if (agentLimit(line.agentId); as limit) {
+                            <ngx-decaf-progress
+                              size="small"
+                              [value]="percent(limit.spent, limit.cap)"
+                              [ariaLabel]="agentLabel(line)"
+                              [className]="slots.meterBar"
+                            />
+                          }
+                        </div>
+                      </td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.calls) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.inputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.outputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ costText(line.spend, line.priceUnknown) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.finishedTasks) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">
+                        @if (line.costPerFinished; as cost) {
+                          {{ money(cost.amount, cost.currency) }}
+                        } @else {
+                          —
+                        }
+                      </td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(line.retries) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">
+                        @if (line.retrySpend.length) {
+                          {{ spendText(line.retrySpend) }}
+                        } @else {
+                          —
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <table [ngClass]="slots.table">
+                <caption class="sr-only">
+                  {{ "harness.ai.usage.tableCaption" | translate }}
+                </caption>
+                <thead>
+                  <tr>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.createdAt" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.provider" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.model" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.project" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.task" | translate }}</th>
+                    <th scope="col" [ngClass]="slots.headCell">{{ "harness.ai.usage.agent" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.secondary]">{{ "harness.ai.usage.run" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.secondary]">{{ "harness.ai.usage.session" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.inputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.outputTokens" | translate }}</th>
+                    <th scope="col" [ngClass]="[slots.headCell, slots.numeric]">{{ "harness.ai.usage.cost" | translate }}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  @for (row of rows(); track row.id ?? $index) {
+                    <tr>
+                      <td [ngClass]="slots.cell">{{ timestamp(row.createdAt) }}</td>
+                      <td [ngClass]="slots.cell">{{ row.provider }}</td>
+                      <td [ngClass]="slots.cell">{{ row.model }}</td>
+                      <td [ngClass]="slots.cell">{{ nameOf("project", row.projectId) }}</td>
+                      <td [ngClass]="slots.cell">{{ nameOf("task", row.taskId) }}</td>
+                      <td [ngClass]="slots.cell">{{ nameOf("agent", row.agentId) }}</td>
+                      <td [ngClass]="[slots.cell, slots.secondary]">{{ row.runId || "—" }}</td>
+                      <td [ngClass]="[slots.cell, slots.secondary]">{{ row.sessionId || "—" }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.inputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">{{ count(row.outputTokens) }}</td>
+                      <td [ngClass]="[slots.cell, slots.numeric]">
+                        @if (row.priceKnown === false) {
+                          @if (row.totalCost > 0) {
+                            {{ money(row.totalCost, row.currency) }} ·
+                          }
+                          {{ "harness.ai.usage.priceUnknown" | translate }}
+                        } @else {
+                          {{ money(row.totalCost, row.currency) }}
+                        }
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            }
           </div>
           @if (moreError(); as failed) {
             <p [ngClass]="slots.moreError" data-testid="usage-summary-more-error">{{ failed | translate }}</p>
           }
-          @if (rows().length < totalCalls()) {
+          @if (shown() < totalLines()) {
             <div>
               <ngx-decaf-button
                 type="button"

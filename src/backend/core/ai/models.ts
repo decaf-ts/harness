@@ -264,6 +264,8 @@ export interface LlmCostRowInput {
   sessionId?: string;
   stepId?: string;
   blockId?: string;
+  /** Number of the try of the task; absent is the first (`1`). */
+  attempt?: number;
   provider: string;
   model: string;
   usage: LlmUsage;

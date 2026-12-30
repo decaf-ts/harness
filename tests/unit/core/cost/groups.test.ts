@@ -220,3 +220,39 @@ describe("the cost service with cost tracking off", () => {
     await expect(service.page("2026-06-10", "2026-06-10", 0, 50)).rejects.toMatchObject({ code: 400 });
   });
 });
+
+describe("the money the cache saved", () => {
+  const at = new Date(2026, 5, 10, 12, 0, 0).getTime();
+  const call = (id: string, cacheReadTokens: number, priceSnapshot?: Record<string, any>): CostRow =>
+    ({
+      id,
+      provider: "openai",
+      model: "gpt-4o",
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens,
+      cacheWriteTokens: 0,
+      totalCost: 0,
+      currency: "USD",
+      priceKnown: true,
+      priceSnapshot,
+      createdAt: at,
+    } as unknown as CostRow);
+
+  it("the money the cache saved, only with both prices known", () => {
+    const saved = foldGroups([
+      call("full", 1_000_000, { inputPerMillion: 10, cacheReadPerMillion: 2 }),
+    ]);
+    expect(saved[0].cacheSaved).toBeCloseTo(8, 6);
+    const missing = foldGroups([call("no-read-rate", 1_000_000, { inputPerMillion: 10 })]);
+    expect(missing[0].cacheSaved).toBe(0);
+    const missingInput = foldGroups([call("no-input-rate", 1_000_000, { cacheReadPerMillion: 2 })]);
+    expect(missingInput[0].cacheSaved).toBe(0);
+    const none = foldGroups([call("snapshotless", 1_000_000)]);
+    expect(none[0].cacheSaved).toBe(0);
+    const inverted = foldGroups([
+      call("inverted", 1_000_000, { inputPerMillion: 2, cacheReadPerMillion: 10 }),
+    ]);
+    expect(inverted[0].cacheSaved).toBe(0);
+  });
+});

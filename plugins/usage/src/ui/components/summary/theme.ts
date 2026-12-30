@@ -17,6 +17,9 @@
  * @property {string} numeric - added to a cell with a number.
  * @property {string} secondary - added to a column that a narrow screen leaves out.
  * @property {string} moreError - the text after the rows when the next page failed.
+ * @property {string} sessionName - the conversation name with its open link.
+ * @property {string} agentName - the agent name with its limit bar.
+ * @property {string} meterBar - the bar of the limit of an agent, as in the attribution.
  */
 export interface IHarnessUsageSummaryTheme {
   readonly root: string;
@@ -30,6 +33,9 @@ export interface IHarnessUsageSummaryTheme {
   readonly numeric: string;
   readonly secondary: string;
   readonly moreError: string;
+  readonly sessionName: string;
+  readonly agentName: string;
+  readonly meterBar: string;
 }
 
 /** @const harnessUsageSummaryTheme @type {IHarnessUsageSummaryTheme} */
@@ -47,4 +53,7 @@ export const harnessUsageSummaryTheme = {
   numeric: "text-right! tabular-nums",
   secondary: "max-md:hidden",
   moreError: "text-xs text-[var(--dcf-harness-color-text-danger)]",
+  sessionName: "flex flex-wrap items-center gap-2",
+  agentName: "flex min-w-32 flex-col gap-1",
+  meterBar: "min-w-32 flex-1",
 } as const satisfies IHarnessUsageSummaryTheme;

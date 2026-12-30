@@ -164,8 +164,28 @@
         },
         "view": {
           "overview": "Visão geral",
+          "sessions": "Conversas",
+          "agents": "Agentes",
           "budgets": "Orçamentos"
         },
+        "sessions": {
+          "title": "Custo de cada conversa",
+          "name": "Conversa",
+          "last": "Última chamada",
+          "deleted": "excluída",
+          "untitled": "Sem título",
+          "callsOf": "Chamadas de {name}",
+          "open": "Abrir {name}"
+        },
+        "agents": {
+          "title": "Custo de cada agente",
+          "finished": "Tarefas concluídas",
+          "perFinished": "Custo de cada tarefa concluída",
+          "retries": "Novas tentativas",
+          "retrySpend": "Custo de tentar de novo",
+          "noAgent": "Sem agente"
+        },
+        "cacheHit": "{percent}% do prompt veio do cache",
         "period": {
           "label": "Período",
           "days": "Últimos {days} dias"

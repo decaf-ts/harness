@@ -131,8 +131,10 @@
           }
           <div data-testid="usage-cost-cache-savings">
             <p [ngClass]="slots.tileLabel">{{ "harness.ai.usage.savedByCache" | translate }}</p>
-            <p [ngClass]="slots.tileValue">{{ tokens().cacheHitRate }}%</p>
-            <p [ngClass]="slots.tileNote">{{ "harness.ai.usage.cacheTokens" | translate }}: {{ count(tokens().cache) }}</p>
+            <p [ngClass]="slots.tileValue">{{ money(tokens().cacheSaved, currency()) }}</p>
+            <p [ngClass]="slots.tileNote">
+              {{ "harness.ai.usage.cacheHit" | translate: { percent: tokens().cacheHitRate } }}
+            </p>
           </div>
           @if (orchestration()) {
             <div data-testid="usage-cost-per-finished">
