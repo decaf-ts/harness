@@ -55,6 +55,7 @@ import { AgentConversationsController } from "./controllers/agent-conversations.
 import { CommandsController } from "./controllers/commands.controller";
 import { ProjectController } from "./controllers/projects.controller";
 import { BoardController } from "./controllers/board.controller";
+import { BoardSourcesController } from "./controllers/board-sources.controller";
 import { CredentialsController } from "./controllers/credentials.controller";
 import { IntegrationsController } from "./controllers/integrations.controller";
 import { ScopingController } from "./controllers/scoping.controller";
@@ -270,6 +271,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     AgentConversationsController,
     CommandsController,
     ProjectController,
+    BoardSourcesController,
     BoardController,
     CredentialsController,
     IntegrationsController,

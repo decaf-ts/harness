@@ -288,6 +288,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/orchestrations", "read the past orchestrations"),
   r("GET", "/agent-conversations", "read the agents of a workspace"),
   r("GET", "/board/sources", "read board sources"),
+  r("GET", "/board/sources/settings", "read board source settings"),
   r("GET", "/board/sources/:sourceId/effective", "read board source settings"),
   r("GET", "/graph", "read graph"),
   r("POST", "/graph/validate", "validate graph"),

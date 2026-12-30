@@ -30,15 +30,31 @@ effective integration binding instead:
 |:--|:--|
 | `baseUrl` | GitHub API base. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
 | `owner`, `repo` | Repository to read. |
-| `state` | `open` (default), `closed`, or `all`. |
-| `limit` | Maximum issues to read; capped at 100. |
+| `state` | `open`, `closed`, or `all` (default in the source settings). |
+| `limit` | Maximum issues for the legacy single-page path; capped at 100. |
 | `timeout` | Request timeout. |
 
 The token comes from `scope.credential.binding.secretRef` (`secretRef:NAME` or
-`${credential:NAME}`) and is resolved from the environment. Only
-provider-namespaced names are accepted: `GITHUB_*`, `GH_*`, or
+`${credential:NAME}`). The secret vault is read first (`exists(name)` then
+`retrieve(name)`), and the environment is used when no vault or no such name
+exists. Only provider-namespaced names are accepted: `GITHUB_*`, `GH_*`, or
 `HARNESS_GITHUB_*`. The secret is never returned or logged. `allowHttpBaseUrl`
 and `allowPrivateBaseUrl` widen the URL policy only when explicitly configured.
+The settings routes (`BoardSyncService`) store the key in the vault as
+`GITHUB_BOARD_<8>`.
+
+`BoardGithubService` (in this plugin) adds `issuesPage({ page, state, since })`
+to `GithubService`: `/repos/<owner>/<repo>/issues` sorted by updated desc, 100
+per page, `since` in ISO, pull requests left out, and `last: true` when the raw
+answer had fewer than 100 rows. Intake reads up to 10 pages and stops at the
+last one. `externalId` is `<owner>/<repo>#<number>`; `externalStatus` is `open`
+or `closed`; `labels` and `updatedAt` come from the issue. `check` reads the
+repository (`getRepository`); `knows` recognizes
+`https://<host>/<owner>/<repo>/issues/<n>` (the binding's `baseUrl` host,
+with `api.github.com` mapped to `github.com`, else `github.com`); `pick` refuses
+addresses of another repository or host with "Not a GitHub issue address" and
+walks the pages with `state: "all"` until each issue is found, else answers
+"Not among the last 1,000 issues".
 
 ## Enable and disable
 
@@ -67,8 +83,8 @@ read from `plugins/board-github` in place and needs no npm-workspace symlink.
 
 - The `@decaf-ts/harness-board` plugin enabled so the board and its source
   registry exist.
-- A GitHub token in the environment, under an accepted prefix, referenced by the
-  integration binding for a scoped pull.
+- A GitHub token in the secret vault or the environment, under an accepted
+  prefix, referenced by the integration binding for a scoped pull.
 - The package built before boot, or an equivalent npm-installed copy.
 
 ## Troubleshooting

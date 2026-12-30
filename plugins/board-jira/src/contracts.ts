@@ -80,6 +80,71 @@ export interface ExternalTaskInput {
   assignee?: string;
   externalUrl?: string;
   branch?: string;
+  /** Name of the status in the source, as it comes. */
+  externalStatus?: string;
+  /** Labels of the ticket. */
+  labels?: string[];
+  /** When the ticket was last updated, in epoch milliseconds. */
+  updatedAt?: number;
+}
+
+/**
+ * @description What a card does when the ticket of a source changes status.
+ * @typedef {("none"|"run"|"stop"|"archive")} BoardSourceStatusAction
+ */
+export type BoardSourceStatusAction = "none" | "run" | "stop" | "archive";
+
+/**
+ * @description One mapped status of a source.
+ * @interface BoardSourceStatusMapRow
+ */
+export interface BoardSourceStatusMapRow {
+  from: string;
+  columnId: string;
+  action: BoardSourceStatusAction;
+}
+
+/**
+ * @description Paths of the ticket fields a source reads.
+ * @interface BoardSourceFieldMap
+ */
+export interface BoardSourceFieldMap {
+  title?: string;
+  description?: string;
+  priority?: string;
+  labels?: string;
+  sprint?: string;
+}
+
+/**
+ * @description Mapping of a board column back to a status of the ticket.
+ * @interface BoardSourceStatusBack
+ */
+export interface BoardSourceStatusBack {
+  columnId: string;
+  to: string;
+}
+
+/**
+ * @description Settings of one board source, held in its integration binding.
+ * @interface BoardSourceConfig
+ */
+export interface BoardSourceConfig {
+  baseUrl?: string;
+  username?: string;
+  projectKeys?: string[];
+  jql?: string;
+  owner?: string;
+  repo?: string;
+  state?: "open" | "all";
+  everyMinutes: number;
+  direction: "pull" | "both" | "push";
+  createTasks: boolean;
+  statusMap: BoardSourceStatusMapRow[];
+  fieldMap: BoardSourceFieldMap;
+  writeStatus: boolean;
+  statusBack: BoardSourceStatusBack[];
+  writeEvidence: boolean;
 }
 
 /**
@@ -138,6 +203,7 @@ export interface BoardIntakeScope {
   workspaceId?: string;
   integration?: BoardIntakeIntegration;
   credential?: BoardIntakeCredential;
+  config?: BoardSourceConfig;
 }
 
 /**
@@ -156,7 +222,25 @@ export interface BoardSourceProvider {
    * omitted for an unscoped pull that uses global settings.
    * @returns {Promise<ExternalTaskInput[]>} normalized external tasks.
    */
-  intake(scope?: BoardIntakeScope): Promise<ExternalTaskInput[]>;
+  intake(
+    scope?: BoardIntakeScope,
+    options?: { since?: number }
+  ): Promise<ExternalTaskInput[]>;
+  /**
+   * Test the connection of the source without creating anything.
+   */
+  check?(scope?: BoardIntakeScope): Promise<void>;
+  /**
+   * Bring tickets named by addresses.
+   */
+  pick?(
+    links: readonly string[],
+    scope?: BoardIntakeScope
+  ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]>;
+  /**
+   * Whether an address is a ticket of this source.
+   */
+  knows?(link: string, scope?: BoardIntakeScope): boolean;
 }
 
 /**

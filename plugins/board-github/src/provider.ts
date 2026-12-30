@@ -1,10 +1,13 @@
 import "reflect-metadata";
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { Service } from "@decaf-ts/core";
 import {
   GithubService,
+  type GithubIssue,
   type GithubServiceConfig,
 } from "@decaf-ts/integrations/devops/github";
+import { httpError } from "@decaf-ts/integrations/shared/http";
 import {
   CredentialResolver,
   type SecretPayload,
@@ -25,11 +28,71 @@ import type {
  * @interface GithubListClient
  */
 export interface GithubListClient {
-  listIssues(options?: {
+  listIssues?(options?: {
     state?: "open" | "closed" | "all";
     limit?: number;
     page?: number;
   }): Promise<unknown[]>;
+  issuesPage?(input: {
+    page: number;
+    state: "open" | "closed" | "all";
+    since?: number;
+  }): Promise<{ issues: GithubIssue[]; last: boolean }>;
+  getRepository?(): Promise<unknown>;
+}
+
+/** The parcel of the secret vault this provider reads. */
+interface SecretVault {
+  exists(name: string): Promise<boolean>;
+  retrieve(name: string): Promise<string>;
+}
+
+/**
+ * @description GitHub service with one page of issue rows as the API answers it.
+ * @summary `issuesPage` reads `/repos/<owner>/<repo>/issues` ordered by
+ * updated desc, 100 per page and with `since` in ISO, drops pull requests and
+ * maps each issue with `mapIssue`; `last` is true when the raw answer had
+ * fewer than 100 rows before pull requests were taken out.
+ * @class BoardGithubService
+ * @extends GithubService
+ * @category Board
+ */
+export class BoardGithubService extends GithubService {
+  /**
+   * @description One page of GitHub issues, pull requests left out.
+   * @param {{ page: number; state: "open" | "closed" | "all"; since?: number }} input - page number, state filter and last update epoch ms.
+   * @returns {Promise<{ issues: GithubIssue[]; last: boolean }>} mapped issues and whether this was the last page.
+   */
+  async issuesPage(input: {
+    page: number;
+    state: "open" | "closed" | "all";
+    since?: number;
+  }): Promise<{ issues: GithubIssue[]; last: boolean }> {
+    try {
+      const response = await this.client.get(`${this.repoPath()}/issues`, {
+        params: {
+          state: input.state,
+          sort: "updated",
+          direction: "desc",
+          per_page: 100,
+          page: input.page,
+          ...(input.since !== undefined
+            ? { since: new Date(input.since).toISOString() }
+            : {}),
+        },
+      });
+      const raw = Array.isArray(response.data)
+        ? (response.data as Record<string, unknown>[])
+        : [];
+      const last = raw.length < 100;
+      const issues = raw
+        .filter((entry) => !entry["pull_request"])
+        .map((entry) => this.mapIssue(entry, {}));
+      return { issues, last };
+    } catch (error) {
+      throw httpError("GitHub", "list issues", error);
+    }
+  }
 }
 
 /**
@@ -65,6 +128,7 @@ export interface GithubBoardSourceProviderOptions {
 
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
+const MAX_PAGES = 10;
 const GITHUB_SECRET_PREFIXES = ["GITHUB_", "GH_", "HARNESS_GITHUB_"] as const;
 
 function asText(value: unknown): string | undefined {
@@ -426,6 +490,24 @@ async function safeBaseUrl(
  * @function environmentSecretResolver
  * @memberOf module:harness-board-github
  */
+function vaultOf(): SecretVault | undefined {
+  try {
+    const store = Service.get("harness-secret-store") as unknown as
+      | SecretVault
+      | undefined;
+    if (
+      store &&
+      typeof store.exists === "function" &&
+      typeof store.retrieve === "function"
+    ) {
+      return store;
+    }
+  } catch {
+    // No vault in this process; the environment is used as before.
+  }
+  return undefined;
+}
+
 function environmentSecretResolver(
   prefixes: readonly string[]
 ): BoardIntakeSecretResolver {
@@ -455,6 +537,11 @@ function environmentSecretResolver(
         throw new Error(
           "The GitHub credential secret reference is outside the permitted secret namespace"
         );
+      }
+      const vault = vaultOf();
+      if (vault) {
+        const saved = await vault.exists(name).catch(() => false);
+        if (saved) return vault.retrieve(name);
       }
       const resolved = await resolver.resolveReference(name);
       return resolved.value;
@@ -526,12 +613,80 @@ function mapPriority(labels: unknown): TaskPriority | undefined {
  * console.log((await provider.intake()).length);
  * ```
  */
+function mergedConfig(scope?: BoardIntakeScope): Record<string, unknown> {
+  return {
+    ...((scope?.integration?.binding?.config ?? {}) as Record<string, unknown>),
+    ...((scope?.config ?? {}) as unknown as Record<string, unknown>),
+  };
+}
+
+function labelsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const labels: string[] = [];
+  for (const entry of value) {
+    const text =
+      typeof entry === "string"
+        ? asText(entry)
+        : entry && typeof entry === "object"
+          ? asText((entry as Record<string, unknown>).name)
+          : undefined;
+    if (text && !labels.includes(text)) labels.push(text);
+  }
+  return labels;
+}
+
+function timestampOf(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || !value.trim().length) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function githubLink(
+  link: string
+): { owner: string; repo: string; number: number; host: string } | undefined {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:") return undefined;
+  let segments: string[];
+  try {
+    segments = url.pathname
+      .split("/")
+      .filter(Boolean)
+      .map((segment) => decodeURIComponent(segment));
+  } catch {
+    return undefined;
+  }
+  if (segments.length !== 4 || segments[2] !== "issues") return undefined;
+  if (!/^\d+$/.test(segments[3])) return undefined;
+  return {
+    owner: segments[0],
+    repo: segments[1],
+    number: Number(segments[3]),
+    host: canonicalHost(url.hostname),
+  };
+}
+
+function hostOfBase(baseUrl?: string): string | undefined {
+  if (!baseUrl) return undefined;
+  try {
+    return canonicalHost(new URL(baseUrl).hostname);
+  } catch {
+    return undefined;
+  }
+}
+
 export class GithubBoardSourceProvider implements BoardSourceProvider {
   readonly id = "github";
   readonly title = "GitHub";
   readonly provider = "github";
   readonly source = "github" as const;
   readonly pluginId = "board.github";
+  private lastBinding?: { host: string; owner?: string; repo?: string };
 
   constructor(
     private readonly client?: GithubListClient,
@@ -539,10 +694,12 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
   ) {}
 
   private integrationConfig(scope?: BoardIntakeScope): Record<string, unknown> {
-    return (scope?.integration?.binding?.config ?? {}) as Record<
-      string,
-      unknown
-    >;
+    return mergedConfig(scope);
+  }
+
+  private stateOf(scope?: BoardIntakeScope): "open" | "closed" | "all" {
+    const requested = asText(this.integrationConfig(scope).state)?.toLowerCase();
+    return requested === "closed" || requested === "all" ? requested : "open";
   }
 
   private listOptions(scope?: BoardIntakeScope): {
@@ -550,12 +707,9 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     limit: number;
   } {
     const config = this.integrationConfig(scope);
-    const requested = asText(config.state)?.toLowerCase();
-    const state =
-      requested === "closed" || requested === "all" ? requested : "open";
     const limit = asNumber(config.limit);
     return {
-      state,
+      state: this.stateOf(scope),
       limit: limit
         ? Math.min(Math.max(1, Math.floor(limit)), MAX_LIMIT)
         : DEFAULT_LIMIT,
@@ -577,7 +731,10 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
   private async serviceConfig(
     scope?: BoardIntakeScope
   ): Promise<GithubServiceConfig | undefined> {
-    if (!scope) return undefined;
+    if (!scope) {
+      this.lastBinding = undefined;
+      return undefined;
+    }
     if (!scope.integration) {
       throw new Error(
         "A scoped GitHub intake requires an effective integration binding"
@@ -590,63 +747,233 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     }
     const config = this.integrationConfig(scope);
     const token = await this.resolveToken(scope);
+    const baseUrl = await safeBaseUrl(
+      config.baseUrl,
+      this.options.allowHttpBaseUrl === true,
+      this.options.allowPrivateBaseUrl === true
+    );
+    const owner = asText(config.owner);
+    const repo = asText(config.repo);
+    const host = hostOfBase(baseUrl) ?? "github.com";
+    this.lastBinding = {
+      host: host === "api.github.com" ? "github.com" : host,
+      owner,
+      repo,
+    };
     return {
-      baseUrl: await safeBaseUrl(
-        config.baseUrl,
-        this.options.allowHttpBaseUrl === true,
-        this.options.allowPrivateBaseUrl === true
-      ),
+      baseUrl,
       token,
-      owner: asText(config.owner),
-      repo: asText(config.repo),
+      owner,
+      repo,
       timeout: asNumber(config.timeout),
     };
   }
 
-  private async github(
-    scope?: BoardIntakeScope
-  ): Promise<GithubListClient> {
+  private async github(scope?: BoardIntakeScope): Promise<GithubListClient> {
     const config = await this.serviceConfig(scope);
     if (this.client) return this.client;
     if (this.options.createClient) return this.options.createClient(config);
-    const service = new GithubService();
+    const service = new BoardGithubService();
     await service.initialize(config ?? {});
     return service;
+  }
+
+  private normalizeIssue(
+    issue: Record<string, any>,
+    owner?: string,
+    repo?: string
+  ): ExternalTaskInput | undefined {
+    const number = issue?.number;
+    if (number === undefined || number === null) return undefined;
+    const numeric = String(number);
+    const issueOwner = owner ?? asText(issue.owner);
+    const issueRepo = repo ?? asText(issue.repo);
+    const externalId =
+      issueOwner && issueRepo
+        ? `${issueOwner}/${issueRepo}#${numeric}`
+        : numeric;
+    const title = asText(issue.title) ?? `GitHub issue #${numeric}`;
+    const state = asText(issue.state)?.toLowerCase();
+    const labels = labelsOf(issue.labels);
+    const externalUrl = asText(issue.htmlUrl) ?? asText(issue.html_url);
+    const updated = timestampOf(issue.updatedAt ?? issue.updated_at);
+    return {
+      externalId,
+      title,
+      description: asText(issue.body),
+      status: mapState(state),
+      priority: mapPriority(issue.labels),
+      ...(externalUrl ? { externalUrl } : {}),
+      ...(state ? { externalStatus: state } : {}),
+      ...(labels.length ? { labels } : {}),
+      ...(updated !== undefined ? { updatedAt: updated } : {}),
+    };
   }
 
   /**
    * @description Pull and normalize GitHub issues.
    * @summary Builds the client from the effective integration config for a
-   * scoped pull (resolving the credential secret internally), or from the
-   * global `devops.github` environment settings when `scope` is omitted.
+   * scoped pull (resolving the credential secret internally, the vault before
+   * the environment), or from the global `devops.github` environment settings
+   * when `scope` is omitted. Reads up to 10 pages of 100 issues through
+   * `issuesPage`, stopping at the last page. `externalId` is
+   * `<owner>/<repo>#<number>` when the repository is known.
    * @param {BoardIntakeScope} [scope] - resolved project/workspace bindings
    * for a scoped pull; omitted for an unscoped pull.
+   * @param {{ since?: number }} [options] - epoch ms of the last reading.
    * @returns {Promise<ExternalTaskInput[]>} normalized external tasks.
    * @throws {Error} when a scoped `scope` has no integration binding, when the
    * binding is `enabled: false`, or when the credential secret is missing.
    */
-  async intake(scope?: BoardIntakeScope): Promise<ExternalTaskInput[]> {
+  async intake(
+    scope?: BoardIntakeScope,
+    options?: { since?: number }
+  ): Promise<ExternalTaskInput[]> {
     const client = await this.github(scope);
-    const options = this.listOptions(scope);
-    const issues = (await client.listIssues(options)) as Array<
+    const config = this.integrationConfig(scope);
+    const owner = asText(config.owner);
+    const repo = asText(config.repo);
+    const state = this.stateOf(scope);
+    const tasks: ExternalTaskInput[] = [];
+    if (typeof client.issuesPage === "function") {
+      const since =
+        typeof options?.since === "number" && Number.isFinite(options.since)
+          ? options.since
+          : undefined;
+      for (let page = 1; page <= MAX_PAGES; page += 1) {
+        const result = await client.issuesPage({
+          page,
+          state,
+          ...(since !== undefined ? { since } : {}),
+        });
+        const issues = Array.isArray(result?.issues) ? result.issues : [];
+        for (const issue of issues as unknown as Array<Record<string, any>>) {
+          const task = this.normalizeIssue(issue, owner, repo);
+          if (task) tasks.push(task);
+        }
+        if (result?.last || issues.length === 0) break;
+      }
+      return tasks;
+    }
+    if (typeof client.listIssues !== "function") {
+      throw new Error("The GitHub client cannot list issues");
+    }
+    const issues = (await client.listIssues(this.listOptions(scope))) as Array<
       Record<string, any>
     >;
-    const tasks: ExternalTaskInput[] = [];
     for (const issue of Array.isArray(issues) ? issues : []) {
-      const number = issue?.number;
-      const externalId =
-        number === undefined || number === null ? undefined : String(number);
-      if (!externalId) continue;
-      const title = asText(issue.title) ?? `GitHub issue #${externalId}`;
-      tasks.push({
-        externalId,
-        title,
-        description: asText(issue.body),
-        status: mapState(issue.state),
-        priority: mapPriority(issue.labels),
-        externalUrl: asText(issue.htmlUrl) ?? asText(issue.html_url),
-      });
+      const task = this.normalizeIssue(issue, owner, repo);
+      if (task) tasks.push(task);
     }
     return tasks;
+  }
+
+  /**
+   * @description Test the connection of the source.
+   * @summary Reads the repository with `getRepository`. Creates nothing.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope tested.
+   * @returns {Promise<void>} resolves when GitHub answers.
+   */
+  async check(scope?: BoardIntakeScope): Promise<void> {
+    const client = await this.github(scope);
+    if (typeof client.getRepository !== "function") {
+      throw new Error("The GitHub client cannot check the repository");
+    }
+    await client.getRepository();
+  }
+
+  /**
+   * @description Whether an address is an issue of the binding's repository.
+   * @param {string} link - address of the ticket.
+   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
+   * @returns {boolean} `true` for `https://<host>/<owner>/<repo>/issues/<n>` on the binding repository and host.
+   */
+  private bindingOf(
+    scope?: BoardIntakeScope
+  ): { host: string; owner?: string; repo?: string } | undefined {
+    if (!scope) return this.lastBinding;
+    const config = this.integrationConfig(scope);
+    const host = hostOfBase(asText(config.baseUrl)) ?? "github.com";
+    return {
+      host: host === "api.github.com" ? "github.com" : host,
+      owner: asText(config.owner),
+      repo: asText(config.repo),
+    };
+  }
+
+  private matchesBinding(
+    parsed: { host: string; owner: string; repo: string },
+    binding?: { host: string; owner?: string; repo?: string }
+  ): boolean {
+    if (!binding?.owner || !binding.repo) return false;
+    return (
+      parsed.host === binding.host &&
+      parsed.owner.toLowerCase() === binding.owner.toLowerCase() &&
+      parsed.repo.toLowerCase() === binding.repo.toLowerCase()
+    );
+  }
+
+  knows(link: string, scope?: BoardIntakeScope): boolean {
+    const parsed = githubLink(link);
+    if (!parsed) return false;
+    return this.matchesBinding(parsed, this.bindingOf(scope));
+  }
+
+  /**
+   * @description Bring GitHub issues named by addresses.
+   * @summary Goes through the pages with `state: "all"` until each issue is
+   * found, else answers "Not among the last 1,000 issues".
+   * @param {readonly string[]} links - addresses of tickets.
+   * @param {BoardIntakeScope} [scope] - resolved bindings.
+   * @returns {Promise<Array<{ link: string; item?: ExternalTaskInput; why?: string }>>} one answer per address.
+   */
+  async pick(
+    links: readonly string[],
+    scope?: BoardIntakeScope
+  ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]> {
+    const binding = this.bindingOf(scope);
+    const parsed = links.map((link) => {
+      const target = githubLink(link);
+      return {
+        link,
+        target:
+          target && this.matchesBinding(target, binding) ? target : undefined,
+      };
+    });
+    const wanted = new Set(
+      parsed
+        .map((entry) => entry.target?.number)
+        .filter((number): number is number => number !== undefined)
+    );
+    const client = await this.github(scope);
+    const config = this.integrationConfig(scope);
+    const owner = asText(config.owner);
+    const repo = asText(config.repo);
+    const found = new Map<number, ExternalTaskInput>();
+    if (wanted.size && typeof client.issuesPage === "function") {
+      for (let page = 1; page <= MAX_PAGES && found.size < wanted.size; page += 1) {
+        const result = await client.issuesPage({
+          page,
+          state: "all",
+        });
+        const issues = Array.isArray(result?.issues) ? result.issues : [];
+        for (const issue of issues as unknown as Array<Record<string, any>>) {
+          const number = Number(issue?.number);
+          if (!Number.isFinite(number) || !wanted.has(number)) continue;
+          const item = this.normalizeIssue(issue, owner, repo);
+          if (item) found.set(number, item);
+        }
+        if (result?.last || issues.length === 0) break;
+      }
+    }
+    return parsed.map((entry) => {
+      if (!entry.target) {
+        return { link: entry.link, why: "Not a GitHub issue address" };
+      }
+      const item = found.get(entry.target.number);
+      return item
+        ? { link: entry.link, item }
+        : { link: entry.link, why: "Not among the last 1,000 issues" };
+    });
   }
 }

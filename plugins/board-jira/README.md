@@ -32,14 +32,25 @@ integration binding instead:
 | `baseUrl` / `siteUrl` | Jira site. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
 | `username` | Jira account for the token. |
 | `jql` | Explicit JQL query. |
-| `projectKey` / `projectKeys` | Project keys used to derive a `project = …` clause. Keys are validated and escaped. |
-| `maxResults` | Maximum issues; capped at 100. |
+| `projectKey` / `projectKeys` | Project keys used to derive a `project = … order by updated DESC` clause. Keys are validated and escaped. |
+| `fieldMap` | Paths of `title`, `description`, `priority` (`fields.summary` or `summary`), and field ids of `labels` and `sprint`. `sprint` enters as `sprint: <name>`. |
 | `timeout` | Request timeout. |
 
 The token comes from `scope.credential.binding.secretRef` (`secretRef:NAME` or
-`${credential:NAME}`) and is resolved from the environment. Only
-provider-namespaced names are accepted: `JIRA_*`, `ATLASSIAN_*`, or
-`HARNESS_JIRA_*`. The secret is never returned or logged.
+`${credential:NAME}`). The secret vault is read first (`exists(name)` then
+`retrieve(name)`), and the environment is used when no vault or no such name
+exists. Only provider-namespaced names are accepted: `JIRA_*`, `ATLASSIAN_*`, or
+`HARNESS_JIRA_*`. The secret is never returned or logged. The settings routes
+(`BoardSyncService`) store the key in the vault as `JIRA_BOARD_<8>`.
+
+Each issue carries `externalStatus` (`fields.status.name`), `labels` (or the
+field named by `fieldMap.labels`), `updatedAt`, and `externalUrl`
+(`<baseUrl>/browse/<KEY>`). Intake reads pages of 100 by `nextPageToken`, up to
+10 pages, and stops when a page has no token or its last ticket was updated
+before `since` less 5 minutes. `check` runs one search with `maxResults: 1`;
+`knows` recognizes `https://<binding host>/browse/<KEY-1>`; `pick` refuses
+addresses of another host with "Not a Jira issue address" and searches
+`key in (...)` for the addresses given.
 
 ## Enable and disable
 
@@ -68,8 +79,8 @@ read from `plugins/board-jira` in place and needs no npm-workspace symlink.
 
 - The `@decaf-ts/harness-board` plugin enabled so the board and its source
   registry exist.
-- A Jira token in the environment, under an accepted prefix, referenced by the
-  integration binding for a scoped pull.
+- A Jira token in the secret vault or the environment, under an accepted
+  prefix, referenced by the integration binding for a scoped pull.
 - The package built before boot, or an equivalent npm-installed copy.
 
 ## Troubleshooting

@@ -1,6 +1,7 @@
 import "reflect-metadata";
 import * as dns from "node:dns/promises";
 import { isIP } from "node:net";
+import { Service } from "@decaf-ts/core";
 import {
   JiraService,
   type JiraServiceConfig,
@@ -12,6 +13,7 @@ import {
 import type {
   BoardIntakeScope,
   BoardIntakeSecretResolver,
+  BoardSourceFieldMap,
   BoardSourceProvider,
   ExternalTaskInput,
   TaskPriority,
@@ -29,7 +31,14 @@ export interface JiraSearchClient {
     jql: string;
     maxResults?: number;
     fields?: string[];
+    nextPageToken?: string;
   }): Promise<unknown>;
+}
+
+/** The parcel of the secret vault this provider reads. */
+interface SecretVault {
+  exists(name: string): Promise<boolean>;
+  retrieve(name: string): Promise<string>;
 }
 
 /**
@@ -64,10 +73,14 @@ export interface JiraBoardSourceProviderOptions {
 }
 
 const DEFAULT_JQL = "order by created DESC";
-const DEFAULT_LIMIT = 50;
-const MAX_LIMIT = 100;
+const DERIVED_JQL_ORDER = "order by updated DESC";
+const PAGE_SIZE = 100;
+const MAX_PAGES = 10;
+const SINCE_SLACK_MS = 5 * 60_000;
 const JIRA_SECRET_PREFIXES = ["JIRA_", "ATLASSIAN_", "HARNESS_JIRA_"] as const;
 const JIRA_PROJECT_KEY = /^[A-Za-z][A-Za-z0-9_]*$/;
+const FIELD_PATH = /^[A-Za-z0-9_.]{1,100}$/;
+const FIELD_ID = /^[A-Za-z][A-Za-z0-9_]*$/;
 const JIRA_FIELDS = [
   "summary",
   "description",
@@ -469,6 +482,24 @@ async function safeBaseUrl(
  * @function environmentSecretResolver
  * @memberOf module:harness-board-jira
  */
+function vaultOf(): SecretVault | undefined {
+  try {
+    const store = Service.get("harness-secret-store") as unknown as
+      | SecretVault
+      | undefined;
+    if (
+      store &&
+      typeof store.exists === "function" &&
+      typeof store.retrieve === "function"
+    ) {
+      return store;
+    }
+  } catch {
+    // No vault in this process; the environment is used as before.
+  }
+  return undefined;
+}
+
 function environmentSecretResolver(
   prefixes: readonly string[]
 ): BoardIntakeSecretResolver {
@@ -498,6 +529,11 @@ function environmentSecretResolver(
         throw new Error(
           "The Jira credential secret reference is outside the permitted secret namespace"
         );
+      }
+      const vault = vaultOf();
+      if (vault) {
+        const saved = await vault.exists(name).catch(() => false);
+        if (saved) return vault.retrieve(name);
       }
       const resolved = await resolver.resolveReference(name);
       return resolved.value;
@@ -616,12 +652,131 @@ function mapPriority(name: unknown): TaskPriority | undefined {
  * console.log((await provider.intake()).length);
  * ```
  */
+function mergedConfig(scope?: BoardIntakeScope): Record<string, unknown> {
+  return {
+    ...((scope?.integration?.binding?.config ?? {}) as Record<string, unknown>),
+    ...((scope?.config ?? {}) as unknown as Record<string, unknown>),
+  };
+}
+
+function fieldMapOf(config: Record<string, unknown>): BoardSourceFieldMap {
+  const raw = config.fieldMap;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const out: BoardSourceFieldMap = {};
+  for (const key of ["title", "description", "priority", "labels", "sprint"] as const) {
+    const value = (raw as Record<string, unknown>)[key];
+    if (typeof value !== "string" || !value.trim().length) continue;
+    const trimmed = value.trim();
+    const pattern = key === "labels" || key === "sprint" ? FIELD_ID : FIELD_PATH;
+    if (pattern.test(trimmed)) out[key] = trimmed;
+  }
+  return out;
+}
+
+function fieldIdOf(path: string): string | undefined {
+  const normalized = path.startsWith("fields.")
+    ? path.slice("fields.".length)
+    : path;
+  const first = normalized.split(".")[0];
+  return first && /^[A-Za-z0-9_]+$/.test(first) ? first : undefined;
+}
+
+function readField(fields: Record<string, unknown>, path?: string): unknown {
+  if (!path || !FIELD_PATH.test(path)) return undefined;
+  const normalized = path.startsWith("fields.")
+    ? path.slice("fields.".length)
+    : path;
+  if (!normalized.length) return undefined;
+  let current: unknown = fields;
+  for (const part of normalized.split(".")) {
+    if (!part.length) return undefined;
+    if (!current || typeof current !== "object") return undefined;
+    current = (current as Record<string, unknown>)[part];
+  }
+  return current;
+}
+
+function priorityNameOf(value: unknown): string | undefined {
+  if (typeof value === "string") return asText(value);
+  if (value && typeof value === "object" && !Array.isArray(value)) {
+    return asText((value as Record<string, unknown>).name);
+  }
+  return undefined;
+}
+
+function labelsOf(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const labels: string[] = [];
+  for (const entry of value) {
+    const text =
+      typeof entry === "string"
+        ? asText(entry)
+        : entry && typeof entry === "object"
+          ? asText((entry as Record<string, unknown>).name)
+          : undefined;
+    if (text && !labels.includes(text)) labels.push(text);
+  }
+  return labels;
+}
+
+function sprintOf(value: unknown): string | undefined {
+  const list = Array.isArray(value)
+    ? value
+    : value && typeof value === "object"
+      ? [value]
+      : [];
+  const objects = list.filter(
+    (entry): entry is Record<string, unknown> =>
+      Boolean(entry) && typeof entry === "object" && !Array.isArray(entry)
+  );
+  if (!objects.length) return undefined;
+  const active = objects.find(
+    (entry) => asText(entry.state)?.toLowerCase() === "active"
+  );
+  const chosen = active ?? objects[objects.length - 1];
+  return asText(chosen?.name);
+}
+
+function timestampOf(value: unknown): number | undefined {
+  if (typeof value === "number" && Number.isFinite(value)) return value;
+  if (typeof value !== "string" || !value.trim().length) return undefined;
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
+function browseLink(
+  link: string
+): { key: string; host: string } | undefined {
+  let url: URL;
+  try {
+    url = new URL(link);
+  } catch {
+    return undefined;
+  }
+  if (url.protocol !== "https:") return undefined;
+  const match = /^\/browse\/([A-Za-z][A-Za-z0-9_]*-\d+)\/?$/.exec(
+    url.pathname
+  );
+  if (!match) return undefined;
+  return { key: match[1], host: canonicalHost(url.hostname) };
+}
+
+function hostOfBase(baseUrl?: string): string | undefined {
+  if (!baseUrl) return undefined;
+  try {
+    return canonicalHost(new URL(baseUrl).hostname);
+  } catch {
+    return undefined;
+  }
+}
+
 export class JiraBoardSourceProvider implements BoardSourceProvider {
   readonly id = "jira";
   readonly title = "Jira";
   readonly provider = "jira";
   readonly source = "jira" as const;
   readonly pluginId = "board.jira";
+  private lastBaseUrl?: string;
 
   constructor(
     private readonly client?: JiraSearchClient,
@@ -629,10 +784,7 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
   ) {}
 
   private integrationConfig(scope?: BoardIntakeScope): Record<string, unknown> {
-    return (scope?.integration?.binding?.config ?? {}) as Record<
-      string,
-      unknown
-    >;
+    return mergedConfig(scope);
   }
 
   private jql(scope?: BoardIntakeScope): string {
@@ -641,19 +793,25 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     if (explicit) return explicit;
     const keys = projectKeys(config);
     if (keys.length === 1) {
-      return `project = ${jqlProject(keys[0])} order by created DESC`;
+      return `project = ${jqlProject(keys[0])} ${DERIVED_JQL_ORDER}`;
     }
     if (keys.length > 1) {
-      return `project in (${keys.map(jqlProject).join(", ")}) order by created DESC`;
+      return `project in (${keys.map(jqlProject).join(", ")}) ${DERIVED_JQL_ORDER}`;
     }
     return DEFAULT_JQL;
   }
 
-  private maxResults(scope?: BoardIntakeScope): number {
-    const limit = asNumber(this.integrationConfig(scope).maxResults);
-    return limit
-      ? Math.min(Math.max(1, Math.floor(limit)), MAX_LIMIT)
-      : DEFAULT_LIMIT;
+  private fields(scope?: BoardIntakeScope): string[] {
+    const config = this.integrationConfig(scope);
+    const fields = new Set<string>([...JIRA_FIELDS, "updated", "labels"]);
+    const map = fieldMapOf(config);
+    for (const key of ["title", "description", "priority", "labels", "sprint"] as const) {
+      const path = map[key];
+      if (!path) continue;
+      const id = key === "labels" || key === "sprint" ? path : fieldIdOf(path);
+      if (id) fields.add(id);
+    }
+    return [...fields];
   }
 
   private async resolveToken(
@@ -670,7 +828,10 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
   private async serviceConfig(
     scope?: BoardIntakeScope
   ): Promise<JiraServiceConfig | undefined> {
-    if (!scope) return undefined;
+    if (!scope) {
+      this.lastBaseUrl = undefined;
+      return undefined;
+    }
     if (!scope.integration) {
       throw new Error(
         "A scoped Jira intake requires an effective integration binding"
@@ -683,12 +844,14 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     }
     const config = this.integrationConfig(scope);
     const token = await this.resolveToken(scope);
+    const baseUrl = await safeBaseUrl(
+      config.baseUrl ?? config.siteUrl,
+      this.options.allowHttpBaseUrl === true,
+      this.options.allowPrivateBaseUrl === true
+    );
+    this.lastBaseUrl = baseUrl;
     return {
-      baseUrl: await safeBaseUrl(
-        config.baseUrl ?? config.siteUrl,
-        this.options.allowHttpBaseUrl === true,
-        this.options.allowPrivateBaseUrl === true
-      ),
+      baseUrl,
       username: asText(config.username),
       token,
       timeout: asNumber(config.timeout),
@@ -704,41 +867,195 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     return service;
   }
 
+  private normalizeIssue(
+    issue: Record<string, any>,
+    scope: BoardIntakeScope | undefined,
+    baseUrl?: string
+  ): ExternalTaskInput | undefined {
+    const key = asText(issue?.key) ?? asText(issue?.id);
+    if (!key) return undefined;
+    const fields = (issue?.fields ?? {}) as Record<string, unknown>;
+    const map = fieldMapOf(this.integrationConfig(scope));
+    const titlePath = readField(fields, map.title);
+    const descriptionPath = readField(fields, map.description);
+    const priorityPath = readField(fields, map.priority);
+    const statusName = asText((fields.status as { name?: unknown } | undefined)?.name);
+    const labels = map.labels
+      ? labelsOf(fields[map.labels])
+      : labelsOf(fields.labels);
+    if (map.sprint && FIELD_ID.test(map.sprint)) {
+      const sprint = sprintOf(fields[map.sprint]);
+      if (sprint && !labels.includes(`sprint: ${sprint}`)) {
+        labels.push(`sprint: ${sprint}`);
+      }
+    }
+    const updated = timestampOf(fields.updated);
+    const effectiveBase = baseUrl ?? this.lastBaseUrl;
+    const url = effectiveBase
+      ? `${effectiveBase.replace(/\/+$/, "")}/browse/${encodeURIComponent(key)}`
+      : undefined;
+    return {
+      externalId: key,
+      title: asText(titlePath) ?? asText(fields.summary) ?? key,
+      description:
+        adfText(descriptionPath) ?? adfText(fields.description),
+      status: mapJiraStatus(statusName),
+      priority: mapPriority(
+        priorityNameOf(priorityPath) ??
+          asText((fields.priority as { name?: unknown } | undefined)?.name)
+      ),
+      assignee: asText((fields.assignee as { displayName?: unknown } | undefined)?.displayName),
+      ...(url ? { externalUrl: url } : {}),
+      ...(statusName ? { externalStatus: statusName } : {}),
+      ...(labels.length ? { labels } : {}),
+      ...(updated !== undefined ? { updatedAt: updated } : {}),
+    };
+  }
+
   /**
    * @description Pull and normalize recent Jira issues.
    * @summary Builds the client from the effective integration config for a
-   * scoped pull (resolving the credential secret internally), or from the
-   * global `io.jira` environment settings when `scope` is omitted. Rich-text
+   * scoped pull (resolving the credential secret internally, the vault
+   * before the environment), or from the global `io.jira` environment settings
+   * when `scope` is omitted. Reads pages of 100 by `nextPageToken`, up to 10
+   * pages, stopping when a page has no `nextPageToken` or when the last ticket
+   * of the page was updated before `since` less 5 minutes. Rich-text
    * `description` values returned by Jira's `api/3` search as Atlassian
    * Document Format (ADF) are flattened to plain text via {@link adfText}.
    * @param {BoardIntakeScope} [scope] - resolved project/workspace bindings
    * for a scoped pull; omitted for an unscoped pull.
+   * @param {{ since?: number }} [options] - epoch ms of the last reading.
    * @returns {Promise<ExternalTaskInput[]>} normalized external tasks.
    * @throws {Error} when a scoped `scope` has no integration binding, when the
    * binding is `enabled: false`, or when the credential secret is missing.
    */
-  async intake(scope?: BoardIntakeScope): Promise<ExternalTaskInput[]> {
+  async intake(
+    scope?: BoardIntakeScope,
+    options?: { since?: number }
+  ): Promise<ExternalTaskInput[]> {
     const client = await this.jira(scope);
-    const raw = (await client.search({
-      jql: this.jql(scope),
-      maxResults: this.maxResults(scope),
-      fields: JIRA_FIELDS,
-    })) as { issues?: Array<Record<string, any>> } | undefined;
-    const issues = Array.isArray(raw?.issues) ? raw!.issues : [];
+    const jql = this.jql(scope);
+    const fields = this.fields(scope);
+    const since = options?.since;
+    const cutoff =
+      typeof since === "number" && Number.isFinite(since)
+        ? since - SINCE_SLACK_MS
+        : undefined;
     const tasks: ExternalTaskInput[] = [];
-    for (const issue of issues) {
-      const key = asText(issue?.key) ?? asText(issue?.id);
-      if (!key) continue;
-      const fields = (issue?.fields ?? {}) as Record<string, any>;
-      tasks.push({
-        externalId: key,
-        title: asText(fields.summary) ?? key,
-        description: adfText(fields.description),
-        status: mapJiraStatus(fields.status?.name),
-        priority: mapPriority(fields.priority?.name),
-        assignee: asText(fields.assignee?.displayName),
-      });
+    let pageToken: string | undefined;
+    for (let page = 0; page < MAX_PAGES; page += 1) {
+      const raw = (await client.search({
+        jql,
+        maxResults: PAGE_SIZE,
+        fields,
+        ...(pageToken ? { nextPageToken: pageToken } : {}),
+      })) as
+        | {
+            issues?: Array<Record<string, any>>;
+            nextPageToken?: unknown;
+          }
+        | undefined;
+      const issues = Array.isArray(raw?.issues) ? raw!.issues : [];
+      for (const issue of issues) {
+        const task = this.normalizeIssue(issue, scope, this.lastBaseUrl);
+        if (task) tasks.push(task);
+      }
+      const next = asText(raw?.nextPageToken);
+      if (!next) break;
+      if (cutoff !== undefined && issues.length) {
+        const last = issues[issues.length - 1] as Record<string, any>;
+        const updated = timestampOf(
+          (last?.fields as Record<string, unknown> | undefined)?.updated
+        );
+        if (updated !== undefined && updated < cutoff) break;
+      }
+      pageToken = next;
     }
     return tasks;
+  }
+
+  /**
+   * @description Test the connection of the source.
+   * @summary Runs one search with `maxResults: 1`. Creates nothing.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope tested.
+   * @returns {Promise<void>} resolves when Jira answers.
+   */
+  async check(scope?: BoardIntakeScope): Promise<void> {
+    const client = await this.jira(scope);
+    await client.search({ jql: this.jql(scope), maxResults: 1 });
+  }
+
+  /**
+   * @description Whether an address is an issue of the binding's Jira site.
+   * @param {string} link - address of the ticket.
+   * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
+   * @returns {boolean} `true` for an `https` address on the binding host with `/browse/<KEY-1>`.
+   */
+  private bindingHost(scope?: BoardIntakeScope): string | undefined {
+    return scope
+      ? hostOfBase(
+          asText(mergedConfig(scope).baseUrl) ??
+            asText(mergedConfig(scope).siteUrl)
+        )
+      : hostOfBase(this.lastBaseUrl);
+  }
+
+  knows(link: string, scope?: BoardIntakeScope): boolean {
+    const parsed = browseLink(link);
+    if (!parsed) return false;
+    const host = this.bindingHost(scope);
+    return Boolean(host) && parsed.host === host;
+  }
+
+  /**
+   * @description Bring Jira issues named by addresses.
+   * @summary Runs one search `key in (...)`. Missing keys answer with a reason.
+   * @param {readonly string[]} links - addresses of tickets.
+   * @param {BoardIntakeScope} [scope] - resolved bindings.
+   * @returns {Promise<Array<{ link: string; item?: ExternalTaskInput; why?: string }>>} one answer per address.
+   */
+  async pick(
+    links: readonly string[],
+    scope?: BoardIntakeScope
+  ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]> {
+    const host = this.bindingHost(scope);
+    const parsed = links.map((link) => {
+      const target = browseLink(link);
+      return {
+        link,
+        key: target && host && target.host === host ? target.key : undefined,
+      };
+    });
+    const keys = [
+      ...new Set(
+        parsed
+          .map((entry) => entry.key)
+          .filter((key): key is string => Boolean(key))
+      ),
+    ];
+    if (!keys.length) {
+      return links.map((link) => ({
+        link,
+        why: "Not a Jira issue address",
+      }));
+    }
+    const client = await this.jira(scope);
+    const raw = (await client.search({
+      jql: `key in (${keys.map(jqlProject).join(", ")})`,
+      maxResults: PAGE_SIZE,
+      fields: this.fields(scope),
+    })) as { issues?: Array<Record<string, any>> } | undefined;
+    const found = new Map<string, ExternalTaskInput>();
+    for (const issue of Array.isArray(raw?.issues) ? raw!.issues : []) {
+      const item = this.normalizeIssue(issue, scope, this.lastBaseUrl);
+      if (item) found.set(item.externalId.toUpperCase(), item);
+    }
+    return parsed.map((entry) => {
+      if (!entry.key) return { link: entry.link, why: "Not a Jira issue address" };
+      const item = found.get(entry.key.toUpperCase());
+      return item
+        ? { link: entry.link, item }
+        : { link: entry.link, why: "Not found in Jira" };
+    });
   }
 }

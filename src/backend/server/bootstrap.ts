@@ -38,6 +38,7 @@ import "../core/board/BoardService";
 import "../core/board/BoardColumnService";
 import type { BoardColumnService } from "../core/board/BoardColumnService";
 import "../core/board/BoardSourceRegistry";
+import "../core/board/BoardSyncService";
 import "../core/cost/CostService";
 import "../core/eval/EvalService";
 import "../core/project/ProjectService";

@@ -223,7 +223,7 @@ describe("M2 plugin bundles (unit)", () => {
     const rows = await new JiraBoardSourceProvider(client).intake();
 
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ maxResults: 50 });
+    expect(calls[0]).toMatchObject({ maxResults: 100 });
     expect(calls[0].fields).toContain("summary");
 
     expect(rows).toHaveLength(2);
