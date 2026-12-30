@@ -315,6 +315,10 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   protected readonly visibleGroups = computed(() =>
     this.provider() ? this.groups().filter((row) => row.provider === this.provider()) : this.groups()
   );
+  /** Rows of the month for Today and month to date: always of every provider. */
+  protected readonly monthDayRows = computed<readonly HarnessCostRow[] | null>(
+    () => this.monthRows() ?? (this.provider() ? this.groups() : null)
+  );
   /** Calls of the chosen provider. */
   protected readonly visibleCalls = computed(() =>
     this.provider() ? this.calls().filter((row) => row.provider === this.provider()) : this.calls()
@@ -347,17 +351,19 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
     if (!view || !(view.limit > 0)) return null;
     return { currency: view.currency, limit: view.limit, spent: view.spent };
   });
-  /** Guardrails of the company layer of the overview. */
+  /** Guardrails of the company layer of the overview; without a limit only the rules of their own show. */
   protected readonly guardrails = computed<HarnessBudgetGuardrails | null>(() => {
     const view = this.budgets()?.company;
     if (!view) return null;
+    const limited = view.limit > 0;
+    if (!limited && view.perRun == null && view.askAbove == null) return null;
     return {
       perRunCap: view.perRun ?? undefined,
-      hardStop: view.onCap === "stop",
-      askFirst: view.onCap === "ask",
+      hardStop: limited ? view.onCap === "stop" : undefined,
+      askFirst: view.askAbove != null ? true : undefined,
       askAbove: view.askAbove ?? undefined,
-      alertAt: percentOf(view.warningThreshold),
-      fallback: view.cheaperAtAlert,
+      alertAt: limited ? percentOf(view.warningThreshold) : undefined,
+      fallback: limited ? view.cheaperAtAlert : undefined,
     };
   });
   /** Limits of the provider accounts that answered. */
@@ -522,6 +528,7 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   private costRequest = 0;
   private budgetRequest = 0;
   private accountRequest = 0;
+  private changesRequest = 0;
 
   constructor() {
     followTheme(this.enableDarkMode);
@@ -867,7 +874,8 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
   /** Reads one page of the changes of the subject shown. */
   protected loadChanges(reset: boolean): void {
     const subject = this.changesSubject();
-    if (!subject || this.changesLoading()) return;
+    if (!subject || (!reset && this.changesLoading())) return;
+    const request = ++this.changesRequest;
     const page = reset ? 1 : this.changesPage() + 1;
     this.changesLoading.set(true);
     if (reset) {
@@ -883,7 +891,7 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (answer) => {
-          if (subject !== this.changesSubject()) return;
+          if (request !== this.changesRequest || subject !== this.changesSubject()) return;
           const rows = answer?.rows ?? [];
           if (reset) {
             this.changesRows.set(rows);
@@ -896,7 +904,7 @@ export class DcfHarnessUsageScreensComponent implements IDecafComponent, OnInit 
           this.changesLoading.set(false);
         },
         error: () => {
-          if (subject !== this.changesSubject()) return;
+          if (request !== this.changesRequest || subject !== this.changesSubject()) return;
           if (reset) this.changesError.set("harness.ai.usage.error");
           else this.changesMoreError.set("harness.ai.usage.error");
           this.changesLoading.set(false);

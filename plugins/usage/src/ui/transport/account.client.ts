@@ -15,6 +15,18 @@ export interface UsageAccountTransport {
   accounts(): Promise<UsageAccount[]>;
 }
 
+const DEFAULT_TRANSPORTS = new WeakSet<UsageAccountTransport>();
+
+/**
+ * @description Whether a transport is the one the root factory created for {@link USAGE_ACCOUNT_TRANSPORT}.
+ * @param {UsageAccountTransport | null | undefined} transport - transport to check.
+ * @return {boolean} true for the root one, false for a provided replacement.
+ * @function isDefaultUsageAccountTransport
+ */
+export function isDefaultUsageAccountTransport(transport: UsageAccountTransport | null | undefined): boolean {
+  return !!transport && DEFAULT_TRANSPORTS.has(transport);
+}
+
 /**
  * @description Transport of the provider accounts (`/usage/accounts`)
  * @summary The one of the harness, on the address and the token the application already gives to its components;
@@ -26,7 +38,9 @@ export const USAGE_ACCOUNT_TRANSPORT = new InjectionToken<UsageAccountTransport>
   factory: () => {
     const base = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
     const token = inject(HARNESS_UI_API_TOKEN, { optional: true })?.();
-    return new UsageAccountClient(base, token);
+    const transport = new UsageAccountClient(base, token);
+    DEFAULT_TRANSPORTS.add(transport);
+    return transport;
   },
 });
 

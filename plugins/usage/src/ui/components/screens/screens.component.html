@@ -54,7 +54,7 @@
           <div [ngClass]="resolvedTheme().root" data-testid="usage-overview">
             <ngx-decaf-harness-usage-attribution
               [rows]="visibleGroups()"
-              [monthRows]="monthRows()"
+              [monthRows]="monthDayRows()"
               [names]="names()"
               [loading]="loading()"
               [error]="failed() ? 'harness.ai.usage.error' : null"

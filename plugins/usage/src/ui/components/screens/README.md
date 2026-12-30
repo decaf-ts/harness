@@ -13,14 +13,16 @@ so this same component. The layout gives `routed: true`; the tabs read and write
   budgets tab shows its own failure with Retry; when the item `Budget` changes, only the budgets are read again.
 - The period is `7`, `14`, `30` or `92` days (92 when absent) and the provider is chosen from those in the calls. A
   change reads the calls again; the provider filters the rows on the client. Today, month to date and the projection
-  always read the day and the month: when the period is shorter than the days gone in the month, `groups` is read also
-  from the first day of the month and given to the attribution as `monthRows`. A name that is not there shows its id:
+  always read the day and the month of every provider: when the period is shorter than the days gone in the month,
+  `groups` is read also from the first day of the month and given to the attribution as `monthRows`; with a provider
+  chosen and no extra month read, the unfiltered `groups` go to it. A name that is not there shows its id:
   `attributionOf`, `breakdownOf`, `drilldownOf` and `spendCharts` keep ids and the templates use `nameOf(kind, id)`.
 - The alert banner over the tabs takes the worst alert of `GET /ai/budgets` (a `hard-stop` before a warning), says
   "and N more" and opens the budgets tab.
 - Budgets: scope select (`All projects` and each project, from the address in `/usage`), the limits card with a line for
   each limit (`None` when absent), the limits of providers and agents, the projects with a limit (the ones at alert
   first, a click chooses one) and the card Changes read by page with `HarnessUiApi.changes("budget", <subject>, page, 10)`.
+  A change of the scope during a read starts the read of the new subject and drops the old answer.
 - The window "Change" (`ngx-decaf-harness-modal`) edits the layer of the scope shown. Save sends one `PUT /ai/budget`
   with the scope and only the fields that differ from the values read when the window opened; an emptied field is
   `null`; `limit` and `currency` go together when one changed; `providerCaps` and `agentCaps` go whole and only when

@@ -17,9 +17,11 @@ orchestration page; the ordinary screen leaves both at their defaults.
 - The spend in time (day, month, quarter), the five first projects and models, the spend of each project by day, the tree of
   projects, tasks and agents and the table of projects and models are settings cards with their title above.
 - Budget, guardrails and limits are settings cards and show only with their own data; a guardrail that is absent has no
-  line. The budget card's Edit button (`usage-budget-edit`) emits `editBudgetEvent`. `askAbove` shows on the "Ask before an
-  expensive request" line with its amount. Provider limits show each `ok` account window (`<provider> · <window>`,
-  `usedPercent`), and balances show as text from `providerBalances` (`{amount} left`).
+  line, and with no month limit the budget card and its cap/alert lines are absent (a per-run or ask-above rule of its own
+  still shows). The budget card's Edit button (`usage-budget-edit`) emits `editBudgetEvent`. The "Ask before an expensive
+  request" line is on when `askAbove` is set, with its amount, whatever the cap action is. Provider limits show each `ok`
+  account window (`<provider> · <window>`, `usedPercent`), and balances show as text from `providerBalances`
+  (`{amount} left`).
 - The tree draws input and output tokens for every node (`nameOf` resolves project, task and agent names; a missing
   name keeps its id); a project with an entry in `projectBudgets` shows its limit with a small progress bar. The
   breakdowns and the attribution table also write names through `nameOf`.

@@ -7,12 +7,13 @@ import {
   HarnessUiApi,
   type BudgetAlertView,
   type BudgetsView,
+  type ChangeRecordView,
   type HarnessCostRow,
   type OrchestrationUsage,
 } from '@decaf-ts/harness-core/ui/common';
 import { BUDGET_UPDATES } from '@decaf-ts/harness/shared';
 import { agentProfileView, budgetView, createFakeHarnessApi, expectNoAxeViolations } from '@harness/testing/harness-ui-testing';
-import { of, throwError } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
 import { usageCsv } from '../../helpers/export';
@@ -711,6 +712,143 @@ describe('DcfHarnessUsageScreensComponent', () => {
     expect((client.page as ReturnType<typeof vi.fn>).mock.calls.length).toBe(counts.page);
     expect((client.names as ReturnType<typeof vi.fn>).mock.calls.length).toBe(counts.names);
     expect(transport.accounts.mock.calls.length).toBe(counts.accounts);
+  });
+
+  it('a provider filter leaves today and month to date of all providers', async () => {
+    const openai: HarnessCostRow = { ...GROUP, provider: 'openai', totalCost: 10, createdAt: TODAY };
+    const anthropic: HarnessCostRow = { ...GROUP, provider: 'anthropic', totalCost: 4, createdAt: TODAY };
+    const groups = vi.fn(async () => [openai, anthropic]);
+    const { fixture, root, until } = mount({ client: clientOf({ groups }), budgets: budgetsOf({ limit: 100, spent: 40 }) });
+    await until(() => expect(flat(byTestId(root, 'usage-cost-today')!)).toContain(money(14)));
+    const mtdBefore = flat(byTestId(root, 'usage-cost-mtd')!);
+    const projectedBefore = flat(byTestId(root, 'usage-cost-projected')!);
+    expect(mtdBefore).toContain(money(14));
+    await pickSelect(fixture, root, 'usage-provider', 'anthropic');
+    await until(() => expect(groups.mock.calls.length).toBeGreaterThan(1));
+    await until(() => expect(flat(byTestId(root, 'usage-cost-today')!)).toContain(money(14)));
+    expect(flat(byTestId(root, 'usage-cost-mtd')!)).toContain(money(14));
+    expect(flat(byTestId(root, 'usage-cost-projected')!)).toBe(projectedBefore);
+  });
+
+  it('ask before an expensive request follows askAbove, not the cap action', async () => {
+    const stopping = budgetsOf({ limit: 100, spent: 40, askAbove: 1, onCap: 'stop' });
+    const first = mount({ budgets: stopping });
+    await first.until(() => expect(byTestId(first.root, 'usage-guardrail-ask-first')).not.toBeNull());
+    const line = flat(byTestId(first.root, 'usage-guardrail-ask-first'));
+    expect(line).toContain(texts.on);
+    expect(line).toContain(money(1));
+    expect(flat(byTestId(first.root, 'usage-guardrail-hard-stop')!)).toContain(texts.on);
+    first.fixture.destroy();
+    document.body.replaceChildren();
+    const asking = budgetsOf({ limit: 100, spent: 40, onCap: 'ask' });
+    const second = mount({ budgets: asking });
+    await second.until(() => expect(byTestId(second.root, 'usage-guardrail-hard-stop')).not.toBeNull());
+    expect(byTestId(second.root, 'usage-guardrail-ask-first')).toBeNull();
+    expect(flat(byTestId(second.root, 'usage-guardrail-hard-stop')!)).toContain(texts.off);
+  });
+
+  it('with no limit the overview draws no budget card', async () => {
+    const budgets = budgetsOf({ limit: 0, spent: 0 });
+    const { root, until } = mount({ budgets });
+    await until(() => expect(byTestId(root, 'usage-cost-tiles')).not.toBeNull());
+    expect(byTestId(root, 'usage-cost-budget')).toBeNull();
+    expect(flat(root)).not.toContain(texts.hardStopAtCap);
+  });
+
+  it('a change of the scope during a page read starts the new scope and drops the old answer', async () => {
+    const company = new Subject<{ rows: ChangeRecordView[]; total: number }>();
+    const project = new Subject<{ rows: ChangeRecordView[]; total: number }>();
+    const changes = vi.fn((_kind: string, subject: string) => (subject === 'company' ? company : project));
+    const budgets = budgetsOf({ limit: 100 }, [PROJECT_VIEW]);
+    const api = Object.assign(createFakeHarnessApi({ budgets: vi.fn(() => of(budgets)) }), { changes });
+    const { fixture, root, until } = mount({ api, budgets });
+    await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
+    tab(root, texts.view.budgets)!.click();
+    const record = (id: string): ChangeRecordView => ({
+      id,
+      at: 1_700_000_000_000,
+      by: 'person',
+      subject: 'budget',
+      subjectId: 'company',
+      action: 'update',
+      before: { limit: 100 },
+      after: { limit: 120 },
+    });
+    await until(() => expect(changes).toHaveBeenCalledWith('budget', 'company', 1, 10));
+    await pickSelect(fixture, root, 'usage-budget-scope', 'Apollo');
+    await until(() => expect(changes).toHaveBeenCalledWith('budget', 'p1', 1, 10));
+    company.next({ rows: [record('old')], total: 1 });
+    project.next({ rows: [record('new')], total: 1 });
+    await until(() => expect(byTestId(root, 'usage-budget-change-new')).not.toBeNull());
+    expect(byTestId(root, 'usage-budget-change-old')).toBeNull();
+    expect(byTestId(root, 'usage-budget-changes-none')).toBeNull();
+  });
+
+  it('the changes card says who and what changed, and reads the next page', async () => {
+    const first: ChangeRecordView[] = [
+      {
+        id: 'c1',
+        at: 1_700_000_000_000,
+        by: 'person',
+        subject: 'budget',
+        subjectId: 'company',
+        action: 'update',
+        before: { limit: 100, currency: 'USD' },
+        after: { limit: 120, currency: 'USD' },
+      },
+      {
+        id: 'c2',
+        at: 1_700_000_100_000,
+        by: 'device:Phone',
+        subject: 'budget',
+        subjectId: 'company',
+        action: 'update',
+        before: { onCap: 'stop' },
+        after: { onCap: 'ask' },
+      },
+    ];
+    const second: ChangeRecordView[] = [
+      { id: 'c3', at: 1_700_000_200_000, by: 'robot', subject: 'budget', subjectId: 'company', action: 'update', before: {}, after: { currency: 'EUR' } },
+    ];
+    const changes = vi.fn((_kind: string, _subject: string, page: number) =>
+      of(page === 1 ? { rows: first, total: 3 } : { rows: second, total: 3 })
+    );
+    const budgets = budgetsOf({ limit: 120, spent: 0 });
+    const api = Object.assign(createFakeHarnessApi({ budgets: vi.fn(() => of(budgets)) }), { changes });
+    const { fixture, root, until } = mount({ api, budgets });
+    await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
+    tab(root, texts.view.budgets)!.click();
+    await until(() => expect(byTestId(root, 'usage-budget-change-c1')).not.toBeNull());
+    const c1 = flat(byTestId(root, 'usage-budget-change-c1'));
+    expect(c1).toContain(texts.budget.you);
+    expect(c1).toContain(money(100));
+    expect(c1).toContain(money(120));
+    const c2 = flat(byTestId(root, 'usage-budget-change-c2'));
+    expect(c2).toContain(texts.budget.device.replace('{name}', 'Phone'));
+    expect(c2).toContain(texts.budget.ask);
+    (fixture.componentInstance as unknown as { moreChanges(): void }).moreChanges();
+    await until(() => expect(byTestId(root, 'usage-budget-change-c3')).not.toBeNull());
+    expect(changes).toHaveBeenCalledWith('budget', 'company', 2, 10);
+  });
+
+  it('a change of the currency alone sends the currency with the limit', async () => {
+    const update = vi.fn((body: unknown) => { void body; return of(budgetView()); });
+    const budgets = budgetsOf({ limit: 100, currency: 'USD' });
+    const api = Object.assign(
+      createFakeHarnessApi({ budgets: vi.fn(() => of(budgets)), updateBudget: update }),
+      { changes: vi.fn(() => of({ rows: [], total: 0 })) }
+    );
+    const { fixture, root, until } = mount({ api, budgets });
+    await until(() => expect(byTestId(root, 'usage-budget-change')).not.toBeNull());
+    tab(root, texts.view.budgets)!.click();
+    await until(() => expect(byTestId(root, 'usage-budget-limits')).not.toBeNull());
+    (byTestId(root, 'usage-budget-change') as HTMLElement).click();
+    await until(() => expect(root.querySelector('[role="dialog"]')).not.toBeNull());
+    typeInto(root, 'usage-budget-currency', 'EUR');
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="usage-budget-save"] button') as HTMLButtonElement).click();
+    await until(() => expect(update).toHaveBeenCalled());
+    expect(update.mock.calls[0][0]).toEqual({ scope: 'company', limit: 100, currency: 'EUR' });
   });
 
   it('no accessibility violation in each tab and in the window', async () => {

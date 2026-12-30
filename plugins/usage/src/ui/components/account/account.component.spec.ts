@@ -1,6 +1,7 @@
 import { TestBed } from "@angular/core/testing";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, expect, it, vi } from "vitest";
+import { USAGE_ACCOUNT_TRANSPORT } from "../../transport/account.client";
 import { DcfHarnessUsageAccountComponent } from "./account.component";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -46,4 +47,28 @@ it("C33 account of the provider", async () => {
   }
   expect((await mount({ ...base, status: "unsupported" })).text).toBe("");
   expect((await mount({}, 404)).text).toBe("");
+});
+
+
+it("uses a provided account transport even when the address inputs are set", async () => {
+  const fetch = vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...base, status: "ok", plan: "Provided" }) });
+  vi.stubGlobal("fetch", fetch);
+  const transport = {
+    account: vi.fn(async () => ({ ...base, status: "ok", plan: "Provided" })),
+    accounts: vi.fn(async () => []),
+  };
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [provideTranslateService(), { provide: USAGE_ACCOUNT_TRANSPORT, useValue: transport }],
+  });
+  const fixture = TestBed.createComponent(DcfHarnessUsageAccountComponent);
+  fixture.componentRef.setInput("apiBaseUrl", "http://x");
+  fixture.componentRef.setInput("provider", "my vendor");
+  fixture.detectChanges();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(transport.account).toHaveBeenCalledWith("my vendor");
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain("Provided");
+  });
+  expect(fetch).not.toHaveBeenCalled();
 });
