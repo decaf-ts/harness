@@ -20,9 +20,11 @@ the models of a provider; the agents picker draws it in a window, with a box.
   caller gives a box in `theme.scroller` (a list inside a window); with it the infinite scroll of the library listens
   to that box and not to the page.
 - A box still clips: a menu, select panel or tooltip opened from a row needs the top layer or an overlay.
-- **Do not regress:** the default first page is 60 rows, taller than the window. The library loads more only on a
-  scroll, so a first page that fits would leave the other rows out of reach. A caller that sets a shorter `pageSize`
-  (the provider models use 12) relies on the content above the list to keep the page scrollable.
+- **Do not regress:** the library loads more only on a scroll. While there are more rows and the scroll host (the page
+  `ION-CONTENT` or the box of `theme.scroller`) does not overflow, the component asks for the next page by itself and
+  stops as soon as the host overflows; it checks again on window resize and loads nothing while the host is hidden or
+  has zero height. This keeps a shorter `pageSize` (the provider models use 12) reachable on a tall window: 12 rows
+  stay the first page on a normal one.
 - **One list for each page:** two lists both load at the end of the page, so the first would hide its last rows. With
   several cards use `harnessSettingsRowsClass`. Hooks has two today and stays: its second list is short.
 - `restart()` goes back to the first page, and to the top of its box when the list has one, when the rows are other ones;
@@ -50,7 +52,8 @@ filters, orders and counts. Give `total`, `moreError` and `(moreEvent)`; without
   failure of the next page are drawn after the rows, in `theme.state`; the first page is the business of the card.
 - `restart()` holds `moreEvent` until the list is back on its first page.
 - `HARNESS_SETTINGS_ROWS_PAGE` (60) is the default of `pageSize`; give `pageSize` to draw another number of rows at
-  first and add that many on each scroll.
+  first and add that many on each scroll. While the first page fits a visible scroll host, more pages are added by
+  themselves until it overflows, and checked again on resize.
 
 ## When to use it
 

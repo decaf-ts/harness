@@ -5,11 +5,14 @@
  * rows are on screen: the caller draws them from its own live data, so a switch or a test result never makes
  * the list read again and the focus stays where it is. The page scrolls; a list inside a window gives a box in
  * `theme.scroller`. A list the server gives by page says how many rows there are in `total` and reads the next page
- * on `moreEvent`: the scroll that draws more rows is the one that asks for them.
+ * on `moreEvent`: the scroll that draws more rows is the one that asks for them. While more rows remain and the scroll
+ * host does not overflow, the component asks for the next page by itself (and on window resize), stopping as soon as
+ * the host overflows; a hidden host or one with zero height is left alone.
  */
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   Injector,
   afterNextRender,
@@ -41,10 +44,9 @@ import type { IHarnessSettingsRowsTheme } from "./theme";
 import { harnessSettingsRowsTheme } from "./theme";
 
 /**
- * Default rows of one page, on screen and of the server. The library loads the next page only on a scroll, so the
- * first one has to be taller than the window: 60 rows of the lowest kind (37px) pass the 2160px of a 4K screen.
- * A caller that fixes a smaller `pageSize` relies on the content above the list to keep the page scrollable.
- * ponytail: a taller window would need the list to load until it overflows.
+ * Default rows of one page, on screen and of the server. The library loads the next page only on a scroll; when the
+ * first page fits the scroll host (a window taller than about 2160px, or a shorter `pageSize`), the component adds
+ * pages by itself until the host overflows.
  */
 export const HARNESS_SETTINGS_ROWS_PAGE = 60;
 
@@ -66,8 +68,14 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
   private readonly injector = inject(Injector);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly scroller = viewChild.required<ElementRef<HTMLElement>>("scroller");
   private readonly list = viewChild.required(DcfListComponent);
+  /** Changes on window resize so the overflow check runs again. */
+  private readonly viewport = signal(0);
+  /** Scroll element of the page `ION-CONTENT`, once resolved. */
+  private readonly pageScroll = signal<HTMLElement | null>(null);
+  private scrollContent: HTMLElement | null = null;
 
   /** Theme override, merged one level over the default slots. */
   readonly theme = input<Partial<IHarnessSettingsRowsTheme>>();
@@ -85,7 +93,10 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   });
   /** The rows, drawn or not: every one there is, or the first ones of `total`. */
   readonly rows = input.required<readonly object[]>();
-  /** How many rows are drawn at first and added on each scroll; defaults to `HARNESS_SETTINGS_ROWS_PAGE` (60). */
+  /**
+   * How many rows are drawn at first and added on each scroll; defaults to `HARNESS_SETTINGS_ROWS_PAGE` (60). On a
+   * visible host that fits the first page, the component adds pages itself until the host overflows.
+   */
   readonly pageSize = input<number>(HARNESS_SETTINGS_ROWS_PAGE);
   /** How many rows the server has, for a list read by page. Without it `rows` are all of them. */
   readonly total = input<number>();
@@ -122,12 +133,53 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
     this.list().loadMoreData() ? this.list().items().length : Number.POSITIVE_INFINITY
   );
 
+  /**
+   * Resolves the scroll element of the page `ION-CONTENT` once: its `getScrollElement()` when it has one, else
+   * its shadow `.inner-scroll` or itself. Returns `null` while the promise is pending; the `pageScroll` signal
+   * runs the overflow check again when it settles.
+   */
+  private observePageScroll(content: HTMLElement, resolved: HTMLElement | null): HTMLElement | null {
+    if (this.scrollContent !== content) {
+      this.scrollContent = content;
+      this.pageScroll.set(null);
+      const get = (content as unknown as { getScrollElement?: () => Promise<HTMLElement> }).getScrollElement;
+      if (typeof get === "function") {
+        void Promise.resolve(get.call(content))
+          .then((element) => this.pageScroll.set(element ?? content))
+          .catch(() => this.pageScroll.set(content));
+        return null;
+      }
+      this.pageScroll.set(content.shadowRoot?.querySelector<HTMLElement>(".inner-scroll") ?? content);
+      return this.pageScroll();
+    }
+    return resolved;
+  }
+
   constructor() {
+    const onResize = (): void => this.viewport.update((value) => value + 1);
+    window.addEventListener("resize", onResize);
+    this.destroyRef.onDestroy(() => window.removeEventListener("resize", onResize));
     afterRenderEffect(() => {
       this.rows();
       this.count();
-      const { scrollHeight, clientHeight } = this.scroller().nativeElement;
-      this.overflowing.set(this.boxed() && scrollHeight > clientHeight);
+      this.viewport();
+      this.list().refreshing();
+      this.restarting();
+      let host: HTMLElement | null;
+      if (this.boxed()) {
+        host = this.scroller().nativeElement;
+      } else {
+        const content = this.host.nativeElement.closest<HTMLElement>("ion-content");
+        host = content
+          ? this.observePageScroll(content, this.pageScroll())
+          : (document.scrollingElement as HTMLElement | null);
+      }
+      const height = host?.clientHeight ?? 0;
+      const overflow = !!host && height > 0 && host.scrollHeight > height;
+      this.overflowing.set(this.boxed() && overflow);
+      if (overflow || height <= 0 || this.restarting() || this.list().refreshing()) return;
+      if (this.count() <= 0 || this.count() >= this.rows().length) return;
+      untracked(() => void this.list().refresh(true));
     });
     effect(() => {
       // Each answer and each scroll asks again while rows are missing.
