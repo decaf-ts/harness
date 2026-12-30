@@ -36,6 +36,7 @@ const PERMISSION_PRESET_CHANNEL = "permission-presets/changed";
 const SKILLS_CHANGE_CHANNEL = "skills/change";
 const SYSTEM_PROMPT_CHANGE_CHANNEL = "system-prompt/change";
 const GOAL_CHANGED_CHANNEL = "goal/changed";
+const CHANGE_RECORDED_CHANNEL = "change/recorded";
 
 const DEFAULT_MAX_ROWS = 10_000;
 const PRUNE_EVERY = 64;
@@ -389,6 +390,27 @@ function draftFromSystemPromptChange(): AuditDraft {
   };
 }
 
+function draftFromChange(value: unknown): AuditDraft | undefined {
+  const payload = record(value);
+  if (!payload) return undefined;
+  const subject = str(payload.subject) ?? "project";
+  const action = str(payload.action) ?? "changed";
+  const fields = new Set<string>();
+  for (const part of [record(payload.before), record(payload.after)]) {
+    if (!part) continue;
+    for (const key of Object.keys(part)) fields.add(key);
+  }
+  return {
+    category: "change",
+    action: `${subject}/${action}`,
+    summary: `${subject} ${action}`,
+    ...(str(payload.by) ? { actor: str(payload.by) } : {}),
+    ...(str(payload.subjectId) ? { refId: str(payload.subjectId) } : {}),
+    details: { fields: [...fields] },
+    at: typeof payload.at === "number" ? payload.at : Date.now(),
+  };
+}
+
 function draftFromGoalChanged(value: unknown): AuditDraft | undefined {
   const payload = record(value);
   if (!payload) return undefined;
@@ -440,10 +462,10 @@ export class AuditProjectionService extends Service {
   /**
    * @description Subscribe the projection to the core event channels
    * @summary Idempotent: a second call first detaches the previous
-   * subscriptions. Each of the ten channel registrations is a reversible effect
+   * subscriptions. Each of the eleven channel registrations is a reversible effect
    * managed by the caller; sessions, workflows, team tasks, plugin catalog,
    * workspace registry, AI fallback, permission presets, skills, system prompt,
-   * and goal changes each map to an audit classifier.
+   * goal changes and change records each map to an audit classifier.
    * @param {AuditProjectionDeps} deps - the bus and trailing context.
    * @returns {void}
    */
@@ -537,6 +559,11 @@ export class AuditProjectionService extends Service {
       GOAL_CHANGED_CHANNEL,
       draftFromGoalChanged,
       "Records goal changes in the audit trail."
+    );
+    bind(
+      CHANGE_RECORDED_CHANNEL,
+      draftFromChange,
+      "Records project and budget changes in the audit trail."
     );
     log.info("Audit projection attached", {
       channels: this.disposers.length,

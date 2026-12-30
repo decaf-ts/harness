@@ -28,6 +28,7 @@ import type {
   CycleReport,
   EffectiveCredentialBinding,
   EffectiveIntegrationBinding,
+  ChangeRecordView,
   IntegrationBindingView,
   OrchestrationPage,
   OrchestrationUsage,
@@ -620,6 +621,93 @@ export class HarnessUiApi {
 
   updateProject(id: string, body: UpdateProjectRequest): Observable<ProjectView> {
     return this.http.patch<ProjectView>(this.url(`/projects/${encodeURIComponent(id)}`), body);
+  }
+
+  /**
+   * @description Pause a project
+   * @summary Calls `POST /projects/:id/pause`; with `stop` true the tasks and runs at work stop.
+   * @param {string} id - the project id.
+   * @param {boolean} [stop] - when true, stop what is at work.
+   * @return {Observable<{ project: ProjectView; stopped: { tasks: string[]; workflows: string[]; conversations: string[] } }>} the project and what was stopped.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  pauseProject(
+    id: string,
+    stop?: boolean
+  ): Observable<{ project: ProjectView; stopped: { tasks: string[]; workflows: string[]; conversations: string[] } }> {
+    return this.http.post<{ project: ProjectView; stopped: { tasks: string[]; workflows: string[]; conversations: string[] } }>(
+      this.url(`/projects/${encodeURIComponent(id)}/pause`),
+      stop === undefined ? {} : { stop }
+    );
+  }
+
+  /**
+   * @description Resume a paused project
+   * @summary Calls `POST /projects/:id/resume`; a wide agent asks the human check once.
+   * @param {string} id - the project id.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide agent.
+   * @return {Observable<{ project: ProjectView; started: string[]; failed: Array<{ taskId: string; why: string }> }>} the project, what started and the failures.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  resumeProject(
+    id: string,
+    approval?: HarnessApprovalHeaders
+  ): Observable<{ project: ProjectView; started: string[]; failed: Array<{ taskId: string; why: string }> }> {
+    return this.http.post<{ project: ProjectView; started: string[]; failed: Array<{ taskId: string; why: string }> }>(
+      this.url(`/projects/${encodeURIComponent(id)}/resume`),
+      {},
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Archive a project
+   * @summary Calls `POST /projects/:id/archive`.
+   * @param {string} id - the project id.
+   * @return {Observable<ProjectView>} the archived project.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  archiveProject(id: string): Observable<ProjectView> {
+    return this.http.post<ProjectView>(this.url(`/projects/${encodeURIComponent(id)}/archive`), {});
+  }
+
+  /**
+   * @description Restore an archived project
+   * @summary Calls `POST /projects/:id/restore`.
+   * @param {string} id - the project id.
+   * @return {Observable<ProjectView>} the restored project.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  restoreProject(id: string): Observable<ProjectView> {
+    return this.http.post<ProjectView>(this.url(`/projects/${encodeURIComponent(id)}/restore`), {});
+  }
+
+  /**
+   * @description Read one page of the changes of a subject
+   * @summary Calls `GET /changes` with `subject`, optional `subjectId`, `page` and `limit`.
+   * @param {string} subject - `project` or `budget`.
+   * @param {string} [subjectId] - only the changes of this subject id.
+   * @param {number} [page] - page number from 1.
+   * @param {number} [limit] - rows per page from 1 to 100.
+   * @return {Observable<{ rows: ChangeRecordView[]; total: number }>} the rows of the page and the total.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  changes(
+    subject: string,
+    subjectId?: string,
+    page?: number,
+    limit?: number
+  ): Observable<{ rows: ChangeRecordView[]; total: number }> {
+    let params = withParam(new HttpParams(), 'subject', subject);
+    params = withParam(params, 'subjectId', subjectId);
+    params = withParam(params, 'page', page === undefined ? undefined : String(page));
+    params = withParam(params, 'limit', limit === undefined ? undefined : String(limit));
+    return this.http.get<{ rows: ChangeRecordView[]; total: number }>(this.url('/changes'), { params });
   }
 
   /**

@@ -6,6 +6,7 @@ import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { AgentHierarchyService } from "../hierarchy/AgentHierarchyService";
 import type { ResolvedAgentHierarchyNode } from "../hierarchy/types";
 import type { ProjectService } from "../project/ProjectService";
+import { ProjectPausedError } from "../project/errors";
 import { TaskError } from "../task/errors";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import {
@@ -620,6 +621,21 @@ export class AgenticRunService extends Service {
       taskId || block ? MAX_TASK_PROMPT_CHARS : MAX_PROMPT_CHARS
     );
     const parentSessionId = optionalText(request?.parentSessionId);
+    if (!taskId && !parentSessionId && !block) {
+      const scopeProjectId = optionalText(request?.projectId);
+      const scopeWorkspaceId = optionalText(request?.workspaceId);
+      if (scopeProjectId || scopeWorkspaceId) {
+        const projects = Service.get<ProjectService>("harness-projects");
+        const stop = await projects.stopped(
+          {
+            ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
+            ...(scopeWorkspaceId ? { workspaceId: scopeWorkspaceId } : {}),
+          },
+          ...args
+        );
+        if (stop) throw new ProjectPausedError(stop);
+      }
+    }
     const role =
       request?.role === "review"
         ? ("review" as const)

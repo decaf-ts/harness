@@ -1,6 +1,6 @@
 /**
  * @description Coarse category of an audit entry
- * @typedef {('session'|'interaction'|'workflow'|'task'|'plugin'|'workspace'|'ai'|'permission'|'skills'|'prompt'|'goal'|'other')} AuditCategory
+ * @typedef {('session'|'interaction'|'workflow'|'task'|'plugin'|'workspace'|'ai'|'permission'|'skills'|'prompt'|'goal'|'change'|'other')} AuditCategory
  * @category Plugins
  * @memberOf module:harness-audit
  */
@@ -16,6 +16,7 @@ export type AuditCategory =
   | "skills"
   | "prompt"
   | "goal"
+  | "change"
   | "other";
 
 /**

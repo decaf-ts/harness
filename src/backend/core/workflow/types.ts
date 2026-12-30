@@ -473,6 +473,8 @@ export interface WorkflowRunView {
   totalTokens: number;
   currency: string;
   cause: WorkflowRunCause;
+  /** Variables the run was started with, when the run has any. */
+  variables?: Record<string, unknown>;
   draft?: boolean;
   startedAt: number;
   updatedAt: number;

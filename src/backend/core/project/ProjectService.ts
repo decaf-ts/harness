@@ -26,6 +26,18 @@ const VISIBILITIES: readonly ProjectVisibility[] = [
   "public",
 ];
 
+/**
+ * @description Why a project starts nothing now
+ * @summary Names the project and whether it is paused or archived.
+ * @interface ProjectStop
+ * @category Projects
+ */
+export interface ProjectStop {
+  projectId: string;
+  name: string;
+  reason: "paused" | "archived";
+}
+
 function text(value: unknown, field: string, max: number): string {
   if (typeof value !== "string" || !value.trim().length) {
     throw new TaskError(`${field} must be a non-empty string`);
@@ -334,6 +346,7 @@ export class ProjectService extends Service {
           patch.visibility === undefined
             ? current.visibility
             : visibility(patch.visibility),
+        pinned: patch.pinned === undefined ? current.pinned : Boolean(patch.pinned),
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
@@ -541,6 +554,205 @@ export class ProjectService extends Service {
   }
 
   /**
+   * @description Whether the project of a scope starts nothing now
+   * @summary Resolves the project of `scope` through {@link projectOf} and
+   * answers its stop: archived first, then paused. `undefined` when the scope
+   * has no project or the project starts work.
+   * @param {{ projectId?: string; workspaceId?: string }} scope - project or folder scope.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectStop | undefined>} the stop, or `undefined` when work may start.
+   */
+  async stopped(
+    scope: { projectId?: string; workspaceId?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectStop | undefined> {
+    const projectId = await this.projectOf(scope, ...args);
+    if (!projectId) return undefined;
+    const row = await this.row(projectId, ...args);
+    if (row.archivedAt !== undefined) {
+      return { projectId: row.id, name: row.name, reason: "archived" };
+    }
+    if (row.pausedAt !== undefined) {
+      return { projectId: row.id, name: row.name, reason: "paused" };
+    }
+    return undefined;
+  }
+
+  /**
+   * @description The ids of every project that starts nothing now
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Set<string>>} ids of paused and archived projects.
+   */
+  async stoppedIds(...args: MaybeContextualArg<any>): Promise<Set<string>> {
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    return new Set(
+      rows
+        .filter(
+          (row) => row.pausedAt !== undefined || row.archivedAt !== undefined
+        )
+        .map((row) => row.id)
+    );
+  }
+
+  /**
+   * @description Store the pause of a project and the tasks it stops
+   * @summary The ids are added to the ones already stored; a project paused
+   * already keeps its date.
+   * @param {string} id - project id.
+   * @param {readonly string[]} stoppedTaskIds - ids of the tasks the pause stopped.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the paused project.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async pause(
+    id: string,
+    stoppedTaskIds: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const existing = current.stoppedTaskIds ?? [];
+      const merged = [...existing];
+      for (const taskId of stoppedTaskIds ?? []) {
+        if (typeof taskId === "string" && taskId.length && !merged.includes(taskId)) {
+          merged.push(taskId);
+        }
+      }
+      const now = Date.now();
+      const next = new Project({
+        ...current,
+        pausedAt: current.pausedAt ?? now,
+        stoppedTaskIds: merged.length ? merged : undefined,
+        updatedAt: now,
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
+    });
+  }
+
+  /**
+   * @description Take the pause away and answer the tasks it had stopped
+   * @summary The task ids stay stored until {@link forgetStopped}.
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ project: ProjectView; stoppedTaskIds: string[] }>} the project and the stored task ids.
+   * @throws {TaskError} with 404 when the project does not exist; with 409 when it is archived.
+   */
+  async resume(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ project: ProjectView; stoppedTaskIds: string[] }> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      if (current.archivedAt !== undefined) {
+        throw new TaskError(
+          "This project is archived. Restore it first.",
+          409
+        );
+      }
+      const stoppedTaskIds = [...(current.stoppedTaskIds ?? [])];
+      const next = new Project({
+        ...current,
+        pausedAt: undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return { project: this.view(updated), stoppedTaskIds };
+    });
+  }
+
+  /**
+   * @description Forget the task ids the pause stopped
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves after the write.
+   */
+  async forgetStopped(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      if (!current.stoppedTaskIds?.length) return;
+      const next = new Project({
+        ...current,
+        stoppedTaskIds: undefined,
+        updatedAt: Date.now(),
+      });
+      await this.write(next, ...args);
+      this.notify();
+    });
+  }
+
+  /**
+   * @description The task ids stored as stopped by the pause of a project
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<string[]>} the stored ids, oldest first.
+   */
+  async stoppedTasks(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const current = await this.row(id, ...args);
+    return [...(current.stoppedTaskIds ?? [])];
+  }
+
+  /**
+   * @description Archive a project
+   * @summary An archived project starts nothing and leaves the list in use; the
+   * date it already had is kept.
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the archived project.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async archive(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      const next = new Project({
+        ...current,
+        archivedAt: current.archivedAt ?? Date.now(),
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
+    });
+  }
+
+  /**
+   * @description Restore an archived project
+   * @summary The pause, when the project has one, is kept.
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the restored project.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async restore(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const current = await this.row(id, ...args);
+      if (current.archivedAt === undefined) return this.view(current);
+      const next = new Project({
+        ...current,
+        archivedAt: undefined,
+        updatedAt: Date.now(),
+      });
+      const updated = await this.write(next, ...args);
+      this.notify();
+      return this.view(updated);
+    });
+  }
+
+  /**
    * @description Reverse lookup: projects that have the folder.
    * @param {string} workspaceId - workspace id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -650,6 +862,9 @@ export class ProjectService extends Service {
       workspaceIds,
       defaultBranch: row.defaultBranch,
       visibility: row.visibility,
+      ...(row.pinned !== undefined ? { pinned: row.pinned } : {}),
+      ...(row.pausedAt !== undefined ? { pausedAt: row.pausedAt } : {}),
+      ...(row.archivedAt !== undefined ? { archivedAt: row.archivedAt } : {}),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };

@@ -491,3 +491,42 @@ describe("audit projection: append-only reads", () => {
     expect((error as AuditNotFoundError).code).toBe(404);
   });
 });
+
+describe("audit projection: change channel", () => {
+  it("a change of a project is an entry with no value of a field", async () => {
+    await bus.dispatch("change/recorded", {
+      id: "change-1",
+      at: 5_000,
+      by: "person",
+      subject: "project",
+      subjectId: "project-1",
+      action: "update",
+      before: { name: "Old project value", description: "Before text" },
+      after: {
+        name: "New project value",
+        description: "After text",
+        pinned: true,
+      },
+    });
+
+    const entries = await audit.list({ category: "change" });
+    expect(entries).toHaveLength(1);
+    const [entry] = entries;
+    expect(entry).toMatchObject({
+      category: "change",
+      action: "project/update",
+      summary: "project update",
+      actor: "person",
+      refId: "project-1",
+      at: 5_000,
+    });
+    expect(entry.details.fields).toEqual(
+      expect.arrayContaining(["name", "description", "pinned"])
+    );
+    const whole = JSON.stringify(entry);
+    expect(whole).not.toContain("Old project value");
+    expect(whole).not.toContain("New project value");
+    expect(whole).not.toContain("Before text");
+    expect(whole).not.toContain("After text");
+  });
+});
