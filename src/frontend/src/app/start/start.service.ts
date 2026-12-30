@@ -4,16 +4,22 @@
  * ended and the foreground warm reads of the plugins that are on settled.
  * @summary The splash is drawn by `index.html` before any script of the application and has its own
  * 10000 ms fail-safe. After the first `NavigationEnd` this service runs the `warm()` of every plugin
- * that is on: foreground reads hold the splash, background reads never do. A failed read never
- * blocks it: the splash leaves when the foreground reads settle or at most 3000 ms after the first
- * route, and once. On the desktop application it also sends `page_ready` to the shell so the window
- * shows and the Tauri splash closes.
+ * that is on: foreground reads hold the splash, background reads never do. The plugin statuses are
+ * awaited (within the same 3000 ms limit) when the first route ends before `GET /plugins` answered, so
+ * a plugin the server reports as off is asked nothing. A failed read never blocks it: the splash
+ * leaves when the foreground reads settle or at most 3000 ms after the first route, and once. On the
+ * desktop application it also sends `page_ready` to the shell so the window shows and the Tauri splash
+ * closes.
  */
 import { DOCUMENT } from "@angular/common";
-import { Injectable, inject } from "@angular/core";
+import { Injectable, Injector, inject } from "@angular/core";
 import { NavigationEnd, Router } from "@angular/router";
 import { isDesktopApplication } from "@decaf-ts/harness-core/ui/common";
-import { activePluginWarmers } from "@decaf-ts/harness-core/ui/shell";
+import {
+  DcfHarnessNoticesService,
+  activePluginWarmers,
+  activePluginsKnown,
+} from "@decaf-ts/harness-core/ui/shell";
 
 /** Id of the static splash drawn by `index.html`. */
 export const SPLASH_ELEMENT_ID = "harness-splash";
@@ -57,6 +63,7 @@ export function sendPageReady(): void {
 export class DcfHarnessStartService {
   private readonly router = inject(Router, { optional: true });
   private readonly document = inject(DOCUMENT);
+  private readonly injector = inject(Injector);
   private started = false;
   private ended = false;
   private limitTimer: ReturnType<typeof setTimeout> | undefined;
@@ -84,8 +91,27 @@ export class DcfHarnessStartService {
     this.stopRoute = () => subscription.unsubscribe();
   }
 
-  /** Starts the warm reads of every plugin that is on; foreground reads hold the splash. */
+  /**
+   * Starts the warm reads of every plugin that is on; foreground reads hold the splash. Waits for the
+   * plugin statuses when they are not read yet, bounded by the same splash limit.
+   */
   private warm(): void {
+    if (this.ended) return;
+    this.limitTimer = setTimeout(() => this.end(), START_WARM_LIMIT_MS);
+    if (activePluginsKnown()) {
+      this.runWarm();
+      return;
+    }
+    const notices = this.injector.get(DcfHarnessNoticesService, null);
+    if (!notices) {
+      this.runWarm();
+      return;
+    }
+    void notices.ready.then(() => this.runWarm());
+  }
+
+  /** Runs the warm reads of the plugins the statuses report as on; does nothing once the splash ended. */
+  private runWarm(): void {
     if (this.ended) return;
     const reads = activePluginWarmers().flatMap((warmer) => {
       try {
@@ -103,7 +129,6 @@ export class DcfHarnessStartService {
         foreground.push(run.then(() => undefined, () => undefined));
       }
     }
-    this.limitTimer = setTimeout(() => this.end(), START_WARM_LIMIT_MS);
     void Promise.all(foreground).then(() => this.end());
   }
 

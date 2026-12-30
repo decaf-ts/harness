@@ -167,4 +167,95 @@ describe("clients read through the cache", () => {
     await client.apps();
     expect(fetchImpl).toHaveBeenCalledTimes(3);
   });
+
+  it("a refused applications read is not held, while the next good one is", async () => {
+    const cache = new ReadCache();
+    const apps = [{ id: "code.desktop", name: "Code", kind: "editor", icon: null }];
+    const fetchImpl = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse({ error: "off" }, 404))
+      .mockResolvedValueOnce(jsonResponse({ error: "broken" }, 500))
+      .mockResolvedValueOnce(jsonResponse({ apps }));
+    const client = new OpenInAppClient("http://x", { fetchImpl: fetchImpl as unknown as typeof fetch, reads: cache });
+    await expect(client.apps()).resolves.toBeUndefined();
+    await expect(client.apps()).resolves.toBeUndefined();
+    await expect(client.apps()).resolves.toEqual(apps);
+    await expect(client.apps()).resolves.toEqual(apps);
+    expect(fetchImpl).toHaveBeenCalledTimes(3);
+  });
+});
+
+function providerServer(options: { refuse?: boolean } = {}) {
+  let stored: { provider: string; model: string } | null = { provider: "p", model: "m" };
+  const fetchImpl = vi.fn(async (url: string, init?: RequestInit) => {
+    const method = init?.method ?? "GET";
+    const target = String(url);
+    if (target.endsWith("/providers/default") && method === "GET") return jsonResponse(stored);
+    if (options.refuse) return jsonResponse({ error: "denied" }, 500);
+    if (target.endsWith("/providers") && method === "POST") {
+      stored = null;
+      return jsonResponse({ id: "n" });
+    }
+    if (/\/providers\/[^/]+$/.test(target) && method === "DELETE") {
+      stored = null;
+      return jsonResponse({ deleted: true });
+    }
+    if (/\/providers\/[^/]+$/.test(target) && method === "PUT") {
+      stored = null;
+      return jsonResponse({ id: "p", enabled: false, models: [] });
+    }
+    return jsonResponse({}, 404);
+  });
+  return fetchImpl;
+}
+
+describe("provider writes drop the held default", () => {
+  const heldDefault = async (): Promise<{ cache: ReadCache; fetchImpl: ReturnType<typeof providerServer>; client: ProvidersClient }> => {
+    const cache = new ReadCache();
+    const fetchImpl = providerServer();
+    const client = new ProvidersClient("http://x", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      reads: cache,
+    });
+    expect(await client.getDefault()).toEqual({ provider: "p", model: "m" });
+    return { cache, fetchImpl, client };
+  };
+
+  it("removing a provider drops the held default", async () => {
+    const { fetchImpl, client } = await heldDefault();
+    await client.remove("p");
+    const calls = fetchImpl.mock.calls.length;
+    expect(await client.getDefault()).toBeUndefined();
+    expect(fetchImpl.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("updating a provider drops the held default", async () => {
+    const { fetchImpl, client } = await heldDefault();
+    await client.update("p", { enabled: false });
+    const calls = fetchImpl.mock.calls.length;
+    expect(await client.getDefault()).toBeUndefined();
+    expect(fetchImpl.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("creating a provider drops the held default", async () => {
+    const { fetchImpl, client } = await heldDefault();
+    await client.create({} as never);
+    const calls = fetchImpl.mock.calls.length;
+    expect(await client.getDefault()).toBeUndefined();
+    expect(fetchImpl.mock.calls.length).toBe(calls + 1);
+  });
+
+  it("a refused provider write drops the held default too", async () => {
+    const cache = new ReadCache();
+    const fetchImpl = providerServer({ refuse: true });
+    const client = new ProvidersClient("http://x", {
+      fetchImpl: fetchImpl as unknown as typeof fetch,
+      reads: cache,
+    });
+    expect(await client.getDefault()).toEqual({ provider: "p", model: "m" });
+    await expect(client.remove("p")).rejects.toThrow();
+    const calls = fetchImpl.mock.calls.length;
+    expect(await client.getDefault()).toEqual({ provider: "p", model: "m" });
+    expect(fetchImpl.mock.calls.length).toBe(calls + 1);
+  });
 });

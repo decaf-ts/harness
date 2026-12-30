@@ -3,9 +3,11 @@
  * @description The warm reads of the plugins that are on, by plugin id.
  * @summary `provideHarnessPlugins` keeps one warmer for each plugin that is on: a function that runs
  * the plugin's `warm()` inside the injector of that plugin. Turning the plugin off takes its warmer
- * away, so a plugin that is off runs none of its reads.
+ * away, so a plugin that is off runs none of its reads; a warmer of a plugin the statuses now report
+ * as off is left out even before that turn off takes effect.
  */
 import { signal } from "@angular/core";
+import { isPluginActive } from "./plugin-activity";
 import type { WarmRead } from "./plugin";
 
 /** A function that runs the `warm()` of one plugin inside its injector. */
@@ -41,8 +43,10 @@ export function clearPluginWarmer(id: string, warmer: PluginWarmer): void {
 
 /**
  * @description The warmers of the plugins that are on now
+ * @summary Leaves out the warmer of a plugin the last status list reports as off, while the statuses
+ * are still unknown every plugin counts as active.
  * @return {readonly PluginWarmer[]} one warmer for each plugin that is on.
  */
 export function activePluginWarmers(): readonly PluginWarmer[] {
-  return [...warmers().values()];
+  return [...warmers()].filter(([id]) => isPluginActive(id)).map(([, warmer]) => warmer);
 }

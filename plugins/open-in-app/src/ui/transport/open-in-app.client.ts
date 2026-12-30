@@ -17,6 +17,9 @@ import type {
 
 const KINDS: readonly OpenInAppKind[] = ["file-manager", "terminal", "editor"];
 
+/** Thrown inside a cached read when the server refused it, so the read cache does not hold the refusal. */
+const REFUSED = Symbol("open-in-app: refused");
+
 function isOpenInApp(value: unknown): value is OpenInApp {
   if (!value || typeof value !== "object") return false;
   const record = value as Record<string, unknown>;
@@ -61,21 +64,28 @@ export class OpenInAppClient implements OpenInAppTransport {
 
   /**
    * @description List the applications discovered on the machine
-   * @summary Calls `GET /open-in-app/apps`. A refusal or `404` gives nothing.
+   * @summary Calls `GET /open-in-app/apps`. A refusal or `404` gives nothing and is not held by the
+   * read cache; a network failure rejects.
    * @return {Promise<OpenInApp[] | undefined>} the valid rows, or `undefined`.
    */
   async apps(): Promise<OpenInApp[] | undefined> {
-    const load = async (): Promise<OpenInApp[] | undefined> => {
+    const load = async (): Promise<OpenInApp[]> => {
       const response = await this.send(`${this.base}/open-in-app/apps`, {
         headers: this.headers(false),
       });
-      if (!response.ok) return undefined;
+      if (!response.ok) throw REFUSED;
       const body = (await response.json()) as { apps?: unknown } | null;
       return Array.isArray(body?.apps) ? body.apps.filter(isOpenInApp) : [];
     };
-    return this.options.reads
+    const read = this.options.reads
       ? this.options.reads.read(READ_ITEM.OpenInApp, "/open-in-app/apps", load)
       : load();
+    try {
+      return await read;
+    } catch (error) {
+      if (error === REFUSED) return undefined;
+      throw error;
+    }
   }
 
   /**
