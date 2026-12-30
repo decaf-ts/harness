@@ -83,6 +83,8 @@ export interface AgentsTransport {
   hierarchy(id: string): Promise<AgentHierarchyView>;
   /** Creates a team; the root node is implicit. */
   createHierarchy(body: CreateAgentHierarchyRequest): Promise<AgentHierarchyView>;
+  /** Copies a team with its rules, places and limits under a new name. */
+  copyHierarchy(id: string): Promise<AgentHierarchyView>;
   /** Changes the fields of a team sent. */
   updateHierarchy(id: string, body: UpdateAgentHierarchyRequest): Promise<AgentHierarchyView>;
   /** Deletes a team and its nodes. */

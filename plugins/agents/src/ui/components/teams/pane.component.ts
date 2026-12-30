@@ -115,8 +115,14 @@ export class DcfHarnessAgentsTeamPaneComponent {
   /** Agent chosen in the add row. */
   protected readonly addAgentId = signal("");
 
-  /** Rows of the team menu: Delete only. */
+  /** Rows of the team menu: Copy, then Delete. */
   protected readonly menuItems = computed<readonly IHarnessMenuItem[]>(() => [
+    {
+      id: "copy",
+      icon: "copy",
+      label: "agents.tree.action.copy",
+      run: () => void this.state.copyTeam(),
+    },
     {
       id: "delete-team",
       icon: "trash",

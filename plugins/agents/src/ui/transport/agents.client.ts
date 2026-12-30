@@ -166,6 +166,10 @@ export class AgentsClient implements AgentsTransport {
     return this.request("POST", "/hierarchies", body);
   }
 
+  copyHierarchy(id: string): Promise<AgentHierarchyView> {
+    return this.request("POST", `/hierarchies/${encodeURIComponent(id)}/copy`);
+  }
+
   updateHierarchy(id: string, body: UpdateAgentHierarchyRequest): Promise<AgentHierarchyView> {
     return this.request("PATCH", `/hierarchies/${encodeURIComponent(id)}`, body);
   }

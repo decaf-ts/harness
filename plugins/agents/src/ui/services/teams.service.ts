@@ -448,6 +448,28 @@ export class DcfHarnessAgentsTeamsService {
     }
   }
 
+  /**
+   * Copies the selected team, reads the list again and chooses the copy
+   * @summary With something unsaved it asks the same question as changing to another team.
+   * @return {Promise<void>} resolves once the copy is on screen or the change is refused.
+   */
+  async copyTeam(): Promise<void> {
+    const current = this.selected();
+    if (!current || this.busy()) return;
+    if (this.dirty() && !(await this.confirm.discard())) return;
+    this.resetFeedback();
+    this.mutating.set(true);
+    try {
+      const copy = await this.transport.copyHierarchy(current.id);
+      this.hierarchies.set(await this.transport.hierarchies());
+      await this.selectTeam(copy.id);
+    } catch (error: unknown) {
+      this.fail(error);
+    } finally {
+      this.mutating.set(false);
+    }
+  }
+
   /** Saves the metadata draft and resolves the tree again. */
   async saveMetadata(): Promise<void> {
     const current = this.selected();

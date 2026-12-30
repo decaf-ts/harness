@@ -1442,6 +1442,17 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Copy a hierarchy with every rule, phase, place and limit of it.
+   * @param {string} id - the hierarchy id.
+   * @return {Observable<AgentHierarchyView>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  copyHierarchy(id: string): Observable<AgentHierarchyView> {
+    return this.http.post<AgentHierarchyView>(this.url(`/hierarchies/${encodeURIComponent(id)}/copy`), {});
+  }
+
+  /**
    * @description Patch hierarchy metadata and/or re-point the root agent.
    * @param {string} id - the hierarchy id.
    * @param {UpdateAgentHierarchyRequest} body - the fields to change.

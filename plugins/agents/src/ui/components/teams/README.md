@@ -12,7 +12,11 @@ each one, tasks at once and the rules for every agent. Choosing another phase lo
 draft holds the seven and is sent as the whole object. A skill of a phase that is no longer in
 the catalogue stays chosen and can be taken out. An empty number means the default with the
 placeholder `agents.team.rules.default`; a cleared field, `false`, `""` and an empty set of
-phases are sent as `null` and an unchanged field is not sent. All four read one state,
+phases are sent as `null` and an unchanged field is not sent. The menu of the team has Copy
+first, then Delete: Copy calls `POST /hierarchies/:id/copy`, which creates a team with every
+rule, phase, place and limit of this one, the same agents and a name that no team has
+(`<name> (copy)`, `(copy 2)`, …), and chooses the copy; with unsaved changes it asks the same
+question as choosing another team. All four read one state,
 `DcfHarnessAgentsTeamsService` (`providedIn: "root"`).
 
 ## As the view Team of the orchestration page

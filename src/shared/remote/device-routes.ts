@@ -207,6 +207,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/agents/runs/:runId/stream", "stream an agentic run"),
   r("GET", "/hierarchies", "list hierarchies"),
   r("POST", "/hierarchies", "create a hierarchy"),
+  r("POST", "/hierarchies/:id/copy", "copy a hierarchy"),
   r("GET", "/hierarchies/resolve", "resolve a hierarchy"),
   r("GET", "/hierarchies/:id", "read a hierarchy"),
   r("PATCH", "/hierarchies/:id", "change a hierarchy"),

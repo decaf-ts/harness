@@ -946,6 +946,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/tasks/missing/plan/preview", { tasks: [] }],
       ["POST", "/tasks/missing/plan/apply", { tasks: [], token: "x" }],
+      ["POST", "/hierarchies/missing/copy", {}],
       ["POST", "/orchestrations", { workspaceId, teamId }],
       ["GET", "/board/usage?sessionId=missing"],
       ["GET", `/orchestrations?workspaceId=${workspaceId}`],
@@ -980,6 +981,7 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/message", { text: "hi" }],
       ["POST", "/tasks/missing/plan/preview", { tasks: [] }],
       ["POST", "/tasks/missing/plan/apply", { tasks: [], token: "x" }],
+      ["POST", "/hierarchies/missing/copy", {}],
       ["POST", "/orchestrations", { workspaceId, teamId: "missing-team" }],
       ["POST", "/orchestrations", { workspaceId: "missing-ws", teamId }],
     ];

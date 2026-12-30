@@ -138,6 +138,28 @@ export function fakeTeamsTransport(
       rows.push(created);
       return created;
     }),
+    copyHierarchy: vi.fn(async (id: string) => {
+      const source = find(id);
+      const names = new Set(rows.map((team) => team.name));
+      let name = `${source.name} (copy)`;
+      let count = 2;
+      while (names.has(name)) name = `${source.name} (copy ${count++})`;
+      const copyId = `t${rows.length + 1}`;
+      const ids = new Map(source.nodes.map((node) => [node.id, `${node.id}-copy`]));
+      const copy: AgentHierarchyView = {
+        ...source,
+        id: copyId,
+        name,
+        nodes: source.nodes.map((node) => ({
+          ...node,
+          id: ids.get(node.id)!,
+          hierarchyId: copyId,
+          parentNodeId: node.parentNodeId ? ids.get(node.parentNodeId) : undefined,
+        })),
+      };
+      rows.push(copy);
+      return { ...copy };
+    }),
     updateHierarchy: vi.fn(async (id: string, body: Partial<AgentHierarchyView>) => {
       const team = find(id);
       Object.assign(team, { name: body.name ?? team.name, description: body.description, maxDepth: body.maxDepth ?? team.maxDepth, maxNodes: body.maxNodes ?? team.maxNodes });

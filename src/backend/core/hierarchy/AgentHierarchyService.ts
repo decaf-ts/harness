@@ -531,6 +531,67 @@ export class AgentHierarchyService extends Service {
   }
 
   /**
+   * @description Copy a hierarchy with every rule, phase, place and limit of the original
+   * @summary Reads the hierarchy and creates another through {@link create}, with every field of
+   * {@link CreateAgentHierarchyRequest} and its places, a parent always before its children. The
+   * name is `<name> (copy)`, then `<name> (copy 2)`, `<name> (copy 3)`, the first one no
+   * hierarchy has, cut so the whole has at most {@link MAX_NAME} characters. The agents are the
+   * same ones; the original does not change.
+   * @param {string} id - the hierarchy id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<AgentHierarchyView>} the created copy.
+   * @throws {HierarchyNotFoundError} when no hierarchy has that id.
+   * @throws {HierarchyValidationError} when an agent of the original is gone.
+   * @category Hierarchy
+   * @memberOf module:harness/core/hierarchy
+   */
+  async copy(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentHierarchyView> {
+    const source = await this.get(id, ...args);
+    const taken = new Set((await this.list({}, ...args)).map((team) => team.name));
+    let name = "";
+    for (let count = 1; ; count += 1) {
+      const suffix = count === 1 ? " (copy)" : ` (copy ${count})`;
+      name = `${source.name.slice(0, MAX_NAME - suffix.length)}${suffix}`;
+      if (!taken.has(name)) break;
+    }
+    const request: CreateAgentHierarchyRequest = {
+      name,
+      description: source.description,
+      rootAgentId: source.rootAgentId,
+      maxDepth: source.maxDepth,
+      maxNodes: source.maxNodes,
+      namespace: source.namespace,
+      ownerId: source.ownerId,
+      reviewerAgentId: source.reviewerAgentId,
+      approveSubtasks: source.approveSubtasks,
+      approveMain: source.approveMain,
+      reviewRounds: source.reviewRounds,
+      tasksAtOnce: source.tasksAtOnce,
+      delivery: source.delivery,
+      rules: source.rules,
+      reviewCriteria: source.reviewCriteria,
+      unlimitedReview: source.unlimitedReview,
+      phases: source.phases,
+      leadCheckMinutes: source.leadCheckMinutes,
+      nodes: source.nodes
+        .filter((node) => node.parentAgentProfileId)
+        .map((node) => ({
+          agentProfileId: node.agentProfileId,
+          parentAgentProfileId: node.parentAgentProfileId,
+          instructions: node.instructions,
+          label: node.label,
+          order: node.order,
+          reviewerAgentId: node.reviewerAgentId,
+          onFailure: node.onFailure,
+        })),
+    };
+    return this.create(request, ...args);
+  }
+
+  /**
    * @description Patch hierarchy metadata and/or re-point the root agent.
    * @summary Omitted fields keep their current value. Changing `rootAgentId`
    * re-points the existing root node to the new profile and is rejected when the

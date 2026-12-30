@@ -285,6 +285,7 @@
       "search": "Buscar times",
       "action": {
         "cancel": "Cancelar",
+        "copy": "Copiar",
         "create": "Criar",
         "delete": "Excluir time",
         "new": "Novo time",

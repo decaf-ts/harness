@@ -105,6 +105,18 @@ export class AgentHierarchyController {
   }
 
   /**
+   * @description Copy a hierarchy with every rule, phase, place and limit of it.
+   * @param {string} id - the hierarchy id.
+   * @return {Promise<AgentHierarchyView>} the created copy.
+   * @method
+   * @memberOf AgentHierarchyController
+   */
+  @Post(":id/copy")
+  copy(@Param("id") id: string) {
+    return hierarchies().copy(id, this.context);
+  }
+
+  /**
    * @description Patch hierarchy metadata and/or re-point the root agent.
    * @param {string} id - the hierarchy id.
    * @param {UpdateAgentHierarchyRequest} body - the fields to change.

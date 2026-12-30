@@ -311,6 +311,22 @@ describe("DcfHarnessAgentsTeamsService", () => {
     expect(state.loadErrorKey()).toBe("agents.loadError");
   });
 
+  it("copies the team after asking when something is unsaved, and chooses the copy", async () => {
+    const { state, transport } = await mount();
+    await state.ensureLoaded();
+    state.name.set("Alterado");
+    discard.mockResolvedValueOnce(false);
+    await state.copyTeam();
+    expect(transport.copyHierarchy).not.toHaveBeenCalled();
+    expect(state.selected()?.id).toBe("t1");
+    discard.mockResolvedValueOnce(true);
+    await state.copyTeam();
+    expect(transport.copyHierarchy).toHaveBeenCalledWith("t1");
+    expect(transport.hierarchies).toHaveBeenCalledTimes(2);
+    expect(state.selected()?.name).toBe("Time de entrega (copy)");
+    expect(state.selected()?.id).not.toBe("t1");
+  });
+
   it("note 2 does not open a place whose stored label equals the agent name as changed", async () => {
     const team = sampleTeam();
     team.nodes[1].label = "Redator";

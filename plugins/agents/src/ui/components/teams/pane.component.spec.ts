@@ -504,6 +504,25 @@ describe("DcfHarnessAgentsTeamPaneComponent", () => {
     expect(rounds.disabled).toBe(false);
   });
 
+  it("draws Copy before Delete in the team menu and copies the team", async () => {
+    await mount();
+    byId("hierarchy-menu")!.click();
+    await settle();
+    const copy = byId("hierarchy-copy");
+    const remove = byId("hierarchy-delete-team");
+    expect(copy).not.toBeNull();
+    expect(remove).not.toBeNull();
+    const all = [...document.querySelectorAll("*")];
+    expect(all.indexOf(copy!)).toBeLessThan(all.indexOf(remove!));
+    expect(copy!.textContent).toContain("Copy");
+    copy!.click();
+    await vi.waitFor(() => expect(transport.copyHierarchy).toHaveBeenCalledWith("t1"));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byId("hierarchy-title")!.textContent).toBe("Time de entrega (copy)");
+    });
+  });
+
   it("the who help names the audience of each of the seven phases", async () => {
     await mount();
     const state = TestBed.inject(DcfHarnessAgentsTeamsService);

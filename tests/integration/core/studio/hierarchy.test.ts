@@ -1500,6 +1500,121 @@ describe("persisted agent hierarchies drive studio runs (mock LLM, RAM persisten
     expect(removed.status).toBe(200);
   });
 
+  it("a copy has every field and place, and the original does not change", async () => {
+    const reviewer = await createProfile(
+      createProfileBody("Copy reviewer", "COPY_REVIEWER: reviews the copies.")
+    );
+    const source = await createHierarchy({
+      name: `Original team ${randomUUID().slice(0, 8)}`,
+      description: "Every rule of the team.",
+      rootAgentId: root.id,
+      maxDepth: 4,
+      maxNodes: 12,
+      namespace: `copy-${randomUUID()}`,
+      ownerId: "owner-copy",
+      reviewerAgentId: reviewer.id,
+      approveSubtasks: "person",
+      approveMain: "reviewer",
+      reviewRounds: 3,
+      tasksAtOnce: 5,
+      delivery: "pull-request",
+      rules: "Team rules.",
+      reviewCriteria: "Every criterion.",
+      unlimitedReview: true,
+      leadCheckMinutes: 15,
+      phases: {
+        plan: { instructions: "Plan it.", skills: ["code-review"] },
+        execute: { instructions: "Execute it." },
+      },
+      nodes: [
+        {
+          agentProfileId: alpha.id,
+          parentAgentProfileId: root.id,
+          instructions: "Alpha instructions.",
+          label: "Alpha place",
+          reviewerAgentId: beta.id,
+          onFailure: "person",
+        },
+        { agentProfileId: beta.id, parentAgentProfileId: alpha.id },
+        { agentProfileId: gamma.id, parentAgentProfileId: beta.id },
+      ],
+    });
+    const before = JSON.stringify(source);
+    const response = await postJson<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(source.id)}/copy`,
+      {}
+    );
+    expect(response.status).toBe(201);
+    const copy = response.body;
+    expect(copy.id).not.toBe(source.id);
+    expect(copy.name).toBe(`${source.name} (copy)`);
+    const fields = [
+      "description",
+      "rootAgentId",
+      "maxDepth",
+      "maxNodes",
+      "namespace",
+      "ownerId",
+      "reviewerAgentId",
+      "approveSubtasks",
+      "approveMain",
+      "reviewRounds",
+      "tasksAtOnce",
+      "delivery",
+      "rules",
+      "reviewCriteria",
+      "unlimitedReview",
+      "phases",
+      "leadCheckMinutes",
+    ] as const;
+    for (const field of fields) {
+      expect(copy[field], field).toEqual(source[field]);
+    }
+    const places = (view: AgentHierarchyView) =>
+      view.nodes.map((node) => ({
+        agentProfileId: node.agentProfileId,
+        parentAgentProfileId: node.parentAgentProfileId,
+        depth: node.depth,
+        order: node.order,
+        instructions: node.instructions,
+        label: node.label,
+        reviewerAgentId: node.reviewerAgentId,
+        onFailure: node.onFailure,
+      }));
+    expect(places(copy)).toEqual(places(source));
+    expect(copy.nodeCount).toBe(source.nodeCount);
+    const original = await request<AgentHierarchyView>(
+      `${baseUrl}/hierarchies/${encodeURIComponent(source.id)}`
+    );
+    expect(JSON.stringify(original.body)).toBe(before);
+  });
+
+  it("the names of the copies do not repeat, and a name of 160 characters is cut", async () => {
+    const long = `Copy name ${"x".repeat(160)}`.slice(0, 160);
+    const source = await createHierarchy({
+      name: long,
+      rootAgentId: root.id,
+      namespace: `copy-names-${randomUUID()}`,
+    });
+    const copy = async (id: string): Promise<AgentHierarchyView> => {
+      const response = await postJson<AgentHierarchyView>(
+        `${baseUrl}/hierarchies/${encodeURIComponent(id)}/copy`,
+        {}
+      );
+      expect(response.status).toBe(201);
+      return response.body;
+    };
+    const first = await copy(source.id);
+    expect(first.name.length).toBeLessThanOrEqual(160);
+    expect(first.name.endsWith(" (copy)")).toBe(true);
+    const second = await copy(source.id);
+    expect(second.name.length).toBeLessThanOrEqual(160);
+    expect(second.name.endsWith(" (copy 2)")).toBe(true);
+    expect(new Set([source.name, first.name, second.name]).size).toBe(3);
+    const missing = await postJson(`${baseUrl}/hierarchies/does-not-exist/copy`, {});
+    expect(missing.status).toBe(404);
+  });
+
   it("the new fields are the same after the store is opened again", async () => {
     const dir = mkdtempSync(join(tmpdir(), "harness-hierarchy-files-"));
     const alias = `hierarchy-files-${randomUUID()}`;
