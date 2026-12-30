@@ -397,6 +397,80 @@ export type GitWorktreeRemoveResult =
   | { ok: false; error: GitOperationError };
 
 /**
+ * @description The pull request that delivers a task
+ * @summary Declared again here because a plugin backend does not import the core.
+ * @interface TaskPullRequest
+ */
+export interface TaskPullRequest {
+  host: string;
+  repository: string;
+  number: number;
+  url: string;
+}
+
+/** One check of the present commit of a pull request; `conclusion` is the word of the site in lower case. */
+export interface PullRequestCheck {
+  name: string;
+  workflow?: string;
+  result: "pass" | "fail" | "pending";
+  conclusion: string;
+  url?: string;
+  /** What the check itself says, at most 1,000 characters. */
+  summary?: string;
+  /** Number of the job, only for the actions of the site: its log can be read. */
+  job?: string;
+}
+
+/** One comment of a pull request, on a line or general; `opens` is the first of its conversation. */
+export interface PullRequestComment {
+  id: string;
+  kind: "line" | "general";
+  thread?: string;
+  author: string;
+  /** Owner, member or collaborator of the repository, or an application. */
+  trusted: boolean;
+  app: boolean;
+  byAuthor: boolean;
+  opens: boolean;
+  file?: string;
+  line?: number;
+  text: string;
+  url: string;
+}
+
+/** One review of a pull request that asks for changes or comments. */
+export interface PullRequestReview {
+  id: string;
+  author: string;
+  trusted: boolean;
+  state: "changes" | "comment";
+  text: string;
+  url: string;
+}
+
+/** How a pull request stands, as one reading of the site. */
+export interface PullRequestState {
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  head: string;
+  base: string;
+  mergedCommit?: string;
+  conflict: "yes" | "no" | "unknown";
+  decision?: "approved" | "changes";
+  checks: PullRequestCheck[];
+  reviews: PullRequestReview[];
+  comments: PullRequestComment[];
+}
+
+/** Why the state of a pull request could not be read. */
+export type PullRequestProblem =
+  | "no-program"
+  | "signed-out"
+  | "unreachable"
+  | "not-found";
+
+/**
  * @description Folder and branch of a code task, as the core task flow names it
  * @summary Declared again here because a plugin backend does not import the core.
  * @interface TaskWorktree
@@ -465,7 +539,8 @@ export interface TaskDelivery {
   }): Promise<TaskMergeResult>;
   close(
     worktree: TaskWorktree,
-    workspaceId: string
+    workspaceId: string,
+    options?: { keepBranch?: true; pushed?: string }
   ): Promise<{ removed: boolean; warning?: string }>;
   /** Opens the pull request of an approved main task; given only by a delivery that can push. */
   pullRequest?(request: {
@@ -475,6 +550,38 @@ export interface TaskDelivery {
     title: string;
     description: string;
   }): Promise<{ ok: true; url: string; number: number } | { ok: false; reason: string }>;
+  /** Reads how a pull request stands on its site; given only by a delivery that can read the site. */
+  pullRequestState?(
+    ref: TaskPullRequest
+  ): Promise<
+    { ok: true; state: PullRequestState } | { ok: false; reason: PullRequestProblem }
+  >;
+  /** The last 20 lines of the steps that failed; nothing when they cannot be read. */
+  pullRequestLog?(ref: TaskPullRequest, job: string): Promise<string | undefined>;
+  /** Sends the head of the folder to the branch of an open pull request. Never forces. */
+  updatePullRequest?(request: {
+    workspaceId: string;
+    path: string;
+    base: string;
+    ref: TaskPullRequest;
+  }): Promise<
+    | { ok: true; head: string; pushed: boolean }
+    | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
+  >;
+  /** Fetches a branch of the remote and merges it into the folder. */
+  bring?(request: {
+    path: string;
+    branch: string;
+    from: "branch" | "base";
+    base: string;
+    ref: TaskPullRequest;
+    leaveConflict?: true;
+    onlyAhead?: true;
+  }): Promise<
+    | { ok: true; changed: boolean }
+    | { ok: false; reason: "conflict"; files: string[]; from: string }
+    | { ok: false; reason: "no-remote" | "failed"; detail: string }
+  >;
 }
 
 /** Wire shape of `GET .../git/suggest`. */

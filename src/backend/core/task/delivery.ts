@@ -45,6 +45,107 @@ export interface TaskSummary {
 }
 
 /**
+ * @description The pull request that delivers a task
+ * @summary Its host, `owner/name` repository, number and address.
+ * @interface TaskPullRequest
+ * @category Tasks
+ */
+export interface TaskPullRequest {
+  host: string;
+  repository: string;
+  number: number;
+  url: string;
+}
+
+/**
+ * @description One check of the present commit of a pull request
+ * @summary `conclusion` is the word of the site in lower case; `job` is
+ * present only for a check of the actions of the site.
+ * @interface PullRequestCheck
+ * @category Tasks
+ */
+export interface PullRequestCheck {
+  name: string;
+  workflow?: string;
+  result: "pass" | "fail" | "pending";
+  /** Word of the site, lower case, such as `failure` or `timed_out`. */
+  conclusion: string;
+  url?: string;
+  /** What the check itself says, at most 1,000 characters. */
+  summary?: string;
+  /** Number of the job, only for the actions of the site: its log can be read. */
+  job?: string;
+}
+
+/**
+ * @description One comment of a pull request, on a line or general
+ * @summary `opens` is the first of its conversation; `line` is the line of
+ * the thread or its original line when the thread moved.
+ * @interface PullRequestComment
+ * @category Tasks
+ */
+export interface PullRequestComment {
+  id: string;
+  kind: "line" | "general";
+  thread?: string;
+  author: string;
+  /** Owner, member or collaborator of the repository, or an application. */
+  trusted: boolean;
+  app: boolean;
+  byAuthor: boolean;
+  /** The first of its conversation. */
+  opens: boolean;
+  file?: string;
+  line?: number;
+  text: string;
+  url: string;
+}
+
+/**
+ * @description One review of a pull request that asks for changes or comments
+ * @interface PullRequestReview
+ * @category Tasks
+ */
+export interface PullRequestReview {
+  id: string;
+  author: string;
+  trusted: boolean;
+  state: "changes" | "comment";
+  text: string;
+  url: string;
+}
+
+/**
+ * @description How a pull request stands, as one reading of the site
+ * @interface PullRequestState
+ * @category Tasks
+ */
+export interface PullRequestState {
+  number: number;
+  url: string;
+  state: "open" | "merged" | "closed";
+  head: string;
+  base: string;
+  mergedCommit?: string;
+  conflict: "yes" | "no" | "unknown";
+  decision?: "approved" | "changes";
+  checks: PullRequestCheck[];
+  reviews: PullRequestReview[];
+  comments: PullRequestComment[];
+}
+
+/**
+ * @description Why the state of a pull request could not be read
+ * @typedef {string} PullRequestProblem
+ * @category Tasks
+ */
+export type PullRequestProblem =
+  | "no-program"
+  | "signed-out"
+  | "unreachable"
+  | "not-found";
+
+/**
  * @description The folder, branch and merge seam of a code task
  * @summary Given by a plugin (the git plugin with `useDelivery`); the core
  * never names git. Every method answers a value for a refusal; only an
@@ -84,11 +185,11 @@ export interface TaskDelivery {
     message: string;
     leaveConflict?: true;
   }): Promise<TaskMergeResult>;
-  /** Removes the folder and the branch when nothing would be lost; `keepBranch` keeps the branch. */
+  /** Removes the folder and the branch when nothing would be lost; `keepBranch` keeps the branch, `pushed` names a commit already on the site. */
   close(
     worktree: TaskWorktree,
     workspaceId: string,
-    options?: { keepBranch?: true }
+    options?: { keepBranch?: true; pushed?: string }
   ): Promise<{ removed: boolean; warning?: string }>;
   /** Opens the pull request of an approved main task; given only by a delivery that can push. */
   pullRequest?(request: {
@@ -98,4 +199,36 @@ export interface TaskDelivery {
     title: string;
     description: string;
   }): Promise<{ ok: true; url: string; number: number } | { ok: false; reason: string }>;
+  /** Reads how a pull request stands on its site; given only by a delivery that can read the site. */
+  pullRequestState?(
+    ref: TaskPullRequest
+  ): Promise<
+    { ok: true; state: PullRequestState } | { ok: false; reason: PullRequestProblem }
+  >;
+  /** The last 20 lines of the steps that failed; nothing when they cannot be read. */
+  pullRequestLog?(ref: TaskPullRequest, job: string): Promise<string | undefined>;
+  /** Sends the head of the folder to the branch of an open pull request. Never forces. */
+  updatePullRequest?(request: {
+    workspaceId: string;
+    path: string;
+    base: string;
+    ref: TaskPullRequest;
+  }): Promise<
+    | { ok: true; head: string; pushed: boolean }
+    | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
+  >;
+  /** Fetches a branch of the remote and merges it into the folder. */
+  bring?(request: {
+    path: string;
+    branch: string;
+    from: "branch" | "base";
+    base: string;
+    ref: TaskPullRequest;
+    leaveConflict?: true;
+    onlyAhead?: true;
+  }): Promise<
+    | { ok: true; changed: boolean }
+    | { ok: false; reason: "conflict"; files: string[]; from: string }
+    | { ok: false; reason: "no-remote" | "failed"; detail: string }
+  >;
 }

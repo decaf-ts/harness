@@ -59,6 +59,8 @@ loaded lazily. No front-end file imports core. Pure contracts live in
 All capability services follow the same `@service`, `logCtx`, and `BaseError`
 conventions.
 
+- Task delivery (slice 1 of spec `pull-request-follow`, door 2): `src/backend/core/task/delivery.ts` declares `TaskPullRequest`, `PullRequestCheck`, `PullRequestComment`, `PullRequestReview`, `PullRequestState` and `PullRequestProblem`, and `TaskDelivery` gains `pullRequestState?`, `pullRequestLog?`, `updatePullRequest?` and `bring?`; `close` takes `options?: { keepBranch?: true; pushed?: string }`. The core names no program: the git plugin answers them (`GitPullRequestService.state`/`jobLog`/`update` and `GitTaskDeliveryService.bring`).
+
 ## Service keys
 
 | Capability | Service key |

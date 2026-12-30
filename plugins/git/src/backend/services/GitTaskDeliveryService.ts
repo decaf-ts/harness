@@ -14,19 +14,27 @@ import { dirname, join, resolve } from "node:path";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   relativePathProblem,
+  GIT_PUSH_TIMEOUT_MS,
+  type GitRemovalLoss,
   type GitWorktreeAddResult,
+  type PullRequestProblem,
+  type PullRequestState,
   type TaskChange,
   type TaskDelivery,
   type TaskMergeResult,
+  type TaskPullRequest,
   type TaskSummary,
   type TaskWorktree,
 } from "../../shared/contracts.js";
+import { validateBranchName } from "../../shared/branch-name.js";
 import { GitNotFoundError, GitUpstreamError } from "../../shared/errors.js";
 import { ManagedGitRunner, type GitEnvironmentBuilders, type GitRunner } from "../git-runner.js";
 import {
   branchesContainingArgv,
   commitArgv,
   currentBranchArgv,
+  fastForwardArgv,
+  fetchArgv,
   gitCommonDirArgv,
   gitPathArgv,
   ignoredFromFileArgv,
@@ -39,10 +47,13 @@ import {
   numstatRangeArgv,
   parseNumstat,
   parsePorcelainZ,
+  pushRemoteArgv,
   rangeCountOfArgv,
   rangeDiffNamesZArgv,
   readTreeArgv,
   reflogArgv,
+  remotePushUrlsArgv,
+  remotesArgv,
   revParseArgv,
   revParseHeadArgv,
   stageArgv,
@@ -53,8 +64,10 @@ import {
   treeDiffNamesZArgv,
   treeDiffStatArgv,
   unmergedFilesZArgv,
+  verifyCommitArgv,
   writeTreeArgv,
 } from "../git-parsers.js";
+import { parseRemoteAddress } from "../pull-request.js";
 import {
   listedWorktrees,
   operationInProgress,
@@ -87,6 +100,9 @@ const SUMMARY_MAX_FILES = 100;
 
 /** Most reflog entries read for work left behind. */
 const REFLOG_MAX = 200;
+
+/** What a remote name may look like before it is passed as an argument. */
+const SAFE_REMOTE = /^[A-Za-z0-9._][A-Za-z0-9._/-]*$/;
 
 /** The subset of the workspace registry the delivery uses. */
 interface WorkspaceRegistryLike {
@@ -1029,7 +1045,17 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskMergeResult> {
     await this.logCtx(args, "merge", true);
-    return this.serial(request.path, async () => {
+    return this.serial(request.path, () => this.mergeNow(request));
+  }
+
+  /** The body of `merge`, run inside the queue of the repository by its callers. */
+  private async mergeNow(request: {
+    path: string;
+    into: string;
+    branch: string;
+    message: string;
+    leaveConflict?: true;
+  }): Promise<TaskMergeResult> {
       const cwd = request.path;
       const current = await this.currentBranch(cwd);
       if (!current || current !== request.into) {
@@ -1101,14 +1127,17 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
         await this._gitRunner.run(mergeAbortArgv(), cwd, { read: false });
       }
       throw new GitUpstreamError(merged.stderr.trim() || "The merge failed");
-    });
   }
 
   /**
    * @description Removes the folder and the branch of a task when nothing would be lost
+   * @summary `pushed` names a commit already on the site: when it is the head
+   * of the folder, the commits of the folder count as accepted (the site made
+   * them all, also after a squash and the deletion of the branch); files not
+   * committed still stop the removal.
    * @param {TaskWorktree} worktree - folder and branch of the task.
    * @param {string} workspaceId - workspace whose repository holds the folder.
-   * @param {{ keepBranch?: true }} [options] - `keepBranch` keeps the branch of the task.
+   * @param {{ keepBranch?: true; pushed?: string }} [options] - `keepBranch` keeps the branch of the task.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<{ removed: boolean; warning?: string }>} whether it was removed and why it was kept.
    * @category Git
@@ -1116,15 +1145,29 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
   async close(
     worktree: TaskWorktree,
     workspaceId: string,
-    options?: { keepBranch?: true },
+    options?: { keepBranch?: true; pushed?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<{ removed: boolean; warning?: string }> {
     const { log } = (await this.logCtx(args, "close", true)).for(this.close);
     return this.serial(worktree.path, async () => {
+      let acceptOwnCommits = false;
+      if (options?.pushed !== undefined) {
+        try {
+          acceptOwnCommits =
+            (await this.revParse(worktree.path, "HEAD")) === options.pushed;
+        } catch {
+          acceptOwnCommits = false;
+        }
+      }
       const result = await this.branches().removeWorktree(
         workspaceId,
         worktree.path,
-        { deleteBranch: options?.keepBranch !== true },
+        {
+          deleteBranch: options?.keepBranch !== true,
+          ...(acceptOwnCommits
+            ? { acceptLosses: ["own-commits"] as GitRemovalLoss[] }
+            : {}),
+        },
         {},
         ...args
       );
@@ -1219,5 +1262,303 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
         reason: error instanceof Error ? error.message : String(error),
       };
     }
+  }
+
+  /**
+   * @description Reads how a pull request stands on its site
+   * @param {TaskPullRequest} ref - host, repository and number of the pull request.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; state: PullRequestState } | { ok: false; reason: PullRequestProblem }>} the state or why it could not be read.
+   * @category Git
+   */
+  async pullRequestState(
+    ref: TaskPullRequest,
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    | { ok: true; state: PullRequestState }
+    | { ok: false; reason: PullRequestProblem }
+  > {
+    await this.logCtx(args, "pullRequestState", true);
+    return this.pullRequests().state(ref, ...args);
+  }
+
+  /**
+   * @description The last 20 lines of the steps that failed in one job
+   * @param {TaskPullRequest} ref - host and repository of the pull request.
+   * @param {string} job - number of the job.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string | undefined>} the lines, or undefined when they cannot be read.
+   * @category Git
+   */
+  async pullRequestLog(
+    ref: TaskPullRequest,
+    job: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    await this.logCtx(args, "pullRequestLog", true);
+    return this.pullRequests().jobLog(ref, job, ...args);
+  }
+
+  /**
+   * @description Sends the head of the folder to the branch of an open pull request
+   * @param {{ workspaceId: string; path: string; base: string; ref: TaskPullRequest }} request - the folder, its base branch and the pull request.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; head: string; pushed: boolean } | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }>} the head sent or why not.
+   * @category Git
+   */
+  async updatePullRequest(
+    request: { workspaceId: string; path: string; base: string; ref: TaskPullRequest },
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    | { ok: true; head: string; pushed: boolean }
+    | { ok: false; reason: "behind" | "ended" | "refused"; detail: string }
+  > {
+    await this.logCtx(args, "updatePullRequest", true);
+    return this.pullRequests().update(
+      request.workspaceId,
+      request.ref,
+      { worktree: request.path, base: request.base },
+      ...args
+    );
+  }
+
+  /** The commit a revision names here, or undefined when it does not resolve. */
+  private async commitOf(cwd: string, rev: string): Promise<string | undefined> {
+    const result = await this._gitRunner.run(verifyCommitArgv(rev), cwd, {
+      read: true,
+    });
+    const value = result.stdout.trim();
+    return result.exitCode === 0 && value !== "" ? value : undefined;
+  }
+
+  /** Whether `ancestor` is in the history of `descendant` in the folder. */
+  private async ancestorOf(
+    cwd: string,
+    ancestor: string,
+    descendant: string
+  ): Promise<boolean> {
+    const result = await this._gitRunner.run(
+      isAncestorArgv(ancestor, descendant),
+      cwd,
+      { read: true }
+    );
+    return result.exitCode === 0;
+  }
+
+  /**
+   * @description The remote of the folder that holds the repository of `ref` for the base branch
+   * @summary The push remote of the branch first, then the others; the first
+   * whose only push address reads as the host and repository of `ref`.
+   * @param {string} cwd - folder of the checkout.
+   * @param {string} branch - branch of the folder.
+   * @param {TaskPullRequest} ref - pull request whose base repository is brought in.
+   * @return {Promise<string | undefined>} the remote, or undefined when none serves.
+   * @method
+   */
+  private async baseRemote(
+    cwd: string,
+    branch: string,
+    ref: TaskPullRequest
+  ): Promise<string | undefined> {
+    const listed = await this._gitRunner.run(remotesArgv(), cwd, { read: true });
+    const remotes =
+      listed.exitCode === 0
+        ? listed.stdout
+            .split("\n")
+            .map((name) => name.trim())
+            .filter((name) => name !== "")
+        : [];
+    const push = await this._gitRunner.run(pushRemoteArgv(branch), cwd, {
+      read: true,
+    });
+    const preferred =
+      push.exitCode === 0 ? (push.stdout.split("\n")[0] ?? "").trim() : "";
+    const ordered = [
+      ...(preferred !== "" && remotes.includes(preferred) ? [preferred] : []),
+      ...remotes.filter((name) => name !== preferred),
+    ];
+    for (const candidate of ordered) {
+      if (!SAFE_REMOTE.test(candidate)) continue;
+      const urls = await this._gitRunner.run(remotePushUrlsArgv(candidate), cwd, {
+        read: true,
+      });
+      if (urls.exitCode !== 0) continue;
+      const addresses = urls.stdout
+        .split("\n")
+        .map((url) => url.trim())
+        .filter((url) => url !== "");
+      if (addresses.length !== 1) continue;
+      const parsed = parseRemoteAddress(addresses[0]!);
+      if (
+        parsed !== null &&
+        parsed.host === ref.host.toLowerCase() &&
+        parsed.repository === ref.repository
+      ) {
+        return candidate;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Fetches a branch of the remote and merges it into the folder
+   * @summary In the queue of the repository: the folder must be on `branch`;
+   * the remote is the push remote of the branch, else `origin`, for `branch`,
+   * and for `base` the first remote whose only push address reads as the host
+   * and repository of `ref` (the push remote first) - none is `no-remote` and
+   * nothing is fetched. The fetch carries `GIT_TERMINAL_PROMPT=0`, `LC_ALL=C`
+   * and the push time limit. A fetched commit already in `HEAD` changes
+   * nothing; `HEAD` inside the fetched commit moves it ahead with
+   * `merge --ff-only`; anything else merges with `--no-ff` (unless
+   * `onlyAhead`, which fails and changes nothing). A conflict leaves the
+   * folder as it was unless `leaveConflict` is set, and names the files and
+   * the remote-tracking ref of the conflict.
+   * @param {{ path: string; branch: string; from: "branch" | "base"; base: string; ref: TaskPullRequest; leaveConflict?: true; onlyAhead?: true }} request - folder, branch, origin of the bring and pull request.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ ok: true; changed: boolean } | { ok: false; reason: "conflict"; files: string[]; from: string } | { ok: false; reason: "no-remote" | "failed"; detail: string }>} whether the folder changed, or why not.
+   * @category Git
+   */
+  async bring(
+    request: {
+      path: string;
+      branch: string;
+      from: "branch" | "base";
+      base: string;
+      ref: TaskPullRequest;
+      leaveConflict?: true;
+      onlyAhead?: true;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<
+    | { ok: true; changed: boolean }
+    | { ok: false; reason: "conflict"; files: string[]; from: string }
+    | { ok: false; reason: "no-remote" | "failed"; detail: string }
+  > {
+    await this.logCtx(args, "bring", true);
+    return this.serial(request.path, async () => {
+      const cwd = request.path;
+      const current = await this.currentBranch(cwd);
+      if (!current || current !== request.branch) {
+        return {
+          ok: false as const,
+          reason: "failed" as const,
+          detail: "The folder is not on the branch of the pull request",
+        };
+      }
+      const name = request.from === "base" ? request.base : request.branch;
+      if (
+        validateBranchName(request.branch) !== null ||
+        validateBranchName(name) !== null
+      ) {
+        return {
+          ok: false as const,
+          reason: "failed" as const,
+          detail: "The branch name is not valid",
+        };
+      }
+      let remote: string | undefined;
+      if (request.from === "base") {
+        remote = await this.baseRemote(cwd, request.branch, request.ref);
+        if (remote === undefined) {
+          return {
+            ok: false as const,
+            reason: "no-remote" as const,
+            detail: `No remote of the folder is ${request.ref.repository}`,
+          };
+        }
+      } else {
+        const push = await this._gitRunner.run(
+          pushRemoteArgv(request.branch),
+          cwd,
+          { read: true }
+        );
+        const preferred =
+          push.exitCode === 0 ? (push.stdout.split("\n")[0] ?? "").trim() : "";
+        remote = preferred === "" ? "origin" : preferred;
+        if (!SAFE_REMOTE.test(remote)) {
+          return {
+            ok: false as const,
+            reason: "failed" as const,
+            detail: "The folder has no usable remote",
+          };
+        }
+      }
+      try {
+        const fetched = await this._gitRunner.run(fetchArgv(remote, name), cwd, {
+          read: false,
+          timeoutMs: GIT_PUSH_TIMEOUT_MS,
+          env: { GIT_TERMINAL_PROMPT: "0", LC_ALL: "C" },
+        });
+        if (fetched.exitCode !== 0) {
+          return {
+            ok: false as const,
+            reason: "failed" as const,
+            detail: "The branch could not be read from the remote",
+          };
+        }
+      } catch {
+        return {
+          ok: false as const,
+          reason: "failed" as const,
+          detail: "The branch could not be read from the remote",
+        };
+      }
+      const tracking = `refs/remotes/${remote}/${name}`;
+      const fetchedCommit = await this.commitOf(cwd, tracking);
+      const headCommit = await this.commitOf(cwd, "HEAD");
+      if (fetchedCommit === undefined || headCommit === undefined) {
+        return {
+          ok: false as const,
+          reason: "failed" as const,
+          detail: "The branch could not be read from the remote",
+        };
+      }
+      if (await this.ancestorOf(cwd, fetchedCommit, headCommit)) {
+        return { ok: true as const, changed: false };
+      }
+      if (await this.ancestorOf(cwd, headCommit, fetchedCommit)) {
+        const moved = await this._gitRunner.run(
+          fastForwardArgv(tracking),
+          cwd,
+          { read: false }
+        );
+        if (moved.exitCode !== 0) {
+          return {
+            ok: false as const,
+            reason: "failed" as const,
+            detail: "The folder could not be moved ahead",
+          };
+        }
+        return { ok: true as const, changed: true };
+      }
+      if (request.onlyAhead) {
+        return {
+          ok: false as const,
+          reason: "failed" as const,
+          detail: "The folder has commits of its own",
+        };
+      }
+      const merged = await this.mergeNow({
+        path: cwd,
+        into: request.branch,
+        branch: tracking,
+        message: `Merge ${remote}/${name} into ${request.branch}`,
+        ...(request.leaveConflict ? { leaveConflict: true as const } : {}),
+      });
+      if (merged.ok) return { ok: true as const, changed: true };
+      if (merged.reason === "conflict") {
+        return {
+          ok: false as const,
+          reason: "conflict" as const,
+          files: merged.files,
+          from: tracking,
+        };
+      }
+      return {
+        ok: false as const,
+        reason: "failed" as const,
+        detail: merged.detail,
+      };
+    });
   }
 }
