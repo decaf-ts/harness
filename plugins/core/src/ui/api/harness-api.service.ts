@@ -29,6 +29,8 @@ import type {
   EffectiveCredentialBinding,
   EffectiveIntegrationBinding,
   IntegrationBindingView,
+  OrchestrationPage,
+  OrchestrationUsage,
   PlanDiff,
   PlanTask,
   ProjectView,
@@ -1326,6 +1328,35 @@ export class HarnessUiApi {
     return this.http.get<ArchivedGroup[]>(this.url('/sessions/archived/groups'), {
       params: withParam(new HttpParams(), 'search', search),
     });
+  }
+
+  /**
+   * @description Read what an orchestration spent, by task, by agent and by model
+   * @param {string | null} [sessionId] - conversation of the lead; the view answers empty with no orchestration.
+   * @return {Observable<OrchestrationUsage>} the grouped calls, the tasks, the finished count and the cost of each finished task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  boardUsage(sessionId?: string | null): Observable<OrchestrationUsage> {
+    return this.http.get<OrchestrationUsage>(this.url('/board/usage'), {
+      params: withParam(new HttpParams(), 'sessionId', sessionId),
+    });
+  }
+
+  /**
+   * @description Read the past orchestrations of a workspace, by page, the newest first
+   * @param {string} workspaceId - workspace of the page.
+   * @param {number} [page] - page from 1.
+   * @param {number} [limit] - rows from 1 to 100; 10 when absent.
+   * @return {Observable<OrchestrationPage>} the rows of the page and how many there are.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  orchestrations(workspaceId: string, page?: number, limit?: number): Observable<OrchestrationPage> {
+    let params = withParam(new HttpParams(), 'workspaceId', workspaceId);
+    params = params.set('page', String(page ?? 1));
+    if (limit !== undefined) params = params.set('limit', String(limit));
+    return this.http.get<OrchestrationPage>(this.url('/orchestrations'), { params });
   }
 
   /**

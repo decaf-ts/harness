@@ -5,16 +5,45 @@
  * @summary Positions come from `helpers/tree.ts`; the component stores nothing: it reports the
  * chosen place to the pane and scrolls the chosen node into view. Each node shows its name in the
  * team and, under it, the model, or `Main, {model}` for the main agent, or `With team instructions`
- * when the place has instructions of its own.
+ * when the place has instructions of its own. As the view Team of the orchestration page
+ * (`workspaceId` given) it reads its team, the profiles, the tasks of the conversation and whether
+ * the lead runs, and draws who of the team works, waits or rests under the tree.
  */
-import { NgStyle } from "@angular/common";
-import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, input, output } from "@angular/core";
-import { DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
-import type { AgentHierarchyNodeView, AgentHierarchyView } from "@decaf-ts/harness-core/ui/common";
+import { NgStyle, NgTemplateOutlet } from "@angular/common";
+import { ChangeDetectionStrategy, Component, DestroyRef, ElementRef, computed, effect, inject, input, output, signal, untracked } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { Router } from "@angular/router";
+import { DcfBadgeComponent, DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
+import type { AgentHierarchyNodeView, AgentHierarchyView, TaskView } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PAGE_UPDATES, HarnessUiApi, harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsItemComponent } from "@decaf-ts/harness-core/ui";
+import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
+import { catchError, forkJoin, map, of } from "rxjs";
+import { agentStates, relativeTime, type AgentAtWork } from "../../helpers/team-state";
 import { layoutAgentHierarchyNodes, type AgentHierarchyEditGraphNode } from "../../helpers/tree";
 import { harnessTeamTheme } from "./theme";
+
+const NOT_FOUND = 404;
+
+function tasksOf(board: { columns?: readonly { tasks?: readonly TaskView[] }[] } | null | undefined): readonly TaskView[] {
+  const seen = new Set<string>();
+  const tasks: TaskView[] = [];
+  for (const column of board?.columns ?? []) {
+    for (const task of column.tasks ?? []) {
+      if (seen.has(task.id)) continue;
+      seen.add(task.id);
+      tasks.push(task);
+    }
+  }
+  return tasks;
+}
+
+function statusOf(failure: unknown): number | undefined {
+  const status = (failure as { status?: unknown } | null | undefined)?.status;
+  return typeof status === "number" ? status : undefined;
+}
 
 /**
  * @description Team graph (`ngx-decaf-harness-agents-team-graph`)
@@ -25,7 +54,16 @@ import { harnessTeamTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-agents-team-graph",
   standalone: true,
-  imports: [NgStyle, DcfTranslatePipe],
+  imports: [
+    NgStyle,
+    NgTemplateOutlet,
+    DcfBadgeComponent,
+    DcfButtonComponent,
+    DcfTranslatePipe,
+    DcfHarnessSettingsCardComponent,
+    DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
+  ],
   templateUrl: "./graph.component.html",
   styleUrl: "./graph.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -33,19 +71,63 @@ import { harnessTeamTheme } from "./theme";
 export class DcfHarnessAgentsTeamGraphComponent {
   private readonly translate = inject(TranslateService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly api = inject(HarnessUiApi);
+  private readonly router = inject(Router, { optional: true });
+  private readonly updates = inject(HARNESS_PAGE_UPDATES, { optional: true });
   protected readonly theme = harnessTeamTheme;
 
   /** The team whose places are drawn. */
-  readonly hierarchy = input.required<AgentHierarchyView>();
+  readonly hierarchy = input<AgentHierarchyView | undefined>();
   /** The agent profiles, for the names and models of the places. */
   readonly agents = input<readonly AgentProfileView[]>([]);
   /** The chosen place. */
   readonly selectedNodeId = input<string | undefined>(undefined);
+  /** Workspace of the orchestration page; given, the graph is the view Team. */
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  /** Conversation of the orchestration; none is no orchestration open. */
+  readonly sessionId = input<string | null | undefined>(undefined);
   /** The place chosen by the person. */
   readonly selectNode = output<string>();
 
+  /** Whether the graph is the view Team of the orchestration page. */
+  protected readonly asView = computed(() => this.workspaceId() !== undefined);
+  /** Team read as a view. */
+  protected readonly viewHierarchy = signal<AgentHierarchyView | null>(null);
+  /** Tasks of the orchestration read as a view. */
+  private readonly viewTasks = signal<readonly TaskView[]>([]);
+  /** Profiles read as a view. */
+  private readonly viewAgents = signal<readonly AgentProfileView[]>([]);
+  /** Whether a turn of the lead conversation is running. */
+  private readonly viewRunning = signal(false);
+  /** Whether the view is reading. */
+  protected readonly loading = signal(false);
+  /** Failure of the reading of the view, as text for the alert. */
+  protected readonly error = signal<string | null>(null);
+  /** Why the view has no tree: no orchestration open, or its team was deleted. */
+  protected readonly empty = signal<"none" | "gone" | null>(null);
+  /** Who of the team works, waits or rests, the lead first. */
+  protected readonly states = computed<AgentAtWork[]>(() => {
+    if (!this.asView()) return [];
+    const hierarchy = this.viewHierarchy();
+    if (!hierarchy) return [];
+    return agentStates({
+      tasks: this.viewTasks(),
+      members: this.treeOrder().map((entry) => entry.node.agentProfileId),
+      leadAgentId: hierarchy.rootAgentId,
+      leadRunning: this.viewRunning(),
+    });
+  });
+  private request = 0;
+  private observed = false;
+  private stopUpdates: (() => void) | null = null;
+
+  /** The team in force: the input, or the one read as a view. */
+  private readonly effectiveHierarchy = computed(() => (this.asView() ? this.viewHierarchy() : this.hierarchy()) ?? null);
+  /** The profiles in force: the input, or the ones read as a view. */
+  private readonly effectiveAgents = computed(() => (this.asView() ? this.viewAgents() : this.agents()));
   /** Laid-out graph of the places. */
-  protected readonly graph = computed(() => layoutAgentHierarchyNodes([...this.hierarchy().nodes]));
+  protected readonly graph = computed(() => layoutAgentHierarchyNodes([...(this.effectiveHierarchy()?.nodes ?? [])]));
 
   constructor() {
     effect(() => {
@@ -56,11 +138,30 @@ export class DcfHarnessAgentsTeamGraphComponent {
         node?.scrollIntoView?.({ block: "nearest", inline: "nearest" });
       });
     });
+    effect(() => {
+      if (!this.asView()) return;
+      this.workspaceId();
+      const sessionId = this.sessionId();
+      untracked(() => this.load(sessionId));
+    });
+    effect(() => {
+      if (!this.asView()) {
+        untracked(() => this.stopObserving());
+        return;
+      }
+      untracked(() => this.observe());
+    });
+    this.destroyRef.onDestroy(() => this.stopObserving());
+  }
+
+  /** Reads the view again for the present conversation. */
+  protected reload(): void {
+    this.load(this.sessionId());
   }
 
   /** Agent name by profile id, falling back to the id. */
   protected agentName(id: string): string {
-    return this.agents().find((agent) => agent.id === id)?.name ?? id;
+    return this.effectiveAgents().find((agent) => agent.id === id)?.name ?? id;
   }
 
   /** Label of a place: its name in the team or the agent name. */
@@ -70,7 +171,7 @@ export class DcfHarnessAgentsTeamGraphComponent {
 
   /** Model of the place, or an empty text when the agent names none. */
   private modelOf(node: AgentHierarchyNodeView): string {
-    return this.agents().find((agent) => agent.id === node.agentProfileId)?.model ?? "";
+    return this.effectiveAgents().find((agent) => agent.id === node.agentProfileId)?.model ?? "";
   }
 
   /** Second line of a node: its instructions, the main agent with its model, or the model. */
@@ -150,5 +251,113 @@ export class DcfHarnessAgentsTeamGraphComponent {
   protected select(node: AgentHierarchyNodeView): void {
     if (node.id === this.selectedNodeId()) return;
     this.selectNode.emit(node.id);
+  }
+
+  /** Badge colour of one state of an agent. */
+  protected stateColor(state: AgentAtWork["state"]): "success" | "warning" | "light" {
+    return state === "works" ? "success" : state === "waits" ? "warning" : "light";
+  }
+
+  /** The line under the name: the last activity when it works with one, or the reason it waits. */
+  protected stateHelp(line: AgentAtWork): string {
+    if (line.state === "works" && line.lastActivityAt !== undefined) {
+      return this.translate.instant("agents.atWork.activity", {
+        time: relativeTime(line.lastActivityAt, this.translate.currentLang || undefined),
+      });
+    }
+    return line.why ?? "";
+  }
+
+  /** Opens the task of a line on the board drawer of the orchestration page. */
+  protected openTask(id: string): void {
+    void this.router?.navigate([], { queryParams: { task: id, view: null }, queryParamsHandling: "merge" });
+  }
+
+  private observe(): void {
+    if (this.observed) return;
+    this.observed = true;
+    this.stopUpdates = this.updates?.observe(BOARD_UPDATES, "all", () => this.reload()) ?? null;
+  }
+
+  private stopObserving(): void {
+    this.stopUpdates?.();
+    this.stopUpdates = null;
+    this.observed = false;
+  }
+
+  private load(sessionId: string | null | undefined): void {
+    if (!this.asView()) return;
+    const request = ++this.request;
+    if (!sessionId) {
+      this.empty.set("none");
+      this.error.set(null);
+      this.loading.set(false);
+      this.viewHierarchy.set(null);
+      return;
+    }
+    if (!this.viewHierarchy()) this.loading.set(true);
+    this.api
+      .session(sessionId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (session) => {
+          if (request !== this.request) return;
+          const teamId = session?.orchestration?.teamId;
+          if (!teamId) {
+            this.empty.set("none");
+            this.error.set(null);
+            this.loading.set(false);
+            this.viewHierarchy.set(null);
+            return;
+          }
+          this.readTeam(teamId, sessionId, request);
+        },
+        error: (failure: unknown) => {
+          if (request !== this.request) return;
+          this.error.set(harnessErrorMessage(failure));
+          this.loading.set(false);
+        },
+      });
+  }
+
+  private readTeam(teamId: string, sessionId: string, request: number): void {
+    forkJoin({
+      session: this.api.session(sessionId),
+      board: this.api.board(null, null, sessionId),
+      agents: this.api.agents().pipe(catchError(() => of([] as AgentProfileView[]))),
+      hierarchy: this.api.hierarchy(teamId).pipe(
+        map((hierarchy) => ({ hierarchy }) as const),
+        catchError((failure: unknown) => of({ failure } as const))
+      ),
+    })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ({ session, board, agents, hierarchy }) => {
+          if (request !== this.request) return;
+          if ("failure" in hierarchy) {
+            if (statusOf(hierarchy.failure) === NOT_FOUND) {
+              this.empty.set("gone");
+              this.error.set(null);
+              this.viewHierarchy.set(null);
+            } else {
+              this.error.set(harnessErrorMessage(hierarchy.failure));
+            }
+            this.loading.set(false);
+            return;
+          }
+          this.empty.set(null);
+          this.error.set(null);
+          this.viewHierarchy.set(hierarchy.hierarchy);
+          this.viewAgents.set(agents ?? []);
+          this.viewTasks.set(tasksOf(board));
+          this.viewRunning.set(session?.running === true);
+          this.loading.set(false);
+        },
+        error: (failure: unknown) => {
+          if (request !== this.request) return;
+          this.error.set(harnessErrorMessage(failure));
+          this.loading.set(false);
+        },
+      });
   }
 }

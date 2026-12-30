@@ -1,6 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { getNgxToast } from '@decaf-ts/for-angular';
-import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, type HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_PAGE_UPDATES, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessUiApi, type HarnessCostRow, type OrchestrationUsage } from '@decaf-ts/harness-core/ui/common';
+import { agentProfileView, createFakeHarnessApi } from '@harness/testing/harness-ui-testing';
+import { UsageHeadingHandler } from '../../handlers/heading.handler';
+import { of } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
 import { usageCsv } from '../../helpers/export';
@@ -43,8 +46,9 @@ describe('DcfHarnessUsageScreensComponent', () => {
     vi.unstubAllGlobals();
   });
 
-  function mount() {
+  function mount(inputs: Record<string, unknown> = {}) {
     const fixture = TestBed.createComponent(DcfHarnessUsageScreensComponent);
+    for (const [key, value] of Object.entries(inputs)) fixture.componentRef.setInput(key, value);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const until = (check: () => void) =>
@@ -213,6 +217,49 @@ describe('DcfHarnessUsageScreensComponent', () => {
     screen.exportRows('csv');
     await until(() => expect(error).toHaveBeenCalledWith(texts.exportError));
     expect(files).toHaveLength(2);
+  });
+
+  it('with no orchestration it reads nothing', async () => {
+    const api = createFakeHarnessApi();
+    TestBed.resetTestingModule();
+    setup([
+      { provide: HarnessUiApi, useValue: api },
+      { provide: HARNESS_PAGE_UPDATES, useValue: { observe: () => () => undefined } },
+    ]);
+    const { root, until } = mount({ workspaceId: 'ws-1', sessionId: null });
+    await until(() => expect(root.querySelector('[data-testid="usage-orchestration-empty"]')).not.toBeNull());
+    expect(flat(root.querySelector('[data-testid="usage-orchestration-empty"]'))).toContain(texts.orchestration.empty);
+    expect(api.boardUsage).not.toHaveBeenCalled();
+    expect(api.agents).not.toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(root.querySelector('ngx-decaf-harness-usage-summary')).toBeNull();
+  });
+
+  it('as a view it asks only for its orchestration', async () => {
+    const api = createFakeHarnessApi();
+    const usage: OrchestrationUsage = {
+      rows: [{ ...ROW, id: undefined, taskId: 'task-1', agentId: 'a1', calls: 2 }],
+      tasks: [{ taskId: 'task-1', title: 'Build the page', status: 'in_progress', reports: 1, rounds: 0 }],
+      finished: 0,
+    };
+    api.boardUsage.mockReturnValue(of(usage));
+    api.agents.mockReturnValue(of([agentProfileView({ id: 'a1', name: 'Arquiteto' })]));
+    TestBed.resetTestingModule();
+    setup([
+      { provide: HarnessUiApi, useValue: api },
+      { provide: HARNESS_PAGE_UPDATES, useValue: { observe: () => () => undefined } },
+    ]);
+    const { fixture, root, until } = mount({ workspaceId: 'ws-1', sessionId: 's-1' });
+    await until(() => expect(root.querySelector('[data-testid="usage-orchestration-tasks"]')).not.toBeNull());
+    fixture.detectChanges();
+    expect(api.boardUsage).toHaveBeenCalledExactlyOnceWith('s-1');
+    expect(api.agents).toHaveBeenCalled();
+    expect(fetch).not.toHaveBeenCalled();
+    expect(root.querySelector('ngx-decaf-harness-usage-summary')).toBeNull();
+    expect(root.querySelector('[data-testid="usage-cost-today"]')).toBeNull();
+    expect(root.querySelector('[data-testid="usage-cost-per-finished"]')).not.toBeNull();
+    expect(flat(root.querySelector('[data-testid="usage-orchestration-agents"]'))).toContain('Arquiteto');
+    expect(UsageHeadingHandler.screens()).not.toContain(fixture.componentInstance);
   });
 
   it('counts the days by the local date, today included', () => {

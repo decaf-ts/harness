@@ -1,11 +1,25 @@
 <div [class]="resolvedTheme().root + ' ' + className()">
-  <ngx-decaf-harness-usage-attribution
-    [rows]="groups()"
-    [loading]="loading()"
-    [error]="failed() ? 'harness.ai.usage.error' : null"
-    (retryEvent)="load()"
-  />
-  @if (groups().length) {
+  @if (asView() && !sessionId()) {
+    <ngx-decaf-harness-settings-card title="harness.ai.usage.overview" data-testid="usage-orchestration-empty-card">
+      <ngx-decaf-harness-settings-empty
+        data-testid="usage-orchestration-empty"
+        role="status"
+        data-slot="empty"
+        subtitle="harness.ai.usage.orchestration.empty"
+        [showIcon]="false"
+      />
+    </ngx-decaf-harness-settings-card>
+  } @else {
+    <ngx-decaf-harness-usage-attribution
+      [rows]="asView() ? (viewUsage()?.rows ?? []) : groups()"
+      [loading]="loading()"
+      [error]="asView() ? viewError() : failed() ? 'harness.ai.usage.error' : null"
+      [orchestration]="asView() ? viewUsage() : null"
+      [agentNames]="agentNames()"
+      (retryEvent)="load()"
+    />
+  }
+  @if (!asView() && groups().length) {
     <ngx-decaf-harness-usage-summary
       [rows]="calls()"
       [total]="total()"

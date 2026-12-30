@@ -58,6 +58,10 @@ that is not installed is `unavailable`, one that is signed out is `unauthorized`
 - **Account group** of the session info box (slot `workspace.info.group`) — what is left at the provider of the
   conversation, read from `GET /usage/accounts/:id` with no `refresh`: plan, balance or quotas with their renewal and
   age. Known quota names (`week`, `window`, `quota`) are translated; a long label is cut before the number.
+- **View Usage** of the orchestration page (slot `orchestration.view`, panel `usage.orchestration`, order 40) — the
+  same screens component as a view: what one orchestration spent, by task, by agent and by model, read from
+  `GET /board/usage?sessionId=` (`HarnessUiApi.boardUsage`) with the cost of each finished task; with no orchestration
+  open it reads nothing and says `harness.ai.usage.orchestration.empty`.
 
 The client collects these open `usageWidget` contributions through
 `byKind.usageWidget` and renders them on the same screen. The live

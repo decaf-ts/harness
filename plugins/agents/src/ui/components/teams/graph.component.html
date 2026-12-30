@@ -1,32 +1,90 @@
-<div [class]="theme.graphScroll" data-testid="hierarchy-graph-scroll" tabindex="0" role="region" [attr.aria-label]="'agents.tree.tree.label' | translate">
-  <div [class]="theme.graph" data-testid="hierarchy-graph" [ngStyle]="{ width: graph().width + 'px', height: graph().height + 'px' }">
-    <svg [class]="theme.graphWires" [attr.width]="graph().width" [attr.height]="graph().height" aria-hidden="true" focusable="false">
-      @for (edge of graph().edges; track edge.id) {
-        <path [class]="theme.graphWire" data-testid="hierarchy-edge" [attr.data-from]="edge.from" [attr.data-to]="edge.to" [attr.d]="edge.path"></path>
+@if (asView()) {
+  <div [class]="theme.view">
+    <ngx-decaf-harness-settings-card
+      title="agents.atWork.states"
+      [loading]="loading()"
+      [error]="error() ?? ''"
+      (retryEvent)="reload()"
+    >
+      @if (empty(); as reason) {
+        <ngx-decaf-harness-settings-empty
+          data-testid="team-view-empty"
+          role="status"
+          data-slot="empty"
+          [subtitle]="reason === 'gone' ? 'agents.atWork.gone' : 'agents.atWork.empty'"
+          [showIcon]="false"
+        />
+      } @else if (viewHierarchy()) {
+        <div [class]="theme.viewTree" data-testid="team-view-tree">
+          <ng-container *ngTemplateOutlet="tree"></ng-container>
+        </div>
+        <div [class]="theme.viewLines" role="list" data-testid="team-view-lines">
+          @for (line of states(); track line.agentId) {
+            <ngx-decaf-harness-settings-item
+              role="listitem"
+              [literal]="true"
+              [label]="agentName(line.agentId)"
+              [helperText]="stateHelp(line)"
+              [attr.data-testid]="'team-view-' + line.agentId"
+            >
+              <div [class]="theme.viewActions">
+                @if (line.task; as task) {
+                  <ngx-decaf-button
+                    type="button"
+                    fill="clear"
+                    size="small"
+                    [className]="theme.viewTask"
+                    [attr.data-testid]="'team-view-task-' + line.agentId"
+                    (clickEvent)="openTask(task.id)"
+                  >
+                    {{ task.title }}
+                  </ngx-decaf-button>
+                }
+                <ngx-decaf-badge fill="light" size="small" [color]="stateColor(line.state)">
+                  {{ "agents.atWork." + line.state | translate }}
+                </ngx-decaf-badge>
+              </div>
+            </ngx-decaf-harness-settings-item>
+          }
+        </div>
       }
-    </svg>
-    <ul [class]="theme.graphNodes" role="tree" [attr.aria-label]="'agents.tree.tree.label' | translate">
-      @for (item of graph().nodes; track item.node.id) {
-        <li
-          role="treeitem"
-          [class]="nodeClass(item)"
-          [attr.aria-level]="item.depth + 1"
-          [attr.aria-selected]="isSelected(item)"
-          data-testid="hierarchy-node"
-          [attr.data-node-id]="item.node.id"
-          [attr.data-depth]="item.depth"
-          [attr.title]="nodeLabel(item.node)"
-          [ngStyle]="{ left: item.x + 'px', top: item.y + 'px', width: item.width + 'px', height: item.height + 'px' }"
-          [attr.tabindex]="isSelected(item) ? 0 : -1"
-          (click)="select(item.node)"
-          (keydown)="handleKey(item, $event)"
-          (keydown.enter)="select(item.node)"
-          (keydown.space)="select(item.node); $event.preventDefault()"
-        >
-          <span [class]="theme.nodeName">{{ nodeLabel(item.node) }}</span>
-          <span [class]="theme.nodeMeta">{{ nodeMeta(item.node) }}</span>
-        </li>
-      }
-    </ul>
+    </ngx-decaf-harness-settings-card>
   </div>
-</div>
+} @else {
+  <ng-container *ngTemplateOutlet="tree"></ng-container>
+}
+
+<ng-template #tree>
+  <div [class]="theme.graphScroll" data-testid="hierarchy-graph-scroll" tabindex="0" role="region" [attr.aria-label]="'agents.tree.tree.label' | translate">
+    <div [class]="theme.graph" data-testid="hierarchy-graph" [ngStyle]="{ width: graph().width + 'px', height: graph().height + 'px' }">
+      <svg [class]="theme.graphWires" [attr.width]="graph().width" [attr.height]="graph().height" aria-hidden="true" focusable="false">
+        @for (edge of graph().edges; track edge.id) {
+          <path [class]="theme.graphWire" data-testid="hierarchy-edge" [attr.data-from]="edge.from" [attr.data-to]="edge.to" [attr.d]="edge.path"></path>
+        }
+      </svg>
+      <ul [class]="theme.graphNodes" role="tree" [attr.aria-label]="'agents.tree.tree.label' | translate">
+        @for (item of graph().nodes; track item.node.id) {
+          <li
+            role="treeitem"
+            [class]="nodeClass(item)"
+            [attr.aria-level]="item.depth + 1"
+            [attr.aria-selected]="isSelected(item)"
+            data-testid="hierarchy-node"
+            [attr.data-node-id]="item.node.id"
+            [attr.data-depth]="item.depth"
+            [attr.title]="nodeLabel(item.node)"
+            [ngStyle]="{ left: item.x + 'px', top: item.y + 'px', width: item.width + 'px', height: item.height + 'px' }"
+            [attr.tabindex]="isSelected(item) ? 0 : -1"
+            (click)="select(item.node)"
+            (keydown)="handleKey(item, $event)"
+            (keydown.enter)="select(item.node)"
+            (keydown.space)="select(item.node); $event.preventDefault()"
+          >
+            <span [class]="theme.nodeName">{{ nodeLabel(item.node) }}</span>
+            <span [class]="theme.nodeMeta">{{ nodeMeta(item.node) }}</span>
+          </li>
+        }
+      </ul>
+    </div>
+  </div>
+</ng-template>

@@ -26,11 +26,18 @@ import {
   type BarChartConfig,
   type LineChartConfig,
 } from "@decaf-ts/for-angular/charts";
-import { summarizeCostRows, type HarnessCostRow } from "@decaf-ts/harness-core/ui/common";
+import {
+  summarizeCostRows,
+  type HarnessCostRow,
+  type OrchestrationUsage,
+  type OrchestrationUsageTask,
+} from "@decaf-ts/harness-core/ui/common";
 import {
   attributionOf,
   breakdownOf,
+  byKey,
   drilldownOf,
+  modelFacts,
   projectedSpend,
   spendHasUnknownPrice,
   spendWithin,
@@ -51,6 +58,50 @@ export interface HarnessProviderLimit {
   readonly limit: number;
   readonly unit?: string;
 }
+
+/** One task of an orchestration in the table by task. */
+export interface OrchestrationTaskLine {
+  readonly key: string;
+  readonly title: string;
+  readonly status: OrchestrationUsageTask["status"];
+  readonly calls: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cost: number;
+  readonly currency: string;
+  readonly hasUnknownPrice: boolean;
+  readonly reports: number;
+  readonly rounds: number;
+}
+
+/** One agent of an orchestration in the table by agent. */
+export interface OrchestrationAgentLine {
+  readonly key: string;
+  readonly label: string;
+  readonly calls: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cost: number;
+  readonly currency: string;
+  readonly hasUnknownPrice: boolean;
+}
+
+/** One model of an orchestration in the table by model. */
+export interface OrchestrationModelLine {
+  readonly key: string;
+  readonly model: string;
+  readonly provider: string;
+  readonly calls: number;
+  readonly inputTokens: number;
+  readonly outputTokens: number;
+  readonly cacheHit?: number;
+  readonly perMillion?: number;
+  readonly cost: number;
+  readonly currency: string;
+  readonly hasUnknownPrice: boolean;
+}
+
+const NONE = "—";
 
 /** Budget of the month. */
 export interface HarnessUsageBudget {
@@ -130,6 +181,10 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   readonly providerLimits = input<readonly HarnessProviderLimit[]>([]);
   /** Guardrails of the budget; without them they are not drawn. */
   readonly guardrails = input<HarnessBudgetGuardrails | null>(null);
+  /** What the orchestration spent, by task, by agent and by model; with it the view draws the three tables in place of the parts by period, by project, of the budget and of the limits. */
+  readonly orchestration = input<OrchestrationUsage | null>(null);
+  /** Name of each agent by its id, for the table by agent; a deleted one shows its id. */
+  readonly agentNames = input<Readonly<Record<string, string>>>({});
   /** Retry was pressed in the card of the overview. */
   readonly retryEvent = output<void>();
 
@@ -153,6 +208,85 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   });
   protected readonly averageUnknown = computed(() => this.totals()[0]?.hasUnknownPrice === true);
   protected readonly averageHasCost = computed(() => (this.totals()[0]?.totalCost ?? 0) > 0);
+
+  /** Cost of each finished task of the orchestration, when it is known. */
+  protected readonly perFinished = computed(() => this.orchestration()?.costPerFinished ?? null);
+  protected readonly taskLines = computed<readonly OrchestrationTaskLine[]>(() => {
+    const usage = this.orchestration();
+    if (!usage) return [];
+    const groups = new Map(byKey(usage.rows, "taskId").map((group) => [group.key, group]));
+    const lines: OrchestrationTaskLine[] = usage.tasks.map((task) => {
+      const group = groups.get(task.taskId);
+      groups.delete(task.taskId);
+      return {
+        key: task.taskId,
+        title: task.title,
+        status: task.status,
+        calls: group?.calls ?? 0,
+        inputTokens: group?.inputTokens ?? 0,
+        outputTokens: group?.outputTokens ?? 0,
+        cost: group?.cost ?? 0,
+        currency: group?.currency ?? this.currency(),
+        hasUnknownPrice: group?.hasUnknownPrice ?? false,
+        reports: task.reports,
+        rounds: task.rounds,
+      };
+    });
+    for (const group of groups.values()) {
+      lines.push({
+        key: group.key,
+        title: "",
+        status: "todo",
+        calls: group.calls,
+        inputTokens: group.inputTokens,
+        outputTokens: group.outputTokens,
+        cost: group.cost,
+        currency: group.currency,
+        hasUnknownPrice: group.hasUnknownPrice,
+        reports: 0,
+        rounds: 0,
+      });
+    }
+    return lines;
+  });
+  protected readonly agentLines = computed<readonly OrchestrationAgentLine[]>(() => {
+    const usage = this.orchestration();
+    if (!usage) return [];
+    const names = this.agentNames();
+    return byKey(usage.rows, "agentId").map((group) => ({
+      key: group.key,
+      label: group.key === NONE ? "" : (names[group.key] ?? group.key),
+      calls: group.calls,
+      inputTokens: group.inputTokens,
+      outputTokens: group.outputTokens,
+      cost: group.cost,
+      currency: group.currency,
+      hasUnknownPrice: group.hasUnknownPrice,
+    }));
+  });
+  protected readonly modelLines = computed<readonly OrchestrationModelLine[]>(() => {
+    const usage = this.orchestration();
+    if (!usage) return [];
+    return byKey(usage.rows, "model").map((group) => {
+      const calls = usage.rows.filter(
+        (row) => row.provider === group.provider && (row.model || NONE) === (group.model || NONE)
+      );
+      const facts = modelFacts(calls);
+      return {
+        key: group.key,
+        model: group.model,
+        provider: group.provider,
+        calls: group.calls,
+        inputTokens: group.inputTokens,
+        outputTokens: group.outputTokens,
+        ...(facts.cacheHit !== undefined ? { cacheHit: facts.cacheHit } : {}),
+        ...(facts.perMillion !== undefined ? { perMillion: facts.perMillion } : {}),
+        cost: group.cost,
+        currency: group.currency,
+        hasUnknownPrice: group.hasUnknownPrice,
+      };
+    });
+  });
 
   protected readonly attribution = computed(() => attributionOf(this.rows()));
   protected readonly projects = computed(() => breakdownOf(this.rows(), "projectId"));

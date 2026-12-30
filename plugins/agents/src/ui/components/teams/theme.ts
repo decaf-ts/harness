@@ -45,6 +45,11 @@
  * @property {string} dirty - the unsaved notice.
  * @property {string} status - the message for screen readers.
  * @property {string} issues - the list of refused issues.
+ * @property {string} view - the view Team of the orchestration page: the tree and the lines under it.
+ * @property {string} viewTree - the tree of the view.
+ * @property {string} viewLines - the lines of who is at work under the tree.
+ * @property {string} viewActions - the task and the state of an agent, at the right of its line.
+ * @property {string} viewTask - the task button of a line.
  */
 export interface IHarnessTeamTheme {
   readonly root: string;
@@ -86,6 +91,11 @@ export interface IHarnessTeamTheme {
   readonly dirty: string;
   readonly status: string;
   readonly issues: string;
+  readonly view: string;
+  readonly viewTree: string;
+  readonly viewLines: string;
+  readonly viewActions: string;
+  readonly viewTask: string;
 }
 
 const NODE =
@@ -132,4 +142,9 @@ export const harnessTeamTheme = {
   dirty: "text-xs text-[var(--dcf-harness-fg-muted)]",
   status: "sr-only",
   issues: "m-0 flex list-none flex-col gap-0.5 p-0",
+  view: "flex min-w-0 flex-col gap-4 text-sm text-[var(--dcf-harness-fg)]",
+  viewTree: "min-w-0",
+  viewLines: "flex min-w-0 flex-col gap-3",
+  viewActions: "flex flex-wrap items-center justify-end gap-2",
+  viewTask: "max-w-48 truncate",
 } as const satisfies IHarnessTeamTheme;

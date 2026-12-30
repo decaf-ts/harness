@@ -212,3 +212,73 @@ export function drilldownOf(rows: readonly HarnessCostRow[], level = 0, prefix =
     }))
     .sort(byCost);
 }
+
+/**
+ * @description The calls of one task, one agent or one model, added up
+ * @summary The same accumulation as {@link attributionOf}, grouped by the
+ * field given; a call with no value stays under a dash. The key is the task or
+ * agent id, or for a model the slug of its provider and model, which is one
+ * model of one provider. The groups are the most expensive first.
+ * @param {readonly HarnessCostRow[]} rows - the calls.
+ * @param {"taskId"|"agentId"|"model"} field - what to group by.
+ * @return {AttributionRow[]} the groups.
+ * @function byKey
+ */
+export function byKey(
+  rows: readonly HarnessCostRow[],
+  field: "taskId" | "agentId" | "model"
+): AttributionRow[] {
+  const groups = new Map<string, HarnessCostRow[]>();
+  for (const row of rows) {
+    const value = row[field] || NONE;
+    const id = field === "model" ? `${row.provider}::${value}` : value;
+    const calls = groups.get(id);
+    if (calls) calls.push(row);
+    else groups.set(id, [row]);
+  }
+  return [...groups.entries()]
+    .map(([id, calls]) => {
+      const parts = attributionOf(calls);
+      const [first] = parts;
+      return {
+        key: field === "model" ? slug(id) : id,
+        projectId: first?.projectId ?? NONE,
+        model: field === "model" ? id.slice(id.indexOf("::") + 2) : (first?.model ?? ""),
+        provider: first?.provider ?? "",
+        currency: first?.currency ?? "USD",
+        calls: parts.reduce((total, part) => total + part.calls, 0),
+        inputTokens: parts.reduce((total, part) => total + part.inputTokens, 0),
+        outputTokens: parts.reduce((total, part) => total + part.outputTokens, 0),
+        cost: parts.reduce((total, part) => total + part.cost, 0),
+        priceKnown: parts.some((part) => part.priceKnown),
+        hasUnknownPrice: parts.some((part) => part.hasUnknownPrice),
+      } satisfies AttributionRow;
+    })
+    .sort(byCost);
+}
+
+/**
+ * @description The share of the cache and the cost for a million tokens of one model
+ * @summary `cacheHit` is `cacheRead / (cacheRead + input)` in whole percent,
+ * absent with nothing in both; `perMillion` is the cost by a million of input,
+ * output and cache tokens, absent when a price is not known or there is no
+ * token.
+ * @param {readonly HarnessCostRow[]} rows - the calls of the model.
+ * @return {{ cacheHit?: number; perMillion?: number }} the two facts of the model.
+ * @function modelFacts
+ */
+export function modelFacts(rows: readonly HarnessCostRow[]): { cacheHit?: number; perMillion?: number } {
+  const sum = (field: "inputTokens" | "outputTokens" | "cacheReadTokens" | "cacheWriteTokens"): number =>
+    rows.reduce((total, row) => total + (row[field] ?? 0), 0);
+  const input = sum("inputTokens");
+  const cacheRead = sum("cacheReadTokens");
+  const tokens = input + sum("outputTokens") + cacheRead + sum("cacheWriteTokens");
+  const cacheHit = cacheRead + input > 0 ? Math.round((cacheRead / (cacheRead + input)) * 100) : undefined;
+  const cost = rows.reduce((total, row) => total + (row.totalCost ?? 0), 0);
+  const known = rows.length > 0 && rows.every((row) => row.priceKnown !== false);
+  const perMillion = known && tokens > 0 ? (cost / tokens) * 1e6 : undefined;
+  return {
+    ...(cacheHit !== undefined ? { cacheHit } : {}),
+    ...(perMillion !== undefined ? { perMillion } : {}),
+  };
+}

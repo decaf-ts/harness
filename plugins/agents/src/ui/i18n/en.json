@@ -494,6 +494,16 @@
       "usage": {
         "line": "{input} tokens in and {output} out"
       }
+    },
+    "atWork": {
+      "view": "Team",
+      "works": "Working",
+      "waits": "Waiting",
+      "rests": "Resting",
+      "activity": "Last activity {time}",
+      "empty": "Open an orchestration to see its team.",
+      "gone": "The team of this orchestration was deleted.",
+      "states": "Who is at work"
     }
   }
 }

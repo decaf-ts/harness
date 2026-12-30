@@ -70,6 +70,8 @@ const NOW = 1700000000000;
  */
 export type HarnessApiMethod =
   | 'board'
+  | 'boardUsage'
+  | 'orchestrations'
   | 'boardSources'
   | 'boardIntake'
   | 'tasks'
@@ -1018,6 +1020,8 @@ export function createHarnessApi<S = HarnessApiStub>(
   const apiRef: { base?: Record<HarnessApiMethod, S> } = {};
   const base: Record<HarnessApiMethod, S> = {
     board: spy(() => of(boardView())),
+    boardUsage: spy(() => of({ rows: [], tasks: [], finished: 0 })),
+    orchestrations: spy(() => of({ rows: [], total: 0 })),
     boardSources: spy(() => of([])),
     boardIntake: spy(() => of(intake)),
     tasks: spy(() => of([])),

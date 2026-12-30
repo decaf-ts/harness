@@ -144,6 +144,18 @@
       "question": {
         "answer": "Sua resposta",
         "follow": "Sem resposta, a recomendação é seguida às {time}."
+      },
+      "history": {
+        "view": "Histórico",
+        "empty": "Ainda não há orquestrações neste workspace.",
+        "title": "Orquestrações deste workspace",
+        "under": "{team} · início {date}",
+        "archived": "Arquivada",
+        "openPage": "Abrir",
+        "open": "Aberta",
+        "waits": "Espera por você",
+        "finished": "Concluída",
+        "done": "{done} de {total} tarefas concluídas"
       }
     }
   }

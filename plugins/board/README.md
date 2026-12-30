@@ -7,7 +7,10 @@ work, with canonical columns and a local board source.
 
 - Owns the orchestration page `/orchestration/:workspaceId` (`DcfHarnessBoardViewsComponent`,
   mounted by the application route `OrchestrationPage`) and its side-menu item: the board of the
-  workspace, or of its whole project, updated by the `Board` update item.
+  workspace, or of its whole project, updated by the `Board` update item. Its own views are the board
+  and the **History** (order 50): the past orchestrations of the workspace, archived ones included,
+  read page by page from `GET /orchestrations?workspaceId=&page=&limit=`; a row opens
+  `/orchestration/<workspace>?sessionId=<id>`.
 - Contributes the board page (`HarnessBoardPage`), its new-task window
   (`DcfHarnessBoardNewTaskComponent`) and the orchestration views
   (`DcfHarnessBoardViewsComponent`).

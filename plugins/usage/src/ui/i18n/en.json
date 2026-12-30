@@ -95,6 +95,23 @@
             "unreadable": "The answer of the provider could not be read.",
             "unavailable": "The account is not available now."
           }
+        },
+        "orchestration": {
+          "view": "Usage",
+          "empty": "Open an orchestration to see what it spent.",
+          "byTask": "By task",
+          "byAgent": "By agent",
+          "byModel": "By model",
+          "task": "Task",
+          "agent": "Agent",
+          "status": "State",
+          "tries": "Tries",
+          "rounds": "Review rounds",
+          "cacheHit": "From the cache",
+          "perMillion": "Cost for a million tokens",
+          "noTask": "No task yet",
+          "noAgent": "No agent",
+          "perFinished": "Cost of each finished task"
         }
       }
     }

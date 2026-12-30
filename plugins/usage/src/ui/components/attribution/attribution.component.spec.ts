@@ -2,7 +2,7 @@ import { TestBed, type ComponentFixture } from '@angular/core/testing';
 import { TranslateService } from '@ngx-translate/core';
 import { By } from '@angular/platform-browser';
 import { DcfApexBarChartComponent, DcfApexLineChartComponent } from '@decaf-ts/for-angular/charts';
-import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
+import type { HarnessCostRow, OrchestrationUsage } from '@decaf-ts/harness-core/ui/common';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { costRow } from '@harness/testing/eval-fixtures';
 import { usageCsv } from '../../helpers/export';
@@ -546,5 +546,60 @@ describe('DcfHarnessUsageAttributionComponent', () => {
   it('does not say that there are no calls before it knows', () => {
     const fixture = mount({ loading: true });
     expect(byTestId(fixture, 'usage-cost-empty')).toBeNull();
+  });
+
+  it('the view of an orchestration has the parts of its map in order', () => {
+    const usage: OrchestrationUsage = {
+      rows: [
+        costRow({ id: 'o1', taskId: 'task-1', agentId: 'agent-1', provider: 'openai', model: 'gpt-4o', inputTokens: 100, outputTokens: 100, cacheReadTokens: 300, totalCost: 0.5, calls: 2 }),
+        costRow({ id: 'o2', taskId: 'task-2', agentId: 'agent-2', provider: 'anthropic', model: 'claude-3', inputTokens: 10, outputTokens: 10, totalCost: 0, priceKnown: false, calls: 1 }),
+        costRow({ id: 'o3', provider: 'openai', model: 'gpt-4o', inputTokens: 0, outputTokens: 0, totalCost: 0.25 }),
+      ],
+      tasks: [
+        { taskId: 'task-1', title: 'Build the page', status: 'done', reports: 2, rounds: 1 },
+        { taskId: 'task-2', title: 'Review it', status: 'in_review', reports: 0, rounds: 0 },
+      ],
+      finished: 1,
+      costPerFinished: { amount: 0.5, currency: 'USD' },
+    };
+    const fixture = mount({ rows: usage.rows, orchestration: usage, agentNames: { 'agent-1': 'Arquiteto' } });
+    const parts = [
+      ...root(fixture).querySelectorAll(
+        '[data-testid="usage-cost-overview"], [data-testid="usage-orchestration-tasks"], [data-testid="usage-orchestration-agents"], [data-testid="usage-orchestration-models"]'
+      ),
+    ].map((element) => element.getAttribute('data-testid'));
+    expect(parts).toEqual([
+      'usage-cost-overview',
+      'usage-orchestration-tasks',
+      'usage-orchestration-agents',
+      'usage-orchestration-models',
+    ]);
+    expect(flat(byTestId(fixture, 'usage-cost-per-finished'))).toContain(money(0.5, 'USD'));
+    expect(byTestId(fixture, 'usage-cost-today')).toBeNull();
+    expect(byTestId(fixture, 'usage-cost-projected')).toBeNull();
+    expect(byTestId(fixture, 'usage-cost-attribution')).toBeNull();
+    expect(byTestId(fixture, 'usage-cost-trends')).toBeNull();
+
+    const rowText = (id: string, key: string): string =>
+      flat(root(fixture).querySelector(`[data-testid="${id}"] [data-testid="usage-orchestration-${key}"]`));
+    const taskOne = rowText('usage-orchestration-tasks', 'task-task-1');
+    expect(taskOne).toContain('Build the page');
+    expect(taskOne).toContain('Done');
+    expect(taskOne).toContain(count(2));
+    expect(taskOne).toContain(money(0.5, 'USD'));
+    const tasksText = flat(byTestId(fixture, 'usage-orchestration-tasks'));
+    expect(tasksText).toContain(texts.orchestration.tries);
+    expect(tasksText).toContain(texts.orchestration.noTask);
+    expect(tasksText).toContain(texts.priceUnknown);
+
+    const agents = [...root(fixture).querySelectorAll('[data-testid="usage-orchestration-agents"] tbody tr')].map(flat);
+    expect(agents.some((line) => line.includes('Arquiteto'))).toBe(true);
+    expect(agents.some((line) => line.includes('agent-2'))).toBe(true);
+    expect(agents.some((line) => line.includes(texts.orchestration.noAgent))).toBe(true);
+
+    const models = flat(byTestId(fixture, 'usage-orchestration-models'));
+    expect(models).toContain('75%');
+    expect(models).toContain(money(1500, 'USD'));
+    expect(models).toContain(texts.priceUnknown);
   });
 });

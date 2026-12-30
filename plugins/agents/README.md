@@ -123,6 +123,10 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
 - **Limits**: `AgentsSettings` in three cards, "Team run", "Test" and "Tasks of a team", each read
   and saved through a settings handler; a value over the bounds, over the operator ceiling or a
   wrong choice shows the refusal in its field.
+- **View Team** of the orchestration page (`/orchestration/:workspaceId?view=agents.team-at-work`):
+  the graph of the team, with one line per agent under it — who works, waits or rests, its task
+  (opens the board drawer) and the last activity — read from the conversation and followed by board
+  updates. The panel is `agents.team-at-work` (`panels.ts`, order 30), the same graph component.
 
 ## Team run screen (`/studio/team-run`)
 

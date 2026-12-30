@@ -39,6 +39,63 @@
         @let view = views()[index];
         @if (view.id === 'board') {
           <ng-container *ngTemplateOutlet="boardView"></ng-container>
+        } @else if (view.id === 'history') {
+          <div [class]="theme.view" data-view="history">
+            <ngx-decaf-harness-settings-card
+              title="harness.board.history.title"
+              data-testid="board-history-card"
+              [loading]="historyLoading()"
+              [error]="historyError() ?? ''"
+              (retryEvent)="loadHistory()"
+            >
+              @if (!historyError() && !historyRows().length) {
+                <ngx-decaf-harness-settings-empty
+                  data-testid="board-history-empty"
+                  role="status"
+                  data-slot="empty"
+                  subtitle="harness.board.history.empty"
+                  [showIcon]="false"
+                />
+              } @else if (!historyError()) {
+                <ngx-decaf-harness-settings-rows
+                  #list
+                  [rows]="historyRows()"
+                  [total]="historyTotal()"
+                  [moreError]="historyMoreError()"
+                  (moreEvent)="moreHistory()"
+                >
+                  @for (row of historyRows() | slice: 0 : list.count(); track row.sessionId) {
+                    <div role="listitem" [attr.data-testid]="'board-history-' + row.sessionId">
+                      <ngx-decaf-harness-settings-item
+                        [literal]="true"
+                        [label]="row.title"
+                        [helperText]="historyUnder(row)"
+                      >
+                        <div [class]="theme.historyFacts">
+                          <span>{{ historyDone(row) }}</span>
+                          @if (row.cost; as cost) {
+                            <span>{{ historyCost(cost) }}</span>
+                          }
+                          <ngx-decaf-badge fill="light" size="small" [color]="historyColor(row)">
+                            {{ historyState(row) | translate }}
+                          </ngx-decaf-badge>
+                          <ngx-decaf-button
+                            type="button"
+                            fill="outline"
+                            size="small"
+                            [attr.data-testid]="'board-history-open-' + row.sessionId"
+                            (clickEvent)="openHistory(row)"
+                          >
+                            {{ "harness.board.history.openPage" | translate }}
+                          </ngx-decaf-button>
+                        </div>
+                      </ngx-decaf-harness-settings-item>
+                    </div>
+                  }
+                </ngx-decaf-harness-settings-rows>
+              }
+            </ngx-decaf-harness-settings-card>
+          </div>
         } @else if (view.entry; as entry) {
           <div [class]="theme.view" [attr.data-view]="view.id">
             @if (visited().has(view.id)) {

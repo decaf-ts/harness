@@ -22,3 +22,20 @@ same layout `UsageLayoutModel` and so this same component.
 - It loads the charts: reach it only by a dynamic `import()` or from a lazy page.
 
 Proof: `screens.component.spec.ts`, and `../../places.spec.ts` for the two places.
+
+## As the view Usage of the orchestration page
+
+With `workspaceId` and `sessionId` (both `input<string | null | undefined>(undefined)`), and
+`workspaceId` not `undefined`, the same component is the view Usage (`orchestration.view`, panel
+`usage.orchestration`, order 40). It reads `HarnessUiApi.boardUsage(sessionId)` and the agent names
+(`HarnessUiApi.agents()`, falling back to an empty map) together, at the start, when an input
+changes and again at each `BOARD_UPDATES` update; an old answer never replaces a newer one. It does
+not join `UsageHeadingHandler.screens` (that joining, with its `onDestroy`, happens in `ngOnInit`
+for the ordinary screens only), does not draw the summary nor Show more, and gives the attribution
+its `orchestration` and `agentNames` inputs. A failure shows the danger alert with
+`harnessErrorMessage` and keeps what was on screen. With no orchestration open (`sessionId` null) it
+draws `ngx-decaf-harness-settings-empty` inside a card (`usage-orchestration-empty`,
+`harness.ai.usage.orchestration.empty`) and reads nothing. Without `workspaceId` nothing changes.
+
+Proof: `screens.component.spec.ts`.
+

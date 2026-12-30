@@ -2356,7 +2356,7 @@ export class TaskService extends Service {
    */
   async countReports(
     taskIds: readonly string[],
-    ...args: MaybeContextualArg<any>[]
+    ...args: MaybeContextualArg<any>
   ): Promise<Map<string, number>> {
     const ids = new Set(
       (taskIds ?? []).filter(

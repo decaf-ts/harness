@@ -144,6 +144,18 @@
       "question": {
         "answer": "Your answer",
         "follow": "Without an answer, the recommendation is followed at {time}."
+      },
+      "history": {
+        "view": "History",
+        "empty": "No orchestration in this workspace yet.",
+        "title": "Orchestrations of this workspace",
+        "under": "{team} · started {date}",
+        "archived": "Archived",
+        "openPage": "Open",
+        "open": "Open",
+        "waits": "Waits for you",
+        "finished": "Done",
+        "done": "{done} of {total} tasks done"
       }
     }
   }

@@ -1,7 +1,8 @@
 /**
  * @module harness-agents/ui/panels
- * @description The place the agents plugin asks for in the screens of the others: the read-only
- * conversation of a task in the drawer of the board (`orchestration.conversation`).
+ * @description The places the agents plugin asks for in the screens of the others: the read-only
+ * conversation of a task in the drawer of the board (`orchestration.conversation`) and the view
+ * Team of the orchestration page (`orchestration.view`).
  */
 import { panel } from "@decaf-ts/ui-decorators/plugin";
 
@@ -19,6 +20,24 @@ export class AgentsRunConversationPanel {
     DcfHarnessAgentsRunConversationComponent: () =>
       import("./components/run/conversation.component").then(
         (m) => m.DcfHarnessAgentsRunConversationComponent
+      ),
+  };
+}
+
+/** The view Team: the tree of the team and who works, waits or rests, and on what. */
+@panel({
+  id: "agents.team-at-work",
+  pluginId: "agents",
+  slot: "orchestration.view",
+  title: "agents.atWork.view",
+  order: 30,
+  component: "DcfHarnessAgentsTeamGraphComponent",
+})
+export class AgentsTeamAtWorkPanel {
+  static readonly components = {
+    DcfHarnessAgentsTeamGraphComponent: () =>
+      import("./components/teams/graph.component").then(
+        (m) => m.DcfHarnessAgentsTeamGraphComponent
       ),
   };
 }

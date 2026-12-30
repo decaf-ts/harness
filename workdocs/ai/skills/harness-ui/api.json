@@ -511,12 +511,22 @@
         "required": false
       },
       "hierarchy": {
-        "type": "AgentHierarchyView",
-        "default": null,
-        "required": true
+        "type": "AgentHierarchyView | undefined",
+        "default": "undefined",
+        "required": false
       },
       "selectedNodeId": {
         "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "sessionId": {
+        "type": "string | null | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | null | undefined",
         "default": "undefined",
         "required": false
       }
@@ -7232,7 +7242,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "entryLabel": {
@@ -7247,7 +7257,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "modelIds": {
@@ -9773,6 +9783,11 @@
     "entry": "usage",
     "file": "plugins/usage/src/ui/components/attribution/attribution.component.ts",
     "inputs": {
+      "agentNames": {
+        "type": "Readonly<Record<string, string>>",
+        "default": "{}",
+        "required": false
+      },
       "budget": {
         "type": "HarnessUsageBudget | null",
         "default": "null",
@@ -9806,6 +9821,11 @@
       "locale": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "orchestration": {
+        "type": "OrchestrationUsage | null",
+        "default": "null",
         "required": false
       },
       "providerLimits": {
@@ -9872,6 +9892,11 @@
         "default": "false",
         "required": false
       },
+      "sessionId": {
+        "type": "string | null | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "theme": {
         "type": "Partial<IHarnessUsageScreensTheme>",
         "default": null,
@@ -9880,6 +9905,11 @@
       "uid": {
         "type": "string",
         "default": "`dcf-harness-usage-screens-${generateRandomValue()}`",
+        "required": false
+      },
+      "workspaceId": {
+        "type": "string | null | undefined",
+        "default": "undefined",
         "required": false
       }
     },

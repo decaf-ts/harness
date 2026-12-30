@@ -8,6 +8,7 @@ import { Subject, of } from 'rxjs';
 import { vi } from 'vitest';
 import { DcfRendererComponent, NgxMediaService } from '@decaf-ts/for-angular';
 import { HARNESS_PAGE_UPDATES, HARNESS_WORKSPACE_PAGE } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessSettingsRowsComponent } from '@decaf-ts/harness-core/ui';
 import type { HarnessSession, HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
 import { boardColumn, boardView, createFakeHarnessApi, harnessTestProviders, normalizeText, taskView } from '@harness/testing/harness-ui-testing';
 import { OrchestrationTeamModel } from '../../layout/OrchestrationBarModel';
@@ -118,7 +119,7 @@ describe('DcfHarnessBoardViewsComponent', () => {
     const board = fixture.debugElement.query(By.directive(HarnessBoardPage)).componentInstance as HarnessBoardPage;
     expect(board.workspaceId()).toBe('ws-42');
     expect(board.selectedTaskId()).toBeNull();
-    expect((fixture.nativeElement as HTMLElement).querySelector('[role="tablist"]')).toBeNull();
+    expect((fixture.nativeElement as HTMLElement).querySelectorAll('[role="tab"]')).toHaveLength(2);
   });
 
   it('leads to the settings when there is no team', async () => {
@@ -303,7 +304,7 @@ describe('DcfHarnessBoardViewsComponent', () => {
       const fixture = await mountAt('/orchestration/ws-42?sessionId=s-1');
       const root = fixture.nativeElement as HTMLElement;
       const router = TestBed.inject(Router);
-      await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]')).toHaveLength(2));
+      await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]')).toHaveLength(3));
       expect(fixture.componentInstance.activeIndex()).toBe(0);
 
       (root.querySelectorAll<HTMLElement>('[role="tab"]')[1] as HTMLElement).click();
@@ -326,11 +327,118 @@ describe('DcfHarnessBoardViewsComponent', () => {
     expect(fixture.componentInstance.activeIndex()).toBe(0);
   });
 
-  it('with only the board there is no strip of tabs', async () => {
+  it('with no view of another plugin there are two tabs, the board first', async () => {
     api.board.mockReturnValue(of(boardView([])));
     const fixture = await mountAt('/orchestration/ws-42');
     const root = fixture.nativeElement as HTMLElement;
-    expect(root.querySelector('[role="tablist"]')).toBeNull();
+    await vi.waitFor(() => expect(root.querySelectorAll('[role="tab"]')).toHaveLength(2));
     expect(fixture.debugElement.query(By.directive(HarnessBoardPage))).not.toBeNull();
+  });
+
+  it('lists the archived ones and opens one', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.orchestrations.mockReturnValue(
+      of({
+        rows: [
+          {
+            sessionId: 's-done',
+            title: 'Finished run',
+            teamName: 'Team A',
+            createdAt: Date.UTC(2026, 0, 2),
+            archived: true,
+            state: 'done',
+            done: 2,
+            total: 2,
+            cost: { inputTokens: 1, outputTokens: 1, cacheReadTokens: 0, cacheWriteTokens: 0, calls: 1, cost: 3.5, currency: 'USD', priceKnown: true },
+          },
+          {
+            sessionId: 's-open',
+            title: 'Open run',
+            createdAt: Date.UTC(2026, 0, 1),
+            archived: false,
+            state: 'open',
+            done: 0,
+            total: 3,
+          },
+        ],
+        total: 2,
+      })
+    );
+    const fixture = await mountAt('/orchestration/ws-42?view=history');
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-done"]')).not.toBeNull());
+    fixture.detectChanges();
+    expect(api.orchestrations).toHaveBeenCalledWith('ws-42', 1, 60);
+    const archived = root.querySelector('[data-testid="board-history-s-done"]')!;
+    expect(archived.textContent).toContain('Finished run');
+    expect(archived.textContent).toContain('Team A');
+    expect(archived.textContent).toContain('harness.board.history.archived');
+    expect(archived.textContent).toContain('harness.board.history.done');
+    const open = root.querySelector('[data-testid="board-history-s-open"]')!;
+    expect(open.textContent).toContain('harness.board.history.open');
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const button = archived.querySelector('[data-testid="board-history-open-s-done"] button') as HTMLButtonElement;
+    expect(button, 'Open button of the archived row').toBeTruthy();
+    button.click();
+    expect(navigate).toHaveBeenCalledWith(['/orchestration', 'ws-42'], { queryParams: { sessionId: 's-done' } });
+  });
+
+  it('the history has the parts of its map in order', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.orchestrations.mockReturnValue(
+      of({
+        rows: [
+          { sessionId: 's-1', title: 'First run', teamName: 'Team A', createdAt: Date.UTC(2026, 0, 2), archived: false, state: 'waits', done: 1, total: 2 },
+          { sessionId: 's-2', title: 'Second run', createdAt: Date.UTC(2026, 0, 1), archived: false, state: 'done', done: 1, total: 1 },
+        ],
+        total: 2,
+      })
+    );
+    const fixture = await mountAt('/orchestration/ws-42?view=history');
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-2"]')).not.toBeNull());
+    fixture.detectChanges();
+    const parts = [...root.querySelectorAll('[data-testid="board-history-card"], [data-testid^="board-history-s-"]')].map(
+      (element) => element.getAttribute('data-testid')
+    );
+    expect(parts).toEqual(['board-history-card', 'board-history-s-1', 'board-history-s-2']);
+    const row = root.querySelector('[data-testid="board-history-s-1"]')!;
+    const text = row.textContent ?? '';
+    const done = text.indexOf('harness.board.history.done');
+    const state = text.indexOf('harness.board.history.waits');
+    const open = text.indexOf('harness.board.history.openPage');
+    expect(done).toBeGreaterThanOrEqual(0);
+    expect(state).toBeGreaterThan(done);
+    expect(open).toBeGreaterThan(state);
+  });
+
+  it('the next page is asked once', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    const first = Array.from({ length: 60 }, (_, index) => ({
+      sessionId: `s-${index}`,
+      title: `Run ${index}`,
+      createdAt: Date.UTC(2026, 0, 2) - index,
+      archived: false,
+      state: 'open' as const,
+      done: 0,
+      total: 1,
+    }));
+    const next = new Subject<{ rows: typeof first; total: number }>();
+    api.orchestrations.mockReturnValueOnce(of({ rows: first, total: 65 })).mockReturnValueOnce(next.asObservable());
+    const fixture = await mountAt('/orchestration/ws-42?view=history');
+    const root = fixture.nativeElement as HTMLElement;
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-0"]')).not.toBeNull());
+    fixture.detectChanges();
+    const rows = fixture.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent)).componentInstance as DcfHarnessSettingsRowsComponent;
+    rows.showAll();
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(api.orchestrations).toHaveBeenCalledTimes(2));
+    expect(api.orchestrations).toHaveBeenLastCalledWith('ws-42', 2, 60);
+    next.next({ rows: [{ ...first[0], sessionId: 's-60', title: 'Last run' }], total: 65 });
+    next.complete();
+    await vi.waitFor(() => expect(root.querySelector('[data-testid="board-history-s-60"]')).not.toBeNull());
+    fixture.detectChanges();
+    rows.moreEvent.emit();
+    expect(api.orchestrations).toHaveBeenCalledTimes(2);
   });
 });

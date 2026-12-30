@@ -3,8 +3,10 @@
 `DcfHarnessBoardViewsComponent` (`ngx-decaf-harness-board-views`): the views of the orchestration
 page. The board (`ngx-decaf-harness-board-page`) is always first (id `board`); other plugins add a
 view to the slot `orchestration.view` (`plugins/board/src/ui/slots.ts` with
-`views.registry.ts`), ordered by `panel.order`. With only the board the strip of tabs is not drawn;
-with more views they are drawn with `ngx-decaf-tab`.
+`views.registry.ts`), ordered by `panel.order`; the **History** (id `history`, title
+`harness.board.history.view`) is the last view, drawn by this component itself, after the ones of
+the slot. With more than one view they are drawn with `ngx-decaf-tab` (the board and the history are
+two, so the strip is always there).
 
 ## The slot `orchestration.view`
 
@@ -16,6 +18,18 @@ with more views they are drawn with `ngx-decaf-tab`.
 - The chosen view is `?view=<id of the panel>` in the address, keeping the other parameters; a tab
   click merges that parameter in (the board clears it with `view: null`). None, or an id that is
   not registered, draws the board.
+- **History** reads `HarnessUiApi.orchestrations(workspaceId, page, limit)` with
+  `HARNESS_SETTINGS_ROWS_PAGE` (60) per page, when its tab opens and again at each `BOARD_UPDATES`
+  update; an old answer never replaces a newer one. The card `harness.board.history.title` draws the
+  loading spinner while it reads, its alert with Retry when it fails (keeping the rows), the empty
+  state `harness.board.history.empty` when the workspace has none, and otherwise the rows
+  (`ngx-decaf-harness-settings-rows` with `[total]`, `[moreError]` and `(moreEvent)` so the scroll
+  asks the next page once): each row (`board-history-<sessionId>`) has the title, the team and start
+  date under it (`harness.board.history.under`), and at the right the tasks done
+  (`harness.board.history.done`), the cost (with `harness.ai.usage.priceUnknown` when a price is not
+  known), the state badge (archived `light` `archived`; else open `primary`, waits `warning`, done
+  `success`) and the "Open" button (`board-history-open-<sessionId>`) that goes to
+  `/orchestration/<workspaceId>?sessionId=<sessionId>`, also for an archived one.
 - The view is loaded the first time it is opened; while it loads the board shows a spinner and a
   failed load shows an alert with Retry.
 - Every view of this slot receives the same inputs the board gets:

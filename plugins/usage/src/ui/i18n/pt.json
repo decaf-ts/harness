@@ -95,6 +95,23 @@
             "unreadable": "Não foi possível ler a resposta do provedor.",
             "unavailable": "A conta não está disponível agora."
           }
+        },
+        "orchestration": {
+          "view": "Consumo",
+          "empty": "Abra uma orquestração para ver o que ela gastou.",
+          "byTask": "Por tarefa",
+          "byAgent": "Por agente",
+          "byModel": "Por modelo",
+          "task": "Tarefa",
+          "agent": "Agente",
+          "status": "Estado",
+          "tries": "Tentativas",
+          "rounds": "Rodadas de revisão",
+          "cacheHit": "Do cache",
+          "perMillion": "Custo por milhão de tokens",
+          "noTask": "Ainda sem tarefa",
+          "noAgent": "Sem agente",
+          "perFinished": "Custo de cada tarefa concluída"
         }
       }
     }

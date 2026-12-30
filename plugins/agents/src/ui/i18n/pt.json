@@ -494,6 +494,16 @@
       "usage": {
         "line": "{input} tokens de entrada e {output} de saída"
       }
+    },
+    "atWork": {
+      "view": "Equipe",
+      "works": "Trabalhando",
+      "waits": "Esperando",
+      "rests": "Descansando",
+      "activity": "Última atividade {time}",
+      "empty": "Abra uma orquestração para ver a equipe.",
+      "gone": "A equipe desta orquestração foi excluída.",
+      "states": "Quem está trabalhando"
     }
   }
 }

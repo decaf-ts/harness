@@ -11,7 +11,7 @@ import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { AGENTS_TRANSPORT } from "./transport/agents.transport";
 import { chatAgentLoaderOf } from "./transport/chat-agents";
-import { AgentsRunConversationPanel } from "./panels";
+import { AgentsRunConversationPanel, AgentsTeamAtWorkPanel } from "./panels";
 
 /**
  * @description The Agents section of the settings, its texts and the chat's agent source
@@ -28,7 +28,7 @@ export class AgentsPlugin extends HarnessPlugin {
   override readonly settingsGroup = "agents";
   override readonly settings = AgentsSettings;
   override readonly texts = { en, pt };
-  override readonly panels = [AgentsRunConversationPanel];
+  override readonly panels = [AgentsRunConversationPanel, AgentsTeamAtWorkPanel];
   override readonly layout = () => import("./layout/AgentsTabsLayoutModel").then((m) => m.AgentsTabsLayoutModel);
 
   /** Binds the callable agents to the chat's agent source while the plugin is on. */
