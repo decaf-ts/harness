@@ -1903,3 +1903,6 @@ groups to it through the slots `workspace.info.group` and `workspace.info.enviro
 
 - **Added (workspace-checks-screen slice 1):** every check run keeps a row in harness_workspace_check_runs (result, seconds, scrubbed 65,536-char log, cut; newest 20 per name and place; setup named setup), with recovery, workspace-removal stop and deletion, person run/stop/last/page/log routes (limited device reads; writes and run/stop ask personCheck), main-copy ownership through TaskDelivery.mainFolder and the WorkspaceChecks update item.
 - **Upstream:** the behavior follows the slice 1 prompt of spec `workspace-checks-screen`; no code was copied from a third party.
+
+- **Added (pull-request-follow slice 2):** pull-request follow loop in `TaskFlowService`/`PullRequestFollowService` (`Task.pullRequest`: `TaskPullRequest`, thread rows `pr-<number>-<task id>-<what>`, `pullRequestOf`), one timer with backoff, send/bring/checks, finish at merge (after-merge choice, person's copy brought up to date), closed/refused/cancel/finish/recover; `AgentsSettings.followPullRequests`/`pullRequestSeconds` (`AGENTS_SETTINGS_CHOICES`/`AGENTS_SETTINGS_LIMITS`); board waiting badge and worktree task mark; no upstream module added.
+- **Upstream:** the behavior follows the slice 2 prompt of spec `pull-request-follow`; no code was copied from a third party.

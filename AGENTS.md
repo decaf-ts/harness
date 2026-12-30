@@ -157,7 +157,10 @@ design; update it with every token or menu change.
     never names git. The team tools (`task_*`), the rules, phases and instructions of a team and
     the task list of a conversation live in core; the board and orchestration page are the board
     plugin, default on; a private task list of a conversation is rows of the kind `list` in
-    `harness_tasks`.
+    `harness_tasks`. A main task with `delivery: pull-request` stays `in_review` with
+    `Task.pullRequest` until merged; the program reads it every `pullRequestSeconds` and
+    finishes at the merge; `followPullRequests` and `pullRequestSeconds` are the two agents
+    settings.
 
 ## Upstream reference
 
