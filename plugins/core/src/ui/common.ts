@@ -87,7 +87,6 @@ export type {
   BoardView,
   BudgetAgentUsage,
   BudgetAlertView,
-  ChangeRecordView,
   BudgetProjectView,
   BudgetProviderUsage,
   BudgetState,
