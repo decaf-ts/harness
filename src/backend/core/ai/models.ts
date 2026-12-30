@@ -198,14 +198,15 @@ export interface ResolvedLlmRoutingPolicy {
  * @description Why the routing service moved to the next candidate
  * @summary `rate-limit` and `unavailable` are classified from provider error
  * text; `error` covers other failures; `manual` is caller-supplied.
- * @typedef {('rate-limit'|'unavailable'|'error'|'manual')} LlmFallbackReason
+ * @typedef {('rate-limit'|'unavailable'|'error'|'manual'|'budget')} LlmFallbackReason
  * @category AI
  */
 export type LlmFallbackReason =
   | "rate-limit"
   | "unavailable"
   | "error"
-  | "manual";
+  | "manual"
+  | "budget";
 
 /**
  * @description A recorded routing fallback from one selection to another

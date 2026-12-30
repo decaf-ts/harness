@@ -333,8 +333,8 @@ export const TURN_STOP_DECISION_EVENT = "agent/turn-stop-decision";
 
 /**
  * @description Payload of one {@link PROVIDER_CALL_CHANNEL} dispatch
- * @summary Names the conversation, the agent, the turn and the provider and
- * model about to be called.
+ * @summary Names the conversation, the agent, the turn, the run and the
+ * provider and model about to be called, with the signal of the turn.
  * @interface ProviderCallPayload
  * @category Agent
  */
@@ -342,8 +342,12 @@ export interface ProviderCallPayload {
   sessionId: string;
   agentId: string;
   turnId: string;
+  /** The run of the turn: `options.runId`, else the turn id. */
+  runId: string;
   provider: string;
   model: string;
+  /** Signal of the turn, which ends a question the listener asked. */
+  signal?: AbortSignal;
 }
 
 /**
@@ -355,6 +359,37 @@ export interface ProviderCallPayload {
  * @category Agent
  */
 export const PROVIDER_CALL_CHANNEL = "agent/provider-call";
+
+/**
+ * @description Payload of one {@link PROVIDER_ROUTE_CHANNEL} dispatch
+ * @summary Names the conversation, the agent, the turn, the run, the primary
+ * provider and model and the reserves of the turn. A listener's answer may
+ * carry `use`: the reserve to call as the cheaper primary of this step.
+ * @interface ProviderRoutePayload
+ * @category Agent
+ */
+export interface ProviderRoutePayload {
+  sessionId: string;
+  agentId: string;
+  turnId: string;
+  /** The run of the turn: `options.runId`, else the turn id. */
+  runId: string;
+  provider: string;
+  model: string;
+  reserves: Array<{ provider: string; model: string }>;
+  /** Reserve named by a listener to use as the cheaper primary of this step. */
+  use?: { provider: string; model: string };
+}
+
+/**
+ * @description Event channel dispatched once before the calls of a step
+ * @summary A `waterfall` channel: a listener may name the reserve to use as
+ * the cheaper primary of this step through `use` (one that is not a reserve
+ * is ignored). A failure of it is logged and the step goes on as today.
+ * @const PROVIDER_ROUTE_CHANNEL
+ * @category Agent
+ */
+export const PROVIDER_ROUTE_CHANNEL = "agent/provider-route";
 
 /**
  * @description Default cap on forced continuations per turn
@@ -1097,6 +1132,8 @@ export class AgentLoopService extends Service {
     let requestPrepared = false;
     let turnStarted = false;
     let turnEnded = false;
+    /** Recorded once per turn when a cheaper reserve answers near a budget alert. */
+    let budgetFallbackRecorded = false;
     let committedSystem: string | undefined;
     let windowRoute: string | undefined;
     let continuations = 0;
@@ -1395,8 +1432,10 @@ export class AgentLoopService extends Service {
                 sessionId,
                 agentId: agent.id,
                 turnId,
+                runId,
                 provider: selection.provider,
                 model: selection.model,
+                ...(options.signal ? { signal: options.signal } : {}),
               },
               ...args
             );
@@ -1438,6 +1477,79 @@ export class AgentLoopService extends Service {
           }
         };
 
+        let stepPrimary: LlmSelection = primary;
+        let stepReserves = effectiveReserves;
+        let routed: ProviderRoutePayload | undefined;
+        try {
+          routed = await this.bus.dispatch<ProviderRoutePayload>(
+            PROVIDER_ROUTE_CHANNEL,
+            {
+              sessionId,
+              agentId: agent.id,
+              turnId,
+              runId,
+              provider: primary.provider,
+              model: primary.model,
+              reserves: [...(effectiveReserves ?? [])],
+            },
+            ...args
+          );
+        } catch (error: unknown) {
+          log.warn("The routing question before the call failed; the step goes on", {
+            sessionId,
+            turnId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+        }
+        const use = routed?.use;
+        if (
+          use &&
+          effectiveReserves?.some(
+            (reserve) =>
+              reserve.provider === use.provider &&
+              reserve.model === use.model
+          )
+        ) {
+          const chosen: LlmSelection = {
+            provider: use.provider,
+            model: use.model,
+            role: "cheap",
+          };
+          if (!budgetFallbackRecorded) {
+            budgetFallbackRecorded = true;
+            try {
+              await this.routing?.recordFallback(
+                {
+                  requestedRole: "primary",
+                  from: primary,
+                  to: chosen,
+                  reason: "budget",
+                  sessionId,
+                  agentId: agent.id,
+                  at: Date.now(),
+                },
+                ...args
+              );
+            } catch (error: unknown) {
+              log.warn("Could not record the budget fallback", {
+                sessionId,
+                turnId,
+                error: error instanceof Error ? error.message : String(error),
+              });
+            }
+          }
+          stepPrimary = chosen;
+          stepReserves = [
+            { provider: primary.provider, model: primary.model },
+            ...(effectiveReserves ?? []).filter(
+              (reserve) =>
+                !(
+                  reserve.provider === use.provider &&
+                  reserve.model === use.model
+                )
+            ),
+          ];
+        }
         resetPartial();
         try {
           const streamed = await this.streamWithFallback(
@@ -1456,12 +1568,12 @@ export class AgentLoopService extends Service {
               await options.onChunk?.(chunk);
             },
             llm,
-            primary,
+            stepPrimary,
             sessionId,
             agent.id,
             recordRequestHeader,
             attachmentCache,
-            effectiveReserves,
+            stepReserves,
             options.wrapClient,
             skipSelection,
             ...args

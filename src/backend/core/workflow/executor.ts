@@ -200,6 +200,18 @@ export interface WorkflowExecutorOptions {
     signal?: AbortSignal;
     onChunk: LlmChunkHandler;
   }) => Promise<{ output: string; usage: LlmUsage; costs: WorkflowCostRowLike[] }>;
+  /**
+   * @description Awaited right before each model call of an `llm` or `agent`
+   * block the executor makes itself, for each reserve tried too.
+   * @summary A failure stops the block with its message. An `agent` block that
+   * runs through `runAgent` calls no model here.
+   */
+  beforeCall?: (call: {
+    blockId: string;
+    provider: string;
+    model: string;
+    agentId?: string;
+  }) => Promise<void>;
   emit?: (type: string, payload: Record<string, any>) => void;
   /**
    * @description Decisions keyed by gate node id from a prior run.
@@ -805,6 +817,14 @@ export async function executeWorkflow(
               selection: primary,
               reserves,
               execute: async (selection) => {
+                await options.beforeCall?.({
+                  blockId: node.id,
+                  provider: selection.provider,
+                  model: selection.model,
+                  ...(kind === "agent" && node.agentId
+                    ? { agentId: node.agentId }
+                    : {}),
+                });
                 const client = await selector.clientFor!(
                   selection.provider,
                   selection.model
@@ -836,6 +856,14 @@ export async function executeWorkflow(
             answeredProvider = outcome.selection.provider;
             answeredModel = outcome.selection.model;
           } else {
+            await options.beforeCall?.({
+              blockId: node.id,
+              provider,
+              model,
+              ...(kind === "agent" && node.agentId
+                ? { agentId: node.agentId }
+                : {}),
+            });
             response = await options.llm.stream(buildRequest(model), (chunk) => {
               if (chunk.type === "text-delta") streamed += chunk.text;
               onChunk(chunk);

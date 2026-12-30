@@ -20,6 +20,7 @@ import {
   parseBudgetState,
   ratioState,
   resolveBudgetScope,
+  type BudgetAgentUsage,
   type BudgetLayer,
   type BudgetProviderUsage,
   type BudgetScopeInput,
@@ -39,14 +40,16 @@ export interface BudgetCostSource {
 /**
  * @description What one budget check covers
  * @summary The task at work and every task known (so a cap of an ancestor
- * and the tree of rows count), the project and the provider about to be
- * called. Any field may be absent.
+ * and the tree of rows count), the project, the provider, the agent profile
+ * and the run about to be called. Any field may be absent.
  * @interface BudgetCheckScope
  * @category Budget
  */
 export interface BudgetCheckScope {
   projectId?: string;
   provider?: string;
+  agentId?: string;
+  runId?: string;
   task?: TaskView;
   tasks?: readonly TaskView[];
 }
@@ -94,6 +97,14 @@ function hasProviderCap(layer: BudgetLayer, provider: string | undefined): boole
   return Boolean(
     provider &&
       Object.prototype.hasOwnProperty.call(layer.providerCaps, provider)
+  );
+}
+
+function hasAgentCap(layer: BudgetLayer, agentId: string | undefined): boolean {
+  return Boolean(
+    agentId &&
+      layer.agentCaps &&
+      Object.prototype.hasOwnProperty.call(layer.agentCaps, agentId)
   );
 }
 
@@ -156,17 +167,23 @@ export class BudgetService {
   /**
    * @description Find the first cap reached in a scope, before the next model call
    * @summary Reads no row when no cap is in force. Order: the task (money, then
-   * tokens), then each task above it; the provider, in the company and then in
+   * tokens; a task with neither takes `perTask` over its subtree), then each
+   * task above it; the run; the agent; the provider, in the company and then in
    * the project; the project; the company. A task counts the rows of its whole
    * subtree, money in USD and tokens as input plus output, and stops when what
-   * was spent is equal to the limit or above it. The provider and the layer
-   * limits (installation and project) are of the present local month, in the
-   * currency of the layer: the month limit stops when the spend reaches it, and
-   * then the `daily` of that layer stops when the spend of the local day
-   * reaches `hardStopThreshold` of it. A row with no project takes the project
-   * of its task. A layer with no limit, no daily and no cap for the provider is
-   * not in force.
-   * @param {BudgetCheckScope} scope - the project, provider, task and tasks known.
+   * was spent is equal to the limit or above it. The run cap counts the calls
+   * of the run whatever their day; the agent cap is of the present local month
+   * per agent profile id, the project one for the calls of the project and the
+   * installation one for all. The provider and the layer limits (installation
+   * and project) are of the present local month, in the currency of the layer:
+   * the month limit stops when the spend reaches it, and then the `daily` of
+   * that layer stops when the spend of the local day reaches
+   * `hardStopThreshold` of it. `perRun`, `perTask` and `onCap` are the one of
+   * the project when it has it, else the one of the installation. A stop
+   * carries `ask` from `onCap`, always false for a cap written on the task
+   * itself. A row with no project takes the project of its task. A layer with
+   * no limit, no daily and no cap for the provider is not in force.
+   * @param {BudgetCheckScope} scope - the project, provider, agent, run, task and tasks known.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<BudgetStop | undefined>} the cap reached, or `undefined`.
    * @category Budget
@@ -197,11 +214,29 @@ export class BudgetService {
         (task.budgetUsd !== undefined && task.budgetUsd !== null) ||
         (task.budgetTokens !== undefined && task.budgetTokens !== null)
     );
+    const onCap = project?.onCap ?? company.onCap ?? "stop";
+    const ask = onCap === "ask";
+    const perTask = project?.perTask ?? company.perTask;
+    const perRun = project?.perRun ?? company.perRun;
+    const perRunLayer = project?.perRun !== undefined ? project : company;
+    const perTaskCap = perTask !== undefined && perTask > 0;
+    const perRunCap =
+      scope.runId !== undefined && perRun !== undefined && perRun > 0;
+    const agentCaps =
+      hasAgentCap(company, scope.agentId) ||
+      (project ? hasAgentCap(project, scope.agentId) : false);
     const layerCaps = (layer: BudgetLayer): boolean =>
       layer.limit > 0 ||
       (layer.daily !== undefined && layer.daily > 0) ||
       hasProviderCap(layer, scope.provider);
-    if (!taskCaps && !layerCaps(company) && !(project && layerCaps(project))) {
+    if (
+      !taskCaps &&
+      !perTaskCap &&
+      !perRunCap &&
+      !agentCaps &&
+      !layerCaps(company) &&
+      !(project && layerCaps(project))
+    ) {
       return undefined;
     }
     const cost = this.cost();
@@ -215,7 +250,8 @@ export class BudgetService {
         company,
         project,
         projectId,
-        cost
+        cost,
+        { perTask, perRun, perRunLayer, ask }
       );
     }
     const rows = all;
@@ -226,7 +262,13 @@ export class BudgetService {
       const projectOf = owner ? byId.get(owner)?.projectId : undefined;
       return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
     });
-    const taskReached = this.taskStop(chain, normalized, tasks);
+    const taskReached = this.taskStop(
+      chain,
+      normalized,
+      tasks,
+      perTaskCap ? perTask : undefined,
+      ask
+    );
     if (taskReached) return taskReached;
     const now = this.now();
     const sumFor = (
@@ -237,6 +279,63 @@ export class BudgetService {
       this.sumOf(normalized, filter, period, currency, now);
     const scopeFilter = (target: ResolvedBudgetScope): SpendFilter =>
       target.projectId ? { projectId: target.projectId } : {};
+    if (perRunCap && scope.runId) {
+      const layer = perRunLayer as BudgetLayer;
+      const sum = sumFor({ runId: scope.runId }, "month", layer.currency);
+      if (sum.spent >= (perRun as number)) {
+        return {
+          cap: "run",
+          name: scope.runId,
+          spent: round(sum.spent),
+          limit: perRun as number,
+          unit: "money",
+          currency: layer.currency,
+          priceUnknown: sum.callsWithoutPrice > 0,
+          ask,
+        };
+      }
+    }
+    const agentStop = (
+      target: ResolvedBudgetScope,
+      layer: BudgetLayer
+    ): BudgetStop | undefined => {
+      if (!hasAgentCap(layer, scope.agentId)) return undefined;
+      const cap = (layer.agentCaps as Record<string, number>)[
+        scope.agentId as string
+      ];
+      if (!(cap > 0)) return undefined;
+      const sum = sumFor(
+        { ...scopeFilter(target), agentId: scope.agentId },
+        "month",
+        layer.currency
+      );
+      const state = ratioState(
+        sum.spent / cap,
+        layer.warningThreshold,
+        layer.hardStopThreshold
+      );
+      if (state !== "hard-stop") return undefined;
+      return {
+        cap: "agent",
+        name: scope.agentId,
+        spent: round(sum.spent),
+        limit: cap,
+        unit: "money",
+        currency: layer.currency,
+        priceUnknown: sum.callsWithoutPrice > 0,
+        period: "month",
+        ask,
+      };
+    };
+    if (project && projectId) {
+      const projectAgent = agentStop(
+        { scope: "project", projectId },
+        project
+      );
+      if (projectAgent) return projectAgent;
+    }
+    const companyAgent = agentStop({ scope: "company", projectId: null }, company);
+    if (companyAgent) return companyAgent;
     const providerStop = (
       target: ResolvedBudgetScope,
       layer: BudgetLayer
@@ -268,6 +367,7 @@ export class BudgetService {
         currency: layer.currency,
         priceUnknown: sum.callsWithoutPrice > 0,
         period: "month",
+        ask,
       };
     };
     const layerStop = (
@@ -289,6 +389,7 @@ export class BudgetService {
             currency: layer.currency,
             priceUnknown: sum.callsWithoutPrice > 0,
             period: "month",
+            ask,
           };
         }
       }
@@ -304,6 +405,7 @@ export class BudgetService {
             currency: layer.currency,
             priceUnknown: sum.callsWithoutPrice > 0,
             period: "day",
+            ask,
           };
         }
       }
@@ -337,32 +439,155 @@ export class BudgetService {
   }
 
   /**
+   * @description Whether the cheaper-model rule is near an alert in a scope
+   * @summary True when the project layer or, without it, the installation
+   * layer turns `cheaperAtAlert` on and the limit of the installation, the
+   * project, the provider or the agent of the scope is in `warning`. A limit
+   * is in `warning` when the spend of the present local month reached its
+   * warning threshold and not its end. Reads no row when `cheaperAtAlert` is
+   * off.
+   * @param {BudgetCheckScope} scope - the project, provider and agent of the call.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<boolean>} true when a cheaper reserve may be used now.
+   * @category Budget
+   */
+  async near(
+    scope: BudgetCheckScope,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const document = await this.deps.settings.get(...args);
+    const state = parseBudgetState(document?.values?.budget);
+    const company = state.company ?? defaultBudgetLayer();
+    const projectId = scope.projectId ?? scope.task?.projectId;
+    const project = projectId
+      ? state.projects[projectId] ?? defaultBudgetLayer()
+      : undefined;
+    const cheaper =
+      (project?.cheaperAtAlert ?? company.cheaperAtAlert) === true;
+    if (!cheaper) return false;
+    const cost = this.cost();
+    const all = await this.rowsOf(cost, args);
+    const rows =
+      all ??
+      (cost && typeof cost.rows === "function" ? cost.rows() : []);
+    const tasks = scope.tasks ?? [];
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const normalized: CostRow[] = rows.map((row) => {
+      if (row.projectId) return row;
+      const owner = taskOfRow(row, tasks);
+      const projectOf = owner ? byId.get(owner)?.projectId : undefined;
+      return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
+    });
+    const now = this.now();
+    const monthOf = (filter: SpendFilter, layer: BudgetLayer): SpendSummary =>
+      this.sumOf(normalized, filter, "month", layer.currency, now);
+    const limitWarning = (layer: BudgetLayer, filter: SpendFilter): boolean => {
+      if (!(layer.limit > 0)) return false;
+      const spent = monthOf(filter, layer).spent;
+      return spent < layer.limit && spent / layer.limit >= layer.warningThreshold;
+    };
+    const capWarning = (
+      cap: number,
+      layer: BudgetLayer,
+      filter: SpendFilter
+    ): boolean =>
+      cap > 0 &&
+      ratioState(
+        monthOf(filter, layer).spent / cap,
+        layer.warningThreshold,
+        layer.hardStopThreshold
+      ) === "warning";
+    if (limitWarning(company, {})) return true;
+    if (project && projectId && limitWarning(project, { projectId })) {
+      return true;
+    }
+    if (scope.provider) {
+      if (
+        hasProviderCap(company, scope.provider) &&
+        capWarning(company.providerCaps[scope.provider], company, {
+          provider: scope.provider,
+        })
+      ) {
+        return true;
+      }
+      if (
+        project &&
+        projectId &&
+        hasProviderCap(project, scope.provider) &&
+        capWarning(project.providerCaps[scope.provider], project, {
+          projectId,
+          provider: scope.provider,
+        })
+      ) {
+        return true;
+      }
+    }
+    if (scope.agentId) {
+      if (
+        project &&
+        projectId &&
+        hasAgentCap(project, scope.agentId) &&
+        capWarning(
+          (project.agentCaps as Record<string, number>)[scope.agentId],
+          project,
+          { projectId, agentId: scope.agentId }
+        )
+      ) {
+        return true;
+      }
+      if (
+        hasAgentCap(company, scope.agentId) &&
+        capWarning(
+          (company.agentCaps as Record<string, number>)[scope.agentId],
+          company,
+          { agentId: scope.agentId }
+        )
+      ) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /**
    * @description Find a task cap reached in the chain, counting the whole life of each task
    * @summary A task money cap counts USD rows of the task and every task below it;
    * a token cap counts input plus output tokens. The nearest task in `chain`
-   * wins, money before tokens.
+   * wins, money before tokens. A task with neither `budgetUsd` nor
+   * `budgetTokens` takes `perTask`, counted the same way over its subtree.
+   * A cap written on the task itself never asks (`ask` false); the `perTask`
+   * cap takes the scope's `ask`.
    * @param {readonly TaskView[]} chain - the task and its ancestors.
    * @param {readonly CostRow[]} rows - the normalized rows.
    * @param {readonly TaskView[]} tasks - every task known.
+   * @param {number} [perTask] - limit for a task with no cap of its own, in USD.
+   * @param {boolean} [ask=false] - whether reaching a limit asks instead of stopping.
    * @return {BudgetStop | undefined} the task cap reached, or `undefined`.
    * @private
    */
   private taskStop(
     chain: readonly TaskView[],
     rows: readonly CostRow[],
-    tasks: readonly TaskView[]
+    tasks: readonly TaskView[],
+    perTask?: number,
+    ask = false
   ): BudgetStop | undefined {
+    const usdOf = (tree: readonly CostRow[]): number =>
+      tree
+        .filter((row) => (row.currency || "USD") === "USD")
+        .reduce(
+          (total, row) =>
+            total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
+          0
+        );
     for (const task of chain) {
       const tree = rowsOfTree(task.id, rows, tasks);
       const priceUnknown = tree.some((row) => row.priceKnown === false);
+      const hasOwn =
+        (task.budgetUsd !== undefined && task.budgetUsd !== null) ||
+        (task.budgetTokens !== undefined && task.budgetTokens !== null);
       if (task.budgetUsd !== undefined && task.budgetUsd !== null) {
-        const spent = tree
-          .filter((row) => (row.currency || "USD") === "USD")
-          .reduce(
-            (total, row) =>
-              total + (Number.isFinite(row.totalCost) ? row.totalCost : 0),
-            0
-          );
+        const spent = usdOf(tree);
         if (spent >= task.budgetUsd) {
           return {
             cap: "task",
@@ -372,6 +597,7 @@ export class BudgetService {
             unit: "money",
             currency: "USD",
             priceUnknown,
+            ask: false,
           };
         }
       }
@@ -391,6 +617,22 @@ export class BudgetService {
             limit: task.budgetTokens,
             unit: "tokens",
             priceUnknown,
+            ask: false,
+          };
+        }
+      }
+      if (!hasOwn && perTask !== undefined && perTask > 0) {
+        const spent = usdOf(tree);
+        if (spent >= perTask) {
+          return {
+            cap: "task",
+            name: task.title,
+            spent: round(spent),
+            limit: perTask,
+            unit: "money",
+            currency: "USD",
+            priceUnknown,
+            ask,
           };
         }
       }
@@ -401,8 +643,9 @@ export class BudgetService {
   /**
    * @description Check caps for a cost source without `all`, as before
    * @summary The rows are the ones in memory; the limits count all of them,
-   * without a period or a currency filter.
-   * @param {BudgetCheckScope} scope - the project, provider, task and tasks known.
+   * without a period or a currency filter, except the run, agent, per-run and
+   * per-task caps, which use the present local month like the stored rows.
+   * @param {BudgetCheckScope} scope - the project, provider, agent, run, task and tasks known.
    * @param {readonly TaskView[]} tasks - every task known.
    * @param {Map<string, TaskView>} byId - the tasks by id.
    * @param {readonly TaskView[]} chain - the task and its ancestors.
@@ -410,6 +653,7 @@ export class BudgetService {
    * @param {BudgetLayer | undefined} project - layer of the project, if any.
    * @param {string | undefined} projectId - the project of the call.
    * @param {BudgetCostSource | undefined} cost - the cost source in memory.
+   * @param {{ perTask?: number; perRun?: number; perRunLayer: BudgetLayer; ask: boolean }} options - effective caps and ask flag.
    * @return {BudgetStop | undefined} the cap reached, or `undefined`.
    * @private
    */
@@ -421,7 +665,13 @@ export class BudgetService {
     company: BudgetLayer,
     project: BudgetLayer | undefined,
     projectId: string | undefined,
-    cost: BudgetCostSource | undefined
+    cost: BudgetCostSource | undefined,
+    options: {
+      perTask?: number;
+      perRun?: number;
+      perRunLayer: BudgetLayer;
+      ask: boolean;
+    }
   ): BudgetStop | undefined {
     const rows = cost ? cost.rows() : [];
     const normalized: CostRow[] = rows.map((row) => {
@@ -430,8 +680,85 @@ export class BudgetService {
       const projectOf = owner ? byId.get(owner)?.projectId : undefined;
       return projectOf ? ({ ...row, projectId: projectOf } as CostRow) : row;
     });
-    const taskReached = this.taskStop(chain, normalized, tasks);
+    const taskReached = this.taskStop(
+      chain,
+      normalized,
+      tasks,
+      options.perTask,
+      options.ask
+    );
     if (taskReached) return taskReached;
+    const now = this.now();
+    const sum = (filter: SpendFilter, layer: BudgetLayer): SpendSummary =>
+      this.sumOf(normalized, filter, "month", layer.currency, now);
+    if (
+      scope.runId &&
+      options.perRun !== undefined &&
+      options.perRun > 0
+    ) {
+      const layer = options.perRunLayer;
+      const total = sum({ runId: scope.runId }, layer).spent;
+      if (total >= options.perRun) {
+        return {
+          cap: "run",
+          name: scope.runId,
+          spent: round(total),
+          limit: options.perRun,
+          unit: "money",
+          currency: layer.currency,
+          priceUnknown: normalized.some(
+            (row) => row.runId === scope.runId && row.priceKnown === false
+          ),
+          ask: options.ask,
+        };
+      }
+    }
+    const agentStop = (
+      target: ResolvedBudgetScope,
+      layer: BudgetLayer
+    ): BudgetStop | undefined => {
+      if (!hasAgentCap(layer, scope.agentId)) return undefined;
+      const cap = (layer.agentCaps as Record<string, number>)[
+        scope.agentId as string
+      ];
+      if (!(cap > 0)) return undefined;
+      const filter: SpendFilter = {
+        ...(target.projectId ? { projectId: target.projectId } : {}),
+        agentId: scope.agentId,
+      };
+      const spent = sum(filter, layer).spent;
+      if (
+        ratioState(spent / cap, layer.warningThreshold, layer.hardStopThreshold) !==
+        "hard-stop"
+      ) {
+        return undefined;
+      }
+      return {
+        cap: "agent",
+        name: scope.agentId,
+        spent: round(spent),
+        limit: cap,
+        unit: "money",
+        currency: layer.currency,
+        priceUnknown: normalized.some(
+          (row) =>
+            row.agentId === scope.agentId &&
+            row.priceKnown === false &&
+            (!target.projectId || row.projectId === target.projectId)
+        ),
+        period: "month",
+        ask: options.ask,
+      };
+    };
+    if (project && projectId) {
+      const projectAgent = agentStop({ scope: "project", projectId }, project);
+      if (projectAgent) return projectAgent;
+    }
+    const companyAgent = agentStop(
+      { scope: "company", projectId: null },
+      company
+    );
+    if (companyAgent) return companyAgent;
     const source: BudgetCostSource = {
       rows: () => normalized,
       totals: () => totalsOf(normalized),
@@ -458,6 +785,7 @@ export class BudgetService {
             row.provider === scope.provider && row.priceKnown === false
         ),
         period: "month",
+        ask: options.ask,
       };
     };
     const companyProvider = providerStop(
@@ -484,6 +812,7 @@ export class BudgetService {
             (row) => row.projectId === projectId && row.priceKnown === false
           ),
           period: "month",
+          ask: options.ask,
         };
       }
     }
@@ -502,6 +831,7 @@ export class BudgetService {
         currency: companyAnswer.currency,
         priceUnknown: normalized.some((row) => row.priceKnown === false),
         period: "month",
+        ask: options.ask,
       };
     }
     return undefined;
@@ -799,6 +1129,12 @@ export class BudgetService {
       warningThreshold: layer.warningThreshold,
       hardStopThreshold: layer.hardStopThreshold,
       providerCaps: { ...layer.providerCaps },
+      agentCaps: { ...(layer.agentCaps ?? {}) },
+      perRun: layer.perRun ?? null,
+      perTask: layer.perTask ?? null,
+      onCap: layer.onCap ?? "stop",
+      askAbove: layer.askAbove ?? null,
+      cheaperAtAlert: layer.cheaperAtAlert === true,
       spent: round(spend.spent),
       spentToday,
       spentCurrency: spend.currency,
@@ -811,7 +1147,77 @@ export class BudgetService {
       callsWithoutPrice: spend.callsWithoutPrice,
       uncounted: spend.uncounted,
       providerUsage,
+      agentUsage: this.agentUsageOf(layer, filter, rows, source, now),
       updatedAt: layer.updatedAt,
     };
+  }
+
+  /**
+   * @description Spend and state of each agent of the layer in the present month
+   * @summary One entry for each agent with a cap in the layer and each agent
+   * with calls this month in the scope, sorted by agent id. The currency is
+   * the one of the layer, as in `providerUsage`.
+   * @param {BudgetLayer} layer - layer of the scope.
+   * @param {SpendFilter} filter - project filter of the scope, if any.
+   * @param {readonly CostRow[] | undefined} rows - stored rows, when known.
+   * @param {BudgetCostSource | undefined} source - cost source in memory.
+   * @param {number} now - instant of the present local month.
+   * @return {BudgetAgentUsage[]} one entry for each agent.
+   * @private
+   */
+  private agentUsageOf(
+    layer: BudgetLayer,
+    filter: SpendFilter,
+    rows: readonly CostRow[] | undefined,
+    source: BudgetCostSource | undefined,
+    now: number
+  ): BudgetAgentUsage[] {
+    const caps = layer.agentCaps ?? {};
+    let allRows: readonly CostRow[] = rows ?? [];
+    if (rows === undefined && source) {
+      try {
+        allRows = typeof source.rows === "function" ? source.rows() : [];
+      } catch {
+        allRows = [];
+      }
+    }
+    const scoped = filter.projectId
+      ? allRows.filter((row) => row.projectId === filter.projectId)
+      : allRows;
+    const names = new Set<string>(Object.keys(caps));
+    for (const row of scoped) {
+      if (typeof row.agentId === "string" && row.agentId) {
+        names.add(row.agentId);
+      }
+    }
+    const entries: BudgetAgentUsage[] = [];
+    for (const agentId of [...names].sort((left, right) =>
+      left.localeCompare(right)
+    )) {
+      const sum = this.sumOf(
+        scoped,
+        { agentId },
+        "month",
+        layer.currency,
+        now
+      );
+      const hasCap = Object.prototype.hasOwnProperty.call(caps, agentId);
+      if (!hasCap && sum.calls === 0) continue;
+      const cap = hasCap ? caps[agentId] : null;
+      let state: BudgetState;
+      if (cap === null) {
+        state = "unset";
+      } else if (cap <= 0) {
+        state = sum.spent > 0 ? "hard-stop" : "ok";
+      } else {
+        state = ratioState(
+          sum.spent / cap,
+          layer.warningThreshold,
+          layer.hardStopThreshold
+        );
+      }
+      entries.push({ agentId, cap, spent: round(sum.spent), state });
+    }
+    return entries;
   }
 }

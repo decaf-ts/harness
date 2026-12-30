@@ -1,15 +1,18 @@
 /**
  * @description The cap that stopped a task or a call
  * @summary `cap` names the scope that reached its limit: the company, the
- * project, the provider or the task. `name` is the title of the task, the id
- * of the provider or of the project; it is absent for the company. `spent` and
- * `limit` are in the unit `unit`, money in `currency` or tokens.
+ * project, the provider, the agent, the run or the task. `name` is the title
+ * of the task, the id of the provider, of the project, of the agent or of the
+ * run; it is absent for the company. `spent` and `limit` are in the unit
+ * `unit`, money in `currency` or tokens. `ask` is true when the layer's
+ * `onCap` lets the person go on over the limit until the end of the turn; it
+ * is always false for a cap written on the task itself.
  * @interface BudgetStop
  * @category Tasks
  */
 export interface BudgetStop {
-  cap: "company" | "project" | "provider" | "task";
-  /** Title of the task, id of the provider or of the project; absent for the company. */
+  cap: "company" | "project" | "provider" | "agent" | "run" | "task";
+  /** Title of the task, id of the provider, project, agent or run; absent for the company. */
   name?: string;
   /** What was spent and the limit, in the unit of `unit`. */
   spent: number;
@@ -18,8 +21,10 @@ export interface BudgetStop {
   currency?: string;
   /** Some call of this scope had no known price. */
   priceUnknown: boolean;
-  /** Period the cap is of: the present local month or day; absent for a task cap. */
+  /** Period the cap is of: the present local month or day; absent for a task or run cap. */
   period?: "month" | "day";
+  /** True when reaching the cap asks to go on until the end of the turn instead of stopping. */
+  ask: boolean;
 }
 
 function amount(value: number): string {
