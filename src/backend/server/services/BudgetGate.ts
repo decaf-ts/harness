@@ -1,18 +1,23 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import type { EventBus } from "../../core/events/EventBus";
+import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
 import {
   PROVIDER_CALL_CHANNEL,
+  PROVIDER_ROUTE_CHANNEL,
   type ProviderCallPayload,
+  type ProviderRoutePayload,
 } from "../../core/agent/AgentLoopService";
+import type { CostService } from "../../core/cost/CostService";
+import type { InteractionService } from "../../core/interaction/InteractionService";
 import type { ProjectService } from "../../core/project/ProjectService";
 import type { SessionLogService } from "../../core/session/SessionLogService";
-import { budgetReachedText } from "../../core/task/budget";
+import { budgetReachedText, budgetText } from "../../core/task/budget";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
 import type { TaskService } from "../../core/task/TaskService";
 import type { TaskView } from "../../core/task/types";
-import type { Session } from "../../../shared/session/models";
-import { BudgetReachedError } from "../../../shared/errors";
+import type { Session, SessionEvent } from "../../../shared/session/models";
+import { BudgetReachedError, LlmServiceError } from "../../../shared/errors";
 import type { BudgetService } from "./BudgetService";
 
 const log = Logging.for("HarnessBudgetGate");
@@ -26,7 +31,9 @@ const log = Logging.for("HarnessBudgetGate");
  * @category Budget
  */
 export interface BudgetGateDependencies {
-  budget: Promise<Pick<BudgetService, "check">>;
+  budget: Promise<Pick<BudgetService, "check" | "near">>;
+  interactions: Pick<InteractionService, "requestApproval">;
+  cost: Pick<CostService, "priceFor">;
   sessions: Pick<SessionLogService, "getSession">;
   tasks: Pick<TaskService, "list">;
   projects: Pick<ProjectService, "projectOf">;
@@ -70,19 +77,57 @@ function openConsult(
   );
 }
 
+interface CallScope {
+  session: Session;
+  task?: TaskView;
+  tasks: readonly TaskView[];
+  projectId?: string;
+}
+
+async function resolveCallScope(
+  payload: { sessionId: string },
+  deps: BudgetGateDependencies,
+  args: readonly MaybeContextualArg<any>[]
+): Promise<CallScope | undefined> {
+  const session = await deps.sessions.getSession(payload.sessionId, ...args);
+  if (!session) return undefined;
+  const tasks = await deps.tasks.list(
+    { kinds: ["work", "code", "consult"] },
+    ...args
+  );
+  const task = session.taskId
+    ? tasks.find((entry) => entry.id === session.taskId)
+    : openMainTask(session, tasks) ?? openConsult(session, tasks);
+  const projectId =
+    task?.projectId ??
+    (await deps.projects.projectOf(
+      { projectId: session.projectId, workspaceId: session.workspaceId },
+      ...args
+    ));
+  return { session, tasks, task, projectId };
+}
+
 /**
  * @description Stop a model call whose scope reached a budget cap
  * @summary A `parallel` listener of `agent/provider-call`: before each call of
- * a provider it asks {@link BudgetService.check} for the project, the provider
- * and the task of the conversation. On a stop it blocks the task of the
+ * a provider it asks {@link BudgetService.check} for the project, the provider,
+ * the agent, the run and the task of the conversation. A stop with `ask`
+ * requests an approval (`budget_continue`) in the conversation; allowed, the
+ * turn goes on without another limit check until its end; a question ended by
+ * the turn signal throws {@link LlmServiceError} and does not block the task.
+ * Denied or unavailable, or a stop with no `ask`, blocks the task of the
  * conversation, or ends its consult with the cap, through `flow.stopped`, and
  * throws {@link BudgetReachedError} in every conversation, so the turn fails
  * with the cap named; a reserve is not tried.
+ * A `waterfall` listener of `agent/provider-route`, in the same file: when
+ * {@link BudgetService.near} is true, names the first reserve of the payload
+ * that costs less than the primary in the same currency and whose provider
+ * gives no stop, through `use`.
  * A failure while reading the conversation, the tasks or the check never stops
- * the work: it logs a warning and the call goes on. Returns the disposer of the
- * listener.
+ * the work: it logs a warning and the call goes on. Returns the disposer of
+ * the listeners.
  * @param {EventBus} bus - the event bus.
- * @param {BudgetGateDependencies} deps - budget, sessions, tasks, projects and flow.
+ * @param {BudgetGateDependencies} deps - budget, interactions, cost, sessions, tasks, projects and flow.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
  * @returns {function(): void} stops listening.
  * @function registerBudgetGate
@@ -93,36 +138,27 @@ export function registerBudgetGate(
   deps: BudgetGateDependencies,
   ...args: MaybeContextualArg<any>
 ): () => void {
-  const handler = async (payload: ProviderCallPayload): Promise<void> => {
+  /** Turns whose person allowed a limit reached with `ask`. */
+  const allowedTurns = new Set<string>();
+  const callHandler = async (payload: ProviderCallPayload): Promise<void> => {
     if (!payload?.sessionId || !payload.provider) return;
-    let session: Session | undefined;
-    let task: TaskView | undefined;
+    if (payload.turnId && allowedTurns.has(payload.turnId)) return;
+    let scope: CallScope | undefined;
     let stop:
       | Awaited<ReturnType<BudgetService["check"]>>
       | undefined;
     try {
-      session = await deps.sessions.getSession(payload.sessionId, ...args);
-      if (!session) return;
-      const tasks = await deps.tasks.list(
-        { kinds: ["work", "code", "consult"] },
-        ...args
-      );
-      task = session.taskId
-        ? tasks.find((entry) => entry.id === session!.taskId)
-        : openMainTask(session, tasks) ?? openConsult(session, tasks);
-      const projectId =
-        task?.projectId ??
-        (await deps.projects.projectOf(
-          { projectId: session.projectId, workspaceId: session.workspaceId },
-          ...args
-        ));
+      scope = await resolveCallScope(payload, deps, args);
+      if (!scope) return;
       const budget = await deps.budget;
       stop = await budget.check(
         {
-          ...(projectId ? { projectId } : {}),
+          ...(scope.projectId ? { projectId: scope.projectId } : {}),
           provider: payload.provider,
-          ...(task ? { task } : {}),
-          tasks,
+          ...(payload.agentId ? { agentId: payload.agentId } : {}),
+          ...(payload.runId ? { runId: payload.runId } : {}),
+          ...(scope.task ? { task: scope.task } : {}),
+          tasks: scope.tasks,
         },
         ...args
       );
@@ -134,14 +170,52 @@ export function registerBudgetGate(
       return;
     }
     if (!stop) return;
+    if (stop.ask && payload.turnId) {
+      let approved = false;
+      try {
+        const decision = await deps.interactions.requestApproval(
+          {
+            sessionId: payload.sessionId,
+            toolName: "budget_continue",
+            toolDescription: "Go on over the limit until the end of this turn",
+            arguments: {
+              cap: stop.cap,
+              spent: stop.spent,
+              limit: stop.limit,
+            },
+            reason: budgetText(stop),
+            ...(payload.signal ? { signal: payload.signal } : {}),
+          },
+          ...args
+        );
+        approved = decision?.approved === true;
+      } catch (error: unknown) {
+        if (payload.signal?.aborted) {
+          throw new LlmServiceError("LLM request was aborted");
+        }
+        log.warn("The question over the budget limit could not be asked; the call stops", {
+          sessionId: payload.sessionId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+      if (approved) {
+        allowedTurns.add(payload.turnId);
+        return;
+      }
+    }
     const stoppedTaskId =
-      session.taskId ??
-      (task?.kind === "consult" && task.sessionId === session.sessionId
-        ? task.id
+      scope.session.taskId ??
+      (scope.task?.kind === "consult" &&
+      scope.task.sessionId === scope.session.sessionId
+        ? scope.task.id
         : undefined);
     if (stoppedTaskId) {
       try {
-        await flowOf(deps).stopped(stoppedTaskId, stop, ...args);
+        await flowOf(deps).stopped(
+          stoppedTaskId,
+          { ...stop, ask: false },
+          ...args
+        );
       } catch (error: unknown) {
         log.warn("Could not block the task stopped by a budget cap", {
           sessionId: payload.sessionId,
@@ -152,5 +226,117 @@ export function registerBudgetGate(
     }
     throw new BudgetReachedError(budgetReachedText(stop));
   };
-  return bus.register(PROVIDER_CALL_CHANNEL, "parallel", handler, ...args);
+
+  const routeHandler = async (
+    payload: ProviderRoutePayload,
+    next: (value?: ProviderRoutePayload) => unknown
+  ): Promise<ProviderRoutePayload> => {
+    let use: { provider: string; model: string } | undefined;
+    try {
+      if (
+        payload?.sessionId &&
+        payload.provider &&
+        Array.isArray(payload.reserves) &&
+        payload.reserves.length > 0
+      ) {
+        const scope = await resolveCallScope(payload, deps, args);
+        if (scope) {
+          const budget = await deps.budget;
+          const near = await budget.near(
+            {
+              ...(scope.projectId ? { projectId: scope.projectId } : {}),
+              provider: payload.provider,
+              ...(payload.agentId ? { agentId: payload.agentId } : {}),
+              ...(payload.runId ? { runId: payload.runId } : {}),
+              ...(scope.task ? { task: scope.task } : {}),
+              tasks: scope.tasks,
+            },
+            ...args
+          );
+          const primaryPrice = near
+            ? deps.cost.priceFor(payload.provider, payload.model)
+            : undefined;
+          if (primaryPrice) {
+            const primaryCurrency = String(
+              primaryPrice.currency ?? "USD"
+            ).toUpperCase();
+            for (const reserve of payload.reserves) {
+              const price = deps.cost.priceFor(reserve.provider, reserve.model);
+              if (!price) continue;
+              if (
+                String(price.currency ?? "USD").toUpperCase() !==
+                primaryCurrency
+              ) {
+                continue;
+              }
+              if (
+                price.inputPerMillion > primaryPrice.inputPerMillion ||
+                price.outputPerMillion > primaryPrice.outputPerMillion
+              ) {
+                continue;
+              }
+              if (
+                !(
+                  price.inputPerMillion < primaryPrice.inputPerMillion ||
+                  price.outputPerMillion < primaryPrice.outputPerMillion
+                )
+              ) {
+                continue;
+              }
+              const stop = await budget.check(
+                {
+                  ...(scope.projectId ? { projectId: scope.projectId } : {}),
+                  provider: reserve.provider,
+                  ...(payload.agentId ? { agentId: payload.agentId } : {}),
+                  ...(payload.runId ? { runId: payload.runId } : {}),
+                  ...(scope.task ? { task: scope.task } : {}),
+                  tasks: scope.tasks,
+                },
+                ...args
+              );
+              if (stop) continue;
+              use = { provider: reserve.provider, model: reserve.model };
+              break;
+            }
+          }
+        }
+      }
+    } catch (error: unknown) {
+      log.warn("The cheaper model choice failed; the step goes on", {
+        sessionId: payload?.sessionId,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+    return (
+      use ? await next({ ...payload, use }) : await next()
+    ) as ProviderRoutePayload;
+  };
+
+  const stopTurnEnd = bus.register<SessionEvent>(
+    SESSION_EVENT_CHANNEL,
+    "emit",
+    (event) => {
+      if (event?.type !== "turn/end") return;
+      const turnId = event.payload?.turnId;
+      if (typeof turnId === "string") allowedTurns.delete(turnId);
+    },
+    ...args
+  );
+  const stopCall = bus.register(
+    PROVIDER_CALL_CHANNEL,
+    "parallel",
+    callHandler,
+    ...args
+  );
+  const stopRoute = bus.register(
+    PROVIDER_ROUTE_CHANNEL,
+    "waterfall",
+    routeHandler as never,
+    ...args
+  );
+  return () => {
+    stopCall();
+    stopRoute();
+    stopTurnEnd();
+  };
 }

@@ -396,11 +396,48 @@ export class WorkflowService extends Service {
   private readonly removedListeners = new Set<(id: string) => void>();
   /** The one lock owner of this service, made at its first run. */
   private lockOwner?: LockOwner;
+  /** The server's check before each model call a workflow block makes itself. */
+  private callGate?: (call: {
+    runId: string;
+    projectId?: string;
+    blockId: string;
+    provider: string;
+    model: string;
+    agentId?: string;
+  }) => Promise<void>;
 
   private static readonly EVENT_HISTORY_LIMIT = 5000;
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Give the workflow runs a check before each model call of a block
+   * @summary The core does not know the server: `bootstrap.ts` gives the check
+   * of the budget. It is awaited right before every model call an `llm` or
+   * `agent` block makes itself, each reserve tried included, with the run and
+   * project of the run; a failure stops the block with its message. An `agent`
+   * block that runs through `runAgent` calls no model here: the agent loop gate
+   * sees it.
+   * @param {function({ runId: string; projectId?: string; blockId: string; provider: string; model: string; agentId?: string }): Promise<void>} gate - the check before one call.
+   * @returns {function(): void} removes the check.
+   * @category Workflow
+   */
+  useCallGate(
+    gate: (call: {
+      runId: string;
+      projectId?: string;
+      blockId: string;
+      provider: string;
+      model: string;
+      agentId?: string;
+    }) => Promise<void>
+  ): () => void {
+    this.callGate = gate;
+    return () => {
+      if (this.callGate === gate) this.callGate = undefined;
+    };
   }
 
   private workflows(): ModelService<Workflow> {
@@ -2241,6 +2278,16 @@ export class WorkflowService extends Service {
         resolveAgent:
           overrides.resolveAgent ?? ((agentId) => run.agents?.[agentId]),
         ...(runAgent ? { runAgent } : {}),
+        ...(this.callGate
+          ? {
+              beforeCall: async (call) =>
+                this.callGate!({
+                  runId: run.id,
+                  ...(run.projectId ? { projectId: run.projectId } : {}),
+                  ...call,
+                }),
+            }
+          : {}),
         signal: active?.controller.signal,
         emit,
       });

@@ -113,10 +113,13 @@ import { Context } from "@decaf-ts/core";
 import { redactSecrets } from "@decaf-ts/harness-plugin-sdk";
 import { EventBus } from "../core/events/EventBus";
 import {
+  BudgetReachedError,
   HarnessError,
   asHarnessError,
   describeError,
 } from "../../shared/errors";
+import { budgetReachedText } from "../core/task/budget";
+import type { CostService } from "../core/cost/CostService";
 import {
   normalizeSkillPreferences,
   type SkillPreferences,
@@ -2264,9 +2267,18 @@ export async function bootstrapHarnessServer(
   const budgetTasks = Service.get<TaskService>("harness-tasks");
   const budgetProjects = Service.get<ProjectService>("harness-projects");
   const budgetFlow = Service.get<TaskFlowService>("harness-task-flow");
+  const budgetCost = (() => {
+    try {
+      return Service.get<CostService>("harness-cost");
+    } catch {
+      return { priceFor: () => undefined };
+    }
+  })();
   unwinders.push(
     registerBudgetGate(Service.get<EventBus>("harness-event-bus"), {
       budget: budgetReady,
+      interactions,
+      cost: budgetCost,
       sessions,
       tasks: budgetTasks,
       projects: budgetProjects,
@@ -2280,12 +2292,44 @@ export async function bootstrapHarnessServer(
       const projectId =
         task.projectId ??
         tasks.find((entry) => entry.id === task.id)?.projectId;
-      return budget.check({
+      const stop = await budget.check({
         ...(projectId ? { projectId } : {}),
+        ...(task.agentProfileId ? { agentId: task.agentProfileId } : {}),
         task,
         tasks,
       });
+      // A limit that asks lets the task start; its first call asks in its conversation.
+      return stop?.ask ? undefined : stop;
     })
+  );
+  unwinders.push(
+    Service.get<WorkflowService>("harness-workflows").useCallGate(
+      async (call) => {
+        const budget = await budgetReady;
+        let stop: Awaited<ReturnType<BudgetService["check"]>> | undefined;
+        try {
+          stop = await budget.check({
+            ...(call.projectId ? { projectId: call.projectId } : {}),
+            provider: call.provider,
+            ...(call.agentId ? { agentId: call.agentId } : {}),
+            runId: call.runId,
+          });
+        } catch (error: unknown) {
+          log.warn("The budget check failed; the workflow call goes on", {
+            runId: call.runId,
+            blockId: call.blockId,
+            error: error instanceof Error ? error.message : String(error),
+          });
+          return;
+        }
+        if (stop) {
+          // A workflow has no conversation to ask in: a limit stops here, also one that asks.
+          throw Object.assign(new BudgetReachedError(budgetReachedText(stop)), {
+            noFallback: true,
+          });
+        }
+      }
+    )
   );
   log.info(`Mounting harness profile "${profile.name}"`, {
     bundles: profile.bundles,

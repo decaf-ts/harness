@@ -4,6 +4,8 @@ import { HarnessError } from "../../../shared/errors";
 export type BudgetScope = "company" | "project";
 export type BudgetState = "unset" | "ok" | "warning" | "hard-stop";
 
+export type BudgetOnCap = "stop" | "ask";
+
 export interface BudgetLayer {
   limit: number;
   /** Limit of the present local day in `currency`; absent means none. */
@@ -12,6 +14,18 @@ export interface BudgetLayer {
   warningThreshold: number;
   hardStopThreshold: number;
   providerCaps: Record<string, number>;
+  /** Limit of the present local month for each agent profile id, in `currency`. */
+  agentCaps?: Record<string, number>;
+  /** Limit of one run, in `currency`. */
+  perRun?: number;
+  /** Limit of a task with no cap of its own, in `currency`. */
+  perTask?: number;
+  /** What reaching a limit does; absent means `stop`. */
+  onCap?: BudgetOnCap;
+  /** Estimate above which the next call asks before it runs; used in slice 7. */
+  askAbove?: number;
+  /** Use the first cheaper reserve near the alert; absent means off. */
+  cheaperAtAlert?: boolean;
   updatedAt: string | null;
 }
 
@@ -29,6 +43,13 @@ export interface BudgetProviderUsage {
   state: BudgetState;
 }
 
+export interface BudgetAgentUsage {
+  agentId: string;
+  cap: number | null;
+  spent: number;
+  state: BudgetState;
+}
+
 export interface HarnessBudgetView {
   scope: BudgetScope;
   projectId: string | null;
@@ -38,6 +59,12 @@ export interface HarnessBudgetView {
   warningThreshold: number;
   hardStopThreshold: number;
   providerCaps: Record<string, number>;
+  agentCaps: Record<string, number>;
+  perRun: number | null;
+  perTask: number | null;
+  onCap: BudgetOnCap;
+  askAbove: number | null;
+  cheaperAtAlert: boolean;
   spent: number;
   spentToday: number;
   spentCurrency: string;
@@ -54,6 +81,7 @@ export interface HarnessBudgetView {
   /** Amounts of the other currencies of the month; never added to `spent`. */
   uncounted: { currency: string; amount: number }[];
   providerUsage: BudgetProviderUsage[];
+  agentUsage: BudgetAgentUsage[];
   updatedAt: string | null;
 }
 
@@ -70,6 +98,12 @@ export interface BudgetUpdateInput extends BudgetScopeInput {
   warningThreshold?: unknown;
   hardStopThreshold?: unknown;
   providerCaps?: unknown;
+  agentCaps?: unknown;
+  perRun?: unknown;
+  perTask?: unknown;
+  onCap?: unknown;
+  askAbove?: unknown;
+  cheaperAtAlert?: unknown;
 }
 
 export interface ResolvedBudgetScope {
@@ -113,6 +147,7 @@ export function defaultBudgetLayer(): BudgetLayer {
     warningThreshold: DEFAULT_BUDGET_WARNING_THRESHOLD,
     hardStopThreshold: DEFAULT_BUDGET_HARD_STOP_THRESHOLD,
     providerCaps: {},
+    agentCaps: {},
     updatedAt: null,
   };
 }
@@ -128,6 +163,22 @@ function parseProviderCaps(value: unknown): Record<string, number> {
   return caps;
 }
 
+function parseAgentCaps(value: unknown): Record<string, number> {
+  if (!isRecord(value)) return {};
+  const caps: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(value)) {
+    const key = rawKey.trim();
+    const cap = finite(rawValue);
+    if (key && cap !== undefined && cap > 0) caps[key] = cap;
+  }
+  return caps;
+}
+
+function positive(value: unknown): number | undefined {
+  const amount = finite(value);
+  return amount !== undefined && amount > 0 ? amount : undefined;
+}
+
 function parseLayer(value: unknown): BudgetLayer | null {
   if (!isRecord(value)) return null;
   const limit = finite(value.limit);
@@ -141,6 +192,15 @@ function parseLayer(value: unknown): BudgetLayer | null {
   if (warningThreshold <= 0 || hardStopThreshold <= 0) return null;
   if (warningThreshold > hardStopThreshold) return null;
   const daily = finite(value.daily);
+  const perRun = positive(value.perRun);
+  const perTask = positive(value.perTask);
+  const askAbove = positive(value.askAbove);
+  const onCap =
+    value.onCap === "ask" || value.onCap === "stop" ? value.onCap : undefined;
+  const cheaperAtAlert =
+    typeof value.cheaperAtAlert === "boolean"
+      ? value.cheaperAtAlert
+      : undefined;
   return {
     limit,
     ...(daily !== undefined && daily > 0 ? { daily } : {}),
@@ -148,6 +208,12 @@ function parseLayer(value: unknown): BudgetLayer | null {
     warningThreshold,
     hardStopThreshold,
     providerCaps: parseProviderCaps(value.providerCaps),
+    agentCaps: parseAgentCaps(value.agentCaps),
+    ...(perRun !== undefined ? { perRun } : {}),
+    ...(perTask !== undefined ? { perTask } : {}),
+    ...(onCap !== undefined ? { onCap } : {}),
+    ...(askAbove !== undefined ? { askAbove } : {}),
+    ...(cheaperAtAlert !== undefined ? { cheaperAtAlert } : {}),
     updatedAt: text(value.updatedAt) ?? null,
   };
 }
@@ -218,6 +284,47 @@ export function normalizeProviderCaps(value: unknown): Record<string, number> {
     caps[key] = cap;
   }
   return caps;
+}
+
+export function normalizeAgentCaps(value: unknown): Record<string, number> {
+  if (!isRecord(value)) {
+    throw budgetValidationError(
+      "agentCaps must be an object mapping agent profile ids to positive numbers"
+    );
+  }
+  const caps: Record<string, number> = {};
+  for (const [rawKey, rawValue] of Object.entries(value)) {
+    const key = rawKey.trim();
+    if (!key) {
+      throw budgetValidationError(
+        "agentCaps keys must be non-empty agent profile ids"
+      );
+    }
+    const cap = finite(rawValue);
+    if (cap === undefined || cap <= 0) {
+      throw budgetValidationError(
+        `Agent cap for "${key}" must be a positive finite number`
+      );
+    }
+    caps[key] = cap;
+  }
+  return caps;
+}
+
+function optionalPositive(
+  value: unknown,
+  existing: number | undefined,
+  name: string
+): number | undefined {
+  if (value === undefined) return existing;
+  if (value === null) return undefined;
+  const amount = finite(value);
+  if (amount === undefined || amount <= 0) {
+    throw budgetValidationError(
+      `${name} must be a positive finite number, or null`
+    );
+  }
+  return amount;
 }
 
 export function normalizeBudgetLayer(
@@ -305,6 +412,29 @@ export function normalizeBudgetLayer(
     input.providerCaps === undefined
       ? { ...existing.providerCaps }
       : normalizeProviderCaps(input.providerCaps);
+  const agentCaps =
+    input.agentCaps === undefined
+      ? { ...(existing.agentCaps ?? {}) }
+      : normalizeAgentCaps(input.agentCaps);
+  const perRun = optionalPositive(input.perRun, existing.perRun, "perRun");
+  const perTask = optionalPositive(input.perTask, existing.perTask, "perTask");
+  const askAbove = optionalPositive(input.askAbove, existing.askAbove, "askAbove");
+  let onCap: BudgetOnCap | undefined;
+  if (input.onCap === undefined) {
+    onCap = existing.onCap;
+  } else if (input.onCap === "stop" || input.onCap === "ask") {
+    onCap = input.onCap;
+  } else {
+    throw budgetValidationError('onCap must be "stop" or "ask"');
+  }
+  let cheaperAtAlert: boolean | undefined;
+  if (input.cheaperAtAlert === undefined) {
+    cheaperAtAlert = existing.cheaperAtAlert;
+  } else if (typeof input.cheaperAtAlert === "boolean") {
+    cheaperAtAlert = input.cheaperAtAlert;
+  } else {
+    throw budgetValidationError("cheaperAtAlert must be a boolean");
+  }
   return {
     limit,
     ...(daily !== undefined ? { daily } : {}),
@@ -312,6 +442,12 @@ export function normalizeBudgetLayer(
     warningThreshold,
     hardStopThreshold,
     providerCaps,
+    agentCaps,
+    ...(perRun !== undefined ? { perRun } : {}),
+    ...(perTask !== undefined ? { perTask } : {}),
+    ...(onCap !== undefined ? { onCap } : {}),
+    ...(askAbove !== undefined ? { askAbove } : {}),
+    ...(cheaperAtAlert !== undefined ? { cheaperAtAlert } : {}),
     updatedAt: new Date().toISOString(),
   };
 }

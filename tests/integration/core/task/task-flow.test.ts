@@ -2137,6 +2137,7 @@ describe("TaskFlowService and budget stops (integration)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     };
     const stopped = await flow.stopped(task.id, cap);
     await drainFlow();
@@ -2195,6 +2196,7 @@ describe("TaskFlowService and budget stops (integration)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     };
     const stopped = await flow.stopped(task.id, cap);
     await drainFlow();
