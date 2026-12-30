@@ -1994,6 +1994,7 @@ describe("TaskFlowService recovery after a start (fakes)", () => {
       facts: { verdict: "changes", round: 1, since: "base-1", sessionId: "run-review-rr" },
     });
     await flow.recover();
+    await drainQuiet();
     const tells = runs
       .continues("run-work-rr")
       .filter((call) => call.input?.messageId === "task-message-verdict-run-review-rr-1");
