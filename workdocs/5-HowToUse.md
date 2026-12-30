@@ -2166,8 +2166,8 @@ the task start, and its first call asks. Independently of a reached limit, with
 installation) and an estimate of the next call above it in the same currency,
 `BudgetGate` asks the person before the call ("This request may cost about
 $…"); allowed, the turn goes on until it ends, denied stops the task as a cap
-with that reason, and aborting the turn sends no call. `GET /ai/cost/estimate?sessionId=…` is
-what it reads. With `cheaperAtAlert` on and the
+with that reason, and aborting the turn sends no call. `CostReportService.nextCall` is
+what it reads; the same answer is on `GET /ai/cost/estimate?sessionId=…`. With `cheaperAtAlert` on and the
 installation, project, provider or agent limit in `warning`, the agent loop
 dispatches `agent/provider-route` and `BudgetGate` names the first reserve of
 the turn that costs no more in the same currency and whose provider gives no

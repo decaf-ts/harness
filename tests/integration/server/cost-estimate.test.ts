@@ -168,6 +168,27 @@ describe("harness server integration: the estimate of the next call", () => {
       projectId: project.id,
       agentProfileId: agent.id,
     });
+    const otherAgent = await profiles.create({
+      name: "Other",
+      description: "Estimates something else",
+      persona: "OTHER_PERSONA",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    const doneOther = await tasks.create({
+      title: "Finished by the other agent",
+      status: "done",
+      projectId: project.id,
+      agentProfileId: otherAgent.id,
+    });
+    const doneTalk = await tasks.create({
+      title: "Finished talk",
+      kind: "talk",
+      status: "done",
+      projectId: project.id,
+      agentProfileId: agent.id,
+    });
     const parent = await tasks.create({
       title: "Open parent",
       status: "in_progress",
@@ -182,12 +203,17 @@ describe("harness server integration: the estimate of the next call", () => {
       parentId: parent.id,
     });
     parentTaskId = parent.id;
-    const taskRow = (id: string, taskId: string, totalCost: number) =>
+    const taskRow = (
+      id: string,
+      taskId: string,
+      totalCost: number,
+      agentId: string = agent.id
+    ) =>
       repo.create(
         new CostRow({
           id,
           taskId,
-          agentId: agent.id,
+          agentId,
           provider: "mock",
           model: "mock-model",
           inputTokens: 0,
@@ -207,6 +233,8 @@ describe("harness server integration: the estimate of the next call", () => {
       );
     await taskRow("task-call-1", doneOne.id, 1);
     await taskRow("task-call-2", doneTwo.id, 3);
+    await taskRow("task-call-other", doneOther.id, 10, otherAgent.id);
+    await taskRow("task-call-talk", doneTalk.id, 100);
   });
 
   afterAll(async () => {

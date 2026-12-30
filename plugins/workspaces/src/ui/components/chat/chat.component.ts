@@ -369,6 +369,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         return;
       }
       if (!sessionId || !provider || !modelId) {
+        this.estimateSeq += 1;
         this.estimateKey = "";
         untracked(() => this.nextCallEstimate.set(null));
         return;
