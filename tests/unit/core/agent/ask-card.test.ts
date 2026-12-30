@@ -600,4 +600,12 @@ describe("AgentLoopService question card guarantee", () => {
       loop.configure({ questionCardOnQuestion: "off" as never })
     ).toThrow(/questionCardOnQuestion must be a boolean/);
   });
+
+  it("rejects an invalid configuration before changing any state", () => {
+    loop.configure({ maxSteps: 3, questionCardOnQuestion: true });
+    expect(() =>
+      loop.configure({ maxSteps: 7, questionCardOnQuestion: "off" as never })
+    ).toThrow(/questionCardOnQuestion must be a boolean/);
+    expect((loop as unknown as { maxSteps: number }).maxSteps).toBe(3);
+  });
 });

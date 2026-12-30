@@ -619,16 +619,22 @@ export class AgentLoopService extends Service {
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.configure);
+    if (
+      config.maxSteps !== undefined &&
+      (!Number.isInteger(config.maxSteps) || config.maxSteps < 1)
+    ) {
+      throw new HarnessError("maxSteps must be a positive integer");
+    }
+    if (
+      config.questionCardOnQuestion !== undefined &&
+      typeof config.questionCardOnQuestion !== "boolean"
+    ) {
+      throw new HarnessError("questionCardOnQuestion must be a boolean");
+    }
     if (config.maxSteps !== undefined) {
-      if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1) {
-        throw new HarnessError("maxSteps must be a positive integer");
-      }
       this.maxSteps = config.maxSteps;
     }
     if (config.questionCardOnQuestion !== undefined) {
-      if (typeof config.questionCardOnQuestion !== "boolean") {
-        throw new HarnessError("questionCardOnQuestion must be a boolean");
-      }
       this.questionCardOnQuestion = config.questionCardOnQuestion;
     }
     log.debug("Configured agent loop", {
