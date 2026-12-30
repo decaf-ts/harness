@@ -2222,8 +2222,16 @@ person) also keeps a row with its result, duration and printed log (stdout then 
 65,536 characters, marked `cut` when cut); the newest 20 runs of each check name and place stay. A person runs the
 checks of a workspace by route, stops them, and reads the last result of each check, one page of the history and the
 log of one run. A linked worktree without stored checks uses the stored checks of the main copy of its repository;
-approving a changed file there gives the copy its own row and leaves the main one approved. Routes: `GET`/`PUT
-/workspaces/:id/checks`, `POST /workspaces/:id/checks/approve-file`, `POST /workspaces/:id/checks/run`, `POST
+approving a changed file there gives the copy its own row and leaves the main one approved. The program suggests the
+checks of a folder from its own files (`GET /workspaces/:id/checks/suggest`): the setup of the lock file, the scripts
+`typecheck`, `lint`, `test` and `build` of a real `package.json` with the program of the lock file or `npm`, the
+`test` and `lint` targets of a `Makefile` (`make-<name>` when the name is taken), and `pytest` named in a
+`pyproject.toml`; a link, a file above 1 MiB or one it cannot read counts as absent, and it stores and runs nothing.
+`POST /workspaces/:id/checks/file` writes what is stored into `.harness/checks.json` (two spaces, a final line break,
+created with the flag `wx`; nothing stored, a `.harness` that is a link or not a folder, or an existing file, a link
+too, is refused with `409`) and approves its SHA-256; the stored checks remain after the file is deleted. Routes: `GET`/`PUT
+/workspaces/:id/checks`, `POST /workspaces/:id/checks/approve-file`, `GET /workspaces/:id/checks/suggest`, `POST
+/workspaces/:id/checks/file`, `POST /workspaces/:id/checks/run`, `POST
 /workspaces/:id/checks/stop`, `GET /workspaces/:id/checks/last`, `GET /workspaces/:id/checks/runs`, `GET
 /workspaces/:id/checks/runs/:runId/log`, `GET /tasks/:id/checks` and `POST /tasks/:id/checks/approve`.
 
