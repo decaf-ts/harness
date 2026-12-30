@@ -762,9 +762,11 @@ export class WorkflowTriggerService extends Service {
   /**
    * @description Hold the surface of the page the triggers serve
    * @summary While nobody holds it, `fire` does nothing, `take` starts
-   * nothing, no schedule is created and `view` says the workflows plugin is
-   * turned off. Taking it again asks for the waiting events and reconciles the
-   * schedules of the triggers that are on.
+   * nothing, no schedule is created, edited or resumed (an off or paused
+   * trigger still pauses its row; a removed workflow or a trigger not by time
+   * still deletes it) and `view` says the workflows plugin is turned off.
+   * Taking it again asks for the waiting events and reconciles the schedules
+   * of the triggers that are on.
    * @returns {function(): void} releases the hold.
    * @category Workflow
    */
@@ -1424,17 +1426,15 @@ export class WorkflowTriggerService extends Service {
   }
 
   /**
-   * Makes the schedule of every on, unpaused trigger follow it again while
-   * somebody holds the surface; with nobody holding it, the rows keep their
-   * state.
+   * Asks `followSchedule` for every stored trigger row; each row gets the state
+   * that rule gives it for the current plugin and trigger state.
    */
   private async followSchedules(
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    if (!this.initialized || this.surface === 0) return;
+    if (!this.initialized) return;
     const rows = await this.allRows(...args);
     for (const row of rows) {
-      if (!row.on || row.paused) continue;
       try {
         await this.enqueue(row.id, () => this.followSchedule(row.id, ...args));
       } catch {
@@ -1444,9 +1444,12 @@ export class WorkflowTriggerService extends Service {
   }
 
   /**
-   * Makes the schedule row `workflow-<workflowId>` follow the trigger: created,
-   * edited or resumed while the trigger is on by time; paused, deleted or left
-   * as it is otherwise. Runs inside the queue of its workflow.
+   * The one owner of the schedule row `workflow-<workflowId>`: created, edited
+   * or resumed while the plugin is on and the trigger is on by time; while the
+   * plugin is off an active row of such a trigger is left as it is (create,
+   * edit and resume wait for the plugin); an off or paused trigger pauses an
+   * active row; a missing workflow or a trigger not by time deletes the row.
+   * Runs inside the queue of its workflow.
    */
   private async followSchedule(
     workflowId: string,
@@ -1486,45 +1489,45 @@ export class WorkflowTriggerService extends Service {
       trigger = triggerOf(document);
     }
     const byTime = trigger?.kind === "schedule" ? trigger : undefined;
-    if (byTime && workflow && row?.on && !row.paused && this.surface > 0) {
-      const text = workflow.name.trim().slice(0, 120).trim();
-      const request = {
-        id: rowId,
-        title: text,
-        prompt: text,
-        timing: byTime.timing,
-        target: { kind: "workflow" as const, workflowId },
-      };
-      if (!current) {
-        await schedules.create(request, ...args);
-        return;
-      }
-      if (current.status === "ended") {
-        await schedules.delete(rowId, ...args);
-        await schedules.create(request, ...args);
-        return;
-      }
-      const patch: EditScheduleRequest = {};
-      if (timingDiffers(byTime.timing, current.timing, this.now())) {
-        patch.timing = byTime.timing;
-      }
-      if (current.title !== text) patch.title = text;
-      if (current.prompt !== text) patch.prompt = text;
-      if (Object.keys(patch).length > 0) {
-        await schedules.edit(rowId, patch, ...args);
-      }
-      if (current.status === "paused") {
-        await schedules.resume(rowId, ...args);
-      }
-      return;
-    }
-    if (!current) return;
     if (!workflow || !byTime) {
-      await schedules.delete(rowId, ...args);
+      if (current) await schedules.delete(rowId, ...args);
       return;
     }
-    if (current.status === "active") {
-      await schedules.pause(rowId, ...args);
+    if (!row?.on || row.paused) {
+      if (current?.status === "active") {
+        await schedules.pause(rowId, ...args);
+      }
+      return;
+    }
+    if (!this.initialized || this.surface === 0) return;
+    const text = workflow.name.trim().slice(0, 120).trim();
+    const request = {
+      id: rowId,
+      title: text,
+      prompt: text,
+      timing: byTime.timing,
+      target: { kind: "workflow" as const, workflowId },
+    };
+    if (!current) {
+      await schedules.create(request, ...args);
+      return;
+    }
+    if (current.status === "ended") {
+      await schedules.delete(rowId, ...args);
+      await schedules.create(request, ...args);
+      return;
+    }
+    const patch: EditScheduleRequest = {};
+    if (timingDiffers(byTime.timing, current.timing, this.now())) {
+      patch.timing = byTime.timing;
+    }
+    if (current.title !== text) patch.title = text;
+    if (current.prompt !== text) patch.prompt = text;
+    if (Object.keys(patch).length > 0) {
+      await schedules.edit(rowId, patch, ...args);
+    }
+    if (current.status === "paused") {
+      await schedules.resume(rowId, ...args);
     }
   }
 }

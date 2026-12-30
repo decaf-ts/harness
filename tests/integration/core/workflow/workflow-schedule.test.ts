@@ -101,6 +101,7 @@ interface ScheduleUnit {
   sessions: SessionLogService;
   releaseSurface(): void;
   takeSurface(): void;
+  stopTriggersOnly(): void;
   restartTriggers(options?: { surfaceFirst?: boolean; hold?: boolean }): void;
   addScheduler(): Promise<ScheduleService>;
   dispose(): Promise<void>;
@@ -168,6 +169,10 @@ async function bootUnit(
     },
     takeSurface(): void {
       releaseSurface = currentTriggers.useSurface();
+    },
+    stopTriggersOnly(): void {
+      releaseSurface();
+      stopTriggers();
     },
     restartTriggers(mode: { surfaceFirst?: boolean; hold?: boolean } = {}): void {
       releaseSurface();
@@ -729,5 +734,271 @@ describe("workflow triggers by time", () => {
     expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
     await waitForFinished(u, id, 1);
     expect(await u.workflows.listRuns(id)).toHaveLength(1);
+  });
+
+  it("publishing while the plugin is off keeps the active row and runs the due time once after the plugin returns", async () => {
+    const u = await unit("schedule-publish-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Publish off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.releaseSurface();
+    await u.workflows.publish(id);
+    await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.revision === 2,
+      5_000,
+      10
+    );
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.clock.now = at;
+    const missed = await u.schedules.deliverDue(at, { await: true });
+    expect(missed.delivered).toBe(0);
+    expect(missed.due).toBe(1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(0);
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.takeSurface();
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
+    await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.on === false,
+      5_000,
+      10
+    );
+  });
+
+  it("setting the trigger on again while the plugin is off keeps the active row and runs the due time once after the plugin returns", async () => {
+    const u = await unit("schedule-set-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Set off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.releaseSurface();
+    await u.triggers.set(id, { on: true }, {});
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.clock.now = at;
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(0);
+    expect(await u.workflows.listRuns(id)).toHaveLength(0);
+
+    u.takeSurface();
+    expect((await u.schedules.deliverDue(at, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+    expect(await u.workflows.listRuns(id)).toHaveLength(1);
+    await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.on === false,
+      5_000,
+      10
+    );
+  });
+
+  it("a new time published while the plugin is off is edited into the row when the plugin returns", async () => {
+    const u = await unit("schedule-time-off");
+    const at1 = u.clock.now + MINUTE;
+    const at2 = at1 + 5 * MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at: at1 }),
+      "New time off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.releaseSurface();
+
+    await u.workflows.update(id, {
+      document: scheduleDoc({ kind: "at", at: at2 }),
+    });
+    await u.workflows.publish(id);
+    await waitFor(
+      async () => u.workflows.get(id),
+      (workflow) => workflow.publishedRevision === 2,
+      5_000,
+      10
+    );
+    await u.triggers.set(id, { on: true }, {});
+
+    const during = await u.schedules.get(rowId);
+    expect(during.status).toBe("active");
+    expect(during.timing).toEqual({ kind: "at", at: at1 });
+
+    u.clock.now = at1;
+    expect((await u.schedules.deliverDue(at1, { await: true })).delivered).toBe(0);
+    expect(await u.workflows.listRuns(id)).toHaveLength(0);
+
+    u.takeSurface();
+    const edited = await waitFor(
+      async () => u.schedules.get(rowId),
+      (row) => row.timing.kind === "at" && row.timing.at === at2,
+      2_000,
+      10
+    );
+    expect(edited.status).toBe("active");
+    u.clock.now = at2;
+    expect((await u.schedules.deliverDue(at2, { await: true })).delivered).toBe(1);
+    await waitForFinished(u, id, 1);
+  });
+
+  it("a trigger turned off while the plugin is off still pauses its row", async () => {
+    const u = await unit("schedule-off-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Off off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.releaseSurface();
+    await u.triggers.set(id, { on: false }, {});
+    expect((await u.schedules.get(rowId)).status).toBe("paused");
+  });
+
+  it("a limited-device publish while the plugin is off pauses its row", async () => {
+    const u = await unit("schedule-paused-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Paused off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.releaseSurface();
+    await u.workflows.publish(id, { limited: true });
+    const paused = await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.paused !== undefined,
+      5_000,
+      10
+    );
+    expect(paused.on).toBe(true);
+    await waitFor(
+      async () => (await u.schedules.get(rowId)).status,
+      (status) => status === "paused",
+      2_000,
+      10
+    );
+  });
+
+  it("removing a workflow while the plugin is off deletes its schedule row", async () => {
+    const u = await unit("schedule-remove-off");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Remove off"
+    );
+    await u.triggers.set(id, { on: true }, {});
+    u.releaseSurface();
+    await u.workflows.remove(id);
+    await waitFor(
+      async () => workflowSchedules(u),
+      (list) => list.length === 0,
+      5_000,
+      10
+    );
+  });
+
+  it("a restart with the plugin off deletes the row of a workflow that is gone", async () => {
+    const u = await unit("schedule-init-gone");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Gone off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.stopTriggersOnly();
+    await u.workflows.remove(id);
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.restartTriggers({ hold: false });
+    await waitFor(
+      async () => workflowSchedules(u),
+      (list) => list.length === 0,
+      2_000,
+      10
+    );
+  });
+
+  it("a restart with the plugin off pauses an active row whose trigger is off", async () => {
+    const u = await unit("schedule-init-paused");
+    const at = u.clock.now + MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at }),
+      "Paused init"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.stopTriggersOnly();
+    await u.triggers.set(id, { on: false }, {});
+    await u.schedules.resume(rowId);
+    expect((await u.schedules.get(rowId)).status).toBe("active");
+
+    u.restartTriggers({ hold: false });
+    await waitFor(
+      async () => (await u.schedules.get(rowId)).status,
+      (status) => status === "paused",
+      2_000,
+      10
+    );
+  });
+
+  it("a publish while the triggers are stopped is applied after a restart with the plugin off", async () => {
+    const u = await unit("schedule-reconcile-off");
+    const at1 = u.clock.now + MINUTE;
+    const at2 = at1 + 5 * MINUTE;
+    const id = await createPublished(
+      u,
+      scheduleDoc({ kind: "at", at: at1 }),
+      "Reconcile off"
+    );
+    const rowId = `workflow-${id}`;
+    await u.triggers.set(id, { on: true }, {});
+    u.stopTriggersOnly();
+    await u.workflows.update(id, {
+      document: scheduleDoc({ kind: "at", at: at2 }),
+    });
+    await u.workflows.publish(id);
+
+    u.restartTriggers({ hold: false });
+    await waitFor(
+      async () => u.triggers.view(id),
+      (view) => view.revision === 2,
+      5_000,
+      10
+    );
+    await u.triggers.set(id, { on: true }, {});
+    const during = await u.schedules.get(rowId);
+    expect(during.status).toBe("active");
+    expect(during.timing).toEqual({ kind: "at", at: at1 });
+
+    u.takeSurface();
+    await waitFor(
+      async () => u.schedules.get(rowId),
+      (row) => row.timing.kind === "at" && row.timing.at === at2,
+      2_000,
+      10
+    );
   });
 });
