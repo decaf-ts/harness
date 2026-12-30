@@ -347,9 +347,9 @@ With the default `web` profile the server exposes:
 | `/workflows/:id/validate` | `POST` | Validate the workflow's stored document and return a validation result (not the workflow view) |
 | `/workflows/:id/publish` | `POST` | Validate and publish an immutable workflow revision |
 | `/workflows/:id/versions`, `/workflows/:id/versions/:revision` | `GET` | Published workflow versions / one version |
-| `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs; starting a workflow with an `agent` block is `403` to a limited device |
+| `/workflows/:id/run`, `/workflows/:id/runs` | `POST` / `GET` | Start a run / list a workflow's runs; starting a document with an `agent` block (the revision asked for, else the draft) is `403` to a limited device |
 | `/workflows/runs/:runId` | `GET` | Read one run |
-| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`), a concurrent second resume gets `409`, and a workflow with an `agent` block is `403` to a limited device |
+| `/workflows/runs/:runId/resume` | `POST` | Resume an `awaiting_human` run, body `{ decision, note? }`; approval is fail-closed (only a configured affirmative decision continues, everything else leaves the run `blocked`), a concurrent second resume gets `409`, and a run whose stored document has an `agent` block is `403` to a limited device |
 | `/terminal/interactions` | `GET` | Pending terminal interactions, optional `?sessionId=` (terminal plugin) |
 | `/terminal/interactions/:id` | `GET` | One terminal interaction snapshot (terminal plugin) |
 | `/terminal/interactions/:id/answer` | `POST` | Answer a question or record an approval decision (terminal plugin); approval-kind answers require a human credential/nonce |
@@ -1505,8 +1505,9 @@ characters, the block output is the agent's last text (else the previous
 output), and its cost is the rows the loop recorded once for the run and block.
 The block conversation keeps the agent revision and route it began with, is
 never listed, and a wide agent needs the run approved; `POST
-/workflows/:id/run` and `POST /workflows/runs/:runId/resume` of a workflow with
-an `agent` block answer `403` to a limited remote device. The agents screen is an agent library, a
+/workflows/:id/run` and `POST /workflows/runs/:runId/resume` answer `403` to a
+limited remote device when the document they execute (the requested revision or
+draft, or the run's stored document) has an `agent` block. The agents screen is an agent library, a
 persona/model/tools editor, the published-version list, and the test bench.
 Both call the `/agents` and `/workflows` routes above through the
 `@decaf-ts/harness-core/ui/common` API layer.
