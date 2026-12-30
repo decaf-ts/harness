@@ -16,6 +16,7 @@ describe("budget texts (unit)", () => {
         unit: "money",
         currency: "USD",
         priceUnknown: false,
+        ask: false,
       })
     ).toBe('task "Login" reached 1.2 of 1 USD');
     expect(
@@ -25,6 +26,7 @@ describe("budget texts (unit)", () => {
         limit: 100000,
         unit: "tokens",
         priceUnknown: false,
+        ask: false,
       })
     ).toBe("company reached 120000 of 100000 tokens");
     expect(
@@ -36,6 +38,7 @@ describe("budget texts (unit)", () => {
         unit: "money",
         currency: "USD",
         priceUnknown: false,
+        ask: false,
       })
     ).toBe('project "proj-1" reached 0.3 of 0.3 USD');
     expect(
@@ -46,6 +49,7 @@ describe("budget texts (unit)", () => {
         limit: 5,
         unit: "money",
         priceUnknown: false,
+        ask: false,
       })
     ).toBe('provider "mock" reached 5 of 5 USD');
   });
@@ -60,6 +64,7 @@ describe("budget texts (unit)", () => {
         unit: "money",
         currency: "USD",
         priceUnknown: false,
+        ask: false,
       })
     ).toBe(
       'Budget reached: task "Login" reached 1.2 of 1 USD. Raise it in the settings, or in the card of the task, and send again.'

@@ -24,6 +24,8 @@ interface FakeCostRow {
   projectId?: string;
   taskId?: string;
   sessionId?: string;
+  agentId?: string;
+  runId?: string;
   provider?: string;
   totalCost?: number;
   currency?: string;
@@ -55,6 +57,8 @@ function costSource(
       projectId: row.projectId,
       taskId: row.taskId,
       sessionId: row.sessionId,
+      agentId: row.agentId,
+      runId: row.runId,
       provider: row.provider ?? "unknown",
       totalCost: row.totalCost ?? 0,
       currency: row.currency ?? "USD",
@@ -622,6 +626,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     });
   });
 
@@ -643,6 +648,7 @@ describe("BudgetService.check (unit)", () => {
       limit: 100,
       unit: "tokens",
       priceUnknown: false,
+      ask: false,
     });
   });
 
@@ -665,6 +671,7 @@ describe("BudgetService.check (unit)", () => {
       limit: 100,
       unit: "tokens",
       priceUnknown: true,
+      ask: false,
     });
   });
 
@@ -691,6 +698,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     });
   });
 
@@ -713,6 +721,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     });
   });
 
@@ -746,6 +755,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
       period: "month",
     });
     const companyAt = harness({
@@ -762,6 +772,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
       period: "month",
     });
   });
@@ -799,6 +810,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
       period: "month",
     });
   });
@@ -822,6 +834,7 @@ describe("BudgetService.check (unit)", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: true,
+      ask: false,
       period: "month",
     });
   });
@@ -851,6 +864,7 @@ describe("BudgetService window, daily and currency (unit)", () => {
         unit: "money",
         currency: "USD",
         priceUnknown: false,
+        ask: false,
         period: "day",
       },
       stop,
@@ -1094,6 +1108,7 @@ describe("BudgetService store rows, thresholds and legacy source (unit)", () => 
           unit: "money",
           currency: "USD",
           priceUnknown: false,
+          ask: false,
           period: "month",
         },
         await unit.check({}),
@@ -1117,6 +1132,7 @@ describe("BudgetService store rows, thresholds and legacy source (unit)", () => 
           unit: "money",
           currency: "USD",
           priceUnknown: false,
+          ask: false,
           period: "day",
         },
         await dailyAt.check({}),
@@ -1186,4 +1202,369 @@ describe("BudgetService store rows, thresholds and legacy source (unit)", () => 
       await submitReport(reporter, report, { status: 200, data: view });
     }
   );
+});
+
+describe("BudgetService limits of an agent, a run and a task (unit)", () => {
+  const NOW = new Date(2026, 11, 15, 12, 0, 0).getTime();
+  const spend = (overrides: Partial<FakeCostRow> = {}): FakeCostRow => ({
+    provider: "mock",
+    totalCost: 1,
+    currency: "USD",
+    createdAt: NOW,
+    ...overrides,
+  });
+
+  it("checks the six caps one below and at the limit", async () => {
+    const below = 0.99;
+    const at = 1;
+    const cases: Array<{
+      name: string;
+      values: Record<string, any>;
+      scope: Record<string, any>;
+      row: (cost: number) => FakeCostRow;
+      expected: Record<string, any>;
+    }> = [
+      {
+        name: "task money",
+        values: {},
+        scope: { task: { id: "t1", title: "Login", budgetUsd: 1 }, tasks: [] },
+        row: (cost) => spend({ taskId: "t1", totalCost: cost }),
+        expected: {
+          cap: "task",
+          name: "Login",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+        },
+      },
+      {
+        name: "task tokens",
+        values: {},
+        scope: {
+          task: { id: "t1", title: "Login", budgetTokens: 10 },
+          tasks: [],
+        },
+        row: (cost) => spend({ taskId: "t1", totalCost: 0, inputTokens: cost * 10 }),
+        expected: { cap: "task", name: "Login", limit: 10, unit: "tokens" },
+      },
+      {
+        name: "per task",
+        values: {
+          budget: budgetState({ company: layer({ perTask: 1 }) }),
+        },
+        scope: { task: { id: "t1", title: "Login" }, tasks: [] },
+        row: (cost) => spend({ taskId: "t1", totalCost: cost }),
+        expected: {
+          cap: "task",
+          name: "Login",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+        },
+      },
+      {
+        name: "per run",
+        values: {
+          budget: budgetState({ company: layer({ perRun: 1 }) }),
+        },
+        scope: { runId: "run-1" },
+        row: (cost) => spend({ runId: "run-1", totalCost: cost }),
+        expected: {
+          cap: "run",
+          name: "run-1",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+        },
+      },
+      {
+        name: "agent",
+        values: {
+          budget: budgetState({ company: layer({ agentCaps: { agent1: 1 } }) }),
+        },
+        scope: { agentId: "agent1" },
+        row: (cost) => spend({ agentId: "agent1", totalCost: cost }),
+        expected: {
+          cap: "agent",
+          name: "agent1",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+          period: "month",
+        },
+      },
+      {
+        name: "provider",
+        values: {
+          budget: budgetState({
+            company: layer({ providerCaps: { mock: 1 } }),
+          }),
+        },
+        scope: { provider: "mock" },
+        row: (cost) => spend({ totalCost: cost }),
+        expected: {
+          cap: "provider",
+          name: "mock",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+          period: "month",
+        },
+      },
+      {
+        name: "project",
+        values: {
+          budget: budgetState({
+            projects: { "proj-1": layer({ limit: 1 }) },
+          }),
+        },
+        scope: { projectId: "proj-1" },
+        row: (cost) => spend({ projectId: "proj-1", totalCost: cost }),
+        expected: {
+          cap: "project",
+          name: "proj-1",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+          period: "month",
+        },
+      },
+      {
+        name: "company",
+        values: {
+          budget: budgetState({ company: layer({ limit: 1 }) }),
+        },
+        scope: {},
+        row: (cost) => spend({ totalCost: cost }),
+        expected: {
+          cap: "company",
+          limit: 1,
+          unit: "money",
+          currency: "USD",
+          period: "month",
+        },
+      },
+    ];
+    for (const entry of cases) {
+      const tasks = entry.scope.task ? [entry.scope.task] : undefined;
+      const scope = { ...entry.scope, ...(tasks ? { tasks } : {}) };
+      const low = harness({
+        values: entry.values,
+        rows: [entry.row(below)],
+        now: () => NOW,
+      });
+      expect(
+        await low.service.check(scope),
+        `${entry.name} below the limit`
+      ).toBeUndefined();
+      const high = harness({
+        values: entry.values,
+        rows: [entry.row(at)],
+        now: () => NOW,
+      });
+      const stop = await high.service.check(scope);
+      expect(stop, `${entry.name} at the limit`).toEqual({
+        ...entry.expected,
+        spent: entry.name === "task tokens" ? 10 : at,
+        priceUnknown: false,
+        ask: false,
+      });
+    }
+  });
+
+  it("the project comes before the installation for run, task, ask and cheaper", async () => {
+    const values = {
+      budget: budgetState({
+        company: layer({
+          perRun: 10,
+          perTask: 10,
+          onCap: "stop",
+          cheaperAtAlert: false,
+        }),
+        projects: {
+          "proj-1": layer({
+            limit: 1,
+            perRun: 1,
+            perTask: 1,
+            onCap: "ask",
+            cheaperAtAlert: true,
+          }),
+        },
+      }),
+    };
+    const run = harness({
+      values,
+      rows: [spend({ projectId: "proj-1", runId: "run-1", totalCost: 1 })],
+      now: () => NOW,
+    });
+    expect(
+      await run.service.check({ projectId: "proj-1", runId: "run-1" })
+    ).toMatchObject({ cap: "run", limit: 1, ask: true });
+    const task = harness({
+      values,
+      rows: [spend({ projectId: "proj-1", taskId: "t1", totalCost: 1 })],
+      now: () => NOW,
+    });
+    const taskCard = taskView({ id: "t1", title: "Login" });
+    expect(
+      await task.service.check({
+        projectId: "proj-1",
+        task: taskCard,
+        tasks: [taskCard],
+      })
+    ).toMatchObject({ cap: "task", limit: 1, ask: true });
+
+    const projectCheaper = harness({
+      values: {
+        budget: budgetState({
+          company: layer({ cheaperAtAlert: false }),
+          projects: {
+            "proj-1": layer({
+              limit: 1,
+              warningThreshold: 0.8,
+              cheaperAtAlert: true,
+            }),
+          },
+        }),
+      },
+      rows: [spend({ projectId: "proj-1", totalCost: 0.85 })],
+      now: () => NOW,
+    });
+    expect(await projectCheaper.service.near({ projectId: "proj-1" })).toBe(
+      true
+    );
+    const installationCheaper = harness({
+      values: {
+        budget: budgetState({
+          company: layer({
+            limit: 1,
+            warningThreshold: 0.8,
+            cheaperAtAlert: true,
+          }),
+          projects: {
+            "proj-1": layer({
+              limit: 1,
+              warningThreshold: 0.8,
+              cheaperAtAlert: false,
+            }),
+          },
+        }),
+      },
+      rows: [spend({ projectId: "proj-1", totalCost: 0.85 })],
+      now: () => NOW,
+    });
+    expect(
+      await installationCheaper.service.near({ projectId: "proj-1" })
+    ).toBe(false);
+    expect(await installationCheaper.service.near({})).toBe(true);
+
+    const projectStops = harness({
+      values: {
+        budget: budgetState({
+          company: layer({ limit: 1, onCap: "ask" }),
+          projects: { "proj-1": layer({ limit: 1, onCap: "stop" }) },
+        }),
+      },
+      rows: [spend({ projectId: "proj-1", totalCost: 1 })],
+      now: () => NOW,
+    });
+    expect(
+      await projectStops.service.check({ projectId: "proj-1" })
+    ).toMatchObject({ cap: "project", ask: false });
+  });
+
+  it("a limit of a task written on it comes before the one for each task", async () => {
+    const values = {
+      budget: budgetState({
+        company: layer({ perTask: 1, onCap: "ask" }),
+      }),
+    };
+    const task = taskView({ id: "t1", title: "Login", budgetUsd: 5 });
+    const under = harness({
+      values,
+      rows: [spend({ taskId: "t1", totalCost: 1 })],
+      now: () => NOW,
+    });
+    expect(
+      await under.service.check({
+        task,
+        tasks: [task],
+      })
+    ).toBeUndefined();
+    const reached = harness({
+      values,
+      rows: [spend({ taskId: "t1", totalCost: 5 })],
+      now: () => NOW,
+    });
+    expect(
+      await reached.service.check({
+        task,
+        tasks: [task],
+      })
+    ).toEqual({
+      cap: "task",
+      name: "Login",
+      spent: 5,
+      limit: 5,
+      unit: "money",
+      currency: "USD",
+      priceUnknown: false,
+      ask: false,
+    });
+  });
+
+  it("refuses each bad value with 400 and stores nothing", async () => {
+    const bad: Array<[string, Record<string, any>]> = [
+      ["perRun zero", { perRun: 0 }],
+      ["perRun negative", { perRun: -1 }],
+      ["perRun string", { perRun: "5" }],
+      ["perRun NaN", { perRun: Number.NaN }],
+      ["perTask zero", { perTask: 0 }],
+      ["perTask string", { perTask: "2" }],
+      ["askAbove zero", { askAbove: 0 }],
+      ["agentCaps zero", { agentCaps: { a: 0 } }],
+      ["agentCaps negative", { agentCaps: { a: -1 } }],
+      ["agentCaps string", { agentCaps: { a: "5" } }],
+      ["agentCaps empty key", { agentCaps: { "  ": 1 } }],
+      ["agentCaps array", { agentCaps: [1, 2] }],
+      ["agentCaps null", { agentCaps: null }],
+      ["agentCaps string body", { agentCaps: "nope" }],
+      ["onCap unknown", { onCap: "maybe" }],
+      ["onCap null", { onCap: null }],
+      ["cheaperAtAlert string", { cheaperAtAlert: "yes" }],
+      ["cheaperAtAlert number", { cheaperAtAlert: 1 }],
+    ];
+    for (const [label, body] of bad) {
+      const unit = harness();
+      const result = await rejection(unit.service.update(body));
+      expect(result.thrown, `${label} rejected`).toBe(true);
+      expect(result.code, `${label} status`).toBe(400);
+      expect(unit.update.mock.calls.length, `${label} stored nothing`).toBe(0);
+    }
+
+    const unit = harness();
+    const saved = await unit.service.update({
+      perRun: 2,
+      perTask: 1.5,
+      askAbove: 0.5,
+      agentCaps: { a1: 3 },
+      onCap: "ask",
+      cheaperAtAlert: true,
+    });
+    expect(saved.perRun).toBe(2);
+    expect(saved.perTask).toBe(1.5);
+    expect(saved.askAbove).toBe(0.5);
+    expect(saved.agentCaps).toEqual({ a1: 3 });
+    expect(saved.onCap).toBe("ask");
+    expect(saved.cheaperAtAlert).toBe(true);
+    expect(saved.agentUsage).toEqual([
+      { agentId: "a1", cap: 3, spent: 0, state: "ok" },
+    ]);
+    await unit.service.update({ agentCaps: { b2: 4 } });
+    const replaced = (unit.values.budget as PersistedBudgetState).company!;
+    expect(replaced.agentCaps).toEqual({ b2: 4 });
+    const cleared = await unit.service.update({ perRun: null });
+    expect(cleared.perRun).toBeNull();
+    expect(cleared.perTask).toBe(1.5);
+  });
 });

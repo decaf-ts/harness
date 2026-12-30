@@ -614,9 +614,17 @@ describe("TaskFlowService consult over RAM", () => {
       unit: "money",
       currency: "USD",
       priceUnknown: false,
+      ask: false,
     };
     const disposeGate = registerBudgetGate(bus, {
-      budget: Promise.resolve({ check: async () => stop }),
+      budget: Promise.resolve({
+        check: async () => stop,
+        near: async () => false,
+      }),
+      interactions: {
+        requestApproval: async () => ({ approved: true }),
+      },
+      cost: { priceFor: () => undefined },
       sessions,
       tasks: unit.tasks,
       projects: unit.projects,
@@ -628,6 +636,7 @@ describe("TaskFlowService consult over RAM", () => {
         sessionId: asked.childSessionId,
         agentId: agent.id,
         turnId: "turn-1",
+        runId: "turn-1",
         provider: "pbravo",
         model: "pbravo-model",
       });
