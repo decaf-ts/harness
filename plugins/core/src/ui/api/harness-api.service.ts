@@ -1330,8 +1330,8 @@ export class HarnessUiApi {
    * @description Read one page of the conversations of a workspace, the most recent first
    * @summary Calls `GET /sessions/page`; no archived one is ever in it.
    * @param {SessionPageFilter & { page: number, limit: number }} query - filter, page from 1 and rows of a page.
-   * @return {Observable<SessionListPage<SessionSummary>>} the rows, their total and, with page 1, the pinned and
-   * orchestration ones apart.
+   * @return {Observable<SessionListPage<SessionSummary>>} the rows, their total and, with page 1, the pinned,
+   * orchestration and agent ones apart.
    * @method
    * @memberOf HarnessUiApi
    */

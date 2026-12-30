@@ -957,7 +957,7 @@ interface SessionsPageQuery {
 
 /**
  * One page as the server gives it, from what the fake answers to `sessions` and to its baseline, so a spec states only its
- * conversations: no archived and no delegated one, the pinned and orchestration ones apart, the search over every title.
+ * conversations: no archived and no delegated one, the pinned, orchestration and agent ones apart, the search over every title.
  */
 function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsPageQuery): Observable<unknown> {
   const call = (method: HarnessApiMethod): Observable<any> => {
@@ -987,8 +987,19 @@ function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsP
         : listed
             .filter((session) => !!session.orchestration && !pinned.includes(session.sessionId))
             .map(({ sessionId }) => sessionId);
+      const agentIds = search
+        ? []
+        : listed
+            .filter(
+              (session) =>
+                session.agentMain === true &&
+                !pinned.includes(session.sessionId) &&
+                !orchestrationIds.includes(session.sessionId)
+            )
+            .map(({ sessionId }) => sessionId);
       const rows = listed.filter(
-        ({ sessionId }) => !pinned.includes(sessionId) && !orchestrationIds.includes(sessionId)
+        ({ sessionId }) =>
+          !pinned.includes(sessionId) && !orchestrationIds.includes(sessionId) && !agentIds.includes(sessionId)
       );
       return {
         rows: rows.slice((query.page - 1) * query.limit, query.page * query.limit),
@@ -996,6 +1007,7 @@ function pageOfSessions(api: Record<HarnessApiMethod, unknown>, query: SessionsP
         pinned: query.page === 1 ? listed.filter(({ sessionId }) => pinned.includes(sessionId)) : [],
         orchestrations:
           query.page === 1 ? listed.filter(({ sessionId }) => orchestrationIds.includes(sessionId)) : [],
+        agents: query.page === 1 ? listed.filter(({ sessionId }) => agentIds.includes(sessionId)) : [],
       };
     })
   );

@@ -1924,6 +1924,8 @@ export interface SessionSummary {
   orchestration?: { teamId: string; worktrees: boolean };
   /** Task the conversation belongs to, when it is a task conversation. */
   taskId?: string;
+  /** Whether this is the one main conversation of an agent in its workspace. */
+  agentMain?: boolean;
   /** Whether a turn of the conversation is running now. */
   running?: boolean;
 }
