@@ -2073,14 +2073,24 @@ count, and the amounts of the other currencies of the month are named in
 `uncounted`, never added. A layer may also carry `daily`, a limit of the
 present local day compared with `hardStopThreshold`. `GET /ai/budget` returns
 `scope`, `projectId`, `limit`, `daily`, `currency`, `warningThreshold` and
-`hardStopThreshold` (fractions of the limit), `providerCaps`, `spent`,
+`hardStopThreshold` (fractions of the limit), `providerCaps`, `agentCaps`,
+`perRun`, `perTask`, `onCap`, `askAbove`, `cheaperAtAlert`, `spent`,
 `spentToday`, `spentCurrency`, `warningAt`/`hardStopAt`, `usageRatio`, a
 `state` (`unset` | `ok` | `warning` | `hard-stop`), `dailyState`, `month`
-(`YYYY-MM`), `callsWithoutPrice`, `uncounted`, and per-provider usage (cap,
-spend, ratio, state). A month limit is `hard-stop` when the spend reaches the
+(`YYYY-MM`), `callsWithoutPrice`, `uncounted`, per-provider usage (cap,
+spend, ratio, state) and `agentUsage` (agent id, cap, spend, state), in the
+same order. A month limit is `hard-stop` when the spend reaches the
 limit; `daily` and provider caps use `hardStopThreshold`. `warningAt` and
 `hardStopAt` stay the markers `limit` × threshold. Pass `?scope=project&projectId=…` (or `scopeId=…`) for a
-project layer; the default is the company layer.
+project layer; the default is the company layer. `agentCaps` maps an agent
+profile id to a monthly amount; `perRun` caps one run, `perTask` caps each
+task that carries no `budgetUsd`/`budgetTokens` (it and every task below it,
+by USD spent); `onCap` is `stop` (default) or `ask`; `askAbove` (stored,
+unused until the budget asks slice) and `cheaperAtAlert` (a boolean, default
+false) belong to the effective layer. `perRun`, `perTask`, `onCap`, `askAbove`
+and `cheaperAtAlert` come from the project layer when it sets them, else from
+the installation; `agentCaps` adds both: the project one counts the project's
+calls, the installation one counts all.
 
 ```bash
 curl 'http://127.0.0.1:PORT/ai/budget'
@@ -2092,8 +2102,11 @@ curl -X PUT 'http://127.0.0.1:PORT/ai/budget' \
 
 `PUT /ai/budget` validates the update (limit greater than zero or `null` for
 none, three-letter currency, `0 < warningThreshold <= hardStopThreshold`,
-non-negative per-provider caps, `daily` greater than zero or `null` to take it
-out), persists it, and returns the recomputed view. A body with a field other
+non-negative per-provider caps, `daily`, `perRun`, `perTask`, `askAbove` greater
+than zero or `null` to take them out, `agentCaps` a map of agent id to an
+amount greater than zero that replaces the whole list, `onCap` `stop` or `ask`,
+`cheaperAtAlert` a boolean), persists it, and returns the recomputed view. A
+body with a field other
 than `scope`, `projectId`, `limit` and `currency` may leave out `limit` and
 `currency`, which keep the stored values. The Usage screen's
 **Budgets & caps** editor writes through this route and re-populates from the
@@ -2101,16 +2114,33 @@ response; the budget meter, thresholds, and provider limits on the page read
 `GET /ai/budget`, not a fixture or hard-coded value. A cap that is reached now
 stops the work before the next model call: the agent loop dispatches
 `agent/provider-call` before each provider call, `BudgetGate` asks
-`BudgetService.check` for the company, project, provider and task caps (the
+`BudgetService.check` for the task (its own caps, then `perTask`), the run
+(`perRun`), the agent, the provider, the project and the installation caps (the
 layer caps are of the present local month, and then the `daily` of the day; a task
 cap counts the task and every task below it, by money in USD or by tokens) and
 throws `BudgetReachedError` (`402`) naming the cap; the task settles blocked
 waiting for the person, and raising the cap and using Retry goes on in the same
-conversation. A consult of a called agent is not blocked: it ends `done` with
+conversation. With `onCap: "ask"` (capped per task or run, and from the
+provider, project and installation layers) the call instead asks the person in
+the conversation (`budget_continue`, "Go on over the limit until the end of
+this turn"); allowed, the turn goes on without another check; denied,
+unavailable or a limited device, it stops as above; a stop of the person ends
+the question and the turn and does not block the task. A limit that asks lets
+the task start, and its first call asks. With `cheaperAtAlert` on and the
+installation, project, provider or agent limit in `warning`, the agent loop
+dispatches `agent/provider-route` and `BudgetGate` names the first reserve of
+the turn that costs no more in the same currency and whose provider gives no
+stop; that step uses it as its first model, records a `budget` routing
+fallback, and falls back to the agent's model when it fails. A consult of a
+called agent is not blocked: it ends `done` with
 `The agent stopped: <budgetText>` and wakes the conversation that asked. A task
 cap is `budgetUsd` or `budgetTokens` of the task, set
 through `PATCH /tasks/:id` (`null` clears it). With `HARNESS__AI__COST` off
-nothing is counted, so no cap holds. Model fallback editing stays in the
+nothing is counted, so no cap holds. A workflow block that calls a model
+directly goes through `WorkflowService.useCallGate`, which asks the same
+`check` (run, project, provider, agent) before each call, reserves included; a
+stop, also one that asks, fails the block with the budget text and no reserve
+is tried. Model fallback editing stays in the
 `/routing` editor, which the budget editor's fallback action opens.
 
 ### Evals and prompt evaluation
