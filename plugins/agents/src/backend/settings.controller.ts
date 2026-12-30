@@ -12,8 +12,9 @@ import type { AgentsSettingsService } from "./settings.service.js";
 
 /**
  * @description Routes of the agents plugin settings: `GET` and `PUT /agents/settings`
- * @summary Mounted before the agent controller, so `settings` is answered as itself and
- * never read as the id of an agent. A limited remote device is refused `403`.
+ * @summary `settings` is a literal segment, so the gateway answers it as itself before
+ * `GET /agents/:id` whatever the mount order; the bundle also mounts this controller first.
+ * A limited remote device is refused `403`.
  * @class AgentsSettingsController
  * @category Plugins
  */

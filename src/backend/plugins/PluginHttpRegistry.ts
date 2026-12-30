@@ -205,6 +205,8 @@ interface CompiledControllerRoute {
   path: string;
   regexp: RegExp;
   keys: string[];
+  /** Literal path segments: the more there are, the more specific the route. */
+  staticSegments: number;
   handlerName: string;
   hasResponseParam: boolean;
   passthrough: boolean;
@@ -294,6 +296,18 @@ function compileRoutePath(path: string): { regexp: RegExp; keys: string[] } {
   return { regexp: new RegExp(source, "i"), keys };
 }
 
+function staticSegmentCount(path: string): number {
+  return normalizePath(path)
+    .split("/")
+    .filter(
+      (segment) =>
+        Boolean(segment) &&
+        !segment.startsWith(":") &&
+        segment !== "*" &&
+        !/^\*\w+$/.test(segment)
+    ).length;
+}
+
 function requestMethodName(value: unknown): string {
   const method = Number(value);
   if (!Number.isFinite(method) || method === RequestMethod.ALL) return "all";
@@ -351,6 +365,7 @@ function buildControllerRoutes(controller: any): CompiledControllerRoute[] {
           path,
           regexp,
           keys,
+          staticSegments: staticSegmentCount(path),
           handlerName,
           hasResponseParam,
           passthrough,
@@ -882,6 +897,17 @@ export class PluginHttpRegistry {
     return undefined;
   }
 
+  /**
+   * @description Finds the controller route that answers a request
+   * @summary Every matching controller route is a candidate; the most specific one wins (more
+   * literal segments, then fewer parameters), so a fixed route such as `GET /agents/rules`
+   * answers as itself before `GET /agents/:id` whatever order the controllers were mounted in.
+   * Equal specificity keeps the first mounted route.
+   * @param {string} method - the request method.
+   * @param {string} path - the request path, without query.
+   * @return {{binding: ControllerRouteBinding, route: CompiledControllerRoute, params: Record<string, string>} | undefined} the winning route and its parameters.
+   * @method
+   */
   private findControllerRoute(
     method: string,
     path: string
@@ -892,24 +918,42 @@ export class PluginHttpRegistry {
         params: Record<string, string>;
       }
     | undefined {
+    let best:
+      | {
+          binding: ControllerRouteBinding;
+          route: CompiledControllerRoute;
+          match: RegExpExecArray;
+        }
+      | undefined;
     for (const binding of this.bindings.values()) {
       if (binding.kind !== "controller") continue;
       if (!methodMatches(binding.method, method)) continue;
       const route = binding.route;
       const match = route.regexp.exec(path);
       if (!match) continue;
-      const params: Record<string, string> = {};
-      route.keys.forEach((key, index) => {
-        const raw = match[index + 1] ?? "";
-        try {
-          params[key] = decodeURIComponent(raw);
-        } catch {
-          params[key] = raw;
+      if (best) {
+        if (route.staticSegments < best.route.staticSegments) continue;
+        if (
+          route.staticSegments === best.route.staticSegments &&
+          route.keys.length >= best.route.keys.length
+        ) {
+          continue;
         }
-      });
-      return { binding, route, params };
+      }
+      best = { binding, route, match };
     }
-    return undefined;
+    if (!best) return undefined;
+    const { binding, route, match } = best;
+    const params: Record<string, string> = {};
+    route.keys.forEach((key, index) => {
+      const raw = match[index + 1] ?? "";
+      try {
+        params[key] = decodeURIComponent(raw);
+      } catch {
+        params[key] = raw;
+      }
+    });
+    return { binding, route, params };
   }
 
   private serveSse(

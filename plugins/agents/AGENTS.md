@@ -33,9 +33,10 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 
 - A built plugin cannot import the core: reach the core services by key (`Service.get`) with the
   few shapes written in `src/backend/contracts.ts`, as `plugins/commands` does.
-- `GET` and `PUT /agents/settings`, the `/agents/rules*` routes and `GET /agents/tools` match
-  before `GET /agents/:id` in the plugin route table: the settings controller is registered
-  first, then the rules controller, and `tools` is declared before `:id`. Keep that order.
+- `GET` and `PUT /agents/settings`, the `/agents/rules*` routes and `GET /agents/tools` answer
+  as themselves before `GET /agents/:id`: the gateway prefers a literal segment over a parameter
+  whatever the mount order, and the bundle still registers the settings controller first, then
+  the rules controller, with `tools` declared before `:id` as belt and braces.
 - Only the settings and rules services check the values: the bundle applies
   `expose("never")(AgentsSettings)` and `expose("never")(AgentRule)` so no generated route
   writes a row. An agent's `rules` choice is stored as only what differs from the default
