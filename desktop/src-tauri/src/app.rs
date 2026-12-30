@@ -166,6 +166,8 @@ struct Inner {
     server: Option<ServerHandle>,
     cancel: Arc<AtomicBool>,
     generation: u64,
+    /// Generation whose main window was already shown by `page_ready` or its limit.
+    page_shown: u64,
     pending_origin: Option<Url>,
     quitting: bool,
     /// Origin of the server whose port `ready` announced.
@@ -829,6 +831,7 @@ fn begin_pipeline(app: AppHandle, reload_main: bool) {
         let mut inner = state.lock_inner();
         inner.generation += 1;
         let generation = inner.generation;
+        inner.page_shown = 0;
         inner.phase = Phase::Preparing;
         inner.step = "preparing";
         inner.progress = 0.0;
@@ -1056,9 +1059,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                     fail(app, generation, format!("Could not open the main window: {error}"));
                     return;
                 }
-                if let Some(splash) = app.get_webview_window("splash") {
-                    let _ = splash.destroy();
-                }
+                wait_page_ready(app, generation);
             }
         }
         ServerEvent::Voice(config) => {
@@ -1145,9 +1146,7 @@ fn handle_server_event(app: &AppHandle, generation: u64, prepared_id: &str, even
                 fail(app, generation, format!("Could not open the main window: {error}"));
                 return;
             }
-            if let Some(splash) = app.get_webview_window("splash") {
-                let _ = splash.destroy();
-            }
+            wait_page_ready(app, generation);
         }
         ServerEvent::EndedBeforeReady { code } => {
             let last = state.lock_inner().last_error.clone();
@@ -1224,12 +1223,6 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
     let state = app.state::<AppState>();
     let folders = state.folders.clone();
     let downloads_dir = folders.user_downloads.clone();
-    let (hidden, close_to_tray) = {
-        let inner = state.lock_inner();
-        (inner.hidden, inner.close_to_tray)
-    };
-    let tray_present = state.tray_present();
-    let hide = tray::starts_hidden(hidden, close_to_tray, tray_present);
     // A restart asked from the page reopens the app at the same path and query;
     // the server port may differ between starts, so only that part is kept.
     let load_target = crate::window::take_return_page(&state.folders.return_page)
@@ -1418,10 +1411,7 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
         // from here (not right after `build`) guarantees the order.
         webview.load_uri(&load);
     })?;
-    if !hide {
-        let _ = window.show();
-        let _ = window.set_focus();
-    }
+    // The window stays hidden until the page says `page_ready` or its limit passes.
     Ok(())
 }
 
@@ -1721,6 +1711,122 @@ pub fn restart_app_at(view: WebviewWindow, app: AppHandle, path: String) -> Resu
     Ok(())
 }
 
+/// What a `page_ready` report does to the main window.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum PageReadyOutcome {
+    /// Show the main window and close the splash.
+    Show,
+    /// The start is hidden in the tray: close the splash and keep the window hidden.
+    KeepHidden,
+}
+
+/// Longest the shell waits for `page_ready` after the page began to load.
+const PAGE_READY_LIMIT: Duration = Duration::from_secs(10);
+
+/// Whether this generation still has to show the main window once.
+fn should_show_page(generation: u64, shown: u64) -> bool {
+    generation != shown
+}
+
+/// Rules of a `page_ready` report: only the main window at the app origin, once for each start,
+/// and a hidden start stays hidden.
+fn page_ready_rules(
+    window: &str,
+    page_is_app: bool,
+    hidden_start: bool,
+    close_to_tray: bool,
+    tray_present: bool,
+) -> Result<PageReadyOutcome, &'static str> {
+    if window != "main" {
+        return Err("Only the main window may report ready");
+    }
+    if !page_is_app {
+        return Err("Only the app page may report ready");
+    }
+    Ok(if tray::starts_hidden(hidden_start, close_to_tray, tray_present) {
+        PageReadyOutcome::KeepHidden
+    } else {
+        PageReadyOutcome::Show
+    })
+}
+
+/// Shows the main window and closes the splash once for each start generation.
+fn show_main_window_once(app: &AppHandle, generation: u64) {
+    let state = app.state::<AppState>();
+    let outcome = {
+        let mut inner = state.lock_inner();
+        if inner.generation != generation || inner.cancel.load(Ordering::SeqCst) {
+            return;
+        }
+        if !should_show_page(generation, inner.page_shown) {
+            return;
+        }
+        let tray_present = state.tray_present();
+        let outcome = match page_ready_rules(
+            "main",
+            true,
+            inner.hidden,
+            inner.close_to_tray,
+            tray_present,
+        ) {
+            Ok(outcome) => outcome,
+            Err(_) => return,
+        };
+        inner.page_shown = generation;
+        outcome
+    };
+    if outcome == PageReadyOutcome::Show {
+        if let Some(main) = app.get_webview_window("main") {
+            let _ = main.show();
+            let _ = main.set_focus();
+        }
+    }
+    if let Some(splash) = app.get_webview_window("splash") {
+        let _ = splash.destroy();
+    }
+}
+
+/// Shows the main window and closes the splash when `page_ready` does not arrive in the limit.
+fn wait_page_ready(app: &AppHandle, generation: u64) {
+    let handle = app.clone();
+    std::thread::spawn(move || {
+        std::thread::sleep(PAGE_READY_LIMIT);
+        let show = handle.clone();
+        let _ = handle.run_on_main_thread(move || show_main_window_once(&show, generation));
+    });
+}
+
+/// Reports that the page is painted and ready to be shown. Only the main window of the app origin
+/// may call it; the shell then shows the window and closes the splash, unless the start is hidden.
+#[tauri::command]
+pub fn page_ready(view: WebviewWindow, app: AppHandle) -> Result<(), String> {
+    let state = app.state::<AppState>();
+    let (origin, generation, hidden, close_to_tray) = {
+        let inner = state.lock_inner();
+        (
+            inner.origin.clone(),
+            inner.generation,
+            inner.hidden,
+            inner.close_to_tray,
+        )
+    };
+    let origin = origin.ok_or_else(|| "The app page is not ready".to_string())?;
+    let page_is_app = view
+        .url()
+        .map(|url| crate::window::is_app_origin(&url, &origin))
+        .unwrap_or(false);
+    page_ready_rules(
+        view.label(),
+        page_is_app,
+        hidden,
+        close_to_tray,
+        state.tray_present(),
+    )
+    .map_err(str::to_string)?;
+    show_main_window_once(&app, generation);
+    Ok(())
+}
+
 /// Starts dragging the orb: the thread follows the root pointer until
 /// `orb_drag_end`. Only the orb window may call it.
 #[tauri::command]
@@ -2007,6 +2113,7 @@ pub fn setup(
             server: None,
             cancel: Arc::new(AtomicBool::new(false)),
             generation: 0,
+            page_shown: 0,
             pending_origin: None,
             quitting: false,
             origin: None,
@@ -2133,6 +2240,29 @@ pub fn on_window_event(window: &Window, event: &WindowEvent) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn page_ready_rules_refuse_other_window_and_origin_and_keep_hidden_starts_hidden() {
+        assert!(page_ready_rules("splash", true, false, false, false).is_err());
+        assert!(page_ready_rules("main", false, false, false, false).is_err());
+        assert_eq!(
+            page_ready_rules("main", true, false, false, false).unwrap(),
+            PageReadyOutcome::Show
+        );
+        assert_eq!(
+            page_ready_rules("main", true, true, true, true).unwrap(),
+            PageReadyOutcome::KeepHidden
+        );
+        // A hidden start with close to tray off and no tray host is a normal start.
+        assert_eq!(
+            page_ready_rules("main", true, true, false, false).unwrap(),
+            PageReadyOutcome::Show
+        );
+        // Once for each start generation.
+        assert!(should_show_page(7, 0));
+        assert!(!should_show_page(7, 7));
+        assert!(should_show_page(8, 7));
+    }
 
     #[test]
     fn quit_grace_outlives_the_server_stop_limit() {
