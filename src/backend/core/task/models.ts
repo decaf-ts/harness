@@ -163,6 +163,14 @@ export class Task extends Model {
   @prop()
   stoppedBy?: "person" | "agent";
 
+  /** The asked agent only answers: it changes nothing and asks nobody. */
+  @prop()
+  answerOnly?: boolean;
+
+  /** How a talk ended without an answer. */
+  @prop()
+  endedBy?: "failed" | "stopped";
+
   /** Whether worktrees are asked for the task. */
   @prop()
   worktrees?: boolean;

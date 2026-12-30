@@ -2196,6 +2196,13 @@ export class SessionsApiService extends Service {
         .catch((error: unknown) =>
           log.warn(`Could not stop every sub-agent of "${sessionId}"`, error)
         );
+      try {
+        await Service.get<TaskFlowService>(
+          "harness-task-flow"
+        ).conversationClosed(sessionId, ...args);
+      } catch (error: unknown) {
+        log.warn(`Could not end the talks of "${sessionId}"`, error);
+      }
     }
     log.info(`Cancel requested for session "${sessionId}"`, {
       cancelled,

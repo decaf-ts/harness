@@ -18,7 +18,7 @@ import { taskMovable } from "../../core/task/moveTask";
 import { orchestrationUsage } from "../../core/task/usage";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { TaskService } from "../../core/task/TaskService";
-import type { BoardView } from "../../core/task/types";
+import { TASK_KINDS, type BoardView } from "../../core/task/types";
 import { requestIsLimitedDevice } from "../auth/approval-access";
 import {
   agentModelOf,
@@ -135,7 +135,10 @@ export class BoardController {
       }
       throw error;
     }
-    const list = await tasks().list({ sessionId: id }, this.context);
+    const list = await tasks().list(
+      { sessionId: id, kinds: TASK_KINDS },
+      this.context
+    );
     const reports = await tasks().countReports(
       list.map((task) => task.id),
       this.context
@@ -210,7 +213,7 @@ export class BoardController {
     const rows = await Service.get<CostService>("harness-cost").all(
       this.context
     );
-    const all = await tasks().list({}, this.context);
+    const all = await tasks().list({ kinds: TASK_KINDS }, this.context);
     const now = Date.now();
     const byId = new Map(all.map((task) => [task.id, task]));
     const limited = requestIsLimitedDevice(headers);

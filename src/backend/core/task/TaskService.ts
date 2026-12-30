@@ -49,6 +49,7 @@ import type {
 } from "./types";
 import {
   ACTIVE_TASK_STATUSES,
+  OFF_BOARD_KINDS,
   TASK_KINDS,
   TASK_MESSAGE_KINDS,
   TASK_PRIORITIES,
@@ -125,6 +126,8 @@ export interface TaskSettlePatch {
   notesToldAt?: number | null;
   /** Who stopped the agent last; `null` clears it once it starts again. */
   stoppedBy?: "person" | "agent" | null;
+  /** How a talk ended without an answer; `null` clears it. */
+  endedBy?: "failed" | "stopped" | null;
   worktrees?: boolean | null;
   /** After-merge choice of the task; `null` clears it. */
   afterMerge?: "remove" | "keep-branch" | "keep" | null;
@@ -141,6 +144,28 @@ export interface TaskSettlePatch {
   kind?: TaskKind | null;
   expectedRevision?: number;
   expectedHolder?: string | null;
+}
+
+/**
+ * @description Request of {@link TaskService.createTalk}
+ * @summary A request of one agent to another: a row of kind `talk`, priority
+ * `medium`, status `todo`, with the workspace and project of the caller and
+ * the task above it when there is one.
+ * @interface TaskTalkInput
+ * @category Tasks
+ */
+export interface TaskTalkInput {
+  title: string;
+  /** The text of the request: 1 to 20,000 characters. */
+  description: string;
+  agentProfileId: string;
+  requesterSessionId: string;
+  /** The asked agent only answers. */
+  answerOnly?: boolean;
+  workspaceId?: string;
+  projectId?: string;
+  teamId?: string;
+  parentId?: string;
 }
 
 /**
@@ -434,6 +459,13 @@ function noticeValue(value: unknown): "due" | "sent" {
 function stoppedByValue(value: unknown): "person" | "agent" {
   if (value !== "person" && value !== "agent") {
     throw new TaskError("stoppedBy must be one of person, agent");
+  }
+  return value;
+}
+
+function endedByValue(value: unknown): "failed" | "stopped" {
+  if (value !== "failed" && value !== "stopped") {
+    throw new TaskError("endedBy must be one of failed, stopped");
   }
   return value;
 }
@@ -765,7 +797,7 @@ export class TaskService extends Service {
    * @param {string} [filter.workspaceId] - restrict to one workspace.
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
-   * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kinds `consult` and `list`.
+   * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kinds of {@link OFF_BOARD_KINDS}.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -839,7 +871,7 @@ export class TaskService extends Service {
         const kind = row.kind ?? "work";
         if (filter.kinds) {
           if (!filter.kinds.includes(kind)) return false;
-        } else if (kind === "consult" || kind === "list") {
+        } else if (OFF_BOARD_KINDS.includes(kind)) {
           return false;
         }
         if (scoped && !scoped.has(row.id)) return false;
@@ -857,7 +889,7 @@ export class TaskService extends Service {
   /**
    * @description Read one page of tasks of the given statuses, the last changed first
    * @summary Ordered by `updatedAt` descending, then `id` ascending, so a page
-   * never repeats or skips a task; the rows of the kind `list` are left out.
+   * never repeats or skips a task; the rows of the kinds of {@link OFF_BOARD_KINDS} are left out.
    * A page after the last one has no rows and the same total.
    * @param {{ statuses: readonly TaskStatus[]; projectId?: string }} filter - statuses to include and optional project.
    * @param {number} page - page number from 1.
@@ -884,7 +916,13 @@ export class TaskService extends Service {
     });
     const pager = await repository
       .select()
-      .where(where.and(Condition.attr<Task>("kind").dif("list")))
+      .where(
+        OFF_BOARD_KINDS.reduce(
+          (condition, kind) =>
+            condition.and(Condition.attr<Task>("kind").dif(kind)),
+          where
+        )
+      )
       .orderBy("updatedAt", OrderDirection.DSC)
       .thenBy("id", OrderDirection.ASC)
       .paginate(limit, ...ctxArgs);
@@ -1099,6 +1137,85 @@ export class TaskService extends Service {
         120
       ),
       sessionId: text(request.sessionId, "sessionId", 120),
+      createdAt: now,
+      updatedAt: now,
+    });
+    const created = await this.tasks().create(row, ...args);
+    this.notify();
+    return this.view(created);
+  }
+
+  /**
+   * @description Store a request of one agent to another as a task of kind `talk`
+   * @summary One write inside the store queue: the row starts `todo` with priority
+   * `medium`, never appears on the board, and keeps the answer mode, the
+   * conversation that asked, the workspace and project of the caller and the
+   * task above it when there is one.
+   * @param {TaskTalkInput} input - the request, its agent and caller.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the stored talk.
+   * @throws {TaskError} (400) when the request is malformed.
+   * @category Tasks
+   */
+  async createTalk(
+    input: TaskTalkInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    return this.enqueue(() => this.createTalkRow(input, ...args));
+  }
+
+  private async createTalkRow(
+    input: TaskTalkInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    if (!input || typeof input !== "object") {
+      throw new TaskError("A talk request is required");
+    }
+    if (input.answerOnly !== undefined && typeof input.answerOnly !== "boolean") {
+      throw new TaskError("answerOnly must be a boolean");
+    }
+    const parentId = optionalText(input.parentId, "parentId", 120);
+    if (parentId) await this.row(parentId, ...args);
+    const workspaceId = optionalText(input.workspaceId, "workspaceId", 120);
+    let projectId = optionalText(input.projectId, "projectId", 120);
+    if (workspaceId) {
+      const projects = Service.get<ProjectService>("harness-projects");
+      if (!projectId) {
+        projectId = await projects.projectOf({ workspaceId }, ...args);
+      } else {
+        await this.assertProjectWorkspace(projectId, workspaceId, ...args);
+      }
+    }
+    const agentProfileId = text(input.agentProfileId, "agentProfileId", 120);
+    await this.assertAgentProfile(agentProfileId, ...args);
+    const existing = (await this.tasks()
+      .select()
+      .execute(...args)) as Task[];
+    const now = Date.now();
+    const row = new Task({
+      id: randomUUID(),
+      title: text(input.title, "title", 240),
+      description: text(input.description, "description", MAX_MESSAGE_CHARS),
+      status: "todo",
+      priority: DEFAULT_PRIORITY,
+      projectId,
+      workspaceId,
+      parentId,
+      agentProfileId,
+      teamId: optionalText(input.teamId, "teamId", 120),
+      source: "local",
+      order: existing.filter(
+        (entry) => entry.projectId === projectId && entry.source === "local"
+      ).length,
+      kind: "talk",
+      answerOnly: input.answerOnly === true ? true : undefined,
+      revision: 0,
+      acceptance: [],
+      requesterSessionId: text(
+        input.requesterSessionId,
+        "requesterSessionId",
+        120
+      ),
       createdAt: now,
       updatedAt: now,
     });
@@ -2289,7 +2406,11 @@ export class TaskService extends Service {
       if (nextStatus !== current.status) {
         let allowed = PROGRAM_TRANSITIONS[current.status].includes(nextStatus);
         if (current.status === "in_progress" && nextStatus === "done") {
-          allowed = (nextKind ?? "work") === "consult";
+          const kind = nextKind ?? "work";
+          allowed = kind === "consult" || kind === "talk";
+        }
+        if (current.status === "todo" && nextStatus === "done") {
+          allowed = (nextKind ?? "work") === "talk";
         }
         if (!allowed) {
           throw new TaskTransitionError(
@@ -2357,6 +2478,12 @@ export class TaskService extends Service {
           : patch.stoppedBy === null
             ? undefined
             : stoppedByValue(patch.stoppedBy);
+      const endedBy =
+        patch.endedBy === undefined
+          ? current.endedBy
+          : patch.endedBy === null
+            ? undefined
+            : endedByValue(patch.endedBy);
       const worktrees =
         patch.worktrees === undefined
           ? current.worktrees
@@ -2455,6 +2582,7 @@ export class TaskService extends Service {
         notice: clearedValue(current.notice, notice),
         notesToldAt: clearedValue(current.notesToldAt, notesToldAt),
         stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
+        endedBy: clearedValue(current.endedBy, endedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
         afterMerge: clearedValue(current.afterMerge, afterMerge),
         folderKept: clearedValue(current.folderKept, folderKept),
@@ -2897,7 +3025,7 @@ export class TaskService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<TaskGraphView> {
     const all = ((await this.tasks().select().execute(...args)) as Task[]).filter(
-      (row) => (row.kind ?? "work") !== "consult" && (row.kind ?? "work") !== "list"
+      (row) => !OFF_BOARD_KINDS.includes(row.kind ?? "work")
     );
     const allDeps = (await this.dependencies()
       .select()
@@ -3133,6 +3261,12 @@ export class TaskService extends Service {
         : {}),
       ...(row.stoppedBy !== undefined && row.stoppedBy !== null
         ? { stoppedBy: row.stoppedBy }
+        : {}),
+      ...(row.answerOnly !== undefined && row.answerOnly !== null
+        ? { answerOnly: row.answerOnly }
+        : {}),
+      ...(row.endedBy !== undefined && row.endedBy !== null
+        ? { endedBy: row.endedBy }
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }

@@ -1,7 +1,7 @@
 import type { CostRow } from "../cost/CostRow";
 import { foldGroups, type CostGroup } from "../cost/days";
 import { sumCost, taskOfRow } from "./cost";
-import type { TaskStatus, TaskView } from "./types";
+import { OFF_BOARD_KINDS, type TaskStatus, type TaskView } from "./types";
 
 /**
  * @description What an orchestration spent, by task, by agent and by model
@@ -81,12 +81,15 @@ export function orchestrationUsage(input: {
         totalCost: row.totalCost,
       }) as CostRow
   );
+  const carded = tasks.filter(
+    (task) => !OFF_BOARD_KINDS.includes(task.kind ?? "work")
+  );
   const parents = new Set(
-    tasks
+    carded
       .map((task) => task.parentId)
       .filter((id): id is string => Boolean(id))
   );
-  const finished = tasks.filter(
+  const finished = carded.filter(
     (task) => task.status === "done" && !parents.has(task.id)
   ).length;
   const line = sumCost(counted);
@@ -96,7 +99,7 @@ export function orchestrationUsage(input: {
       : undefined;
   return {
     rows: foldGroups(normalized),
-    tasks: tasks.map((task) => ({
+    tasks: carded.map((task) => ({
       taskId: task.id,
       title: task.title,
       status: task.status,

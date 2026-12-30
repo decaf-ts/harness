@@ -253,6 +253,86 @@ describe("an agentic run of a task", () => {
     expect(read.status).toBe("done");
   });
 
+  it("a run goes on for another task, and its cost, its view and its session have that task", async () => {
+    const agent = await createAgent();
+    const firstTask = randomUUID();
+    const secondTask = randomUUID();
+    mock.enqueue({
+      text: "First.\nSTATUS: DONE",
+      finishReason: "stop",
+      usage: { inputTokens: 20, outputTokens: 10 },
+    });
+    const started = await runs.start({
+      rootAgentId: agent.id,
+      prompt: "First task.",
+      taskId: firstTask,
+      wait: true,
+    });
+    mock.enqueue({
+      text: "Second.\nSTATUS: DONE",
+      finishReason: "stop",
+      usage: { inputTokens: 30, outputTokens: 5 },
+    });
+    await runs.continueRun(started.runId, {
+      prompt: "Second task.",
+      messageId: "another-task-1",
+      source: { kind: "task", taskId: secondTask },
+    });
+    await waitFor(
+      async () => runs.get(started.runId),
+      (view) => view.status === "done" && view.turn === 2,
+      10_000
+    );
+    const view = await runs.get(started.runId);
+    expect(view.taskId).toBe(secondTask);
+    expect(view.rootSessionId).toBe(started.rootSessionId);
+    const session = await sessions.getSession(started.rootSessionId);
+    expect(session.taskId).toBe(secondTask);
+    const history = await sessions.history(started.runId);
+    const continues = history.filter(
+      (event) => event.type === "agentic/run-continue"
+    );
+    expect(continues).toHaveLength(1);
+    expect(continues[0].payload?.taskId).toBe(secondTask);
+    const rows = Service.get<any>("harness-cost")
+      .rows()
+      .filter((entry: any) => entry.runId === started.runId);
+    expect(new Set(rows.map((row: any) => row.taskId))).toEqual(
+      new Set([firstTask, secondTask])
+    );
+  });
+
+  it("read again after a restart it has the last task", async () => {
+    const agent = await createAgent();
+    const firstTask = randomUUID();
+    const secondTask = randomUUID();
+    mock.enqueue({ text: "First.\nSTATUS: DONE", finishReason: "stop" });
+    const started = await runs.start({
+      rootAgentId: agent.id,
+      prompt: "First task.",
+      taskId: firstTask,
+      wait: true,
+    });
+    mock.enqueue({ text: "Second.\nSTATUS: DONE", finishReason: "stop" });
+    await runs.continueRun(started.runId, {
+      prompt: "Second task.",
+      messageId: "last-task-1",
+      source: { kind: "task", taskId: secondTask },
+    });
+    await waitFor(
+      async () => runs.get(started.runId),
+      (view) => view.status === "done" && view.turn === 2,
+      10_000
+    );
+    (runs as any).active.clear();
+    const read = await runs.get(started.runId);
+    expect(read.taskId).toBe(secondTask);
+    expect(read.turn).toBe(2);
+    expect(read.status).toBe("done");
+    const session = await sessions.getSession(started.rootSessionId);
+    expect(session.taskId).toBe(secondTask);
+  });
+
   it("the stream of a continued run ends at the last end", async () => {
     const agent = await createAgent();
     mock.enqueue({ text: "First.\nSTATUS: DONE", finishReason: "stop" });
