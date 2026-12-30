@@ -533,6 +533,7 @@ describe("the agent pane", () => {
     const navigate = vi.spyOn(router, "navigate").mockResolvedValue(true);
     await click("agents-menu");
     await until(() => expect(byId("agents-talk")).not.toBeNull());
+    expect(byId("agents-talk")!.textContent).toContain("Talk");
     find<HTMLElement>('[data-testid="agents-talk"]')!.click();
     await until(() => expect(api["openAgentConversation"]).toHaveBeenCalledWith({ agentId: "a", workspaceId: "ws-1" }));
     await until(() =>
