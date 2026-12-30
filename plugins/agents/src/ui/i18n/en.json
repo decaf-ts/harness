@@ -68,6 +68,8 @@
       "approvalMode": "Approval mode",
       "useMemory": "Memory",
       "useMemoryHelp": "Adds what was kept for this agent and offers the memory tools.",
+      "askCode": "May ask for code",
+      "askCodeHelp": "From a conversation, it may open a card with a folder, checks and a review. On by itself for who leads others in a team.",
       "projectInstructions": "Project instructions",
       "projectInstructionsHelp": "Adds the instruction files of the folder of the conversation.",
       "instructionsFolder": "Instructions folder",

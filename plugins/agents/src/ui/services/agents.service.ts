@@ -23,7 +23,7 @@ import type {
   UpdateAgentProfileRequest,
 } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import type { AgentApprovalHeaders, AgentToolView } from "../../shared/contracts.js";
+import type { AgentApprovalHeaders, AgentTeamView, AgentToolView } from "../../shared/contracts.js";
 import { groupAgents } from "../helpers/list";
 import { fieldRefusals, reasonOf, sentence } from "../helpers/values";
 import { AGENTS_TRANSPORT } from "../transport/agents.transport";
@@ -105,6 +105,7 @@ export class DcfHarnessAgentsService {
   private loadingModels = false;
   private loadingTools = false;
   private loadingSkills = false;
+  private loadingTeams = false;
   private focusTurn = 0;
 
   /** Id of the right position of the section, which the list controls. */
@@ -138,6 +139,8 @@ export class DcfHarnessAgentsService {
   readonly tools = signal<readonly AgentToolView[] | null>(null);
   /** The skill catalogue; `null` until it is read. */
   readonly skills = signal<readonly SkillCatalogEntry[] | null>(null);
+  /** The teams; `null` until they are read. */
+  readonly teams = signal<readonly AgentTeamView[] | null>(null);
 
   /** The agents as the screen shows them: the server rows with the changes on the way or refused. */
   readonly agents = computed<readonly AgentProfileView[]>(() => {
@@ -234,6 +237,25 @@ export class DcfHarnessAgentsService {
       this.providers.set(providers);
     } finally {
       this.loadingModels = false;
+    }
+  }
+
+  /**
+   * @description Read the teams once, for who leads others in one
+   * @summary Read once; a failed read leaves an empty list, so the switch is never stuck disabled.
+   * @return {Promise<void>} resolves once they are read.
+   * @method
+   */
+  async loadTeams(): Promise<void> {
+    if (this.teams() !== null || this.loadingTeams) return;
+    this.loadingTeams = true;
+    try {
+      const teams = await withinLimit(this.transport.teams());
+      this.teams.set(Array.isArray(teams) ? teams : []);
+    } catch {
+      this.teams.set([]);
+    } finally {
+      this.loadingTeams = false;
     }
   }
 

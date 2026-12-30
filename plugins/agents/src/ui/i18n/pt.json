@@ -68,6 +68,8 @@
       "approvalMode": "Modo de aprovação",
       "useMemory": "Memória",
       "useMemoryHelp": "Acrescenta o que foi guardado para este agente e oferece as ferramentas de memória.",
+      "askCode": "Pode pedir código",
+      "askCodeHelp": "A partir de uma conversa, pode abrir um cartão com pasta, verificações e revisão. Já vem ligado para quem lidera outros em uma equipe.",
       "projectInstructions": "Instruções do projeto",
       "projectInstructionsHelp": "Acrescenta os arquivos de instrução da pasta da conversa.",
       "instructionsFolder": "Pasta de instruções",

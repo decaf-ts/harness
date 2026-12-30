@@ -128,6 +128,10 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   Under the project-instructions switch the Instructions card holds the folder
   field (`ngx-decaf-harness-folder-field`) and, while a folder is set, the file
   field; both save on leaving the field and a refusal shows under it.
+  In What it may use, right after Memory, "May ask for code" (`agents-ask-code`,
+  `agents.field.askCode`) shows `askCode`; absent it is on for an agent that
+  leads others in a team, off otherwise, and it is disabled until the teams are
+  read.
   A window closes on Cancel without a question; Escape, the mask and the close button ask when
   something changed; the focus goes back to the button that opened it. A refused wide save asks
   the shared `ngx-decaf-harness-approval-question` (PIN once, credential for the page).

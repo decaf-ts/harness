@@ -323,6 +323,16 @@
             (changeEvent)="commitSwitch('useMemory', $event)"
           ></ngx-decaf-checkbox>
         </ngx-decaf-harness-settings-item>
+        <ngx-decaf-harness-settings-item [theme]="rowTheme()" label="agents.field.askCode" helperText="agents.field.askCodeHelp">
+          <ngx-decaf-checkbox
+            [name]="uid() + '-ask-code'"
+            [switcher]="true"
+            data-testid="agents-ask-code"
+            [checked]="askCodeOn(agent)"
+            [disabled]="state.teams() === null"
+            (changeEvent)="commitSwitch('askCode', $event)"
+          ></ngx-decaf-checkbox>
+        </ngx-decaf-harness-settings-item>
         <div [class]="resolvedTheme().fields + ' mt-4'" data-testid="agents-use-pair">
           <div [class]="resolvedTheme().field">
             <ngx-decaf-label [for]="uid() + '-approval-mode'" label="agents.field.approvalMode"></ngx-decaf-label>

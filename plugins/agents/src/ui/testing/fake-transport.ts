@@ -66,6 +66,7 @@ const PATCH_FIELDS = new Set([
   "approvalMode",
   "useMemory",
   "projectInstructions",
+  "askCode",
   "instructionsFolder",
   "instructionsFile",
   "memory",
@@ -197,6 +198,7 @@ function snapshotOf(row: AgentProfileView): AgentProfileSnapshot {
     approvalMode: row.approvalMode,
     useMemory: row.useMemory,
     projectInstructions: row.projectInstructions,
+    ...(row.askCode !== undefined ? { askCode: row.askCode } : {}),
     instructionsFolder: row.instructionsFolder,
     instructionsFile: row.instructionsFile,
     memory: row.memory,
@@ -296,6 +298,11 @@ export function fakeAgentsTransport(
       projectInstructions: has("projectInstructions")
         ? parseBoolean(patch.projectInstructions, "projectInstructions")
         : (current.projectInstructions ?? true),
+      askCode: has("askCode")
+        ? patch.askCode === null
+          ? undefined
+          : parseBoolean(patch.askCode, "askCode")
+        : current.askCode,
       instructionsFolder: has("instructionsFolder")
         ? optionalText(patch.instructionsFolder, "instructionsFolder", AGENT_PROFILE_LIMITS.instructionsFolder.max)
         : current.instructionsFolder,

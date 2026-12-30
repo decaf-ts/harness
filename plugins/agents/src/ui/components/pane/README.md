@@ -24,13 +24,18 @@ placed in the Agents tab through the `part` input.
   refusal of the server shows under the field). Under it, only while the agent has a folder, the
   file of the folder (`agents-instructions-file`, `placeholder="AGENTS.md"`, empty means
   `AGENTS.md`).
+- What it may use: the Memory switch, then "May ask for code" (`agents-ask-code`,
+  `agents.field.askCode` and `agents.field.askCodeHelp`), checked from
+  `askCode`, or from whether the agent leads another place in a team
+  (`parentNodeId`) when absent; off and disabled until `teams` is read; a change
+  sends `{ askCode: true | false }`.
 - `part="status"`: saving, the failed save with Retry, and a refused action (for example a delete of
   an agent that is in a team, which names the team and deletes nothing).
 
 The pane also sets the tabpanel id and name of the section around it, for the tabs of the list.
 Test ids: `agents-pane-body`, `agents-pane-header`, `agents-name-input`, `agents-role-input`,
 `agents-department-input`, `agents-description-input`, `agents-persona-input`,
-`agents-approval-select`, `agents-use-memory`, `agents-project-instructions`,
+`agents-approval-select`, `agents-use-memory`, `agents-ask-code`, `agents-project-instructions`,
 `agents-instructions-folder`, `agents-instructions-file`,
 `agents-reply-select`, `agents-effort-select`, `agents-max-tokens-input`, `agents-state`,
 `agents-publish`, `agents-menu`, `agents-talk`, `agents-pause`, `agents-resume`, `agents-pause-modal`,
