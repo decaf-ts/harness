@@ -67,6 +67,7 @@ const NO_CONVERSATION: Readonly<Record<string, string>> = {
   AgentProfileVersion: "studio agent profile snapshot, not a conversation",
   AutoResumeState: "single process crash-loop flag, not a conversation",
   BrandingAsset: "application branding asset, not a conversation",
+  ChangeRecord: "change trail of a project or a budget, not a conversation",
   BrowserSettings: "plugin settings row, not a conversation",
   CliProfile: "CLI login profile, not a conversation",
   CliProvider: "CLI provider row, not a conversation",

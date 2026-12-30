@@ -2654,6 +2654,7 @@ export async function bootstrapHarnessServer(
     interactions,
     workspace: Service.get<WorkspaceRegistry>("harness-workspace-registry"),
     workflows,
+    projects: Service.get<ProjectService>("harness-projects"),
     consults:
       options.listens !== false && includesWebSurface(profile)
         ? Service.get<SubagentService>("harness-subagents")

@@ -372,6 +372,14 @@ class BudgetedLlm implements LlmServiceLike {
   }
 }
 
+function tryService<T>(key: string): T | undefined {
+  try {
+    return Service.get<any>(key) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * @description Orchestrates multi-agent agentic runs.
  * @summary Starts from a root agent profile, resolves the delegation tree (a
@@ -627,15 +635,19 @@ export class AgenticRunService extends Service {
       const scopeProjectId = optionalText(request?.projectId);
       const scopeWorkspaceId = optionalText(request?.workspaceId);
       if (scopeProjectId || scopeWorkspaceId) {
-        const projects = Service.get<ProjectService>("harness-projects");
-        const stop = await projects.stopped(
-          {
-            ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
-            ...(scopeWorkspaceId ? { workspaceId: scopeWorkspaceId } : {}),
-          },
-          ...args
+        const projects = tryService<Pick<ProjectService, "stopped">>(
+          "harness-projects"
         );
-        if (stop) throw new ProjectPausedError(stop);
+        if (projects) {
+          const stop = await projects.stopped(
+            {
+              ...(scopeProjectId ? { projectId: scopeProjectId } : {}),
+              ...(scopeWorkspaceId ? { workspaceId: scopeWorkspaceId } : {}),
+            },
+            ...args
+          );
+          if (stop) throw new ProjectPausedError(stop);
+        }
       }
     }
     const role =

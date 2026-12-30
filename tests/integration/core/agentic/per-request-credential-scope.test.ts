@@ -283,6 +283,9 @@ describe("AgenticRunService per-request credential scope (RAM session log)", () 
       const spy = vi.spyOn(Service, "get").mockImplementation(((key: string) => {
         if (key === "harness-projects") {
           return {
+            async stopped() {
+              throw failure;
+            },
             async get() {
               throw failure;
             },
