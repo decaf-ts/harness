@@ -45,6 +45,15 @@ list, with `"kind": "cli"` and the id of its provider (`<cli>-cli`):
 Its program gives the quota: no address of a provider is called. A window of one model has `model`. A CLI
 that is not installed is `unavailable`, one that is signed out is `unauthorized`.
 
+## Budget alerts
+
+While the plugin is on, its `start()` listens to the notices of the tab (`DcfHarnessNoticesService.onNotice`) for
+`type: "budget"` and shows one toast per alert, stopped when the plugin goes off: `getNgxToast().warn(text)` for
+`warning` and `getNgxToast().error(text)` for `hard-stop`. The text comes from `harness.ai.usage.alert.warning`,
+`harness.ai.usage.alert.reached` or `harness.ai.usage.alert.asks` (when the layer asks with `onCap: "ask"`), with
+`{name}` being the project name or `harness.ai.usage.alert.company` ("All projects"). Limits, alerts and
+`GET /ai/budgets` live in core, so they stay when the plugin is off; only the toast goes away.
+
 ## What it contributes
 
 - **Usage & Cost page** at `/usage` — token usage and spend across models and

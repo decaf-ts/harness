@@ -245,6 +245,55 @@ describe("harness server integration: notices through the updates entry", () => 
       expect(JSON.stringify(activation[1])).not.toContain("private objective");
     });
 
+    it("an alert of the budget is a notice", async () => {
+      const page = await followNotices(type);
+      const bus = Service.get<any>("harness-event-bus");
+      await bus.dispatch("budget/alert", {
+        scope: "project",
+        projectId: "p1",
+        name: "Alpha",
+        limit: "limit",
+        state: "warning",
+        ask: false,
+      });
+      const told = await page.told(
+        (notice) =>
+          notice.type === "budget" &&
+          notice.scope === "project" &&
+          notice.name === "Alpha" &&
+          notice.limit === "limit" &&
+          notice.state === "warning"
+      );
+      expect(told[0]).toEqual({
+        type: "budget",
+        scope: "project",
+        name: "Alpha",
+        limit: "limit",
+        state: "warning",
+        ask: false,
+      });
+      expect(Object.keys(told[0] ?? {}).sort()).toEqual(["ask", "limit", "name", "scope", "state", "type"]);
+
+      await bus.dispatch("budget/alert", {
+        scope: "company",
+        name: "",
+        limit: "daily",
+        state: "hard-stop",
+        ask: true,
+      });
+      const second = await page.told(
+        (notice) => notice.type === "budget" && notice.limit === "daily"
+      );
+      expect(second[0]).toEqual({
+        type: "budget",
+        scope: "company",
+        name: "",
+        limit: "daily",
+        state: "hard-stop",
+        ask: true,
+      });
+    });
+
     it("sends waiting and resolved notices for a real tool approval", async () => {
       const page = await followNotices(type);
       const broker = Service.get<any>("harness-approval-broker");

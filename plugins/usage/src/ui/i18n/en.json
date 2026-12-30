@@ -2,6 +2,12 @@
   "harness": {
     "ai": {
       "usage": {
+        "alert": {
+          "warning": "{name}: the budget is near its limit.",
+          "reached": "{name}: the budget was reached. New calls stop.",
+          "asks": "{name}: the budget was reached. You are asked before each turn.",
+          "company": "All projects"
+        },
         "title": "Usage and cost",
         "subtitle": "Tokens and spend of the last 92 days, by provider, model, project, task and agent.",
         "overview": "Overview",

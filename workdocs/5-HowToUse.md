@@ -2143,6 +2143,36 @@ stop, also one that asks, fails the block with the budget text and no reserve
 is tried. Model fallback editing stays in the
 `/routing` editor, which the budget editor's fallback action opens.
 
+**Telling once, remembering and going on.** `BudgetWatch`
+(`src/backend/server/services/BudgetWatch.ts`, started and stopped with the server) listens to
+`cost/row`: many calls of one tick make one look at the installation layer and at the layers of
+the projects of those calls. For each limit in `warning` or `hard-stop` (`limit`, `daily`,
+`provider:<id>`, `agent:<id>`) whose stored `alerted` value is another one, it stores
+`<YYYY-MM or YYYY-MM-DD>:<warning or hard-stop>` in `BudgetLayer.alerted` through
+`BudgetService.markAlerted` and then dispatches `budget/alert` `{ scope, projectId?, name, limit,
+state, ask }`; a stop between the two loses a message and never repeats one. A warning after a
+hard-stop in the same period is not told, and `PUT /ai/budget` takes out of `alerted` the keys
+whose limit changed, so a raised or changed limit tells again. `alerted` is stored in the
+settings document and is never answered by a route nor taken from a request. `GET /ai/budgets`
+answers `{ company, projects, alerts }`: the installation view, every project layer with a limit
+of any kind (`projectId`, `name`, `archived`, `view`) and the alerts `{ scope, projectId?, name,
+limit, label, spent, cap, currency, state }` with `hard-stop` before `warning` and then the
+larger share of the limit first; `label` is the provider or agent name, else empty. A limited
+device may read `GET /ai/budgets`; `PUT /ai/budget` stays `403`. `PUT /ai/budget` stores the
+layer, then records a `budget` change row (`ChangeLogService`: `by` `person` or
+`device:<label>`, `subject: "budget"`, `subjectId: "company"` or the project id, `action:
+"update"`, and only the fields that changed as `before`/`after`; a change-log failure is logged
+and the answer stays `200`) and dispatches `budget/changed`. On `budget/changed` and at the next
+local midnight (one `setTimeout`, `unref`, armed again each time), `BudgetWatch` calls
+`resumeWaiting`: each task in `todo` with `waiting.on: "budget"` is tried again by priority
+and then age through `flow.retry(id, { by: "program" })`; a task still stopped by a reached limit
+answers `TaskTransitionError` and stays, and a `blocked` task is not touched. The update item
+`Budget` (`BUDGET_UPDATES`, id `all`, `BudgetSource`) calls `changed()` once per tick on
+`budget/changed` or `budget/alert`, so a page reads `GET /ai/budgets` again. `budget/alert` is
+also a notice (`BudgetNotice { type: "budget"; scope; name; limit; state; ask }`) on the notices
+stream of the tab; the usage plugin shows it as a toast while it is on (`warn` for `warning`,
+`error` for `hard-stop`, texts `harness.ai.usage.alert.*`).
+
 ### Evals and prompt evaluation
 
 The eval plane is a core service (`src/backend/core/eval/EvalService.ts`, service key

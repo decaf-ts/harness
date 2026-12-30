@@ -14,6 +14,9 @@ import type {
   BoardIntakeResult,
   BoardSourceDescriptor,
   BoardView,
+  BudgetUpdateRequest,
+  BudgetView,
+  BudgetsView,
   CommandDescriptor,
   CommandDispatchRequest,
   CommandDispatchResult,
@@ -926,6 +929,29 @@ export class HarnessUiApi {
     params = withParam(params, 'page', page === undefined ? undefined : String(page));
     params = withParam(params, 'limit', limit === undefined ? undefined : String(limit));
     return this.http.get<{ rows: ChangeRecordView[]; total: number }>(this.url('/changes'), { params });
+  }
+
+  /**
+   * @description Read the installation budget, every project with a limit and the alerts
+   * @summary Calls `GET /ai/budgets`.
+   * @return {Observable<BudgetsView>} the layers and the alerts, `hard-stop` first.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  budgets(): Observable<BudgetsView> {
+    return this.http.get<BudgetsView>(this.url('/ai/budgets'));
+  }
+
+  /**
+   * @description Store a budget layer
+   * @summary Calls `PUT /ai/budget` with the fields to change.
+   * @param {BudgetUpdateRequest} body - the fields of the layer to store.
+   * @return {Observable<BudgetView>} the recomputed view of the layer.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  updateBudget(body: BudgetUpdateRequest): Observable<BudgetView> {
+    return this.http.put<BudgetView>(this.url('/ai/budget'), body ?? {});
   }
 
   /**
