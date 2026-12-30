@@ -296,8 +296,9 @@ export interface CheckRunView {
 
 /**
  * @description What runs in the folder of a workspace, and the checks file state
- * @summary `checks` is the list of the source that wins: the approved file,
- * else the stored row, else none. `updatedAt` is the time of the stored row
+ * @summary `checks` is the list of the approved file when `.harness/checks.json`
+ * rules (empty while it waits for approval or is wrong), the stored row when
+ * the file is absent, else none. `updatedAt` is the time of the stored row
  * that answers (`ownerWorkspaceId`, the workspace itself or the main copy of
  * the repository). `running` is present while a person runs the checks here.
  * @interface ChecksView

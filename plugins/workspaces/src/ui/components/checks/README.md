@@ -9,7 +9,8 @@ workspace is chosen.
 The title, the Suggest and Add buttons and the filter line (workspace select and count, tied by `bindSettingsFilter`)
 are in `../../layout/ChecksLayoutModel.ts` through `../../handlers/checks-section.handler.ts`. The handler holds the
 list static (`ChecksSectionHandler.list`) so the layout buttons can reach `openSuggest()` and `openAdd()`; the list
-names the Refresh button and the two buttons (disabled) after every render in the language of the page.
+names the Refresh button after every render in the language of the page and turns the Suggest and Add buttons on and
+off.
 
 - Inputs: `workspaceId` (optional; the chosen workspace wins over the address `?workspace=` and the active one) and
   `place` (`"panel"` default or `"settings"`). Outputs: none.
@@ -27,13 +28,13 @@ names the Refresh button and the two buttons (disabled) after every render in th
   read again; a `400` is mapped to the field its message names. Enter saves. Remove asks with the confirmation
   (`HARNESS_WORKSPACES_CHECKS_CONFIRM`) and saves the list without the check. At 10 checks Add is off and the line
   `checks-full` says why.
-- Setup row: the command and minutes, with an Edit button (hidden with file rules).
+- Setup row: the command and minutes, with an Edit button (disabled with file rules).
 - Suggest (`GET /workspaces/:id/checks/suggest`) opens a window that lists the suggested setup and checks; Use
   replaces the stored list and setup with the suggestion (`PUT`), and is hidden when nothing was suggested.
 - Row menu (`ngx-decaf-harness-menu`): Run (one check), Log (only when the check has a run in the last results),
   Edit and Remove (stored checks only). Run all (`POST /workspaces/:id/checks/run` with no names) and Stop
   (`POST /workspaces/:id/checks/stop`) sit under the list; Stop shows while `view.running` is set. Running needs an
-  approved file (or none) and is disabled while a run is marked running.
+  approved file (or none); the Run rows are absent while a run is marked running.
 - The log opens in `ngx-decaf-harness-settings-preview` (`GET /workspaces/:id/checks/runs/:runId/log`), after the read
   answers.
 - A call that answers `401` asks the approval question (`DcfHarnessApprovalService`, question
@@ -42,12 +43,13 @@ names the Refresh button and the two buttons (disabled) after every render in th
 - All texts are keys of `harness.workspaces.checks.*` in `../i18n/{en,pt}.json`.
 
 Test ids: `checks-list`, `checks-card`, `checks-row`, `checks-minutes`, `checks-ran`, `checks-never`, `checks-result`,
-`checks-menu-button-<name>`, `checks-menu-<name>`, `checks-empty`, `checks-run-all`, `checks-stop`, `checks-action-error`,
-`checks-setup`, `checks-setup-command`, `checks-setup-minutes`, `checks-setup-edit`, `checks-file`, `checks-file-wrong`,
-`checks-file-commands`, `checks-file-write`, `checks-file-approve`, `checks-edit`, `checks-edit-name`,
-`checks-edit-name-error`, `checks-edit-command`, `checks-edit-command-error`, `checks-edit-time`,
-`checks-edit-time-error`, `checks-edit-error`, `checks-edit-conflict`, `checks-edit-cancel`, `checks-edit-save`,
-`checks-suggest`, `checks-suggest-setup`, `checks-suggest-check`, `checks-suggest-empty`, `checks-suggest-conflict`,
+`checks-menu-button-<name>`, `checks-menu-<name>`, `checks-empty`, `checks-actions`, `checks-run-all`, `checks-stop`,
+`checks-action-error`, `checks-setup`, `checks-setup-command`, `checks-setup-minutes`, `checks-setup-edit`,
+`checks-file`, `checks-file-wrong`, `checks-file-commands`, `checks-file-write`, `checks-file-approve`, `checks-edit`,
+`checks-edit-name`, `checks-name-help`, `checks-edit-name-error`, `checks-edit-command`,
+`checks-edit-command-error`, `checks-edit-time`, `checks-edit-time-error`, `checks-edit-error`,
+`checks-edit-conflict`, `checks-edit-cancel`, `checks-edit-save`, `checks-suggest`, `checks-suggest-replace`,
+`checks-suggest-setup`, `checks-suggest-check`, `checks-suggest-empty`, `checks-suggest-conflict`,
 `checks-suggest-cancel`, `checks-suggest-use`, `checks-log`, `checks-approval`, `checks-from-file`, `checks-from-main`,
 `checks-full`, `checks-about`.
 Spec: `checks.component.spec.ts` (alone); `../../layout/ChecksLayoutModel.spec.ts` (inside the screen).
