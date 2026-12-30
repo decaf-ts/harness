@@ -272,6 +272,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/board", "read board"),
   r("GET", "/board/usage", "read what an orchestration spent"),
   r("GET", "/orchestrations", "read the past orchestrations"),
+  r("GET", "/agent-conversations", "read the agents of a workspace"),
   r("GET", "/board/sources", "read board sources"),
   r("GET", "/board/sources/:sourceId/effective", "read board source settings"),
   r("GET", "/graph", "read graph"),
@@ -350,6 +351,7 @@ export const DEVICE_UPDATE_SOURCES: ReadonlySet<string> = new Set([
   "AgenticRun",
   "Recovery",
   "Board",
+  "AgentConversations",
 ]);
 
 /**

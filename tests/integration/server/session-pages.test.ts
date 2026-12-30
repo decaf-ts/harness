@@ -143,4 +143,40 @@ describe("harness server integration: conversations by page", () => {
     await Service.get<SessionLogService>("harness-sessions").append("s050", "user/message", { id: "m", content: "x" });
     expect(ids((await read(`?workspace=${workspaceId}&limit=10`)).rows)[0]).toBe("s050");
   });
+
+  it("a main conversation older than the first page is in its own list", async () => {
+    for (let index = 0; index < 30; index += 1) await talk(`agent-new-${index}`, 600 + index);
+    await talk("agent-old", 0, { agentMain: true, agentProfileId: "agent-1" });
+    const first = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(ids(first.agents)).toEqual(["agent-old"]);
+    expect(first.agents[0].lineage).toEqual({ conversationId: "agent-old" });
+    expect(ids(first.rows)).not.toContain("agent-old");
+    const total = first.total;
+    const collected: string[] = [];
+    for (let page = 1; page <= 4; page += 1) {
+      const rows = await read(`?workspace=${workspaceId}&limit=60&page=${page}`);
+      expect(rows.total).toBe(total);
+      expect(ids(rows.rows)).not.toContain("agent-old");
+      collected.push(...ids(rows.rows));
+    }
+    expect(collected).toHaveLength(total);
+    expect(new Set(collected).size).toBe(total);
+    expect((await read(`?workspace=${workspaceId}&limit=60&page=2`)).agents).toEqual([]);
+    expect((await call("POST", "/workspaces/sessions/agent-old/pin")).status).toBeLessThan(300);
+    const pinned = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(ids(pinned.pinned)).toContain("agent-old");
+    expect(ids(pinned.agents)).not.toContain("agent-old");
+    expect(pinned.total).toBe(total);
+    expect((await call("POST", "/workspaces/sessions/agent-old/unpin")).status).toBeLessThan(300);
+    const found = await read(`?workspace=${workspaceId}&search=agent-old`);
+    expect(ids(found.rows)).toEqual(["agent-old"]);
+    expect(found.agents).toEqual([]);
+    expect(found.total).toBe(1);
+    expect((await call("POST", "/workspaces/sessions/agent-old/archive")).status).toBeLessThan(300);
+    const archived = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(ids(archived.rows)).not.toContain("agent-old");
+    expect(ids(archived.pinned)).not.toContain("agent-old");
+    expect(ids(archived.agents)).not.toContain("agent-old");
+    expect(archived.total).toBe(total);
+  });
 });

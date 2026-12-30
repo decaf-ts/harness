@@ -77,7 +77,7 @@ import type {
   TaskWaiting,
   TaskWorktree,
 } from "./types";
-import { TASK_PRIORITIES } from "./types";
+import { TASK_KINDS, TASK_PRIORITIES } from "./types";
 import {
   canMoveByItself,
   consultWakeText,
@@ -349,7 +349,10 @@ export interface TaskFlowDependencies {
     AgenticRunService,
     "start" | "continueRun" | "cancel" | "get" | "onRunEnd"
   >;
-  profiles: Pick<AgentProfileService, "getStored" | "runtimeForRun" | "list">;
+  profiles: Pick<
+    AgentProfileService,
+    "getStored" | "runtimeForRun" | "list" | "useOpenWork"
+  >;
   sessions: SessionLogService;
   /** The teams a task belongs to, when wired. */
   hierarchies?: Pick<AgentHierarchyService, "rulesOf" | "defaults">;
@@ -3620,6 +3623,24 @@ export class TaskFlowService extends Service {
           this.follow(
             runWithDeviceOrigin(false, () => this.armLeadChecks(...args))
           );
+        })
+      );
+    }
+    if (typeof deps.profiles?.useOpenWork === "function") {
+      stops.push(
+        deps.profiles.useOpenWork(async (agentId: string) => {
+          const open = await deps.tasks.list(
+            { kinds: TASK_KINDS },
+            ...args
+          );
+          return open
+            .filter(
+              (task) =>
+                task.agentProfileId === agentId &&
+                task.status !== "done" &&
+                task.status !== "cancelled"
+            )
+            .map((task) => task.title);
         })
       );
     }

@@ -30,8 +30,15 @@ import type { ProjectService } from "../../core/project/ProjectService";
 import type { WorkspaceRegistry } from "../../core/workspace/WorkspaceRegistry";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
+import { AgentProfileNotFoundError } from "../../core/studio/errors";
 import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
+import type { InteractionService } from "../../core/interaction/InteractionService";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
+import { agentActivity } from "../../core/task/agentActivity";
+import type { TaskService } from "../../core/task/TaskService";
+import { TASK_KINDS, type TaskView } from "../../core/task/types";
+import type { AgentConversationRow } from "../../../shared/agents/types";
+import { withApprovalWaiting } from "../controllers/approval-waiting";
 import {
   DELEGATED_SESSION_ORIGINS,
   Session,
@@ -96,6 +103,18 @@ export interface CreateOrchestrationBody {
   teamId: string;
   worktrees?: boolean;
   title?: string;
+}
+
+/**
+ * @description Request accepted by `POST /agent-conversations`
+ * @summary Opens the main conversation of one agent in one workspace, or
+ * answers the one that exists.
+ * @interface OpenAgentConversationBody
+ * @category Server
+ */
+export interface OpenAgentConversationBody {
+  agentId: string;
+  workspaceId: string;
 }
 
 /**
@@ -302,6 +321,7 @@ export class SessionsApiService extends Service {
 
   private readonly queues = new Map<string, Promise<void>>();
   private readonly orchestrationQueues = new Map<string, Promise<void>>();
+  private readonly agentConversationQueues = new Map<string, Promise<unknown>>();
   private readonly failures = new Map<string, string>();
   /** Running and queued turns by the id of their message. */
   private readonly turns = new Map<
@@ -656,6 +676,209 @@ export class SessionsApiService extends Service {
   }
 
   /**
+   * @description Open the main conversation of one agent in one workspace, or answer the one that exists
+   * @summary One at a time for each agent and workspace. Both fields are texts of 1 to 200 characters;
+   * the workspace and the agent must exist (`404`). The newest main conversation of that agent in that
+   * workspace that is not archived is answered; an older one archived in the workspace registry (or on
+   * its row by a rewind, which never comes back) follows: the newest archived one is unarchived and
+   * answered. With none, the agent's runtime is resolved, its wider mode takes the human check, and a
+   * conversation marked `agentMain` is created and attached to the workspace. The check comes before
+   * the creation, so a refusal makes nothing.
+   * @param {OpenAgentConversationBody} input - the agent and the workspace.
+   * @param {function(): Promise<unknown>} approve - the human check of the person who asks.
+   * @param {...MaybeContextualArg<any>} args - request-scoped decaf context.
+   * @returns {Promise<Session>} the main conversation.
+   * @throws {HarnessError} `400` for a malformed field, `404` for an unknown workspace or agent.
+   * @method
+   */
+  async openAgentConversation(
+    input: OpenAgentConversationBody,
+    approve: () => Promise<unknown>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "openAgentConversation", true)).for(
+      this.openAgentConversation
+    );
+    const agentId = agentConversationField(input, "agentId");
+    const workspaceId = agentConversationField(input, "workspaceId");
+    return this.enqueueAgentConversation(`${agentId}|${workspaceId}`, async () => {
+      const context = await this.resolveContext({ workspaceId }, ...args);
+      const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+      await profiles.getStored(agentId, ...args);
+      const candidates = (await this.sessions.listSessions(...args)).filter(
+        (session) =>
+          session.agentMain === true &&
+          session.agentProfileId === agentId &&
+          session.workspaceId === context.workspaceId &&
+          session.status !== "archived"
+      );
+      const workspaces = this.workspaces();
+      const live: Session[] = [];
+      const archived: Session[] = [];
+      for (const candidate of candidates) {
+        if (await workspaces.isSessionArchived(candidate.sessionId, ...args)) {
+          archived.push(candidate);
+        } else {
+          live.push(candidate);
+        }
+      }
+      const newest = (rows: Session[]): Session | undefined =>
+        [...rows].sort(
+          (left, right) =>
+            new Date(right.createdAt).getTime() -
+            new Date(left.createdAt).getTime()
+        )[0];
+      const found = newest(live);
+      if (found) return found;
+      const restore = newest(archived);
+      if (restore) {
+        await workspaces.unarchiveSession(restore.sessionId, ...args);
+        return this.sessions.getSession(restore.sessionId, ...args);
+      }
+      const runtime = await profiles.runtimeForRun(agentId, undefined, ...args);
+      const permissions = Service.get<PermissionPresetService>(
+        "harness-permissions"
+      );
+      await permissions.approveAgentStart(runtime.approvalMode, approve);
+      const created = await this.sessions.createSession(
+        {
+          title: runtime.name,
+          workspaceId: context.workspaceId,
+          agentProfileId: agentId,
+          agentRevision: runtime.revision,
+          provider: runtime.route.provider || undefined,
+          model: runtime.route.model,
+          agentMain: true,
+          status: "active",
+        },
+        ...args
+      );
+      await this.attachToWorkspace(created, log, ...args);
+      log.info(`Opened the agent conversation "${created.sessionId}"`, {
+        agentId,
+      });
+      return created;
+    });
+  }
+
+  private enqueueAgentConversation<T>(
+    key: string,
+    work: () => Promise<T>
+  ): Promise<T> {
+    const previous = this.agentConversationQueues.get(key) ?? Promise.resolve();
+    const result = previous.then(work, work);
+    const tail = result.then(
+      () => undefined,
+      () => undefined
+    );
+    this.agentConversationQueues.set(key, tail);
+    void tail.then(() => {
+      if (this.agentConversationQueues.get(key) === tail) {
+        this.agentConversationQueues.delete(key);
+      }
+    });
+    return result;
+  }
+
+  /**
+   * @description Every agent of the library, by name, with what it does now in one workspace
+   * @summary One reading of the profiles, of the sessions and of the tasks of the workspace. The
+   * state follows {@link agentActivity}: the main conversation running, a task working or waiting,
+   * a question or an approval pending. The title of the newest task in play is `on`; the main
+   * conversation answered is the newest one of that agent in that workspace that is not archived.
+   * @param {string} workspaceId - the workspace.
+   * @param {...MaybeContextualArg<any>} args - request-scoped decaf context.
+   * @returns {Promise<AgentConversationRow[]>} one row for each agent, sorted by name and then by id.
+   * @throws {HarnessError} `400` without a workspace id, `404` for an unknown workspace.
+   * @method
+   */
+  async agentConversations(
+    workspaceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<AgentConversationRow[]> {
+    const { log } = (await this.logCtx(args, "agentConversations", true)).for(
+      this.agentConversations
+    );
+    const workspace =
+      typeof workspaceId === "string" ? workspaceId.trim() : "";
+    if (!workspace.length) {
+      throw new HarnessError(
+        "workspaceId is required",
+        "ValidationError",
+        400
+      );
+    }
+    await this.resolveContext({ workspaceId: workspace }, ...args);
+    const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    const tasks = Service.get<TaskService>("harness-tasks");
+    const [views, sessions, rawTasks] = await Promise.all([
+      profiles.list(...args),
+      this.sessions.listSessions(...args),
+      tasks.list(
+        {
+          workspaceId: workspace,
+          kinds: TASK_KINDS.filter((kind) => kind !== "list"),
+        },
+        ...args
+      ),
+    ]);
+    const listed: TaskView[] = await Promise.all(
+      rawTasks.map((task) => withApprovalWaiting(task))
+    );
+    const archived = new Set(await this.workspaces().archivedSessions(...args));
+    const mainOf = new Map<string, Session>();
+    for (const session of sessions) {
+      if (
+        !session.agentMain ||
+        !session.agentProfileId ||
+        session.workspaceId !== workspace ||
+        session.status === "archived" ||
+        archived.has(session.sessionId)
+      ) {
+        continue;
+      }
+      const current = mainOf.get(session.agentProfileId);
+      if (
+        !current ||
+        new Date(session.createdAt).getTime() >
+          new Date(current.createdAt).getTime()
+      ) {
+        mainOf.set(session.agentProfileId, session);
+      }
+    }
+    const interactions = Service.get<InteractionService>("harness-interactions");
+    const rows: AgentConversationRow[] = views.map((view) => {
+      const sessionId = mainOf.get(view.id)?.sessionId;
+      const running = sessionId ? this.sessions.isTurnRunning(sessionId) : false;
+      const asked = sessionId
+        ? listed.some(
+            (task) =>
+              task.requesterSessionId === sessionId &&
+              task.status !== "done" &&
+              task.status !== "cancelled"
+          ) || interactions.answerable(sessionId).length > 0
+        : false;
+      const { state, on } = agentActivity(view.id, listed, { running, asked });
+      return {
+        agentId: view.id,
+        callName: view.callName ?? "",
+        name: view.name,
+        ...(view.role ? { role: view.role } : {}),
+        state,
+        ...(on ? { on } : {}),
+        ...(sessionId ? { sessionId } : {}),
+      };
+    });
+    rows.sort(
+      (left, right) =>
+        left.name.localeCompare(right.name) ||
+        left.agentId.localeCompare(right.agentId)
+    );
+    log.debug(`Read ${rows.length} agent conversation row(s)`);
+    return rows;
+  }
+
+  /**
    * @description Read the persisted context of one session
    * @param {string} sessionId - the session to read.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
@@ -888,11 +1111,12 @@ export class SessionsApiService extends Service {
   /**
    * @description One page of the conversations of a workspace, the most recent first
    * @summary No archived one, and no delegated one, which no list shows. The pinned ones come apart, with page 1.
-   * The orchestrations that are not pinned come apart too, with page 1 and no search: their ids leave `rows` and `total`.
+   * The orchestrations and the main conversations of agents that are not pinned come apart too, with page 1 and
+   * no search: their ids leave `rows` and `total`.
    * @param {SessionPageFilter & { page?: unknown, limit?: unknown }} query - filter, page from 1 and rows of a page.
    * @param {...MaybeContextualArg} args - request-scoped decaf context.
-   * @return {Promise<SessionListPage<Session>>} the rows, the total without the pinned and orchestration ones, the pinned
-   * ones and the orchestrations.
+   * @return {Promise<SessionListPage<Session>>} the rows, the total without the pinned, orchestration and agent ones,
+   * the pinned ones, the orchestrations and the agents.
    * @throws {HarnessError} `400` when `page` or `limit` is not a whole number in its range.
    * @method
    * @memberOf SessionsApiService
@@ -924,8 +1148,23 @@ export class SessionsApiService extends Service {
           .execute(...ctxArgs)) as Pick<Session, "sessionId">[])
           .map(({ sessionId }) => sessionId)
           .filter((sessionId) => !pinned.includes(sessionId));
+    const agentIds = search
+      ? []
+      : ((await rows
+          .select(["sessionId"])
+          .where(listed.and(rows.attr("agentMain").eq(true)))
+          .execute(...ctxArgs)) as Pick<Session, "sessionId">[])
+          .map(({ sessionId }) => sessionId)
+          .filter(
+            (sessionId) =>
+              !pinned.includes(sessionId) && !orchestrationIds.includes(sessionId)
+          );
     const found = await this.readPage(
-      this.without(listed, "sessionId", [...pinned, ...orchestrationIds]),
+      this.without(listed, "sessionId", [
+        ...pinned,
+        ...orchestrationIds,
+        ...agentIds,
+      ]),
       page,
       limit,
       ...ctxArgs
@@ -939,8 +1178,17 @@ export class SessionsApiService extends Service {
             .thenBy("sessionId", OrderDirection.ASC)
             .execute(...ctxArgs)) as Session[])
         : [];
+    const agentApart =
+      page === 1 && agentIds.length
+        ? ((await rows
+            .select()
+            .where(listed.and(rows.attr("sessionId").in(agentIds)))
+            .orderBy("updatedAt", OrderDirection.DSC)
+            .thenBy("sessionId", OrderDirection.ASC)
+            .execute(...ctxArgs)) as Session[])
+        : [];
     log.debug(
-      `Read ${found.rows.length} of ${found.total} session(s), ${apart.length} pinned and ${orchestrationApart.length} orchestration`
+      `Read ${found.rows.length} of ${found.total} session(s), ${apart.length} pinned, ${orchestrationApart.length} orchestration and ${agentApart.length} agent`
     );
     const withLineage = async (session: Session) =>
       Object.assign(this.shown(session), { lineage: await this.lineageOf(session, ...ctxArgs) });
@@ -949,6 +1197,7 @@ export class SessionsApiService extends Service {
       total: found.total,
       pinned: await Promise.all(apart.map(withLineage)),
       orchestrations: await Promise.all(orchestrationApart.map(withLineage)),
+      agents: await Promise.all(agentApart.map(withLineage)),
     };
   }
 
@@ -1568,6 +1817,26 @@ export class SessionsApiService extends Service {
       );
     }
     const session = this.shown(await this.sessions.getSession(sessionId, ...args));
+    if (session.agentMain && session.agentProfileId) {
+      try {
+        const runtime = await Service.get<AgentProfileService>(
+          "harness-agent-profiles"
+        ).runtimeForRun(session.agentProfileId, undefined, ...args);
+        if (runtime.revision !== session.agentRevision) {
+          await this.sessions.updateSession(
+            sessionId,
+            {
+              agentRevision: runtime.revision,
+              provider: runtime.route.provider || "",
+              model: runtime.route.model ?? "",
+            },
+            ...args
+          );
+        }
+      } catch (error: unknown) {
+        if (!(error instanceof AgentProfileNotFoundError)) throw error;
+      }
+    }
     const agentOwned = Boolean(
       (session as unknown as { agentProfileId?: string }).agentProfileId
     );
@@ -2103,6 +2372,33 @@ export class SessionsApiService extends Service {
       this.turns.delete(message.id);
     }
   }
+}
+
+/** A required text field of 1 to 200 characters, trimmed, or a `400` naming it. */
+function agentConversationField(
+  input: unknown,
+  field: "agentId" | "workspaceId"
+): string {
+  const value =
+    input && typeof input === "object"
+      ? (input as Record<string, unknown>)[field]
+      : undefined;
+  if (typeof value !== "string") {
+    throw new HarnessError(
+      `${field} must be a string`,
+      "ValidationError",
+      400
+    );
+  }
+  const trimmed = value.trim();
+  if (!trimmed.length || trimmed.length > 200) {
+    throw new HarnessError(
+      `${field} must be from 1 to 200 characters`,
+      "ValidationError",
+      400
+    );
+  }
+  return trimmed;
 }
 
 /** Uploaded attachment ids cited by a message body; malformed entries are refused. */

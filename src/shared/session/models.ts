@@ -265,9 +265,9 @@ export class Session extends Model {
   agentProfileId?: string;
 
   /**
-   * Agent revision frozen for this conversation: a published one, or, below zero,
-   * the content an agent never published had when the run started. Absent means
-   * the draft, also after a version is published.
+   * Agent revision this conversation runs on: a published one, or, below zero, the
+   * content an agent never published had. Fixed for a run; a main conversation
+   * takes the present one at each message of the person. Absent means the draft.
    */
   @prop()
   agentRevision?: number;
@@ -280,6 +280,10 @@ export class Session extends Model {
   /** Team whose lead this conversation is, when it is an orchestration. */
   @prop()
   orchestration?: SessionOrchestration;
+
+  /** The one conversation of its agent with the person in this workspace. */
+  @prop()
+  agentMain?: boolean;
 }
 
 /**

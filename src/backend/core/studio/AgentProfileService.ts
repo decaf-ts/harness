@@ -548,6 +548,7 @@ export class AgentProfileService extends Service {
         ...args: MaybeContextualArg<any>
       ) => Promise<readonly string[]>)
     | undefined;
+  private openWorkSource?: (agentId: string) => Promise<string[]>;
 
   constructor() {
     super();
@@ -572,6 +573,22 @@ export class AgentProfileService extends Service {
     this.teamSkillsSource = source;
     return () => {
       if (this.teamSkillsSource === source) this.teamSkillsSource = undefined;
+    };
+  }
+
+  /**
+   * @description Give the service the source of the open work of an agent
+   * @summary One source at a time: a new one replaces the previous. {@link remove}
+   * refuses an agent whose source answers any title, naming them. The disposer puts
+   * back none when this source is still the current one.
+   * @param {function(string): Promise<string[]>} read - answers the titles of the open work of an agent.
+   * @returns {function(): void} stops the source.
+   * @category Studio
+   */
+  useOpenWork(read: (agentId: string) => Promise<string[]>): () => void {
+    this.openWorkSource = read;
+    return () => {
+      if (this.openWorkSource === read) this.openWorkSource = undefined;
     };
   }
 
@@ -1273,12 +1290,13 @@ export class AgentProfileService extends Service {
   /**
    * @description Delete a draft profile and its versions.
    * @summary Refuses an agent used by one or more teams with `409`, naming the
-   * teams; otherwise deletes the versions and the profile.
+   * teams, and one with open work with `409`, naming its tasks; otherwise
+   * deletes the versions and the profile.
    * @param {string} id - the agent profile id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<void>}
    * @throws {AgentProfileNotFoundError} when no profile has that id.
-   * @throws {AgentProfileConflictError} `409` when a team still uses the agent.
+   * @throws {AgentProfileConflictError} `409` when a team still uses the agent or it has open work.
    * @category Studio
    */
   async remove(id: string, ...args: MaybeContextualArg<any>): Promise<void> {
@@ -1288,6 +1306,12 @@ export class AgentProfileService extends Service {
       if (teams.length) {
         throw new AgentProfileConflictError(
           `Agent "${id}" is in use by team(s): ${teams.join(", ")}`
+        );
+      }
+      const open = (await this.openWorkSource?.(id)) ?? [];
+      if (open.length) {
+        throw new AgentProfileConflictError(
+          `Agent "${id}" has open work: ${open.join(", ")}`
         );
       }
       const versions = (await this.versions()

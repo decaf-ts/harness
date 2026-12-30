@@ -331,3 +331,27 @@ export interface AgentTestBenchResult {
   totalCost: number;
   currency: string;
 }
+
+/**
+ * @description What an agent does now in one workspace
+ * @typedef {("works"|"waits"|"rests")} AgentActivity
+ * @category Agents
+ */
+export type AgentActivity = "works" | "waits" | "rests";
+
+/**
+ * @description One agent, seen from one workspace
+ * @interface AgentConversationRow
+ * @category Agents
+ */
+export interface AgentConversationRow {
+  agentId: string;
+  callName: string;
+  name: string;
+  role?: string;
+  state: AgentActivity;
+  /** Title of the task, or name of the other agent, it is busy with. */
+  on?: string;
+  /** Its main conversation in this workspace, when there is one that is not archived. */
+  sessionId?: string;
+}
