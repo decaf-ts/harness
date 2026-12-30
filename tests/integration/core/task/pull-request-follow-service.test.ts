@@ -232,14 +232,25 @@ describe("PullRequestFollowService", () => {
     } as any);
     h.checks.resolveImpl = () =>
       storedChecks([{ name: "types", run: "true", minutes: 1 }]);
+    let release!: (value: Array<{ name: string; result: "pass"; seconds: number; tail: string }>) => void;
+    const pending = new Promise<Array<{ name: string; result: "pass"; seconds: number; tail: string }>>((resolve) => {
+      release = resolve;
+    });
+    h.checks.runQueue.push(() => pending);
     await h.flow.recover();
     await h.drain();
     await h.waitUntil(() => h.checks.runCalls >= 1);
-    expect(h.delivery.updates).toHaveLength(0);
     await flush();
+    expect(h.delivery.updates).toHaveLength(0);
     const stored = await h.task(task.id);
     expect(stored.status).not.toBe("done");
     expect(stored.holder?.startsWith("pull-request-")).not.toBe(true);
+    release([{ name: "types", result: "pass", seconds: 1, tail: "ok" }]);
+    await flush();
+    await h.drain();
+    await flush();
+    const after = await h.task(task.id);
+    expect(after.status).not.toBe("done");
   });
 
   it("a change of the interval holds at the next reading", async () => {

@@ -624,7 +624,7 @@ export class TaskFlowService extends Service {
   private readonly wakeQueues = new Map<string, Promise<void>>();
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
   private readonly folderQueues = new Map<string, Promise<void>>();
-  private delivery?: TaskDelivery;
+  private activeDelivery?: TaskDelivery;
   /** Stops the main-folder finder given to the checks for the current delivery. */
   private stopMainFolder?: () => void;
   /** The server's check of the caps (project, company and task), given by `useBudget`. */
@@ -880,12 +880,12 @@ export class TaskFlowService extends Service {
    * @category Tasks
    */
   useDelivery(delivery: TaskDelivery): () => void {
-    this.delivery = delivery;
+    this.activeDelivery = delivery;
     this.wireChecksMainFolder();
     this.pullRequests()?.wake();
     return () => {
-      if (this.delivery === delivery) {
-        this.delivery = undefined;
+      if (this.activeDelivery === delivery) {
+        this.activeDelivery = undefined;
         this.stopMainFolder?.();
         this.stopMainFolder = undefined;
         this.pullRequests()?.wake();
@@ -898,7 +898,7 @@ export class TaskFlowService extends Service {
     this.stopMainFolder?.();
     this.stopMainFolder = undefined;
     const checks = this.deps?.checks;
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!checks || typeof checks.useMainFolder !== "function") return;
     if (!delivery?.mainFolder) return;
     const find = delivery.mainFolder.bind(delivery);
@@ -911,7 +911,7 @@ export class TaskFlowService extends Service {
    * @category Tasks
    */
   delivery(): TaskDelivery | undefined {
-    return this.delivery;
+    return this.activeDelivery;
   }
 
   /** The follow service, when this start wired it. */
@@ -3866,7 +3866,7 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Approve a task in review
-   * @summary Only from `in_review` and with no open child; a program approval of a code task whose branch or content moved after the approving review re-runs its checks and review instead (once, then waits for the person); a workflow run that holds the task at a gate is refused: its answer is given in the workflow; otherwise cancels a run still active, closes the task with a `status`
+   * @summary Only from `in_review` and with no open child; a program approval of a code task whose branch or content moved after the approving review re-runs its checks and review instead (once, then waits for the person); a workflow run that holds the task at a gate is refused: its answer is given in the workflow; a main task with a pull request reads the site, sends its commits and stays `in_review` (or finishes when the pull request was merged); otherwise cancels a run still active, closes the task with a `status`
    * row in the thread and starts what waited.
    * @param {string} taskId - the task.
    * @param {TaskOrder & { note?: string }} order - who approves and an optional note.
@@ -4108,8 +4108,8 @@ export class TaskFlowService extends Service {
       return true;
     }
     const wants = task.worktrees ?? this.settings().worktrees;
-    if (!this.delivery || !wants) return true;
-    const available = await this.delivery.available(task.workspaceId ?? "");
+    if (!this.activeDelivery || !wants) return true;
+    const available = await this.activeDelivery.available(task.workspaceId ?? "");
     return !available.ok;
   }
 
@@ -4179,7 +4179,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) {
       throw new TaskError("Git is off, and this task has a folder of its own");
     }
@@ -4265,7 +4265,7 @@ export class TaskFlowService extends Service {
     worktree: TaskWorktree,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) return;
     let main: TaskView = task;
     const seen = new Set<string>([task.id]);
@@ -4334,7 +4334,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const own = this.hasOwnFolder(task);
     if (own && !delivery) {
       await this.blockOnFolder(
@@ -4544,7 +4544,7 @@ export class TaskFlowService extends Service {
     worktree: TaskWorktree,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskFinished> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) throw new TaskError("Git is off, so no summary can be made");
     const summary = await delivery.summary(worktree, worktree.baseCommit);
     const thread = await this.deps.tasks
@@ -5850,7 +5850,7 @@ export class TaskFlowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<{ finished?: TaskFinished; changed?: boolean } | undefined> {
     if (fresh.kind !== "code") return {};
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) return {};
     const worktree = fresh.worktree;
     if (!worktree) return {};
@@ -6104,7 +6104,7 @@ export class TaskFlowService extends Service {
       empty: true,
       bytes: 0,
     };
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const since = task.worktree?.baseCommit ?? "";
     if (task.kind !== "code" || !delivery) return { change: empty, since };
     const folder = await this.checksFolder(task, ...args);
@@ -6747,7 +6747,7 @@ export class TaskFlowService extends Service {
     ) {
       return undefined;
     }
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery || !task.worktree) return undefined;
     const thread = await this.deps.tasks
       .wholeThread(task.id, ...args)
@@ -6886,7 +6886,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree;
     if (!worktree || !delivery) return true;
     let present: boolean;
@@ -7609,6 +7609,7 @@ export class TaskFlowService extends Service {
     summaryFinished: TaskFinished | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    const pullRequestChecks = this.pullRequestChecks.delete(taskId);
     const task = await this.deps.tasks.get(taskId, ...args);
     if (
       task.status === "done" ||
@@ -7617,7 +7618,6 @@ export class TaskFlowService extends Service {
     ) {
       return;
     }
-    const pullRequestChecks = this.pullRequestChecks.delete(taskId);
     const waiting = await this.waitingMessages(task, ...args);
     const rows: Array<{ result: CheckResult; row: TaskMessageView }> = [];
     for (const result of results) {
@@ -8113,7 +8113,7 @@ export class TaskFlowService extends Service {
     if (above.stoppedBy === "person") return;
     if (above.kind === "code") {
       if (this.hasOwnFolder(above)) {
-        if (this.delivery && !(await this.delivery.present(above.worktree!))) {
+        if (this.activeDelivery && !(await this.activeDelivery.present(above.worktree!))) {
           await this.blockOnFolder(
             above.id,
             "person",
@@ -8391,8 +8391,8 @@ export class TaskFlowService extends Service {
         if (task.kind === "code") {
           if (this.hasOwnFolder(task)) {
             if (
-              this.delivery &&
-              !(await this.delivery.present(task.worktree!))
+              this.activeDelivery &&
+              !(await this.activeDelivery.present(task.worktree!))
             ) {
               await this.blockOnFolder(
                 task.id,
@@ -8961,12 +8961,12 @@ export class TaskFlowService extends Service {
         ...args
       );
     }
-    if (task.kind === "code" && this.hasOwnFolder(task) && this.delivery) {
+    if (task.kind === "code" && this.hasOwnFolder(task) && this.activeDelivery) {
       const worktree = task.worktree!;
       const pushed = pullRequest
         ? await this.lastPushed(task, ...args)
         : undefined;
-      const closed = await this.delivery.close(
+      const closed = await this.activeDelivery.close(
         worktree,
         task.workspaceId ?? worktree.workspaceId,
         pushed ? { pushed } : undefined
@@ -9236,7 +9236,7 @@ export class TaskFlowService extends Service {
     thread: readonly TaskMessageView[],
     ...args: MaybeContextualArg<any>
   ): Promise<TaskEvidence["change"]> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const since = task.worktree?.baseCommit ?? "";
     if (task.kind === "code" && delivery && task.worktree && since) {
       let there = true;
@@ -9278,7 +9278,7 @@ export class TaskFlowService extends Service {
   ): Promise<string | undefined> {
     if (task.worktree?.base) return task.worktree.base;
     if (task.worktree?.branch) return task.worktree.branch;
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery || !task.workspaceId) return undefined;
     try {
       return (await delivery.available(task.workspaceId)).branch;
@@ -9429,7 +9429,7 @@ export class TaskFlowService extends Service {
     rules: TeamRules | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     if (!delivery) {
       const text = "Git is off, and this task has a folder of its own";
@@ -9623,7 +9623,7 @@ export class TaskFlowService extends Service {
     rowId: string | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     const into = worktree.base;
     const choice = await this.afterMergeChoice(task, ...args);
@@ -9747,7 +9747,7 @@ export class TaskFlowService extends Service {
       if (task.folderKept !== "folder" || !task.worktree) {
         throw new TaskTransitionError("There is no folder to remove");
       }
-      const delivery = this.delivery;
+      const delivery = this.activeDelivery;
       if (!delivery) {
         throw new TaskTransitionError(
           "Git is off, and this task has a folder of its own"
@@ -9783,7 +9783,7 @@ export class TaskFlowService extends Service {
     order: TaskOrder & { note?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery) {
       const text = "Git is off, and this task has a folder of its own";
       await this.settleQuiet(
@@ -9853,7 +9853,7 @@ export class TaskFlowService extends Service {
     order: TaskOrder & { note?: string },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     await this.approvalRow(task, order, ...args);
     try {
@@ -9944,7 +9944,7 @@ export class TaskFlowService extends Service {
       if (reading.state || reading.problem) return reading;
     }
     const task = await this.deps.tasks.get(taskId, ...args);
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery?.pullRequestState || !task.pullRequest) {
       return { problem: "git-off", readAt: Date.now() };
     }
@@ -9991,7 +9991,7 @@ export class TaskFlowService extends Service {
       );
       if (blocked) return blocked;
     }
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     if (!delivery?.updatePullRequest) {
       const why = `Git is off, and the commits could not be sent to pull request #${ref.number}`;
       const settled = await this.settleQuiet(
@@ -10041,7 +10041,7 @@ export class TaskFlowService extends Service {
     task: TaskView,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree!;
     const ref = task.pullRequest!;
     let result:
@@ -10157,7 +10157,7 @@ export class TaskFlowService extends Service {
       return settled ?? this.deps.tasks.get(taskId, ...args);
     }
     if (result.reason === "behind") {
-      const delivery = this.delivery;
+      const delivery = this.activeDelivery;
       let brought:
         | { ok: true; changed: boolean }
         | { ok: false; reason: "no-remote" | "failed"; detail: string }
@@ -10182,7 +10182,7 @@ export class TaskFlowService extends Service {
         }
       }
       if (brought.ok) {
-        return this.checkAndSend(fresh, holder, ...args);
+        return this.checkAndSend(fresh, holder, "brought", ...args);
       }
       const why =
         brought.reason === "conflict"
@@ -10232,9 +10232,10 @@ export class TaskFlowService extends Service {
   private async checkAndSend(
     task: TaskView,
     currentHolder: string | undefined,
+    origin: "brought" | "recovered",
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree;
     const ref = task.pullRequest;
     if (!delivery || !worktree || !ref) return task;
@@ -10252,7 +10253,10 @@ export class TaskFlowService extends Service {
           taskId: fresh.id,
           kind: "status",
           author: "program",
-          text: `The commits of pull request #${ref.number} were brought into the branch of the task.`,
+          text:
+            origin === "brought"
+              ? `The commits of pull request #${ref.number} were brought into the branch of the task.`
+              : `Pull request #${ref.number} was checked after a stop.`,
           facts: { head },
         },
         ...args
@@ -10484,7 +10488,7 @@ export class TaskFlowService extends Service {
     if (!ref) return fresh;
     const number = ref.number;
     const worktree = fresh.worktree;
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const commit = state?.mergedCommit;
     if (worktree) {
       try {
@@ -10585,7 +10589,7 @@ export class TaskFlowService extends Service {
     const ref = task.pullRequest;
     const number = ref.number;
     const worktree = task.worktree;
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const rowId = this.pullRequestRowId(task, number, "finished");
     await this.deps.tasks.say(
       {
@@ -10651,7 +10655,7 @@ export class TaskFlowService extends Service {
     ref: TaskPullRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree;
     if (!delivery?.bring || !worktree) return;
     const base = worktree.base;
@@ -12175,7 +12179,7 @@ export class TaskFlowService extends Service {
         await this.freeHolder(task, ...args);
       }
       const fresh = await this.deps.tasks.get(task.id, ...args);
-      await this.checkAndSend(fresh, undefined, ...args);
+      await this.checkAndSend(fresh, undefined, "recovered", ...args);
       return;
     }
     // Rule 4: the merge was cut, or refused before the stop.
@@ -12190,7 +12194,7 @@ export class TaskFlowService extends Service {
       }
       if (mergeIndex > lastReport) {
         const row = thread[mergeIndex];
-        const delivery = this.delivery;
+        const delivery = this.activeDelivery;
         const worktree = task.worktree;
         let mergeRowAfter = false;
         for (let index = mergeIndex + 1; index < thread.length; index += 1) {
@@ -12731,7 +12735,7 @@ export class TaskFlowService extends Service {
     mergeRow: TaskMessageView,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    const delivery = this.delivery;
+    const delivery = this.activeDelivery;
     const worktree = task.worktree;
     if (!delivery || !worktree) return;
     const by = typeof mergeRow.facts?.by === "string" ? mergeRow.facts.by : "program";

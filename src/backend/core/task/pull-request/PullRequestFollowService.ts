@@ -85,6 +85,7 @@ export class PullRequestFollowService extends Service {
       this.started = false;
       this.clearTimer();
       this.followed.clear();
+      this.readings.clear();
       this.inFlight.clear();
     };
   }
@@ -126,7 +127,7 @@ export class PullRequestFollowService extends Service {
   }
 
   /**
-   * @description Stop following the pull request of a task
+   * @description Stop following the pull request of a task and drop its last reading
    * @param {string} taskId - the task.
    * @returns {void}
    * @category Tasks
@@ -135,6 +136,7 @@ export class PullRequestFollowService extends Service {
     const id = String(taskId ?? "");
     if (!id) return;
     this.followed.delete(id);
+    this.readings.delete(id);
     this.arm();
   }
 
@@ -279,6 +281,7 @@ export class PullRequestFollowService extends Service {
       const ref = task?.pullRequest;
       if (!ref) {
         this.followed.delete(taskId);
+        this.readings.delete(taskId);
         if (!this.looping) this.arm();
         return {};
       }

@@ -190,7 +190,8 @@ export const DEFAULT_REVIEWER_INSTRUCTIONS = [
  * @summary `maxDepth`, `maxChildren`, `maxSteps`, `maxTokens` and `maxOutputTokens` feed
  * the team run; `tasksAtOnce` and `reviewRounds` are the defaults of every team that
  * sets none; `stallMinutes` stops a task that shows no activity and `checkMinutes` is how
- * often the program looks at the running tasks. `testCalls` and `testSpend` feed the test
+ * often the program looks at the running tasks; `pullRequestSeconds` is how often the
+ * program reads an open pull request. `testCalls` and `testSpend` feed the test
  * bench, each minute for an agent.
  * @const AGENTS_SETTINGS_LIMITS
  * @category Agents
@@ -234,8 +235,9 @@ export const AGENTS_SETTINGS_FIELDS = Object.keys(
  * @summary A switch (`worktrees`), an option (`talk`, one of its values), a text
  * (`protectedBranches`, at most its maximum characters) or a template (the instructions of
  * the lead, of an agent on a task and of the reviewer: at most its maximum characters, and
- * blank reads as its default). Each entry names what it accepts and its default when the
- * row does not hold an accepted value.
+ * blank reads as its default). `followPullRequests` says what the program does when a
+ * check fails or somebody comments. Each entry names what it accepts and its default when
+ * the row does not hold an accepted value.
  * @const AGENTS_SETTINGS_CHOICES
  * @category Agents
  */
