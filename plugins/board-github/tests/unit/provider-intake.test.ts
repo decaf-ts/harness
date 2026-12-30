@@ -663,4 +663,75 @@ describe("GitHub board source provider intake (unit)", () => {
       delete process.env[envName];
     }
   });
+
+  it("knows github.com issue addresses when the binding base is api.github.com", async () => {
+    const client = {
+      async issuesPage() {
+        return { issues: [], last: true };
+      },
+    };
+    const provider = new GithubBoardSourceProvider(undefined, {
+      secretResolver: fixedSecret,
+      createClient() {
+        return client;
+      },
+    });
+    const scope = scopedScope();
+    scope.integration = {
+      binding: {
+        enabled: true,
+        config: {
+          baseUrl: "https://api.github.com",
+          owner: "acme",
+          repo: "widgets",
+        },
+      },
+    };
+    await provider.intake(scope);
+
+    expect(provider.knows("https://github.com/acme/widgets/issues/5")).toBe(true);
+    expect(provider.knows("https://github.com/other/widgets/issues/5")).toBe(false);
+    expect(
+      provider.knows("https://github.com/acme/widgets/issues/5", scope)
+    ).toBe(true);
+  });
+
+  it("pick refuses links of another repository or host", async () => {
+    let pages = 0;
+    const client = {
+      async issuesPage() {
+        pages += 1;
+        return {
+          issues: [{ number: 5, title: "Five", state: "open" }],
+          last: true,
+        };
+      },
+    };
+    const provider = new GithubBoardSourceProvider(undefined, {
+      secretResolver: fixedSecret,
+      createClient() {
+        return client;
+      },
+    });
+
+    const picked = await provider.pick(
+      [
+        "https://scoped.github.example/other/repo/issues/5",
+        "https://other.example/scoped-owner/scoped-repo/issues/5",
+      ],
+      scopedScope()
+    );
+
+    expect(pages).toBe(0);
+    expect(picked).toEqual([
+      {
+        link: "https://scoped.github.example/other/repo/issues/5",
+        why: "Not a GitHub issue address",
+      },
+      {
+        link: "https://other.example/scoped-owner/scoped-repo/issues/5",
+        why: "Not a GitHub issue address",
+      },
+    ]);
+  });
 });

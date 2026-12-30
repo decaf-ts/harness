@@ -72,7 +72,10 @@ export class TaskRouteReferenceError extends TaskError {
 }
 
 /**
- * @description Error raised for malformed board-source intake.
+ * @description Error raised for malformed board-source intake and invalid
+ * board-source settings (missing or unknown source, bad fields, or a failed
+ * test). The default `code` is 400; callers pass another HTTP status when
+ * needed, such as 404 for an unknown source.
  * @class BoardSourceError
  * @extends TaskError
  */

@@ -991,15 +991,19 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
    * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
    * @returns {boolean} `true` for an `https` address on the binding host with `/browse/<KEY-1>`.
    */
-  knows(link: string, scope?: BoardIntakeScope): boolean {
-    const parsed = browseLink(link);
-    if (!parsed) return false;
-    const host = scope
+  private bindingHost(scope?: BoardIntakeScope): string | undefined {
+    return scope
       ? hostOfBase(
           asText(mergedConfig(scope).baseUrl) ??
             asText(mergedConfig(scope).siteUrl)
         )
       : hostOfBase(this.lastBaseUrl);
+  }
+
+  knows(link: string, scope?: BoardIntakeScope): boolean {
+    const parsed = browseLink(link);
+    if (!parsed) return false;
+    const host = this.bindingHost(scope);
     return Boolean(host) && parsed.host === host;
   }
 
@@ -1014,7 +1018,14 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     links: readonly string[],
     scope?: BoardIntakeScope
   ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]> {
-    const parsed = links.map((link) => ({ link, key: browseLink(link)?.key }));
+    const host = this.bindingHost(scope);
+    const parsed = links.map((link) => {
+      const target = browseLink(link);
+      return {
+        link,
+        key: target && host && target.host === host ? target.key : undefined,
+      };
+    });
     const keys = [
       ...new Set(
         parsed

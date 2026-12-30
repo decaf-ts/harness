@@ -241,4 +241,30 @@ describe("BoardSyncService over a RAM adapter (integration)", () => {
       externalId: "acme/widgets#7",
     });
   });
+
+  it("answers a source that is off separately from one that cannot be tested", async () => {
+    await sync.save("jira", {
+      enabled: true,
+      config: { baseUrl: "https://jira.example" },
+      key: KEY,
+    });
+    expect(await sync.test("jira", {})).toEqual({
+      ok: false,
+      why: "The source plugin is off",
+    });
+    const dispose = unit.sources.register({
+      id: "jira",
+      title: "Jira",
+      provider: "jira",
+      source: "jira",
+      async intake() {
+        return [];
+      },
+    });
+    stops.push(dispose);
+    expect(await sync.test("jira", {})).toEqual({
+      ok: false,
+      why: "This source cannot be tested",
+    });
+  });
 });

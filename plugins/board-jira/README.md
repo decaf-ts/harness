@@ -48,7 +48,8 @@ field named by `fieldMap.labels`), `updatedAt`, and `externalUrl`
 (`<baseUrl>/browse/<KEY>`). Intake reads pages of 100 by `nextPageToken`, up to
 10 pages, and stops when a page has no token or its last ticket was updated
 before `since` less 5 minutes. `check` runs one search with `maxResults: 1`;
-`knows` recognizes `https://<binding host>/browse/<KEY-1>`; `pick` searches
+`knows` recognizes `https://<binding host>/browse/<KEY-1>`; `pick` refuses
+addresses of another host with "Not a Jira issue address" and searches
 `key in (...)` for the addresses given.
 
 ## Enable and disable

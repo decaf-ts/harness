@@ -256,7 +256,7 @@ describe("Jira board source provider intake (unit)", () => {
     }
   });
 
-  it("derives the scoped JQL from projectKey/projectKeys and caps maxResults", async () => {
+  it("derives the scoped JQL from projectKey/projectKeys and reads pages of 100", async () => {
     const { client, calls } = searchClient([]);
     const provider = new JiraBoardSourceProvider(undefined, {
       secretResolver: {
@@ -681,5 +681,25 @@ describe("Jira board source provider intake (unit)", () => {
     } finally {
       delete process.env[envName];
     }
+  });
+
+  it("pick refuses links of another host", async () => {
+    const { client, calls } = searchClient([]);
+    const provider = new JiraBoardSourceProvider(client, {
+      secretResolver: fixedSecret,
+    });
+
+    const picked = await provider.pick(
+      ["https://other.atlassian.example/browse/ABC-1"],
+      scopedScope()
+    );
+
+    expect(calls).toHaveLength(0);
+    expect(picked).toEqual([
+      {
+        link: "https://other.atlassian.example/browse/ABC-1",
+        why: "Not a Jira issue address",
+      },
+    ]);
   });
 });

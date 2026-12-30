@@ -50,9 +50,11 @@ answer had fewer than 100 rows. Intake reads up to 10 pages and stops at the
 last one. `externalId` is `<owner>/<repo>#<number>`; `externalStatus` is `open`
 or `closed`; `labels` and `updatedAt` come from the issue. `check` reads the
 repository (`getRepository`); `knows` recognizes
-`https://<host>/<owner>/<repo>/issues/<n>` (the binding's `baseUrl` host, else
-`github.com`); `pick` walks the pages with `state: "all"` until each issue is
-found, else answers "Not among the last 1,000 issues".
+`https://<host>/<owner>/<repo>/issues/<n>` (the binding's `baseUrl` host,
+with `api.github.com` mapped to `github.com`, else `github.com`); `pick` refuses
+addresses of another repository or host with "Not a GitHub issue address" and
+walks the pages with `state: "all"` until each issue is found, else answers
+"Not among the last 1,000 issues".
 
 ## Enable and disable
 

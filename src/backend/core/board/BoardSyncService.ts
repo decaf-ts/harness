@@ -558,8 +558,11 @@ export class BoardSyncService extends Service {
         return { ok: false, why: GIVE_ADDRESS_AND_KEY_FIRST };
       }
       const provider = this.sources().get(id);
-      if (!provider || typeof provider.check !== "function") {
+      if (!provider) {
         return { ok: false, why: "The source plugin is off" };
+      }
+      if (typeof provider.check !== "function") {
+        return { ok: false, why: "This source cannot be tested" };
       }
       try {
         secret = await this.vault().retrieve(name);

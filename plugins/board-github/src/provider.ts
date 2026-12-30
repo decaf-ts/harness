@@ -754,8 +754,9 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     );
     const owner = asText(config.owner);
     const repo = asText(config.repo);
+    const host = hostOfBase(baseUrl) ?? "github.com";
     this.lastBinding = {
-      host: hostOfBase(baseUrl) ?? "github.com",
+      host: host === "api.github.com" ? "github.com" : host,
       owner,
       repo,
     };
@@ -887,24 +888,35 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
    * @param {BoardIntakeScope} [scope] - resolved bindings; the last scope seen is used when omitted.
    * @returns {boolean} `true` for `https://<host>/<owner>/<repo>/issues/<n>` on the binding repository and host.
    */
-  knows(link: string, scope?: BoardIntakeScope): boolean {
-    const parsed = githubLink(link);
-    if (!parsed) return false;
-    let binding = this.lastBinding;
-    if (scope) {
-      const config = this.integrationConfig(scope);
-      binding = {
-        host: hostOfBase(asText(config.baseUrl)) ?? "github.com",
-        owner: asText(config.owner),
-        repo: asText(config.repo),
-      };
-    }
+  private bindingOf(
+    scope?: BoardIntakeScope
+  ): { host: string; owner?: string; repo?: string } | undefined {
+    if (!scope) return this.lastBinding;
+    const config = this.integrationConfig(scope);
+    const host = hostOfBase(asText(config.baseUrl)) ?? "github.com";
+    return {
+      host: host === "api.github.com" ? "github.com" : host,
+      owner: asText(config.owner),
+      repo: asText(config.repo),
+    };
+  }
+
+  private matchesBinding(
+    parsed: { host: string; owner: string; repo: string },
+    binding?: { host: string; owner?: string; repo?: string }
+  ): boolean {
     if (!binding?.owner || !binding.repo) return false;
     return (
       parsed.host === binding.host &&
       parsed.owner.toLowerCase() === binding.owner.toLowerCase() &&
       parsed.repo.toLowerCase() === binding.repo.toLowerCase()
     );
+  }
+
+  knows(link: string, scope?: BoardIntakeScope): boolean {
+    const parsed = githubLink(link);
+    if (!parsed) return false;
+    return this.matchesBinding(parsed, this.bindingOf(scope));
   }
 
   /**
@@ -919,7 +931,15 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     links: readonly string[],
     scope?: BoardIntakeScope
   ): Promise<{ link: string; item?: ExternalTaskInput; why?: string }[]> {
-    const parsed = links.map((link) => ({ link, target: githubLink(link) }));
+    const binding = this.bindingOf(scope);
+    const parsed = links.map((link) => {
+      const target = githubLink(link);
+      return {
+        link,
+        target:
+          target && this.matchesBinding(target, binding) ? target : undefined,
+      };
+    });
     const wanted = new Set(
       parsed
         .map((entry) => entry.target?.number)
