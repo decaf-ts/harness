@@ -7,7 +7,8 @@
  * `theme.scroller`. A list the server gives by page says how many rows there are in `total` and reads the next page
  * on `moreEvent`: the scroll that draws more rows is the one that asks for them. While more rows remain and the scroll
  * host does not overflow, the component asks for the next page by itself (and on window resize), stopping as soon as
- * the host overflows; a hidden host or one with zero height is left alone.
+ * the host overflows; a hidden host or one with zero height is left alone. The auto-fill is bounded: a refresh that
+ * does not grow the count stops it until the rows, the viewport or a restart changes.
  */
 import {
   ChangeDetectionStrategy,
@@ -73,6 +74,8 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
   private readonly list = viewChild.required(DcfListComponent);
   /** Changes on window resize so the overflow check runs again. */
   private readonly viewport = signal(0);
+  /** The rows and count of the last automatic page load; a refresh that did not grow the count stops it. */
+  private autoFill: { readonly rows: readonly object[]; readonly viewport: number; readonly count: number } | null = null;
   /** Scroll element of the page `ION-CONTENT`, once resolved. */
   private readonly pageScroll = signal<HTMLElement | null>(null);
   private scrollContent: HTMLElement | null = null;
@@ -160,11 +163,11 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
     window.addEventListener("resize", onResize);
     this.destroyRef.onDestroy(() => window.removeEventListener("resize", onResize));
     afterRenderEffect(() => {
-      this.rows();
-      this.count();
-      this.viewport();
-      this.list().refreshing();
-      this.restarting();
+      const rows = this.rows();
+      const count = this.count();
+      const viewport = this.viewport();
+      const refreshing = this.list().refreshing();
+      const restarting = this.restarting();
       let host: HTMLElement | null;
       if (this.boxed()) {
         host = this.scroller().nativeElement;
@@ -177,8 +180,15 @@ export class DcfHarnessSettingsRowsComponent implements IDecafComponent {
       const height = host?.clientHeight ?? 0;
       const overflow = !!host && height > 0 && host.scrollHeight > height;
       this.overflowing.set(this.boxed() && overflow);
-      if (overflow || height <= 0 || this.restarting() || this.list().refreshing()) return;
-      if (this.count() <= 0 || this.count() >= this.rows().length) return;
+      if (overflow || height <= 0 || restarting || count <= 0 || count >= rows.length) {
+        this.autoFill = null;
+        return;
+      }
+      if (refreshing) return;
+      // A refresh that did not grow the count would spin: stop until the rows, the viewport or a restart changes.
+      const last = this.autoFill;
+      if (last && last.rows === rows && last.viewport === viewport && count <= last.count) return;
+      this.autoFill = { rows, viewport, count };
       untracked(() => void this.list().refresh(true));
     });
     effect(() => {

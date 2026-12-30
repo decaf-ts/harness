@@ -23,8 +23,9 @@ the models of a provider; the agents picker draws it in a window, with a box.
 - **Do not regress:** the library loads more only on a scroll. While there are more rows and the scroll host (the page
   `ION-CONTENT` or the box of `theme.scroller`) does not overflow, the component asks for the next page by itself and
   stops as soon as the host overflows; it checks again on window resize and loads nothing while the host is hidden or
-  has zero height. This keeps a shorter `pageSize` (the provider models use 12) reachable on a tall window: 12 rows
-  stay the first page on a normal one.
+  has zero height. The auto-fill is bounded: a refresh that does not grow the count stops it until the rows, the
+  viewport or `restart()` changes. This keeps a shorter `pageSize` (the provider models use 12) reachable on a tall
+  window: 12 rows stay the first page on a normal one.
 - **One list for each page:** two lists both load at the end of the page, so the first would hide its last rows. With
   several cards use `harnessSettingsRowsClass`. Hooks has two today and stays: its second list is short.
 - `restart()` goes back to the first page, and to the top of its box when the list has one, when the rows are other ones;

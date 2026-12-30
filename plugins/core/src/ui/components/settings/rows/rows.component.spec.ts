@@ -2,7 +2,10 @@ import { SlicePipe } from "@angular/common";
 import { Component, signal, viewChild } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
+import { DcfListComponent } from "@decaf-ts/for-angular";
+import type { Model } from "@decaf-ts/decorator-validation";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessSettingsRowsComponent } from "./rows.component";
@@ -205,6 +208,35 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     fixture.detectChanges();
     expect(drawn()).toHaveLength(12);
+  });
+
+  it("stops asking for pages when a refresh does not grow the count, and retries when the viewport changes", async () => {
+    pageHeight = 0;
+    mount(LongHostComponent);
+    await until(12);
+    const list = fixture.debugElement.query(By.directive(DcfListComponent)).componentInstance as DcfListComponent<Model>;
+    let calls = 0;
+    vi.spyOn(list, "refresh").mockImplementation(async () => {
+      calls += 1;
+      list.refreshing.set(true);
+      await Promise.resolve();
+      list.refreshing.set(false);
+    });
+    const pump = async (): Promise<void> => {
+      for (let i = 0; i < 30; i++) {
+        fixture.detectChanges();
+        await Promise.resolve();
+      }
+    };
+    pageHeight = 1000;
+    window.dispatchEvent(new Event("resize"));
+    await pump();
+    // The refresh did not grow the count: the component asked once and stopped.
+    expect(calls).toBe(1);
+    pageHeight = 2000;
+    window.dispatchEvent(new Event("resize"));
+    await pump();
+    expect(calls).toBe(2);
   });
 
   it("draws a short list whole, restarts on other rows and can draw all of them", async () => {
