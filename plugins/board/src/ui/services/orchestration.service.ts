@@ -29,6 +29,7 @@ import type {
 } from "@decaf-ts/harness-core/ui/common";
 import { BOARD_UPDATES, HarnessError } from "@decaf-ts/harness/shared";
 import { orchestrationAddress } from "../helpers/address";
+import { waitsForPerson } from "../helpers/waiting";
 import { OrchestrationHeadingHandler } from "../handlers/orchestration-heading.handler";
 import { OrchestrationTeamHandler } from "../handlers/orchestration-team.handler";
 import { OrchestrationWaitingHandler } from "../handlers/orchestration-waiting.handler";
@@ -288,10 +289,7 @@ export class DcfHarnessBoardOrchestrationService {
       const view = await firstValueFrom(this.api.board(null, workspaceId, sessionId));
       if (turn !== this.waitingTurn) return;
       const tasks = (view?.columns ?? []).flatMap((column) => column.tasks ?? []);
-      const waiting = tasks.filter((task) => {
-        const on = task.waiting?.on;
-        return on === "person" || task.waiting?.who === "person";
-      });
+      const waiting = tasks.filter(waitsForPerson);
       const asked = waiting.filter((task) => Boolean(task.waiting?.messageId));
       const others = waiting.filter((task) => !task.waiting?.messageId);
       this.waitingTasks.set([...asked, ...others]);

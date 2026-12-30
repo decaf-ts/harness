@@ -217,6 +217,11 @@
       "reviewerInstructions": {
         "label": "Quem revisa",
         "help": "O programa sempre acrescenta depois: que só lê, os critérios, a mudança e como escrever o veredito."
+      },
+      "taskNotices": {
+        "label": "Avisar quando uma tarefa espera por mim",
+        "help": "Um aviso do sistema, só quando esta página não está na frente. O navegador pede a sua permissão quando você liga. Em outro navegador, desligue e ligue por lá.",
+        "refused": "Este navegador não permite avisos. Permita nas configurações dele."
       }
     },
     "use": {

@@ -36,6 +36,7 @@ beforeEach(() => {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllGlobals();
 });
 
 describe("AgentsSettingsHandler", () => {
@@ -62,5 +63,47 @@ describe("AgentsSettingsHandler", () => {
 
     await handler.save(API as never, { worktrees: "false" });
     expect(transport.saveSettings).toHaveBeenLastCalledWith({ worktrees: false });
+  });
+
+  it("asks for the permission only when it is turned on", async () => {
+    const requestPermission = vi.fn(async () => "granted");
+    vi.stubGlobal("Notification", { permission: "default", requestPermission });
+    transport.settings.mockResolvedValue({ id: "agents", taskNotices: false });
+    await handler.load(API as never);
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    await handler.save(API as never, { taskNotices: false });
+    expect(requestPermission).toHaveBeenCalledTimes(1);
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(requestPermission).toHaveBeenCalledTimes(2);
+
+    transport.settings.mockResolvedValue({ id: "agents", taskNotices: true });
+    await handler.load(API as never);
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(requestPermission).toHaveBeenCalledTimes(2);
+    await handler.save(API as never, { worktrees: true });
+    expect(requestPermission).toHaveBeenCalledTimes(2);
+  });
+
+  it("shows a toast and keeps the switch on when the browser refuses or has no Notification", async () => {
+    vi.stubGlobal("Notification", {
+      permission: "default",
+      requestPermission: vi.fn(async () => "denied"),
+    });
+    const notify = vi.fn();
+    handler.notify = notify as unknown as AgentsSettingsHandler["notify"];
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(notify).toHaveBeenCalledWith({ kind: "failed", text: "agents.settings.taskNotices.refused" });
+    expect(transport.saveSettings).toHaveBeenLastCalledWith({ taskNotices: true });
+
+    vi.stubGlobal("Notification", undefined);
+    await handler.save(API as never, { taskNotices: false });
+    transport.saveSettings.mockClear();
+    notify.mockClear();
+    await handler.save(API as never, { taskNotices: "true" });
+    expect(notify).toHaveBeenCalledWith({ kind: "failed", text: "agents.settings.taskNotices.refused" });
+    expect(transport.saveSettings).toHaveBeenLastCalledWith({ taskNotices: true });
   });
 });

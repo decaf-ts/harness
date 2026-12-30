@@ -213,6 +213,7 @@ export class AgentsSettingsService extends Service {
       flow.configure({
         worktrees: effective.worktrees,
         afterMerge: effective.afterMerge,
+        taskNotices: effective.taskNotices,
         talk: effective.talk,
         protectedBranches: effective.protectedBranches,
         leadInstructions: effective.leadInstructions,

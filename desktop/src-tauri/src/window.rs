@@ -24,6 +24,8 @@ pub enum Permission {
     Microphone,
     /// Camera.
     Camera,
+    /// Notices of the system.
+    Notifications,
     /// Any other permission.
     Other,
 }
@@ -104,8 +106,9 @@ pub fn new_window_decision(target: &Url, app_origin: &Url, is_user_gesture: bool
     }
 }
 
-/// Answer to a webview permission request: the microphone is granted to the
-/// app's own page, the camera never, and both are refused to any other page.
+/// Answer to a webview permission request: the microphone and the notices of
+/// the system are granted to the app's own page, the camera never, and all of
+/// them are refused to any other page.
 pub fn permission_answer(kind: Permission, page_is_app: bool) -> PermissionAnswer {
     match kind {
         Permission::Microphone => {
@@ -116,6 +119,13 @@ pub fn permission_answer(kind: Permission, page_is_app: bool) -> PermissionAnswe
             }
         }
         Permission::Camera => PermissionAnswer::Deny,
+        Permission::Notifications => {
+            if page_is_app {
+                PermissionAnswer::Allow
+            } else {
+                PermissionAnswer::Deny
+            }
+        }
         Permission::Other => PermissionAnswer::Default,
     }
 }
@@ -210,6 +220,18 @@ mod tests {
         );
         assert_eq!(permission_answer(Permission::Camera, false), PermissionAnswer::Deny);
         assert_eq!(permission_answer(Permission::Other, true), PermissionAnswer::Default);
+    }
+
+    #[test]
+    fn notifications_yes_to_the_app_no_to_another_page() {
+        assert_eq!(
+            permission_answer(Permission::Notifications, true),
+            PermissionAnswer::Allow
+        );
+        assert_eq!(
+            permission_answer(Permission::Notifications, false),
+            PermissionAnswer::Deny
+        );
     }
 
     #[test]

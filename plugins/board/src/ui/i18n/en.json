@@ -166,6 +166,9 @@
         "keep": "Keep both",
         "kept": "The folder was kept: {path}",
         "branchKept": "The branch was kept: {branch}"
+      },
+      "notice": {
+        "many": "{n} tasks wait for you"
       }
     }
   }

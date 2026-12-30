@@ -192,6 +192,8 @@ export interface AgentHierarchyServiceLike {
 export interface TaskFlowServiceLike {
   configure(values: {
     worktrees: boolean;
+    afterMerge: "remove" | "keep-branch" | "keep";
+    taskNotices: boolean;
     talk: "under" | "team";
     protectedBranches: string;
     leadInstructions: string;

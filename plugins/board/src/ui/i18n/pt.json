@@ -166,6 +166,9 @@
         "keep": "Manter as duas",
         "kept": "A pasta foi mantida: {path}",
         "branchKept": "A branch foi mantida: {branch}"
+      },
+      "notice": {
+        "many": "{n} tarefas esperam por você"
       }
     }
   }

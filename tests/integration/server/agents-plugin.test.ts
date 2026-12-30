@@ -43,8 +43,10 @@ const DEFAULTS = {
   testCalls: 30,
   testSpend: 5,
   worktrees: true,
+  afterMerge: "remove",
   talk: "under",
   protectedBranches: "main, master",
+  taskNotices: false,
   leadInstructions: DEFAULT_LEAD_INSTRUCTIONS,
   workerInstructions: DEFAULT_WORKER_INSTRUCTIONS,
   reviewerInstructions: DEFAULT_REVIEWER_INSTRUCTIONS,
@@ -558,6 +560,8 @@ describe("harness server integration: the agents plugin", () => {
 
       const refused: Array<[string, unknown]> = [
         ["worktrees", "yes"],
+        ["afterMerge", "both"],
+        ["taskNotices", "yes"],
         ["talk", "everyone"],
         ["protectedBranches", "x".repeat(501)],
         ["tasksAtOnce", 13],

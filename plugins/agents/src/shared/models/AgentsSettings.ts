@@ -226,6 +226,16 @@ export class AgentsSettings extends Model {
   })
   protectedBranches!: string;
 
+  /** Whether a notice of the system tells the person that a task waits for them. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.taskNotices.label",
+    helperText: "agents.settings.taskNotices.help",
+    switcher: true,
+  })
+  taskNotices!: boolean;
+
   /** The instructions of the lead of a team; blank reads as the default text. */
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {

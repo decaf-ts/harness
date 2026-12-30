@@ -391,6 +391,7 @@ fn open_orb_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
             let kind = match kind {
                 PermissionKind::Microphone => Permission::Microphone,
                 PermissionKind::Camera => Permission::Camera,
+                PermissionKind::Notifications => Permission::Notifications,
                 _ => Permission::Other,
             };
             match window::permission_answer(kind, page_is_app) {
@@ -501,6 +502,7 @@ fn open_panel(app: &AppHandle, row: &str) {
             let kind = match kind {
                 PermissionKind::Microphone => Permission::Microphone,
                 PermissionKind::Camera => Permission::Camera,
+                PermissionKind::Notifications => Permission::Notifications,
                 _ => Permission::Other,
             };
             match window::permission_answer(kind, page_is_app) {
@@ -1276,6 +1278,7 @@ fn open_main_window(app: &AppHandle, origin: Url) -> tauri::Result<()> {
         let kind = match kind {
             PermissionKind::Microphone => Permission::Microphone,
             PermissionKind::Camera => Permission::Camera,
+            PermissionKind::Notifications => Permission::Notifications,
             _ => Permission::Other,
         };
         match window::permission_answer(kind, page_is_app) {

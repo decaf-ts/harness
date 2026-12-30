@@ -152,7 +152,7 @@ describe("the agents section", () => {
     expect(grid?.className).toContain("max-[640px]:gap-y-6");
   });
 
-  it("draws the card of the tasks with its eight fields", async () => {
+  it("draws the card of the tasks with its nine fields", async () => {
     await open();
     const tabs = (): HTMLElement[] =>
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
@@ -164,7 +164,7 @@ describe("the agents section", () => {
     const titles = all('[data-testid="settings-card-title"]');
     const tasksTitle = titles.find((title) => title.textContent!.trim() === "Tasks of a team")!;
     const card = tasksTitle.closest("section")!;
-    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(8);
+    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(9);
     for (const label of [
       "A folder for each task",
       "After the merge",
@@ -174,6 +174,7 @@ describe("the agents section", () => {
       "Minutes between two checks",
       "Minutes without activity",
       "Protected branches",
+      "Tell me when a task waits for me",
     ]) {
       expect(card.textContent).toContain(label);
     }
@@ -185,6 +186,9 @@ describe("the agents section", () => {
       items.findIndex((text) => text.includes(label));
     expect(at("A folder for each task")).toBeLessThan(at("After the merge"));
     expect(at("After the merge")).toBeLessThan(at("Tasks at once"));
+    expect(at("Protected branches")).toBeLessThan(
+      at("Tell me when a task waits for me")
+    );
     for (const name of ["tasksAtOnce", "reviewRounds", "checkMinutes", "stallMinutes", "protectedBranches"]) {
       expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
     }

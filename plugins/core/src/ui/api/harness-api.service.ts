@@ -1217,11 +1217,11 @@ export class HarnessUiApi {
 
   /**
    * @description Read the agents plugin settings.
-   * @return {Observable<{ worktrees?: boolean }>} the settings row; `worktrees` is the default of a team.
+   * @return {Observable<{ worktrees?: boolean; taskNotices?: boolean }>} the settings row; `worktrees` is the default of a team and `taskNotices` whether a task that waits for the person gives a notice of the system.
    * @method
    */
-  agentsSettings(): Observable<{ worktrees?: boolean }> {
-    return this.http.get<{ worktrees?: boolean }>(this.url('/agents/settings'));
+  agentsSettings(): Observable<{ worktrees?: boolean; taskNotices?: boolean }> {
+    return this.http.get<{ worktrees?: boolean; taskNotices?: boolean }>(this.url('/agents/settings'));
   }
 
   /**

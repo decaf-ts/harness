@@ -18,16 +18,24 @@ import { AGENTS_TRANSPORT } from "../transport/agents.transport";
  * `PUT /agents/settings`. The form gives text for each number: a blank one is left out, and the
  * rest become numbers. A switch becomes `true` or `false` (the form may give `"true"`) and the
  * other choices are sent as text. A refusal of the server (bounds, the ceiling of the operator or
- * a wrong choice) names the field and the base shows it under it.
+ * a wrong choice) names the field and the base shows it under it. Turning `taskNotices` on asks
+ * the browser for the notice permission before anything waits; with no `Notification`, or an
+ * answer that is not `granted`, a toast names `agents.settings.taskNotices.refused` and the
+ * switch stays on, since another browser may allow it. Nothing else ever asks for that permission.
  * @class AgentsSettingsHandler
  * @extends HarnessSettingsHandler
  */
 export class AgentsSettingsHandler extends HarnessSettingsHandler {
   private readonly transport = inject(AGENTS_TRANSPORT);
+  /** Whether the stored settings had the task notices on when they were last read or saved. */
+  private noticesOn = false;
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars -- given by the base
   override load(_api: HarnessPluginApi): Promise<HarnessPluginSettings> {
-    return this.transport.settings().then((values) => ({ ...values }));
+    return this.transport.settings().then((values) => {
+      this.noticesOn = values.taskNotices === true;
+      return { ...values };
+    });
   }
 
   override async save(_api: HarnessPluginApi, values: HarnessPluginSettings): Promise<HarnessPluginSettings> {
@@ -44,7 +52,28 @@ export class AgentsSettingsHandler extends HarnessSettingsHandler {
         patch[field] = kind === "switch" ? value === true || value === "true" : String(value);
       }
     }
+    if (patch["taskNotices"] === true && !this.noticesOn) {
+      await this.askForNotices();
+    }
     const saved = await this.transport.saveSettings(patch);
+    this.noticesOn = saved.taskNotices === true;
     return { ...saved };
+  }
+
+  /** Asks the browser for the notice permission; a refusal or no Notification gives the toast. */
+  private async askForNotices(): Promise<void> {
+    if (typeof Notification === "undefined") {
+      this.notify({ kind: "failed", text: "agents.settings.taskNotices.refused" });
+      return;
+    }
+    let answer: NotificationPermission;
+    try {
+      answer = await Notification.requestPermission();
+    } catch {
+      answer = "denied";
+    }
+    if (answer !== "granted") {
+      this.notify({ kind: "failed", text: "agents.settings.taskNotices.refused" });
+    }
   }
 }

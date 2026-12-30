@@ -27,6 +27,7 @@ const TASKS_FIELDS = [
   "checkMinutes",
   "stallMinutes",
   "protectedBranches",
+  "taskNotices",
 ] as const;
 
 /**

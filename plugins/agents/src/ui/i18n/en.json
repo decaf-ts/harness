@@ -217,6 +217,11 @@
       "reviewerInstructions": {
         "label": "Who reviews",
         "help": "The program always adds after it: that it only reads, the criteria, the change and how to write the verdict."
+      },
+      "taskNotices": {
+        "label": "Tell me when a task waits for me",
+        "help": "A notice of the system, only while this page is not in front. The browser asks for your permission when you turn it on. In another browser, turn it off and on there.",
+        "refused": "This browser does not allow notices. Allow them in its settings."
       }
     },
     "use": {
