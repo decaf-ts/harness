@@ -250,6 +250,23 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Move a task to a board column, naming the column and never the status.
+   * @param {string} id - the task id.
+   * @param {string} columnId - id of the column the card goes to.
+   * @param {HarnessApprovalHeaders} [headers] - human approval headers for a wide route.
+   * @return {Observable<TaskView>} the moved task.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  moveTaskToColumn(id: string, columnId: string, headers?: HarnessApprovalHeaders): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/column`),
+      { columnId },
+      this.approvalOptions(headers)
+    );
+  }
+
+  /**
    * @description Start the agent of a task, or continue the conversation of its run.
    * @param {string} id - the task id.
    * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide agent.

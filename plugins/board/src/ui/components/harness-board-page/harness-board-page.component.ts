@@ -87,6 +87,7 @@ import type {
   TaskMessageView,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  BoardColumnView,
   BoardSourceDescriptor,
   BoardView,
   ChecksView,
@@ -389,22 +390,22 @@ export class HarnessBoardPage implements IDecafComponent {
     return this.translate.instant("harness.board.filter.today", { amount });
   });
 
-  private readonly statusToColumn = computed(() => {
-    const map = new Map<TaskStatus, string>();
-    for (const column of this.columns()) {
-      for (const status of column.statuses) {
-        map.set(status, column.id);
-      }
-    }
-    return map;
-  });
+  /** The column the server placed each card in, by task id. */
+  private readonly columnOfTask = computed(
+    () =>
+      new Map(
+        this.columns().flatMap((column) =>
+          column.tasks.map((task) => [task.id, column.id] as const)
+        )
+      )
+  );
 
   readonly kanbanConfig = computed<KanbanConfig<TaskView>>(() => {
-    const map = this.statusToColumn();
+    const columnOfTask = this.columnOfTask();
     return {
       id: (task) => task.id,
       title: (task) => task.title,
-      status: (task) => map.get(task.status) ?? task.status,
+      status: (task) => columnOfTask.get(task.id) ?? task.status,
       columns: this.columns().map((column) => ({
         id: column.id,
         title: this.columnTitle(column.id, column.title),
@@ -771,24 +772,39 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /**
    * @description Display title for a board column.
-   * @summary Maps the P1 status/column id to the Stage-2 proposal label, falling
-   * back to the server-provided title when no translation exists.
+   * @summary A base column (`origin: "core"`) reads its title from the
+   * `harness.board.column.<id>` key, falling back to the server title when no
+   * translation exists. Any other column takes the title of the answer through
+   * `translate.instant`, so a plugin may give a key or plain text.
    * @param {string} id - column id from the board contract.
-   * @param {string} fallback - server-provided title.
+   * @param {string} fallback - title of the answer.
    * @return {string} the display label.
    * @method
    */
   columnTitle(id: string, fallback: string): string {
-    const key = `harness.board.column.${id}`;
-    const value = this.translate.instant(key);
-    return typeof value === "string" && value && value !== key
-      ? value
-      : fallback;
+    const column = this.columns().find((candidate) => candidate.id === id);
+    if (column?.origin === "core") {
+      const key = `harness.board.column.${id}`;
+      const value = this.translate.instant(key);
+      return typeof value === "string" && value && value !== key
+        ? value
+        : fallback;
+    }
+    return String(this.translate.instant(fallback));
   }
 
+  /**
+   * @description Display title of the first column that holds a status.
+   * @param {TaskStatus} status - status of the column.
+   * @return {string} the display title, by the `harness.board.column.<status>` key when no column is loaded.
+   * @method
+   */
   columnTitleFor(status: TaskStatus): string {
-    const columnId = this.statusToColumn().get(status) ?? status;
-    return this.columnTitle(columnId, columnId);
+    const column = this.columns().find((candidate) => candidate.status === status);
+    if (column) return this.columnTitle(column.id, column.title);
+    const key = `harness.board.column.${status}`;
+    const value = this.translate.instant(key);
+    return typeof value === "string" && value && value !== key ? value : status;
   }
 
   shortId(id: string): string {
@@ -2209,16 +2225,47 @@ export class HarnessBoardPage implements IDecafComponent {
       });
   }
 
+  /**
+   * @description Send the move of a card to the column it was dropped in.
+   * @summary The column is named, never the status. A column that holds
+   * `cancelled` asks first with the Cancel task question; No reloads and
+   * stops. The move asks for the approval credential when the server refuses
+   * with `401`.
+   * @param {TaskMoveEvent<TaskView>} event - the move emitted by the kanban.
+   * @return {void}
+   */
   onMoved(event: TaskMoveEvent<TaskView>): void {
-    const target = this.columns().find(
-      (column) => column.id === event.toColumn
+    const column = this.columns().find(
+      (candidate) => candidate.id === event.toColumn
     );
-    const status = target?.statuses[0];
-    if (!status) {
+    if (!column) {
       this.reload();
       return;
     }
-    this.transition(event.task, status);
+    if (column.status === "cancelled") {
+      void this.confirmCancelledMove(event.task, column);
+      return;
+    }
+    this.moveTaskToColumn(event.task, column);
+  }
+
+  /** Asks before moving a card to a column that cancels, then sends the column. */
+  private async confirmCancelledMove(
+    task: TaskView,
+    column: BoardColumnView
+  ): Promise<void> {
+    if (!(await this.confirmBoard(this.translate, this.injector))) {
+      this.reload();
+      return;
+    }
+    this.moveTaskToColumn(task, column);
+  }
+
+  /** Sends the column of a card through the shared approval flow. */
+  private moveTaskToColumn(task: TaskView, column: BoardColumnView): void {
+    this.requestWithApproval(task, (approval) =>
+      this.api.moveTaskToColumn(task.id, column.id, approval)
+    );
   }
 
   onMoveRejected(event: TaskMoveRejectedEvent<TaskView>): void {

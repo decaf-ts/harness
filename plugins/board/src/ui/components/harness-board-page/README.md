@@ -29,8 +29,15 @@ with `ngx-decaf-harness-settings-empty`); the board itself hosts the already-por
 `harnessBoardPageTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
 `@Dynamic()` and OnPush, and follows the media service's dark palette. It follows the `Board`
 update item through `HARNESS_PAGE_UPDATES` and reads the board again when a task changes, keeping
-the columns already on screen. The server owns transition validation, so a rejected move surfaces
-as the `moveRejected` alert and the board reloads. The drawer agent/workflow pickers and the scope
+the columns already on screen. The page draws every column the server answers, in its order, and
+draws each card in the column the server put it in (`columnOfTask`), also when two columns hold
+one status. A column of `origin: "core"` reads its title from the `harness.board.column.<id>` key
+(falling back to the server title); any other column gives the title of the answer to
+`translate.instant`, so a plugin may give a key or plain text. Dropping a card, by drag or
+keyboard, sends the column id through `moveTaskToColumn` (`POST /tasks/:id/column`), never the
+status; a column that holds `cancelled` asks first with the Cancel task question, and No reloads
+and sends nothing. The server owns the move, so a refusal surfaces
+as the `moveRejected` alert (or the action alert) and the board reloads. The drawer agent/workflow pickers and the scope
 select are `ngx-decaf-select` controls; the drawer pickers are labelled by linked
 `ngx-decaf-label` elements with uid-derived ids, and the scope and filter selects carry their
 accessible name in `[placeholder]` (the select's fallback for its combobox `aria-label`, since it
@@ -143,7 +150,7 @@ and observes the `Board` item `all`.
 | `filtersLeaveNone` | Computed | Whether the board has tasks, is not loading and the filters leave no card; the clear-filters state takes the kanban's place. |
 | `todayCost` | Computed | `summarizeCostRows` of the cost rows created today (local day) that belong to a task of the board, one total for each currency. |
 | `costTodayText` | Computed | Text of the cost-of-today badge: the amounts joined by ` · `, `Price not known` after an amount with `priceKnown === false`, `0` when nothing was spent, by `harness.board.filter.today`. |
-| `kanbanConfig` | Computed | Kanban id/title/status/columns config. |
+| `kanbanConfig` | Computed | Kanban id/title/status/columns config; `status` is the column the server placed the card in (`columnOfTask`), else the task status, and each column title comes from `columnTitle`. |
 | `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
 | `nextActions` | Computed | Legacy board actions of the selected status for a card with no team: move to `todo`, `in_progress` (named `in_review`, label `harness.board.action.toReview`). |
 | `actions` | Computed | `taskActions(task, own)` (`helpers/actions.ts`): the main action and the menu rows of the open card. |
@@ -194,8 +201,7 @@ The helpers `shortId` and `relativeTime` live in `helpers/format.ts`; `taskReaso
 
 All reads and writes go through `HarnessUiApi`: `board(projectId, workspaceId, sessionId)` (the scope picks
 which one is sent), `aiCostRows()`, `agents()`, `workflows(projectId)` for the reads, and
-`createTask`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `updateTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Moving a task to `in_progress` (by drag or
-button) asks `startTask` with the same approval question as `submitRoute`; `in_review` asks
+`createTask`, `moveTaskToColumn`, `transitionTask`, `startTask`, `approveTask`, `retryTask`, `cancelTask`, `routeTask`, `unrouteTask`, `updateTask`, `boardIntake` for the writes, and `taskChecks(id)` / `approveTaskChecks(id, hash)` for the checks window. The checks window opens from the drawer button when a task waits on its checks file for the person; it shows the setup and each check from the file before approving (a wrong file shows `file.error` and only Cancel), reads the file once at opening, asks the shared approval question on `401`, and on `409` reads the file again keeping the reason in the alert. Dropping a card (by drag or keyboard) sends `moveTaskToColumn(id, columnId)` through the same approval question as `submitRoute`; a `cancelled` column asks first with `confirmBoard`. The drawer buttons still name a status: to `in_progress` asks `startTask` with the same approval question, `in_review` asks
 `approveTask`, `blocked` asks `retryTask` with the same approval question as a start, and Cancel asks `confirmBoardCancel`
 (`presentModalConfirm`) before `cancelTask`. Every write guards on `busy()`/`routeBusy()`, sets
 its feedback signal and reloads the board on success. A card and the drawer show for whom a task
@@ -333,7 +339,9 @@ parts in order, the filters (narrowing, clear, reset when an option leaves, sour
 with one source, subtask progress kept whole), the cost of today (today only, tasks of the board
 only, unknown price, two currencies, `0`), the intake and new-task writes, the `Board` update
 reload that keeps the columns, the scope select, the open-needs badge, the workspace navigation,
-the new-task window, the transition flow, the card parts in order (badges and progress of the
+the new-task window, the transition flow, the drop and the keyboard move that send the column
+(and the refusal and the approval question), the `cancelled` column question, the cards drawn in
+the column the server gave, the plugin column titles, the card parts in order (badges and progress of the
 kit, one state badge when a card waits), the drawer routing actions with their feedback, the
 move-rejected alert, the em-dash guards, every remaining theme slot and keyed record entry
 through the DOM, the `IDecafComponent` surface, the dark palette reaction and WCAG A/AA.

@@ -77,7 +77,7 @@ const NOW = 1700000000000;
  * @description Names of every method of the harness API the fake must implement.
  * @summary Adding a method to `HarnessUiApi` requires adding it here too, so
  * a missing fake implementation fails the type check instead of the test.
- * @typedef {('board'|'boardSources'|'boardIntake'|'tasks'|'createTask'|'updateTask'|'transitionTask'|'removeTaskFolder'|'decomposeTask'|'taskDependencies'|'setTaskDependencies'|'graph'|'validateGraph'|'projects'|'project'|'createProject'|'updateProject'|'workspaces'|'workspaceFiles'|'workspaceFile'|'agents'|'agent'|'createAgent'|'updateAgent'|'publishAgent'|'agentVersions'|'testAgent'|'workflows'|'workflow'|'createWorkflow'|'updateWorkflow'|'deleteWorkflow'|'validateWorkflowDocument'|'publishWorkflow'|'workflowVersions'|'runWorkflow'|'workflowRuns'|'workflowRun'|'resumeWorkflowRun')} HarnessApiMethod
+ * @typedef {('board'|'boardSources'|'boardIntake'|'tasks'|'createTask'|'updateTask'|'transitionTask'|'moveTaskToColumn'|'removeTaskFolder'|'decomposeTask'|'taskDependencies'|'setTaskDependencies'|'graph'|'validateGraph'|'projects'|'project'|'createProject'|'updateProject'|'workspaces'|'workspaceFiles'|'workspaceFile'|'agents'|'agent'|'createAgent'|'updateAgent'|'publishAgent'|'agentVersions'|'testAgent'|'workflows'|'workflow'|'createWorkflow'|'updateWorkflow'|'deleteWorkflow'|'validateWorkflowDocument'|'publishWorkflow'|'workflowVersions'|'runWorkflow'|'workflowRuns'|'workflowRun'|'resumeWorkflowRun')} HarnessApiMethod
  */
 export type HarnessApiMethod =
   | 'board'
@@ -89,6 +89,7 @@ export type HarnessApiMethod =
   | 'createTask'
   | 'updateTask'
   | 'transitionTask'
+  | 'moveTaskToColumn'
   | 'startTask'
   | 'cancelTask'
   | 'retryTask'
@@ -277,16 +278,17 @@ export function taskView(overrides: Partial<TaskView> & { id: string; title: str
 
 /**
  * @description a fake {@link BoardColumnView} for tests and stories.
- * @summary Returns `{ id, title: id, statuses, tasks }`; the column title
- * defaults to the id.
+ * @summary Returns `{ id, title: id, status, statuses, origin, total, tasks }`;
+ * the column title defaults to the id, the status to the first of `statuses`
+ * and the origin to `core`.
  * @param {string} id The column id, also the default title.
- * @param {Array<TaskStatus>} statuses The statuses grouped by the column.
+ * @param {Array<TaskStatus>} statuses The statuses grouped by the column; the first is its `status`.
  * @param {Array<TaskView>} [tasks] The tasks shown in the column.
  * @return {BoardColumnView} The assembled column view.
  * @function boardColumn
  */
 export function boardColumn(id: string, statuses: TaskStatus[], tasks: TaskView[] = []): BoardColumnView {
-  return { id, title: id, statuses, tasks };
+  return { id, title: id, status: statuses[0] ?? 'backlog', statuses, origin: 'core', total: tasks.length, tasks };
 }
 
 /**
@@ -1189,6 +1191,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     createTask: spy(() => of(taskView({ id: 'created', title: 'Created', status: 'todo' }))),
     updateTask: spy(() => of(taskView({ id: 'updated', title: 'Updated', status: 'todo' }))),
     transitionTask: spy(() => of(taskView({ id: 'transitioned', title: 'Transitioned', status: 'todo' }))),
+    moveTaskToColumn: spy(() => of(taskView({ id: 'moved', title: 'Moved', status: 'todo' }))),
     startTask: spy(() => of(taskView({ id: 'started', title: 'Started', status: 'in_progress' }))),
     cancelTask: spy(() => of(taskView({ id: 'cancelled', title: 'Cancelled', status: 'cancelled' }))),
     retryTask: spy(() => of(taskView({ id: 'retried', title: 'Retried', status: 'in_progress' }))),
