@@ -16,7 +16,10 @@
  *   workspace checkout, so npm links the `@decaf-ts/harness-*` workspace
  *   packages into `node_modules`. Those links are allowed when they resolve
  *   inside a declared workspace, the vendored `@decaf-ts/for-angular` link
- *   into `angular-lib/` (created by `npm run lib:sync`) is allowed, and
+ *   into `angular-lib/` (created by `npm run lib:sync`) is allowed, the
+ *   documented `node_modules/@angular/*` sibling links created by
+ *   `bin/link-angular.mjs` (`npm run link:angular`) that resolve into the
+ *   sibling `for-angular/node_modules/@angular` checkout are allowed, and
  *   nested copies inside an expressly dev-only tool package
  *   (`DEV_ONLY_PACKAGES`, never imported by the server) are ignored. A link
  *   that resolves to nothing and points directly inside the folder of a `/*`
@@ -128,6 +131,12 @@ function readWorkspaceGlobBases() {
 
 const workspaceGlobBases = readWorkspaceGlobBases();
 const vendoredLib = join(root, "angular-lib");
+const siblingAngular = join(
+  resolve(root, ".."),
+  "for-angular",
+  "node_modules",
+  "@angular"
+);
 const leftoverLinks = [];
 
 function isWorkspaceTarget(physical) {
@@ -136,6 +145,13 @@ function isWorkspaceTarget(physical) {
     workspaceDirs.some(
       (dir) => physical === dir || physical.startsWith(dir + sep)
     )
+  );
+}
+
+function isSiblingAngularLink(path, physical) {
+  return (
+    path.startsWith(join("node_modules", "@angular") + sep) &&
+    (physical === siblingAngular || physical.startsWith(siblingAngular + sep))
   );
 }
 
@@ -161,7 +177,11 @@ function noteSymlink(dir, name, physical) {
     path: relative(root, dir),
     target: physical ? relative(root, physical) : "<unresolvable>",
   };
-  if (!strict && physical && isWorkspaceTarget(physical)) {
+  if (
+    !strict &&
+    physical &&
+    (isWorkspaceTarget(physical) || isSiblingAngularLink(entry.path, physical))
+  ) {
     workspaceLinks.push(entry);
     return;
   }

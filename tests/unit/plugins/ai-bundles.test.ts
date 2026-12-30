@@ -11,6 +11,13 @@ import { CostService } from "../../../src/backend/core/cost/CostService";
 import "../../../src/backend/core/ai/routing/LlmRoutingService";
 import "../../../src/backend/core/cost/CostService";
 import { aiBundle } from "../../../src/backend/plugins/builtin/ai.bundle";
+import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
+import { LLM_MODEL_CATALOG } from "../../../src/shared/llm/models";
+import { HarnessError } from "../../../src/shared/errors";
+import {
+  BUILTIN_MODEL_PRICING,
+  priceKey,
+} from "../../../src/backend/core/ai/pricing";
 import providersBundle from "../../../plugins/providers/src/index";
 import runnersBundle, {
   RUNNERS_PAGE_ID,
@@ -358,4 +365,125 @@ describe("AI plugin bundles (unit)", () => {
       for (const dispose of effects2.splice(0).reverse()) dispose();
     });
   });
+
+  describe("catalog pricing wiring", () => {
+    const ORIGINAL = process.env.HARNESS__AI__COST;
+
+    afterEach(() => {
+      if (ORIGINAL === undefined) delete process.env.HARNESS__AI__COST;
+      else process.env.HARNESS__AI__COST = ORIGINAL;
+      resetService("harness-ai-routing");
+      resetService("harness-cost");
+    });
+
+    function mount(llm: LlmSelector): {
+      bus: EventBus;
+      effects: Array<() => void>;
+    } {
+      const bus = new EventBus();
+      const effects: Array<() => void> = [];
+      aiBundle.register({
+        bus,
+        sessions: { append: vi.fn(async () => undefined) },
+        context: new Context(),
+        llm,
+        effect: (disposer: () => void) => effects.push(disposer),
+      } as unknown as BundleContext);
+      return { bus, effects };
+    }
+
+    function unmount(effects: Array<() => void>): void {
+      for (const dispose of effects.splice(0).reverse()) dispose();
+    }
+
+    it("registers the built-in price for every current catalog model on deepseek", () => {
+      delete process.env.HARNESS__AI__COST;
+      resetService("harness-ai-routing");
+      resetService("harness-cost");
+      const { effects } = mount(new LlmSelector());
+      try {
+        const cost = Service.get<CostService>("harness-cost");
+        for (const model of LLM_MODEL_CATALOG) {
+          expect(cost.priceFor("deepseek", model.id)).toEqual(
+            BUILTIN_MODEL_PRICING[priceKey("deepseek", model.id)]
+          );
+        }
+      } finally {
+        unmount(effects);
+      }
+    });
+
+    it("records a priced cost row for every current catalog model", async () => {
+      delete process.env.HARNESS__AI__COST;
+      resetService("harness-ai-routing");
+      resetService("harness-cost");
+      const { bus, effects } = mount(new LlmSelector());
+      try {
+        for (const model of LLM_MODEL_CATALOG) {
+          await bus.dispatch(SESSION_EVENT_CHANNEL, {
+            type: "assistant/message",
+            sessionId: "session-cost",
+            payload: {
+              provider: "deepseek",
+              message: {
+                id: `msg-${model.id}`,
+                role: "assistant",
+                content: "hi",
+                model: model.id,
+              },
+              usage: { inputTokens: 1000, outputTokens: 500 },
+            },
+          });
+        }
+        await nextTick();
+        const cost = Service.get<CostService>("harness-cost");
+        const rows = cost.rows("session-cost");
+        expect(rows).toHaveLength(LLM_MODEL_CATALOG.length);
+        for (const model of LLM_MODEL_CATALOG) {
+          const row = rows.find((entry) => entry.model === model.id);
+          expect(row).toBeDefined();
+          expect(row?.provider).toBe("deepseek");
+          expect(row?.inputTokens).toBe(1000);
+          expect(row?.outputTokens).toBe(500);
+          expect(row?.priceKnown).toBe(true);
+          expect(row?.totalCost).toBeGreaterThan(0);
+        }
+      } finally {
+        unmount(effects);
+      }
+    });
+
+    it("fails loud with ConfigurationError when a catalog model lacks built-in pricing", () => {
+      delete process.env.HARNESS__AI__COST;
+      resetService("harness-ai-routing");
+      resetService("harness-cost");
+      const key = priceKey("deepseek", "deepseek-flash");
+      const saved = BUILTIN_MODEL_PRICING[key];
+      delete BUILTIN_MODEL_PRICING[key];
+      try {
+        let failure: unknown;
+        try {
+          mount({
+            providers: () => [
+              {
+                id: "deepseek",
+                models: LLM_MODEL_CATALOG.map((model) => model.id),
+              },
+            ],
+          } as unknown as LlmSelector);
+        } catch (error) {
+          failure = error;
+        }
+        expect(failure).toBeInstanceOf(HarnessError);
+        expect((failure as HarnessError).code).toBe(500);
+        expect(String((failure as Error).message)).toContain(
+          "ConfigurationError"
+        );
+        expect(String((failure as Error).message)).toContain("deepseek-flash");
+      } finally {
+        BUILTIN_MODEL_PRICING[key] = saved;
+      }
+    });
+  });
+
 });

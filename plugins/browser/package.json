@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-browser",
-  "version": "0.1.0",
+  "version": "0.1.1-0",
   "description": "Browser plugin: agent browser tools, live screencast panel and site permissions",
   "type": "module",
   "main": "./dist/index.js",
@@ -51,7 +51,7 @@
         },
         "description": {
           "en": "The AI opens and uses pages. Downloads a browser if there is none",
-          "pt": "A IA abre e usa páginas. Baixa um navegador se faltar"
+          "pt": "A IA abre e usa p\u00e1ginas. Baixa um navegador se faltar"
         }
       },
       "settings": {
@@ -83,13 +83,13 @@
     "url": "git+https://github.com/decaf-ts/harness.git"
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.0",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/decoration": "^1.0.0",
-    "@decaf-ts/decorator-validation": "^1.26.1",
-    "@decaf-ts/harness-plugin-sdk": "^0.5.0",
-    "@decaf-ts/integrations": "^1.8.0",
-    "@decaf-ts/ui-decorators": "^1.8.0",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/integrations": "^1.8.2-1",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
     "@nestjs/common": "^12.5.1",
     "playwright-core": "1.65.0",
     "reflect-metadata": "^0.2.2"
@@ -101,9 +101,9 @@
   "peerDependencies": {
     "@angular/common": "^21.2.17",
     "@angular/core": "^21.2.17",
-    "@decaf-ts/for-angular": "^1.7.2",
-    "@decaf-ts/harness-core": "^0.1.0",
-    "@decaf-ts/harness-side-panel": "^0.1.0"
+    "@decaf-ts/for-angular": "^1.7.3-2",
+    "@decaf-ts/harness-core": "^0.1.1-0",
+    "@decaf-ts/harness-side-panel": "^0.1.1-0"
   },
   "peerDependenciesMeta": {
     "@angular/common": {
