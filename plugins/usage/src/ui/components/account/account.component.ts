@@ -9,7 +9,12 @@ import { Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessInfoGroupComponent, harnessInfoRowTheme } from "@decaf-ts/harness-core/ui";
 import { TranslatePipe } from "@ngx-translate/core";
 import type { AccountStatus, UsageAccount, UsageBalance } from "../../../shared/accounts";
-import { USAGE_ACCOUNT_TRANSPORT, UsageAccountClient, type UsageAccountTransport } from "../../transport/account.client";
+import {
+  USAGE_ACCOUNT_TRANSPORT,
+  UsageAccountClient,
+  isDefaultUsageAccountTransport,
+  type UsageAccountTransport,
+} from "../../transport/account.client";
 import { harnessUsageAccountTheme } from "./theme";
 
 const STATUSES: readonly AccountStatus[] = ["unauthorized", "rate-limited", "timeout", "blocked", "unreadable", "unavailable"];
@@ -82,7 +87,14 @@ export class DcfHarnessUsageAccountComponent {
     this.failed.set(false);
     this.account.set(null);
     if (!provider) return;
-    const transport: UsageAccountTransport = this.provided ?? new UsageAccountClient(this.apiBaseUrl().trim(), this.apiToken());
+    const baseUrl = this.apiBaseUrl().trim();
+    const custom =
+      this.provided && !isDefaultUsageAccountTransport(this.provided) ? this.provided : null;
+    const transport: UsageAccountTransport =
+      custom ??
+      (baseUrl || this.apiToken()
+        ? new UsageAccountClient(baseUrl, this.apiToken())
+        : (this.provided ?? new UsageAccountClient(baseUrl, this.apiToken())));
     try {
       const account = await transport.account(provider);
       if (reading === this.reading) this.account.set(account);

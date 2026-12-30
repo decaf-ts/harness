@@ -6,6 +6,7 @@ export { DcfHarnessUsageAccountComponent } from "./components/account/account.co
 export { DcfHarnessUsageAttributionComponent } from "./components/attribution/attribution.component";
 export type {
   HarnessBudgetGuardrails,
+  HarnessProviderBalance,
   HarnessProviderLimit,
   HarnessUsageBudget,
 } from "./components/attribution/attribution.component";
@@ -20,7 +21,9 @@ export { HarnessCostClientError, createHarnessCostClient } from "./transport/cos
 export type {
   HarnessCostClient,
   HarnessCostClientOptions,
+  HarnessCostNames,
   HarnessCostPage,
+  HarnessCostProjectName,
   HarnessCostQuery,
   HarnessCostRange,
 } from "./transport/cost-client";

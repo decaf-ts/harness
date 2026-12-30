@@ -1,41 +1,46 @@
 # screens
 
-`DcfHarnessUsageScreensComponent` (`ngx-decaf-harness-usage-screens`): the attribution and, under it, the summary, with
-the saved calls of the last 92 days. The page `/usage` and the usage section of the settings (`/settings/usage`) draw the
-same layout `UsageLayoutModel` and so this same component.
+`DcfHarnessUsageScreensComponent` (`ngx-decaf-harness-usage-screens`): the Usage screen with its tabs — Overview
+(attribution and summary) and Budgets (every limit of the installation or of a project, and its changes) — and the window
+that changes a limit. The page `/usage` and the settings section `/settings/usage` draw the same `UsageLayoutModel` and
+so this same component. The layout gives `routed: true`; the tabs read and write the address only when the path is
+`/usage`, and keep the open tab and project in memory in the settings.
 
-- It reads `GET /ai/cost/groups?from&to` (the calls equal where the screens group them, added up by the server) and
-  `GET /ai/cost/page?from&to&page=1&limit=50` (the first page of calls and the total) together once, when it is created,
-  and again on Retry (`load()`), with `USAGE_COST_CLIENT` (`../../transport/cost.client.ts`), a token of the root because
-  the page draws it outside the injector of the plugin. A failure of either fails the two as one, on the card of the
-  attribution. The days are local, never UTC. It never asks `GET /ai/cost?from&to` while opening.
-- The groups go to the attribution; the page of calls and the total go to the summary. Show more asks the next page
-  (`more()`); a row already on screen, by its `id`, is not repeated when a call recorded meanwhile moves the pages, and a
-  short page (the last one) makes `total` the rows read so Show more goes away even if the server total rose meanwhile; a
-  failed page keeps the rows and says why. Page 1 is read again only by opening the screen or Retry.
-- The title line (title, Export CSV, Export JSON, and the text naming the 92 days) comes from `UsageLayoutModel`, not from
-  this component. The two buttons of `UsageHeadingHandler` are disabled while there are no groups and while the export is
-  reading; the component registers itself in `UsageHeadingHandler.screens` and leaves on destroy. `exportRows(format)`
-  reads every call of the range (`GET /ai/cost?from&to`) only when a button is pressed and downloads them; a failure is a
-  toast.
-- It has no title, button or card of its own. No budget, limit or guardrail is given: nothing serves them to it.
-- It loads the charts: reach it only by a dynamic `import()` or from a lazy page.
+- Reads together `GET /ai/cost/groups?from&to` and `GET /ai/cost/page?from&to&page=1&limit=50` (the first two fail as
+  one, as before), `GET /ai/cost/names?from&to` (`HarnessCostClient.names`), `GET /ai/budgets` (`HarnessUiApi.budgets`)
+  and `GET /usage/accounts` (`UsageAccountTransport.accounts`, token `USAGE_ACCOUNT_TRANSPORT` provided in the root with a
+  factory like `USAGE_COST_CLIENT`). A failure of the names, the budgets or the accounts leaves its part absent. The
+  budgets tab shows its own failure with Retry; when the item `Budget` changes, only the budgets are read again.
+- The period is `7`, `14`, `30` or `92` days (92 when absent) and the provider is chosen from those in the calls. A
+  change reads the calls again; the provider filters the rows on the client. Today, month to date and the projection
+  always read the day and the month of every provider: when the period is shorter than the days gone in the month,
+  `groups` is read also from the first day of the month and given to the attribution as `monthRows`; with a provider
+  chosen and no extra month read, the unfiltered `groups` go to it. A name that is not there shows its id:
+  `attributionOf`, `breakdownOf`, `drilldownOf` and `spendCharts` keep ids and the templates use `nameOf(kind, id)`.
+- The alert banner over the tabs takes the worst alert of `GET /ai/budgets` (a `hard-stop` before a warning), says
+  "and N more" and opens the budgets tab.
+- Budgets: scope select (`All projects` and each project, from the address in `/usage`), the limits card with a line for
+  each limit (`None` when absent), the limits of providers and agents, the projects with a limit (the ones at alert
+  first, a click chooses one) and the card Changes read by page with `HarnessUiApi.changes("budget", <subject>, page, 10)`.
+  A change of the scope during a read starts the read of the new subject and drops the old answer.
+- The window "Change" (`ngx-decaf-harness-modal`) edits the layer of the scope shown. Save sends one `PUT /ai/budget`
+  with the scope and only the fields that differ from the values read when the window opened; an emptied field is
+  `null`; `limit` and `currency` go together when one changed; `providerCaps` and `agentCaps` go whole and only when
+  they changed. Numbers are validated with the decimal mark of the language; an invalid field shows
+  `harness.ai.usage.budget.notNumber` beside it and sends nothing. A refusal shows in the alert and what was typed
+  stays. A budget change elsewhere while the window is open keeps what was typed.
+- The title line (title, Export CSV, Export JSON, and the text naming the periods) comes from `UsageLayoutModel`.
+  `UsageHeadingHandler` disables the export buttons while there are no groups or the export is reading;
+  `exportRows(format)` reads every call of the chosen period only when pressed.
+- It loads the charts and the modal: reach it only by a dynamic `import()` or from a lazy page.
 
-Proof: `screens.component.spec.ts`, and `../../places.spec.ts` for the two places.
+Proof: `screens.component.spec.ts`, `../../places.spec.ts` for the two places, `../../helpers/address.spec.ts`.
 
 ## As the view Usage of the orchestration page
 
-With `workspaceId` and `sessionId` (both `input<string | null | undefined>(undefined)`), and
-`workspaceId` not `undefined`, the same component is the view Usage (`orchestration.view`, panel
-`usage.orchestration`, order 40). It reads `HarnessUiApi.boardUsage(sessionId)` and the agent names
-(`HarnessUiApi.agents()`, falling back to an empty map) together, at the start, when an input
-changes and again at each `BOARD_UPDATES` update; an old answer never replaces a newer one. It does
-not join `UsageHeadingHandler.screens` (that joining, with its `onDestroy`, happens in `ngOnInit`
-for the ordinary screens only), does not draw the summary nor Show more, and gives the attribution
-its `orchestration` and `agentNames` inputs. A failure shows the danger alert with
-`harnessErrorMessage` and keeps what was on screen. With no orchestration open (`sessionId` null) it
-draws `ngx-decaf-harness-settings-empty` inside a card (`usage-orchestration-empty`,
-`harness.ai.usage.orchestration.empty`) and reads nothing. Without `workspaceId` nothing changes.
-
-Proof: `screens.component.spec.ts`.
-
+With `workspaceId` and `sessionId` (`input<string | null | undefined>(undefined)`) and `workspaceId` not `undefined`,
+the component keeps what slice 16 of `teams` gave it: there is no tab, alert, period, budget, modal or address. It reads
+`HarnessUiApi.boardUsage(sessionId)` and `HarnessUiApi.agents()` together, at the start and at each `BOARD_UPDATES`
+update, does not join `UsageHeadingHandler.screens` nor draw the summary, and gives the attribution `orchestration`
+and `agentNames`. A failure shows the danger alert with `harnessErrorMessage`; with `sessionId` null it draws the empty
+state `usage-orchestration-empty` and reads nothing.

@@ -222,3 +222,36 @@ describe('createHarnessCostClient', () => {
     }
   });
 });
+
+describe('createHarnessCostClient names', () => {
+  it('reads the names of projects, tasks and agents for a range', async () => {
+    const fetchImpl = vi.fn().mockResolvedValue(
+      jsonResponse({
+        projects: { p1: { name: 'Apollo', billingCode: 'B-1' }, p2: { name: 7 } },
+        tasks: { t1: 'Build page', t2: 9 },
+        agents: { a1: 'Architect' },
+      })
+    );
+    const client = createClient(fetchImpl);
+
+    const names = await client.names({ from: '2026-01-01', to: '2026-01-31' });
+
+    const [url] = fetchImpl.mock.calls[0];
+    expect(url).toBe('http://api.test/ai/cost/names?from=2026-01-01&to=2026-01-31');
+    expect(names).toEqual({
+      projects: { p1: { name: 'Apollo', billingCode: 'B-1' } },
+      tasks: { t1: 'Build page' },
+      agents: { a1: 'Architect' },
+    });
+  });
+
+  it('refuses a names answer without the three maps', async () => {
+    for (const payload of [{ projects: {}, tasks: {} }, { projects: [], tasks: {}, agents: {} }, null]) {
+      const fetchImpl = vi.fn().mockResolvedValue(jsonResponse(payload));
+      const client = createClient(fetchImpl);
+      await expect(client.names({ from: '2026-01-01', to: '2026-01-31' })).rejects.toBeInstanceOf(
+        HarnessCostClientError
+      );
+    }
+  });
+});

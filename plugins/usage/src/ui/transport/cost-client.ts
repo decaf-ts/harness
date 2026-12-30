@@ -6,8 +6,9 @@ import { normalizeCostRow, type HarnessCostRow } from '@decaf-ts/harness-core/ui
  * @summary Thrown when {@link createHarnessCostClient} cannot find a fetch
  * implementation, when a cost endpoint rejects the request, or when its response
  * does not have the expected shape: a cost-row array from `list` (`GET /ai/cost`),
- * a `groups` array from `groups` (`GET /ai/cost/groups`), or a `rows` array and a
- * finite `total` from `page` (`GET /ai/cost/page`).
+ * a `groups` array from `groups` (`GET /ai/cost/groups`), a `rows` array and a
+ * finite `total` from `page` (`GET /ai/cost/page`), or the three name maps from
+ * `names` (`GET /ai/cost/names`).
  * @class HarnessCostClientError
  * @extends InternalError
  * @category Harness UI
@@ -63,12 +64,34 @@ export interface HarnessCostPage {
 }
 
 /**
+ * @description One project named in the cost readings
+ * @interface HarnessCostProjectName
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostProjectName {
+  name: string;
+  billingCode?: string;
+}
+
+/**
+ * @description Names of the projects, tasks and agents that have calls in a range of days
+ * @summary An id with no row has no entry; the screens show the id instead.
+ * @interface HarnessCostNames
+ * @memberOf module:for-angular/harness-ui/ai
+ */
+export interface HarnessCostNames {
+  projects: Record<string, HarnessCostProjectName>;
+  tasks: Record<string, string>;
+  agents: Record<string, string>;
+}
+
+/**
  * @description Minimal cost-read client contract.
  * @summary `groups` gives the calls equal where the screens group them, added
  * up by the server into rows with a `calls` count; `page` gives one page of the
  * calls, the most recent first, with the total; `list` gives every call of the
- * range, for the export. Implemented by {@link createHarnessCostClient} and
- * easy to fake in tests.
+ * range, for the export; `names` gives the names of the ids the calls hold.
+ * Implemented by {@link createHarnessCostClient} and easy to fake in tests.
  * @interface HarnessCostClient
  * @memberOf module:for-angular/harness-ui/ai
  */
@@ -76,6 +99,7 @@ export interface HarnessCostClient {
   list(query?: HarnessCostQuery): Promise<HarnessCostRow[]>;
   groups(range: HarnessCostRange): Promise<HarnessCostRow[]>;
   page(range: HarnessCostRange, page: number, limit: number): Promise<HarnessCostPage>;
+  names(range: HarnessCostRange): Promise<HarnessCostNames>;
 }
 
 /**
@@ -162,6 +186,35 @@ export function createHarnessCostClient(options: HarnessCostClientOptions): Harn
         throw new HarnessCostClientError('Cost groups endpoint did not return a groups array');
       }
       return normalizedRows((payload as { groups: unknown[] }).groups, 'Cost groups endpoint did not return a groups array');
+    },
+    async names(range: HarnessCostRange): Promise<HarnessCostNames> {
+      const payload = await getJson(appendQuery(`${baseUrl}${path}/names`, range));
+      const answer = payload as { projects?: unknown; tasks?: unknown; agents?: unknown } | null;
+      const recordOf = (value: unknown): value is Record<string, unknown> =>
+        !!value && typeof value === 'object' && !Array.isArray(value);
+      if (
+        !answer ||
+        typeof answer !== 'object' ||
+        !recordOf(answer.projects) ||
+        !recordOf(answer.tasks) ||
+        !recordOf(answer.agents)
+      ) {
+        throw new HarnessCostClientError('Cost names endpoint did not return the name maps');
+      }
+      const projects: Record<string, HarnessCostProjectName> = {};
+      for (const [id, value] of Object.entries(answer.projects)) {
+        if (!recordOf(value) || typeof value['name'] !== 'string') continue;
+        projects[id] = {
+          name: value['name'],
+          ...(typeof value['billingCode'] === 'string' && value['billingCode'] ? { billingCode: value['billingCode'] } : {}),
+        };
+      }
+      const texts = (value: Record<string, unknown>): Record<string, string> => {
+        const out: Record<string, string> = {};
+        for (const [id, text] of Object.entries(value)) if (typeof text === 'string') out[id] = text;
+        return out;
+      };
+      return { projects, tasks: texts(answer.tasks), agents: texts(answer.agents) };
     },
     async page(range: HarnessCostRange, page: number, limit: number): Promise<HarnessCostPage> {
       const payload = await getJson(appendQuery(`${baseUrl}${path}/page`, { ...range, page, limit }));

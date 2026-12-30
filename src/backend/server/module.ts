@@ -105,6 +105,7 @@ import { SettingsService } from "./services/SettingsService";
 import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
+import { CostReportService } from "./services/CostReportService";
 import { BudgetWatch } from "./services/BudgetWatch";
 import { ProjectActionsService } from "./services/ProjectActionsService";
 import { ProjectOverviewService } from "./services/ProjectOverviewService";
@@ -443,6 +444,18 @@ export function createHarnessServerModule(
         inject: [SettingsService],
       },
       {
+        provide: CostReportService,
+        useFactory: () =>
+          new CostReportService({
+            cost: () => tryService<CostService>("harness-cost"),
+            projects: () => tryService<ProjectService>("harness-projects"),
+            tasks: () => tryService<TaskService>("harness-tasks"),
+            profiles: () =>
+              tryService<AgentProfileService>("harness-agent-profiles"),
+          }),
+        inject: [],
+      },
+      {
         provide: BudgetWatch,
         useFactory: (budget: BudgetService) =>
           new BudgetWatch({
@@ -542,6 +555,7 @@ export function createHarnessServerModule(
       BrandingService,
       RunnerService,
       BudgetService,
+      CostReportService,
       BudgetWatch,
       ProjectActionsService,
       ProjectOverviewService,

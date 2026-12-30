@@ -25,6 +25,7 @@ import {
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 import { formatCount, formatMoney, formatTimestamp } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
+import type { HarnessCostNames } from "../../transport/cost-client";
 import { harnessUsageSummaryTheme, type IHarnessUsageSummaryTheme } from "./theme";
 
 /**
@@ -87,6 +88,8 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   readonly catalog = input<HarnessContributionCatalogLike | null>(null);
   /** Usage widgets that are not in the catalogue. */
   readonly usageWidgets = input<readonly HarnessUsageWidget[]>([]);
+  /** Names of the projects, tasks and agents; an id with no name is shown as it is. */
+  readonly names = input<HarnessCostNames | null | undefined>(null);
   /** Whether the calls are being read. */
   readonly loading = input(false);
   /** Why the calls could not be read. */
@@ -103,6 +106,23 @@ export class DcfHarnessUsageSummaryComponent implements IDecafComponent {
   protected readonly count = formatCount;
   protected readonly money = formatMoney;
   protected readonly timestamp = formatTimestamp;
+
+  /**
+   * @description Name of a project, task or agent by its id
+   * @param {"project" | "task" | "agent"} kind - what the id names.
+   * @param {string | undefined} id - the id; a dash stays a dash.
+   * @return {string} the name, or the id when there is no name.
+   */
+  protected nameOf(kind: "project" | "task" | "agent", id: string | undefined): string {
+    if (!id) return "—";
+    const names = this.names();
+    if (kind === "project") {
+      const project = names?.projects?.[id];
+      return typeof project === "string" ? project : project?.name || id;
+    }
+    const map = kind === "task" ? names?.tasks : names?.agents;
+    return map?.[id] || id;
+  }
 
   constructor() {
     followTheme(this.enableDarkMode);

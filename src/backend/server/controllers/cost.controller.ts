@@ -5,6 +5,7 @@ import { expose } from "@decaf-ts/for-nest";
 import { CostService, type CostTotals } from "../../core/cost/CostService";
 import { CostRow } from "../../core/cost/CostRow";
 import type { CostDay, CostGroup } from "../../core/cost/days";
+import { CostReportService, type CostReportNames } from "../services/CostReportService";
 
 // Core cannot import `expose`; a generated route would write calls around the service.
 expose("never")(CostRow);
@@ -26,6 +27,8 @@ function costs(): CostService {
  */
 @Controller("ai")
 export class CostController {
+  constructor(private readonly reports: CostReportService) {}
+
   /**
    * @description Read cost rows, optionally scoped to one session
    * @summary Without `from` and `to`, the rows in memory; with them, the saved
@@ -107,6 +110,23 @@ export class CostController {
     @Query("provider") provider?: string
   ): Promise<{ days: CostDay[] }> {
     return { days: await costs().days(from, to, provider) };
+  }
+
+  /**
+   * @description Read the names of the projects, tasks and agents that have calls in a range of local days
+   * @param {string} from - first day, `YYYY-MM-DD`.
+   * @param {string} to - last day, included, `YYYY-MM-DD`.
+   * @return {Promise<CostReportNames>} the names by id; an id with no row has no entry.
+   * @throws {HarnessError} (400) when a day is missing or not real, or `from` is after `to`.
+   * @method
+   * @memberOf CostController
+   */
+  @Get("cost/names")
+  names(
+    @Query("from") from: string,
+    @Query("to") to: string
+  ): Promise<CostReportNames> {
+    return this.reports.names(from, to);
   }
 
   /**

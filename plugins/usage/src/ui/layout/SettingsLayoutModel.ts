@@ -1,8 +1,8 @@
 /**
  * @module harness-usage/ui/layout/UsageLayoutModel
  * @description The usage layout: the same one for the section of the settings and the page `/usage`.
- * @summary `top` holds the title with the two export buttons and the text naming the 92 days; `main` the
- * attribution and summary screens. The layout brings its own title and cards, so the settings page draws none.
+ * @summary `top` holds the title with the two export buttons and the text of what the calls cost and the limits;
+ * `main` the attribution and summary screens. The layout brings its own title and cards, so the settings page draws none.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uion } from "@decaf-ts/ui-decorators";
@@ -60,6 +60,6 @@ export class UsageLayoutModel extends HarnessLayoutModel {
   @uislot(UsageHeadingModel, { flexMode: true, breakpoint: "medium" })
   override top!: string;
 
-  @uislot(DcfHarnessUsageScreensComponent)
+  @uislot(DcfHarnessUsageScreensComponent, { routed: true })
   override main!: string;
 }

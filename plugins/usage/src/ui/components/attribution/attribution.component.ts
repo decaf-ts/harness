@@ -14,6 +14,7 @@ import {
   DcfBadgeComponent,
   DcfButtonComponent,
   DcfProgressComponent,
+  DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -40,6 +41,7 @@ import {
   modelFacts,
   projectedSpend,
   spendHasUnknownPrice,
+  spendOnDay,
   spendWithin,
   tokenTotals,
 } from "../../helpers/attribution";
@@ -48,6 +50,7 @@ import { spendCharts, type SpendScope } from "../../helpers/charts";
 import { formatCount, formatMoney } from "../../helpers/format";
 import { followTheme } from "../../helpers/theme";
 import { harnessUsageAttributionTheme, type IHarnessUsageAttributionTheme } from "./theme";
+import type { HarnessCostNames } from "../../transport/cost-client";
 import { DcfHarnessSettingsCardComponent, DcfHarnessSettingsEmptyComponent } from "@decaf-ts/harness-core/ui";
 
 /** What a provider allows and what was used of it, in `unit`. */
@@ -57,6 +60,8 @@ export interface HarnessProviderLimit {
   readonly used: number;
   readonly limit: number;
   readonly unit?: string;
+  /** Share used, 0 to 100, when the account reports it directly. */
+  readonly usedPercent?: number;
 }
 
 /** One task of an orchestration in the table by task. */
@@ -110,15 +115,28 @@ export interface HarnessUsageBudget {
   readonly spent: number;
 }
 
+/** What is left in a provider account, as text without a bar. */
+export interface HarnessProviderBalance {
+  readonly id: string;
+  readonly label: string;
+  readonly amount: number;
+  readonly currency: string;
+}
+
 /** Guardrails of the budget; one that is absent is not drawn. */
 export interface HarnessBudgetGuardrails {
   readonly perRunCap?: number;
   readonly hardStop?: boolean;
   readonly askFirst?: boolean;
+  /** Amount above which the next call asks first. */
+  readonly askAbove?: number;
   /** Percentage of the budget that raises the alert. */
   readonly alertAt?: number;
   readonly fallback?: boolean;
 }
+
+/** What names the attribution screen resolves: project, task or agent. */
+export type UsageNameKind = "project" | "task" | "agent";
 
 const SPEND = "harness.ai.usage.actualSpend";
 const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
@@ -144,6 +162,7 @@ const DAILY_BUDGET = "harness.ai.usage.dailyBudget";
     DcfBadgeComponent,
     DcfButtonComponent,
     DcfProgressComponent,
+    DcfSelectComponent,
     DcfTranslatePipe,
     NgClass,
     NgTemplateOutlet,
@@ -177,8 +196,24 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   readonly error = input<string | null>(null);
   /** Budget of the month; without it the budget is not drawn. */
   readonly budget = input<HarnessUsageBudget | null>(null);
+  /** Calls of the day and of the month, when they differ from `rows`; today and month to date read them. */
+  readonly monthRows = input<readonly HarnessCostRow[] | null>(null);
+  /** Names of the projects, tasks and agents; an id with no name is shown as it is. */
+  readonly names = input<HarnessCostNames | null | undefined>(null);
   /** Limits of the providers; without them they are not drawn. */
   readonly providerLimits = input<readonly HarnessProviderLimit[]>([]);
+  /** Balances left at the providers, written as text. */
+  readonly providerBalances = input<readonly HarnessProviderBalance[]>([]);
+  /** Limit of each project by its id, for the tree. */
+  readonly projectBudgets = input<Readonly<Record<string, number>>>({});
+  /** Chosen period in days, `0` when the caller has no period select. */
+  readonly period = input(0);
+  /** Periods offered by the select, in days. */
+  readonly periods = input<readonly number[]>([]);
+  /** Chosen provider, or empty for all. */
+  readonly provider = input("");
+  /** Providers offered by the select. */
+  readonly providers = input<readonly string[]>([]);
   /** Guardrails of the budget; without them they are not drawn. */
   readonly guardrails = input<HarnessBudgetGuardrails | null>(null);
   /** What the orchestration spent, by task, by agent and by model; with it the view draws the three tables in place of the parts by period, by project, of the budget and of the limits. */
@@ -187,6 +222,12 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   readonly agentNames = input<Readonly<Record<string, string>>>({});
   /** Retry was pressed in the card of the overview. */
   readonly retryEvent = output<void>();
+  /** Edit was pressed in the budget card, to open the budgets tab. */
+  readonly editBudgetEvent = output<void>();
+  /** A period was chosen in the period select. */
+  readonly periodEvent = output<number>();
+  /** A provider was chosen in the provider select. */
+  readonly providerEvent = output<string>();
 
   protected readonly count = formatCount;
   protected readonly money = formatMoney;
@@ -196,11 +237,28 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   protected readonly totalCalls = computed(() => this.totals().reduce((total, entry) => total + entry.calls, 0));
   protected readonly currency = computed(() => this.totals()[0]?.currency ?? "USD");
   protected readonly tokens = computed(() => tokenTotals(this.rows()));
-  protected readonly today = computed(() => spendWithin(this.rows(), "day"));
-  protected readonly month = computed(() => spendWithin(this.rows(), "month"));
+  /** Today and this month are always of the day and of the month. */
+  protected readonly dayMonthRows = computed(() => this.monthRows() ?? this.rows());
+  protected readonly today = computed(() => spendWithin(this.dayMonthRows(), "day"));
+  protected readonly month = computed(() => spendWithin(this.dayMonthRows(), "month"));
   protected readonly projected = computed(() => projectedSpend(this.month()));
-  protected readonly todayUnknown = computed(() => spendHasUnknownPrice(this.rows(), "day"));
-  protected readonly monthUnknown = computed(() => spendHasUnknownPrice(this.rows(), "month"));
+  protected readonly todayUnknown = computed(() => spendHasUnknownPrice(this.dayMonthRows(), "day"));
+  protected readonly monthUnknown = computed(() => spendHasUnknownPrice(this.dayMonthRows(), "month"));
+  /** Whole percent of today's spend against yesterday's; zero when yesterday had none. */
+  protected readonly vsYesterday = computed(() => {
+    const now = new Date();
+    const yesterday = spendOnDay(
+      this.dayMonthRows(),
+      new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1)
+    );
+    return yesterday > 0 ? Math.round(((this.today() - yesterday) / yesterday) * 100) : 0;
+  });
+  /** How far the projection is from the budget twice its limit: negative is under. */
+  protected readonly projectedDelta = computed(() => {
+    const budget = this.budget();
+    return budget ? budget.limit - this.projected() : 0;
+  });
+  protected readonly projectedOver = computed(() => this.projectedDelta() < 0);
   /** Average cost of a call, in the first currency. */
   protected readonly average = computed(() => {
     const [first] = this.totals();
@@ -292,6 +350,22 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   protected readonly projects = computed(() => breakdownOf(this.rows(), "projectId"));
   protected readonly models = computed(() => breakdownOf(this.rows(), "model"));
   protected readonly drilldown = computed(() => drilldownOf(this.rows()));
+  /** Options of the period select, with the language of the page. */
+  protected readonly periodOptions = computed(() => {
+    this.language();
+    return this.periods().map((days) => ({
+      value: days,
+      text: this.translate.instant("harness.ai.usage.period.days", { days }),
+    }));
+  });
+  /** Options of the provider select, all providers first. */
+  protected readonly providerOptions = computed(() => {
+    this.language();
+    return [
+      { value: "", text: this.translate.instant("harness.ai.usage.allProviders") },
+      ...this.providers().map((provider) => ({ value: provider, text: provider })),
+    ];
+  });
 
   protected readonly scopes = ["day", "month", "quarter"] as const;
   protected readonly scope = signal<SpendScope>("day");
@@ -324,10 +398,16 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
     });
   });
 
-  /** Spend of each project by day, whatever the scope of the other chart. */
+  /** Spend of each project by day, whatever the scope of the other chart; projects by their names. */
   protected readonly daily = computed(() => {
     this.language();
-    return spendCharts(this.rows(), "day", true, this.translate.currentLang || undefined);
+    return spendCharts(this.rows(), "day", true, this.translate.currentLang || undefined).map((chart) => ({
+      ...chart,
+      points: chart.points.map((point) => ({
+        ...point,
+        ...(point.project !== undefined ? { project: this.nameOf("project", point.project) } : {}),
+      })),
+    }));
   });
   protected readonly dailyConfig: Partial<BarChartConfig> = {
     xField: "label",
@@ -341,13 +421,18 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
     const budget = this.budget();
     return budget?.limit ? budget.spent / budget.limit : 0;
   });
-  /** The guardrails that are on or off, with their text. */
+  /** The guardrails that are on or off, with their text and amount. */
   protected readonly switches = computed(() => {
-    const { hardStop, askFirst, fallback } = this.guardrails() ?? {};
+    const { hardStop, askFirst, fallback, askAbove } = this.guardrails() ?? {};
     return [
-      { id: "hard-stop", label: "harness.ai.usage.hardStopAtCap", on: hardStop },
-      { id: "ask-first", label: "harness.ai.usage.askBeforeExpensive", on: askFirst },
-      { id: "fallback", label: "harness.ai.usage.fallbackCheaper", on: fallback },
+      { id: "hard-stop", label: "harness.ai.usage.hardStopAtCap", on: hardStop, amount: undefined as number | undefined },
+      {
+        id: "ask-first",
+        label: "harness.ai.usage.askBeforeExpensive",
+        on: askFirst ?? (askAbove !== undefined ? true : undefined),
+        amount: askAbove,
+      },
+      { id: "fallback", label: "harness.ai.usage.fallbackCheaper", on: fallback, amount: undefined as number | undefined },
     ].filter(({ on }) => on !== undefined);
   });
 
@@ -363,5 +448,46 @@ export class DcfHarnessUsageAttributionComponent implements IDecafComponent {
   /** Whole percent of a ratio, never over 100. */
   protected percent(used: number, limit: number): number {
     return limit ? Math.min(100, Math.round((used / limit) * 100)) : 0;
+  }
+
+  /**
+   * @description Name of a project, task or agent by its id
+   * @param {UsageNameKind} kind - what the id names.
+   * @param {string | undefined} id - the id; a dash stays a dash.
+   * @return {string} the name, or the id when there is no name.
+   */
+  protected nameOf(kind: UsageNameKind, id: string | undefined): string {
+    if (!id) return NONE;
+    if (id === NONE) return id;
+    const names = this.names();
+    if (kind === "project") {
+      const project = names?.projects?.[id];
+      return typeof project === "string" ? project : project?.name || id;
+    }
+    const map = kind === "task" ? names?.tasks : names?.agents;
+    return map?.[id] || id;
+  }
+
+  /** Share of a provider limit used, in whole percent. */
+  protected limitPercent(limit: HarnessProviderLimit): number {
+    if (limit.usedPercent !== undefined) return Math.max(0, Math.min(100, Math.round(limit.usedPercent)));
+    return this.percent(limit.used, limit.limit);
+  }
+
+  /** Limit of a project, when it has one. */
+  protected projectLimit(projectId: string): number | undefined {
+    const limit = this.projectBudgets()[projectId];
+    return limit && limit > 0 ? limit : undefined;
+  }
+
+  /** A period was chosen in the select. */
+  protected changePeriod(event: { value?: unknown }): void {
+    const days = Number(event?.value);
+    if (Number.isFinite(days) && days > 0) this.periodEvent.emit(days);
+  }
+
+  /** A provider was chosen in the select. */
+  protected changeProvider(event: { value?: unknown }): void {
+    this.providerEvent.emit(event?.value === undefined || event?.value === null ? "" : String(event.value));
   }
 }

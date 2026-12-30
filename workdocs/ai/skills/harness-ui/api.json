@@ -7242,7 +7242,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "entryLabel": {
@@ -7257,7 +7257,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"—\"",
+        "default": "\"\u2014\"",
         "required": false
       },
       "modelIds": {
@@ -9823,13 +9823,53 @@
         "default": "\"\"",
         "required": false
       },
+      "monthRows": {
+        "type": "readonly HarnessCostRow[] | null",
+        "default": "null",
+        "required": false
+      },
+      "names": {
+        "type": "HarnessCostNames | null | undefined",
+        "default": "null",
+        "required": false
+      },
       "orchestration": {
         "type": "OrchestrationUsage | null",
         "default": "null",
         "required": false
       },
+      "period": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      },
+      "periods": {
+        "type": "readonly number[]",
+        "default": "[]",
+        "required": false
+      },
+      "projectBudgets": {
+        "type": "Readonly<Record<string, number>>",
+        "default": "{}",
+        "required": false
+      },
+      "provider": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "providerBalances": {
+        "type": "readonly HarnessProviderBalance[]",
+        "default": "[]",
+        "required": false
+      },
       "providerLimits": {
         "type": "readonly HarnessProviderLimit[]",
+        "default": "[]",
+        "required": false
+      },
+      "providers": {
+        "type": "readonly string[]",
         "default": "[]",
         "required": false
       },
@@ -9855,7 +9895,16 @@
       }
     },
     "outputs": {
+      "editBudgetEvent": {
+        "type": "void"
+      },
       "localeChange": {
+        "type": "string"
+      },
+      "periodEvent": {
+        "type": "number"
+      },
+      "providerEvent": {
         "type": "string"
       },
       "refreshingChange": {
@@ -9888,6 +9937,11 @@
         "required": false
       },
       "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "routed": {
         "type": "boolean",
         "default": "false",
         "required": false
@@ -9966,6 +10020,11 @@
       "moreLoading": {
         "type": "boolean",
         "default": "false",
+        "required": false
+      },
+      "names": {
+        "type": "HarnessCostNames | null | undefined",
+        "default": "null",
         "required": false
       },
       "refreshing": {

@@ -1,31 +1,730 @@
 <div [class]="resolvedTheme().root + ' ' + className()">
-  @if (asView() && !sessionId()) {
-    <ngx-decaf-harness-settings-card title="harness.ai.usage.overview" data-testid="usage-orchestration-empty-card">
-      <ngx-decaf-harness-settings-empty
-        data-testid="usage-orchestration-empty"
-        role="status"
-        data-slot="empty"
-        subtitle="harness.ai.usage.orchestration.empty"
-        [showIcon]="false"
+  @if (asView()) {
+    @if (!sessionId()) {
+      <ngx-decaf-harness-settings-card title="harness.ai.usage.overview" data-testid="usage-orchestration-empty-card">
+        <ngx-decaf-harness-settings-empty
+          data-testid="usage-orchestration-empty"
+          role="status"
+          data-slot="empty"
+          subtitle="harness.ai.usage.orchestration.empty"
+          [showIcon]="false"
+        />
+      </ngx-decaf-harness-settings-card>
+    } @else {
+      <ngx-decaf-harness-usage-attribution
+        [rows]="viewUsage()?.rows ?? []"
+        [loading]="loading()"
+        [error]="viewError()"
+        [orchestration]="viewUsage()"
+        [agentNames]="agentNames()"
+        (retryEvent)="load()"
       />
-    </ngx-decaf-harness-settings-card>
+    }
   } @else {
-    <ngx-decaf-harness-usage-attribution
-      [rows]="asView() ? (viewUsage()?.rows ?? []) : groups()"
-      [loading]="loading()"
-      [error]="asView() ? viewError() : failed() ? 'harness.ai.usage.error' : null"
-      [orchestration]="asView() ? viewUsage() : null"
-      [agentNames]="agentNames()"
-      (retryEvent)="load()"
-    />
-  }
-  @if (!asView() && groups().length) {
-    <ngx-decaf-harness-usage-summary
-      [rows]="calls()"
-      [total]="total()"
-      [moreError]="moreError()"
-      [moreLoading]="moreLoading()"
-      (moreEvent)="more()"
-    />
+    @if (worstAlert(); as worst) {
+      <ngx-decaf-alert
+        data-testid="usage-budget-alert"
+        [color]="worst.state === 'hard-stop' ? 'danger' : 'warning'"
+        [closable]="false"
+        [animated]="false"
+        [translatable]="false"
+        [message]="alertText()"
+      >
+        <div [ngClass]="resolvedTheme().alertAction">
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="usage-budget-alert-see"
+            (clickEvent)="openBudgets()"
+          >
+            {{ "harness.ai.usage.alert.see" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </ngx-decaf-alert>
+    }
+
+    <ngx-decaf-harness-settings-tabs
+      [tabs]="tabs"
+      [activeIndex]="tabIndex()"
+      (activeIndexChange)="chooseTab($event)"
+    >
+      <ng-template let-tab>
+        @if ($any(tab).key === "overview") {
+          <div [ngClass]="resolvedTheme().root" data-testid="usage-overview">
+            <ngx-decaf-harness-usage-attribution
+              [rows]="visibleGroups()"
+              [monthRows]="monthDayRows()"
+              [names]="names()"
+              [loading]="loading()"
+              [error]="failed() ? 'harness.ai.usage.error' : null"
+              [budget]="budget()"
+              [guardrails]="guardrails()"
+              [providerLimits]="providerLimits()"
+              [providerBalances]="providerBalances()"
+              [projectBudgets]="projectBudgets()"
+              [period]="period()"
+              [periods]="periods"
+              [provider]="provider()"
+              [providers]="providers()"
+              (retryEvent)="load()"
+              (editBudgetEvent)="openBudgets()"
+              (periodEvent)="changePeriod($event)"
+              (providerEvent)="changeProvider($event)"
+            />
+            @if (groups().length) {
+              <ngx-decaf-harness-usage-summary
+                [rows]="visibleCalls()"
+                [total]="visibleTotal()"
+                [names]="names()"
+                [moreError]="moreError()"
+                [moreLoading]="moreLoading()"
+                (moreEvent)="more()"
+              />
+            }
+          </div>
+        } @else {
+          <div [ngClass]="resolvedTheme().root" data-testid="usage-budgets">
+            <ngx-decaf-harness-settings-card
+              title="harness.ai.usage.budget.title"
+              data-testid="usage-budget-limits"
+              [loading]="budgetsLoading()"
+              [error]="budgetsFailed() ? 'harness.ai.usage.error' : ''"
+              (retryEvent)="loadBudgets()"
+            >
+              @if (!budgetsFailed()) {
+                <div [ngClass]="resolvedTheme().cardHead">
+                  <div [ngClass]="resolvedTheme().scopeField">
+                    <ngx-decaf-select
+                      [for]="fieldId('budget-scope')"
+                      name="budgetScope"
+                      data-testid="usage-budget-scope"
+                      [options]="scopeOptions()"
+                      [value]="budgetScope() ?? ''"
+                      [label]="'harness.ai.usage.budget.scope' | translate"
+                      [translatable]="false"
+                      [disableClear]="true"
+                      (changeEvent)="chooseScope($event)"
+                    ></ngx-decaf-select>
+                  </div>
+                  <ngx-decaf-button
+                    type="button"
+                    color="primary"
+                    size="small"
+                    data-testid="usage-budget-change"
+                    (clickEvent)="startChange()"
+                  >
+                    {{ "harness.ai.usage.budget.change" | translate }}
+                  </ngx-decaf-button>
+                </div>
+                <div [ngClass]="resolvedTheme().list">
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.month"
+                    data-testid="usage-budget-month"
+                  >
+                    @if (layer(); as view) {
+                      @if (view.limit > 0) {
+                        <div [ngClass]="resolvedTheme().meter">
+                          <span [ngClass]="resolvedTheme().amount">
+                            {{ money(view.spent, view.currency) }} / {{ money(view.limit, view.currency) }}
+                          </span>
+                          <ngx-decaf-progress
+                            [value]="percent(view.spent, view.limit)"
+                            [ariaLabel]="'harness.ai.usage.budget.month' | translate"
+                            [className]="resolvedTheme().meterBar"
+                          />
+                          <ngx-decaf-badge size="small" [color]="stateColor(view.state)">
+                            {{ percent(view.spent, view.limit) }}%
+                          </ngx-decaf-badge>
+                        </div>
+                      } @else {
+                        <span>{{ "harness.ai.usage.budget.none" | translate }}</span>
+                      }
+                    } @else {
+                      <span>{{ "harness.ai.usage.budget.none" | translate }}</span>
+                    }
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.day"
+                    data-testid="usage-budget-day"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        @if (view.daily !== null) {
+                          {{ money(view.daily, view.currency) }}
+                        } @else {
+                          {{ "harness.ai.usage.budget.none" | translate }}
+                        }
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.task"
+                    helperText="harness.ai.usage.budget.taskHint"
+                    data-testid="usage-budget-task"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        @if (view.perTask !== null) {
+                          {{ money(view.perTask, view.currency) }}
+                        } @else {
+                          {{ "harness.ai.usage.budget.none" | translate }}
+                        }
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.run"
+                    helperText="harness.ai.usage.budget.runHint"
+                    data-testid="usage-budget-run"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        @if (view.perRun !== null) {
+                          {{ money(view.perRun, view.currency) }}
+                        } @else {
+                          {{ "harness.ai.usage.budget.none" | translate }}
+                        }
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.askAbove"
+                    helperText="harness.ai.usage.budget.askAboveHint"
+                    data-testid="usage-budget-ask-above"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        @if (view.askAbove !== null) {
+                          {{ money(view.askAbove, view.currency) }}
+                        } @else {
+                          {{ "harness.ai.usage.budget.none" | translate }}
+                        }
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.alert"
+                    data-testid="usage-budget-alert-threshold"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        {{ alertPercent(view) }}%
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.atLimit"
+                    helperText="harness.ai.usage.budget.atLimitHint"
+                    data-testid="usage-budget-at-limit"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        {{ (view.onCap === "ask" ? "harness.ai.usage.budget.ask" : "harness.ai.usage.budget.stop") | translate }}
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                  <ngx-decaf-harness-settings-item
+                    [theme]="rowTheme"
+                    label="harness.ai.usage.budget.cheaper"
+                    helperText="harness.ai.usage.budget.cheaperHint"
+                    data-testid="usage-budget-cheaper"
+                  >
+                    <span [ngClass]="resolvedTheme().amount">
+                      @if (layer(); as view) {
+                        {{ (view.cheaperAtAlert ? "harness.ai.usage.on" : "harness.ai.usage.off") | translate }}
+                      } @else {
+                        {{ "harness.ai.usage.budget.none" | translate }}
+                      }
+                    </span>
+                  </ngx-decaf-harness-settings-item>
+                </div>
+                @if (layer(); as view) {
+                  @if (view.uncounted && view.uncounted.length) {
+                    <p [ngClass]="resolvedTheme().notes" data-testid="usage-budget-uncounted">
+                      {{ "harness.ai.usage.budget.uncounted" | translate: { amounts: otherCurrencies(view) } }}
+                    </p>
+                  }
+                  @if (view.callsWithoutPrice > 0) {
+                    <p [ngClass]="resolvedTheme().notes" data-testid="usage-budget-no-price">
+                      {{ "harness.ai.usage.budget.noPrice" | translate: { count: count(view.callsWithoutPrice) } }}
+                    </p>
+                  }
+                }
+              }
+            </ngx-decaf-harness-settings-card>
+
+            @if (!budgetsFailed() && budgets()) {
+              <ngx-decaf-harness-settings-card title="harness.ai.usage.budget.providers" data-testid="usage-budget-providers">
+                <div [ngClass]="resolvedTheme().list">
+                  @for (entry of budgetProviders(); track entry.provider) {
+                    <ngx-decaf-harness-settings-item
+                      [theme]="rowTheme"
+                      [literal]="true"
+                      [label]="providerName(entry.provider)"
+                      [attr.data-testid]="'usage-budget-provider-' + entry.provider"
+                    >
+                      <div [ngClass]="resolvedTheme().meter">
+                        <span [ngClass]="resolvedTheme().amount">
+                          {{ money(entry.spent, entry.currency) }} / {{ money(entry.cap ?? 0, entry.currency) }}
+                        </span>
+                        <ngx-decaf-progress
+                          [value]="percent(entry.spent, entry.cap ?? 0)"
+                          [ariaLabel]="providerName(entry.provider)"
+                          [className]="resolvedTheme().meterBar"
+                        />
+                        <ngx-decaf-badge size="small" [color]="stateColor(entry.state)">
+                          {{ percent(entry.spent, entry.cap ?? 0) }}%
+                        </ngx-decaf-badge>
+                      </div>
+                    </ngx-decaf-harness-settings-item>
+                  } @empty {
+                    <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.none" | translate }}</p>
+                  }
+                </div>
+              </ngx-decaf-harness-settings-card>
+
+              <ngx-decaf-harness-settings-card title="harness.ai.usage.budget.agents" data-testid="usage-budget-agents">
+                <div [ngClass]="resolvedTheme().list">
+                  @for (entry of budgetAgents(); track entry.agentId) {
+                    <ngx-decaf-harness-settings-item
+                      [theme]="rowTheme"
+                      [literal]="true"
+                      [label]="agentName(entry.agentId)"
+                      [attr.data-testid]="'usage-budget-agent-' + entry.agentId"
+                    >
+                      <div [ngClass]="resolvedTheme().meter">
+                        <span [ngClass]="resolvedTheme().amount">
+                          {{ money(entry.spent, layer()?.currency ?? "USD") }} / {{ money(entry.cap ?? 0, layer()?.currency ?? "USD") }}
+                        </span>
+                        <ngx-decaf-progress
+                          [value]="percent(entry.spent, entry.cap ?? 0)"
+                          [ariaLabel]="agentName(entry.agentId)"
+                          [className]="resolvedTheme().meterBar"
+                        />
+                        <ngx-decaf-badge size="small" [color]="stateColor(entry.state)">
+                          {{ percent(entry.spent, entry.cap ?? 0) }}%
+                        </ngx-decaf-badge>
+                      </div>
+                    </ngx-decaf-harness-settings-item>
+                  } @empty {
+                    <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.none" | translate }}</p>
+                  }
+                </div>
+              </ngx-decaf-harness-settings-card>
+
+              <ngx-decaf-harness-settings-card title="harness.ai.usage.budget.projects" data-testid="usage-budget-projects">
+                <div [ngClass]="resolvedTheme().list">
+                  @for (project of budgetProjects(); track project.projectId) {
+                    <div
+                      role="button"
+                      tabindex="0"
+                      [ngClass]="[resolvedTheme().projectRow, isProject(project.projectId) ? resolvedTheme().projectRowFocus : '']"
+                      [attr.data-testid]="'usage-budget-project-' + project.projectId"
+                      (click)="openProject(project.projectId)"
+                      (keydown.enter)="openProject(project.projectId)"
+                      (keydown.space)="$event.preventDefault(); openProject(project.projectId)"
+                    >
+                      <ngx-decaf-harness-settings-item
+                        [theme]="rowTheme"
+                        [literal]="true"
+                        [label]="project.name || project.projectId"
+                      >
+                        <div [ngClass]="resolvedTheme().meter">
+                          <span [ngClass]="resolvedTheme().amount">
+                            {{ money(project.view.spent, project.view.currency) }} / {{ money(project.view.limit, project.view.currency) }}
+                          </span>
+                          <ngx-decaf-progress
+                            [value]="percent(project.view.spent, project.view.limit)"
+                            [ariaLabel]="project.name || project.projectId"
+                            [className]="resolvedTheme().meterBar"
+                          />
+                          <ngx-decaf-badge size="small" [color]="stateColor(project.view.state)">
+                            {{ percent(project.view.spent, project.view.limit) }}%
+                          </ngx-decaf-badge>
+                        </div>
+                      </ngx-decaf-harness-settings-item>
+                    </div>
+                  } @empty {
+                    <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.none" | translate }}</p>
+                  }
+                </div>
+              </ngx-decaf-harness-settings-card>
+            }
+
+            <ngx-decaf-harness-settings-card
+              title="harness.ai.usage.budget.changes"
+              data-testid="usage-budget-changes"
+              [loading]="changesLoading() && !changesRows().length"
+              [error]="changesError() ?? ''"
+              (retryEvent)="loadChanges(true)"
+            >
+              @if (!changesError()) {
+                @if (changesRows().length) {
+                  <ngx-decaf-harness-settings-rows
+                    #changesList
+                    [rows]="changesRows()"
+                    [total]="changesTotal()"
+                    [moreError]="changesMoreError()"
+                    (moreEvent)="moreChanges()"
+                  >
+                    @for (row of changesRows() | slice: 0 : changesList.count(); track row.id) {
+                      <div role="listitem" [attr.data-testid]="'usage-budget-change-' + row.id">
+                        <ngx-decaf-harness-settings-item
+                          [theme]="rowTheme"
+                          [literal]="true"
+                          [label]="changeWho(row) + ' · ' + timestamp(row.at)"
+                          [helperText]="changeText(row)"
+                        ></ngx-decaf-harness-settings-item>
+                      </div>
+                    }
+                  </ngx-decaf-harness-settings-rows>
+                } @else if (!changesLoading()) {
+                  <ngx-decaf-harness-settings-empty
+                    data-testid="usage-budget-changes-none"
+                    role="status"
+                    data-slot="empty"
+                    subtitle="harness.ai.usage.budget.changesNone"
+                    [showIcon]="false"
+                  />
+                }
+              }
+            </ngx-decaf-harness-settings-card>
+          </div>
+        }
+      </ng-template>
+    </ngx-decaf-harness-settings-tabs>
+
+    @if (modalOpen() && modalDraft(); as draft) {
+      <ngx-decaf-harness-modal
+        [(open)]="modalOpen"
+        [title]="'harness.ai.usage.budget.title' | translate"
+        size="default"
+        data-testid="usage-budget-modal"
+      >
+          <ngx-decaf-harness-modal-section>
+            <div [ngClass]="resolvedTheme().fields">
+              @if (modalSaveError(); as message) {
+                <ngx-decaf-alert
+                  data-testid="usage-budget-save-error"
+                  color="danger"
+                  [closable]="false"
+                  [animated]="false"
+                  [translatable]="false"
+                  [message]="message"
+                />
+              }
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('limit')" [label]="('harness.ai.usage.budget.month' | translate) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('limit')"
+                  name="limit"
+                  type="number"
+                  data-testid="usage-budget-limit"
+                  [value]="draft.limit"
+                  [error]="!!fieldError('limit')"
+                  [ariaDescribedBy]="fieldError('limit') ? fieldId('limit-error') : undefined"
+                  (inputEvent)="setField('limit', $event)"
+                ></ngx-decaf-input>
+                @if (fieldError("limit"); as error) {
+                  <p [id]="fieldId('limit-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('daily')" [label]="('harness.ai.usage.budget.day' | translate) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('daily')"
+                  name="daily"
+                  type="number"
+                  data-testid="usage-budget-daily"
+                  [value]="draft.daily"
+                  [error]="!!fieldError('daily')"
+                  [ariaDescribedBy]="fieldError('daily') ? fieldId('daily-error') : undefined"
+                  (inputEvent)="setField('daily', $event)"
+                ></ngx-decaf-input>
+                @if (fieldError("daily"); as error) {
+                  <p [id]="fieldId('daily-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('perTask')" [label]="('harness.ai.usage.budget.task' | translate) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('perTask')"
+                  name="perTask"
+                  type="number"
+                  data-testid="usage-budget-per-task"
+                  [value]="draft.perTask"
+                  [error]="!!fieldError('perTask')"
+                  [ariaDescribedBy]="fieldError('perTask') ? fieldId('perTask-error') : undefined"
+                  (inputEvent)="setField('perTask', $event)"
+                ></ngx-decaf-input>
+                <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.taskHint" | translate }}</p>
+                @if (fieldError("perTask"); as error) {
+                  <p [id]="fieldId('perTask-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('perRun')" [label]="('harness.ai.usage.budget.run' | translate) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('perRun')"
+                  name="perRun"
+                  type="number"
+                  data-testid="usage-budget-per-run"
+                  [value]="draft.perRun"
+                  [error]="!!fieldError('perRun')"
+                  [ariaDescribedBy]="fieldError('perRun') ? fieldId('perRun-error') : undefined"
+                  (inputEvent)="setField('perRun', $event)"
+                ></ngx-decaf-input>
+                <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.runHint" | translate }}</p>
+                @if (fieldError("perRun"); as error) {
+                  <p [id]="fieldId('perRun-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('askAbove')" [label]="('harness.ai.usage.budget.askAbove' | translate) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('askAbove')"
+                  name="askAbove"
+                  type="number"
+                  data-testid="usage-budget-ask-above-field"
+                  [value]="draft.askAbove"
+                  [error]="!!fieldError('askAbove')"
+                  [ariaDescribedBy]="fieldError('askAbove') ? fieldId('askAbove-error') : undefined"
+                  (inputEvent)="setField('askAbove', $event)"
+                ></ngx-decaf-input>
+                <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.askAboveHint" | translate }}</p>
+                @if (fieldError("askAbove"); as error) {
+                  <p [id]="fieldId('askAbove-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('currency')" label="harness.ai.usage.budget.currency"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('currency')"
+                  name="currency"
+                  type="text"
+                  [maxlength]="3"
+                  data-testid="usage-budget-currency"
+                  [value]="draft.currency"
+                  (inputEvent)="setField('currency', $event)"
+                ></ngx-decaf-input>
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('alert')" label="harness.ai.usage.budget.alert"></ngx-decaf-label>
+                <ngx-decaf-input
+                  [for]="fieldId('alert')"
+                  name="alert"
+                  type="number"
+                  min="1"
+                  max="100"
+                  [step]="1"
+                  data-testid="usage-budget-alert-field"
+                  [value]="draft.alert"
+                  [error]="!!fieldError('alert')"
+                  [ariaDescribedBy]="fieldError('alert') ? fieldId('alert-error') : undefined"
+                  (inputEvent)="setField('alert', $event)"
+                ></ngx-decaf-input>
+                @if (fieldError("alert"); as error) {
+                  <p [id]="fieldId('alert-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                }
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-label [for]="fieldId('onCap')" label="harness.ai.usage.budget.atLimit"></ngx-decaf-label>
+                <ngx-decaf-select
+                  [for]="fieldId('onCap')"
+                  name="onCap"
+                  data-testid="usage-budget-at-limit-field"
+                  [options]="onCapOptions()"
+                  [value]="draft.onCap"
+                  [translatable]="false"
+                  [disableClear]="true"
+                  (changeEvent)="setOnCap($event)"
+                ></ngx-decaf-select>
+                <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.atLimitHint" | translate }}</p>
+              </div>
+              <div [ngClass]="resolvedTheme().field">
+                <ngx-decaf-checkbox
+                  [for]="fieldId('cheaper')"
+                  name="cheaper"
+                  [switcher]="true"
+                  data-testid="usage-budget-cheaper-field"
+                  [label]="'harness.ai.usage.budget.cheaper' | translate"
+                  [checked]="draft.cheaper"
+                  (changeEvent)="setCheaper($event)"
+                ></ngx-decaf-checkbox>
+                <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.cheaperHint" | translate }}</p>
+              </div>
+            </div>
+          </ngx-decaf-harness-modal-section>
+
+          <ngx-decaf-harness-modal-section>
+            <div [ngClass]="resolvedTheme().fields">
+              <p [ngClass]="resolvedTheme().sectionTitle">{{ "harness.ai.usage.budget.providers" | translate }}</p>
+              <div [ngClass]="resolvedTheme().capAdd">
+                <div [ngClass]="[resolvedTheme().field, resolvedTheme().capSelect]">
+                  <ngx-decaf-label [for]="fieldId('provider-add')" label="harness.ai.usage.budget.providers"></ngx-decaf-label>
+                  <ngx-decaf-select
+                    [for]="fieldId('provider-add')"
+                    name="providerAdd"
+                    data-testid="usage-budget-provider-select"
+                    [options]="providerAddOptions()"
+                    [value]="providerAdd()"
+                    [translatable]="false"
+                    [disableClear]="true"
+                    (changeEvent)="setProviderAdd($event)"
+                  ></ngx-decaf-select>
+                </div>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="usage-budget-provider-add"
+                  [disabled]="!providerAdd()"
+                  (clickEvent)="addProviderCap()"
+                >
+                  {{ "harness.ai.usage.budget.add" | translate }}
+                </ngx-decaf-button>
+              </div>
+              @for (cap of draft.providerCaps; track cap.key; let index = $index) {
+                <div [ngClass]="resolvedTheme().capRow">
+                  <div [ngClass]="resolvedTheme().field">
+                    <ngx-decaf-label [for]="fieldId('provider-' + index)" [label]="providerName(cap.key) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                    <ngx-decaf-input
+                      [for]="fieldId('provider-' + index)"
+                      [name]="'provider-' + index"
+                      type="number"
+                      [attr.data-testid]="'usage-budget-provider-field-' + cap.key"
+                      [value]="cap.value"
+                      [error]="!!fieldError('provider:' + index)"
+                      [ariaDescribedBy]="fieldError('provider:' + index) ? fieldId('provider-' + index + '-error') : undefined"
+                      (inputEvent)="setProviderCap(index, $event)"
+                    ></ngx-decaf-input>
+                    @if (fieldError("provider:" + index); as error) {
+                      <p [id]="fieldId('provider-' + index + '-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                    }
+                  </div>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    shape="round"
+                    [ariaLabel]="'harness.ai.usage.budget.remove' | translate: { name: providerName(cap.key) }"
+                    [attr.data-testid]="'usage-budget-provider-remove-' + cap.key"
+                    (clickEvent)="removeProviderCap(index)"
+                  >
+                    <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                </div>
+              }
+            </div>
+          </ngx-decaf-harness-modal-section>
+
+          <ngx-decaf-harness-modal-section>
+            <div [ngClass]="resolvedTheme().fields">
+              <p [ngClass]="resolvedTheme().sectionTitle">{{ "harness.ai.usage.budget.agents" | translate }}</p>
+              <div [ngClass]="resolvedTheme().capAdd">
+                <div [ngClass]="[resolvedTheme().field, resolvedTheme().capSelect]">
+                  <ngx-decaf-label [for]="fieldId('agent-add')" label="harness.ai.usage.budget.agents"></ngx-decaf-label>
+                  <ngx-decaf-select
+                    [for]="fieldId('agent-add')"
+                    name="agentAdd"
+                    data-testid="usage-budget-agent-select"
+                    [options]="agentAddOptions()"
+                    [value]="agentAdd()"
+                    [translatable]="false"
+                    [disableClear]="true"
+                    (changeEvent)="setAgentAdd($event)"
+                  ></ngx-decaf-select>
+                </div>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="usage-budget-agent-add"
+                  [disabled]="!agentAdd()"
+                  (clickEvent)="addAgentCap()"
+                >
+                  {{ "harness.ai.usage.budget.add" | translate }}
+                </ngx-decaf-button>
+              </div>
+              @for (cap of draft.agentCaps; track cap.key; let index = $index) {
+                <div [ngClass]="resolvedTheme().capRow">
+                  <div [ngClass]="resolvedTheme().field">
+                    <ngx-decaf-label [for]="fieldId('agent-' + index)" [label]="agentName(cap.key) + ' (' + draft.currency + ')'"></ngx-decaf-label>
+                    <ngx-decaf-input
+                      [for]="fieldId('agent-' + index)"
+                      [name]="'agent-' + index"
+                      type="number"
+                      [attr.data-testid]="'usage-budget-agent-field-' + cap.key"
+                      [value]="cap.value"
+                      [error]="!!fieldError('agent:' + index)"
+                      [ariaDescribedBy]="fieldError('agent:' + index) ? fieldId('agent-' + index + '-error') : undefined"
+                      (inputEvent)="setAgentCap(index, $event)"
+                    ></ngx-decaf-input>
+                    @if (fieldError("agent:" + index); as error) {
+                      <p [id]="fieldId('agent-' + index + '-error')" [ngClass]="resolvedTheme().fieldError" role="alert">{{ error | translate }}</p>
+                    }
+                  </div>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    shape="round"
+                    [ariaLabel]="'harness.ai.usage.budget.remove' | translate: { name: agentName(cap.key) }"
+                    [attr.data-testid]="'usage-budget-agent-remove-' + cap.key"
+                    (clickEvent)="removeAgentCap(index)"
+                  >
+                    <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                </div>
+              }
+            </div>
+          </ngx-decaf-harness-modal-section>
+
+          <div dcfModalFooter>
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              data-testid="usage-budget-cancel"
+              [disabled]="saving()"
+              (clickEvent)="cancelChange()"
+            >
+              {{ "harness.ai.usage.budget.cancel" | translate }}
+            </ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              color="primary"
+              size="small"
+              data-testid="usage-budget-save"
+              [disabled]="saveDisabled()"
+              (clickEvent)="save()"
+            >
+              {{ "harness.ai.usage.budget.save" | translate }}
+            </ngx-decaf-button>
+          </div>
+      </ngx-decaf-harness-modal>
+    }
   }
 </div>
