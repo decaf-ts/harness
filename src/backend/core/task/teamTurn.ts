@@ -1,5 +1,5 @@
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
-import { coreProviderOwnTools } from "../llm/providerOwnTools";
+import { coreProviderHostTools, coreProviderOwnTools } from "../llm/providerOwnTools";
 import { Logging } from "@decaf-ts/logging";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { agentCallNames, type TeamPhaseName, type TeamPosition } from "../../../shared/agents";
@@ -224,7 +224,11 @@ export function registerTeamTurn(
           phases: [],
           under: [],
           protectedBranches: settings.protectedBranches,
-          notes: coreProviderOwnTools(session.provider) ? "line" : "tool",
+          notes:
+          coreProviderOwnTools(session.provider) &&
+          !coreProviderHostTools(session.provider)
+            ? "line"
+            : "tool",
           values: {
             ...(task?.title ? { title: task.title } : {}),
             ...(workspaceTitle ? { workspace: workspaceTitle } : {}),
@@ -380,7 +384,11 @@ export function registerTeamTurn(
         rules: rules.rules,
         under: review ? [] : underLabels,
         protectedBranches: settings.protectedBranches,
-        notes: coreProviderOwnTools(session.provider) ? "line" : "tool",
+        notes:
+          coreProviderOwnTools(session.provider) &&
+          !coreProviderHostTools(session.provider)
+            ? "line"
+            : "tool",
         values: {
           team: teamName,
           ...(title ? { title } : {}),

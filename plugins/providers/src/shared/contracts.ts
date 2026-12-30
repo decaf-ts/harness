@@ -356,6 +356,8 @@ interface ProviderDescriptorLike {
   pluginId?: string;
   /** True for a program of this computer that runs its own tools. */
   ownTools?: boolean;
+  /** True for a program of this computer that can call tools of the harness in the same process. */
+  hostTools?: boolean;
   settings?: { fields: unknown[] };
 }
 

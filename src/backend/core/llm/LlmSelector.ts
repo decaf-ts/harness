@@ -185,6 +185,7 @@ function publicDescriptor(
     ...(typeof entry.order === "number" ? { order: entry.order } : {}),
     ...(entry.pluginId ? { pluginId: entry.pluginId } : {}),
     ...(entry.ownTools === true ? { ownTools: true } : {}),
+    ...(entry.hostTools === true ? { hostTools: true } : {}),
     ...(entry.settings ? { settings: entry.settings } : {}),
   };
 }
@@ -631,6 +632,7 @@ export class LlmSelector extends ClientBasedService<
         : {}),
       ...(contribution.pluginId ? { pluginId: contribution.pluginId } : {}),
       ...(contribution.ownTools === true ? { ownTools: true } : {}),
+      ...(contribution.hostTools === true ? { hostTools: true } : {}),
       ...(contribution.settings ? { settings: contribution.settings } : {}),
       ...(contribution.service ? { service: contribution.service } : {}),
     };

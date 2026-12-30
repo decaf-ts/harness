@@ -91,6 +91,11 @@ export interface LlmProviderDescriptor {
    */
   ownTools?: boolean;
   /**
+   * True when the provider is a program of this computer that can call tools of the harness in
+   * the same process (the `task_*` tools of a team and `skill`).
+   */
+  hostTools?: boolean;
+  /**
    * Set on the `GET /ai/providers` list for the active provider so clients can
    * default to its model; omitted on every other descriptor.
    */
