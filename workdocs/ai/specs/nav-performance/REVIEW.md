@@ -281,3 +281,50 @@ Summary saved in `evidence/status3-gates.txt`. C39 proofs (`connection.test.ts`,
 CHANGES REQUESTED
 
 STATUS3: DONE
+
+## Re-review: fix round 1
+
+- **Verdict:** APPROVED
+- **Range:** `df285289c..HEAD` (`7a237f280`, `e01b88c99`); working tree clean apart from this edit. No code change, no push, no browser validation (owner decision), no `npm install`.
+- **Scope:** the two blockers and the two fixed notes of "Review: cache, warm and splash", and whether the fix breaks anything (splash limits above all).
+
+### Refusing findings
+
+None.
+
+### Verified
+
+- **Blocker 1 (off plugin warmed at start) closed.** `DcfHarnessStartService.warm` (`src/frontend/src/app/start/start.service.ts:98-111`) starts the 3000 ms limit at the first route, then waits for `DcfHarnessNoticesService.ready` (resolves on the first status read, also when it fails: `notices.service.ts:193-196`) when `activePluginsKnown()` is false, and `runWarm` returns once `ended`; `activePluginWarmers` (`plugins/core/src/ui/plugin/warm.ts:50-52`) leaves out any id the last status list reports as off (`isPluginActive`), and `activePluginsKnown` (`plugin-activity.ts:60-62`) is `active() !== null`. A status read failure leaves the list unknown, which counts every plugin as active by the existing convention and is bounded by the same 3000 ms limit. Limits unchanged: `START_WARM_LIMIT_MS` 3000 (timer cleared in `end()`), `START_FAILSAFE_MS` 10000, `end()` idempotent, `sendPageReady` still from `end()`.
+- **Blocker 2 (provider writes keep the held default) closed.** `ProvidersClient.create`/`update`/`remove` (`plugins/providers/src/ui/transport/providers.client.ts:68-105`) drop `READ_ITEM.ProviderDefault` in `finally`, also on refusal; `setDefault` unchanged; `test`/`testModel`/`models` write nothing to the default. Only `setDefault`/`create`/`update`/`remove` reach `PUT/POST/DELETE` on providers.
+- **Note "ApprovalPin" closed.** `saveLength` drops `READ_ITEM.WorkspaceSettings` in `finally` (`approval-pin.component.ts:141-144`); spec covers success and a 500.
+- **Note "refused answer kept" closed.** `OpenInAppClient.apps` throws the internal `REFUSED` symbol from the cached load on a non-ok answer (`open-in-app.client.ts:71-89`), so `ReadCache` (which only stores resolved values) does not hold it; `apps()` maps it back to `undefined` and rethrows other errors. With no `reads`, the same path applies.
+- **Specs fail without the fix (static check; not re-run at `df285289c`, read-only on code).** Each new assertion depends on code added by this diff: the `drop` in `finally` (read-cache provider cases, approval-pin spec), the `REFUSED` throw (open-in-app case: without it the first `undefined` is held and `fetchImpl` is called 2 times, not 3), and the status wait/filter (start specs: the old `warm()` ran `activePluginWarmers()` synchronously). The prior review's probes failed at the previous head with the corresponding outputs (`Number of calls: 1`; `expected { provider: 'p', model: 'm' } to be undefined`).
+- **Sensitive data:** none in `df285289c..HEAD` (source, specs, `REPORT.md` new section, `evidence/status3-gates.txt`).
+- **AI attribution:** commits carry the subject line only, empty body.
+- **Documented symbols:** `activePluginsKnown`, `warm.ts` summary and `activePluginWarmers`, `DcfHarnessStartService` module summary, `warm` and `runWarm`, `ProvidersClient.create`/`update`/`remove`, `OpenInAppClient.apps`, `saveLength` all carry JSDoc that matches the new behaviour. No doc fix needed.
+
+### Gates run at head `e01b88c99`
+
+| Gate | Result |
+| --- | --- |
+| `npx tsc -p tsconfig.json --noEmit` | exit 0, 0 errors |
+| `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | exit 0, 0 errors |
+| `npx eslint` on the 10 touched source/spec files | exit 0, 0 errors |
+| `npx vitest run tests/unit/plugins/core/read-cache.test.ts tests/unit/plugins/core/connection.test.ts` | 2 files, 24 passed |
+| `NO_COLOR=1 npm run test:frontend -- start, approval-pin, open-in-app transport, plugin specs` | 8 files, 44 passed |
+| `NO_COLOR=1 npm run test:frontend -- start, notices, settings-section, providers provide/models, open-in-app button, settings pages, settings-menu` | 9 files, 76 passed |
+| `NO_COLOR=1 npm run test:frontend -- browser feed/install-flow, git worktrees, workspaces projects/workspace.service` | 5 files, 82 passed |
+| `npx vitest run` on plugin-structure, settings-layouts, persistent-connections, import-boundaries, remote-policy | 5 files, 158 passed |
+| `npx vitest run` on chat-split, terminal-plugin-structure, ui-skill | 3 files, 4 failed (the pre-existing baseline failures) |
+
+### Code index
+
+`codegraph explore "activePluginWarmers activePluginsKnown DcfHarnessStartService warm runWarm ProvidersClient create update remove OpenInAppClient apps setPluginWarmer"` -> `warm` -> `runWarm` -> `activePluginWarmers` -> `isPluginActive`; `ProvidersTransport.{create,update,remove}` dispatch only to `ProvidersClient`; `DcfHarnessStartService` is referenced only from `app.config.ts` and its spec; `OpenInAppTransport.apps` dispatches only to `OpenInAppClient.apps`. No other caller is affected.
+
+### Tokens
+
+- reviewer: not available
+
+APPROVED
+
+STATUS5: DONE
