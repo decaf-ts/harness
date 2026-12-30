@@ -15,8 +15,15 @@ data stays queryable even when the plugin is disabled.
 - **Projects page** at `/projects` (side menu item Projects, `projectsGuard`) — the projects of the
   month with their server numbers, pinned/all/archived rows, cards, activity table filtered by
   period and agent, the inspector with the pause, pin and restore actions, and the "New project"
-  window with registered and disk folders. The route lives in the shell; the plugin is off, the
-  guard sends the person to Home.
+  window with registered and disk folders. The sidebar Views list the portfolio, "Portfolio spend"
+  (`/usage`, while the usage plugin is on), "All open tasks" (`/projects?view=tasks`) and "Needs
+  attention" (`/projects?view=attention`) of all projects; both task lists take `?project=<id>` as a
+  filter (a second choice clears it) and a task opens its card on the orchestration page of its
+  folder. One project has an address of its own, `/projects/:projectId` (`view=overview`, the
+  default, or `view=tasks`): the title line switches project and view, the overview shows the
+  tiles, folders, last tasks, last conversations and integrations, and an unknown project says so
+  and leads to the list. The routes live in the shell; the plugin is off, the guard sends the
+  person to Home.
 - **View Graph** — on the orchestration page, through the slot `orchestration.view`
   (panel `projects.orchestration-graph`, id in the address `?view=projects.orchestration-graph`):
   the task graph with what each task waits for, the critical path, cost of a task and of its

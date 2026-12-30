@@ -6,15 +6,20 @@ touching the component internals.
 ## What it is
 
 Projects page of the harness (`plugins/projects/src/ui/components/harness-projects-page`, entry
-`@decaf-ts/harness-projects/ui`). It reads `HarnessUiApi.projectsOverview()` and draws three
-regions: the sidebar (search, Pinned, All projects, optional Archived, foot count), the main column
-(four tiles, project cards, cross-project activity table) and the inspector of the selected project
-(chips, agents, monthly budget, pause switch or Restore, pin switch). Two windows live in the same
-component: New project and the Pause confirmation; a resume refused with `401` shows the shared
-approval question. Styling comes from `harnessProjectsPageTheme` (`theme.ts`); the component
-implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark
-palette. Every project identity colour is one of the five palette tones of `theme.markTones`, chosen
-by a stable project-name hash.
+`@decaf-ts/harness-projects/ui`). It has one screen per address: the portfolio at `/projects`, the
+lists of all projects at `/projects?view=tasks` and `/projects?view=attention`, and one project at
+`/projects/:projectId` (`view=overview` or `view=tasks`). It reads `HarnessUiApi.projectsOverview()`,
+`projectDetail(id)` and `projectTasks({ view, limit, offset, projectId })` and draws three regions:
+the sidebar (Views rows, search, Pinned, All projects, optional Archived, foot count), the main
+column (portfolio tiles/cards/activity, the task list card, or the one-project overview: tiles,
+Folders, Last tasks, Last conversations, Integrations) and the inspector of the selected project
+(chips, agents, monthly budget, pause switch or Restore, pin switch, Open project overview). One
+`#centreTable` template holds the only native `<table>` and draws the activity, task list and last
+task rows. Two windows live in the same component: New project and the Pause confirmation; a resume
+refused with `401` shows the shared approval question. Styling comes from `harnessProjectsPageTheme`
+(`theme.ts`); the component implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and
+follows the media service's dark palette. Every project identity colour is one of the five palette
+tones of `theme.markTones`, chosen by a stable project-name hash.
 
 ## Consumer API
 
@@ -38,6 +43,11 @@ No inputs beyond the shared `IDecafComponent` surface and no outputs.
 | `period` / `agentFilter` | `''` | Public signals; table period (`7`, `30`, empty for month) and agent id. |
 | `loading` / `error` / `saving` / `formError` / `keyError` | `false` / `null` | Public page and window state. |
 | `createOpen` / `pauseOpen` / `pauseTarget` | `false` / `false` / `null` | Window state. |
+| `address` | `projectsAddress('/projects')` | Parsed address; re-read at each `NavigationEnd`. |
+| `screen` | computed | `projectsScreen(address())`: `portfolio`, `tasks`, `attention`, `overview` or `project-tasks`. |
+| `detail` / `detailLoading` / `detailError` / `detailUnknown` | `null` / `false` | One-project reading (`projectDetail(id)`); a `404` sets `detailUnknown`. |
+| `taskRows` / `taskTotal` / `taskLoading` / `taskError` / `taskMoreReason` / `taskMoreLoading` | `[]` / `0` / `false` / `null` | Task list reading (`projectTasks`), its total and Show more state. |
+| `usageActive` / `boardActive` | computed | `isPluginActive('usage')` / `isPluginActive('board')`; they gate the spend row and task links. |
 | `className` | `''` | Caller classes appended to the root theme slot. |
 | `uid` | Generated | Unique `IDecafComponent` instance identifier. |
 | `locale` | `''` | Shared `IDecafComponent` locale model. |
@@ -45,13 +55,18 @@ No inputs beyond the shared `IDecafComponent` surface and no outputs.
 | `elementClass` | Computed | Root slot plus caller classes. |
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
-The public helpers `load`, `loadActivity`, `onSearch`, `selectProject`, `setShowArchived`, `setPeriod`,
+The public helpers `load`, `loadActivity`, `loadDetail`, `retryDetail`, `loadTasks`, `loadMoreTasks`,
+`refreshTasks`, `onSearch`, `selectProject`, `selectView`, `isViewActive`, `openSpend`, `setProject`,
+`selectProjectView`, `openProjectOverview`, `openProjectTasks`, `backToProjects`, `openFolder`,
+`openConversation`, `canOpenTask`, `openTask`, `taskStatusColor`, `taskStatusKey`,
+`detailBudgetLeft`, `detailBudgetNote`, `folderTitle`, `setShowArchived`, `setPeriod`,
 `setAgent`, `openCreate`, `closeCreate`, `cancelCreate`, `removeFolder`, `addDiskFolder`, `create`,
 `askPause`, `cancelPause`, `confirmPause`, `resume`, `restore`, `handlePauseToggle`, `handlePinToggle`,
 `money`, `amount`, `budgetText`, `budgetPercent`, `agoText`, `healthTone`, `healthLabel`, `healthLine`,
 `initials`, `projectMarkTone`, `cardNameId` and the `form`, `pickerControl`, `diskPath` members are
-part of the template and test surface. The page takes no route input; it reads the router URL for
-`?project` and writes it back on selection when a router exists.
+part of the template and test surface. The page takes no route input; it reads the router URL
+(`projectsAddress(router.url)`) at start and at each `NavigationEnd` and writes the router URL on
+selection when a router exists.
 
 ## API flow
 
@@ -74,12 +89,45 @@ failed filtered read keeps the rows on screen and shows the failure in the actio
 
 A refused action keeps the page and shows the mapped `harnessErrorMessage` in the alert.
 
+Addresses (`projectsAddress(router.url)`, re-read on each `NavigationEnd`):
+
+- `/projects` — portfolio; choosing a project selects it in the inspector (`?project`, replaced).
+- `/projects?view=tasks` and `/projects?view=attention` — the task list of all projects; choosing a
+  project filters the list (`?project`, replaced) and choosing the same one again clears it. A task
+  with a folder opens `/orchestration/<folder>?task=<id>` when the `board` plugin is active;
+  otherwise there is no button and `tasks.noFolder` shows beside the title.
+- `/projects/:projectId` with `view=overview` (absent is the same) or `view=tasks` — one project;
+  choosing a project in the title line goes to that project with the same view, and the view group
+  switches `overview`/`tasks` keeping the project.
+- An unknown `view` is the default of its address form. The task list reads `projectTasks({ view,
+  limit: 50, offset, projectId })`, first 50 then Show more (rows deduped by id; a failed next page
+  keeps rows and shows `moreFailed` with the reason). A `Board` update re-reads the list in one
+  request with `limit` = rows on screen, at most 100 (50 when the list is empty), replacing the rows;
+  the rest is dropped. A `Project` update reloads the overview and the open detail.
+- `/projects/:projectId` reads `projectDetail(id)`; a `404` shows the unknown card with See all
+  projects, another failure the card with Retry. The overview reads its four tiles, Folders (link to
+  `/workspace/<id>`, `gone` warning, main mark), Last tasks (8 rows, no project column, See all to
+  `view=tasks`), Last conversations (opens `/workspace/<folder>?sessionId=<id>`) and Integrations
+  badges; every card has its own empty text. The inspector offers Open project overview on
+  `/projects` only.
+
 ## data-testid contract (do not regress)
 
 | testid | Element |
 | --- | --- |
 | `harness-projects-page` | Root section (`aria-busy`). |
 | `projects-header`, `projects-new` | Header row, month subtitle and create action. |
+| `projects-project-field`, `projects-project-select`, `projects-view-group`, `projects-tab-overview`, `projects-tab-tasks` | One-project title line and view group. |
+| `projects-views`, `projects-view-portfolio`, `projects-view-spend`, `projects-view-tasks`, `projects-view-attention`, `projects-attention-count` | Sidebar Views section, its four rows (spend only while `usage` is active) and attention count. |
+| `projects-tasks-card`, `projects-tasks-head`, `projects-tasks-total`, `projects-tasks-empty`, `projects-tasks-more`, `projects-tasks-more-error` | Task list card, title, total badge, empty text, Show more and its failure text. |
+| `projects-task-row-<id>`, `projects-task-title-<id>`, `projects-task-no-folder-<id>` | Task row, title button and no-folder text. |
+| `projects-detail-loading`, `projects-detail-error`, `projects-detail-unknown`, `projects-detail-back` | Detail loading, failure, unknown project card and See all projects button. |
+| `projects-detail-tiles`, `projects-detail-summary`, `project-tile-open`, `project-tile-waiting`, `project-tile-spend`, `project-tile-left` | One-project four tiles. |
+| `projects-detail-folders`, `project-folder-<id>`, `project-folder-open-<id>`, `project-folder-main-<id>`, `project-folder-gone-<id>` | Folders card and its rows. |
+| `projects-detail-tasks`, `projects-detail-all` | Last tasks card and See all. |
+| `projects-detail-conversations`, `project-conversation-<id>`, `project-conversation-open-<id>` | Last conversations card and rows. |
+| `projects-detail-integrations`, `project-integration-<provider>` | Integrations card and badges. |
+| `projects-inspector-open` | Open project overview button (only on `/projects`). |
 | `projects-action-error`, `projects-resume-error` | Action and resume alerts. |
 | `projects-summary` | Tiles card, or the loading/error/empty card when there is no reading. |
 | `projects-empty`, `projects-new-empty` | Empty state and its New project button. |
@@ -111,14 +159,33 @@ semantic `<table>` inside a labelled focusable region, and windows go through
 ## i18n key groups
 
 Every rendered string is a key in `plugins/projects/src/ui/i18n/{en,pt}.json` under
-`harness.projects.*` (`month`, `priceUnknown`, `restore`, `sidebar.*`, `tile.*`, `card.*`, `health.*`,
-`reason.*`, `activity.*`, `table.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`) plus the
+`harness.projects.*` (`month`, `priceUnknown`, `restore`, `more`, `moreFailed`, `sidebar.*`, `view.*`,
+`tile.*`, `card.*`, `health.*`, `reason.*`, `activity.*`, `table.*`, `tasks.*`, `attention.none`,
+`detail.*`, `inspector.*`, `folder.*`, `pause.*`, `resume.failed`) plus the
 keys the page still uses from the application catalogue (`title`, `new`, `empty`,
 `emptyFiltered`, `search`, `createTitle`, `card.*`, `table.*`, `health.*`, `inspector.*`, `field.*`,
 `summary.blocked`, `visibility.*`) and `harness.common.cancel`. None is rendered raw.
 
 ## Gotchas
 
+- **One native table in the template (do not regress).** `#centreTable` holds the only
+  `<table [class]="theme.table" data-testid="projects-table">` line the b2 standard allows; activity,
+  task list and last tasks all come from that template (context `{ kind, rows, showProject }`). A
+  new column or row goes inside its branch, never a second `<table>`.
+- **Task links need both a folder and the board plugin.** Without a folder, or while `board` is
+  off, the title is plain text and `tasks.noFolder` shows beside it; the orchestration page is not
+  reachable from here.
+- **A `Board` update never grows the list past what is on screen.** `refreshTasks()` asks for one
+  page with `limit` = current rows (at most 100, 50 when empty) and recomputes `taskPage` from the
+  merged rows; the rest is dropped until Show more.
+- **An unknown project must stay visible on an empty overview.** The top gate skips its empty
+  branch while `onProject()` is set, so the `404` detail card shows even with no projects; the
+  path project wins in `selectedProject` only when the overview lists it, so the inspector stays
+  hidden for an unknown id.
+- **The view group slot `group` mirrors `harnessUsageAttributionTheme`.** The two buttons set
+  `fill` solid when active and outline otherwise, with `ariaPressed` and `role="group"`.
+- **`?project` on a task list is a filter, not a selection.** It toggles on the same row and is
+  written with `replaceUrl`; on `/projects` the same query keeps selecting the inspector.
 - **Month numbers are never summed in the browser.** The tiles, cards and inspector read `totals`
   and `projects` of the unfiltered reading; only the table reads the filtered one.
 - **The mark colour is a palette tone.** `projectMarkTone(project)` returns one of the five
@@ -147,7 +214,11 @@ npm run test:frontend -- '../../../plugins/projects/src/ui/components/harness-pr
 ```
 
 `harness-projects-page.component.spec.ts` proves the map and order, the server numbers and money,
-pinned and archived rows, search, address and inspector, the New project window with registered and
-disk folders, the key conflict, the pause window, the resume approval question, the activity
-filters, the month-versus-filtered readings, the stale-answer guard, loading/failure/empty/no-result
-states, axe in light and dark, and the `IDecafComponent` surface with the dark palette reaction.
+pinned and archived rows, search, address and inspector, the Views rows and spend gate, the task
+lists and `?project` filter, a task opening its orchestration page or showing noFolder, Show more
+and the board refresh limit, the one-project overview cards and their empty texts, unknown project
+and detail failure, the view group and project select keeping the view, the New project window with
+registered and disk folders, the key conflict, the pause window, the resume approval question, the
+activity filters, the month-versus-filtered readings, the stale-answer guard, loading/failure/empty/
+no-result states, axe in light and dark, and the `IDecafComponent` surface with the dark palette
+reaction. `helpers/address.spec.ts` proves the two forms of address and an unknown view.
