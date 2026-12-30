@@ -935,6 +935,7 @@ describe("the lead of a team on the real server", () => {
       ["GET", "/tasks/missing/parents"],
       ["POST", "/tasks/missing/parent", { parentId: null, revision: 0 }],
       ["POST", "/tasks/missing/transition", { status: "todo" }],
+      ["DELETE", "/tasks/missing/folder"],
       ["POST", "/tasks/missing/start"],
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
@@ -970,6 +971,7 @@ describe("the lead of a team on the real server", () => {
       ["GET", "/tasks/missing/parents"],
       ["POST", "/tasks/missing/parent", { parentId: null, revision: 0 }],
       ["POST", "/tasks/missing/transition", { status: "todo" }],
+      ["DELETE", "/tasks/missing/folder"],
       ["POST", "/tasks/missing/start"],
       ["POST", "/tasks/missing/cancel"],
       ["POST", "/tasks/missing/retry"],
@@ -1099,6 +1101,19 @@ describe("the lead of a team on the real server", () => {
             { status: "in_progress" },
             headers
           ),
+      ],
+      [
+        "PATCH /tasks/:id afterMerge",
+        () =>
+          taskController.update(
+            todo.body.id,
+            { afterMerge: "keep" },
+            headers
+          ),
+      ],
+      [
+        "DELETE /tasks/:id/folder",
+        () => taskController.removeFolder(todo.body.id, headers),
       ],
       [
         "POST /tasks/:id/route",

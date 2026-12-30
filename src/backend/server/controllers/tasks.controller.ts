@@ -66,6 +66,7 @@ const UPDATE_TASK_FIELDS: readonly (keyof UpdateTaskRequest)[] = [
   "acceptance",
   "budgetUsd",
   "budgetTokens",
+  "afterMerge",
   "expectedRevision",
 ];
 
@@ -374,7 +375,8 @@ export class TaskController {
     const patch = pick<UpdateTaskRequest>(body, UPDATE_TASK_FIELDS);
     if (
       Object.prototype.hasOwnProperty.call(patch, "budgetUsd") ||
-      Object.prototype.hasOwnProperty.call(patch, "budgetTokens")
+      Object.prototype.hasOwnProperty.call(patch, "budgetTokens") ||
+      Object.prototype.hasOwnProperty.call(patch, "afterMerge")
     ) {
       assertTasksComputerOnly(headers);
     }
@@ -549,6 +551,27 @@ export class TaskController {
           approve: personCheck(headers),
           ...(body?.reason ? { reason: body.reason } : {}),
         },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Remove the folder and the branch a merged task kept.
+   * @summary Only for a task with `folderKept: "folder"`; a limited remote device
+   * is refused with `403` and `personCheck` asks for the human credential.
+   * @throws {TaskTransitionError} (409) when there is no kept folder or it would lose something.
+   */
+  @Delete(":id/folder")
+  async removeFolder(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().removeFolder(
+        id,
+        { by: "person", approve: personCheck(headers) },
         this.context
       )
     );

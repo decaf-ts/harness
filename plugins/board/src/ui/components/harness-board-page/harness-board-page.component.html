@@ -610,6 +610,11 @@
                     {{ 'harness.board.drawer.summaryMore' | translate: { n: 20 } }}
                   </p>
                 }
+                @if (folderKeptText(task); as kept) {
+                  <p [class]="theme.drawerText" data-testid="board-folder-kept">
+                    {{ kept }}
+                  </p>
+                }
               } @else if (evidence.change?.patch) {
                 <ngx-decaf-harness-chat-code-block
                   [code]="evidence.change?.patch ?? ''"
@@ -850,6 +855,27 @@
               </div>
             }
           </div>
+
+          @if (afterMergeVisible(task)) {
+            <div [class]="theme.drawerSection">
+              <ngx-decaf-label
+                [for]="fieldId('after-merge')"
+                [label]="'harness.board.folder.after'"
+                [className]="theme.fieldLabel"
+              ></ngx-decaf-label>
+              <ngx-decaf-select
+                [for]="fieldId('after-merge')"
+                [name]="'afterMerge'"
+                [className]="theme.select"
+                [disableClear]="true"
+                data-testid="board-after-merge"
+                [options]="afterMergeOptions()"
+                [value]="afterMergeValue()"
+                [disabled]="afterMergeBusy()"
+                (changeEvent)="saveAfterMerge(task, textOf($event))"
+              ></ngx-decaf-select>
+            </div>
+          }
 
           @if (messageVisible(task)) {
             <div [class]="theme.drawerSection" data-testid="board-message">

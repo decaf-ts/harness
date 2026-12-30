@@ -240,6 +240,7 @@ export const AGENTS_SETTINGS_FIELDS = Object.keys(
  */
 export const AGENTS_SETTINGS_CHOICES = {
   worktrees: { kind: "switch", fallback: true },
+  afterMerge: { kind: "option", values: ["remove", "keep-branch", "keep"], fallback: "remove" },
   talk: { kind: "option", values: ["under", "team"], fallback: "under" },
   protectedBranches: { kind: "text", max: 500, fallback: "main, master" },
   leadInstructions: { kind: "template", max: 20_000, fallback: DEFAULT_LEAD_INSTRUCTIONS },
@@ -260,6 +261,7 @@ export type AgentsSettingChoice = keyof typeof AGENTS_SETTINGS_CHOICES;
  */
 export interface AgentsSettingsChoices {
   worktrees: boolean;
+  afterMerge: "remove" | "keep-branch" | "keep";
   talk: "under" | "team";
   protectedBranches: string;
   leadInstructions: string;
@@ -329,6 +331,9 @@ export function effectiveAgentsChoices(
   const worktrees = acceptsAgentChoice("worktrees", stored.worktrees)
     ? (stored.worktrees as boolean)
     : AGENTS_SETTINGS_CHOICES.worktrees.fallback;
+  const afterMerge = acceptsAgentChoice("afterMerge", stored.afterMerge)
+    ? (stored.afterMerge as "remove" | "keep-branch" | "keep")
+    : AGENTS_SETTINGS_CHOICES.afterMerge.fallback;
   const talk = acceptsAgentChoice("talk", stored.talk)
     ? (stored.talk as "under" | "team")
     : AGENTS_SETTINGS_CHOICES.talk.fallback;
@@ -350,6 +355,7 @@ export function effectiveAgentsChoices(
   };
   return {
     worktrees,
+    afterMerge,
     talk,
     protectedBranches,
     leadInstructions: templateOf("leadInstructions"),
@@ -390,6 +396,7 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,
   worktrees: AGENTS_SETTINGS_CHOICES.worktrees.fallback,
+  afterMerge: AGENTS_SETTINGS_CHOICES.afterMerge.fallback,
   talk: AGENTS_SETTINGS_CHOICES.talk.fallback,
   protectedBranches: AGENTS_SETTINGS_CHOICES.protectedBranches.fallback,
   leadInstructions: AGENTS_SETTINGS_CHOICES.leadInstructions.fallback,

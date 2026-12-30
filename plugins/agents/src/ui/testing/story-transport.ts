@@ -40,6 +40,7 @@ export function storyTransport(api: HarnessUiApi | Record<string, any>): AgentsT
     createHierarchy: (body) => firstValueFrom(source.createHierarchy(body)),
     updateHierarchy: (id, body) => firstValueFrom(source.updateHierarchy(id, body)),
     deleteHierarchy: (id) => firstValueFrom(source.deleteHierarchy(id)),
+    copyHierarchy: (id) => firstValueFrom(source.copyHierarchy(id)),
     addHierarchyNode: (id, body) => firstValueFrom(source.addHierarchyNode(id, body)),
     updateHierarchyNode: (id, nodeId, body) => firstValueFrom(source.updateHierarchyNode(id, nodeId, body)),
     removeHierarchyNode: (id, nodeId) => firstValueFrom(source.removeHierarchyNode(id, nodeId)),
@@ -62,6 +63,7 @@ export const teamRunTransportStubs: Pick<
   | "createHierarchy"
   | "updateHierarchy"
   | "deleteHierarchy"
+  | "copyHierarchy"
   | "addHierarchyNode"
   | "updateHierarchyNode"
   | "removeHierarchyNode"
@@ -79,6 +81,7 @@ export const teamRunTransportStubs: Pick<
   createHierarchy: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
   updateHierarchy: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
   deleteHierarchy: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
+  copyHierarchy: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
   addHierarchyNode: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
   updateHierarchyNode: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),
   removeHierarchyNode: () => Promise.reject(new HarnessError("No team in this story", "StoryTransportError", 501)),

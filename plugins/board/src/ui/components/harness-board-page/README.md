@@ -60,7 +60,23 @@ share of money and tokens, 0 to 100), the review rounds
 and Save (`board-budget-save`, off while nothing changed, in `theme.rowEnd`).
 `saveBudget` sends `PATCH /tasks/:id` (`HarnessUiApi.updateTask`) with only the
 changed limits; a refusal sets `actionError` (the page alert) and keeps what was
-typed; an ended task shows the lines and neither fields nor Save.
+typed; an ended task shows the lines and neither fields nor Save. For a code
+task with a folder of its own that is not ended (`afterMergeVisible`), between
+the cost block and the message to the agent, the drawer draws the "After the
+merge" select (`board-after-merge`, `ngx-decaf-label` + `ngx-decaf-select`
+with `[disableClear]="true"`): four options, first `""` ("As in the settings",
+`harness.board.folder.setting`) then `remove`, `keep-branch` and `keep`
+(`harness.board.folder.after`, `.remove`, `.keep-branch`, `.keep`). Changing it
+sends `PATCH /tasks/:id` with `afterMerge` (the first option sends `null`); a
+refusal (including `403` of a limited device) sets `actionError` and puts the
+stored choice back. In the summary of a finished task, `board-folder-kept`
+(`theme.drawerText`) says what was kept: `harness.board.folder.kept` with the
+path for `folderKept: "folder"`, `harness.board.folder.branchKept` with the
+branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
+"Remove the folder" (`board-action-remove-folder`, `danger: true`,
+`harness.board.action.removeFolder`) before Cancel: it calls
+`DELETE /tasks/:id/folder` (`HarnessUiApi.removeTaskFolder`); a refusal (`409`
+with its reason, `403` of a limited device) is the page alert.
 
 ## Consumer API
 
@@ -228,6 +244,7 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-drawer-activity`, `board-thread-earlier`, `board-drawer-cost`, `board-cost-tokens`,
 `board-cost-spent`, `board-cost-cap`, `board-cost-bar`, `board-price-unknown`,
 `board-budget-usd`, `board-budget-tokens`, `board-budget-save`, `board-drawer-rounds`,
+`board-after-merge`, `board-folder-kept`,
 `board-drawer-agent-select`, `board-route-agent`, `board-drawer-workflow-select`,
 `board-route-workflow`, `board-route-chat`, `board-open-session`, `board-route-clear`,
 `board-route-status`, `board-route-error`, `board-scope`, `board-card-needs`,
@@ -240,7 +257,7 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
 rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
-`cancel`), `board-thread-review-<rowId>`.
+`remove-folder`, `cancel`), `board-thread-review-<rowId>`.
 
 Card and drawer anatomy hooks stay as attributes: `data-slot` values `card-id`, `card-title`,
 `card-meta`, `avatar`, `card-assignee`, `status-pill`, `graph-node` and `cost-row` mark the

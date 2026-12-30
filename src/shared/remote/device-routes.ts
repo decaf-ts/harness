@@ -256,6 +256,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("POST", "/tasks/:id/route", "route a task to a conversation"),
   r("DELETE", "/tasks/:id/route", "clear task routing"),
   r("POST", "/tasks/:id/transition", "transition a task"),
+  r("DELETE", "/tasks/:id/folder", "remove the folder a merged task kept"),
   r("GET", "/evals", "list evals"),
   r("POST", "/evals", "create an eval"),
   r("POST", "/evals/prompt/compare", "compare prompt evals"),

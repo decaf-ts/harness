@@ -87,7 +87,8 @@
         "review": "Revisar de novo",
         "toReview": "Enviar para revisão",
         "start": "Iniciar",
-        "run": "Executar"
+        "run": "Executar",
+        "removeFolder": "Remover a pasta"
       },
       "cancel": {
         "question": "Cancelar esta tarefa? O agente para, e as tarefas abertas abaixo dela também são canceladas."
@@ -156,6 +157,15 @@
         "waits": "Espera por você",
         "finished": "Concluída",
         "done": "{done} de {total} tarefas concluídas"
+      },
+      "folder": {
+        "after": "Depois do merge",
+        "setting": "Como nas configurações",
+        "remove": "Remover a pasta e a branch",
+        "keep-branch": "Remover a pasta, manter a branch",
+        "keep": "Manter as duas",
+        "kept": "A pasta foi mantida: {path}",
+        "branchKept": "A branch foi mantida: {branch}"
       }
     }
   }

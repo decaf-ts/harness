@@ -87,7 +87,8 @@
         "review": "Review again",
         "toReview": "Send to review",
         "start": "Start",
-        "run": "Run"
+        "run": "Run",
+        "removeFolder": "Remove the folder"
       },
       "cancel": {
         "question": "Cancel this task? Its agent stops, and the open tasks below it are cancelled too."
@@ -156,6 +157,15 @@
         "waits": "Waits for you",
         "finished": "Done",
         "done": "{done} of {total} tasks done"
+      },
+      "folder": {
+        "after": "After the merge",
+        "setting": "As in the settings",
+        "remove": "Remove the folder and the branch",
+        "keep-branch": "Remove the folder, keep the branch",
+        "keep": "Keep both",
+        "kept": "The folder was kept: {path}",
+        "branchKept": "The branch was kept: {branch}"
       }
     }
   }

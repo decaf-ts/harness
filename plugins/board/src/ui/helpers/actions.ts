@@ -12,6 +12,7 @@ export type TaskActionKind =
   | "review"
   | "changes"
   | "cancel"
+  | "removeFolder"
   | "move";
 
 /** One action of the drawer. */
@@ -75,8 +76,9 @@ function legacyAction(name: string): TaskAction | undefined {
  * does not apply. When neither applies the first of the legacy actions (`own`)
  * is the main button and the rest go to the menu. The menu also carries Stop
  * the agent (a running agent, not a review), Ask for changes (where Approve
- * applies), Review again (a code task in review, no holder, of a team) and
- * Cancel task last, dangerous and after a separator.
+ * applies), Review again (a code task in review, no holder, of a team),
+ * Remove the folder (a task whose folder was kept after the merge, dangerous
+ * and after a separator) and Cancel task last, dangerous and after a separator.
  * @param {TaskView} task - the card.
  * @param {readonly string[]} own - names of the legacy actions that apply to its state.
  * @return {TaskActions} the main action and the menu rows.
@@ -155,6 +157,15 @@ export function taskActions(
       name: "review",
       kind: "review",
       labelKey: "harness.board.action.review",
+    });
+  }
+  if (task.folderKept === "folder") {
+    menu.push({
+      name: "remove-folder",
+      kind: "removeFolder",
+      labelKey: "harness.board.action.removeFolder",
+      danger: true,
+      separatorBefore: true,
     });
   }
   if (task.status !== "done" && task.status !== "cancelled") {

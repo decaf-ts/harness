@@ -1108,6 +1108,7 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
    * @description Removes the folder and the branch of a task when nothing would be lost
    * @param {TaskWorktree} worktree - folder and branch of the task.
    * @param {string} workspaceId - workspace whose repository holds the folder.
+   * @param {{ keepBranch?: true }} [options] - `keepBranch` keeps the branch of the task.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<{ removed: boolean; warning?: string }>} whether it was removed and why it was kept.
    * @category Git
@@ -1115,6 +1116,7 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
   async close(
     worktree: TaskWorktree,
     workspaceId: string,
+    options?: { keepBranch?: true },
     ...args: MaybeContextualArg<any>
   ): Promise<{ removed: boolean; warning?: string }> {
     const { log } = (await this.logCtx(args, "close", true)).for(this.close);
@@ -1122,7 +1124,7 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
       const result = await this.branches().removeWorktree(
         workspaceId,
         worktree.path,
-        { deleteBranch: true },
+        { deleteBranch: options?.keepBranch !== true },
         {},
         ...args
       );

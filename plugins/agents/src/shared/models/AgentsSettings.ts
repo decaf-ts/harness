@@ -126,6 +126,31 @@ export class AgentsSettings extends Model {
   })
   worktrees!: boolean;
 
+  /** What happens to the folder and the branch of a task after it is merged. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.afterMerge.label",
+    helperText: "agents.settings.afterMerge.help",
+    type: "select",
+    startEmpty: false,
+    options: [
+      {
+        value: "remove",
+        text: "agents.settings.afterMerge.options.remove",
+      },
+      {
+        value: "keep-branch",
+        text: "agents.settings.afterMerge.options.keep-branch",
+      },
+      {
+        value: "keep",
+        text: "agents.settings.afterMerge.options.keep",
+      },
+    ],
+  })
+  afterMerge!: "remove" | "keep-branch" | "keep";
+
   /** How many tasks of one request run at the same time. */
   @required()
   @prop()

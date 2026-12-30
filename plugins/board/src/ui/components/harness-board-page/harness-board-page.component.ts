@@ -279,6 +279,10 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly budgetTokensText = signal("");
   /** Whether the limits of the drawer of the task are being saved. */
   readonly budgetBusy = signal(false);
+  /** After-merge choice picked in the drawer of the task; `""` is the setting. */
+  readonly afterMergeValue = signal("");
+  /** Whether the after-merge choice of the drawer is being saved. */
+  readonly afterMergeBusy = signal(false);
   /** Free answer to the open question being written. */
   readonly questionText = signal("");
   /** Whether an answer to the open question is in flight. */
@@ -575,6 +579,14 @@ export class HarnessBoardPage implements IDecafComponent {
   /** The scope select is drawn with two options or more. */
   readonly scopeVisible = computed(() => this.scopeOptions().length >= 2);
 
+  /** Options of the drawer after-merge select: the setting first, then the three choices. */
+  readonly afterMergeOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: "", text: "harness.board.folder.setting" },
+    { value: "remove", text: "harness.board.folder.remove" },
+    { value: "keep-branch", text: "harness.board.folder.keep-branch" },
+    { value: "keep", text: "harness.board.folder.keep" },
+  ]);
+
   /** Options of the drawer workflow select: the placeholder entry plus one per workflow. */
   readonly workflowSelectOptions = computed<{ value: string; text: string }[]>(
     () => [
@@ -656,6 +668,8 @@ export class HarnessBoardPage implements IDecafComponent {
       this.budgetUsdText.set(this.budgetFieldText(task?.budgetUsd));
       this.budgetTokensText.set(this.budgetFieldText(task?.budgetTokens));
       this.budgetBusy.set(false);
+      this.afterMergeValue.set(task?.afterMerge ?? "");
+      this.afterMergeBusy.set(false);
     });
     effect(() => {
       this.drawer.open(this.selectedTask());
@@ -1310,6 +1324,50 @@ export class HarnessBoardPage implements IDecafComponent {
     return task.status === "done" || task.status === "cancelled";
   }
 
+  /** Whether the drawer shows the after-merge choice: a code task with a folder of its own, not ended. */
+  afterMergeVisible(task: TaskView): boolean {
+    return task.kind === "code" && Boolean(task.worktree) && !this.taskEnded(task);
+  }
+
+  /** Line of a finished task that says what was kept after the merge; empty when it kept nothing. */
+  folderKeptText(task: TaskView): string {
+    if (task.folderKept === "folder") {
+      return this.translate.instant("harness.board.folder.kept", {
+        path: task.worktree?.path ?? "",
+      });
+    }
+    if (task.folderKept === "branch") {
+      return this.translate.instant("harness.board.folder.branchKept", {
+        branch: task.worktree?.branch ?? "",
+      });
+    }
+    return "";
+  }
+
+  /** Saves the after-merge choice of a task that changed in the drawer; `""` goes back to the setting. */
+  saveAfterMerge(task: TaskView, value: string): void {
+    if (this.afterMergeBusy()) return;
+    this.afterMergeValue.set(value);
+    this.afterMergeBusy.set(true);
+    this.actionError.set(null);
+    this.api
+      .updateTask(task.id, {
+        afterMerge: value ? (value as NonNullable<UpdateTaskRequest["afterMerge"]>) : null,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.afterMergeBusy.set(false);
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.afterMergeBusy.set(false);
+          this.afterMergeValue.set(task.afterMerge ?? "");
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
   /** Saves the limits of a task that changed through the task route. */
   saveBudget(task: TaskView): void {
     if (this.budgetBusy() || !this.budgetDirty()) return;
@@ -1931,6 +1989,10 @@ export class HarnessBoardPage implements IDecafComponent {
     }
     if (action.kind === "cancel") {
       void this.askCancel(task);
+      return;
+    }
+    if (action.kind === "removeFolder") {
+      this.writeTask(() => this.api.removeTaskFolder(task.id));
       return;
     }
     if (action.status) this.transition(task, action.status);

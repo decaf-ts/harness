@@ -152,7 +152,7 @@ describe("the agents section", () => {
     expect(grid?.className).toContain("max-[640px]:gap-y-6");
   });
 
-  it("draws the card of the tasks with its seven fields", async () => {
+  it("draws the card of the tasks with its eight fields", async () => {
     await open();
     const tabs = (): HTMLElement[] =>
       all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
@@ -164,9 +164,10 @@ describe("the agents section", () => {
     const titles = all('[data-testid="settings-card-title"]');
     const tasksTitle = titles.find((title) => title.textContent!.trim() === "Tasks of a team")!;
     const card = tasksTitle.closest("section")!;
-    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(7);
+    expect(card.querySelectorAll('[data-testid="settings-item"]')).toHaveLength(8);
     for (const label of [
       "A folder for each task",
+      "After the merge",
       "Tasks at once",
       "Review rounds",
       "Who an agent may talk to",
@@ -176,6 +177,14 @@ describe("the agents section", () => {
     ]) {
       expect(card.textContent).toContain(label);
     }
+    const items = Array.from(
+      card.querySelectorAll('[data-testid="settings-item"]'),
+      (item) => item.textContent ?? ""
+    );
+    const at = (label: string): number =>
+      items.findIndex((text) => text.includes(label));
+    expect(at("A folder for each task")).toBeLessThan(at("After the merge"));
+    expect(at("After the merge")).toBeLessThan(at("Tasks at once"));
     for (const name of ["tasksAtOnce", "reviewRounds", "checkMinutes", "stallMinutes", "protectedBranches"]) {
       expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
     }

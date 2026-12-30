@@ -119,6 +119,10 @@ export interface TaskSettlePatch {
   /** Who stopped the agent last; `null` clears it once it starts again. */
   stoppedBy?: "person" | "agent" | null;
   worktrees?: boolean | null;
+  /** After-merge choice of the task; `null` clears it. */
+  afterMerge?: "remove" | "keep-branch" | "keep" | null;
+  /** What was kept after the merge; `null` clears it. */
+  folderKept?: "folder" | "branch" | null;
   worktree?: TaskWorktree | null;
   /** What a finished task changed; `null` clears it. */
   finished?: TaskFinished | null;
@@ -366,6 +370,24 @@ function budgetTokens(value: unknown): number | undefined {
   if (value === null) return undefined;
   if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
     throw new TaskError("budgetTokens must be a non-negative integer");
+  }
+  return value;
+}
+
+function afterMergeValue(
+  value: unknown
+): "remove" | "keep-branch" | "keep" | undefined {
+  if (value === null) return undefined;
+  if (value !== "remove" && value !== "keep-branch" && value !== "keep") {
+    throw new TaskError("afterMerge must be one of remove, keep-branch, keep");
+  }
+  return value;
+}
+
+function folderKeptValue(value: unknown): "folder" | "branch" | undefined {
+  if (value === null) return undefined;
+  if (value !== "folder" && value !== "branch") {
+    throw new TaskError("folderKept must be one of folder, branch");
   }
   return value;
 }
@@ -1531,6 +1553,14 @@ export class TaskService extends Service {
   ): Promise<TaskView> {
     const current = await this.row(id, ...args);
     this.assertRevision(id, current, patch.expectedRevision);
+    if (
+      patch.afterMerge !== undefined &&
+      (current.status === "done" || current.status === "cancelled")
+    ) {
+      throw new TaskTransitionError(
+        `Task "${id}" ended and cannot change its after-merge choice`
+      );
+    }
     if (patch.status && patch.status !== current.status) {
       return this.transitionRow(id, patch.status, ...args);
     }
@@ -1582,6 +1612,12 @@ export class TaskService extends Service {
         patch.budgetTokens === undefined
           ? current.budgetTokens
           : budgetTokens(patch.budgetTokens)
+      ),
+      afterMerge: clearedValue(
+        current.afterMerge,
+        patch.afterMerge === undefined
+          ? current.afterMerge
+          : afterMergeValue(patch.afterMerge)
       ),
       revision: this.nextRevision(current),
       updatedAt: Date.now(),
@@ -2053,6 +2089,14 @@ export class TaskService extends Service {
       if (worktrees !== undefined && typeof worktrees !== "boolean") {
         throw new TaskError("worktrees must be a boolean");
       }
+      const afterMerge =
+        patch.afterMerge === undefined
+          ? current.afterMerge
+          : afterMergeValue(patch.afterMerge);
+      const folderKept =
+        patch.folderKept === undefined
+          ? current.folderKept
+          : folderKeptValue(patch.folderKept);
       const worktree =
         patch.worktree === undefined
           ? current.worktree
@@ -2125,6 +2169,8 @@ export class TaskService extends Service {
         notesToldAt: clearedValue(current.notesToldAt, notesToldAt),
         stoppedBy: clearedValue(current.stoppedBy, stoppedBy),
         worktrees: clearedValue(current.worktrees, worktrees),
+        afterMerge: clearedValue(current.afterMerge, afterMerge),
+        folderKept: clearedValue(current.folderKept, folderKept),
         worktree: clearedValue(current.worktree, worktree),
         finished: clearedValue(current.finished, finished),
         branch: clearedValue(current.branch, branch),
@@ -2800,6 +2846,12 @@ export class TaskService extends Service {
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }
+        : {}),
+      ...(row.afterMerge !== undefined && row.afterMerge !== null
+        ? { afterMerge: row.afterMerge }
+        : {}),
+      ...(row.folderKept !== undefined && row.folderKept !== null
+        ? { folderKept: row.folderKept }
         : {}),
       ...(row.worktree !== undefined && row.worktree !== null
         ? { worktree: row.worktree }

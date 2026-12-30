@@ -162,6 +162,14 @@ export class Task extends Model {
   @prop()
   worktrees?: boolean;
 
+  /** What happens to its folder and branch after the merge; absent reads the main task or the setting. */
+  @prop()
+  afterMerge?: "remove" | "keep-branch" | "keep";
+
+  /** What was kept of its folder and branch after the merge. */
+  @prop()
+  folderKept?: "folder" | "branch";
+
   /** Folder and branch of the task. */
   @prop()
   worktree?: TaskWorktree;

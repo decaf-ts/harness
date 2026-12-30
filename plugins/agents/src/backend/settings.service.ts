@@ -212,6 +212,7 @@ export class AgentsSettingsService extends Service {
     if (flow && typeof flow.configure === "function") {
       flow.configure({
         worktrees: effective.worktrees,
+        afterMerge: effective.afterMerge,
         talk: effective.talk,
         protectedBranches: effective.protectedBranches,
         leadInstructions: effective.leadInstructions,

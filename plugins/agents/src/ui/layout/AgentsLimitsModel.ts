@@ -20,6 +20,7 @@ const TEST_FIELDS = ["testCalls", "testSpend"] as const;
 /** Fields of the card "Tasks of a team". */
 const TASKS_FIELDS = [
   "worktrees",
+  "afterMerge",
   "tasksAtOnce",
   "reviewRounds",
   "talk",

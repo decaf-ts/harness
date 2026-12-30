@@ -8723,7 +8723,11 @@ export class TaskFlowService extends Service {
    * Closes the folder of a merged task and finishes the approval. The merge row
    * has the fixed id `merge-<branch>` (a recovered pass finds it and adds no
    * second row) and names the commit when it is known; a folder already gone
-   * skips the close, and one that still holds work is kept with a warning.
+   * skips the close, and one that still holds work is kept with a warning. The
+   * after-merge choice read at the merge decides: `remove` closes the folder and
+   * the branch as before, `keep-branch` closes the folder and keeps the branch
+   * (`folderKept: "branch"`), and `keep` closes nothing, stores
+   * `folderKept: "folder"` and says in a `status` row where the folder is.
    * @private
    */
   private async afterMerge(
@@ -8736,6 +8740,7 @@ export class TaskFlowService extends Service {
     const delivery = this.delivery;
     const worktree = task.worktree!;
     const into = worktree.base;
+    const choice = await this.afterMergeChoice(task, ...args);
     const before = await this.deps.tasks.get(task.id, ...args);
     if (before.finished && commit !== undefined) {
       await this.deps.tasks.settle(
@@ -8755,6 +8760,23 @@ export class TaskFlowService extends Service {
       },
       ...args
     );
+    if (choice === "keep") {
+      await this.deps.tasks.settle(
+        task.id,
+        { folderKept: "folder" },
+        ...args
+      );
+      await this.deps.tasks.say(
+        {
+          taskId: task.id,
+          kind: "status",
+          author: "program",
+          text: `The folder of this task is kept at ${worktree.path}`,
+        },
+        ...args
+      );
+      return this.finishApproval(task, order, ...args);
+    }
     let present: boolean;
     try {
       present = await delivery!.present(worktree);
@@ -8764,7 +8786,8 @@ export class TaskFlowService extends Service {
     if (present) {
       const closed = await delivery!.close(
         worktree,
-        task.workspaceId ?? worktree.workspaceId
+        task.workspaceId ?? worktree.workspaceId,
+        choice === "keep-branch" ? { keepBranch: true } : undefined
       );
       if (!closed.removed) {
         await this.warningRow(
@@ -8774,9 +8797,84 @@ export class TaskFlowService extends Service {
           }`,
           ...args
         );
+      } else if (choice === "keep-branch") {
+        await this.deps.tasks.settle(
+          task.id,
+          { folderKept: "branch" },
+          ...args
+        );
       }
     }
     return this.finishApproval(task, order, ...args);
+  }
+
+  /** The after-merge choice of a task: its own, else the main task's, else the setting. */
+  private async afterMergeChoice(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<"remove" | "keep-branch" | "keep"> {
+    if (task.afterMerge) return task.afterMerge;
+    let parentId = task.parentId;
+    const seen = new Set<string>([task.id]);
+    while (parentId && !seen.has(parentId)) {
+      seen.add(parentId);
+      const parent = await this.deps.tasks
+        .get(parentId, ...args)
+        .catch(() => undefined);
+      if (!parent) break;
+      if (!parent.parentId) {
+        if (parent.afterMerge) return parent.afterMerge;
+        break;
+      }
+      parentId = parent.parentId;
+    }
+    return this.flowSettings.afterMerge ?? "remove";
+  }
+
+  /**
+   * @description Remove the folder and the branch a merged task kept
+   * @summary Only for a task with `folderKept: "folder"`; anything else answers
+   * `409` "There is no folder to remove". Closes the folder whole, with its
+   * branch; a removal that succeeded clears `folderKept`, and a refusal answers
+   * `409` with its reason while the folder stays.
+   * @param {string} taskId - the task.
+   * @param {TaskOrder} order - who asks; `approve` is the check of the person.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView>} the task after the removal.
+   * @throws {TaskTransitionError} (409) when there is no kept folder or something would be lost.
+   * @category Tasks
+   */
+  async removeFolder(
+    taskId: string,
+    order: TaskOrder,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    await this.logCtx(args, "removeFolder", true);
+    const id = String(taskId ?? "");
+    return this.enqueueTask(id, async () => {
+      const task = await this.deps.tasks.get(id, ...args);
+      if (task.folderKept !== "folder" || !task.worktree) {
+        throw new TaskTransitionError("There is no folder to remove");
+      }
+      const delivery = this.delivery;
+      if (!delivery) {
+        throw new TaskTransitionError(
+          "Git is off, and this task has a folder of its own"
+        );
+      }
+      if (order?.approve) await order.approve();
+      const worktree = task.worktree;
+      const closed = await delivery.close(
+        worktree,
+        task.workspaceId ?? worktree.workspaceId
+      );
+      if (!closed.removed) {
+        throw new TaskTransitionError(
+          closed.warning ?? "it holds work that is not committed"
+        );
+      }
+      return this.deps.tasks.settle(task.id, { folderKept: null }, ...args);
+    });
   }
 
   /**

@@ -84,10 +84,11 @@ export interface TaskDelivery {
     message: string;
     leaveConflict?: true;
   }): Promise<TaskMergeResult>;
-  /** Removes the folder and the branch when nothing would be lost. */
+  /** Removes the folder and the branch when nothing would be lost; `keepBranch` keeps the branch. */
   close(
     worktree: TaskWorktree,
-    workspaceId: string
+    workspaceId: string,
+    options?: { keepBranch?: true }
   ): Promise<{ removed: boolean; warning?: string }>;
   /** Opens the pull request of an approved main task; given only by a delivery that can push. */
   pullRequest?(request: {

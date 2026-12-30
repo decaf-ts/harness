@@ -311,6 +311,8 @@ export interface UpdateTaskRequest {
   budgetUsd?: number | null;
   /** Limit in input plus output tokens; `null` clears it. */
   budgetTokens?: number | null;
+  /** What happens to the folder and the branch after the merge; `null` clears it. */
+  afterMerge?: "remove" | "keep-branch" | "keep" | null;
   /** Revision the caller changed from; a different present one is refused with 409. */
   expectedRevision?: number;
 }
@@ -369,6 +371,10 @@ export interface TaskView {
   teamId?: string;
   notice?: "due" | "sent";
   worktrees?: boolean;
+  /** What happens to its folder and branch after the merge; absent reads the main task or the setting. */
+  afterMerge?: "remove" | "keep-branch" | "keep";
+  /** What was kept of its folder and branch after the merge. */
+  folderKept?: "folder" | "branch";
   worktree?: TaskWorktree;
   attempts?: number;
   rounds?: number;

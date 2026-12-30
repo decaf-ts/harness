@@ -277,6 +277,17 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Remove the folder and the branch a merged task kept.
+   * @param {string} id - the task id.
+   * @return {Observable<TaskView>} the task after the removal.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  removeTaskFolder(id: string): Observable<TaskView> {
+    return this.http.delete<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}/folder`));
+  }
+
+  /**
    * @description Try a blocked or reviewed task again.
    * @summary A blocked card whose agent is wider than the default asks for the human
    * check like a start.

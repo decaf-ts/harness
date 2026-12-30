@@ -66,7 +66,7 @@ const NOW = 1700000000000;
  * @description Names of every method of the harness API the fake must implement.
  * @summary Adding a method to `HarnessUiApi` requires adding it here too, so
  * a missing fake implementation fails the type check instead of the test.
- * @typedef {('board'|'boardSources'|'boardIntake'|'tasks'|'createTask'|'updateTask'|'transitionTask'|'decomposeTask'|'taskDependencies'|'setTaskDependencies'|'graph'|'validateGraph'|'projects'|'project'|'createProject'|'updateProject'|'workspaces'|'workspaceFiles'|'workspaceFile'|'agents'|'agent'|'createAgent'|'updateAgent'|'publishAgent'|'agentVersions'|'testAgent'|'workflows'|'workflow'|'createWorkflow'|'updateWorkflow'|'deleteWorkflow'|'validateWorkflowDocument'|'publishWorkflow'|'workflowVersions'|'runWorkflow'|'workflowRuns'|'workflowRun'|'resumeWorkflowRun')} HarnessApiMethod
+ * @typedef {('board'|'boardSources'|'boardIntake'|'tasks'|'createTask'|'updateTask'|'transitionTask'|'removeTaskFolder'|'decomposeTask'|'taskDependencies'|'setTaskDependencies'|'graph'|'validateGraph'|'projects'|'project'|'createProject'|'updateProject'|'workspaces'|'workspaceFiles'|'workspaceFile'|'agents'|'agent'|'createAgent'|'updateAgent'|'publishAgent'|'agentVersions'|'testAgent'|'workflows'|'workflow'|'createWorkflow'|'updateWorkflow'|'deleteWorkflow'|'validateWorkflowDocument'|'publishWorkflow'|'workflowVersions'|'runWorkflow'|'workflowRuns'|'workflowRun'|'resumeWorkflowRun')} HarnessApiMethod
  */
 export type HarnessApiMethod =
   | 'board'
@@ -85,6 +85,7 @@ export type HarnessApiMethod =
   | 'approveTask'
   | 'taskChecks'
   | 'approveTaskChecks'
+  | 'removeTaskFolder'
   | 'taskRoute'
   | 'routeTask'
   | 'approvalAccess'
@@ -1043,6 +1044,9 @@ export function createHarnessApi<S = HarnessApiStub>(
     ),
     approveTaskChecks: spy(() =>
       of(taskView({ id: 'checks-approved', title: 'Checks approved', status: 'in_progress' }))
+    ),
+    removeTaskFolder: spy(() =>
+      of(taskView({ id: 'folder-removed', title: 'Folder removed', status: 'done' }))
     ),
     taskRoute: spy(() =>
       of({

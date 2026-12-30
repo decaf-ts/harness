@@ -335,6 +335,20 @@ describe("GitTaskDeliveryService over a real temporary repository", () => {
     expect(existsSync(second.path)).toBe(true);
   });
 
+  it("closes the folder and keeps the branch", async () => {
+    const { dir, workspaceId } = await repo();
+    const worktree = await openTask(workspaceId, "keep-branch-1");
+    const closed = await delivery.close(worktree, workspaceId, {
+      keepBranch: true,
+    });
+    expect(closed.removed).toBe(true);
+    expect(existsSync(worktree.path)).toBe(false);
+    expect(git(dir, "branch", "--list", worktree.branch).trim()).toBe(
+      worktree.branch
+    );
+    expect(await workspaces.registry.get(worktree.workspaceId)).toBeUndefined();
+  });
+
   it("conflict marks left in a file are not committed", async () => {
     const { worktree } = await divergedRepo();
     await delivery.merge({

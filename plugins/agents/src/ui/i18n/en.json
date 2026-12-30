@@ -166,6 +166,15 @@
         "label": "A folder for each task",
         "help": "Each code task works in its own copy of the repository. The box of the message changes it for one request."
       },
+      "afterMerge": {
+        "label": "After the merge",
+        "help": "What happens to the folder and the branch of a task when it is merged. A folder with something to lose always stays.",
+        "options": {
+          "remove": "Remove the folder and the branch",
+          "keep-branch": "Remove the folder, keep the branch",
+          "keep": "Keep both"
+        }
+      },
       "tasksAtOnce": {
         "label": "Tasks at once",
         "help": "How many tasks of one request run at the same time."

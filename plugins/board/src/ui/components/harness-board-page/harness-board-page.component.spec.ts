@@ -937,6 +937,147 @@ describe('HarnessBoardPage', () => {
     expect((after.querySelector('[data-testid="board-cost-cap"]')?.textContent ?? '')).toContain('$3.00');
   });
 
+  it('saves the after-merge choice of a task, and the setting clears it', async () => {
+    const worktree = { path: '/wt/task-merge', branch: 'wt/merge', base: 'main', baseCommit: 'c0', workspaceId: 'ws-1' };
+    const task = taskView({
+      id: 'task-merge',
+      title: 'Merged',
+      status: 'todo',
+      kind: 'code',
+      worktree,
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('task-merge');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(drawerOptionLabels(fixture, root, 'board-after-merge')).toEqual([
+      'harness.board.folder.setting',
+      'harness.board.folder.remove',
+      'harness.board.folder.keep-branch',
+      'harness.board.folder.keep',
+    ]);
+    const updated = { ...task, afterMerge: 'keep' as const };
+    api.updateTask.mockReturnValue(of(updated));
+    api.board.mockReturnValue(of(viewFor(updated)));
+    pickDrawerOption(fixture, root, 'board-after-merge', 'harness.board.folder.keep');
+    await flushBoard(fixture);
+    expect(api.updateTask).toHaveBeenCalledWith('task-merge', { afterMerge: 'keep' });
+
+    pickDrawerOption(fixture, harnessRoot(fixture), 'board-after-merge', 'harness.board.folder.setting');
+    await flushBoard(fixture);
+    expect(api.updateTask).toHaveBeenLastCalledWith('task-merge', { afterMerge: null });
+  });
+
+  it('shows the after-merge choice only for a code task with a folder of its own that is not ended', async () => {
+    const worktree = { path: '/wt/kept', branch: 'wt/kept', base: 'main', baseCommit: 'c0', workspaceId: 'ws-1' };
+    const withFolder = taskView({ id: 'm1', title: 'Own folder', status: 'todo', kind: 'code', worktree });
+    api.board.mockReturnValue(of(viewFor(withFolder)));
+    const first = mount();
+    first.componentInstance.selectedId.set('m1');
+    await flushBoard(first);
+    expect(harnessRoot(first).querySelector('[data-testid="board-after-merge"]')).not.toBeNull();
+    first.destroy();
+
+    const noFolder = taskView({ id: 'm2', title: 'No folder', status: 'todo', kind: 'code' });
+    api.board.mockReturnValue(of(viewFor(noFolder)));
+    const second = mount();
+    second.componentInstance.selectedId.set('m2');
+    await flushBoard(second);
+    expect(harnessRoot(second).querySelector('[data-testid="board-after-merge"]')).toBeNull();
+    second.destroy();
+
+    const text = taskView({ id: 'm3', title: 'Text task', status: 'todo', kind: 'work', worktree });
+    api.board.mockReturnValue(of(viewFor(text)));
+    const third = mount();
+    third.componentInstance.selectedId.set('m3');
+    await flushBoard(third);
+    expect(harnessRoot(third).querySelector('[data-testid="board-after-merge"]')).toBeNull();
+    third.destroy();
+
+    api.taskEvidence.mockReturnValue(
+      of({
+        checks: [],
+        verdicts: [],
+        finished: {
+          at: 1700000000000,
+          into: 'main',
+          base: 'c0',
+          commits: 1,
+          files: [],
+          checks: [],
+          rounds: 0,
+        },
+      })
+    );
+    const keptFolder = taskView({
+      id: 'm4',
+      title: 'Kept folder',
+      status: 'done',
+      kind: 'code',
+      worktree,
+      folderKept: 'folder',
+    });
+    api.board.mockReturnValue(of(viewFor(keptFolder)));
+    const fourth = mount();
+    fourth.componentInstance.selectedId.set('m4');
+    await flushBoard(fourth);
+    const fourthRoot = harnessRoot(fourth);
+    expect(fourthRoot.querySelector('[data-testid="board-after-merge"]')).toBeNull();
+    const keptText = normalizeText(fourthRoot.querySelector('[data-testid="board-folder-kept"]')?.textContent);
+    expect(keptText).toContain('harness.board.folder.kept');
+    expect(keptText).toContain('path=/wt/kept');
+    fourth.destroy();
+
+    const keptBranch = taskView({
+      id: 'm5',
+      title: 'Kept branch',
+      status: 'done',
+      kind: 'code',
+      worktree,
+      folderKept: 'branch',
+    });
+    api.board.mockReturnValue(of(viewFor(keptBranch)));
+    const fifth = mount();
+    fifth.componentInstance.selectedId.set('m5');
+    await flushBoard(fifth);
+    const branchText = normalizeText(harnessRoot(fifth).querySelector('[data-testid="board-folder-kept"]')?.textContent);
+    expect(branchText).toContain('harness.board.folder.branchKept');
+    expect(branchText).toContain('branch=wt/kept');
+  });
+
+  it('removes a kept folder from the actions menu, and shows the refusal in the alert', async () => {
+    const task = taskView({
+      id: 'k1',
+      title: 'Kept',
+      status: 'done',
+      kind: 'code',
+      folderKept: 'folder',
+      worktree: { path: '/wt/kept', branch: 'wt/kept', base: 'main', baseCommit: 'c0', workspaceId: 'ws-1' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.removeTaskFolder.mockReturnValue(of(taskView({ id: 'k1', title: 'Kept', status: 'done' })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set('k1');
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    openActionsMenu(root);
+    fixture.detectChanges();
+    const row = menuRow(root, 'board-action-remove-folder');
+    expect(row).not.toBeNull();
+    row!.click();
+    await flushBoard(fixture);
+    expect(api.removeTaskFolder).toHaveBeenCalledWith('k1');
+
+    api.removeTaskFolder.mockReturnValue(throwError(() => new Error('it holds work that is not committed')));
+    openActionsMenu(harnessRoot(fixture));
+    fixture.detectChanges();
+    menuRow(harnessRoot(fixture), 'board-action-remove-folder')!.click();
+    await flushBoard(fixture);
+    expect(fixture.componentInstance.actionError()).toContain('it holds work that is not committed');
+    expect(harnessRoot(fixture).querySelector('ngx-decaf-alert[data-testid="board-alert"]')).not.toBeNull();
+  });
+
   it('says that the price is not known', async () => {
     const priced = taskView({ id: 'task-price', title: 'Priced', status: 'in_progress' });
     api.board.mockReturnValue(of(viewFor(priced)));
@@ -2268,6 +2409,12 @@ describe('HarnessBoardPage', () => {
         main: null,
         menu: ['board-route-chat'],
       },
+      {
+        name: 'done with a kept folder',
+        task: taskView({ id: 'a10', title: 'Kept', status: 'done', folderKept: 'folder' }),
+        main: null,
+        menu: ['board-action-remove-folder', 'board-route-chat'],
+      },
     ];
     for (const entry of cases) {
       api.board.mockReturnValue(of(viewFor(entry.task)));
@@ -2574,12 +2721,15 @@ describe('HarnessBoardPage', () => {
       'board-drawer-evidence',
       'board-drawer-activity',
       'board-drawer-cost',
+      'board-after-merge',
+      'board-folder-kept',
       'board-message',
       'board-actions-more',
       'board-open-session',
       'board-action-in_review',
       'board-action-approve',
     ];
+    const worktree = { path: '/wt/p', branch: 'wt/p', base: 'main', baseCommit: 'c0', workspaceId: 'ws-1' };
     const running = taskView({
       id: 'p1',
       title: 'Parent',
@@ -2590,6 +2740,7 @@ describe('HarnessBoardPage', () => {
       acceptance: ['Done when it builds'],
       agentProfileId: 'agent-1',
       sessionId: 'session-run',
+      worktree,
     });
     const child = taskView({ id: 'c1', title: 'Child', status: 'todo', parentId: 'p1' });
     api.board.mockReturnValue(of(boardView([boardColumn('in_progress', ['in_progress'], [running, child])])));
@@ -2607,7 +2758,8 @@ describe('HarnessBoardPage', () => {
     expect(firstOrder.indexOf('board-drawer-change')).toBeLessThan(firstOrder.indexOf('board-drawer-evidence'));
     expect(firstOrder.indexOf('board-drawer-evidence')).toBeLessThan(firstOrder.indexOf('board-drawer-activity'));
     expect(firstOrder.indexOf('board-drawer-activity')).toBeLessThan(firstOrder.indexOf('board-drawer-cost'));
-    expect(firstOrder.indexOf('board-drawer-cost')).toBeLessThan(firstOrder.indexOf('board-message'));
+    expect(firstOrder.indexOf('board-drawer-cost')).toBeLessThan(firstOrder.indexOf('board-after-merge'));
+    expect(firstOrder.indexOf('board-after-merge')).toBeLessThan(firstOrder.indexOf('board-message'));
     expect(firstOrder.indexOf('board-message')).toBeLessThan(firstOrder.indexOf('board-actions-more'));
     expect(firstOrder.indexOf('board-open-session')).toBeLessThan(firstOrder.indexOf('board-action-in_review'));
     first.destroy();
@@ -2630,14 +2782,39 @@ describe('HarnessBoardPage', () => {
     expect(reviewOrder.indexOf('board-actions-more')).toBeLessThan(reviewOrder.indexOf('board-action-approve'));
     second.destroy();
 
-    const done = taskView({ id: 'p3', title: 'Done', status: 'done', hasSummary: true });
+    const done = taskView({
+      id: 'p3',
+      title: 'Done',
+      status: 'done',
+      hasSummary: true,
+      kind: 'code',
+      folderKept: 'folder',
+      worktree,
+    });
+    api.taskEvidence.mockReturnValue(
+      of({
+        checks: [],
+        verdicts: [],
+        finished: {
+          at: 1700000000000,
+          into: 'main',
+          base: 'c0',
+          commits: 1,
+          files: [],
+          checks: [],
+          rounds: 0,
+        },
+      })
+    );
     api.board.mockReturnValue(of(viewFor(done)));
     const third = mount();
     third.componentInstance.selectedId.set('p3');
     await flushBoard(third);
     const doneOrder = order(harnessRoot(third), names);
     expect(doneOrder).not.toContain('board-message');
-    expect(doneOrder.indexOf('board-drawer-change')).toBeLessThan(doneOrder.indexOf('board-drawer-cost'));
+    expect(doneOrder).not.toContain('board-after-merge');
+    expect(doneOrder.indexOf('board-drawer-change')).toBeLessThan(doneOrder.indexOf('board-folder-kept'));
+    expect(doneOrder.indexOf('board-folder-kept')).toBeLessThan(doneOrder.indexOf('board-drawer-cost'));
   });
 
   it('an answer for a task that was closed is thrown away', async () => {

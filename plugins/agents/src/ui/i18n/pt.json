@@ -166,6 +166,15 @@
         "label": "Uma pasta para cada tarefa",
         "help": "Cada tarefa de código trabalha na sua própria cópia do repositório. A caixa da mensagem muda isso para um pedido."
       },
+      "afterMerge": {
+        "label": "Depois do merge",
+        "help": "O que acontece com a pasta e a branch da tarefa quando ela é incorporada. Uma pasta com algo a perder sempre fica.",
+        "options": {
+          "remove": "Remover a pasta e a branch",
+          "keep-branch": "Remover a pasta, manter a branch",
+          "keep": "Manter as duas"
+        }
+      },
       "tasksAtOnce": {
         "label": "Tarefas ao mesmo tempo",
         "help": "Quantas tarefas de um pedido correm ao mesmo tempo."

@@ -265,8 +265,16 @@ class FakeDelivery implements TaskDelivery {
     );
   }
 
-  async close(worktree: { path: string }, workspaceId: string) {
-    this.closes.push({ path: worktree.path, workspaceId });
+  async close(
+    worktree: { path: string },
+    workspaceId: string,
+    options?: { keepBranch?: true }
+  ) {
+    this.closes.push({
+      path: worktree.path,
+      workspaceId,
+      ...(options?.keepBranch ? { keepBranch: true } : {}),
+    });
     return this.closeQueue.shift() ?? { removed: true };
   }
 }
@@ -451,6 +459,161 @@ describe("TaskFlowService with the folder and merge seam (fake delivery)", () =>
     expect(delivery.merges[1]!.into).toBe("main");
     expect(delivery.merges[1]!.path).not.toBe(mainStored.worktree?.path);
     expect((await unit.tasks.get(main.id)).status).toBe("done");
+  });
+
+  it("the folder and the branch follow the choice of the task, then of the main task, then of the setting", async () => {
+    const cases: Array<{
+      setting: "remove" | "keep-branch" | "keep";
+      main?: "remove" | "keep-branch" | "keep";
+      sub?: "remove" | "keep-branch" | "keep";
+      close?: { keepBranch?: true };
+      kept?: "folder" | "branch";
+    }> = [
+      {
+        setting: "remove",
+        main: "keep",
+        sub: "keep-branch",
+        close: { keepBranch: true },
+        kept: "branch",
+      },
+      { setting: "remove", main: "keep", kept: "folder" },
+      { setting: "keep-branch", close: { keepBranch: true }, kept: "branch" },
+      { setting: "keep", main: "remove", close: {} },
+    ];
+    for (const entry of cases) {
+      flow.configure({ ...flow.settings(), afterMerge: entry.setting });
+      const main = await codeTask({
+        title: `Main ${entry.setting} ${entry.main ?? "none"}`,
+      });
+      if (entry.main) {
+        await unit.tasks.settle(main.id, { afterMerge: entry.main });
+      }
+      const sub = await subtask(main, {
+        title: `Sub ${entry.setting} ${entry.sub ?? "none"}`,
+      });
+      if (entry.sub) {
+        await unit.tasks.settle(sub.id, { afterMerge: entry.sub });
+      }
+      await flow.start(sub.id, { by: "person" });
+      await drain();
+      const started = runs.starts()[runs.starts().length - 1]!;
+      await finishRun(started.runId!);
+      delivery.closes.length = 0;
+      await flow.approve(sub.id, { by: "person" });
+      await drain();
+      const stored = await unit.tasks.get(sub.id);
+      expect(stored.status).toBe("done");
+      const closed = delivery.closes.find(
+        (row) => row.path === stored.worktree?.path
+      );
+      if (entry.close === undefined) {
+        expect(closed).toBeUndefined();
+        expect(stored.folderKept).toBe("folder");
+        const thread = await unit.tasks.wholeThread(sub.id);
+        expect(
+          thread.some(
+            (row) =>
+              row.kind === "status" &&
+              row.text.includes(stored.worktree?.path ?? "?")
+          )
+        ).toBe(true);
+      } else {
+        expect(closed).toBeTruthy();
+        expect(closed?.keepBranch).toBe(entry.close.keepBranch);
+        expect(stored.folderKept).toBe(entry.kept);
+      }
+    }
+  });
+
+  it("a kept folder is removed when the person asks, and stays when it would lose something", async () => {
+    flow.configure({ ...flow.settings(), afterMerge: "keep" });
+    const first = await codeTask({ title: "Kept" });
+    await flow.start(first.id, { by: "person" });
+    await drain();
+    await finishRun(runs.starts()[runs.starts().length - 1]!.runId!);
+    await flow.approve(first.id, { by: "person" });
+    await drain();
+    const kept = await unit.tasks.get(first.id);
+    expect(kept.folderKept).toBe("folder");
+    delivery.closes.length = 0;
+    const removed = await flow.removeFolder(first.id, { by: "person" });
+    expect(removed.folderKept).toBeUndefined();
+    const closed = delivery.closes.find(
+      (row) => row.path === kept.worktree?.path
+    );
+    expect(closed).toBeTruthy();
+    expect(closed?.keepBranch).toBeUndefined();
+
+    const second = await codeTask({ title: "Kept with work" });
+    await flow.start(second.id, { by: "person" });
+    await drain();
+    await finishRun(runs.starts()[runs.starts().length - 1]!.runId!);
+    await flow.approve(second.id, { by: "person" });
+    await drain();
+    expect((await unit.tasks.get(second.id)).folderKept).toBe("folder");
+    delivery.closeQueue.push({
+      removed: false,
+      warning: "it holds work that is not committed",
+    });
+    const refused = await rejection(
+      flow.removeFolder(second.id, { by: "person" })
+    );
+    expect(refused).toBeInstanceOf(TaskTransitionError);
+    expect((refused as Error).message).toContain(
+      "it holds work that is not committed"
+    );
+    expect((await unit.tasks.get(second.id)).folderKept).toBe("folder");
+
+    const gone = await rejection(flow.removeFolder(first.id, { by: "person" }));
+    expect(gone).toBeInstanceOf(TaskTransitionError);
+    expect((gone as Error).message).toContain("There is no folder to remove");
+  });
+
+  it("after a restart the choice still holds", async () => {
+    flow.configure({ ...flow.settings(), afterMerge: "keep" });
+    const task = await codeTask({ title: "Restarted" });
+    await unit.tasks.settle(task.id, { afterMerge: "keep-branch" });
+    await flow.start(task.id, { by: "person" });
+    await drain();
+    await finishRun(runs.starts()[runs.starts().length - 1]!.runId!);
+    disposeDelivery();
+    stop();
+    const profiles = Service.get<AgentProfileService>(
+      "harness-agent-profiles"
+    );
+    flow = new TaskFlowService();
+    stop = flow.initialize({
+      tasks: unit.tasks,
+      runs: runs as any,
+      profiles: {
+        getStored: (id: string, ...args: any[]) =>
+          (profiles.getStored as any)(id, ...args),
+        runtimeForRun: async (id: string, place?: string, ...args: any[]) =>
+          (profiles.runtimeForRun as any)(id, place, ...args),
+        list: async (...args: any[]) => (profiles.list as any)(...args),
+      } as any,
+      permissions: {
+        approveAgentStart: async (
+          mode: string | undefined,
+          approve?: () => Promise<unknown>
+        ) => {
+          if ((mode === "auto" || mode === "full") && approve) await approve();
+        },
+      },
+      sessions: sessions as any,
+    });
+    disposeDelivery = flow.useDelivery(delivery);
+    delivery.closes.length = 0;
+    await flow.approve(task.id, { by: "person" });
+    await drain();
+    const stored = await unit.tasks.get(task.id);
+    expect(stored.status).toBe("done");
+    expect(stored.afterMerge).toBe("keep-branch");
+    expect(stored.folderKept).toBe("branch");
+    expect(
+      delivery.closes.find((row) => row.path === stored.worktree?.path)
+        ?.keepBranch
+    ).toBe(true);
   });
 
   it("a conflict goes back to the agent", async () => {
