@@ -16,6 +16,7 @@ const EXPECTED_TOP_LEVEL_COMMANDS = [
   "skills",
   "plugin",
   "config",
+  "account",
 ];
 
 const ABSENT_SDK_ACP_COMMANDS = [
@@ -29,7 +30,7 @@ const ABSENT_SDK_ACP_COMMANDS = [
 ];
 
 describe("harness CLI Phase 5 command surface (unit)", () => {
-  it("registers exactly the eight documented top-level commands", () => {
+  it("registers exactly the nine documented top-level commands", () => {
     const names = createHarnessCli({ exitOverride: true }).commands.map(
       (command) => command.name()
     );
