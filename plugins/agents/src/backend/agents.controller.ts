@@ -151,8 +151,9 @@ export class AgentsController {
 
   /**
    * @description List the tools an agent may be given, without the ones of delegation
-   * @summary Declared before `:id`, so `tools` is answered as itself and never read as the
-   * id of an agent. A limited remote device is refused `403`.
+   * @summary `tools` is a literal segment, so the gateway answers it as itself before
+   * `GET /agents/:id` (it is also declared before `:id`). A limited remote device is refused
+   * `403`.
    * @param {ApprovalAccessHeaders} [headers] - the request headers.
    * @return {Array<{name: string, description: string}>} the registered tools.
    * @throws {InternalError} `403` for a limited remote device.

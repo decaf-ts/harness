@@ -65,7 +65,7 @@
       <ng-content select="[chatMessageContent]" />
       @if (!hasParts() && content()) {
         @if (renderMarkdown() && role() !== 'user') {
-          <ngx-decaf-harness-markdown [text]="content()" [streaming]="streaming()" [theme]="markdownTheme()" [codeTemplate]="codeTpl" />
+          <ngx-decaf-harness-markdown [text]="content()" [streaming]="streaming()" [theme]="markdownTheme()" [codeTemplate]="codeTpl" [linkHandler]="handleMarkdownLink" />
         } @else if (hasReferences(content())) {
           <p [ngClass]="role() === 'user' && t.textUser ? t.textUser : t.text" data-slot="text">
             <ngx-decaf-harness-chat-reference-text [text]="content()" />
@@ -129,7 +129,7 @@
                 <ngx-decaf-harness-gen-ui-fence [text]="text.text" [context]="genuiContext(part)" />
               </div>
             } @else if (renderMarkdown() && role() !== 'user') {
-              <ngx-decaf-harness-markdown [text]="text.text" [streaming]="streaming() && (text.streaming ?? false)" [theme]="markdownTheme()" [codeTemplate]="codeTpl" />
+              <ngx-decaf-harness-markdown [text]="text.text" [streaming]="streaming() && (text.streaming ?? false)" [theme]="markdownTheme()" [codeTemplate]="codeTpl" [linkHandler]="handleMarkdownLink" />
             } @else {
               <p [ngClass]="[role() === 'user' && t.textUser ? t.textUser : t.text, text.streaming ? t.textStreaming : '']" data-slot="text" [attr.data-streaming]="text.streaming ? 'true' : null">
                 {{ text.text }}

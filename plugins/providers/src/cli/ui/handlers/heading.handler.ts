@@ -17,6 +17,6 @@ export class CliHeadingHandler extends NgxEventHandler {
   static state?: DcfHarnessProvidersCliService;
 
   override async handleClick(): Promise<void> {
-    await CliHeadingHandler.state?.load();
+    await CliHeadingHandler.state?.refresh();
   }
 }

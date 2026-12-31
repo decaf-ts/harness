@@ -37,6 +37,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   harnessMenuTheme,
+  type HarnessMenuPlacement,
   type IHarnessMenuItem,
   type IHarnessMenuPoint,
   type IHarnessMenuTheme,
@@ -90,7 +91,7 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   /** Whether the menu is shown; the caller closes it on `closeEvent`. */
   readonly open = input(false);
   readonly items = input.required<readonly IHarnessMenuItem[]>();
-  /** Translation key of the name of the menu. */
+  /** Translation key of the name of the menu; also the placeholder of the search field. */
   readonly label = input.required<string>();
   /** Values of the translation of `label` (and of the search placeholder). */
   readonly labelParams = input<Readonly<Record<string, string>> | undefined>(undefined);
@@ -99,11 +100,19 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   /** Opens under this trigger when there is no `point`. */
   readonly anchor = input<HTMLElement | null>(null);
   /**
+   * Preferred side of the first box: `"top"` opens above the trigger, and the library dropdown
+   * flips it below when there is no room. Ignored with `point` and `beside`.
+   */
+  readonly placement = input<HarnessMenuPlacement>("bottom");
+  /**
    * The first box opens beside `anchor`, as the box of a row with `children` does, for a row of another
    * panel. It takes no focus when it opens (the pointer may open it): the caller moves it for the keys.
    */
   readonly beside = input(false);
-  /** A field on top filters the rows; the menu is then a list with search. */
+  /**
+   * A field on top filters the rows; the menu is then a list with search. The box caps at 20rem (320 px)
+   * and only the rows scroll under the fixed field. The checked row starts as the pointed row, in view.
+   */
   readonly searchable = input(false);
   /** Starts the `data-testid` of the box and of each row. */
   readonly testId = input("harness-menu");
@@ -138,6 +147,15 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   private readonly sideBox = viewChild<ElementRef<HTMLElement>>("side");
   private shown: HTMLElement | null = null;
 
+  /**
+   * Left padding of a row indented by `indent` steps; `null` for a row without indent (its theme padding applies).
+   * @param indent - indentation step of the row, 0 or absent for none.
+   * @returns the `padding-inline-start` value, or `null`.
+   */
+  protected indentStyle(indent?: number): string | null {
+    return indent && indent > 0 ? `calc(0.5rem + ${indent} * 0.75rem)` : null;
+  }
+
   /** One entry while open, a new one for each place: the box is then built again there. */
   protected readonly places = computed(() => {
     if (!this.open()) return [];
@@ -161,6 +179,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
       },
     ];
   });
+
+  /** Classes of the first box: the side asked for, or under the trigger when opened at a point. */
+  protected readonly panelClass = computed(() =>
+    this.placement() === "top" && !this.point() ? this.resolvedTheme().panelTop : this.resolvedTheme().panel
+  );
 
   /** Where a `fixed` element at zero lands on this page: the origin of its containing block. */
   private fixedOrigin(): { x: number; y: number } {
@@ -403,6 +426,11 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
     event.preventDefault();
     event.stopPropagation();
     // The focus stays in the field: the list follows the pointed row by hand.
+    this.scrollActiveIntoView();
+  }
+
+  /** Keeps the row the field points at inside the scrolling list. */
+  private scrollActiveIntoView(): void {
     this.host.nativeElement
       .querySelector(`[id="${this.uid()}-option-${this.active()}"]`)
       ?.scrollIntoView?.({ block: "nearest" });
@@ -426,14 +454,19 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   private handleOpened(): void {
     this.path.set([]);
     this.query.set("");
-    this.active.set(0);
+    // A searchable selector opens on the row it marks, so that row is in view.
+    const checked = this.searchable() ? this.items().findIndex((item) => item.checked) : -1;
+    this.active.set(checked >= 0 ? checked : 0);
     const anchor = this.anchor();
     this.returnTo = anchor
       ? (anchor.querySelector<HTMLElement>("button") ?? anchor)
       : (document.activeElement as HTMLElement | null);
     if (this.beside()) return;
     // After the dropdown gave the focus to what it could find.
-    setTimeout(() => (this.searchField()?.nativeElement ?? this.buttons(0)[0])?.focus());
+    setTimeout(() => {
+      (this.searchField()?.nativeElement ?? this.buttons(0)[0])?.focus();
+      this.scrollActiveIntoView();
+    });
   }
 
   private close(): void {

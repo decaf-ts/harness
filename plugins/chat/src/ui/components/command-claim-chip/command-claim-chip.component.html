@@ -18,9 +18,7 @@
     [ariaLabel]="
       'harness.commands.claim.remove' | translate: { command: removeLabelName() }
     "
-    [attr.title]="
-      'harness.commands.claim.remove' | translate: { command: removeLabelName() }
-    "
+    [ngx-decaf-tooltip]="{ text: ('harness.commands.claim.remove' | translate: { command: removeLabelName() }), limit: 0, position: 'bottom' }"
     data-testid="harness-command-claim-remove"
     (clickEvent)="handleRemove()"
   >

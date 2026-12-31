@@ -109,11 +109,25 @@ describe("connection of the page", () => {
   it("C20 the adapter, the WebSocket dispatcher and the shared contract import nothing of Angular", () => {
     for (const file of [
       "plugins/core/src/ui/connection/ConnectionAdapter.ts",
+      "plugins/core/src/ui/connection/ReadCache.ts",
       "plugins/core/src/ui/connection/WebSocketDispatcher.ts",
       "src/shared/updates.ts",
     ]) {
       expect(readFileSync(join(process.cwd(), file), "utf8"), file).not.toMatch(/from "@angular\//);
     }
+  });
+
+  it("C12 read and drop share one cache across every entry, also an own connection", async () => {
+    const service = connections(SSE);
+    const one = service.for({}, "one");
+    const other = service.for({ own: true }, "two");
+    const load = vi.fn(async () => ({ n: 1 }));
+    expect(await one.read("GeneralSettings", "/general-settings", load)).toEqual({ n: 1 });
+    expect(await other.read("GeneralSettings", "/general-settings", load)).toEqual({ n: 1 });
+    expect(load).toHaveBeenCalledTimes(1);
+    other.drop("GeneralSettings");
+    await one.read("GeneralSettings", "/general-settings", load);
+    expect(load).toHaveBeenCalledTimes(2);
   });
 
   it("C21 the declared type wins, else the stored one, else SSE", () => {

@@ -9,7 +9,9 @@
 import { DOCUMENT, Injectable, computed, inject, signal } from "@angular/core";
 import type { Subscription } from "rxjs";
 import { TranslateService } from "@ngx-translate/core";
-import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsItemComponent, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
+import { READ_ITEM } from "@decaf-ts/harness/shared";
 import type { ProviderUpdateRequest } from "../../../shared/contracts";
 import { reasonOf, textOf } from "../../../ui/helpers/values";
 import {
@@ -22,6 +24,7 @@ import type { ProvidersViewProgram, ProvidersViewRow, ProvidersViewState } from 
 import type { CliUpdateRequest, CliView } from "../../shared/contracts";
 import { CLI_TIME_LIMIT } from "../../shared/models/CliProvider";
 import { serversOf, serversText, variablesOf, variablesText, type CliLines } from "../helpers/fields";
+import { cliHelpKey } from "../helpers/cli-help";
 import { CLI_TRANSPORT } from "../transport/cli.transport";
 
 /** The fields of the form. */
@@ -68,6 +71,7 @@ function overlay(view: CliView, change: CliUpdateRequest): CliView {
 export class DcfHarnessProvidersCliService implements ProvidersViewState {
   readonly panelId = "dcf-harness-cli-panel";
   private readonly transport = inject(CLI_TRANSPORT);
+  private readonly reads = inject(HARNESS_READS);
   private readonly translate = inject(TranslateService);
   private readonly queue = inject(DcfHarnessSettingsSaveQueueService);
   private readonly document = inject(DOCUMENT);
@@ -145,6 +149,12 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
       return view.reason === "renewal" ? "harness.ai.cli.renewal" : "harness.ai.cli.fetched";
     },
   };
+
+  /** Reads the CLIs again after Refresh: drops what was held of them first. */
+  async refresh(): Promise<void> {
+    this.reads.drop(READ_ITEM.Cli);
+    await this.load();
+  }
 
   /** Reads the CLIs; the changes not saved yet stay over what the server answers. */
   async load(): Promise<void> {
@@ -227,8 +237,27 @@ export class DcfHarnessProvidersCliService implements ProvidersViewState {
       this.write(field, view);
     }
     this.formOwner = view.id;
+    this.applyHelp(view.id);
     // A select has no native change event: its control says it changed.
     this.selects = ["way", "isolated"].map((field) => group.get(field)!.valueChanges.subscribe(() => this.commitForm()));
+  }
+
+  /** Help of the rows that name the program of the CLI on screen; the control inside a row keeps none of its own. */
+  private applyHelp(id: string, tries = 5): void {
+    if (this.formOwner !== id) return;
+    const rows = this.form?.session?.()?.componentRefs?.filter(
+      ({ instance }) =>
+        instance instanceof DcfHarnessSettingsItemComponent &&
+        (instance.name() === "isolated" || instance.name() === "mcpServers")
+    );
+    if (!rows?.length) {
+      if (tries) setTimeout(() => this.applyHelp(id, tries - 1));
+      return;
+    }
+    for (const field of rows) {
+      const name = (field.instance as DcfHarnessSettingsItemComponent).name() as "isolated" | "mcpServers";
+      field.setInput("helperText", cliHelpKey(id, name));
+    }
   }
 
   private write(field: Field, view: CliView): void {

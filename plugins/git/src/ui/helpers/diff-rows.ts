@@ -327,7 +327,13 @@ export function parseUnifiedDiff(text: string): ParsedDiff {
   for (const raw of text.split('\n')) {
     if (raw.startsWith('diff --git ')) {
       flushHunk()
-      current = { oldPath: '', newPath: '', binary: false, hunks: [] }
+      const header = /^diff --git a\/(\S+) b\/(\S+)$/.exec(raw)
+      current = {
+        oldPath: header ? `a/${header[1]}` : '',
+        newPath: header ? `b/${header[2]}` : '',
+        binary: false,
+        hunks: [],
+      }
       files.push(current)
       continue
     }

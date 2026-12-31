@@ -2530,6 +2530,79 @@ describe("HarnessWorkspaceFilesTab visibility, workspace lifecycle and disabled 
     });
   });
 
+  describe("hiddenControls", () => {
+    const openTextFile = async (
+      hiddenControls: readonly ("path" | "save" | "reload" | "tree")[]
+    ): Promise<ComponentFixture<HarnessWorkspaceFilesTab>> => {
+      entriesFixture(transport, { ".": [entry("a.ts")] });
+      transport.content.mockResolvedValue({
+        path: "a.ts",
+        kind: "text",
+        content: "x",
+        version: "v1",
+        size: 1,
+        writable: true,
+      });
+      const fixture = mount({
+        workspaceId: "w1",
+        workspacePath: "/repo/ws",
+        hiddenControls,
+        openRequest: { path: "a.ts", token: 1 },
+      });
+      await flush(fixture);
+      return fixture;
+    };
+
+    it("hides the header, the tree pane, its search and the toggle with 'tree'", async () => {
+      const plain = mount({ workspaceId: "w1" });
+      await flush(plain);
+      for (const id of ["workspace-files-header", "workspace-files-tree-pane", "workspace-files-search"]) {
+        expect(byTestId(plain, id), id).not.toBeNull();
+      }
+      plain.destroy();
+
+      const fixture = await openTextFile(["tree"]);
+      for (const id of [
+        "workspace-files-header",
+        "workspace-files-tree-pane",
+        "workspace-files-search",
+        "workspace-files-tree-toggle",
+      ]) {
+        expect(byTestId(fixture, id), id).toBeNull();
+      }
+      expect(rootOf(fixture).querySelector("ngx-decaf-harness-file-editor")).not.toBeNull();
+      fixture.destroy();
+    });
+
+    it("draws the spacer instead of the path field with 'path'", async () => {
+      const fixture = await openTextFile(["path"]);
+      expect(byTestId(fixture, "workspace-files-file-path")).toBeNull();
+      const bar = byTestId(fixture, "workspace-files-editor-bar")!;
+      const first = bar.firstElementChild as HTMLElement;
+      expect(first.tagName).toBe("SPAN");
+      expect(first.hasAttribute("data-testid")).toBe(false);
+      for (const token of harnessWorkspaceFilesTabTheme.filePathSpacer.split(" ").filter(Boolean)) {
+        expect(first.classList.contains(token), token).toBe(true);
+      }
+      expect(byTestId(fixture, "workspace-files-file-reload")).not.toBeNull();
+      fixture.destroy();
+    });
+
+    it("hides the reload button with 'reload' and passes hideSave to the editor with 'save'", async () => {
+      const fixture = await openTextFile(["reload", "save"]);
+      expect(byTestId(fixture, "workspace-files-file-reload")).toBeNull();
+      expect(rootOf(fixture).querySelector("ngx-decaf-harness-file-editor")).not.toBeNull();
+      expect(byTestId(fixture, "workspace-files-save")).toBeNull();
+      expect(byTestId(fixture, "workspace-files-tree-toggle")).not.toBeNull();
+      fixture.destroy();
+
+      const full = await openTextFile([]);
+      expect(byTestId(full, "workspace-files-file-reload")).not.toBeNull();
+      expect(byTestId(full, "workspace-files-save")).not.toBeNull();
+      full.destroy();
+    });
+  });
+
   it("the file view holds no tooltip that would widen its scroll box", async () => {
     entriesFixture(transport, { ".": [entry("a.ts")] });
     const fixture = mount({ workspaceId: "w1" });

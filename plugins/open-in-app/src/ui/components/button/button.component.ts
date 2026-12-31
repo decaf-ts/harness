@@ -29,6 +29,7 @@ import {
   Dynamic,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import type {
@@ -133,6 +134,7 @@ export class DcfHarnessOpenInAppButtonComponent implements OnInit {
   protected readonly menuId = `open-in-app-menu-${generateRandomValue()}`;
   private readonly translate = inject(TranslateService, { optional: true });
   private readonly appTransport = inject(OPEN_IN_APP_TRANSPORT, { optional: true });
+  private readonly reads = inject(HARNESS_READS);
   private readonly destroyRef = inject(DestroyRef);
   private client?: OpenInAppTransport;
   private destroyed = false;
@@ -196,7 +198,7 @@ export class DcfHarnessOpenInAppButtonComponent implements OnInit {
     this.client ??=
       this.transport() ??
       this.appTransport ??
-      new OpenInAppClient(this.apiBaseUrl().trim(), { token: this.apiToken() });
+      new OpenInAppClient(this.apiBaseUrl().trim(), { token: this.apiToken(), reads: this.reads });
     return this.client;
   }
 

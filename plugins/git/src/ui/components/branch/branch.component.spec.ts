@@ -51,6 +51,7 @@ const TRANSLATIONS = {
           subtitle: "{count} commits across {lanes} lanes",
           loading: "Loading…",
           loadMore: "Load more",
+          retry: "Retry",
           empty: "No commits",
         },
         error: {
@@ -350,7 +351,7 @@ describe("DcfHarnessGitBranchComponent", () => {
     expect(host.forgetWorkspace).toHaveBeenCalledWith("/w/wt/fix");
   });
 
-  it("C34 loads the graph in pages and Escape leaves the graph and the manager open", async () => {
+  it("[GP-C36] C34 loads the graph in pages read-only and Escape leaves the graph and the manager open", async () => {
     transport.graph.mockResolvedValue({
       root: "/w",
       branch: "main",
@@ -372,16 +373,29 @@ describe("DcfHarnessGitBranchComponent", () => {
     press("git-branch-trigger");
     press("git-branch-graph");
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
-    await until(() => expect(all("git-commit-row")).toHaveLength(1));
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
     expect(transport.graph).toHaveBeenCalledWith("w1", 200);
     expect(one("git-graph-dialog").textContent).toContain("1 commits across 1 lanes");
-    press("git-graph-more");
+    all("git-graph-row")[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
+    fixture.detectChanges();
+    expect(one("git-graph-menu-view-diff")).toBeUndefined();
+    expect(one("git-graph-more")).toBeUndefined();
+    scrollGraphToBottom();
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
     escape();
     expect(one("git-graph-dialog")).toBeTruthy();
     press("modal-close");
     expect(one("git-graph-dialog")).toBeUndefined();
   });
+
+  function scrollGraphToBottom(): void {
+    const body = one("modal-body")!;
+    Object.defineProperty(body, "scrollHeight", { value: 400, configurable: true });
+    Object.defineProperty(body, "clientHeight", { value: 200, configurable: true });
+    Object.defineProperty(body, "scrollTop", { value: 300, writable: true, configurable: true });
+    body.dispatchEvent(new Event("scroll"));
+    fixture.detectChanges();
+  }
 
   const WORKTREES = {
     root: "/w",
@@ -613,5 +627,89 @@ describe("DcfHarnessGitBranchComponent", () => {
     host.destroy();
   });
 
-});
 
+  it("[GP-F2] loads the next graph page by scrolling the modal body, with no Load more button or footer", async () => {
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: true,
+    });
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-dialog")).toBeTruthy());
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(one("git-graph-more")).toBeUndefined();
+    expect(one("modal-footer")).toBeUndefined();
+    scrollGraphToBottom();
+    await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
+  });
+
+  it("retries a failed first graph page with the initial page size", async () => {
+    transport.graph.mockRejectedValueOnce(new Error("boom"));
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-more-error")).toBeTruthy());
+    expect(transport.graph).toHaveBeenCalledWith("w1", 200);
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: false,
+    });
+    press("git-graph-retry");
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(transport.graph).toHaveBeenLastCalledWith("w1", 200);
+  });
+
+  it("[GP-F2] draws no graph footer when there are no more commits", async () => {
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: false,
+    });
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-dialog")).toBeTruthy());
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(one("git-graph-more")).toBeUndefined();
+    expect(one("modal-footer")).toBeUndefined();
+  });
+});

@@ -34,18 +34,13 @@
                 "output": "assets"
               },
               {
-                "glob": "icons-sprites.svg",
-                "input": "node_modules/@decaf-ts/for-angular/assets",
-                "output": "assets"
-              },
-              {
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
               },
               {
                 "glob": "orb.html",
-                "input": "src/assets/desktop",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
                 "output": "desktop"
               }
             ],
@@ -76,7 +71,7 @@
                 {
                   "type": "initial",
                   "maximumWarning": "2mb",
-                  "maximumError": "7mb"
+                  "maximumError": "8mb"
                 }
               ]
             },
@@ -187,18 +182,13 @@
                 "output": "assets"
               },
               {
-                "glob": "icons-sprites.svg",
-                "input": "node_modules/@decaf-ts/for-angular/assets",
-                "output": "assets"
-              },
-              {
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
               },
               {
                 "glob": "orb.html",
-                "input": "src/assets/desktop",
+                "input": "node_modules/@decaf-ts/harness-voice/src/desktop",
                 "output": "desktop"
               }
             ],

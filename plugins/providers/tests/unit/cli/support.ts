@@ -16,6 +16,10 @@ import {
   installFakeClaude,
   type FakeClaude,
 } from "../../../../../tests/integration/server/fixtures/fake-claude";
+import {
+  installFakeCodex,
+  type FakeCodex,
+} from "../../../../../tests/integration/server/fixtures/fake-codex";
 
 /** One line of the log of the processes. */
 export interface LogLine {
@@ -35,6 +39,8 @@ export interface CliBench {
   root: string;
   /** Puts a fake `claude` on `PATH`; until then there is none. */
   install(): FakeClaude;
+  /** Puts a fake `codex` on `PATH`; until then there is none. */
+  installCodex(): FakeCodex;
   close(): Promise<void>;
 }
 
@@ -99,6 +105,11 @@ export async function openBench(
     root,
     install: () => {
       const fake = installFakeClaude(join(root, "bin"));
+      process.env.PATH = fake.searchPath;
+      return fake;
+    },
+    installCodex: () => {
+      const fake = installFakeCodex(join(root, "bin-codex"));
       process.env.PATH = fake.searchPath;
       return fake;
     },

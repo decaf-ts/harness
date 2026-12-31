@@ -5,6 +5,7 @@
  * request and runtime types of an agent profile plus the snapshot frozen in each published
  * version.
  */
+import type { AgentRuleChoice } from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 /**
  * @description Reply style of an agent
@@ -102,6 +103,8 @@ export interface AgentProfileSnapshot {
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
+  /** What differs from the default rules: the Global rules refused and the other rules taken; absent reads the defaults. */
+  rules?: AgentRuleChoice;
 }
 
 /**
@@ -140,6 +143,7 @@ export interface AgentProfileFillInput {
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
+  rules?: unknown;
 }
 
 /**
@@ -166,6 +170,8 @@ export interface AgentRuntime {
   handoff?: string;
   /** Stored agent settings, for the delegation defaults of an older row. */
   settings?: Record<string, any>;
+  /** The choice of rules the prompt asks the rule owner for. */
+  rules: AgentRuleChoice;
   revision?: number;
   systemPrompt: string;
   route: AgentModelRoute;
@@ -224,6 +230,7 @@ export interface CreateAgentProfileRequest {
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
+  rules?: AgentRuleChoice;
 }
 
 /**
@@ -263,6 +270,7 @@ export interface UpdateAgentProfileRequest {
   memory?: string;
   handoff?: string;
   settings?: Record<string, any>;
+  rules?: AgentRuleChoice;
 }
 
 /**
@@ -307,6 +315,7 @@ export interface AgentProfileView {
   settings?: Record<string, any>;
   /** The pause of the agent, when a person paused it. */
   paused?: AgentPause;
+  rules?: AgentRuleChoice;
   revision: number;
   publishedRevision?: number;
   state?: AgentProfileState;

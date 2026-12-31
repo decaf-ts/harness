@@ -7,16 +7,28 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 ## Layout
 
 - `src/shared/`: what both sides use. No Node, Nest or Angular import.
-  `constants/tables.ts` holds `AGENTS_SETTINGS_TABLE`; `settings.ts` re-exports the bounds,
-  defaults and operator ceilings of each setting, the approval modes and the delegation tool
-  prefixes from `@decaf-ts/harness-plugin-sdk/shared` (their one home, given out by
-  `src/shared/agents`); `models/AgentsSettings.ts` is the settings row.
-- `src/backend/`: `bundle.ts` registers the settings model, the settings controller (first) and
-  the agent controller, and hands the stored limits to the core services at the start;
-  `settings.service.ts` validates and persists the row, a field known by its numeric table or its
-  choices table, and hands the team defaults to `AgentHierarchyService.configureTeamDefaults`; `settings.controller.ts` serves
-  `GET`/`PUT /agents/settings`; `agents.controller.ts` serves the `/agents` roster routes;
-  `contracts.ts` holds the service keys and the small shapes of the core the plugin calls.
+  `constants/tables.ts` holds `AGENTS_SETTINGS_TABLE` and `AGENT_RULES_TABLE`; `settings.ts`
+  re-exports the bounds, defaults and operator ceilings of each setting, the approval modes,
+  the delegation tool prefixes and the rule limits, built-in rule defaults and rule-choice
+  helpers from `@decaf-ts/harness-plugin-sdk/shared` (their one home, given out by
+  `src/shared/agents`); `models/AgentsSettings.ts` is the settings row (including the
+  `questionCardOnQuestion` switch); `contracts.ts` has the rule views and request bodies.
+- `src/backend/`: `bundle.ts` registers the settings and rule models, the settings controller
+  (first), the rules controller and the agent controller (last), and hands the stored limits,
+  the team defaults, the question-card switch and the rules snapshot to the core services at
+  the start; `settings.service.ts` validates and persists the row, a field known by its numeric
+  table, its choices table or the question-card switch, pushes the team defaults to
+  `AgentHierarchyService.configureTeamDefaults`, the task flow settings to
+  `TaskFlowService.configure` and the switch to `AgentLoopService.configure`; `settings.controller.ts` serves
+  `GET`/`PUT /agents/settings`;
+  `rules.service.ts` (`harness-agents-rules`) owns `AgentRule` rows: built-in `ask-user` rule
+  synthesized first (default text in shared, editable, turn-off-able, restorable, never
+  deletable, stored only when changed), create/update/delete with the shared limits and
+  `AGENT_RULES_LIMITS.count`, pushing the ordered snapshot to core `AgentRulesService`
+  (`harness-agent-rules`); `rules.controller.ts` serves `GET`/`POST /agents/rules`,
+  `PATCH`/`DELETE /agents/rules/:id` and `POST /agents/rules/:id/restore`;
+  `agents.controller.ts` serves the `/agents` roster routes; `contracts.ts` holds the service
+  keys and the small shapes of the core the plugin calls.
 - The routes of the core `AgenticRunController` (`/agents/runs*`) stay in the core; the plugin
   never mounts them.
 
@@ -24,20 +36,23 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
 
 - A built plugin cannot import the core: reach the core services by key (`Service.get`) with the
   few shapes written in `src/backend/contracts.ts`, as `plugins/commands` does.
-- `GET` and `PUT /agents/settings` and `GET /agents/tools` match before `GET /agents/:id` in the
-  plugin route table: the settings controller is registered first, and `tools` is declared
-  before `:id`. Keep that order.
-- Only the settings service checks the values: the bundle applies `expose("never")(AgentsSettings)`
-  so no generated route writes the row. The operator ceilings win over the row and the defaults:
+- `GET` and `PUT /agents/settings`, the `/agents/rules*` routes and `GET /agents/tools` answer
+  as themselves before `GET /agents/:id`: the gateway prefers a literal segment over a parameter
+  whatever the mount order, and the bundle still registers the settings controller first, then
+  the rules controller, with `tools` declared before `:id` as belt and braces.
+- Only the settings and rules services check the values: the bundle applies
+  `expose("never")(AgentsSettings)` and `expose("never")(AgentRule)` so no generated route
+  writes a row. An agent's `rules` choice is stored as only what differs from the default
+  (`declined` Global ids, `selected` non-Global ids), inside the profile and its versions. The operator ceilings win over the row and the defaults:
   `get` answers, and `push` hands to the core, `effectiveAgentsSettings` of the shared table — never
   a value above its ceiling. Do not read the ceilings anywhere else.
-- A limited remote device is refused `403` on the settings routes and the tool roster
-  (`assertAgentsComputerOnly`); the rest keeps the one device list.
+- A limited remote device is refused `403` on the settings routes, the rules routes and the
+  tool roster (`assertAgentsComputerOnly`); the rest keeps the one device list.
 - Failures are `BaseError` subclasses; never a raw `Error`, never `console.*`. Services take
   trailing contextual arguments and `logCtx`.
 - `src/ui/`: the agent screens, compiled from source and left out of the `tsc` build. `plugin.ts`
   (`AgentsPlugin`) declares the settings section `agents.settings` with the layout
-  `layout/AgentsTabsLayoutModel.ts` (four tabs: Agents, Team, Instructions, Limits), its texts
+  `layout/AgentsTabsLayoutModel.ts` (five tabs: Agents, Team, Rules, Instructions, Limits), its texts
   (`i18n/{en,pt}.json`, under `agents.*`) and the settings model `AgentsSettings` for the Limits
   tab; `shell.ts` is the light entry (`@decaf-ts/harness-agents/ui/shell`), `public-api.ts` the
   full one (`@decaf-ts/harness-agents/ui`). The team-run screen is also mounted by the
@@ -54,16 +69,25 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   create window; the grid collapses to its first child while the list shows its empty, loading or
   failed state), `AgentsTeamLayoutModel` (tab Teams, same skeleton: heading with "Run without a
   team" and "New team", the list on the left, the team on the right, the New team window),
-  `AgentsLimitsModel` (tab Limits: the cards "Team run", "Test" and "Tasks of a team" through
-  `DcfHarnessSettingsGroupComponent` with `AgentsSettingsHandler`; no required mark on the fields),
+  `AgentsRulesLayoutModel` (tab Rules: heading with "New rule" through
+  `AgentsRulesHeadingHandler`, body `ngx-decaf-harness-agents-rules` + the rule editor window),
   `AgentsInstructionsModel` (tab Instructions: one card "How each one behaves" with the three
-  instructions of `AgentsSettings`, each with its default text restored by `restoreValue`)
+  instructions of `AgentsSettings`, each with its default text restored by `restoreValue`),
+  `AgentsLimitsModel` (tab Limits: the cards "Team run", "Test", "Tasks of a team" and
+  "Conversations between agents" through `DcfHarnessSettingsGroupComponent` with
+  `AgentsSettingsHandler`; no required mark on the fields)
   and `AgentsTabsLayoutModel`.
 - `src/ui/components/`: `list` (agents grouped by department, initials, name and state with its dot,
   search, keyboard tabs, states), `pane` (header with its notices: save error, action error and the
-  approval question; one column without cards: instructions in the shared
-  `ngx-decaf-harness-text-editor` with Edit and Preview, then model, what it may use and identity;
-  it opens the windows and returns the focus to the button that opened one), `route` (provider and
+  approval question; one column without cards: rules section (the rules that are on, each with a
+  checkbox and the Global mark, the size of the ticked rules, saving only the differences),
+  instructions in the shared `ngx-decaf-harness-text-editor` with Edit and Preview, then model,
+  what it may use and identity; it opens the windows and returns the focus to the button that
+  opened one), `rules` (Rules tab: list of rules with on/off, Global mark, edit, delete after a
+  question and restore default text on the built-in rule; total size of on+Global rules; the
+  question-card switch in its own card; load, empty, saving and failed-save states) and
+  `rule-editor` (the rule window: name, text, on and Global switches, local validation, keeps what
+  was typed when a save fails, asks before discarding changes), `route` (provider and
   model pair, used by the page and by the reserves), `create` (the New agent window), `reserves`
   ("If the model fails": two `route` pairs, refused when equal to the main model or to each other,
   both empty saved as none), `notes` (memory and handoff, each a Markdown text editor), `picker`
@@ -97,6 +121,8 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   whole content in one `PATCH` through `state.save()`, closes on Cancel without a question, and asks
   (`DcfHarnessConfirmService`, from `@decaf-ts/harness-core/ui/common`) on Escape, the mask or the
   close button when something changed; focus starts in the first field and returns to the opener.
+- `src/ui/services/rules.service.ts` (`DcfHarnessAgentsRulesService`, root injector): the rules
+  list, loading and action errors, load/create/update/restore/delete through `AGENTS_TRANSPORT`.
 - `src/ui/services/teams.service.ts` (`DcfHarnessAgentsTeamsService`, root injector): the teams,
   the selected one with its resolved tree, the metadata, rules, criteria, unlimited review, lead
   check and phases drafts, the chosen place and its drafts; it creates, saves, deletes and
@@ -114,8 +140,9 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   published versions, the draft test (waits for a save on its way first) and restore.
 - `src/ui/helpers/`: `values.ts` (`textOf`, `initialsOf`, `reasonOf`), `theme.ts`, `list.ts`
   (search and grouping), `versions.ts` (the text of a version
-  for the diff), `tree.ts` (graph layout: positions only), `run.ts` (transcript entries, delegation
-  tree and status keys).
+  for the diff, including the rules choice), `rules.ts` (rule text size through
+  `estimateContent`, Global total, ticked total, toggling the choice), `tree.ts` (graph layout:
+  positions only), `run.ts` (transcript entries, delegation tree and status keys).
 - `src/ui/transport/`: `AGENTS_TRANSPORT` (`AgentsTransport`), the one place the screens reach the
   server; the types are those of `@decaf-ts/harness/shared`, `src/shared/contracts.ts` and the core
   common types of hierarchies, runs, sessions and workspaces (the roster, versions, restore, test,
@@ -123,9 +150,11 @@ settings row of agent limits. Layout and rules: skills `harness-plugin` and `har
   start/read/cancel, session events and approvals, workspaces).
 - Texts in `i18n/{en,pt}.json` use single braces `{name}` for interpolation.
 - `src/ui/handlers/`: `AgentsHeadingHandler` (the New agent button), `AgentsTeamHeadingHandler`
-  ("Run without a team" and "New team") and `AgentsSettingsHandler` (`HarnessSettingsHandler` for the
-  Limits and Instructions cards: numbers converted by the numeric table with blank ones left out, a
-  switch to `true` or `false`, and the other choices, templates included, sent as text).
+  ("Run without a team" and "New team"), `AgentsRulesHeadingHandler` (the New rule button) and
+  `AgentsSettingsHandler` (`HarnessSettingsHandler` for the Limits and Instructions cards:
+  numbers converted by the numeric table with blank ones left out, a switch to `true` or
+  `false`, and the other choices, templates included, sent as text; task notices ask for the
+  notice permission before saving).
 - `src/ui` never imports `src/backend`, and `src/shared` imports neither. The UI uses
   `@decaf-ts/harness-core/ui/shell`, `@decaf-ts/harness-core/ui/common`,
   `@decaf-ts/harness-core/ui`, `@decaf-ts/harness/shared` and `@decaf-ts/for-angular`.

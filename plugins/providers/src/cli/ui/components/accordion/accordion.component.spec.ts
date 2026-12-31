@@ -93,6 +93,29 @@ describe('DcfHarnessProvidersAccordionComponent', () => {
     await open('other', null);
   });
 
+  it('C69 puts the status badge and the chevron after the name', async () => {
+    mount();
+    await until(() => expect(row('claude')).not.toBeNull());
+    const button = row('claude');
+    const name = button.querySelector('[data-name]')!;
+    const status = button.querySelector('ngx-decaf-badge')!;
+    const icon = button.querySelector('ngx-decaf-icon')!;
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    expect(name.textContent!.trim()).toBe('Claude Code');
+    expect(status.getAttribute('data-status')).toBe('ready');
+    expect(status.textContent!.trim()).toBe(en.harness.ai.providers.status.ready);
+    // Left: the mark and the name; right: the status badge, then the chevron last.
+    expect(button.querySelector('img')!.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(name.compareDocumentPosition(status) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(status.compareDocumentPosition(icon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(button.lastElementChild).toBe(icon);
+    // A long name wraps instead of being cut, and the row fills the card width.
+    expect(name.className).not.toContain('truncate');
+    expect(name.className).toContain('break-words');
+    expect(button.className).toContain('w-full');
+    expect(button.closest('ngx-decaf-button')!.className).toContain('w-full');
+  });
+
   it('C68 tells its states apart and saves on the way out', async () => {
     let answer!: (list: unknown[]) => void;
     cli['list'].mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));

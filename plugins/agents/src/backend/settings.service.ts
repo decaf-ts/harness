@@ -8,12 +8,15 @@ import {
 import { BadRequestError, NotFoundError } from "@decaf-ts/db-decorators";
 import { isPlainObject } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
+  AGENTS_QUESTION_CARD_FIELD,
   AGENTS_SETTINGS_CHOICES,
   AGENTS_SETTINGS_FIELDS,
   AgentsSettings,
   DEFAULT_AGENTS_SETTINGS,
   acceptsAgentChoice,
   acceptsAgentSetting,
+  acceptsAgentsSettingField,
+  agentsSettingFieldRule,
   agentsSettingRule,
   effectiveAgentsSettings,
   storedAgentsChoice,
@@ -110,7 +113,8 @@ export class AgentsSettingsService extends Service {
    * @description Save the given fields of the settings
    * @summary Refuses `400` a field that is unknown, of another type, out of its bounds or
    * over the ceiling of the server, and stores nothing. A field is known when it is in the
-   * numeric limits table or in the choices table, each checked by its own function. The row keeps what was stored plus
+   * numeric limits table, in the choices table or is the end-of-turn question card switch, each
+   * checked by its own function. The row keeps what was stored plus
    * what changed, cut at the operator ceiling only when it is answered and handed over, so a
    * choice made under a ceiling that came later is not lost. The effective values are handed
    * to the team runs and the test bench at once. `id` is accepted when it is the fixed id of
@@ -155,6 +159,15 @@ export class AgentsSettingsService extends Service {
           throw new BadRequestError(`${field} ${choiceRule(choice)}`);
         }
         stored[field] = storedAgentsChoice(choice, value);
+        continue;
+      }
+      if (field === AGENTS_QUESTION_CARD_FIELD) {
+        if (!acceptsAgentsSettingField(field, value)) {
+          throw new BadRequestError(
+            `${field} ${agentsSettingFieldRule(field)}`
+          );
+        }
+        stored[field] = value;
         continue;
       }
       throw new BadRequestError(`Unknown field "${field}"`);
@@ -229,6 +242,14 @@ export class AgentsSettingsService extends Service {
         chainTurns: effective.chainTurns,
         chainTotal: effective.chainTotal,
         chainFailures: effective.chainFailures,
+      });
+    }
+    const loop = tryService<{
+      configure?: (config: { questionCardOnQuestion?: boolean }) => void;
+    }>("harness-agents");
+    if (loop && typeof loop.configure === "function") {
+      loop.configure({
+        questionCardOnQuestion: effective[AGENTS_QUESTION_CARD_FIELD],
       });
     }
   }

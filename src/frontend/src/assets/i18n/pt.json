@@ -246,8 +246,11 @@
           "agent": "Usar permissões do agente",
           "edits": "Aceitar edições",
           "auto": "Aprovação automática",
-          "full": "Ignorar permissões",
+          "full": "Ignorar permissões (modo YOLO)",
           "read-only": "Somente leitura"
+        },
+        "trigger": {
+          "full": "Ignorar permissões"
         },
         "description": {
           "agent": "Segue as permissões configuradas do próprio agente",
@@ -388,8 +391,10 @@
       "footer": {
         "branch": "Branch",
         "turns": "Turnos: {count}",
-        "input": "Tokens de entrada: {count}",
-        "output": "Tokens de saída: {count}",
+        "input": "Entrada: {count}",
+        "inputTitle": "Tokens de entrada: {count}",
+        "output": "Saída: {count}",
+        "outputTitle": "Tokens de saída: {count}",
         "estimate": "Próxima mensagem: cerca de {count}"
       },
       "chat": {
@@ -1781,11 +1786,15 @@
       "gateNoDrop": "nenhuma métrica caiu além do limite",
       "gatePolicy": "Gate de regressão",
       "graders": "Avaliadores",
+      "gradersCount": "{count} avaliadores",
+      "gradersTag": "AVALIADORES",
       "groundTruth": "Verdade de referência",
+      "inputTag": "ENTRADA",
       "leadingVariant": "Variante líder",
       "loading": "Carregando avaliações…",
       "model": "Modelo",
       "modelOutput": "Saída do modelo",
+      "modelTag": "MODELO",
       "models": "Modelo(s)",
       "newRun": "Nova execução",
       "noComparison": "Ainda sem linhas de comparação.",
@@ -2978,6 +2987,16 @@
       "startWithComputer": {
         "label": "Iniciar com o computador",
         "description": "Abre o Decaf Harness ao entrar no sistema, oculto na bandeja enquanto fechar para a bandeja estiver ligado."
+      },
+      "videoAcceleration": {
+        "label": "Aceleração de vídeo",
+        "description": "Compõe a janela com a placa de vídeo; o renderizador DMABUF permanece desligado de qualquer forma. Ligar ou desligar reinicia o aplicativo e para o que estiver rodando: respostas do agente, terminais e gravações.",
+        "confirm": {
+          "title": "Reiniciar para aplicar a aceleração de vídeo?",
+          "message": "O aplicativo vai reiniciar para aplicar a mudança. O que estiver rodando para: respostas do agente, terminais e gravações.",
+          "action": "Salvar e reiniciar"
+        },
+        "restartFailed": "A mudança foi salva, mas o aplicativo não pôde reiniciar. Reinicie-o manualmente para aplicar."
       }
     },
     "groups": {
@@ -3102,7 +3121,8 @@
         "current": "Atual",
         "no_changes": "Sem alterações",
         "added_line": "adicionada",
-        "removed_line": "removida"
+        "removed_line": "removida",
+        "mark_line": "Marcar linha {n}"
       },
       "chat_reasoning": {
         "streaming": "A pensar…",

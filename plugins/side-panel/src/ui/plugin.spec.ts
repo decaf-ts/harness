@@ -29,7 +29,7 @@ async function start(
       provideTranslateService(),
       { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
       { provide: HARNESS_UI_API_TOKEN, useValue: token },
-      provideHarnessPlugins([plugin]),
+      provideHarnessPlugins([plugin], true),
     ],
   });
   TestBed.tick();

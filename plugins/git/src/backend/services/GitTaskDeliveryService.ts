@@ -650,7 +650,7 @@ export class GitTaskDeliveryService extends Service implements TaskDelivery {
   async start(worktree: TaskWorktree, ...args: MaybeContextualArg<any>): Promise<string> {
     await this.logCtx(args, "start", true);
     const result = await this._gitRunner.run(
-      mergeBaseArgv(worktree.base),
+      mergeBaseArgv(worktree.base, "HEAD"),
       worktree.path,
       { read: true }
     );

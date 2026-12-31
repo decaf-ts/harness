@@ -31,7 +31,7 @@ describe("FilesPlugin", () => {
         { provide: HARNESS_WORKSPACE_PAGE, useValue: { activeSessionId: signal(null), draftSessionId: signal(null), activeWorkspaceId: signal(null), activeWorkspace: signal(null), sessions: signal([]) } },
         { provide: WORKSPACE_FILES_EXTRAS, useValue: { list: async () => [] } },
         provideHarnessFiles(),
-        provideHarnessPlugins([new WorkspacesPlugin(), new FilesPlugin()]),
+        provideHarnessPlugins([new WorkspacesPlugin(), new FilesPlugin()], true),
       ],
     });
     TestBed.inject(GENUI_ENGINE_SOURCE);

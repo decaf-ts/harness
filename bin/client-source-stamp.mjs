@@ -73,7 +73,7 @@ function pluginSourceRoots(root) {
 /**
  * @description Source files the client page is built from
  * @summary The application shell and its configuration (`angular.json`,
- * `tsconfig.app.json`, `tsconfig.json`), the root `tsconfig.json`, `src/ui`,
+ * `icons-sprites.keep.txt`, `tsconfig.app.json`, `tsconfig.json`), the root `tsconfig.json`, `src/ui`,
  * `src/shared`, the plugin SDK, every plugin's UI and shared sources, and the
  * installed `@decaf-ts/for-angular` library, sorted, as repository-relative
  * paths with `/` separators.
@@ -85,6 +85,7 @@ export function clientSourceFiles(root) {
   const roots = [
     "src/frontend/src",
     "src/frontend/angular.json",
+    "src/frontend/icons-sprites.keep.txt",
     "src/frontend/tsconfig.app.json",
     "src/frontend/tsconfig.json",
     "tsconfig.json",

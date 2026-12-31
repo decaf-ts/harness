@@ -16,6 +16,7 @@ In `plugins/core/src/ui/components/settings/`, imported from `@decaf-ts/harness-
 | `harnessSettingsHeading`, `bindSettingsFilter`, `nameRefreshButton`, `nameSettingsSearch`, `harnessSettingsRowButtonClass` | title line with its buttons; filter, count and search line; the accessible name of the search; the square icon button of a row | over a list: Commands, Skills, Hooks |
 | `HarnessThemeSettingsComponent` | the Theme row | only in the Theme tab |
 | `HarnessBrandingAssetRowComponent` | a logo or favicon upload row | only for branding |
+| `DcfHarnessSettingsVideoAccelerationComponent` (`ngx-decaf-harness-settings-video-acceleration`) | the desktop "Video acceleration" switch: asks in the harness modal, saves `videoAcceleration`, restarts the desktop app at the current page | only for `GeneralSettings.videoAcceleration` (desktop group) |
 
 ## How a page is laid out
 

@@ -205,21 +205,15 @@ export class AppRoutes {
       import("./pages/settings/SettingsPage").then(
         (m) => m.SettingsPage
       ),
+    // The page itself: a parent that only groups children draws nothing, and the library's default
+    // loader would make it an empty group. The children only match the address, so the one page
+    // stays mounted across sections and returning to Settings.
+    loadComponent: () =>
+      import("@decaf-ts/for-angular").then((m) => m.DcfPageComponent),
     isCrud: false,
     title: "menu.settings",
-    page: { fullscreen: true, card: "blank" },
+    data: { fullscreen: true, card: "blank", route: "/settings" },
+    children: [{ path: "", pathMatch: "full" }, { path: ":plugin" }],
   })
   settings!: IDcfUiRouteConfig;
-
-  @uipage<DcfPageComponent>({
-    path: "settings/:plugin",
-    model: () =>
-      import("./pages/settings/SettingsPage").then(
-        (m) => m.SettingsPage
-      ),
-    isCrud: false,
-    title: "menu.settings",
-    page: { fullscreen: true, card: "blank" },
-  })
-  settingsPlugin!: IDcfUiRouteConfig;
 }

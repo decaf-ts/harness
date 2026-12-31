@@ -189,12 +189,13 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   protected readonly workspaceMenuOpen = signal(false);
   /** Id of the workspace menu of this chat alone: a page may hold two chats. */
   protected readonly workspaceMenuId = `workspace-composer-workspace-menu-${generateRandomValue()}`;
-  /** Menu classes of the composer area: focus takes the alias border colour. */
+  /** Menu classes of the composer area: the box matches the branch selector and focus takes the alias border colour. */
   protected readonly composerMenuTheme: Partial<IHarnessMenuTheme> = {
-    item: harnessMenuTheme.item.replace(
-      "--dcf-harness-color-brand-primary",
-      "--dcf-harness-alias-border-focus"
-    ),
+    panel: composerMenuPanel(harnessMenuTheme.panel),
+    panelTop: composerMenuPanel(harnessMenuTheme.panelTop),
+    item: harnessMenuTheme.item
+      .replace("--dcf-harness-color-brand-primary", "--dcf-harness-alias-border-focus")
+      .replace("py-1.5", "h-8"),
   };
   /** Rows of the workspace selector: the open workspaces, the current one checked. */
   protected readonly workspaceMenuItems = computed<readonly MenuItem[]>(() => {
@@ -208,6 +209,8 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       run: () => this.handleSelectWorkspace(option.workspaceId),
     }));
   });
+  /** Whether the workspace selector shows its filter field: only above six workspaces. */
+  protected readonly workspaceSearchable = computed(() => this.page.workspaces().length > 6);
 
   /** What the chat reads and calls; every member goes to the workspace of this page. */
   readonly chatHost: HarnessChatHost = {
@@ -331,7 +334,11 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       { id: "output", icon: "arrow-down", value: turns.reduce((sum, turn) => sum + turn.usage.outputTokens, 0) },
     ]
       .filter((counter) => counter.value > 0)
-      .map((counter) => ({ ...counter, label: formatTokenCount(counter.value) }));
+      .map((counter) => ({
+        ...counter,
+        label: formatTokenCount(counter.value),
+        title: counter.id === "turns" ? "turns" : `${counter.id}Title`,
+      }));
     const estimate = this.nextCallEstimate();
     if (estimate) {
       counters.push({
@@ -339,6 +346,7 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
         icon: "coin",
         value: estimate.amount,
         label: this.formatMoney(estimate.amount, estimate.currency),
+        title: "estimate",
       });
     }
     return counters;
@@ -727,6 +735,18 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   protected truncatedBranch(branch: string): string {
     return truncateBranchName(branch);
   }
+}
+
+/** Selector-only look of a menu box: matches the branch selector popover. */
+function composerMenuPanel(panel: string): string {
+  return panel
+    .replace(
+      "border-[var(--dcf-harness-color-border)]",
+      "border-[var(--dcf-harness-color-border-overlay)]"
+    )
+    .replace("shadow-lg", "[box-shadow:var(--dcf-harness-shadow-popover)]")
+    .replace("w-64", "w-80")
+    .replace("max-w-[calc(100vw-1rem)]", "max-w-[90vw]");
 }
 
 /** Workspace id of a `/workspace/<id>` address, or `null`. */

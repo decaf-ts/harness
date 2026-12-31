@@ -26,3 +26,13 @@ export { DcfHarnessGitPullRequestButtonComponent } from "./components/pull-reque
 export { DcfHarnessGitPullRequestComponent } from "./components/pull-request/pull-request.component";
 export { DcfHarnessGitWorktreesComponent } from "./components/worktrees/worktrees.component";
 export { WorktreesLayoutModel } from "./layout/WorktreesLayoutModel";
+export { DcfHarnessGitHeaderComponent } from "./components/header/header.component";
+export { DcfHarnessGitFileListComponent } from "./components/file-list/file-list.component";
+export { DcfHarnessGitFileRowComponent } from "./components/file-row/file-row.component";
+export { DcfHarnessGitCommentBoxComponent } from "./components/comment-box/comment-box.component";
+export { DcfHarnessGitFindBarComponent } from "./components/find-bar/find-bar.component";
+export { DcfHarnessGitCommitDialogComponent } from "./components/commit-dialog/commit-dialog.component";
+export { DcfHarnessGitGraphComponent } from "./components/graph/graph.component";
+export * from "./helpers/git-panel";
+export * from "./helpers/comments.service";
+export * from "./helpers/open-in-app";

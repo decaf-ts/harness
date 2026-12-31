@@ -272,6 +272,14 @@ export class GeneralSettings extends Model {
   })
   startWithComputer!: boolean;
 
+  /** Whether the desktop app keeps WebKit's GL compositing on (the DMABUF renderer stays off either way); off by default. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-video-acceleration", {
+    label: "settings.desktop.videoAcceleration.label",
+    helperText: "settings.desktop.videoAcceleration.description",
+  })
+  videoAcceleration!: boolean;
+
   /** Millisecond timestamp of the last save. */
   @required()
   @prop()

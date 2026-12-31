@@ -96,7 +96,7 @@ describe('DcfHarnessChatReferenceChipComponent', () => {
     expect(root.querySelectorAll('li')).toHaveLength(0);
   });
 
-  it('keeps a long label inside the pill and carries the full label in the title and remove name', () => {
+  it('keeps a long label inside the pill and carries the full label in the tooltip and remove name', () => {
     TestBed.configureTestingModule({
       imports: [TranslateModule.forRoot()],
       providers: [provideTranslateParser(I18nParser)],
@@ -121,7 +121,13 @@ describe('DcfHarnessChatReferenceChipComponent', () => {
     expect(label.getAttribute('title')).toBe('src/deep/folder/very-long-file-name-that-pushes-the-remove-button.ts');
     expect(chip.getAttribute('aria-label')).toBe('src/deep/folder/very-long-file-name-that-pushes-the-remove-button.ts');
     const removeHost = root.querySelector('[data-testid="composer-reference-remove"]')!;
-    expect(removeHost.getAttribute('title')).toContain('src/deep/folder/very-long-file-name-that-pushes-the-remove-button.ts');
+    expect(removeHost.hasAttribute('title')).toBe(false);
+    expect(removeHost.classList.contains('dcf-tooltip-parent')).toBe(true);
+    removeHost.dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(removeHost.querySelector('.dcf-tooltip')?.textContent).toContain('src/deep/folder/very-long-file-name-that-pushes-the-remove-button.ts');
+    removeHost.dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
     expect(remove.getAttribute('aria-label')).toContain('src/deep/folder/very-long-file-name-that-pushes-the-remove-button.ts');
     expect(remove.className).toContain('focus-visible:outline-solid');
     fixture.destroy();

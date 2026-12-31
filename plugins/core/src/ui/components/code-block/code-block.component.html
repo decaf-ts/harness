@@ -6,7 +6,7 @@
       @if (revealActions()) {
         <div [class]="t.actions" data-slot="actions">
           @if (wrapToggle()) {
-            <ngx-decaf-button type="button" [unstyled]="true" [className]="t.wrap + ' ' + (wrap() ? t.wrapActive : '')" [harnessInnerAria]="{ 'data-slot': 'wrap' }" [ariaLabel]="'component.agent.code_block.wrap' | translate" [attr.title]="'component.agent.code_block.wrap' | translate" [ariaPressed]="wrap()" (clickEvent)="toggleWrap()">
+            <ngx-decaf-button type="button" [unstyled]="true" [className]="t.wrap + ' ' + (wrap() ? t.wrapActive : '')" [harnessInnerAria]="{ 'data-slot': 'wrap' }" [ariaLabel]="'component.agent.code_block.wrap' | translate" [ngx-decaf-tooltip]="{ text: ('component.agent.code_block.wrap' | translate), limit: 0, position: 'bottom' }" [ariaPressed]="wrap()" (clickEvent)="toggleWrap()">
               <ngx-decaf-icon name="text-wrap" [size]="14" [stroke]="1.75" className="inline-flex shrink-0 items-center justify-center" />
             </ngx-decaf-button>
           }

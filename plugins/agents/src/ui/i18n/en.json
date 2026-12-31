@@ -17,6 +17,7 @@
     "tabs": {
       "agents": "Agents",
       "team": "Teams",
+      "rules": "Rules",
       "instructions": "Instructions",
       "limits": "Limits"
     },
@@ -80,6 +81,7 @@
       "memory": "Notes",
       "memoryHelp": "Facts the agent must remember. They go after the instructions.",
       "handoff": "Handoff",
+      "rules": "Rules",
       "handoffHelp": "What the agent must give back at the end. It goes after the notes.",
       "maxTokensWhole": "Use a whole number.",
       "maxTokensMin": "Use a number greater than zero.",
@@ -147,6 +149,49 @@
     "create": {
       "title": "New agent",
       "nameRequired": "A name is required."
+    },
+    "rules": {
+      "title": "Rules",
+      "new": "New rule",
+      "section": "Rules",
+      "sectionEmpty": "No rule is on yet. Create one in the Rules tab of Settings > Agents.",
+      "list": {
+        "title": "Rules of the conversations"
+      },
+      "global": "Global",
+      "edit": "Edit",
+      "delete": "Delete",
+      "restore": "Restore default text",
+      "size": "{chars} characters, about {tokens} tokens in every conversation",
+      "sizeAgent": "{chars} characters, about {tokens} tokens ticked",
+      "toggleNamed": "Turn the rule {name} on or off",
+      "loadFailed": "The rules could not be loaded",
+      "empty": "No rules yet",
+      "emptyHint": "A rule is a text that enters the first message of a conversation.",
+      "deleteTitle": "Delete rule",
+      "deleteText": "This deletes the rule. Conversations use what is there from the next message. This cannot be undone.",
+      "deleteConfirm": "Delete",
+      "field": {
+        "name": "Name",
+        "text": "Text",
+        "textHelp": "At most {max} characters. It goes to the first message of the conversation.",
+        "nameRequired": "A name is required.",
+        "nameOneLine": "Use one line.",
+        "textRequired": "A text is required.",
+        "tooLong": "{field} must be at most {max} characters.",
+        "on": "On",
+        "global": "Global",
+        "globalHelp": "Global rules enter every conversation and come ticked in every agent; an agent may untick one. Rules that are not Global enter only the agents that tick them."
+      },
+      "editor": {
+        "new": "New rule",
+        "edit": "Edit rule"
+      },
+      "questionCard": {
+        "title": "Question card",
+        "label": "Open the question card when an answer ends with a question",
+        "help": "When an answer ends with a question and asking the person is offered, the question is asked with the question card."
+      }
     },
     "limits": {
       "teamRun": "Team run",
@@ -274,6 +319,10 @@
       "pullRequestSeconds": {
         "label": "Seconds between two looks at a pull request",
         "help": "From 15 to 3600."
+      },
+      "questionCardOnQuestion": {
+        "label": "Open the question card when an answer ends with a question",
+        "help": "When an answer ends with a question, the question is asked with the question card."
       }
     },
     "use": {

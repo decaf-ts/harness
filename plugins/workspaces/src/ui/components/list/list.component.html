@@ -45,7 +45,7 @@
               [unstyled]="true"
               [className]="theme.iconButton"
               [ariaLabel]="label"
-              [attr.title]="label"
+              [ngx-decaf-tooltip]="{ text: (label), limit: 0, position: 'bottom' }"
               data-testid="sessions-list-view-toggle"
               (clickEvent)="handleToggleView()"
             >

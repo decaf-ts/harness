@@ -190,24 +190,44 @@ export const gitPathArgv = (marker: string): string[] => [
   marker,
 ];
 
+/** Options of {@link diffArgv}. */
+export interface DiffArgvOptions {
+  /** Revision to diff from the worktree (instead of the index): `HEAD` or a commit hash. */
+  readonly base?: string;
+  /** Ignore whitespace changes (`git diff -w`). */
+  readonly ignoreWhitespace?: boolean;
+}
+
 /**
  * `git diff --no-ext-diff --no-textconv --no-color -U3 ...`. `renamedFrom` is the old path of a
- * staged rename: git pairs the two sides only when both are named.
+ * staged rename: git pairs the two sides only when both are named. With `base` the diff runs from
+ * that revision (or the merge-base given by the caller) to the worktree, and `renamedFrom` names
+ * the old side of a rename.
  */
-export const diffArgv = (path: string | undefined, staged: boolean, renamedFrom?: string): string[] => {
+export const diffArgv = (
+  path: string | undefined,
+  staged: boolean,
+  renamedFrom?: string,
+  options: DiffArgvOptions = {}
+): string[] => {
   const args = ["diff", "--no-ext-diff", "--no-textconv", "--no-color", "-U3"];
-  if (staged) args.push("--cached");
+  if (options.ignoreWhitespace === true) args.push("-w");
+  if (staged && options.base === undefined) args.push("--cached");
   if (renamedFrom !== undefined) args.push("-M");
-  if (path !== undefined) args.push("--", ...(renamedFrom === undefined ? [] : [renamedFrom]), path);
+  if (options.base !== undefined) args.push(options.base);
+  if (path !== undefined) {
+    args.push("--", ...(renamedFrom === undefined ? [] : [renamedFrom]), path);
+  }
   return args;
 };
 
-/** `git show --no-ext-diff --no-textconv --no-color --format= -m --first-parent <hash>`. */
-export const commitDiffArgv = (hash: string): string[] => [
+/** `git show --no-ext-diff --no-textconv --no-color [--format=] -m --first-parent <hash>`; `-w` ignores whitespace. */
+export const commitDiffArgv = (hash: string, ignoreWhitespace: boolean = false): string[] => [
   "show",
   "--no-ext-diff",
   "--no-textconv",
   "--no-color",
+  ...(ignoreWhitespace ? ["-w"] : []),
   "--format=",
   "-m",
   "--first-parent",
@@ -315,8 +335,73 @@ export const stagedRenamesArgv = (): string[] => [
   "--diff-filter=R",
 ];
 
-/** `git commit -F -` (message on standard input). */
-export const commitArgv = (): string[] => ["commit", "-F", "-"];
+/** `git commit -F - [-- <paths...>]` (message on standard input; only the named paths when given). */
+export const commitArgv = (paths?: readonly string[]): string[] => [
+  "commit",
+  "-F",
+  "-",
+  ...(paths && paths.length > 0 ? ["--", ...paths] : []),
+];
+
+/** `git add -A -- <paths...>` — literal pathspecs come from the runner. */
+export const addPathsArgv = (paths: readonly string[]): string[] => ["add", "-A", "--", ...paths];
+
+/** `git merge-base <left> <right>`. */
+export const mergeBaseArgv = (left: string, right: string): string[] => ["merge-base", left, right];
+
+/** `git symbolic-ref --short refs/remotes/<remote>/HEAD` — the remote default branch. */
+export const remoteHeadArgv = (remote: string): string[] => [
+  "symbolic-ref",
+  "--short",
+  `refs/remotes/${remote}/HEAD`,
+];
+
+/** `git diff --name-status -z -M <base>` — files differing between `base` and the worktree. */
+export const branchChangesStatusArgv = (base: string): string[] => [
+  "diff",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--name-status",
+  "-z",
+  "-M",
+  base,
+];
+
+/** `git diff --numstat -z -M <base>` — line counts between `base` and the worktree. */
+export const branchChangesNumstatArgv = (base: string): string[] => [
+  "diff",
+  "--no-ext-diff",
+  "--no-textconv",
+  "--numstat",
+  "-z",
+  "-M",
+  base,
+];
+
+/** `git diff <from>...<to>` style `<from>..<to>` count: `git rev-list --count <from>..<to>`. */
+export const commitCountArgv = (from: string, to: string): string[] => [
+  "rev-list",
+  "--count",
+  `${from}..${to}`,
+];
+
+/**
+ * `git push --porcelain --no-follow-tags --recurse-submodules=no --set-upstream <remote> <head>:refs/heads/<branch>`.
+ * Never forces.
+ */
+export const pushSetUpstreamArgv = (
+  remote: string,
+  head: string,
+  branch: string
+): string[] => [
+  "push",
+  "--porcelain",
+  "--no-follow-tags",
+  "--recurse-submodules=no",
+  "--set-upstream",
+  remote,
+  `${head}:refs/heads/${branch}`,
+];
 
 /** `git checkout -- <path>` — discard one path's worktree changes. */
 export const discardArgv = (path: string): string[] => [
@@ -1000,13 +1085,6 @@ export const gitCommonDirArgv = (): string[] => [
 /** `git rev-parse HEAD` of a folder. */
 export const revParseHeadArgv = (): string[] => ["rev-parse", "HEAD"];
 
-/** `git merge-base <base> HEAD` — the commit the branch shares with its base. */
-export const mergeBaseArgv = (base: string): string[] => [
-  "merge-base",
-  base,
-  "HEAD",
-];
-
 /** `git rev-list --count <since>..<branch>` — commits of the branch after `since`. */
 export const rangeCountOfArgv = (since: string, branch: string): string[] => [
   "rev-list",
@@ -1143,3 +1221,60 @@ export const ignoredStandardArgv = (): string[] => [
   "--exclude-standard",
   "-z",
 ];
+
+/** One record of `git diff --name-status -z`. */
+export interface NameStatusRecord {
+  /** Status letter (`A`, `M`, `D`, `R`, `C`…); the score of a rename is dropped. */
+  letter: string;
+  /** Repository-relative path; the new path for a rename or copy. */
+  path: string;
+  /** Old path of a rename or copy. */
+  from?: string;
+}
+
+/**
+ * @description Parse `git diff --name-status -z` output
+ * @summary Rename and copy records carry the old and the new path as the next two NUL fields;
+ * other records carry one path field.
+ * @param {string} output - raw NUL-framed output.
+ * @return {NameStatusRecord[]} parsed records in git order.
+ * @function parseNameStatusZ
+ */
+export function parseNameStatusZ(output: string): NameStatusRecord[] {
+  const fields = output.split("\0");
+  const records: NameStatusRecord[] = [];
+  for (let index = 0; index < fields.length; ) {
+    const status = fields[index] ?? "";
+    if (status === "") {
+      index += 1;
+      continue;
+    }
+    const letter = status[0] ?? "M";
+    if (letter === "R" || letter === "C") {
+      const from = fields[index + 1] ?? "";
+      const path = fields[index + 2] ?? "";
+      if (path !== "") records.push({ letter, path, from });
+      index += 3;
+      continue;
+    }
+    const path = fields[index + 1] ?? "";
+    if (path !== "") records.push({ letter, path });
+    index += 2;
+  }
+  return records;
+}
+
+/** Describes why a `git push` was refused, from its stderr; `null` when it looks accepted. */
+export function pushFailureCode(stderr: string): "behind" | "push-signed-out" | "push-refused" {
+  if (/non-fast-forward|fetch first|\[rejected\].*\(fetch first\)|Updates were rejected because the remote contains work/i.test(stderr)) {
+    return "behind";
+  }
+  if (
+    /Authentication failed|could not read (?:Username|Password)|Permission denied|terminal prompts disabled|not authorized|Access denied|HTTP Basic: Access denied|requested URL returned error: 401|repository not found/i.test(
+      stderr
+    )
+  ) {
+    return "push-signed-out";
+  }
+  return "push-refused";
+}

@@ -40,11 +40,8 @@ export function filePath(file: DiffFile): string {
  * @param {DiffFile} file - the file.
  * @returns {boolean} true when it starts open.
  */
-export function startsOpen(file: DiffFile): boolean {
-  const path = filePath(file);
+export function startsOpenPath(path: string): boolean {
   return (
-    !file.binary &&
-    file.hunks.length > 0 &&
     !TEST_PATH.test(path) &&
     !DOC_PATH.test(path) &&
     !GENERATED_PATH.test(path) &&
@@ -52,9 +49,15 @@ export function startsOpen(file: DiffFile): boolean {
   );
 }
 
+export function startsOpen(file: DiffFile): boolean {
+  return !file.binary && file.hunks.length > 0 && startsOpenPath(filePath(file));
+}
+
 /** One coloured run of a line. */
 export interface IDiffToken extends CodeToken {
   readonly changed: boolean;
+  /** The text matches the current Find query. */
+  readonly match?: boolean;
 }
 
 /** The two sides of a run of rows, line by line, as the shared text diff takes them. */

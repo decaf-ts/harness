@@ -4,6 +4,8 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideTranslateService } from '@ngx-translate/core';
 import { HARNESS_UI_API_BASE } from '@decaf-ts/harness-core/ui/common';
+import { HARNESS_READS } from '@decaf-ts/harness-core/ui/shell';
+import { READ_ITEM } from '@decaf-ts/harness/shared';
 import { DcfHarnessWorkspacesApprovalPinComponent } from './approval-pin.component';
 
 const BASE = '/api/workspace-settings';
@@ -130,5 +132,25 @@ describe('DcfHarnessWorkspacesApprovalPinComponent', () => {
     expect(request.request.body).toEqual({ approvalPinLength: 8 });
     request.flush({});
     await settle();
+  });
+
+  it('drops the held workspace settings when it saves the length, also when the server refuses', async () => {
+    const reads = TestBed.inject(HARNESS_READS);
+    const held = vi.fn(async () => ({ approvalPinLength: 4 }));
+    await reads.read(READ_ITEM.WorkspaceSettings, `${BASE}`, held);
+    await start({ enabled: true, saved: true, length: 4 });
+    const control = fixture.componentInstance as unknown as { lengthControl: { setValue(v: string): void } };
+    control.lengthControl.setValue('6');
+    http.expectOne({ method: 'PUT', url: BASE }).flush({});
+    await settle();
+    const fresh = vi.fn(async () => ({ approvalPinLength: 6 }));
+    await reads.read(READ_ITEM.WorkspaceSettings, `${BASE}`, fresh);
+    expect(fresh).toHaveBeenCalledTimes(1);
+    control.lengthControl.setValue('8');
+    http.expectOne({ method: 'PUT', url: BASE }).flush({}, { status: 500, statusText: 'Server Error' });
+    await settle();
+    const again = vi.fn(async () => ({ approvalPinLength: 6 }));
+    await reads.read(READ_ITEM.WorkspaceSettings, `${BASE}`, again);
+    expect(again).toHaveBeenCalledTimes(1);
   });
 });

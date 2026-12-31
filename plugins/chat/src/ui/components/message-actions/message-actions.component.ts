@@ -23,6 +23,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { AgentTranslateFallbackPipe } from '../../helpers/agent-translate-fallback.pipe';
@@ -48,7 +49,7 @@ const LAST_ORDER = Number.MAX_SAFE_INTEGER;
   selector: 'ngx-decaf-harness-chat-message-actions',
   templateUrl: './message-actions.component.html',
   styleUrl: './message-actions.component.scss',
-  imports: [CommonModule, TranslatePipe, AgentTranslateFallbackPipe, DcfButtonComponent, DcfHarnessChatIconComponent, HarnessInnerAriaDirective],
+  imports: [CommonModule, TranslatePipe, AgentTranslateFallbackPipe, DcfButtonComponent, DcfHarnessChatIconComponent, HarnessInnerAriaDirective, DcfTooltipDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

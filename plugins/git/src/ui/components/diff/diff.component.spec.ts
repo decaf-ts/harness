@@ -1,8 +1,12 @@
 import { TestBed } from "@angular/core/testing";
-import { TranslateModule } from "@ngx-translate/core";
+import { TranslateModule, provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
+import en from "../../i18n/en.json";
 import { fakeTransport } from "../../testing/fake-transport";
 import { DcfHarnessGitDiffComponent } from "./diff.component";
 import { harnessGitDiffTheme } from "./theme";
+import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessGitCommentsService } from "../../helpers/comments.service";
 
 describe("DcfHarnessGitDiffComponent", () => {
   it("C23 a fold between hunks loads its lines or says unavailable", async () => {
@@ -206,3 +210,255 @@ describe("DcfHarnessGitDiffComponent", () => {
   });
 });
 
+
+describe("DcfHarnessGitDiffComponent embedded", () => {
+  const patch = [
+    "diff --git a/src/a.ts b/src/a.ts",
+    "--- a/src/a.ts",
+    "+++ b/src/a.ts",
+    "@@ -10,2 +20,2 @@",
+    " keep",
+    "-old",
+    "+new",
+    "@@ -50,2 +60,2 @@",
+    " end",
+    "-old2",
+    "+new2",
+  ].join("\n");
+
+  async function setup(transport: ReturnType<typeof fakeTransport>, extra: Record<string, unknown> = {}) {
+    await TestBed.configureTestingModule({
+      imports: [DcfHarnessGitDiffComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    }).compileComponents();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.setDefaultLang("en");
+    translate.use("en");
+    const fixture = TestBed.createComponent(DcfHarnessGitDiffComponent);
+    fixture.componentRef.setInput("transport", transport);
+    fixture.componentRef.setInput("workspaceId", "w1");
+    fixture.componentRef.setInput("embedded", { path: "src/a.ts", staged: false, comments: true, wrap: true, ...extra });
+    fixture.componentRef.setInput("height", 300);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const until = (assert: () => void) =>
+      vi.waitFor(() => {
+        fixture.detectChanges();
+        assert();
+      });
+    return { fixture, root, until };
+  }
+
+  it("[GP-C23] an embedded diff draws folds and both line numbers", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="git-fold"]')).toBeTruthy());
+    const equal = root.querySelector<HTMLElement>('[data-slot="line"][data-line-kind="equal"]')!;
+    expect(equal.textContent).toContain("10");
+    expect(equal.textContent).toContain("20");
+    expect(root.textContent).toContain("11");
+    expect(root.textContent).toContain("21");
+    const fold = Array.from(root.querySelectorAll<HTMLElement>('[data-testid="git-fold"]')).find((element) =>
+      element.textContent?.includes("38")
+    )!;
+    expect(fold).toBeTruthy();
+    expect(fold.querySelector('[data-testid="git-fold-up"]')).toBeTruthy();
+    expect(fold.querySelector('[data-testid="git-fold-down"]')).toBeTruthy();
+    expect(fold.textContent).toContain("unchanged lines");
+  });
+
+  it("draws no duplicate file header in an embedded diff and keeps the file open", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="git-fold"]')).toBeTruthy());
+    const file = root.querySelector('[data-testid="git-diff-file"]') as HTMLElement;
+    expect(file.querySelector(":scope > button")).toBeNull();
+    expect(file.textContent).not.toContain("src/a.ts");
+    expect(root.querySelectorAll('[data-slot="line"]').length).toBeGreaterThan(0);
+  });
+
+  it("[GP-F1] draws the embedded fold controls with the kit button", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="git-fold"]')).toBeTruthy());
+    const fold = Array.from(root.querySelectorAll<HTMLElement>('[data-testid="git-fold"]')).find(
+      (element) => element.querySelector('[data-testid="git-fold-up"]') && element.querySelector('[data-testid="git-fold-down"]')
+    )!;
+    for (const id of ["git-fold-up", "git-fold-text", "git-fold-down"]) {
+      const control = fold.querySelector<HTMLElement>(`[data-testid="${id}"]`);
+      expect(control).toBeTruthy();
+      expect(control?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+      expect(control?.querySelector("button")).toBeTruthy();
+    }
+    for (const id of ["git-fold-up", "git-fold-down"]) {
+      const host = fold.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      for (const name of ["inline-flex", "size-5", "shrink-0"]) {
+        expect(host.classList.contains(name)).toBe(true);
+      }
+    }
+    const text = fold.querySelector<HTMLElement>('[data-testid="git-fold-text"]')!;
+    for (const name of ["block", "min-w-0", "flex-1"]) {
+      expect(text.classList.contains(name)).toBe(true);
+    }
+  });
+
+  it("[GP-C24] a fold arrow reveals 20 lines on its side and its text reveals all", async () => {
+    const lines = Array.from({ length: 80 }, (_value, index) => `line${index + 1}`);
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    transport.show.mockResolvedValue({ content: lines.join("\n") });
+    transport.file.mockResolvedValue({ kind: "text", content: lines.join("\n"), size: 1 });
+    const { root, until } = await setup(transport);
+    const target = () =>
+      Array.from(root.querySelectorAll<HTMLElement>('[data-testid="git-fold"]')).find(
+        (element) => element.querySelector('[data-testid="git-fold-up"]') && element.querySelector('[data-testid="git-fold-down"]')
+      );
+    await until(() => expect(target()?.textContent).toContain("38 unchanged lines"));
+    const count = () => root.querySelectorAll('[data-slot="line"]').length;
+    const before = count();
+    (target()!.querySelector('[data-testid="git-fold-up"]') as HTMLElement).click();
+    await until(() => expect(target()?.textContent).toContain("18 unchanged lines"));
+    const afterTop = count();
+    expect(afterTop).toBeGreaterThan(before);
+    (target()!.querySelector('[data-testid="git-fold-text"]') as HTMLElement).click();
+    await until(() => expect(target()).toBeUndefined());
+    expect(count()).toBeGreaterThan(afterTop);
+  });
+
+  it("[GP-C40] the line plus opens one box and Escape closes it and returns focus", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { fixture, root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="artifact-diff-action-current-21"]')).toBeTruthy());
+    const action = root.querySelector<HTMLElement>('[data-testid="artifact-diff-action-current-21"]')!;
+    action.click();
+    fixture.detectChanges();
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeTruthy());
+    const box = root.querySelector<HTMLElement>('[data-testid="git-comment-box"]')!;
+    expect(box.textContent).toContain("Line 21");
+    expect(box.querySelector('[data-testid="git-comment-next"]')).toBeTruthy();
+    expect(box.querySelector('[data-testid="git-comment-send"]')).toBeTruthy();
+    const field = box.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
+    field.focus();
+    field.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeNull());
+    await until(() => expect(document.activeElement).toBe(action.querySelector("button")));
+  });
+
+  it("[GP-C46] shift-click, Shift+Enter and Shift+Space extend a comment to a range on one side", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { fixture, root, until } = await setup(transport);
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    const comments = TestBed.inject(DcfHarnessGitCommentsService);
+    comments.clear();
+    const sent: string[] = [];
+    const dispose = composer.registerSubmit(async (text) => {
+      sent.push(text);
+    });
+    const label = () => root.querySelector('[data-testid="git-comment-label"]')?.textContent?.trim();
+    const press = (id: string, shiftKey = false) => {
+      const host = root.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      (host.querySelector("button") ?? host).dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey })
+      );
+      fixture.detectChanges();
+    };
+    const selected = () => Array.from(root.querySelectorAll<HTMLElement>('[data-line-selected="true"]'));
+    const fill = (text: string) => {
+      const field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
+      field.value = text;
+      field.dispatchEvent(new Event("input", { bubbles: true }));
+      fixture.detectChanges();
+    };
+    await until(() => expect(root.querySelector('[data-testid="artifact-diff-action-current-20"]')).toBeTruthy());
+    press("artifact-diff-action-current-20");
+    await until(() => expect(label()).toBe("Line 20"));
+    press("artifact-diff-action-current-21", true);
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    expect(selected()).toHaveLength(2);
+    expect(selected().every((line) => line.classList.contains("ring-1"))).toBe(true);
+    fill("fix range");
+    press("git-comment-send");
+    await until(() => expect(sent).toEqual(["`src/a.ts` lines 20-21: fix range"]));
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeNull());
+
+    press("artifact-diff-action-current-20");
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeTruthy());
+    const nextButton = root.querySelector<HTMLElement>('[data-testid="artifact-diff-action-current-21"] button')!;
+    nextButton.focus();
+    nextButton.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    fill("range note");
+    press("git-comment-next");
+    await until(() => expect(composer.readReferences("").length).toBe(1));
+    const chip = composer.readReferences("")[0].reference;
+    expect(chip.text).toBe("`src/a.ts` lines 20-21: range note");
+    expect(chip.rows[0].name).toBe("Lines 20–21");
+    chip.removeRow(0);
+    expect(composer.readReferences("")).toEqual([]);
+
+    press("artifact-diff-action-previous-11");
+    await until(() => expect(label()).toBe("Line 11 (removed)"));
+    press("artifact-diff-action-current-21", true);
+    await until(() => expect(label()).toBe("Line 21"));
+    expect(selected()).toHaveLength(1);
+    const otherSide = root.querySelector<HTMLElement>('[data-testid="artifact-diff-action-current-20"] button')!;
+    otherSide.focus();
+    otherSide.dispatchEvent(new KeyboardEvent("keydown", { key: " ", shiftKey: true, bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    await until(() => expect(label()).toBe("Lines 20–21"));
+    dispose();
+  });
+
+  it("[GP-C41] Send submits the path, line and text and the pencil adds a removable comment chip", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { fixture, root, until } = await setup(transport);
+    const composer = TestBed.inject(DcfHarnessComposerInsertService);
+    const comments = TestBed.inject(DcfHarnessGitCommentsService);
+    comments.clear();
+    const sent: string[] = [];
+    const dispose = composer.registerSubmit(async (text) => {
+      sent.push(text);
+    });
+    await until(() => expect(root.querySelector('[data-testid="artifact-diff-action-current-21"]')).toBeTruthy());
+    (root.querySelector('[data-testid="artifact-diff-action-current-21"]') as HTMLElement).click();
+    fixture.detectChanges();
+    await until(() => expect(root.querySelector('[data-testid="git-comment-text"]')).toBeTruthy());
+    let field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
+    field.value = "fix me";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="git-comment-send"]') as HTMLElement).click();
+    fixture.detectChanges();
+    await until(() => expect(sent).toEqual(["`src/a.ts` line 21: fix me"]));
+    await until(() => expect(root.querySelector('[data-testid="git-comment-box"]')).toBeNull());
+    dispose();
+    expect(composer.canSubmit()).toBe(false);
+
+    (root.querySelector('[data-testid="artifact-diff-action-current-21"]') as HTMLElement).click();
+    fixture.detectChanges();
+    await until(() => expect(root.querySelector('[data-testid="git-comment-text"]')).toBeTruthy());
+    field = root.querySelector<HTMLTextAreaElement>('[data-testid="git-comment-text"] textarea')!;
+    field.value = "next message";
+    field.dispatchEvent(new Event("input", { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="git-comment-next"]') as HTMLElement).click();
+    fixture.detectChanges();
+    await until(() => expect(composer.readReferences("").length).toBe(1));
+    const chip = composer.readReferences("")[0].reference;
+    expect(chip.label).toBe("Comments on changes (1)");
+    expect(chip.text).toBe("`src/a.ts` line 21: next message");
+    expect(chip.rows[0].name).toBe("Line 21");
+    chip.removeRow(0);
+    expect(composer.readReferences("")).toEqual([]);
+    expect(comments.comments()).toEqual([]);
+  });
+});

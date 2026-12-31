@@ -42,6 +42,14 @@ import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
+import type { InteractionService } from "../interaction/InteractionService";
+import {
+  InteractionCancelledError,
+  InteractionDelegatedError,
+  QuestionUnavailableError,
+} from "../interaction/errors";
+import { ASK_USER_TOOL_NAME } from "../interaction/tools";
+import { decideTurnQuestion, questionOf } from "./turnQuestion";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
   agentOutputLimit,
@@ -465,6 +473,16 @@ function zeroUsage(): LlmUsage {
   return { inputTokens: 0, outputTokens: 0 };
 }
 
+/** Tool result error codes of a question card that ended without an answer. */
+const QUESTION_UNANSWERED_CODES = new Set([
+  "ASK_CANCELLED",
+  "ASK_TIMED_OUT",
+  "ASK_STOPPED",
+  "DELEGATED_CALLER",
+  "NO_PROVIDER",
+  "499",
+]);
+
 function addUsage(target: LlmUsage, usage: LlmUsage): void {
   target.inputTokens += usage.inputTokens;
   target.outputTokens += usage.outputTokens;
@@ -491,6 +509,16 @@ function messageContent(message: LlmMessage): string {
     .filter((block) => block.type === undefined || block.type === "text")
     .map((block) => block.text ?? "")
     .join("");
+}
+
+/** The answer of one question as text: the selected labels, then the typed text, joined by ", ". */
+function answerTextOf(
+  answer: { selected?: string[]; custom?: string } | undefined
+): string {
+  const parts = Array.isArray(answer?.selected) ? [...answer.selected] : [];
+  const custom = answer?.custom;
+  if (typeof custom === "string" && custom.length > 0) parts.push(custom);
+  return parts.join(", ");
 }
 
 /** Whether the arguments of a call are a whole JSON object. */
@@ -628,6 +656,8 @@ export class AgentLoopService extends Service {
   private readonly partials = new Map<string, PartialTextState>();
   private mock?: MockLlmService;
   private maxSteps = DEFAULT_MAX_STEPS;
+  /** Whether an answer that ends with a question opens the question card; on until configured off. */
+  private questionCardOnQuestion = true;
 
   /**
    * @description Create the agent loop service
@@ -639,26 +669,43 @@ export class AgentLoopService extends Service {
   /**
    * @description Configure loop-wide defaults
    * @summary Sets the fallback step cap applied to every turn that does not
-   * pass its own `maxSteps`. Invalid values are rejected before any state
+   * pass its own `maxSteps`, and the switch that opens the question card when
+   * an answer ends with a question (on by default; the agents settings service
+   * hands its stored value here). Invalid values are rejected before any state
    * changes.
-   * @param {Object} config - configuration object; `maxSteps` must be a positive integer.
+   * @param {Object} config - configuration object; `maxSteps` must be a positive integer and `questionCardOnQuestion` a boolean.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {void}
-   * @throws {HarnessError} when `maxSteps` is not a positive integer.
+   * @throws {HarnessError} when `maxSteps` is not a positive integer or `questionCardOnQuestion` is not a boolean.
    * @method
    */
   configure(
-    config: { maxSteps?: number } = {},
+    config: { maxSteps?: number; questionCardOnQuestion?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): void {
     const { log } = this.logCtx(withHarnessContext(args), this.configure);
+    if (
+      config.maxSteps !== undefined &&
+      (!Number.isInteger(config.maxSteps) || config.maxSteps < 1)
+    ) {
+      throw new HarnessError("maxSteps must be a positive integer");
+    }
+    if (
+      config.questionCardOnQuestion !== undefined &&
+      typeof config.questionCardOnQuestion !== "boolean"
+    ) {
+      throw new HarnessError("questionCardOnQuestion must be a boolean");
+    }
     if (config.maxSteps !== undefined) {
-      if (!Number.isInteger(config.maxSteps) || config.maxSteps < 1) {
-        throw new HarnessError("maxSteps must be a positive integer");
-      }
       this.maxSteps = config.maxSteps;
     }
-    log.debug("Configured agent loop", { maxSteps: this.maxSteps });
+    if (config.questionCardOnQuestion !== undefined) {
+      this.questionCardOnQuestion = config.questionCardOnQuestion;
+    }
+    log.debug("Configured agent loop", {
+      maxSteps: this.maxSteps,
+      questionCardOnQuestion: this.questionCardOnQuestion,
+    });
   }
 
   /**
@@ -802,7 +849,13 @@ export class AgentLoopService extends Service {
    * `request/header` (one per actual provider call), `request/context` (when the
    * context window of the route changes), `assistant/message`,
    * `tool/call`, `tool/result`, `step/end`, and `turn/end` events are appended
-   * to the session log and mirrored live on the bus. Usage is summed across
+   * to the session log and mirrored live on the bus. A stopped answer with text
+   * and no tool call whose last paragraph asks a question (`questionOf`) takes one
+   * more step of the same turn with `toolChoice` forced to `ask_user` when the
+   * tool is offered and a person can answer (`decideTurnQuestion`); a forced step
+   * without a valid call opens the same card with the question text and puts the
+   * typed answer in the history as a user message, and never ends the turn with
+   * an error. Usage is summed across
    * steps in tokens. Turns of one session are serialized in call order: a turn
    * waits in the session queue until the previous turn settled, and a signal
    * already aborted (before or while queued) stores its input once without
@@ -1150,6 +1203,10 @@ export class AgentLoopService extends Service {
     let windowRoute: string | undefined;
     let continuations = 0;
     let turnToolNames = allowedToolNames;
+    let nextForcedTool: string | undefined;
+    let forcedQuestionText: string | undefined;
+    let questionSuppressed = false;
+    let fallbackAnswers = 0;
     const attachmentCache = createAttachmentTurnCache();
     const closing = (): boolean => options.signal?.reason === SERVER_CLOSING;
 
@@ -1213,6 +1270,63 @@ export class AgentLoopService extends Service {
       }
       if (chunk.type === "usage") partialUsage = { ...chunk.usage };
     };
+    /**
+     * Opens the same question card the tool opens, for a question the forced
+     * step did not deliver as a valid call. The answer enters the history as a
+     * user message, which every provider accepts; a cancelled or unavailable
+     * card ends the turn with the text already shown, never with an error.
+     */
+    const askFallbackQuestion = async (
+      question: string
+    ): Promise<boolean> => {
+      const interactions = tryService<InteractionService>(
+        "harness-interactions"
+      );
+      if (!interactions) {
+        questionSuppressed = true;
+        return false;
+      }
+      let result: Awaited<ReturnType<InteractionService["askQuestions"]>>;
+      try {
+        result = await interactions.askQuestions(
+          sessionId,
+          [{ question }],
+          options.signal ? { signal: options.signal } : {},
+          ...args
+        );
+      } catch (error: unknown) {
+        questionSuppressed = true;
+        if (error instanceof InteractionCancelledError && options.signal?.aborted) {
+          cancelled = true;
+        }
+        if (
+          !(error instanceof InteractionCancelledError) &&
+          !(error instanceof InteractionDelegatedError) &&
+          !(error instanceof QuestionUnavailableError)
+        ) {
+          log.warn(
+            `The question card of session "${sessionId}" could not be answered`,
+            error
+          );
+        }
+        return false;
+      }
+      const answer = answerTextOf(result.answers[0]);
+      if (answer.trim().length === 0) {
+        questionSuppressed = true;
+        return false;
+      }
+      fallbackAnswers += 1;
+      await appendAndEmit("developer/message", {
+        turnId,
+        message: {
+          id: `question-answer-${turnId}-${fallbackAnswers}`,
+          role: "user",
+          content: `The user answered your question "${question}": ${answer}`,
+        },
+      });
+      return true;
+    };
 
     try {
       const turnStart = {
@@ -1229,6 +1343,8 @@ export class AgentLoopService extends Service {
       while (steps < maxSteps) {
         const step = steps;
         const stepId = `${turnId}:${step}`;
+        const forcedTool = nextForcedTool;
+        nextForcedTool = undefined;
         const stepStart = {
           turnId,
           step,
@@ -1253,7 +1369,10 @@ export class AgentLoopService extends Service {
             toolNames: allowedToolNames,
             signal: options.signal,
             ...(agentRuntime
-              ? { projectInstructions: agentRuntime.projectInstructions }
+              ? {
+                  projectInstructions: agentRuntime.projectInstructions,
+                  rules: agentRuntime.rules,
+                }
               : {}),
           },
           ...args
@@ -1431,6 +1550,14 @@ export class AgentLoopService extends Service {
           signal: options.signal,
           ...(maxTokens !== undefined ? { maxTokens } : {}),
           ...(credentialScope ? { credentialScope } : {}),
+          ...(forcedTool
+            ? {
+                toolChoice: {
+                  type: "function" as const,
+                  function: { name: forcedTool },
+                },
+              }
+            : {}),
         };
 
         const recordRequestHeader = async (
@@ -1647,6 +1774,68 @@ export class AgentLoopService extends Service {
             });
             break;
           }
+          if (forcedTool) {
+            // The provider refused the forced choice (for example thinking with a forced
+            // tool): keep the text already shown, close the step and open the card.
+            const content = (partial?.blocks ?? [])
+              .filter((block) => block.text.trim().length > 0)
+              .map((block) => ({ ...block }));
+            if (content.length > 0) {
+              const reasoning = content
+                .filter((block) => block.type === "reasoning")
+                .map((block) => block.text)
+                .join("");
+              const keptMessage: LlmMessage = {
+                id: `assistant-${randomUUID()}`,
+                role: "assistant",
+                content,
+                ...(reasoning ? { reasoningContent: reasoning } : {}),
+              };
+              await appendAndEmit("assistant/message", {
+                message: keptMessage,
+                interrupted: true,
+                finishReason: "error",
+                stepId,
+                model: model.model,
+                agentId: agent.id,
+                runId,
+                sessionId,
+                ...(partialUsage ? { usage: partialUsage } : {}),
+              });
+            }
+            if (partialUsage) addUsage(usage, partialUsage);
+            clearPartial();
+            await appendAndEmit("step/end", {
+              turnId,
+              step,
+              stepId,
+              finishReason: "error",
+              error: error instanceof Error ? error.message : String(error),
+            });
+            steps += 1;
+            if (options.signal?.aborted) {
+              cancelled = true;
+              forcedQuestionText = undefined;
+              break;
+            }
+            const answered = forcedQuestionText
+              ? await askFallbackQuestion(forcedQuestionText)
+              : false;
+            forcedQuestionText = undefined;
+            if (answered) {
+              if (steps >= maxSteps) {
+                finishReason = "max-steps";
+                log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
+                  sessionId,
+                  turnId,
+                });
+                break;
+              }
+              continue;
+            }
+            if (options.signal?.aborted) cancelled = true;
+            break;
+          }
           throw error;
         }
 
@@ -1746,6 +1935,17 @@ export class AgentLoopService extends Service {
             );
           }
         }
+        for (const call of toolCalls) {
+          const result = toolResults.find((entry) => entry.callId === call.id);
+          if (
+            canonicalOf(call.name) === ASK_USER_TOOL_NAME &&
+            result?.isError &&
+            QUESTION_UNANSWERED_CODES.has(String(result.error?.code ?? ""))
+          ) {
+            // A card of this turn ended without an answer: no further card this turn.
+            questionSuppressed = true;
+          }
+        }
 
         const stepEnd = {
           turnId,
@@ -1769,6 +1969,54 @@ export class AgentLoopService extends Service {
           );
         }
 
+        if (forcedTool) {
+          const call = toolCalls.find(
+            (entry) => canonicalOf(entry.name) === forcedTool
+          );
+          const result = call
+            ? toolResults.find((entry) => entry.callId === call.id)
+            : undefined;
+          if (result && !result.isError) {
+            // A valid call was answered: the normal tool flow lets the model go on.
+          } else if (
+            result?.isError &&
+            QUESTION_UNANSWERED_CODES.has(String(result.error?.code ?? ""))
+          ) {
+            // The person cancelled or did not answer the card: no more card this turn.
+            questionSuppressed = true;
+          } else {
+            if (options.signal?.aborted) {
+              cancelled = true;
+              forcedQuestionText = undefined;
+              break;
+            }
+            const asked = messageContent(response.message);
+            const question = questionOf(asked) ?? forcedQuestionText;
+            const answered = question
+              ? await askFallbackQuestion(question)
+              : false;
+            forcedQuestionText = undefined;
+            if (!answered) {
+              if (options.signal?.aborted) cancelled = true;
+              break;
+            }
+            if (options.signal?.aborted) {
+              cancelled = true;
+              break;
+            }
+            if (steps >= maxSteps) {
+              finishReason = "max-steps";
+              log.warn(`Agent turn hit the ${maxSteps}-step limit`, {
+                sessionId,
+                turnId,
+              });
+              break;
+            }
+            continue;
+          }
+        }
+        forcedQuestionText = undefined;
+
         const owesAnotherStep =
           response.finishReason === "tool-calls" &&
           toolCalls.length > 0 &&
@@ -1791,6 +2039,45 @@ export class AgentLoopService extends Service {
         if (options.signal?.aborted) {
           cancelled = true;
           break;
+        }
+        if (!forcedTool) {
+          const ownTools = providerOwnTools(
+            llm,
+            usedSelection?.provider ?? primary.provider
+          );
+          let askable = false;
+          if (!ownTools && !questionSuppressed) {
+            const interactions = tryService<InteractionService>(
+              "harness-interactions"
+            );
+            const source = (entry.message as { source?: { kind?: string } })
+              .source?.kind;
+            askable =
+              source !== "schedule" &&
+              interactions !== undefined &&
+              (await interactions
+                .canAskQuestions(sessionId, ...args)
+                .catch(() => false));
+          }
+          const decision = decideTurnQuestion({
+            text: messageContent(response.message),
+            finishReason,
+            toolCalls: toolCalls.length,
+            aborted: options.signal?.aborted === true,
+            cancelled,
+            steps,
+            maxSteps,
+            offeredTools: (request.tools ?? []).map((tool) => tool.name),
+            providerOwnTools: ownTools,
+            askable,
+            suppressed: questionSuppressed,
+            questionCardOnQuestion: this.questionCardOnQuestion,
+          });
+          if (decision.force && decision.question) {
+            nextForcedTool = ASK_USER_TOOL_NAME;
+            forcedQuestionText = decision.question;
+            continue;
+          }
         }
         const stopPayload: AgentTurnStopPayload = {
           turnId,

@@ -1,6 +1,6 @@
 ---
 name: harness-plugin
-description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model. Do NOT use for the settings page and settings model of a plugin (harness-settings).
+description: Create, wire and enable a v2 plugin in the decaf harness (backend services/tools/controllers plus client UI contributions). Use when adding a new capability to the harness as a plugin, deciding where backend and frontend files go, attaching a panel/page to a UI slot, or registering a tool, model, controller or LLM provider. Uses plugins/dummy as the reference model. Do NOT use to turn a plugin on in an application, put a plugin component on a page, or configure another Angular app that uses the plugins (harness-consumer), for the settings page and settings model of a plugin (harness-settings), or to make a component (harness-ui-components).
 ---
 
 # Harness plugin: create and use
@@ -9,6 +9,7 @@ description: Create, wire and enable a v2 plugin in the decaf harness (backend s
 
 **This skill answers: what is a plugin and how does it declare itself?** How to make a component: `harness-ui-components`.
 How to make a settings page: `harness-settings`.
+To use a plugin in an application (turn it on, put its component on a page, configure another Angular app), `harness-consumer`.
 
 A plugin is an npm package under `plugins/<name>/` (workspace) with a
 `package.json#decaf.plugin` manifest. The package owns its whole capability:
@@ -22,6 +23,9 @@ only an example: `decaf.plugin.reference: true` in its `package.json` keeps it o
 ## Where each side registers
 
 Two sides, and each registers in its own plugin. The page says which places it has; a plugin asks for one of them by name.
+What the plugin needs to work goes in `start()`; what puts something in the page (slots it declares, the page of the right
+panel, a menu footer action, a shortcut registered from a setting) goes in `page()`, which runs after `start()` and only
+when the application passes `true` to `provideHarnessPlugins`.
 
 | Side | Says | File | Real example |
 |:--|:--|:--|:--|
@@ -29,7 +33,7 @@ Two sides, and each registers in its own plugin. The page says which places it h
 | The plugin that adds something | "put my panel in that place" | `plugins/<id>/src/ui/panels.ts` and `plugin.ts` | `plugins/terminal/src/ui/`; the smallest one is `plugins/dummy/src/ui/` |
 
 **Menu footer shortcut.** An icon button on the line of Log out, not a slot: `registerMenuFooterAction({ id, labelKey,
-icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `start()` and undone with
+icon, order, route, active? })` of `@decaf-ts/harness-core/ui/common`, called in `page()` and undone with
 `inject(DestroyRef).onDestroy(...)` (`plugins/remote/src/ui/plugin.ts`).
 
 ### The page side: declare the places
@@ -55,7 +59,7 @@ export const WORKSPACE_SLOTS: PanelSlots = {
 
 export class WorkspacesPlugin extends HarnessPlugin {
   readonly id = "workspaces";
-  override start(): void {
+  override page(): void {
     inject(DestroyRef).onDestroy(registerPanelSlots(WORKSPACE_SLOTS));
   }
 }
@@ -120,8 +124,8 @@ gives the other (`@uislot(Component, { place: "settings" })`).
 |:--|:--|
 | `plugins/<id>/src/ui/shell.ts` | exports the plugin class; it and all it reaches import no component |
 | `bin/plugin-list.mjs` (`npm run plugin-list`; also run by `npm start`, the builds and `test:frontend`) | writes `src/frontend/src/app/plugins/plugins.generated.ts`, the list of the plugins that have `src/ui/plugin.ts`, references left out. Never edited by hand |
-| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `texts`, `providers`, `start()`, the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
-| `plugins/core/src/ui/plugin/provide.ts` | turns each plugin of the list on and off with the server; off, its injector is destroyed and its texts stay |
+| `plugins/core/src/ui/plugin/plugin.ts` | `HarnessPlugin`: `id`, `panels`, `components` (selectors of the plugin components a page places by hand with `@uislot`: they get the plugin injector while it is on, and are not drawn while it is off), `texts`, `providers`, `start()` (what the plugin needs to work), `page()` (what puts something in the page, run after `start()` and only when the application passes `true`), `warm()` (the held reads run by the start owner after the first route; `background` ones never hold the splash), the settings section (`settingsGroup`, `sections`), `shortcuts` (its keyboard shortcuts, declared here and registered through `HARNESS_SHORTCUTS` of `@decaf-ts/harness-core/ui/common` while the plugin is on), and the constructor `super({ connection: { type, own } })`, both optional: no constructor means it shares the connection of the stored type ([updates](./references/updates.md)) |
+| `plugins/core/src/ui/plugin/provide.ts` | `provideHarnessPlugins(plugins, inPage = false)` turns each plugin of the list on and off with the server: `start()` runs either way; panels, declared `shortcuts` and `page()` only with `inPage` (`true` in this application). Off, its injector is destroyed and its texts stay |
 | `plugins/core/src/ui/plugin/panels.ts` | gives each panel to the owner of its slot, in any order of arrival; a panel whose slot has no owner is ignored |
 
 The core knows no page and names one slot only, `onboarding.step`, since it owns the onboarding window; the plugin mechanism (`plugins/core/src/ui/plugin/`) still names none. The application names no plugin.
@@ -154,7 +158,7 @@ In a place for one component the last panel registered wins. What a tab of the r
 
 **A new page adds its own** in the plugin that owns it: a host component and its registry in that plugin's `src/ui` (copy `bottom/`;
 the hosts of the Workspace page are in `plugins/workspaces/src/ui`), the host mounted by the page model with `@uislot`,
-and `"<page>.<place>"` declared with `registerPanelSlots` in `start()`. `entry.injector` is `null` while the plugin of the panel is off: the
+and `"<page>.<place>"` declared with `registerPanelSlots` in `page()`. `entry.injector` is `null` while the plugin of the panel is off: the
 owner decides what stays. Then add the row to the table above. `tests/unit/structure/plugin-list.test.ts` stops the application from
 naming a plugin: the import of the host by the page model needs an exception there, as `WORKSPACES_CONTRACT` is.
 
@@ -172,6 +176,7 @@ naming a plugin: the import of the host by the page model needs an exception the
 | Keep settings, or draw their page | a field of the plugin's one settings model, no component | skill `harness-settings` |
 | Keep a list of records | one `@table` model, one row per record | [persistence](./references/persistence.md) |
 | Receive something by itself (a change, output, images) | a source in the server, `observe` in the screen; the constructor only for a heavy flow | [updates](./references/updates.md) |
+| Hold a settings/status read across screens, or warm it at start | `HARNESS_READS.read` / `drop` (`READ_ITEM`) and `warm()`; no server announcement | [updates](./references/updates.md) |
 | Share data between server, screen or plugins | one model or type in the owner's `src/shared` | [feature-end-to-end](./references/feature-end-to-end.md) |
 | Give the board a column | a `boardColumn` contribution in the plugin bundle: `{ kind: "boardColumn", id, title, order, accepts: "<one status>", sourceId? }` (it becomes `<pluginId>:<id>`; an id equal to a status only announces the base column) | `src/backend/core/board/BoardColumnService.ts` |
 | Draw a screen, panel, menu or dialog | often nothing: reuse or wrap | skill `harness-ui-components` |
@@ -431,6 +436,25 @@ Activation is allowlist-only. Install does not activate. The plugins of
 Trust: an enabled plugin runs in-process with the full service graph,
 environment (LLM credentials) and network. No sandbox. Enable/install are
 trust-boundary changes.
+
+## A CLI of the providers plugin
+
+`plugins/providers/src/cli` runs the CLIs installed on this computer: `claude-cli` (Claude Code, over its agent SDK) and
+`codex-cli` (Codex, through `codex app-server` over stdio, JSON lines, one process for each conversation or message). A new
+CLI is a driver folder under `src/cli/backend/`, a line of `src/shared/clis.ts` and a line of `src/cli/backend/drivers.ts`.
+`CliGate` decides every approval; the chat mode reaches Codex only through `backend/codex/permission.ts`:
+
+| Mode | Sandbox | `approvalPolicy` | Who decides |
+|:--|:--|:--|:--|
+| `read-only`, `ask` | `read-only` | `untrusted` | the person, each write, command and tool that is not a read |
+| `edits` | permission profile `harness` | `untrusted` | writes in the workspace pass; the rest, the person |
+| `auto` | permission profile `harness` | `on-request` | what stays in the sandbox passes; what leaves it, the person |
+| `full` | `danger-full-access` | `untrusted` | the gate, with no question |
+
+The profile `harness` extends `:workspace` and gives each protected folder only `read`. With the login of the computer, the
+global `AGENTS.md` and the command rules (`rules/*.rules`) cannot be left out even when isolated; in `read-only` and `ask` a
+message is refused when the home in use has command rules. The rows of the CLIs tab never name another program than their
+own; the help texts per CLI live in `plugins/providers/src/ui/i18n`.
 
 ## 7. Tests
 

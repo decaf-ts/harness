@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-sandbox-bwrap",
-  "version": "0.2.0",
+  "version": "0.2.1-0",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/decaf-ts/harness.git"
@@ -88,9 +88,9 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
-    "@decaf-ts/core": "^1.1.0",
-    "@decaf-ts/db-decorators": "^1.0.0",
-    "@decaf-ts/logging": "^1.0.0",
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/logging": "^1.0.1-0",
     "reflect-metadata": "^0.2.2"
   },
   "engines": {
@@ -99,8 +99,8 @@
   "license": "AGPL-3.0",
   "module": "./lib/esm/index.js",
   "devDependencies": {
-    "@decaf-ts/for-testing": "^1.4.0",
-    "@decaf-ts/utils": "^2.3.0"
+    "@decaf-ts/for-testing": "^1.4.1-0",
+    "@decaf-ts/utils": "^2.3.1-0"
   },
   "author": "Tiago Venceslau",
   "bugs": {

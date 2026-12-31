@@ -11,7 +11,7 @@ import { MainComponent } from "../../components/main/main.component";
 import { SettingsMenuComponent } from "../../components/settings-menu/settings-menu.component";
 import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { DcfCheckboxComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessOnboardingRowComponent, HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessOnboardingRowComponent, DcfHarnessSettingsVideoAccelerationComponent, HarnessBrandingAssetRowComponent } from "@decaf-ts/harness-core/ui";
 
 @uilayout("ngx-decaf-section", true, 1)
 @model()
@@ -22,6 +22,7 @@ export class SettingsPage extends HarnessPageModel {
     MainComponent,
     HarnessBrandingAssetRowComponent,
     DcfHarnessOnboardingRowComponent,
+    DcfHarnessSettingsVideoAccelerationComponent,
   ];
 
   constructor(args: ModelArg<SettingsPage> = {}) {

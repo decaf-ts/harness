@@ -20,7 +20,9 @@ import {
   DcfHarnessSettingsItemComponent,
   type IHarnessPinChange,
 } from "@decaf-ts/harness-core/ui";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
+import { READ_ITEM } from "@decaf-ts/harness/shared";
 import { firstValueFrom } from "rxjs";
 import { APPROVAL_PIN_LENGTHS, DEFAULT_WORKSPACE_SETTINGS } from "../../../shared/settings.js";
 import { approvalPinTheme } from "./theme";
@@ -60,6 +62,7 @@ interface PinState {
 export class DcfHarnessWorkspacesApprovalPinComponent {
   protected readonly theme = approvalPinTheme;
   private readonly http = inject(HttpClient);
+  private readonly reads = inject(HARNESS_READS);
   private readonly base = `${inject(HARNESS_UI_API_BASE)}/workspace-settings`;
 
   /** `undefined` while it is not known. */
@@ -125,6 +128,7 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
     }
   }
 
+  /** Saves `approvalPinLength`, dropping the held workspace settings in `finally`, also on refusal. */
   private async saveLength(length: number): Promise<void> {
     if (length === this.digits()) return;
     this.error.set(null);
@@ -134,6 +138,8 @@ export class DcfHarnessWorkspacesApprovalPinComponent {
     } catch {
       this.lengthControl.setValue(String(this.digits()), { emitEvent: false });
       this.error.set("harness.pin.failed");
+    } finally {
+      this.reads.drop(READ_ITEM.WorkspaceSettings);
     }
   }
 

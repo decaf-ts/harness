@@ -35,3 +35,4 @@ export * from "./projects";
 export * from "./redaction";
 export * from "./workflowForm";
 export * from "./workflowGate";
+export * from "./file-link";

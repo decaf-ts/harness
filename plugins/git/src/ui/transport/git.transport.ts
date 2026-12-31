@@ -6,7 +6,12 @@
  */
 import { InjectionToken, type Provider, type Type } from "@angular/core";
 import type {
+  GitBranchChanges,
+  GitCommitSelection,
+  GitPushResult,
+  GitPushState,
   GitRemovalLoss,
+  GitViewOptions,
   GitBranchesView,
   GitDiffResult,
   GitFeatureConfig,
@@ -36,6 +41,16 @@ export interface GitTarget {
   readonly worktree?: string;
 }
 
+/** Extra options of a worktree diff read. */
+export interface GitDiffQuery {
+  /** Base revision: `HEAD` or a commit hash (diff from base to worktree). */
+  readonly base?: string;
+  /** Old path of a rename. */
+  readonly from?: string;
+  /** Ignore whitespace (`git diff -w`). */
+  readonly ignoreWhitespace?: boolean;
+}
+
 /** One durable session event, as much of it as the session lens reads. */
 export interface GitSessionEvent {
   readonly seq: number;
@@ -57,6 +72,7 @@ export interface IGitTransport {
   status(workspaceId: string, target?: GitTarget): Promise<GitStatusResult>;
   worktrees(workspaceId: string, target?: GitTarget): Promise<GitWorktreeList>;
   branches(workspaceId: string, target?: GitTarget): Promise<GitBranchesView | null>;
+  branchChanges(workspaceId: string, target?: GitTarget): Promise<GitBranchChanges>;
   log(workspaceId: string, count: number, skip: number, target?: GitTarget): Promise<GitLogEntry[]>;
   graph(
     workspaceId: string,
@@ -66,16 +82,31 @@ export interface IGitTransport {
   ): Promise<GitGraphResult>;
   diff(
     workspaceId: string,
-    path: string,
+    path: string | undefined,
     staged: boolean,
-    target?: GitTarget
+    target?: GitTarget,
+    query?: GitDiffQuery
   ): Promise<GitDiffResult>;
-  commitDiff(workspaceId: string, hash: string, target?: GitTarget): Promise<GitDiffResult>;
+  commitDiff(
+    workspaceId: string,
+    hash: string,
+    target?: GitTarget,
+    query?: Pick<GitDiffQuery, "ignoreWhitespace">
+  ): Promise<GitDiffResult>;
   show(workspaceId: string, rev: string, path: string, target?: GitTarget): Promise<GitShowResult>;
   file(workspaceId: string, path: string, target?: GitTarget): Promise<GitFileResult>;
   stage(workspaceId: string, path?: string, target?: GitTarget): Promise<void>;
   unstage(workspaceId: string, path?: string, target?: GitTarget): Promise<void>;
-  commit(workspaceId: string, message: string, target?: GitTarget): Promise<void>;
+  commit(
+    workspaceId: string,
+    message: string,
+    target?: GitTarget,
+    selection?: GitCommitSelection
+  ): Promise<void>;
+  /** Where the current branch stands for pushing. */
+  pushState(workspaceId: string, target?: GitTarget): Promise<GitPushState>;
+  /** Pushes the current branch to its push remote, never forcing. */
+  push(workspaceId: string, target?: GitTarget): Promise<GitPushResult>;
   discard(workspaceId: string, path: string, target?: GitTarget): Promise<void>;
   revert(workspaceId: string, hash: string, target?: GitTarget): Promise<void>;
   cherryPick(workspaceId: string, hash: string, target?: GitTarget): Promise<void>;
@@ -96,8 +127,14 @@ export interface IGitTransport {
   config(workspaceId: string): Promise<GitFeatureConfig>;
   /** Saves whether the diff viewer masks secrets. */
   setRedaction(workspaceId: string, redactDiff: boolean): Promise<unknown>;
+  /** Saves a partial set of the view options and answers all six. */
+  setViewOptions(workspaceId: string, patch: Partial<GitViewOptions>): Promise<GitViewOptions>;
   suggestInfo(workspaceId: string): Promise<GitSuggestInfo>;
-  suggest(workspaceId: string, target?: GitTarget): Promise<GitMessageSuggestion>;
+  suggest(
+    workspaceId: string,
+    target?: GitTarget,
+    selection?: GitCommitSelection
+  ): Promise<GitMessageSuggestion>;
   /** Where the branch stands against GitHub; `base` absent uses the default branch of the repository. */
   pullRequest(workspaceId: string, base?: string, target?: GitTarget): Promise<GitPullRequestView>;
   /** Pushes the confirmed commit and creates the pull request, answering a code when refused. */

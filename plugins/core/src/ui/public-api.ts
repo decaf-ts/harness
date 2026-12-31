@@ -58,6 +58,7 @@ export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/sett
 export * from "./shell";
 export { DcfHarnessOnboardingComponent } from "./components/onboarding/onboarding.component";
 export { DcfHarnessOnboardingStepHostComponent } from "./components/onboarding/step-host.component";
+export { DcfHarnessPluginHostComponent } from "./components/plugin-host/plugin-host.component";
 export {
   harnessOnboardingStepTheme,
   harnessOnboardingTheme,
@@ -128,6 +129,9 @@ export type { IHarnessApprovalQuestionTheme } from "./components/approval-questi
 export type { HarnessPinMode, IHarnessPinChange } from "./components/pin/pin.component";
 export type { IHarnessPinTheme } from "./components/pin/theme";
 export { HarnessBrandingAssetRowComponent } from "./components/settings/asset-row/asset-row.component";
+export { DcfHarnessSettingsVideoAccelerationComponent } from "./components/settings/video-acceleration/video-acceleration.component";
+export { harnessSettingsVideoAccelerationTheme } from "./components/settings/video-acceleration/theme";
+export type { IHarnessSettingsVideoAccelerationTheme } from "./components/settings/video-acceleration/theme";
 export { DcfHarnessSettingsCardComponent } from "./components/settings/card/card.component";
 export { harnessSettingsCardSurfaceClass } from "./components/settings/card/theme";
 export type { IHarnessSettingsCardTheme } from "./components/settings/card/theme";

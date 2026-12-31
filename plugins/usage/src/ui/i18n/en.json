@@ -130,7 +130,9 @@
           "resets": "Renews {date}",
           "readAt": "Numbers read {date}",
           "window": {
+            "5h": "5 hours",
             "week": "Week",
+            "weekModel": "Week, {model}",
             "window": "Window",
             "quota": "Quota"
           },

@@ -34,6 +34,7 @@ const FIELDS: readonly (readonly [string, string])[] = [
   ["instructionsFile", "agents.field.instructionsFile"],
   ["memory", "agents.field.memory"],
   ["handoff", "agents.field.handoff"],
+  ["rules", "agents.field.rules"],
 ];
 
 /** Text of a value for the difference: lists joined, booleans in words, absent left out. */
@@ -41,6 +42,14 @@ function valueText(value: unknown, label: VersionLabel): string {
   if (value === undefined || value === null) return "";
   if (typeof value === "boolean") return label(value ? "agents.value.yes" : "agents.value.no");
   if (Array.isArray(value)) return value.map(String).join(", ");
+  if (typeof value === "object") {
+    const record = value as Record<string, unknown>;
+    return Object.entries(record)
+      .flatMap(([key, entry]) =>
+        Array.isArray(entry) && entry.length ? [`${key}: ${entry.map(String).join(", ")}`] : []
+      )
+      .join("; ");
+  }
   return String(value);
 }
 

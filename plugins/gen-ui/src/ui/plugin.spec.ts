@@ -39,7 +39,7 @@ describe("the chat with the genui plugin turned off", () => {
         provideHttpClient(),
         provideHttpClientTesting(),
         provideGenui({ autoRelay: false }),
-        provideHarnessPlugins([new GenuiPlugin()]),
+        provideHarnessPlugins([new GenuiPlugin()], true),
         { provide: NgxMediaService, useValue: { isDarkModeSignal: signal(false), toggleClass: () => undefined } },
       ],
     });

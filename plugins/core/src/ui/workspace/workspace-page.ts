@@ -24,6 +24,12 @@ export interface HarnessWorkspacePage {
   refresh(): Promise<void>;
   selectWorkspace(workspaceId: string, moveDraft?: boolean): Promise<void>;
   newSession(): Promise<void>;
+  /**
+   * Opens a new conversation of the workspace beside the current one, with the focus.
+   * Absent on a page that cannot show two conversations.
+   * @returns {Promise<void>} resolves once the new conversation is on screen.
+   */
+  openSideConversation?(): Promise<void>;
 }
 
 /** Binds {@link HarnessWorkspacePage}; the application binds it to the service of the page. */

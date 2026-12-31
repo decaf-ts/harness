@@ -58,6 +58,17 @@ export class VoiceModelsController {
     return models().install(id, body?.replace, this.context);
   }
 
+  /**
+   * Links the file OpenWhispr already downloaded, checking size and SHA-256; 403 from another
+   * machine, 404 unknown, 409 installed or installing, 422 no matching file or wrong hash.
+   */
+  @Post("models/:id/import")
+  @HttpCode(202)
+  import(@Param("id") id: string, @Req() request: VoiceHttpRequest): Promise<VoiceInstallState> {
+    assertLocal(request);
+    return models().import(id, this.context);
+  }
+
   /** Stops that install; 403 from another machine, 404 unknown. */
   @Post("models/:id/cancel")
   @HttpCode(200)
@@ -87,11 +98,19 @@ export class VoiceModelsController {
     return gpu().enable(this.context);
   }
 
-  /** Turns it off and removes the packs; 403 from another machine. */
+  /** Turns it off; the installed driver packs stay on the disk. 403 from another machine. */
   @Post("gpu/disable")
   @HttpCode(200)
   disable(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {
     assertLocal(request);
     return gpu().disable(this.context);
+  }
+
+  /** Removes the downloaded driver packs from the disk; 403 from another machine. */
+  @Post("gpu/remove")
+  @HttpCode(200)
+  removePacks(@Req() request: VoiceHttpRequest): Promise<VoiceGpuView> {
+    assertLocal(request);
+    return gpu().remove(this.context);
   }
 }

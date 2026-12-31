@@ -38,6 +38,7 @@ import {
   NgxTranslateService,
   getNgxToast,
   generateRandomValue,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
 import { AgentChatService } from "../../services/AgentChatService";
@@ -87,16 +88,20 @@ import {
 import type { WorkspaceComposerDraft } from "../../services/workspace-composer";
 import { DcfHarnessChatReferenceChipComponent } from "../reference-chip/reference-chip.component";
 import {
+  harnessWorkspaceAtFilePickerTheme,
   harnessWorkspaceAttachmentInputTheme,
   harnessWorkspaceCaptureComposerTheme,
   harnessWorkspaceChatTheme,
+  harnessWorkspaceCommandPopupTheme,
   harnessWorkspaceComposerTheme,
   harnessWorkspaceCodeBlockTheme,
   harnessWorkspaceConversationTheme,
+  harnessWorkspaceGoalBarTheme,
   harnessWorkspaceGreetingTheme,
   harnessWorkspaceMarkdownTheme,
   harnessWorkspaceMessageActionsTheme,
   harnessWorkspaceMessageTheme,
+  harnessWorkspaceSlashCommandsTheme,
   harnessWorkspaceThinkingTheme,
   harnessWorkspaceToolTheme,
 } from "./theme";
@@ -179,6 +184,7 @@ function loadWidth(): number | null {
     DcfTranslatePipe,
     DcfHarnessChatAtFilePickerComponent,
     ShellResizeHandleComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: "./chat.component.html",
   styleUrl: "./chat.component.scss",
@@ -207,6 +213,13 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
   /** Composer theme override carrying the harness card look. */
   protected readonly composerTheme = harnessWorkspaceComposerTheme;
   protected readonly captureComposerTheme = harnessWorkspaceCaptureComposerTheme;
+  /** Dock overrides of the boxes above the composer: the shared dock box owns the surface and motion. */
+  protected readonly atFilePickerTheme = harnessWorkspaceAtFilePickerTheme;
+  protected readonly slashCommandsTheme = harnessWorkspaceSlashCommandsTheme;
+  protected readonly commandPopupTheme = harnessWorkspaceCommandPopupTheme;
+  protected readonly goalBarTheme = harnessWorkspaceGoalBarTheme;
+  /** Whether the goal strip is currently drawn. */
+  protected readonly goalShown = signal(false);
   /** Attachment-input theme override for the 28 px ghost-circle attach button. */
   protected readonly attachmentInputTheme = harnessWorkspaceAttachmentInputTheme;
   protected readonly minWidth = CHAT_MIN_WIDTH;

@@ -71,7 +71,7 @@ describe("WorkspacesPlugin", () => {
 
   const tab = () => rightPanelEntries().find(({ id }) => id === "x.tab");
   const start = (): void => {
-    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new WorkspacesPlugin()])] });
+    TestBed.configureTestingModule({ providers: [provideTranslateService(), provideHarnessPlugins([new WorkspacesPlugin()], true)] });
     setActivePlugins(["workspaces"]);
     TestBed.tick();
   };
@@ -134,7 +134,7 @@ describe("WorkspacesPlugin", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        provideHarnessPlugins([new WorkspacesPlugin()]),
+        provideHarnessPlugins([new WorkspacesPlugin()], true),
         {
           provide: WorkspaceService,
           useFactory: () => {

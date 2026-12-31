@@ -6,7 +6,7 @@
  * Workspace chat watches the signal and calls `insertAtCursor` once per request. The service
  * also implements the `WORKSPACE_FILES_CHAT` shape (`addReference(path)`) so the application
  * can provide that token with `useExisting`, and carries the host's file opener
- * (`registerFileOpener` / `openFile`) so chip and mention clicks open the Files tab.
+ * (`registerFileOpener` / `openFile`) so chip, mention and message-link clicks open the Files tab.
  */
 import { Injectable, signal } from "@angular/core";
 import { mentionToken } from "../mentions/utils";
@@ -40,6 +40,18 @@ export interface ComposerInsertionPoint {
   readonly end: number;
   /** Draft at that moment; the selection is only used while the draft is still this one. */
   readonly draft: string;
+}
+
+/**
+ * Where a file opens in its Files tab: the 1-based first and last lines, when the link named them.
+ * @interface ComposerFileTarget
+ * @memberOf module:harness-core/ui/workspace/composer-insert
+ */
+export interface ComposerFileTarget {
+  /** 1-based first line to show. */
+  readonly line?: number;
+  /** 1-based last line of the range; {@link line} when absent. */
+  readonly lineEnd?: number;
 }
 
 /**
@@ -89,14 +101,15 @@ export class DcfHarnessComposerInsertService {
   private focusSequence = 0;
 
   private caretReader: (() => ComposerInsertionPoint | null) | null = null;
-  private fileOpener: ((path: string) => void) | null = null;
+  private submitter: ((text: string) => Promise<void>) | null = null;
+  private fileOpener: ((path: string, target?: ComposerFileTarget) => void) | null = null;
 
   /**
    * Registers how the host opens one workspace-relative file in its Files tab.
-   * @param {Function} open - Opens or activates the Files tab of one path.
+   * @param {Function} open - Opens or activates the Files tab of one path, at the lines when given.
    * @returns {() => void} Disposer that removes the opener while it is still the registered one.
    */
-  registerFileOpener(open: (path: string) => void): () => void {
+  registerFileOpener(open: (path: string, target?: ComposerFileTarget) => void): () => void {
     this.fileOpener = open;
     return () => {
       if (this.fileOpener === open) this.fileOpener = null;
@@ -105,11 +118,14 @@ export class DcfHarnessComposerInsertService {
 
   /**
    * Opens one workspace-relative file in the host's Files tab; no-op without a registered opener.
+   * The opener receives only the path when no target is given.
    * @param {string} path - Workspace-relative path using `/` separators.
+   * @param {ComposerFileTarget} [target] - Lines to show, when the caller knows them.
    * @returns {void}
    */
-  openFile(path: string): void {
-    this.fileOpener?.(path);
+  openFile(path: string, target?: ComposerFileTarget): void {
+    if (target === undefined) this.fileOpener?.(path);
+    else this.fileOpener?.(path, target);
   }
 
   /**
@@ -141,6 +157,38 @@ export class DcfHarnessComposerInsertService {
   captureInsertion(): ComposerInsertionPoint | null {
     const point = this.caretReader?.() ?? null;
     return point && { ...point, sessionId: this.keyOf(point.sessionId) };
+  }
+
+  /**
+   * Gives the service the chat on screen that sends a message for another part of the page.
+   * @param {Function} submit - Sends the text as a message to the open conversation.
+   * @returns {() => void} Disposer that removes the submitter while it is still the registered one.
+   */
+  registerSubmit(submit: (text: string) => Promise<void>): () => void {
+    this.submitter = submit;
+    return () => {
+      if (this.submitter === submit) this.submitter = null;
+    };
+  }
+
+  /**
+   * Whether a chat on screen can take a submitted message.
+   * @returns {boolean} true while a chat on screen is registered.
+   */
+  canSubmit(): boolean {
+    return !!this.submitter;
+  }
+
+  /**
+   * Sends text as a message through the chat on screen, queued while it runs, leaving the composer
+   * draft alone.
+   * @param {string} text - Text of the message.
+   * @returns {boolean} `false`, sending nothing, when no chat is on screen.
+   */
+  submit(text: string): boolean {
+    if (!this.submitter) return false;
+    void this.submitter(text).catch(() => undefined);
+    return true;
   }
 
   /**

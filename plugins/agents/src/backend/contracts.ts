@@ -41,6 +41,9 @@ export const PERMISSION_PRESET_SERVICE_KEY = "harness-permissions";
 /** Service key of the settings of this plugin. */
 export const AGENTS_SETTINGS_SERVICE_KEY = "harness-agents-settings";
 
+/** Service key of the rules of this plugin. */
+export const AGENTS_RULES_SERVICE_KEY = "harness-agents-rules";
+
 /**
  * @description Refuse a route of the plugin to a limited remote device
  * @summary A limited device is refused in plain words, independently of the route list, as the

@@ -6,6 +6,11 @@
  */
 import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import {
+  type GitBranchChanges,
+  type GitCommitSelection,
+  type GitPushResult,
+  type GitPushState,
+  type GitViewOptions,
   type GitRemovalLoss,
   GitPluginError,
   type GitBranchesView,
@@ -29,7 +34,7 @@ import {
   type GitWorktreeList,
   type GitWorktreeRemoveResult,
 } from "../../shared/index";
-import type { GitHistoryPage, GitTarget, IGitTransport } from "./git.transport";
+import type { GitDiffQuery, GitHistoryPage, GitTarget, IGitTransport } from "./git.transport";
 
 /** Options of {@link GitClient}. */
 export interface IGitClientOptions {
@@ -65,6 +70,10 @@ export class GitClient implements IGitTransport {
     return this.get(workspaceId, "branches", target);
   }
 
+  branchChanges(workspaceId: string, target?: GitTarget): Promise<GitBranchChanges> {
+    return this.get(workspaceId, "branch-changes", target);
+  }
+
   log(
     workspaceId: string,
     count: number,
@@ -85,15 +94,30 @@ export class GitClient implements IGitTransport {
 
   diff(
     workspaceId: string,
-    path: string,
+    path: string | undefined,
     staged: boolean,
-    target?: GitTarget
+    target?: GitTarget,
+    query?: GitDiffQuery
   ): Promise<GitDiffResult> {
-    return this.get(workspaceId, "diff", target, { path, staged: staged || undefined });
+    return this.get(workspaceId, "diff", target, {
+      path,
+      staged: staged || undefined,
+      base: query?.base,
+      from: query?.from,
+      whitespace: query?.ignoreWhitespace ? "ignore" : undefined,
+    });
   }
 
-  commitDiff(workspaceId: string, hash: string, target?: GitTarget): Promise<GitDiffResult> {
-    return this.get(workspaceId, "commit-diff", target, { hash });
+  commitDiff(
+    workspaceId: string,
+    hash: string,
+    target?: GitTarget,
+    query?: Pick<GitDiffQuery, "ignoreWhitespace">
+  ): Promise<GitDiffResult> {
+    return this.get(workspaceId, "commit-diff", target, {
+      hash,
+      whitespace: query?.ignoreWhitespace ? "ignore" : undefined,
+    });
   }
 
   show(
@@ -117,8 +141,21 @@ export class GitClient implements IGitTransport {
     return this.post(workspaceId, "unstage", { path }, target);
   }
 
-  commit(workspaceId: string, message: string, target?: GitTarget): Promise<void> {
-    return this.post(workspaceId, "commit", { message }, target);
+  commit(
+    workspaceId: string,
+    message: string,
+    target?: GitTarget,
+    selection?: GitCommitSelection
+  ): Promise<void> {
+    return this.post(workspaceId, "commit", { message, ...selection }, target);
+  }
+
+  pushState(workspaceId: string, target?: GitTarget): Promise<GitPushState> {
+    return this.get(workspaceId, "push", target);
+  }
+
+  push(workspaceId: string, target?: GitTarget): Promise<GitPushResult> {
+    return this.post(workspaceId, "push", {}, target);
   }
 
   discard(workspaceId: string, path: string, target?: GitTarget): Promise<void> {
@@ -185,12 +222,20 @@ export class GitClient implements IGitTransport {
     return this.post(workspaceId, "redaction", { redactDiff });
   }
 
+  setViewOptions(workspaceId: string, patch: Partial<GitViewOptions>): Promise<GitViewOptions> {
+    return this.post(workspaceId, "view-options", patch);
+  }
+
   suggestInfo(workspaceId: string): Promise<GitSuggestInfo> {
     return this.get(workspaceId, "suggest");
   }
 
-  suggest(workspaceId: string, target?: GitTarget): Promise<GitMessageSuggestion> {
-    return this.post(workspaceId, "suggest", {}, target);
+  suggest(
+    workspaceId: string,
+    target?: GitTarget,
+    selection?: GitCommitSelection
+  ): Promise<GitMessageSuggestion> {
+    return this.post(workspaceId, "suggest", { ...selection }, target);
   }
 
   pullRequest(

@@ -35,6 +35,7 @@
           <h3 [class]="resolvedTheme().heading">
             <ngx-decaf-button
               type="button"
+              class="block! w-full"
               [unstyled]="true"
               [className]="resolvedTheme().row"
               [ariaExpanded]="open"
@@ -55,11 +56,17 @@
               } @else if (mark.kind === "icon") {
                 <ngx-decaf-icon [name]="mark.name" size="small" aria-hidden="true" />
               }
-              <span [ngClass]="resolvedTheme().name">{{ cli.label }}</span>
-              <span [ngClass]="resolvedTheme().status">
-                <span [ngClass]="resolvedTheme().dot[status]" [attr.data-status]="status" aria-hidden="true"></span>
+              <span [ngClass]="resolvedTheme().name" data-name>{{ cli.label }}</span>
+              <ngx-decaf-badge
+                size="small"
+                shape="rounded"
+                fill="light"
+                [color]="badgeColor(status)"
+                className="shrink-0"
+                [attr.data-status]="status"
+              >
                 {{ "harness.ai.providers.status." + status | translate }}
-              </span>
+              </ngx-decaf-badge>
               <ngx-decaf-icon
                 [ngClass]="open ? resolvedTheme().chevron + ' rotate-180' : resolvedTheme().chevron"
                 name="chevron-down"

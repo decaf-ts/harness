@@ -69,6 +69,11 @@ const transport: AgentsTransport = {
   teams: async () => [],
   settings: async () => SETTINGS,
   saveSettings: async () => SETTINGS,
+  rules: async () => [{ id: 'ask-user', name: 'Ask with the question card', text: 'Ask with the question card.', on: true, global: true, builtin: true }],
+  createRule: async () => { throw new globalThis.Error('not used'); },
+  updateRule: async () => { throw new globalThis.Error('not used'); },
+  deleteRule: async () => { throw new globalThis.Error('not used'); },
+  restoreRule: async () => { throw new globalThis.Error('not used'); },
   approvalAccess: async () => ({ secret: null }),
 };
 

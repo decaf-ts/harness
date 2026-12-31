@@ -59,6 +59,34 @@ plugins/<id>/src/
 
 Keyboard focus (`focus-visible:outline-*` and the focus rings of menus, selectors and rows) takes `--dcf-harness-color-brand-primary` - the theme's brand purple, replaced by every palette. The focus border of the composer and of form fields stays the grey `--dcf-harness-alias-border-focus` (a decision the owner left open, TICKET-23-12-2026-01).
 
+## Icon-only buttons and tooltips
+
+An icon-only button names itself with the kit tooltip `[ngx-decaf-tooltip]` (`DcfTooltipDirective`),
+never with a native `title` or `[title]`. Keep the accessible name (`ariaLabel`/`aria-label`); the
+directive describes the control and leaves its own name untouched.
+
+```html
+<ngx-decaf-button
+  type="button"
+  [unstyled]="true"
+  [ariaLabel]="'harness.git.comment.add' | translate"
+  [ngx-decaf-tooltip]="{ text: ('harness.git.comment.add' | translate), limit: 0, position: 'bottom' }"
+  (clickEvent)="commentRequest.emit()"
+>
+  <ngx-decaf-icon name="message" [size]="13" aria-hidden="true" />
+</ngx-decaf-button>
+```
+
+- `limit: 0` shows the balloon for any text length; the default `limit` of 30 hides short labels.
+- A parent element must not carry a native `title` over a kit tooltip: the browser shows the native
+  one on top of the balloon. Put the text on the control that needs it (or a `[ngx-decaf-tooltip]` on
+  that control) and leave the ancestor without `title`.
+- The directive removes its balloon on destroy, so a row that leaves a virtualised list leaves no
+  tooltip behind.
+- `tests/unit/structure/icon-button-tooltips.test.ts` fails on an icon-only button in any plugin
+  template that uses a native `title`; its pending table of older offenders outside `plugins/git`
+  only goes down.
+
 ## Folder and names
 
 Copy the structure of `plugins/core/src/ui/components/settings/tabs/`: `<name>.component.ts` (`@Dynamic()`, standalone, `OnPush`, `templateUrl`, `styleUrl`), `.component.html`, `.component.scss`, `theme.ts` (`I...Theme` interface and a `as const satisfies` class map), `.component.spec.ts` (`decaf-angular-testing`), `README.md`, and one `export { ... } from` line in `public-api.ts`.

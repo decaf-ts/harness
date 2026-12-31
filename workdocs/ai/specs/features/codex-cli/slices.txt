@@ -1,0 +1,5 @@
+done|codex-1|The driver contract and the gate serve any CLI
+done|codex-2|Codex: program, login, profiles, models and quota
+done|codex-3|Codex: conversation, resume, images, stop and isolation
+done|codex-4|Codex: approvals, questions and activity, offered by the server
+done|codex-5|Codex on the screens, texts and documentation

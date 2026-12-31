@@ -16,6 +16,7 @@
  * is mounted by each settings page and only starts it.
  * @memberOf module:app/components/settings-menu
  */
+import { DOCUMENT } from '@angular/common';
 import { ChangeDetectionStrategy, Component, Injectable, computed, effect, inject, signal, type Type, untracked } from '@angular/core';
 import { takeUntilDestroyed, toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
@@ -149,6 +150,7 @@ export class SettingsMenuService {
   private readonly pageService = inject(PageService);
   private readonly api = inject(HarnessApiClient);
   private readonly router = inject(Router);
+  private readonly document = inject(DOCUMENT);
   private readonly notices = inject(DcfHarnessNoticesService);
   /** Route base of the settings page. */
   private readonly base = '/settings';
@@ -192,6 +194,8 @@ export class SettingsMenuService {
   private owns = false;
   /** Sequence guard for asynchronous plugin settings loads. */
   private mainSeq = 0;
+  /** Section shown last: a move to another one starts its content at the top. */
+  private lastSection: string | null = null;
   /** Last load of each page-store key: a newer load of the same key replaces the one in flight. */
   private readonly loads = new Map<string, number>();
   /** Read under way of a form drawn while its plugin was off, by page-store key. */
@@ -274,6 +278,7 @@ export class SettingsMenuService {
     const plugin = pluginFromUrl(this.router.url);
     if (plugin === undefined) {
       this.mainSeq++;
+      this.lastSection = null;
       this.clearPages();
       return;
     }
@@ -289,6 +294,37 @@ export class SettingsMenuService {
       return;
     }
     void this.loadMain(plugin);
+  }
+
+  /** Puts the settings content at its top when the section changes; a `#tab` change keeps the position. */
+  private scrollTop(): void {
+    // The settings page scrolls inside the `ion-content` of `DcfPageComponent`, which Ionic keeps
+    // mounted across sections; the shell `<main>` never overflows. The settings page is the one
+    // that hosts `app-main`; Ionic keeps a cached page `.ion-page-hidden` until its transition
+    // reveals it, after `NavigationEnd`, so the hidden class is not a filter. Without that marker
+    // (a bare chain in tests), every page scroller found is reset.
+    const contents = Array.from(
+      this.document.querySelectorAll?.<HTMLElement>('[data-testid="root-shell-main"] .ion-page ion-content') ?? []
+    );
+    const owned = contents.filter((content) => !!content.querySelector('app-main'));
+    for (const content of owned.length ? owned : contents) this.resetContentScroll(content);
+  }
+
+  /** Sets the scroll element of one `ion-content` to its top, as `DcfHarnessSettingsRowsComponent` resolves it. */
+  private resetContentScroll(content: HTMLElement): void {
+    const get = (content as unknown as { getScrollElement?: () => Promise<HTMLElement> }).getScrollElement;
+    if (typeof get === 'function') {
+      void Promise.resolve(get.call(content))
+        .then((element) => {
+          if (element) element.scrollTop = 0;
+        })
+        .catch(() => {
+          content.scrollTop = 0;
+        });
+      return;
+    }
+    const scroller = content.shadowRoot?.querySelector<HTMLElement>('.inner-scroll') ?? content;
+    scroller.scrollTop = 0;
   }
 
   /** Drops what the section on screen published. */
@@ -327,6 +363,10 @@ export class SettingsMenuService {
         return;
       }
       key = first.key;
+    }
+    if (key !== this.lastSection) {
+      this.lastSection = key;
+      this.scrollTop();
     }
     let entry = findPluginSettings(key, this.entries());
     if (!entry) {
@@ -383,6 +423,8 @@ export class SettingsMenuService {
    * Loads one section, or one part of a tab, into its page-store key. A failed load is tried again only
    * there, so the others keep what was typed. A `quiet` load leaves on screen what is there until it ends; when
    * it fails, the error takes the place of the form, which says that the plugin is off.
+   * A section that belongs to a plugin waits for its status before calling `load`, so a plugin that is
+   * off is asked nothing; a section without a plugin starts its values without waiting for the statuses.
    */
   private async loadSection(
     entry: PluginSettingsEntry | undefined,
@@ -408,12 +450,20 @@ export class SettingsMenuService {
       reload: (saved: Record<string, unknown>) => this.refreshModel(entry, saved, page),
     });
     try {
-      // The status comes first: a plugin that is off serves none of the routes `load` reads.
-      const statuses = await this.notices.pluginStatuses().catch((): HarnessPluginStatus[] => []);
-      if (stale()) return;
       const id = entry.plugin ?? entry.switches;
-      const plugin = id ? statuses.find((status) => statusOfPlugin(status, id)) : undefined;
-      const off = !!entry.plugin && !!plugin && !plugin.enabled;
+      // The status comes first only for a section of a plugin: one that is off serves none of the
+      // routes `load` reads. A section with no plugin starts its values before the statuses answer.
+      const statusRead = id
+        ? this.notices.pluginStatuses().catch((): HarnessPluginStatus[] => [])
+        : Promise.resolve<HarnessPluginStatus[]>([]);
+      let plugin: HarnessPluginStatus | undefined;
+      let off = false;
+      if (entry.plugin) {
+        const statuses = await statusRead;
+        if (stale()) return;
+        plugin = statuses.find((status) => statusOfPlugin(status, id!));
+        off = !!plugin && !plugin.enabled;
+      }
       // A layout is code of the browser: loading it asks nothing to the server.
       const layout = off && entry.component ? await entry.load?.(this.api) : undefined;
       if (stale()) return;
@@ -427,9 +477,19 @@ export class SettingsMenuService {
         return;
       }
       // The routes of a plugin that is off do not exist: its form shows the defaults of the model.
-      const values: Record<string, unknown> = off
-        ? (layout ?? {})
-        : await (entry.load ? entry.load(this.api) : Promise.resolve({ id: entry.key }));
+      const valuesRead: Promise<Record<string, unknown>> = off
+        ? Promise.resolve(layout ?? {})
+        : entry.load
+          ? Promise.resolve().then(() => entry.load!(this.api))
+          : Promise.resolve({ id: entry.key });
+      // A read that fails while the statuses are still pending is reported when awaited below.
+      valuesRead.catch(() => undefined);
+      if (!plugin && id) {
+        const statuses = await statusRead;
+        if (stale()) return;
+        plugin = statuses.find((status) => statusOfPlugin(status, id));
+      }
+      const values = await valuesRead;
       if (stale()) return;
       this.pageService.clear(page, 'state', 'error', 'retry');
       if (entry.component) {

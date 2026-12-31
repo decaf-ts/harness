@@ -1,9 +1,10 @@
 <div
-  [class]="preview() ? theme.pane : theme.tab"
+  [class]="embedded() ? theme.embedded : preview() ? theme.pane : theme.tab"
   [ngStyle]="preview() ? { height: height() + 'px' } : null"
   data-testid="git-diff"
+  [attr.data-embedded]="embedded() ? 'true' : null"
 >
-  @if (preview()) {
+  @if (preview() && !bare()) {
     <ngx-decaf-harness-resize-handle
       edge="top"
       [value]="height()"
@@ -15,6 +16,7 @@
       (commitEvent)="heightEvent.emit($event)"
     />
   }
+  @if (!embedded()) {
   <div [class]="theme.head">
     @if (preview()) {
       @if (operation(); as op) {
@@ -36,11 +38,11 @@
       <span [class]="theme.badge" role="status">{{ 'harness.git.redaction.banner' | translate }}</span>
     }
     @if (ref()) {
-      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" [disabled]="loading()" data-testid="git-diff-refresh" (clickEvent)="refresh()">
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.refresh' | translate), limit: 0, position: 'bottom' }" [disabled]="loading()" data-testid="git-diff-refresh" (clickEvent)="refresh()">
         <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
       </ngx-decaf-button>
       @if (preview() && host?.openDiff) {
-        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.openTab' | translate" data-testid="git-diff-open-tab" (clickEvent)="openInTab()">
+        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.openTab' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.diff.openTab' | translate), limit: 0, position: 'bottom' }" data-testid="git-diff-open-tab" (clickEvent)="openInTab()">
           <ngx-decaf-icon name="arrow-up-right" size="small" aria-hidden="true" />
         </ngx-decaf-button>
       }
@@ -56,11 +58,12 @@
       </ngx-decaf-button>
     }
     @if (preview()) {
-      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.close' | translate" data-testid="git-diff-close" (clickEvent)="closeEvent.emit()">
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.close' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.diff.close' | translate), limit: 0, position: 'bottom' }" data-testid="git-diff-close" (clickEvent)="closeEvent.emit()">
         <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
       </ngx-decaf-button>
     }
   </div>
+  }
   <div [class]="theme.body">
     @if (loading()) {
       <p [class]="theme.message" role="status">{{ 'harness.git.loading' | translate }}</p>
@@ -87,7 +90,7 @@
       }
       @for (file of views(); track file.key) {
         <div data-testid="git-diff-file">
-          @if (!operation()) {
+          @if (!operation() && !embedded()) {
             <button type="button" [class]="theme.file" [disabled]="!file.expandable" [attr.aria-expanded]="file.expandable ? file.open : null" (click)="toggleFile(file.key)">
               <ngx-decaf-icon [name]="file.open ? 'chevron-down' : 'chevron-right'" size="small" aria-hidden="true" />
               <span [class]="theme.filePath">{{ file.path }}@if (file.from) { ← {{ file.from }}}</span>
@@ -114,10 +117,67 @@
                 [previousStart]="item.previousStart"
                 [currentStart]="item.currentStart"
                 [lineTemplate]="draw"
+                [sideBySide]="embedded()?.sideBySide === true"
+                [wrap]="embedded() ? embedded()!.wrap !== false : true"
+                [gutterBar]="!!embedded()"
+                [lineAction]="embedded() && embedded()!.comments !== false ? lineActionLabel() : undefined"
+                [lineFooter]="embedded() && embedded()!.comments !== false ? commentFooter : undefined"
+                [activeLine]="embedded() ? commentLine() : null"
+                (activeLineChange)="embedded() ? onCommentLine($event) : null"
+                [rangeEnd]="embedded() ? commentRangeEnd() : null"
+                (rangeEndChange)="embedded() ? commentRangeEnd.set($event) : null"
+                [markAnchor]="embedded() ? markAnchor() : null"
+                (markAnchorChange)="embedded() ? markAnchor.set($event) : null"
+                [markEnd]="embedded() ? markEnd() : null"
+                (markEndChange)="embedded() ? markEnd.set($event) : null"
               />
               @for (note of item.notes; track $index) {
                 <p [class]="theme.note">{{ note }}</p>
               }
+            } @else if (embedded()) {
+              @let meta = foldMetaOf(item.segment);
+              <div [class]="theme.foldRow" data-testid="git-fold">
+                @if (meta.up) {
+                  <ngx-decaf-button
+                    class="inline-flex size-5 shrink-0"
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.foldArrow"
+                    data-testid="git-fold-up"
+                    [ariaLabel]="'harness.git.diff.foldArrowUp' | translate"
+                    [attr.aria-label]="'harness.git.diff.foldArrowUp' | translate"
+                    [ngx-decaf-tooltip]="{ text: ('harness.git.diff.foldArrowUp' | translate), limit: 0, position: 'bottom' }"
+                    (clickEvent)="revealFold(file.file, file.key, item.segment, 'up')"
+                  >
+                    <ngx-decaf-icon name="chevron-up" [size]="12" aria-hidden="true" />
+                  </ngx-decaf-button>
+                }
+                <ngx-decaf-button
+                  class="block min-w-0 flex-1"
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.fold + ' flex-1'"
+                  data-testid="git-fold-text"
+                  (clickEvent)="revealFold(file.file, file.key, item.segment, 'all')"
+                >
+                  {{ 'harness.git.diff.unchanged' | translate: { count: item.segment.count } }}@if (meta.header) {<span [class]="theme.foldHeader">{{ meta.header }}</span>}
+                </ngx-decaf-button>
+                @if (meta.down) {
+                  <ngx-decaf-button
+                    class="inline-flex size-5 shrink-0"
+                    type="button"
+                    [unstyled]="true"
+                    [className]="theme.foldArrow"
+                    data-testid="git-fold-down"
+                    [ariaLabel]="'harness.git.diff.foldArrowDown' | translate"
+                    [attr.aria-label]="'harness.git.diff.foldArrowDown' | translate"
+                    [ngx-decaf-tooltip]="{ text: ('harness.git.diff.foldArrowDown' | translate), limit: 0, position: 'bottom' }"
+                    (clickEvent)="revealFold(file.file, file.key, item.segment, 'down')"
+                  >
+                    <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />
+                  </ngx-decaf-button>
+                }
+              </div>
             } @else {
               @let state = foldState(file.key, item.index, item.segment);
               <button type="button" [class]="theme.fold" data-testid="git-diff-fold" [disabled]="state !== 'open'" [attr.aria-expanded]="state === 'open' ? item.open : null" (click)="openFold(file.key, item.index, item.segment, file.file)">
@@ -140,4 +200,19 @@
   @for (token of tokens; track $index) {
     <span [class]="tokenClass(token)">{{ token.text }}</span>
   }
+</ng-template>
+
+
+<ng-template #commentFooter let-line let-side="side" let-range="range" let-close="close">
+  <ngx-decaf-harness-git-comment-box
+    [line]="range?.from ?? line.number"
+    [lineEnd]="range?.to ?? line.number"
+    [removed]="side === 'previous'"
+    [sendDisabled]="!canSubmit()"
+    [text]="commentDraft()"
+    (textChange)="commentDraft.set($event)"
+    (sendEvent)="sendComment(line, range, $event, close)"
+    (addEvent)="addComment(line, range, $event, close)"
+    (closeEvent)="close()"
+  />
 </ng-template>

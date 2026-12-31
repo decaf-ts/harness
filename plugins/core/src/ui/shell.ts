@@ -15,6 +15,7 @@ export type {
   HarnessPluginSettings,
   SettingsGroup,
   SettingsSection,
+  WarmRead,
 } from "./plugin/plugin";
 export type {
   HarnessShortcutBinding,
@@ -30,8 +31,14 @@ export { HARNESS_SHORTCUTS, shortcutDefaults } from "./shortcuts";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";
-export { DcfHarnessConnectionService, HARNESS_UPDATES } from "./connection/connection.service";
+export { HARNESS_PAGE_TRANSITION_MS, harnessPageTransition, provideHarnessPageTransition } from "./provide";
+export type { HarnessPageTransitionOptions } from "./provide";
+export { activePluginWarmers, clearPluginWarmer, setPluginWarmer } from "./plugin/warm";
+export { activePluginsKnown } from "./plugin/plugin-activity";
+export { DcfHarnessConnectionService, HARNESS_READS, HARNESS_UPDATES } from "./connection/connection.service";
 export type { HarnessUpdates } from "./connection/connection.service";
+export { ReadCache } from "./connection/ReadCache";
+export type { ReadCacheOptions } from "./connection/ReadCache";
 export {
   DcfHarnessNoticesService,
   applyPluginStatuses,
@@ -65,3 +72,5 @@ export type {
   OnboardingStepProps,
   OnboardingStepStatus,
 } from "./onboarding";
+export { generalSettingsValues } from "../shared/settings";
+export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";

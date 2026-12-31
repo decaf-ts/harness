@@ -32,6 +32,8 @@ npm run lib:sync   # build the new for-angular and link it here
 
 To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. Run `npm run lib:sync` again after every install.
 
+When a sibling `for-angular` checkout has matching installed `@angular/*` packages (for example in the decaf-ts workspace's local symlink farm), the `postinstall` hook (`npm run link:angular`) links `node_modules/@angular/<package>` to the sibling's packages so both trees resolve one physical `@angular/core`. Run `npm run link:angular` manually after an `--ignore-scripts` install or after the umbrella `npm run npm-link`. Installs without a sibling `for-angular` checkout are left unchanged. This links only `node_modules/@angular/*`; `@decaf-ts/*` dependencies always resolve from the npm registry. The same hook also points `src/frontend/node_modules` at the root `node_modules` so the Angular project resolves the single installed copy when it is absent after a fresh install.
+
 > **Temporary: the new for-angular is not in production yet.** Until it is published, two things are needed:
 >
 > - **`legacy-peer-deps=true` in `.npmrc`.** The harness uses Ionic 9 and the published `for-angular` accepts only Ionic 8, so without this option npm stops with `ERESOLVE`. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.

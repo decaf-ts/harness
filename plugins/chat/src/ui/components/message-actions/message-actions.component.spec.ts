@@ -178,16 +178,22 @@ describe('DcfHarnessChatMessageActionsComponent', () => {
     expect(actionButton(fixture, 'fork')).toBeNull();
   });
 
-  it('shows a tooltip title mirroring the accessible name on every icon-only action', () => {
+  it('shows the kit tooltip mirroring the accessible name on every icon-only action', () => {
     const fixture = mount({ role: 'assistant', canEdit: true });
 
     const actions = ['copy', 'vote-up', 'vote-down', 'edit', 'delete'];
     for (const action of actions) {
       const host = element(fixture).querySelector(`ngx-decaf-button[data-action="${action}"]`) as HTMLElement;
       expect(host, `host for ${action}`).not.toBeNull();
-      expect(host.getAttribute('title'), `title for ${action}`).toBe(
+      expect(host.hasAttribute('title'), `title for ${action}`).toBe(false);
+      expect(host.classList.contains('dcf-tooltip-parent'), action).toBe(true);
+      host.dispatchEvent(new MouseEvent('mouseenter'));
+      fixture.detectChanges();
+      expect(host.querySelector('.dcf-tooltip')?.textContent, action).toBe(
         host.querySelector('button')?.getAttribute('aria-label')
       );
+      host.dispatchEvent(new MouseEvent('mouseleave'));
+      fixture.detectChanges();
     }
   });
 

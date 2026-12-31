@@ -83,7 +83,7 @@ describe("browser documentation", () => {
   });
 
   it("[C64] ships no code of the desktop carrier", () => {
-    const found = [...sources("plugins/browser/src"), ...sources("src/frontend/src")]
+    const found = sources("plugins/browser/src")
       .filter(([, text]) => /__TAURI__|@tauri-apps|tauri::/i.test(text))
       .map(([path]) => path);
     expect(found).toEqual([]);

@@ -64,6 +64,7 @@ The vendored `upstream/deepseek` tree is a reference-only copy of the original p
 > | Any plugin: models, persistence, services, routes, tools, registration | [`harness-plugin`](./workdocs/ai/skills/harness-plugin/SKILL.md) |
 > | Any screen, panel, menu or form | [`harness-ui-components`](./workdocs/ai/skills/harness-ui-components/SKILL.md) |
 > | A settings page or settings model | [`harness-settings`](./workdocs/ai/skills/harness-settings/SKILL.md) |
+> | Git plugin screens: components, tooltips, line marking, modal file viewer, flat list | [`harness-git`](./workdocs/ai/skills/harness-git/SKILL.md) |
 >
 > A feature with data and a screen needs both, read before the first file. The usual mistakes they prevent: a plugin with settings
 > and no model, a second settings model where a field was enough, settings kept in a JSON file or in the browser, and a hand-made
@@ -110,6 +111,8 @@ npm run integrations:sync # build the local integrations checkout and copy it in
 
 To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. Run `npm run lib:sync` again after every install.
 
+When a sibling `for-angular` checkout has matching installed `@angular/*` packages (for example in the decaf-ts workspace's local symlink farm), the `postinstall` hook (`npm run link:angular`) links `node_modules/@angular/<package>` to the sibling's packages so both trees resolve one physical `@angular/core`. Run `npm run link:angular` manually after an `--ignore-scripts` install or after the umbrella `npm run npm-link`. Installs without a sibling `for-angular` checkout are left unchanged. This links only `node_modules/@angular/*`; `@decaf-ts/*` dependencies always resolve from the npm registry. The same hook also points `src/frontend/node_modules` at the root `node_modules` so the Angular project resolves the single installed copy when it is absent after a fresh install.
+
 > **Temporary: the new for-angular is not in production yet.** Until it is published, two things are needed:
 >
 > - **`legacy-peer-deps=true` in `.npmrc`.** The harness uses Ionic 9 and the published `for-angular` accepts only Ionic 8, so without this option npm stops with `ERESOLVE`. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.
@@ -123,6 +126,7 @@ The desktop app for Linux opens Decaf Harness in its own window, with no reposit
 
 ```bash
 npm run desktop:release    # runs build, build:plugins, build:client, desktop:pack and desktop:deb in order; prints the .deb path
+npm run desktop:install    # runs desktop:release and installs the built .deb through the graphical password box (pkexec)
 npm run desktop:pack       # compiled server, plugins, built page and pinned Bubblewrap -> desktop/pack
 node desktop/scripts/check-clean-start.mjs   # proves the packed server starts alone, repository and home hidden
 npm run desktop:deb        # builds decaf-harness_<version>_amd64.deb

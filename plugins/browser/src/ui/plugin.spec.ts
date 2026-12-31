@@ -19,7 +19,7 @@ describe("BrowserPlugin", () => {
 
   it("has one Browser tab while on, and keeps the card and the close of the browser while off", async () => {
     TestBed.configureTestingModule({
-      providers: [provideTranslateService(), provideHarnessPlugins([new WorkspacesPlugin(), new BrowserPlugin()])],
+      providers: [provideTranslateService(), provideHarnessPlugins([new WorkspacesPlugin(), new BrowserPlugin()], true)],
     });
     TestBed.tick();
     expect(entries()).toHaveLength(1);

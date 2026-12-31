@@ -2,6 +2,7 @@ import { afterEach, describe, expect, vi } from "vitest";
 import "reflect-metadata";
 import { query } from "@anthropic-ai/claude-agent-sdk";
 import type { ProviderModelRecord } from "../../../src/shared/models/CustomProviderModel";
+import { ClaudeDriver } from "../../../src/cli/backend/claude/ClaudeDriver";
 import { fakeQuery } from "./fake-query";
 import { openBench, otherDriver, type CliBench } from "./support";
 
@@ -39,8 +40,8 @@ describe("the models of a CLI", () => {
     vi.mocked(query).mockImplementation(sdk.implementation as never);
     const view = await bench.service.update("claude", { on: true });
     expect(view.models).toEqual([
-      { id: "large", name: "Large", reasoningEfforts: ["low", "max"] },
-      { id: "small", name: "Small" },
+      { id: "large", name: "Large", vision: true, reasoningEfforts: ["low", "max"] },
+      { id: "small", name: "Small", vision: true },
     ]);
     expect(bench.llm.effortsOf("claude-cli", "large")).toEqual(["low", "max"]);
     expect(bench.llm.effortsOf("claude-cli", "small")).toEqual([]);
@@ -51,6 +52,28 @@ describe("the models of a CLI", () => {
         strictMcpConfig: true,
       }),
     ]);
+  });
+
+  it("[C9] Claude CLI models read images and other CLIs do not", async () => {
+    bench = await openBench([
+      { label: "Claude Code", driver: new ClaudeDriver() },
+      { label: "Other", driver: otherDriver() },
+    ]);
+    bench.install();
+    const sdk = fakeQuery({
+      models: async () => [{ value: "large", displayName: "Large" }],
+    });
+    vi.mocked(query).mockImplementation(sdk.implementation as never);
+    const claude = await bench.service.update("claude", { on: true });
+    expect(claude.models).toEqual([{ id: "large", name: "Large", vision: true }]);
+    expect(bench.llm.providerDescriptor("claude-cli")?.modelCapabilities).toEqual({
+      large: { vision: true },
+    });
+    const other = await bench.service.update("other", { on: true });
+    expect(other.models.every(({ vision }) => vision !== true)).toBe(true);
+    const otherDescriptor = bench.llm.providerDescriptor("other-cli");
+    expect(otherDescriptor?.modelCapabilities?.large).toMatchObject({ vision: false });
+    expect(otherDescriptor?.modelCapabilities?.small).toMatchObject({ vision: false });
   });
 
   it("C11 a failed fetch changes nothing", async () => {

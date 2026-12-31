@@ -155,13 +155,13 @@
           <div [class]="theme.cardBody">
             <section [class]="theme.panel">
               <h3 [class]="theme.panelHead">
-                <span [class]="theme.tagInput">INPUT</span> {{ 'harness.evals.caseInput' | translate }}
+                <span [class]="theme.tagInput">{{ 'harness.evals.inputTag' | translate }}</span> {{ 'harness.evals.caseInput' | translate }}
               </h3>
               <pre [class]="theme.code" data-slot="code" data-state="neutral">{{ result.input }}</pre>
             </section>
             <section [class]="theme.panel">
               <h3 [class]="theme.panelHead">
-                <span [class]="theme.tagModel">MODEL</span> {{ 'harness.evals.modelOutput' | translate }}
+                <span [class]="theme.tagModel">{{ 'harness.evals.modelTag' | translate }}</span> {{ 'harness.evals.modelOutput' | translate }}
               </h3>
               <pre
                 [class]="!result.passed ? theme.codeFail : theme.code"
@@ -175,7 +175,7 @@
             </section>
             <section [class]="theme.panel">
               <h3 [class]="theme.panelHead">
-                <span [class]="theme.tagGraders">GRADERS</span> {{ 'harness.evals.scoring' | translate }}
+                <span [class]="theme.tagGraders">{{ 'harness.evals.gradersTag' | translate }}</span> {{ 'harness.evals.scoring' | translate }}
               </h3>
               @for (score of result.graderScores; track score.graderId) {
                 <div [class]="theme.grade">

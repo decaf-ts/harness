@@ -2,7 +2,10 @@ import { SlicePipe } from "@angular/common";
 import { Component, signal, viewChild } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
+import { DcfListComponent } from "@decaf-ts/for-angular";
+import type { Model } from "@decaf-ts/decorator-validation";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessSettingsRowsComponent } from "./rows.component";
@@ -37,6 +40,33 @@ class BoxHostComponent {
 
 @Component({
   imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [pageSize]="12">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem"><button type="button">{{ row.id }} {{ row.on }}</button></div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class PageSizeHostComponent {
+  readonly rows = signal(rowsOf(30));
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
+  host: { "data-long": "" },
+  template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [pageSize]="12">
+    @for (row of rows() | slice: 0 : list.count(); track row.id) {
+      <div role="listitem"><button type="button">{{ row.id }} {{ row.on }}</button></div>
+    }
+  </ngx-decaf-harness-settings-rows>`,
+})
+class LongHostComponent {
+  readonly rows = signal(rowsOf(100));
+  readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
+}
+
+@Component({
+  imports: [DcfHarnessSettingsRowsComponent, SlicePipe],
   template: `<ngx-decaf-harness-settings-rows #list [rows]="rows()" [total]="total()" [moreError]="error()" (moreEvent)="asked.push(rows().length)">
     @for (row of rows() | slice: 0 : list.count(); track row.id) {
       <div role="listitem">{{ row.id }}</div>
@@ -51,13 +81,14 @@ class PagedHostComponent {
   readonly list = viewChild.required(DcfHarnessSettingsRowsComponent);
 }
 
-type Host = HostComponent | BoxHostComponent | PagedHostComponent;
+type Host = HostComponent | BoxHostComponent | PageSizeHostComponent | LongHostComponent | PagedHostComponent;
 
 describe("DcfHarnessSettingsRowsComponent", () => {
   let fixture: ComponentFixture<Host>;
   let root: HTMLElement;
   let page: HTMLElement;
   let box: HTMLElement | undefined;
+  let pageHeight = 400;
   const drawn = (): HTMLElement[] => [...root.querySelectorAll<HTMLElement>('ion-list [role="listitem"]')];
   const until = (count: number): Promise<void> =>
     vi.waitFor(() => {
@@ -65,14 +96,14 @@ describe("DcfHarnessSettingsRowsComponent", () => {
       expect(drawn()).toHaveLength(count);
     });
   const scroller = (): HTMLElement => root.querySelector<HTMLElement>('[data-testid="settings-rows-scroller"]')!;
-  /** jsdom has no layout: the page (and the box, when the list has one) shows 400px of rows of 40px; the rest is 50px. */
+  /** jsdom has no layout: the page (and the box, when the list has one) shows `pageHeight` of rows of 40px; the rest is 50px. */
   const layout = (): void => {
     const hosts = (element: Element): boolean => element === page || element === box;
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
-      return hosts(this) ? 400 : 50;
+      return hosts(this) ? pageHeight : 50;
     });
     vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: Element) {
-      return hosts(this) ? 400 : 50;
+      return hosts(this) ? pageHeight : 50;
     });
     vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: Element) {
       return hosts(this) ? drawn().length * 40 : 50;
@@ -85,7 +116,7 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     await new Promise((resolve) => setTimeout(resolve, 20));
     target.dispatchEvent(new Event("scroll"));
   };
-  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PagedHostComponent): void => {
+  const mount = (host: typeof HostComponent | typeof BoxHostComponent | typeof PageSizeHostComponent | typeof LongHostComponent | typeof PagedHostComponent): void => {
     TestBed.configureTestingModule({
       imports: [host],
       providers: [provideTranslateService(), provideRouter([])],
@@ -102,6 +133,7 @@ describe("DcfHarnessSettingsRowsComponent", () => {
 
   beforeEach(() => {
     box = undefined;
+    pageHeight = 400;
   });
 
   afterEach(() => {
@@ -141,6 +173,70 @@ describe("DcfHarnessSettingsRowsComponent", () => {
     expect(drawn()).toHaveLength(120);
     expect(drawn()[60].textContent).toContain("60 true");
     expect(document.activeElement).toBe(button);
+  });
+
+  it("draws the page size given, and adds that many on each scroll", async () => {
+    mount(PageSizeHostComponent);
+    await until(12);
+    await scroll();
+    await until(24);
+    await scroll();
+    await until(30);
+  });
+
+  it("adds pages by itself while the scroll host fits them, stops when it overflows, and resumes on resize", async () => {
+    pageHeight = 1000;
+    mount(LongHostComponent);
+    // 12 rows (480px) fit, 24 (960px) fit, 36 (1440px) overflow.
+    await until(36);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(drawn()).toHaveLength(36);
+    pageHeight = 2000;
+    window.dispatchEvent(new Event("resize"));
+    // 48 rows (1920px) fit, 60 (2400px) overflow.
+    await until(60);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(drawn()).toHaveLength(60);
+  });
+
+  it("adds nothing while the scroll host has zero height", async () => {
+    pageHeight = 0;
+    mount(LongHostComponent);
+    await until(12);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    fixture.detectChanges();
+    expect(drawn()).toHaveLength(12);
+  });
+
+  it("stops asking for pages when a refresh does not grow the count, and retries when the viewport changes", async () => {
+    pageHeight = 0;
+    mount(LongHostComponent);
+    await until(12);
+    const list = fixture.debugElement.query(By.directive(DcfListComponent)).componentInstance as DcfListComponent<Model>;
+    let calls = 0;
+    vi.spyOn(list, "refresh").mockImplementation(async () => {
+      calls += 1;
+      list.refreshing.set(true);
+      await Promise.resolve();
+      list.refreshing.set(false);
+    });
+    const pump = async (): Promise<void> => {
+      for (let i = 0; i < 30; i++) {
+        fixture.detectChanges();
+        await Promise.resolve();
+      }
+    };
+    pageHeight = 1000;
+    window.dispatchEvent(new Event("resize"));
+    await pump();
+    // The refresh did not grow the count: the component asked once and stopped.
+    expect(calls).toBe(1);
+    pageHeight = 2000;
+    window.dispatchEvent(new Event("resize"));
+    await pump();
+    expect(calls).toBe(2);
   });
 
   it("draws a short list whole, restarts on other rows and can draw all of them", async () => {

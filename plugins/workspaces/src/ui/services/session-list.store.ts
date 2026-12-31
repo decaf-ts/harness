@@ -31,7 +31,7 @@ import { Subject, auditTime, catchError, debounceTime, finalize, firstValueFrom,
 import type { Observable } from "rxjs";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
-import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
+import { HARNESS_READS, HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import type { HarnessUpdates } from "@decaf-ts/harness-core/ui/shell";
 import { OpenInAppClient } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
@@ -215,6 +215,8 @@ export class DcfHarnessWorkspacesListStore {
   private agentsWorkspace: string | null = null;
   /** Agents generation: a newer read wins and an older answer is ignored. */
   private agentsTurn = 0;
+  /** Reads shared by the page for the open-in-app list. */
+  private readonly reads = inject(HARNESS_READS);
 
   /** Workspace scope; `null` renders every workspace grouped, and an empty text waits for one. Signal of the list input. */
   workspaceId: Signal<string | null> = signal<string | null>(null);
@@ -1662,7 +1664,7 @@ export class DcfHarnessWorkspacesListStore {
 
   /** The client that lists and launches the applications of this computer. */
   private openInClientInstance(): OpenInAppClient {
-    this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.() });
+    this.openInClient ??= new OpenInAppClient(this.apiBase, { token: this.apiToken?.(), reads: this.reads });
     return this.openInClient;
   }
 

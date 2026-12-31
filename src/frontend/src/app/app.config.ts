@@ -7,7 +7,6 @@ import {
   provideDecafDarkMode,
   provideDecafDynamicComponents,
   provideDecafI18nConfig,
-  provideDecafPageTransition,
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
@@ -31,7 +30,7 @@ import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
-import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { provideHarnessPageTransition, provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
@@ -54,6 +53,7 @@ import { HarnessAgentCommandTransport } from './transport/harness-agent-command.
 import { HarnessApiClient } from './services/harness-api.client';
 import { HarnessShortcutsService } from './services/harness-shortcuts.service';
 import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
+import { DcfHarnessStartService } from './start/start.service';
 
 /** First path of a page -> id of the plugin that draws it; its menu item is gone while the plugin is off. */
 const PLUGIN_PATHS: Record<string, string> = { orchestration: "board", projects: "projects", "studio/workflows": "studio.workflows" };
@@ -104,8 +104,9 @@ export const appConfig: ApplicationConfig = {
       inject(ThemePaletteService);
       inject(ThemeModeService);
       inject(HarnessShortcutsService);
+      inject(DcfHarnessStartService).start();
     }),
-    provideDecafPageTransition(),
+    provideHarnessPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(DEFAULT_THEME_MODE),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
@@ -148,6 +149,6 @@ export const appConfig: ApplicationConfig = {
         .pipe(filter((event) => event instanceof NavigationEnd))
         .subscribe(() => void notices.pageEntered());
     }),
-    provideHarnessPlugins(HARNESS_PLUGINS),
+    provideHarnessPlugins(HARNESS_PLUGINS, true),
   ],
 };

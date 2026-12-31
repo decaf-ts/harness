@@ -22,6 +22,7 @@ import { DcfHarnessChatMessageActionsComponent } from '../message-actions/messag
 import { DcfHarnessChatConversationComponent } from '../conversation/conversation.component';
 import { DcfHarnessChatModelSelectorComponent } from '../model-selector/model-selector.component';
 import { CHAT_WIDTH_STORAGE_KEY, DcfHarnessChatComponent } from './chat.component';
+import { harnessWorkspaceChatTheme } from './theme';
 import { setupChat } from './testing';
 
 const COMMAND_TRANSPORT = {
@@ -243,6 +244,51 @@ describe('DcfHarnessChatComponent with any host', () => {
     button('Clear goal')!.click();
     await chat.flush();
     expect(chat.host.clearGoal).toHaveBeenCalledTimes(1);
+  });
+
+  it('stacks every box above the composer in the shared dock, hidden goal included', async () => {
+    const stack = root().querySelector('[data-testid="workspace-composer-dock"]')!;
+    const goalDock = root().querySelector('[data-testid="workspace-goal-dock"]')!;
+    const composer = root().querySelector('[data-testid="workspace-composer-card"]')!;
+    expect(stack.contains(composer)).toBe(false);
+    expect(stack.compareDocumentPosition(composer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(goalDock.classList.contains('hidden')).toBe(true);
+    chat.host.goal.set({
+      id: 'g1',
+      revision: 1,
+      objective: 'Ship the redesign',
+      phase: 'active',
+      maxGoalRounds: 4,
+      roundsStarted: 0,
+      createdAt: 1,
+      updatedAt: 1,
+      activation: 'armed',
+    });
+    chat.host.approvalSecret.set('token');
+    chat.host.pendingQuestion.set({
+      id: 'q1',
+      sessionId: 's',
+      kind: 'question',
+      status: 'pending',
+      payload: { questions: [{ question: 'Which colour?', options: [{ label: 'red' }] }] },
+      createdAt: 1,
+      updatedAt: 1,
+    });
+    await chat.flush();
+    await chat.flush();
+    expect(goalDock.classList.contains('hidden')).toBe(false);
+    const docks = [...stack.children] as HTMLElement[];
+    expect(docks).toHaveLength(3);
+    expect(docks[0]).toBe(root().querySelector('[data-testid="workspace-question-dock"]'));
+    expect(docks[1]).toBe(root().querySelector('[data-testid="workspace-approval-secret"]')!.parentElement);
+    expect(docks[2]).toBe(goalDock);
+    for (const dock of docks) {
+      for (const token of harnessWorkspaceChatTheme.dockBox.split(' ')) {
+        expect(dock.classList.contains(token)).toBe(true);
+      }
+    }
+    const form = root().querySelector<HTMLFormElement>('[data-testid="workspace-approval-secret"]')!;
+    expect(form.querySelector('button')!.classList.contains('ml-auto')).toBe(true);
   });
 
   it('shows goal and schedule messages as collapsible trigger notices, not user text', async () => {
@@ -730,7 +776,10 @@ describe('DcfHarnessChatComponent with any host', () => {
     it('draws it in the dock of the approvals and sends the choice', async () => {
       await show(asked('q1', [ONE]));
       const dock = root().querySelector('[data-testid="workspace-question-dock"]')!;
-      expect(dock.classList.contains('backdrop-blur-sm')).toBe(true);
+      for (const token of harnessWorkspaceChatTheme.dockBox.split(' ')) {
+        expect(dock.classList.contains(token)).toBe(true);
+      }
+      expect(dock.classList.contains('backdrop-blur-sm')).toBe(false);
       expect(card()!.textContent).toContain('Which colour?');
       expect(card()!.textContent).toContain('cold');
       await pick(1);

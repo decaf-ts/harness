@@ -82,7 +82,7 @@ describe("open-in-app packaging and boundaries", () => {
         /from\s+["'][^"']*(src\/backend\/server|src\/frontend|src\/ui)/
       );
       expect(content).not.toMatch(
-        /from\s+["']@decaf-ts\/harness(?:\/|["'])/
+        /from\s+["']@decaf-ts\/harness(?!\/shared["'])(?:\/|["'])/
       );
     }
   });

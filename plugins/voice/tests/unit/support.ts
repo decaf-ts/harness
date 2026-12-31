@@ -108,6 +108,17 @@ export class FakeInstaller {
     if (known?.state === "ready" && plan && "destination" in plan && this.made.has(plan.destination)) {
       if (!existsSync(this.path(plan.destination))) return { id, state: "absent" };
     }
+    // A marker written by an import is an install, as the host installer reads it.
+    if (plan && "destination" in plan) {
+      const marker = this.path(plan.destination, "INSTALLED.json");
+      if (existsSync(marker)) {
+        try {
+          if (JSON.parse(readFileSync(marker, "utf8")).id === plan.id) return { id, state: "ready" };
+        } catch {
+          // An unreadable marker is not an install.
+        }
+      }
+    }
     return { ...(known ?? { id, state: "absent" }) };
   }
 

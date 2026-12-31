@@ -36,6 +36,7 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
+  DcfTooltipDirective,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -53,6 +54,7 @@ import {
   type TaskView,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
 import {
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
@@ -135,6 +137,7 @@ function pathKey(path: string): string {
     RouterLink,
     DcfButtonComponent,
     DcfIconComponent,
+    DcfTooltipDirective,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
     DcfHarnessModalSectionComponent,
@@ -224,6 +227,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly baseUrl = inject(HARNESS_UI_API_BASE, { optional: true }) ?? "";
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
+  private readonly reads = inject(HARNESS_READS);
   private client: IGitTransport | undefined;
   private openInClient: OpenInAppClient | null = null;
   private openInLoaded = false;
@@ -396,7 +400,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
 
   private loadOpenInApps(): void {
     if (this.openInLoaded || !isPluginActive("open-in-app")) return;
-    const client = (this.openInClient ??= new OpenInAppClient(this.baseUrl, { token: this.token?.() }));
+    const client = (this.openInClient ??= new OpenInAppClient(this.baseUrl, { token: this.token?.(), reads: this.reads }));
     void client
       .apps()
       .then(async (apps) => {
@@ -543,7 +547,7 @@ export class DcfHarnessGitWorktreesComponent implements IDecafComponent, OnInit 
     const appId = item.id.slice("open-in:".length);
     const entry = this.openInApps().find(({ app }) => app.id === appId);
     if (!entry) return;
-    const client = this.openInClient ?? new OpenInAppClient(this.baseUrl, { token: this.token?.() });
+    const client = this.openInClient ?? new OpenInAppClient(this.baseUrl, { token: this.token?.(), reads: this.reads });
     void client
       .launch(row.registered.workspaceId, appId)
       .then((reason) => {

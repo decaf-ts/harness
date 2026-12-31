@@ -24,6 +24,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { voiceBackendOptions, type VoiceEngineId } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError, type VoiceCaptureFailure } from "../../helpers/capture-error";
 import { DictationRun, type DictationResult } from "../../helpers/dictation";
+import { isDesktopApp } from "../../helpers/desktop";
 import { keepFocus } from "../../helpers/focus";
 import { engineFailure } from "../../helpers/format";
 import { DcfHarnessVoiceDevicesService } from "../../services/devices.service";
@@ -112,6 +113,10 @@ export class DcfHarnessVoiceCaptureTestComponent {
       const { resolved } = await this.transport.status();
       if (turn !== this.turn) return;
       this.used.set(resolved);
+      if (resolved === "browser" && isDesktopApp()) {
+        this.fail(new VoiceCaptureError("noRecognition", this.translate.instant("voice.engine.noBrowser") as string));
+        return;
+      }
       await this.run.start({
         engine: resolved,
         locale: this.translate.currentLang,

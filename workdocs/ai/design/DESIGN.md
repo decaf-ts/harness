@@ -381,18 +381,36 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   centres the greeting and the composer stack (`justify-center`), the page hides its footer row and
   shows one row above the composer: workspace selector, existing branch selector, and (git plugin
   active) the worktree checkbox at the far end. The workspace and branch menus open above the
-  composer card. The row lives in a strip behind the card, same width as the card: own surface
-  made from existing tokens (`color-mix` between the card surface and the page surface, no new hex,
-  no border, no shadow), rounded on top, while the card sits in front with its own surface, border
-  and four rounded corners, overlapping the strip by the composer radius (`20px`) so the strip shows
-  behind the two top corners. The card's focus border covers only the card. Keyboard order
-  is row controls then prompt. On the first message the strip disappears, the footer returns, the
-  composer settles to its bottom place with a short motion (none under reduced motion) and the
+  composer card. The row lives in the shared dock strip behind the card, same width as the card:
+  own surface made from existing tokens (`color-mix` between the card surface and the page surface,
+  no new hex, no border, no shadow), rounded on top, while the card sits in front with its own
+  surface, border and four rounded corners, overlapping the strip by the composer radius (`20px`) so
+  the strip shows behind the two top corners. The card's focus border covers only the card. Keyboard
+  order is row controls then prompt. On the first message the strip disappears, the footer returns,
+  the composer settles to its bottom place with a short motion (none under reduced motion) and the
   prompt keeps focus; an already-loaded conversation never shows the empty layout. A narrow page
   wraps the row to two lines, growing the strip while the card keeps the same overlap. Worktree is
   chosen per conversation, starts from `autoIsolate`, and is created only when the first message is
   sent; while creating, the notice says so and ignores another send, and a failure keeps the draft
   and shows the reason with no send. With git off the row holds only the workspace selector.
+- Boxes above the composer: every box that opens above the composer (the `@` file picker, the `/`
+  command menu, the command popup, the question dock, the approval dock with its escalation warning,
+  the PIN or credential form and the goal bar) goes through the one dock box of the chat (`dockBox`
+  and its enter/leave in `plugins/chat/src/ui/components/chat/theme.ts`): the same surface, width,
+  side inset, rounded top corners, straight bottom and composer-radius overlap as the new-conversation
+  strip, with no card of its own inside and no gap. Card-like boxes (question, approval with its
+  escalation warning, PIN or credential form and goal bar) take 16 px side padding and 12 px top
+  padding to clear the 20 px corners; list boxes (the `@` picker, `/` menu and command popup) take
+  a smaller comfortable padding of 12 px at the sides and 8 px at the top. Both keep 12 px of empty
+  bottom padding visible above the composer line once the 20 px radius is tucked behind the card
+  (32 px bottom padding); the new-conversation strip keeps its present 12 px/4 px padding and 4 px
+  above the line. Two at once stack, each overlapping the one below
+  by the composer radius, so only the lowest touches the composer card and the card stays in front
+  with its own corners; the overlap covers empty bottom padding only. A box rises from behind the
+  composer with a 200 ms ease-out move and fade (`dcf-dock-rise`), leaves with a 100 ms fade when it
+  can, plays none under reduced motion and re-animates only when it opens again, never while a list is
+  filtered by typing. Boxes taller than the space scroll inside, vertically only and never
+  horizontally; action buttons stay at the right and text wraps whole.
 - The attach button renders the shared attachment-input fallback `ngx-decaf-harness-chat-icon name="plus"`
   (Tabler `tabler-plus`) at 14 px; the workspace no longer passes the `/assets/harness/icons/plus.svg`
   mask glyph.
@@ -402,17 +420,17 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   the last segment with the full name in `title` and the `Branch: <name>` accessible name; it
   comes from `GET /workspaces/:workspaceId/branch` (`WorkspaceRegistry` + lazy `GitService`),
   absent for non-repos/unreadable branches.
-- Goal strip: when the open conversation has an incomplete goal, one compact `ngx-decaf-card` strip sits
-  above the composer stack (inside the composer column, same 768 px column minus 16 px and centred; the
-  new-conversation strip and message box keep their layout). It carries a 14 px `target` glyph, the
+- Goal strip: when the open conversation has an incomplete goal, one compact box sits in the shared
+  dock above the composer (the full 768 px composer column; the new-conversation strip and message box
+  keep their layout). It carries a 14 px `target` glyph, the
   13 px/24 px medium phase label (`Ongoing Goal`, `Inactive Goal`, `Paused Goal`, `Blocked Goal`), the
-  truncated 13 px muted objective and 28 px icon actions in order edit, clear and pause or resume
+  13 px muted objective and 28 px icon actions in order edit, clear and pause or resume
   (`pencil`, `trash`, `pause`/`play`). A blocked goal shows its blocker reason as the strip title; the
   active-unknown state keeps pause disabled; the edit form swaps the strip for a linked `sr-only` label
   and `ngx-decaf-text-area` with check and x actions; a rejected mutation shows a 12 px danger alert
   inline; a complete, absent or cleared goal renders nothing. All colours and radii are `--dcf-harness-*`
   tokens and library card/button surfaces in both palettes; 28 px actions keep the `dcf-touch-target-hit`
-  hit area. The strip truncates the objective so it never scrolls horizontally at 390 px.
+  hit area. The objective wraps whole so it never scrolls horizontally at 390 px.
 - Turn activity (placement A): between the user message and the assistant message a 28 px header
   button (8 px padding-bottom, 1 px column divider, 14 px muted text to foreground on hover in
   100 ms, chevron) reads `Working for Ns` while live (1 s tick), `Completed in <duration>`
@@ -438,6 +456,28 @@ While a turn runs the composer stays editable: Enter and Send do what the "Send 
   active mark). Activation scrolls the matching user message to the top of the transcript
   scroller; the active mark tracks the top-area user message while scrolling and items/previews
   update live while a reply streams; motion respects `prefers-reduced-motion`.
+
+### Git changes panel
+
+The right panel's Changes screen holds one header, a collapsible file list and an inline diff list.
+Header controls sit in one never-wrapping line: file-list toggle (pressed while shown), Git Graph,
+branch dropdown (`base → branch`, `↑n ↓m` upstream counts, searchable local branches), filter dropdown
+(Unstaged, Staged, All branch changes, Last turn; `branch` disabled without a base), a "Large diff" chip
+above 100 files or 5000 changed lines (hidden under 390 px), Commit (icon only under 480 px) and the
+`⋯` panel menu with right-aligned muted hints (`Ctrl+P`, `Ctrl+Shift+Y`, `Ctrl+F`). File position may be
+Left (220 px, resizable 180–360 px), Right or Automatic (stacked above the diff list under 640 px;
+under 480 px the list is an overlay drawer). The file list shows one row per file with chevron/type icon,
+name and muted folder, status letter and locale counts (or "binary"), viewed toggle, Open file (hidden
+outside the workspace) and more menu; below it Commits lists All changes, Uncommitted changes and branch
+commits with Load more (+20). The diff list draws sticky file rows followed by embedded diffs with both
+line numbers, a 3 px gutter bar on changed lines, folds labelled "n unchanged lines" with the hunk header
+(first fold up arrow, last down, between hunks both; arrow reveals 20 lines, text all), side-by-side,
+wrap, a find bar with "n of m" and a line comment box under the focused `+` (brand focus). The commit
+dialog is a headless small modal (branch and totals, 5-row message with Generate, Include unstaged plus
+file list, three action rows with Ctrl+⏎ hint); the Git Graph is an xlarge modal table (Graph, Description,
+Date, Author, Commit; HEAD highlight; ref chips; row details; Load more up to 1000) shared read-only with
+the footer branch selector. Colours follow the harness tokens (brand primary focus, green added, red
+deleted/conflict, muted metadata, danger role delete); no product names appear in the texts.
 
 ### Menu/sidebar
 

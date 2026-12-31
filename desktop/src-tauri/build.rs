@@ -7,6 +7,8 @@ fn main() {
             "splash_retry",
             "splash_close",
             "restart_app",
+            "restart_app_at",
+            "page_ready",
             "orb_drag_start",
             "orb_drag_end",
             "orb_resize",

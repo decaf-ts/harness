@@ -38,6 +38,7 @@ import { followTheme } from "../../../../ui/helpers/theme";
 import { reasonOf, textOf } from "../../../../ui/helpers/values";
 import type { CliProfileView, CliUsage, CliUsageWindow } from "../../../shared/contracts";
 import { CLI_TERMINAL_PROFILE } from "../../../shared/models/CliProvider";
+import { cliHelpKey } from "../../helpers/cli-help";
 import { DcfHarnessProvidersCliService } from "../../services/cli.service";
 import { CLI_TRANSPORT } from "../../transport/cli.transport";
 import { harnessProvidersQuotaTheme, type IHarnessProvidersQuotaTheme } from "./theme";
@@ -103,6 +104,8 @@ export class DcfHarnessProvidersQuotaComponent implements IDecafComponent {
   protected readonly copied = signal("");
 
   protected readonly options = computed(() => this.profiles().map(({ id, name }) => ({ value: id, text: name })));
+  /** Help of the login token, in the words of the program of the CLI on screen. */
+  protected readonly tokenHelp = computed(() => cliHelpKey(this.state.view()?.id ?? "", "token"));
   /** What the logins depend on: another CLI, another login state, the switch or a new read. */
   private readonly key = computed(() => {
     const view = this.state.view();

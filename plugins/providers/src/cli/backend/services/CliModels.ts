@@ -68,6 +68,7 @@ export class CliModels {
     const models = row.models.filter(({ enabled }) => enabled !== false);
     if (!row.on || !models.length || !llmCore || !registerLlmProvider) return;
     this.requireFree(row.id);
+    const driverVision = this.host.known(row.id).driver.vision === true;
     const contribution: ProviderContributionLike = {
       kind: "llm-provider",
       id: cliProviderId(row.id),
@@ -75,9 +76,12 @@ export class CliModels {
       models: models.map(({ id }) => id),
       defaultModel: models[0].id,
       modelSettings: Object.fromEntries(
-        models.map(({ id, reasoningEfforts }) => [
+        models.map(({ id, reasoningEfforts, vision }) => [
           id,
-          { vision: false, ...(reasoningEfforts?.length ? { efforts: [...reasoningEfforts] } : {}) },
+          {
+            vision: vision ?? driverVision,
+            ...(reasoningEfforts?.length ? { efforts: [...reasoningEfforts] } : {}),
+          },
         ])
       ),
       contextWindows: Object.fromEntries(

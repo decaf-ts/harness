@@ -326,7 +326,7 @@ src/
       task/      the task engine (`TaskService`, `TaskFlowService`, `TaskDelivery`, checks, budget, review, history): board cards, the orchestration of a team and the tasks of a conversation
                  (`talk.ts` whom an agent may ask and who may ask for code, `chain.ts` the limits of a chain, `room.ts` the room lines an agent has not read and the answer turn, `agentActivity.ts` what an agent does now)
       prompt/    system prompt and tool-schema assembly
-      agent/     Agent model + turn/step loop
+      agent/     Agent model + turn/step loop; AgentRulesService (`harness-agent-rules`) is the one owner of which rules hold (built-in `ask-user` rule and the user's rules pushed by the agents plugin), read by the `harness:agent-rules` prompt section
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
       project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages
@@ -365,7 +365,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
                the updates items `BrowserView` (`[viewId, sessionId]`) and `BrowserInstall` (`all`), with a WebSocket connection of the plugin's own
   chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle
   commands/    custom slash commands: the command files of the user and of each workspace, their switches, the import from other agents, the `/custom-commands` routes and the settings layout (`plugins/commands/src/ui`, `@decaf-ts/harness-commands/ui`); the dispatcher and the built-in commands stay in core
-  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the one Markdown reader (`ngx-decaf-harness-markdown`, `plugins/core/src/ui/components/markdown`, `@decaf-ts/harness-core/ui/markdown`), the one menu (`ngx-decaf-harness-menu`, `plugins/core/src/ui/components/menu`, `@decaf-ts/harness-core/ui`), the code block and the inline text diff the chat, git and gen-ui draw (`components/code-block`, `components/artifact-diff`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`; stale-read and slow-turn-off guards, bounded notice join, statuses resynced once the stream is open), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`; what many plugins take besides settings is in `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`: API types, attachments, mentions, lazy loading and active plugins, preferences, theme services, workspace contracts, modal, `ngx-decaf-harness-resize-handle`, theme mode, artifact diff and code block), the undrawn components live in `plugins/core/src/ui/undrawn` (shell, rail, breadcrumb, command palette, path input, scoped credentials and integrations; no route or slot draws them yet), `components/run-graph-mini/` (`ngx-decaf-harness-run-graph-mini`) is the small map of the workflow canvas, and the token stylesheets (`variables.css`, `tokens.css`) live in `plugins/core/src/ui/styles`. `components/home-row/` (`ngx-decaf-harness-home-row`) is the global folder row of the onboarding step and Settings > General; `components/folder-field/` (`ngx-decaf-harness-folder-field`) and `components/folder-browser/` (`ngx-decaf-harness-folder-browser`) are the shared folder field and browser, `components/decisions/` (`ngx-decaf-harness-decisions`) is the shared decision card of the board drawer's open question, and `components/onboarding-settings/` is the core general-settings step (`core.onboarding-settings`, order 25)
+  core/        general and theme settings: the one `GeneralSettings` model, its route and the settings page with the tabs Generals and Theme, plus the settings card, item, form, section and tabs (`plugins/core/src/ui/components/settings`, `@decaf-ts/harness-core/ui`), the one Markdown reader (`ngx-decaf-harness-markdown`, `plugins/core/src/ui/components/markdown`, `@decaf-ts/harness-core/ui/markdown`), the one menu (`ngx-decaf-harness-menu`, `plugins/core/src/ui/components/menu`, `@decaf-ts/harness-core/ui`), the code block and the inline text diff the chat, git and gen-ui draw (`components/code-block`, `components/artifact-diff`, `@decaf-ts/harness-core/ui`), the shared notices service that keeps the tab's single notice stream open while visible and holds the plugin statuses and settings sections (`DcfHarnessNoticesService`, `plugins/core/src/ui/services/notices.service.ts`; stale-read and slow-turn-off guards, bounded notice join, statuses resynced once the stream is open), the base class of a plugin in the browser, `HarnessPlugin` (`plugins/core/src/ui/plugin`, `@decaf-ts/harness-core/ui/shell`, with `provideHarnessPlugins(plugins, inPage)` and `ngx-decaf-harness-plugin-host`) and the slot contract: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and its outlet `ngx-decaf-harness-slot-outlet`, all in `@decaf-ts/harness-core/ui/slots`; what many plugins take besides settings is in `@decaf-ts/harness-core/ui/common` (`plugins/core/src/ui/common.ts`: API types, attachments, mentions, lazy loading and active plugins, preferences, theme services, workspace contracts, modal, `ngx-decaf-harness-resize-handle`, theme mode, artifact diff and code block), the undrawn components live in `plugins/core/src/ui/undrawn` (shell, rail, breadcrumb, command palette, path input, scoped credentials and integrations; no route or slot draws them yet), `components/run-graph-mini/` (`ngx-decaf-harness-run-graph-mini`) is the small map of the workflow canvas, and the token stylesheets (`variables.css`, `tokens.css`) live in `plugins/core/src/ui/styles`. `components/home-row/` (`ngx-decaf-harness-home-row`) is the global folder row of the onboarding step and Settings > General; `components/folder-field/` (`ngx-decaf-harness-folder-field`) and `components/folder-browser/` (`ngx-decaf-harness-folder-browser`) are the shared folder field and browser, `components/decisions/` (`ngx-decaf-harness-decisions`) is the shared decision card of the board drawer's open question, and `components/onboarding-settings/` is the core general-settings step (`core.onboarding-settings`, order 25)
   usage/       what the AI calls cost and what is left at each provider: the Usage page (`/usage` with the tabs Overview, Conversations, Agents, Budgets and Statement) and the same screens in the Usage settings section, the `usageWidget` contributions, the Account group of the session info box and the view Usage of the orchestration page, the toast of a budget alert and `/usage/accounts` with one reader by host, on by default; the limits, alerts and `/ai/*` stay in core
   creator/     merged creator skill plugin: five first-party skills, theme, optional gated decaf subset
   dummy/       reference only, never installed (`decaf.plugin.reference`): the smallest complete plugin, to copy: a route, a tab of the right panel, a command and settings
@@ -383,7 +383,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   projects/    projects page (`/projects`, `projectsGuard`, `/projects/:projectId`) with its project settings, workspace picker, integrations bindings panel, card selection with bulk Pause/Resume/Archive (it repeats the single-project routes one after the other, names what failed and leaves the rest done) and the `harness-projects-<YYYY-MM>.csv` export, the task graph canvas and the view Graph of the orchestration page (`orchestration.view`) with the window "Plan again". Not there: people as members with roles, deleting a project for good, and a theme for each project
   remote/      remote control of this computer from another device: `RemoteSettings`, `RemoteDevice`,
                the entry listener, the Tailscale way and the Cloudflare tunnel (named or temporary; off by default)
-  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`src/cli`, `/cli` routes, the tab CLIs; a Claude CLI conversation receives the team tools `task_*` and the `skill` of phases as `mcp__harness_team__*`, the name `harness_team` reserved, and a reviewer is decided by `TaskFlowService.reviewDenial`), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
+  providers/   the user's AI providers: `CustomProvider` rows with their models, the adapters of the four API formats, model listing and test, the CLIs installed on this computer (`claude-cli` and `codex-cli`; `src/cli`, `/cli` routes, the tab CLIs; `claude` runs over its agent SDK and `codex` through `codex app-server` over stdio (JSON lines); one list of CLI ids and names in `src/shared/clis.ts`; mode table via `permission.ts` (`read-only`/`ask`: `read-only` with `untrusted`; `edits`: profile `harness` with `untrusted`; `auto`: profile `harness` with `on-request`; `full`: `danger-full-access` with `untrusted`) with approvals, questions and activity lines; a Claude CLI conversation receives the team tools `task_*` and the `skill` of phases as `mcp__harness_team__*`, the name `harness_team` reserved, and a reviewer is decided by `TaskFlowService.reviewDenial`; a new CLI is a driver folder and a line in `src/shared/clis.ts` and `backend/drivers.ts`; with the computer login the global `AGENTS.md` and `rules/*.rules` cannot be left out), the default provider step of the first-run onboarding window (`providers.onboarding`, `src/ui/components/onboarding`), and the settings layout (`plugins/providers/src/ui`, `@decaf-ts/harness-providers/ui`)
   rewind/      session rewind/retract backend: fork at the completed turn before a retracted message and archive the source
   runners/     AI agent runner screen and runner contributions
   sandbox-bwrap/ Bubblewrap OS sandbox runner: fail-closed Linux confinement of shell and subprocess argv
@@ -391,7 +391,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   side-panel/  the side panel, on and locked: tabs, launcher and split panes (`plugins/side-panel/src/ui`, `@decaf-ts/harness-side-panel/ui`, `.../ui/shell`, `.../ui/registry`), the page registered by the Workspace, and its three settings (`closedTabs`, `openInNewConversation`, `closeWithLastTab`) at `/side-panel/settings`
   skills/      Settings > Skills: the preferences form, the global skills folder with import, preview and delete, and its client (`plugins/skills/src/ui`, `@decaf-ts/harness-skills/ui`); the registry, the folder routes and the stored preferences stay in core
   slack/       Slack notifications: one settings model with the app key in the vault, the routes `/slack/settings` and the notices service that tells a channel when a card or a workflow waits for the person, ends, fails or has something to say; default off
-  agents/      agents plugin, on and locked: the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster) and `AgentsSettings` (limits of team runs and the test bench, team defaults, and the lead, worker and reviewer instructions) in the tabs Agents, Teams, Instructions and Limits at `/agents/settings`; the agent record, versions, hierarchy and run engine stay in core
+  agents/      agents plugin, on and locked: the `/agents` routes (profiles, versions, publish, restore, test bench, tool roster, rules) and `AgentsSettings` (limits of team runs and the test bench, team defaults, the lead, worker and reviewer instructions, and the question-card switch) in the tabs Agents, Teams, Rules, Instructions and Limits at `/agents/settings`; its `AgentRule` rows (`harness_agent_rules`, built-in `ask-user` rule first) feed the core rules owner, and each agent stores its rule choice in its record and versions; the agent record, versions, hierarchy and run engine stay in core
   studio-workflows/ Studio Workflows screen: single mixed-block workflow canvas, mounted at `/studio/workflows` and `/studio/workflows/:workflowId` (page `src/frontend/src/app/pages/workflows/WorkflowsPage.ts`, guard `workflows.guard.ts`), default plugin with a side-menu item
   terminal/    dsh-tui capability port: user questions, approvals, web surface, PTY sessions and the terminal panel UI (`plugins/terminal/src/ui`, `@decaf-ts/harness-terminal/ui`); the live events are the
                updates item `Terminal` (item: page client id), with a WebSocket connection of the plugin's own; needs Node `^22.21.0 || >=24.9.0` (`shouldUpgradeCallback`)
@@ -404,7 +404,12 @@ desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` argument
                under Bubblewrap), `scripts/smoke-linux.sh`, `scripts/smoke-microphone.sh` (Xvfb checks),
                `server/{start.mjs,package-lock.json}` (also writes the `voice` line), `isolation/`
                (AppArmor rule and package scripts), `splash/` (opening window), `src-tauri/` (Tauri 2
-               shell with the `orb`, `panel` and tray windows), `tests/`
+               shell with the `orb`, `panel` and tray windows; reads `GeneralSettings.videoAcceleration`
+               from the stored row before the first webview, always sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`,
+               sets `WEBKIT_DISABLE_COMPOSITING_MODE=1` only when off (each left alone when the person
+               set it), and drops its own values before every relaunch so a change applies after the
+               restart; `restart_app_at` saves the in-app path/query and
+               restarts the app at that page), `tests/`
 tests/         unit and integration suites (tests/unit, tests/integration);
                Angular unit specs are *.spec.ts beside their source in src/frontend/src,
                src/ui and plugins/*/src/ui
@@ -415,6 +420,8 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 
 - Persistence calls go through the decaf `ModelService`/`Repository` stack; no
   direct adapter access outside the persistence owner.
+- A TypeScript source file has at most 1500 lines (`eslint.max-lines.js`, run by `npm run lint`; tests and stories are out). The files of
+  its `LONG_FILES` list are older than the rule: the list only shrinks, so take a file out when it is split and add none.
 - All failures are `BaseError` subclasses from `src/shared/errors.ts`; never throw
   raw `Error` and never `console.*`.
 - Durable session events are append-only: the log never updates or deletes an
@@ -449,7 +456,9 @@ and pass the same list to any delegated agent:
 | `harness-ui-components` | Make any component, screen or panel: what to reuse, wrap or create; the plugin that owns it, names, folder, style, menus, dialogs, transport |
 | `harness-ui` | Shared harness UI components: choose one, read its README guide and bind only the inputs and outputs it declares (`INDEX.md`, `api.json`, `scripts/check.mjs`) |
 | `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
+| `harness-consumer` | Use the plugins in an Angular app: turn a plugin on, put a plugin component on a page, add its route and menu entry, or wire another Angular app (`app.config`, tokens, styles, tsconfig) |
 | `harness-settings` | Settings page of a plugin: model form or layout, `HarnessPlugin` contract, settings model, saving, components |
+| `harness-git` | Git plugin screens: each component, kit tooltips on icon buttons, diff line marking, open changed file in a modal, flat Changes list |
 | `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
@@ -463,7 +472,7 @@ and pass the same list to any delegated agent:
 
 A feature with data and a screen loads `harness-plugin` **and** `harness-ui-components`; a settings page also loads `harness-settings`.
 The `decaf-*` skills are exact copies of the library repository: never edit them here, copy
-the folder again when the library changes. What is specific to this repository goes in the three
+the folder again when the library changes. What is specific to this repository goes in the
 `harness-*` skills, which win here where they differ.
 
 Global skills: `frontend-design`, `angular`, `accessibility-audit`.
@@ -487,6 +496,9 @@ Hard rules (from the library contract):
   any native element or hand-built markup; a missing capability is a
   workaround plus a ticket, not a fork.
 - **Split view.** The Workspace page draws one or two conversation panes through `DcfHarnessWorkspacesPanesComponent` (`plugins/workspaces/src/ui/components/panes`). The address carries `split` and `splitWorkspace`; `DcfHarnessPanesService` owns focus, address and rest, and the focused pane owns the outside readers. The same panes serve the orchestration page (`/orchestration/<workspaceId>`).
+- **Settings is one page.** `AppRoutes` declares one parent `settings` route that draws `DcfPageComponent` with the `SettingsPage` model and two children that only match the address (`""` and `:plugin`), under the default `IonicRouteStrategy`. Every section and every return to Settings reuses that one page; `SettingsMenuService` reads the section from the address, puts the content at the top when the section changes (not on a `#tab` change) and starts a section's reads without waiting for plugin statuses unless the section belongs to a plugin. A separate route such as the old `settings/:plugin` must not return.
+- **Held reads and warm start.** The page holds only the reads of `READ_ITEM` (`src/shared/updates.ts`) in `ReadCache` (`plugins/core/src/ui/connection/ReadCache.ts`, no Angular), exposed as `HARNESS_UPDATES.read(name, key, load)` / `drop(name)` and the root `HARNESS_READS` token: only general settings, workspace settings, provider default, plugin list, CLI list/status and open-in-app applications; never `/providers`, `/ai/providers`, conversation, files, git, terminal or a secret. The page drops an item on its own save or action (`finally`), on CLI Refresh and when a plugin is turned on or off; there are no server announcements for held reads. A plugin names warm reads in `HarnessPlugin.warm()` (empty by default, none while it is off); `DcfHarnessStartService` (`src/frontend/src/app/start/start.service.ts`) runs them after the first ended route and releases the static splash of `index.html` when the foreground reads settle (3000 ms limit, 10000 ms fail-safe). The desktop page draws no splash (`HARNESS_DESKTOP` hides it) and sends `page_ready` to the shell, which shows the window and closes the Tauri splash once per start, at most 10 s after the page began to load, keeping a hidden start hidden.
+- **Independent reads start together.** Server and section reads that do not depend on each other run in one `Promise.all`: remote state, runner snapshot, CLI profiles and the Workspace settings section (`workspaceSettings`, `aiProviders`, `providerDefault`, installed applications); each keeps its own fallback.
 - **A plugin owns its UI.** A new component of a plugin's capability lives in
   `plugins/<id>/src/ui/components/<name>/` and is imported as
   `@decaf-ts/harness-<id>/ui`; `ui/` imports `../shared`, never `../backend`.
@@ -551,6 +563,28 @@ Hard rules (from the library contract):
 The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
 plus the plugin context types; the public shared subpath is
 `@decaf-ts/harness/shared`.
+
+## Decaf packages with a pending release
+
+npm does not have everything this repository needs yet. Three `@decaf-ts` packages come from a local build of their own
+checkout; every other one is used exactly as published (compared with npm on 2026-12-29). Each of the three has the same
+version number on npm and locally, so the version does not tell them apart.
+
+| Package | npm | Build from | What npm lacks | Bring it here |
+|:--|:--|:--|:--|:--|
+| `@decaf-ts/for-angular` | 1.7.2 | branch `DECAF-26_newForAngular` | the whole new library: Ionic 9, the shell, the entries `terminal`, `barcode`, `charts`, `kanban` | `npm run lib:sync` (into `angular-lib/`, linked from `node_modules`) |
+| `@decaf-ts/for-nest` | 1.2.0 | `master` (from `27c48c5`) | `invokeRuntimeController`, `buildModelController`, `controllerFilter`; without them the server neither compiles nor starts | by hand, below: it has no sync script |
+| `@decaf-ts/integrations` | 1.8.1 | branch `fix/egress-embedded-ipv4` | the egress fix for private IPv4 inside IPv6 and for `fec0::/10`; without it the harness runs, less protected | `npm run integrations:sync` |
+
+- `npm install` and `npm ci` put the npm copies back: bring the three again after each of them. The two scripts ask for the
+  path of the checkout once and keep it in `.env.local`.
+- `lib:sync` stops the server on port 4210; restart the server after `for-nest` or `integrations`.
+- `for-nest`, in its checkout: `npm ci`, `npm run build:prod`, `npm pack`. Then here:
+  `tar -xzf <the .tgz> -C node_modules/@decaf-ts/for-nest --strip-components=1`.
+- Keep `legacy-peer-deps=true` in `.npmrc`: the published `for-angular` accepts only Ionic 8.
+- Not needed yet: the WebSocket branches of `for-nest` (`DECAF-895-websocket-events`) and `for-http`
+  (`DECAF-895-http-request-config`). The harness uses its own WebSocket side and the published `for-http`.
+- When a package is released, raise its version in `package.json` and take its row out of this table.
 
 ## Commands
 

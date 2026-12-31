@@ -41,6 +41,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { componentFailed, componentOf, isPluginActive } from "@decaf-ts/harness-core/ui/common";
@@ -96,6 +97,7 @@ import type { IHarnessWorkspacesListTheme } from "./theme";
     DcfHarnessWorkspacesRenameDialogComponent,
     DcfHarnessWorkspacesRowComponent,
     DcfHarnessWorkspacesViewComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: "./list.component.html",
   styleUrl: "./list.component.scss",

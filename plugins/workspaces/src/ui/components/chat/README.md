@@ -38,7 +38,13 @@ Before the first message, the chat is empty and the page projects one row into
   sent waits in its conversation (`takeComposerDraft`) until that conversation is archived, deleted, sent or
   emptied, and also survives a browser reload in `localStorage` (see "Unsent drafts after a reload"). The
   worktree move of the first send keeps the conversation itself, with
-  its id, chips and model.
+  its id, chips and model. Above six workspaces the menu is searchable (`workspace-composer-workspace-search`,
+  the `harness.workspaces.list.searchPlaceholder` text as its label and placeholder): the field is focused on
+  opening, filters without regard to case, says when nothing matches, takes arrows, Enter and Escape (focus
+  returns to the trigger), and the current workspace is marked and pointed from the start. Six or fewer show
+  no field. The menu caps at 320 px with only the rows scrolling under the fixed field. It opens upwards
+  (`placement="top"`) and flips below when there is no room above; its box matches the branch selector
+  (border, shadow, radius, 32 px rows and the search field with its magnifier).
 - **Branch seat** (`chat-region.footer.branch`): the git plugin's existing branch selector, moved
   from the old footer into the row; the slot keeps its original name, never copied.
 - **Worktree seat** (`chat-region.composer.worktree`): the git plugin's checkbox
@@ -111,15 +117,21 @@ reads both paths, and the conversation of the lead is the same object as in the 
 
 Below the composer one 24 px row with 12 px top margin shows muted 13 px text and 14 px Tabler
 icons: folder icon + the active workspace `title`, and, when `WorkspaceService.branch()` has one,
-git-branch icon + the current branch, with a 20 px gap between the items. The branch label is
-middle-truncated keeping the leading segment and the ends of the final segment (`spec/harness-ui...and-elements`);
-the full branch stays in `title` and the `Branch: <name>` aria-label. A non-git workspace or an
-unreadable branch omits the branch item without surfacing an error.
+git-branch icon + the current branch; items sit 12 px apart, and the branch seat cancels its own
+horizontal padding so it looks as far from its neighbours as they are from each other. The branch
+label is middle-truncated keeping the leading segment and the ends of the final segment
+(`spec/harness-ui...and-elements`); the full branch stays in `title` and the `Branch: <name>`
+aria-label. A non-git workspace or an unreadable branch omits the branch item without surfacing an
+error.
 
 The open session adds up to three counters: turns (`ti-brand-speedtest`), input tokens
-(`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. When the composer
-is 468 px wide or less each one shows only icon and value. The full label (`Turns: N`) stays for
-screen readers and as the item `title`.
+(`ti-arrow-up`) and output tokens (`ti-arrow-down`); a zero counter is hidden. Their labels are
+`Turns: N`, `Input: N` and `Output: N` (`Turnos`, `Entrada`, `Saída` in Portuguese); the numeric
+value repeats only when the composer's content box is narrower than 723 px (the outer column is
+755 px, since the composer's `px-4` pads 16 px each side), the width below which the labels no
+longer fit on one line with a 24-character branch and counts such as `279.6K`. The full text
+(`Turns: N`, `Input tokens: N`, `Output tokens: N`) stays for screen readers and as the item
+`title`.
 
 The open session also adds a next-message estimate (`id: "estimate"`, `ti-coin`) when
 `HarnessWorkspaceApi.nextCallCost(sessionId, provider, model)` answers `known` with an amount:

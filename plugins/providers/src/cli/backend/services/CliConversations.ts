@@ -9,6 +9,7 @@ import type { CliChunk, CliConversation, CliDriver, CliHostTool, CliRequest } fr
 import { createCliGate } from "../CliGate";
 import type { CliService } from "../CliService";
 import { answerMark, splitMessages } from "../messages";
+import type { CliPermission } from "../permission";
 
 /** One tool definition as the request of the chat carries it. */
 interface RequestedTool {
@@ -165,7 +166,7 @@ export class CliConversations {
           `${label} cannot leave project instructions out of this turn`
         );
       }
-      const { prompt, history, system, lastAnswer, summary } = splitMessages(
+      const { prompt, images, history, system, lastAnswer, summary } = splitMessages(
         request.messages,
         request.system
       );
@@ -178,6 +179,7 @@ export class CliConversations {
         cwd,
         prompt,
         signal,
+        ...(images?.length ? { images } : {}),
         ...(history ? { history } : {}),
         ...(request.model ? { model: request.model } : {}),
         ...(effort && effort !== "off" ? { effort } : {}),
@@ -220,7 +222,7 @@ export class CliConversations {
       // Resumed only when the CLI gave the last answer the conversation has.
       const resume =
         use.session && (use.session.answerHash ?? "") === mark ? use.session.nativeId : undefined;
-      const { gate, forbids, permission } = createCliGate({
+      const { gate, forbids, permission, askUser } = createCliGate({
         sessionId,
         cwd,
         core: this.host.deps.llmCore,
@@ -251,10 +253,15 @@ export class CliConversations {
         permission: allowed,
         currentPermission: permission,
         ...(hostTools.length ? { hostTools } : {}),
+        protectedFolders: await this.protectedFolders(sessionId, cwd, allowed),
         ...(resume ? { resume } : {}),
         gate: (call) => {
           shown = true;
           return gate(call);
+        },
+        askUser: (questions, signal) => {
+          shown = true;
+          return askUser(questions, signal);
         },
         forbids: (call) => {
           shown = true;
@@ -632,8 +639,46 @@ export class CliConversations {
     }));
   }
 
+  /**
+   * The folders no write of the program may reach: the real path of the persistence root, and of
+   * every protected folder of the policy unless the mode is `full`.
+   */
+  private async protectedFolders(
+    sessionId: string,
+    cwd: string,
+    allowed: CliPermission
+  ): Promise<string[]> {
+    const core = this.host.deps.llmCore;
+    if (!core) return [];
+    let policy: { protectedRoots?: ReadonlyArray<string>; persistenceRoot?: string };
+    try {
+      policy = (
+        this.lookup("harness-sandbox-policy") as {
+          resolve(request: { sessionId: string; workspaceRoot: string }): {
+            protectedRoots?: ReadonlyArray<string>;
+            persistenceRoot?: string;
+          };
+        }
+      ).resolve({ sessionId, workspaceRoot: cwd });
+    } catch {
+      return [];
+    }
+    const places =
+      allowed === "full"
+        ? policy.persistenceRoot
+          ? [policy.persistenceRoot]
+          : []
+        : [policy.persistenceRoot, ...(policy.protectedRoots ?? [])].filter(
+            (place): place is string => typeof place === "string" && place.length > 0
+          );
+    if (!places.length) return [];
+    const real = await Promise.all(places.map((place) => core.realTarget(place)));
+    return [...new Set(real)];
+  }
+
   /** The folder of the workspace of a conversation; a CLI runs nowhere else. */
   private async workspace(label: string, sessionId: string, ...args: any[]): Promise<string> {
+
     const sessions = this.lookup("harness-sessions") as {
       getSession(id: string, ...args: any[]): Promise<{ workspaceId?: string } | undefined>;
     };

@@ -42,7 +42,7 @@ describe("settings-tabs desktop group", () => {
       key: "desktop",
       heading: "settings.general.sections.desktop",
       autosave: true,
-      fields: ["closeToTray", "startWithComputer"],
+      fields: ["closeToTray", "startWithComputer", "videoAcceleration"],
     });
     expect(generalSettingsTabs(true).flatMap(({ blocks }) => blocks.map(({ key }) => key))).toContain(
       "desktop"
@@ -69,12 +69,19 @@ describe("settings-tabs desktop group", () => {
     const model = new GeneralSettings();
     expect(model.closeToTray).toBe(true);
     expect(model.startWithComputer).toBe(false);
+    expect(model.videoAcceleration).toBe(false);
     for (const field of ["closeToTray", "startWithComputer"]) {
       const element = uiElementOf(GeneralSettings, field);
       expect(element?.tag).toBe("ngx-decaf-harness-settings-item");
       expect(element?.props).toMatchObject({ switcher: true });
       expect(String(element?.props?.["label"])).toMatch(/^settings\.desktop\./);
     }
+    const video = uiElementOf(GeneralSettings, "videoAcceleration");
+    expect(video?.tag).toBe("ngx-decaf-harness-settings-video-acceleration");
+    expect(String(video?.props?.["label"])).toBe("settings.desktop.videoAcceleration.label");
+    expect(String(video?.props?.["helperText"])).toBe(
+      "settings.desktop.videoAcceleration.description"
+    );
   });
 
   it("loads the desktop choices and saves only the changed switch", async () => {
@@ -84,7 +91,11 @@ describe("settings-tabs desktop group", () => {
       generalSettings: vi.fn(async () => generalSettingsValues()),
     };
     const values = await group.load(api);
-    expect(values).toMatchObject({ closeToTray: true, startWithComputer: false });
+    expect(values).toMatchObject({
+      closeToTray: true,
+      startWithComputer: false,
+      videoAcceleration: false,
+    });
 
     const store: GeneralSettingsStore = { saveGeneral: vi.fn(async () => undefined) };
     await group.save(api, { ...values, closeToTray: false }, store, ["closeToTray"]);

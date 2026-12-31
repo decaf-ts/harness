@@ -114,7 +114,8 @@ describe("DcfHarnessWorkspacesInfoComponent", () => {
     expect(icon().disabled).toBe(true);
     expect(icon().getAttribute("aria-disabled")).toBeNull();
     expect(icon().getAttribute("aria-label")).toBe("harness.workspace.info.label");
-    expect(icon().getAttribute("title")).toBeNull();
+    expect(icon().hasAttribute("title")).toBe(false);
+    expect(icon().classList.contains("dcf-tooltip-parent")).toBe(false);
     expect(fixture.nativeElement.querySelector(".dcf-tooltip")).toBeNull();
     expect(fixture.nativeElement.textContent.trim()).toBe("");
     await open();
@@ -122,7 +123,14 @@ describe("DcfHarnessWorkspacesInfoComponent", () => {
     activeSessionId.set("s1");
     await settle();
     expect(icon().disabled).toBe(false);
-    expect(icon().getAttribute("title")).toBe("harness.workspace.info.label");
+    expect(icon().hasAttribute("title")).toBe(false);
+    expect(icon().classList.contains("dcf-tooltip-parent")).toBe(true);
+    expect(fixture.nativeElement.querySelector(".dcf-tooltip")).toBeNull();
+    icon().dispatchEvent(new MouseEvent("mouseenter"));
+    fixture.detectChanges();
+    expect(icon().querySelector(".dcf-tooltip")?.textContent).toBe("harness.workspace.info.label");
+    icon().dispatchEvent(new MouseEvent("mouseleave"));
+    fixture.detectChanges();
     expect(fixture.nativeElement.querySelector(".dcf-tooltip")).toBeNull();
   });
 

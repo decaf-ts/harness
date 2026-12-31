@@ -16,6 +16,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { chatReferenceTextTheme } from './theme';
@@ -53,7 +54,7 @@ import { HARNESS_CHAT_AGENTS } from '../../tokens/agent-mentions.tokens';
   selector: 'ngx-decaf-harness-chat-reference-text',
   templateUrl: './reference-text.component.html',
   styleUrl: './reference-text.component.scss',
-  imports: [DcfHarnessChatIconComponent, DcfButtonComponent, HarnessInnerAriaDirective, NgTemplateOutlet],
+  imports: [DcfHarnessChatIconComponent, DcfButtonComponent, HarnessInnerAriaDirective, NgTemplateOutlet, DcfTooltipDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

@@ -1,9 +1,15 @@
-import { inject, signal } from "@angular/core";
+import { EnvironmentInjector, inject, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { HARNESS_UI_API_BASE, HarnessUiApi, HARNESS_WORKSPACE_PAGE, currentNewSessionIsolation, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { pendingRightPanelRequest } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WORKSPACE_FILES_TABS } from "@decaf-ts/harness-files/ui/shell";
-import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessConnectionService, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { HarnessPageModel, uislot } from "@decaf-ts/harness-core/ui/slots";
+import { model, type ModelArg } from "@decaf-ts/decorator-validation";
+import { uilayout } from "@decaf-ts/ui-decorators";
+import { DcfRendererComponent, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessGitChangesSummaryComponent } from "./components/changes-summary/changes-summary.component";
+import { GIT_TRANSPORT, type IGitTransport } from "./transport/git.transport";
 import {
   TranslateLoader,
   TranslateService,
@@ -55,12 +61,23 @@ async function start(openFile?: (path: string) => void) {
       },
       { provide: HARNESS_WORKSPACE_PAGE, useValue: { workspaces: signal([{ workspaceId: "w1", path: "/repo" }]) } },
       ...(openFile ? [{ provide: WORKSPACE_FILES_TABS, useValue: { openFile } }] : []),
-      provideHarnessPlugins([plugin]),
+      provideHarnessPlugins([plugin], true),
     ],
   });
   const translate = TestBed.inject(TranslateService);
   TestBed.tick();
   return { translate, plugin };
+}
+
+@uilayout("ngx-decaf-section", 1)
+@model()
+class GitPage extends HarnessPageModel {
+  constructor(args: ModelArg<GitPage> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessGitChangesSummaryComponent, { workspaceId: "w1" })
+  override main!: string;
 }
 
 describe("GitPlugin", () => {
@@ -167,5 +184,68 @@ describe("GitPlugin", () => {
         );
       expect(keys(pt).sort()).toEqual(keys(en).sort());
     });
+  });
+
+  it("draws a git component that a page places by hand with the providers of the plugin, and drops it while the plugin is off", async () => {
+    TestBed.configureTestingModule({
+      providers: [
+        provideTranslateService(),
+        { provide: HARNESS_UI_API_BASE, useValue: "http://x" },
+        { provide: HarnessUiApi, useValue: { createWorkspace: () => of({ workspace: { workspaceId: "new:/repo" } }) } },
+        {
+          provide: HARNESS_WORKSPACE_PAGE,
+          useValue: {
+            workspaces: signal([{ workspaceId: "w1", path: "/repo" }]),
+            activeWorkspaceId: signal("w1"),
+            activeSessionId: signal("s1"),
+          },
+        },
+        {
+          provide: GIT_TRANSPORT,
+          useValue: {
+            status: vi.fn(async () => ({
+              isRepo: true,
+              branch: "main",
+              entries: [{ path: "a", xy: "MM", staged: { additions: 1, deletions: 0 }, unstaged: { additions: 0, deletions: 0 } }],
+              truncated: false,
+            })),
+          } as unknown as IGitTransport,
+        },
+        {
+          provide: DcfHarnessConnectionService,
+          useValue: { for: () => ({ observe: (_name: string, _id: string, changed: () => void) => (changed(), () => undefined) }) },
+        },
+        provideHarnessPlugins([new GitPlugin()], true),
+      ],
+    });
+    NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+    setActivePlugins(["git"]);
+    TestBed.tick();
+    const fixture = TestBed.createComponent(DcfRendererComponent);
+    fixture.componentRef.setInput("model", new GitPage());
+    const settle = async (): Promise<void> => {
+      for (let turn = 0; turn < 8; turn += 1) {
+        fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve));
+      }
+    };
+    const drawn = (): string | null =>
+      document.querySelector<HTMLElement>("ngx-decaf-harness-git-changes-summary")?.textContent ?? null;
+    const root = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(root);
+    await settle();
+    expect(drawn()).toContain("+1 −0");
+
+    setActivePlugins([]);
+    TestBed.tick();
+    await settle();
+    expect(drawn()).toBeNull();
+
+    setActivePlugins(["git"]);
+    TestBed.tick();
+    await settle();
+    expect(drawn()).toContain("+1 −0");
+    fixture.destroy();
+    document.body.replaceChildren();
   });
 });

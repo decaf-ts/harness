@@ -14,9 +14,10 @@ import { of } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { isPluginActive, setActivePlugins } from "../plugin/plugin-activity";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
-import { HarnessError, NOTICE_UPDATES, type HarnessNotice } from "@decaf-ts/harness/shared";
+import { HarnessError, NOTICE_UPDATES, READ_ITEM, type HarnessNotice } from "@decaf-ts/harness/shared";
 import {
   DcfHarnessConnectionService,
+  HARNESS_READS,
   HARNESS_UPDATES,
   type HarnessUpdates,
 } from "../connection/connection.service";
@@ -163,6 +164,7 @@ describe("DcfHarnessNoticesService", () => {
   it("shares one read between concurrent callers", async () => {
     const service = configure(entry);
     await vi.advanceTimersByTimeAsync(0);
+    TestBed.inject(HARNESS_READS).drop(READ_ITEM.Plugins);
     const before = countOf(harness, "/plugins");
     const reads = await Promise.all([
       service.pluginStatuses(),
@@ -170,6 +172,18 @@ describe("DcfHarnessNoticesService", () => {
       service.pluginStatuses(),
     ]);
     expect(reads).toHaveLength(3);
+    expect(countOf(harness, "/plugins")).toBe(before + 1);
+  });
+
+  it("answers a held status read with no request until it is dropped", async () => {
+    const service = configure(entry);
+    await vi.advanceTimersByTimeAsync(0);
+    const before = countOf(harness, "/plugins");
+    await service.pluginStatuses();
+    await service.pluginStatuses();
+    expect(countOf(harness, "/plugins")).toBe(before);
+    TestBed.inject(HARNESS_READS).drop(READ_ITEM.Plugins);
+    await service.pluginStatuses();
     expect(countOf(harness, "/plugins")).toBe(before + 1);
   });
 

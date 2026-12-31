@@ -22,6 +22,12 @@ import { harnessMarkdownTheme } from './theme';
 import type { IHarnessMarkdownTheme } from './theme';
 
 /**
+ * Answers a link the reader activates. Return `true` when the handler took the link, so the browser does not follow
+ * its address; `false` leaves the native link.
+ */
+export type MarkdownLinkHandler = (url: string) => boolean;
+
+/**
  * The one Markdown reader of the harness: it draws CommonMark and GFM through Angular templates only, with no HTML
  * string. Raw HTML of the source is text and a link with an address that is not accepted is only its label.
  */
@@ -47,6 +53,8 @@ export class DcfHarnessMarkdownComponent implements IDecafComponent {
   readonly codeTemplate = input<TemplateRef<{ $implicit: Code }> | null>(null);
   /** Draws an image; without it an image is a link to its address. */
   readonly imageTemplate = input<TemplateRef<{ $implicit: MarkdownImage }> | null>(null);
+  /** Asked when a link is activated; `null` keeps every link native. */
+  readonly linkHandler = input<MarkdownLinkHandler | null>(null);
   /** Deepest heading element, 1 to 5: a level under it is drawn as this one. */
   readonly headingLevels = input(3);
   /** Whether each heading carries its {@link headingSlug} in `data-slug`. */
@@ -120,5 +128,16 @@ export class DcfHarnessMarkdownComponent implements IDecafComponent {
    */
   isExternal(url: string): boolean {
     return /^https?:\/\//i.test(url);
+  }
+
+  /**
+   * Gives a pressed link to the optional {@link linkHandler} and stops the browser when the handler took it.
+   *
+   * @param event - Click or Enter keydown event of the link.
+   * @param url - Link address.
+   * @returns Nothing.
+   */
+  protected handleLinkPress(event: Event, url: string): void {
+    if (this.linkHandler()?.(url)) event.preventDefault();
   }
 }

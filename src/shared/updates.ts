@@ -282,3 +282,51 @@ export function updatePiece(value: unknown): unknown {
   if (!Object.prototype.hasOwnProperty.call(value, "data")) return undefined;
   return (value as { data?: unknown }).data;
 }
+
+/**
+ * @description Items a page keeps in memory and reads without asking the server again
+ * @summary Only the items below may be held; conversation, files, git, terminal and secrets are never held.
+ * @const READ_ITEM
+ * @category Shared
+ */
+export const READ_ITEM = {
+  /** General settings (`GET /general-settings`). */
+  GeneralSettings: "GeneralSettings",
+  /** Workspace settings (`GET /workspace-settings`). */
+  WorkspaceSettings: "WorkspaceSettings",
+  /** Default provider and model (`GET /providers/default`). */
+  ProviderDefault: "ProviderDefault",
+  /** Installed plugin statuses (`GET /plugins`). */
+  Plugins: "Plugins",
+  /** CLIs of this computer and their status (`GET /cli`, `GET /cli/:id`). */
+  Cli: "Cli",
+  /** Applications discovered on this computer (`GET /open-in-app/apps`). */
+  OpenInApp: "OpenInApp",
+} as const;
+
+/** One of the items of {@link READ_ITEM}. */
+export type ReadItem = (typeof READ_ITEM)[keyof typeof READ_ITEM];
+
+/**
+ * @description The in-memory read contract of the page
+ * @summary A held key answers with a copy and no request; reads in flight of one key share one
+ * request; a failed or dropped read is not kept. `drop` forgets every key of an item, including a
+ * read in flight, whose answer still reaches its callers but is not held.
+ * @interface HarnessReads
+ * @category Shared
+ */
+export interface HarnessReads {
+  /**
+   * @param {string} name - item name, one of {@link READ_ITEM}.
+   * @param {string} key - the route or value read within the item.
+   * @param {function(): Promise<T>} load - runs the request when nothing is held and none is in flight.
+   * @return {Promise<T>} a copy of the value for each caller; rejects when the read fails.
+   */
+  read<T>(name: string, key: string, load: () => Promise<T>): Promise<T>;
+  /**
+   * Forgets every key held or in flight for one item.
+   * @param {string} name - item name, one of {@link READ_ITEM}.
+   * @return {void}
+   */
+  drop(name: string): void;
+}

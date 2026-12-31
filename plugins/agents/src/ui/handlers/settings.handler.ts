@@ -6,6 +6,7 @@ import { inject } from "@angular/core";
 import { HarnessSettingsHandler } from "@decaf-ts/harness-core/ui";
 import type { HarnessPluginApi, HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import {
+  AGENTS_QUESTION_CARD_FIELD,
   AGENTS_SETTINGS_CHOICES,
   AGENTS_SETTINGS_FIELDS,
   type AgentsSettingChoice,
@@ -45,6 +46,10 @@ export class AgentsSettingsHandler extends HarnessSettingsHandler {
       if ((AGENTS_SETTINGS_FIELDS as string[]).includes(field)) {
         if (String(value).trim() === "") continue;
         patch[field] = Number(value);
+        continue;
+      }
+      if (field === AGENTS_QUESTION_CARD_FIELD) {
+        patch[field] = value === true || value === "true";
         continue;
       }
       if (Object.prototype.hasOwnProperty.call(AGENTS_SETTINGS_CHOICES, field)) {

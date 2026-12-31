@@ -60,6 +60,35 @@ export interface CliHostTool {
 /** What the person answered, or a rule decided, about one tool of the CLI. */
 export type CliVerdict = { allowed: true } | { allowed: false; message: string };
 
+/** One selectable option of a question the CLI asks the person. */
+export interface CliQuestionOption {
+  label: string;
+  description?: string;
+}
+
+/** One question the CLI asks the person before it goes on. */
+export interface CliQuestion {
+  question: string;
+  header?: string;
+  options?: CliQuestionOption[];
+  multiSelect?: boolean;
+}
+
+/** The answers to the questions of the CLI, keyed by the text of each question. */
+export type CliAnswers = Record<string, string>;
+
+/** Asks the person the questions of the CLI; `undefined` when nobody can answer. */
+export type CliAskUser = (
+  questions: CliQuestion[],
+  signal?: AbortSignal
+) => Promise<CliAnswers | undefined>;
+
+/** One image of a message, base64 encoded, as the program takes it. */
+export interface CliImage {
+  mediaType: string;
+  data: string;
+}
+
 /** One tool the CLI wants to run. */
 export interface CliToolCall {
   id: string;
@@ -70,8 +99,26 @@ export interface CliToolCall {
    * `path`s, a `command` runs a shell. Absent for any other tool.
    */
   access?: "read" | "write" | "command";
-  /** File a `write` changes. */
+  /**
+   * Files a `write` changes: every file of one call, moves included. `path` stays for a call that
+   * changes one file.
+   */
+  paths?: string[];
+  /** File a `write` changes when the call names one. */
   path?: string;
+  /**
+   * Set when the program did not apply the mode of the conversation itself, so the gate decides the
+   * call under the mode: a write inside the workspace passes in `edits` and `auto` (the git folder
+   * asks in `edits`; in `auto` its hooks, `config` and `config.worktree` stay read only and ask,
+   * and a worktree git folder asks), and every other write goes to the person; a command is still
+   * asked about.
+   */
+  byMode?: true;
+  /**
+   * Whether approving a command runs it without isolation. Absent keeps the command question as
+   * before; `false` asks for a command without claiming isolation is removed.
+   */
+  withoutIsolation?: boolean;
   /** Aborts when the CLI no longer waits for the answer. */
   signal?: AbortSignal;
 }
@@ -111,6 +158,15 @@ export interface CliRequest {
   currentPermission?: () => Promise<CliPermission>;
   /** Decides each tool; a driver without it allows none. */
   gate?: (call: CliToolCall) => Promise<CliVerdict>;
+  /**
+   * Folders no write of the program may reach, as real paths: the persistence root of the server,
+   * and its protected folders unless the mode is `full`.
+   */
+  protectedFolders?: string[];
+  /** Images of the new message of the user, base64 encoded, in message order. */
+  images?: CliImage[];
+  /** Asks the person the questions of the CLI; absent when nobody can answer. */
+  askUser?: CliAskUser;
   /**
    * Why a tool may not run whatever the rules of the CLI say. A driver asks it before its CLI
    * applies its own rules, which may allow a tool without the `gate`.
@@ -183,6 +239,8 @@ export interface CliDriver {
   readonly honorsProjectInstructions?: boolean;
   /** Whether the driver can give the program tools of the harness (`request.hostTools`) in the same process. */
   readonly hostTools?: boolean;
+  /** Whether its models read images; `false` when absent. */
+  readonly vision?: boolean;
   /** One message answered by a process of its own. */
   turn(request: CliRequest): AsyncIterable<CliChunk>;
   /**

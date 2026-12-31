@@ -27,6 +27,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  mergeTheme,
   NgxMediaService,
 } from '@decaf-ts/for-angular';
 import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
@@ -83,9 +84,14 @@ export class DcfHarnessChatSlashCommandsComponent implements IDecafComponent {
   // Public event name is already in use.
   readonly close = output<void>();
 
-  readonly theme: IChatSlashCommandsTheme = chatSlashCommandsTheme;
+  /** Consumer theme override merged one level over `chatSlashCommandsTheme`. */
+  readonly theme = input<Partial<IChatSlashCommandsTheme>>();
+  /** Theme slots of the menu after the consumer override. */
+  protected readonly resolvedTheme = computed<IChatSlashCommandsTheme>(() =>
+    mergeTheme<IChatSlashCommandsTheme>(chatSlashCommandsTheme, this.theme())
+  );
   readonly elementClass = computed(
-    () => `${chatSlashCommandsTheme.root} ${this.className()}`.trim()
+    () => `${this.resolvedTheme().root} ${this.className()}`.trim()
   );
   readonly normalizedQuery = computed(() =>
     this.query().replace(/^\//, '').trim().toLowerCase()

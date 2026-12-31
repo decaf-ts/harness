@@ -66,12 +66,13 @@
   conversation: `registerNewSessionIsolation`/`currentNewSessionIsolation` (the worktree choice; a provider replaces the one
   before and the disposer puts it back) and `registerNewSessionCreator`/`currentNewSessionCreator` (a page creates the
   conversation instead of `HarnessApiClient.ensureSession` calling `POST /sessions`; an orchestration page registers it).
+- `plugins/core/src/ui/connection/ReadCache.ts` (no Angular) is the in-memory read cache of the page, exposed as `HARNESS_UPDATES.read(name, key, load)` / `drop(name)` and the root `HARNESS_READS` token: it holds only the items of `READ_ITEM` (`src/shared/updates.ts`), drops on the page's own writes, token change, CLI Refresh and plugin turns, and has no server announcement; `HarnessPlugin.warm()` names the warm reads run by the start owner.
 - `plugins/core/src/ui/connection/WebSocketDispatcher.ts` is the one file that creates a WebSocket; no plugin or screen opens one itself
   (`tests/unit/structure/persistent-connections.test.ts`). What arrives by itself goes through `HARNESS_UPDATES` and a source of
   `harness-update-sources`.
-- `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`), `provideHarnessPlugins`
-  (`provide.ts`) turns each plugin on and off with the one of the server, and `panels.ts` hands each panel
-  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots`
+- `plugins/core/src/ui/plugin/`: what a plugin is in the browser. `HarnessPlugin` (`plugin.ts`) is the base class (its settings section is the form of `settings` or the `layout`; `start()` is what it needs to work, `page()` what puts something in the page, `components` the selectors of its screens that a page places by hand), `provideHarnessPlugins(plugins, inPage = false)`
+  (`provide.ts`) turns each plugin on and off with the one of the server: `start()` runs always, panels, declared `shortcuts` and `page()` only with `inPage` (`true` in this application). `plugin-injectors.ts` keeps the injectors of the plugins that are on and the selectors each plugin declares: `components/plugin-host/` (the body of a page) and `components/slot-outlet/` (a region) create a component of a plugin with the injector of that plugin while it is on, and draw nothing while it is off. `panels.ts` hands each panel
+  to the owner of its slot, in any order of arrival. The mechanism names no slot: the plugin that draws one declares it with `registerPanelSlots` in `page()`
   (the Workspace page: `plugins/workspaces/src/ui/slots.ts`; the onboarding window: `plugins/core/src/ui/plugin.ts`). Exported by the light entry `@decaf-ts/harness-core/ui/shell`, which imports no component.
 - `plugins/core/src/ui/plugin.ts` (`CorePlugin`): the core plugin in the browser, its new texts (`plugins/core/src/ui/i18n`) and
   the one slot the core names, `onboarding.step`, since it owns the onboarding window.
@@ -108,6 +109,15 @@
   when `HARNESS__HOME` sets the folder, read-only sentence), open with the shared folder field ("Salvar"/"Cancelar"),
   waiting for a restart (in use / after restart), and the reason of a refused path or a failed copy. The server applies a
   chosen folder at the next start (`src/backend/core/home/`); the row copies nothing.
+- `plugins/core/src/ui/components/settings/video-acceleration/`: `ngx-decaf-harness-settings-video-acceleration`,
+  the desktop "Video acceleration" switch (`GeneralSettings.videoAcceleration`, default off): toggling asks in
+  `ngx-decaf-harness-modal`, Confirm saves through `HarnessPreferencesService.saveGeneral` and invokes the desktop
+  command `restart_app_at` with the current path and query; Cancel, close, Escape and the mask revert the switch
+  without saving, and are ignored while the save or restart runs (`closeDisabled` of `ngx-decaf-harness-modal`). The
+  shell reads the stored row before its first webview, always sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`, sets
+  `WEBKIT_DISABLE_COMPOSITING_MODE=1` only when the choice is off (each variable left alone when the person set it),
+  and drops its own values before every relaunch so a change applies after the restart
+  (`desktop/src-tauri/src/video.rs`).
 - `plugins/core/src/ui/components/onboarding-row/`: `ngx-decaf-harness-onboarding-row`, the "Open" button of the row
   "First-run setup" of Settings > General; the field `onboarding` of `GeneralSettings` declares it with `@uielement` and is
   the last field of the first group of General (`settings-tabs.ts`); the row only opens `/onboarding` and stores nothing.
@@ -129,6 +139,8 @@
 - `plugins/core/src/ui/components/info-group/`: `ngx-decaf-harness-info-group`, one group of the session info box, and the class map
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.
 - `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `plugins/core/src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
+
+- `plugins/core/src/ui/provide.ts`: `provideHarnessPageTransition()` is the one owner of the Ionic page transition of the harness (`provideIonicAngular({ navAnimation: harnessPageTransition })`, imported from `@decaf-ts/harness-core/ui/shell` and used by `app.config.ts` in place of the library `provideDecafPageTransition()`): the entering page fades in with opacity only over `HARNESS_PAGE_TRANSITION_MS` (110 ms, no transform), the leaving page is held hidden for that time, and `prefers-reduced-motion: reduce` returns an empty animation with no visible change. `spec` beside it.
 
 ## What stays outside
 

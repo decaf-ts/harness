@@ -192,8 +192,14 @@ the stored provider. Delete the row, or change its address, and the environment 
 
 ## The CLIs of this computer
 
-`src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. Today it
-knows Claude Code (`claude`), with the provider id `claude-cli`. A CLI starts off and isolated.
+`src/cli` offers a program installed on this computer, which uses its own login, as a provider of the chat. It knows
+Claude Code (`claude`, provider id `claude-cli`) and Codex (`codex`, provider id `codex-cli`). Claude Code runs over its
+agent SDK; Codex runs the installed `codex app-server` over stdio (JSON lines), one process for each conversation or
+message. A CLI starts off and
+isolated. The ids and names shown come from one list, `src/shared/clis.ts`, read by `drivers.ts` and the first-run
+window; a new CLI is a driver folder under `src/cli/backend/`, a line of `clis.ts` and a line of `drivers.ts`. With the
+login of the computer, two things cannot be left out even when isolated or with project instructions off: the global
+`AGENTS.md` and the command rules (`<CODEX_HOME>/rules/*.rules`) of Codex.
 
 | Method | Path | Body | Response |
 |:--|:--|:--|:--|
@@ -221,18 +227,76 @@ keeps for it. The person's newest message reaches the program whole; the harness
 out, an agent's own text is appended to the program's prompt, and with the project-instructions switch off
 `claudeMdExcludes` leaves the instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) out while the project settings, permission rules and hooks stay
 loaded (a program that cannot leave them out refuses the turn). The
-program runs in the approval mode of the conversation, and a write to the data of the harness is refused in every one:
+program runs in the approval mode of the conversation, and a write to the data of the harness is refused in every one. A
+write may name one file (`path`) or several (`paths`, moves included); one forbidden target refuses the whole write
+without a question, and the approval names the real place of every target. A call marked `byMode` is decided by the gate
+under the mode (a write inside the workspace passes in `edits` and `auto`; a command still asks), and the conversation
+gives the driver in `protectedFolders` the real path of the persistence root and the protected folders, only the
+persistence root in full access. The mode table of each program:
 
 | Mode of the chat | Preset | Program | Who decides |
 |:--|:--|:--|:--|
 | Use agent permissions | `ask` | `default` | The harness, each action: a tool that only reads passes, anything else asks, also with `isolated` off. |
 | Accept edits | `workspace-write` | `acceptEdits` | The program; what it asks goes to the person. |
 | Auto-approve | `auto` | `auto` (`default` where it is not offered) | The program; what it asks goes to the person. |
-| Bypass permissions | `danger-full-access` | `bypassPermissions` | Nobody. |
+| Bypass permissions (YOLO mode) | `danger-full-access` | `bypassPermissions` | Nobody. |
 | - | `read-only` | `default` | As `ask`. |
+
+Codex receives the mode only through its thread settings:
+
+| Mode of the chat | Sandbox | `approvalPolicy` | Who decides |
+|:--|:--|:--|:--|
+| Use agent permissions, read-only | `read-only` | `untrusted` | The person, each write, command and tool that is not a read. |
+| Accept edits | permission profile `harness` | `on-request` | Edits and commands inside the workspace run in the sandbox without a question; leaving the workspace, the network and `.git` ask the person; the hooks folder stays read only. |
+| Auto-approve | permission profile `harness-auto` | `on-request` | The same, and the network and `.git` run without a question too; the hooks folder, `.git/config` and `.git/config.worktree` stay read only, leaving the workspace asks, and a commit in a worktree asks. |
+| Bypass permissions (YOLO mode) | `danger-full-access` | `untrusted` | The gate, with no question. |
+
+Both profiles extend `:workspace`, stay in the sandbox and give each protected folder only `read`; both keep the
+hooks folder (`core.hooksPath` included) read only, so a hook written there cannot run later outside the sandbox.
+`harness-auto` also enables the network, opens the git folder of a plain checkout inside the workspace for writing
+(found by `git rev-parse`, never an outside or worktree git folder), and keeps `.git/config` and
+`.git/config.worktree` read only so `core.hooksPath` cannot be redirected. A thread of `edits` or `auto` carries
+both profiles, so a narrower mode picks its own through the turn override (Auto-approve to Accept edits included).
+Every thread carries `approvalsReviewer: "user"`. A command approval goes to the gate with host-only network
+requests asked as a tool; a question says "without isolation" only for a command that runs without it (a sandbox
+retry in `edits` and `auto`), while `read-only` and `ask` ask for a command without that claim; a patch approval
+names every path of its item, `move_path` included, and is decided `byMode` (inside the workspace in `edits` and
+`auto`, except `.git` in `edits`, `.git/hooks` in both, `.git/config` and `.git/config.worktree` in `auto`, and a
+worktree git folder; when git does not answer and the workspace has a `.git` entry, every `byMode` write asks); a
+request for more permissions is answered with an empty grant; an MCP tool approval is a tool, another form of an
+MCP server is cancelled; the legacy command and patch approvals are declined; an unknown request is `-32601`.
+Decisions are `accept` or `decline`, or `cancel` when stopped. In `read-only` and `ask` each MCP server gets
+`default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every mode. In `read-only` or
+`ask`, a home with a command rule file (`rules/*.rules`) refuses the message before it is sent, naming the two ways
+out: a profile of the harness, or another mode. If the mode narrows while a message is answered, the next approval
+follows the new mode; at the next action the turn is interrupted once and goes on in the same thread with the new
+mode. Action lines are `[tool] shell`, `[tool] edit <path>`, `[tool] <server>.<tool>`, `[tool] web search`,
+`[task] <text>` and `[plan] <status>: <step>`, with the same limits as the tool lines of the other CLI. A subagent
+thread adds no text or tokens to the answer; its approvals go to the same gate, and a subagent already running
+inside Codex keeps its sandbox until its turn ends.
 
 A preset of a deployment is judged by its rule, not by its name, and a default that nobody chose skips no question. The
 program loads its `defaultMode` in none. A mode that gets narrower while a message is answered holds for the next tool.
+
+`AskUserQuestion` reaches the person through the harness question card in every approval mode, with no separate approval
+for the tool itself. While a question is open it does not count against `timeLimit`; the answers go back to the program as
+`updatedInput` keyed by question text (labels, then custom text, joined by `", "`), and stopping the answer cancels the
+question. A delegated session, a request with no conversation or one where no surface can answer is refused with the
+message that says to proceed with best judgment, and a question that ends without an answer while the turn is alive is
+refused with the same advice. A failure after a question reached the person is not sent again (the error has
+`noFallback`), nor retried on another process or session.
+
+The newest message of the person reaches the program with its images as base64 `image` blocks after the text; one that is
+not a base64 data URL fails the answer with `502` naming it before anything is sent. Earlier images are never resent:
+history goes as text only. The models of Claude Code are declared `vision: true`; Codex declares it only where
+`model/list` announces `image` in `inputModalities`; the models of the other CLIs stay `vision: false`.
+
+Subagent progress (`task_started`, `task_progress`, `task_notification`) appears as reasoning lines (`[task] ...`);
+hidden tasks (`skip_transcript`, `ambient`) stay out, and the stream events of a subagent add no text or reasoning.
+Codex adds the action lines of the table above; a question that waits (`item/tool/requestUserInput`) and a
+non-blocking one (`agentMessage.questions`) use the same card. The wait answers by the id of each question; the
+non-blocking answer enters the running turn through `turn/steer`, or starts another turn in the same thread when the
+turn of the answer is over. If nobody can answer, the program receives the advice to go on with its best judgement.
 
 The setting `way` says how it is answered:
 

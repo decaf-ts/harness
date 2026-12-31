@@ -1,8 +1,12 @@
+import type { IHarnessAtFilePickerTheme } from '../at-file-picker/theme';
 import type { IChatAttachmentInputTheme } from '../attachment-input/theme';
 import type { IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
+import type { IHarnessCommandPopupSelectTheme } from '../command-popup-select/theme';
 import type { IChatComposerTheme } from '../composer/theme';
 import type { IChatConversationTheme } from '../conversation/theme';
+import type { IHarnessChatGoalBarTheme } from '../goal-bar/theme';
 import type { IChatGreetingTheme } from '../greeting/theme';
+import type { IChatSlashCommandsTheme } from '../slash-commands/theme';
 import type { IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 import type { IChatMessageActionsTheme } from '../message-actions/theme';
 import type { IChatMessageTheme } from '../message/theme';
@@ -34,12 +38,18 @@ export interface IHarnessWorkspaceChatTheme {
   readonly timestamp: string;
   readonly timestampAssistant: string;
   readonly queuedBubble: string;
-  readonly approvalDock: string;
+  readonly dockStack: string;
+  readonly dockBox: string;
+  readonly dockBoxList: string;
+  readonly dockEnter: string;
+  readonly dockLeave: string;
+  readonly dockScroll: string;
   readonly approvalCard: string;
   readonly questionCard: string;
   readonly approvalWarning: string;
   readonly secretForm: string;
   readonly secretInput: string;
+  readonly secretSubmit: string;
   readonly errorBlock: string;
   readonly errorTitleRow: string;
   readonly errorTitle: string;
@@ -78,6 +88,32 @@ export interface IHarnessWorkspaceChatTheme {
   readonly noProvider: string;
 }
 
+/**
+ * Surface of the dock above the composer, shared by the workspace-row strip and every box that
+ * opens above the composer: rounded top corners of the composer, straight bottom, the surface of
+ * the existing tokens, with no border and no shadow.
+ */
+const composerDockSurface =
+  'relative min-w-0 rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0] bg-[var(--dcf-harness-bg-2)] dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]';
+
+/** Padding of the new-conversation strip: its present height and look, overlapped by the composer radius. */
+const composerStripPadding =
+  'px-3 pt-[var(--dcf-harness-alias-space-1)] pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))]';
+
+/**
+ * Padding of a card-like dock box: 16px at the sides and 12px at the top clear the 20px corners, and
+ * 12px stay visible above the composer line once the radius is tucked behind it.
+ */
+const composerBoxPadding =
+  'px-4 pt-3 pb-[calc(var(--dcf-harness-radius-chat-composer)+12px)]';
+
+/**
+ * Padding of a list dock box (the `@` picker, `/` commands and command popup): comfortable but
+ * smaller than a card, with the same 12px visible above the composer line once the radius is tucked.
+ */
+const composerListPadding =
+  'px-3 pt-2 pb-[calc(var(--dcf-harness-radius-chat-composer)+12px)]';
+
 export const harnessWorkspaceChatTheme = {
   // gap-2 and the composer's pt-2 leave 16px between the conversation and the box.
   root: '@container relative flex h-full min-h-0 w-full flex-col gap-2 overflow-hidden',
@@ -102,16 +138,24 @@ export const harnessWorkspaceChatTheme = {
     'px-1 text-[length:calc(var(--dcf-font-size)*11/14)] leading-[calc(var(--dcf-font-size)*16.5/14)] tabular-nums text-[var(--dcf-harness-fg-muted)] opacity-0 transition-opacity duration-150 ease-out group-hover/message:opacity-100 group-focus-within/message:opacity-100 motion-reduce:transition-none motion-reduce:duration-0! whitespace-nowrap',
   queuedBubble:
     'w-fit max-w-[min(78%,560px)] self-end rounded-[var(--dcf-harness-radius)] border border-dashed border-[var(--dcf-harness-color-border)] bg-transparent px-3 py-2.5 text-sm leading-[1.55] text-[var(--dcf-harness-fg-muted)]',
-  approvalDock:
-    'mx-auto w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] rounded-xl border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)]/85 px-1 py-[2px] backdrop-blur-sm',
-  approvalCard: 'border-0!',
-  questionCard: 'border-0! max-h-[60dvh] overflow-y-auto',
+  // Boxes above the composer, stacked: each one rises from behind the composer and overlaps the one
+  // below it (or the composer card) by the composer radius, which its empty bottom padding absorbs.
+  dockStack: 'flex min-w-0 w-full flex-col',
+  dockBox: `${composerDockSurface} ${composerBoxPadding} -mb-[var(--dcf-harness-radius-chat-composer)]`,
+  dockBoxList: `${composerDockSurface} ${composerListPadding} -mb-[var(--dcf-harness-radius-chat-composer)]`,
+  dockEnter: 'animate-[dcf-dock-rise_200ms_ease-out_both] motion-reduce:animate-none',
+  dockLeave: 'animate-[dcf-fade-out_100ms_ease-out_both] motion-reduce:animate-none',
+  dockScroll: 'max-h-[60dvh] min-w-0 overflow-x-hidden overflow-y-auto',
+  approvalCard: 'min-w-0 break-words border-0! rounded-none! bg-transparent! px-0! py-0!',
+  questionCard:
+    'min-w-0 break-words border-0! rounded-none! bg-transparent! px-0! py-0! max-h-[60dvh] overflow-x-hidden overflow-y-auto',
   approvalWarning:
-    'flex flex-col gap-1 break-words px-3 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
+    'flex flex-col gap-1 break-words px-0 py-2 text-sm text-[var(--dcf-harness-color-danger)]',
   secretForm:
-    'mx-auto flex w-full min-w-0 max-w-[calc(var(--dcf-chat-width,768px)-24px)] flex-wrap items-center gap-2 text-sm text-[var(--dcf-harness-fg)]',
+    'flex w-full min-w-0 flex-wrap items-center gap-2 text-sm text-[var(--dcf-harness-fg)]',
   secretInput:
     'min-w-0 flex-1 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] px-2 py-1 text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  secretSubmit: 'ml-auto',
   errorBlock: 'mt-[-6px] flex w-full min-w-0 flex-col items-start gap-1.5',
   errorTitleRow: 'inline-flex items-center gap-1.5 text-[var(--dcf-harness-color-danger)]',
   errorTitle: 'text-xs font-medium leading-[calc(var(--dcf-font-size)*16/14)]',
@@ -150,8 +194,7 @@ export const harnessWorkspaceChatTheme = {
   composer: '@container flex w-full shrink-0 flex-col items-center gap-2 px-4 pb-1 pt-2',
   composerSettled: 'animate-[dcf-chat-composer-settle_180ms_ease-out_both] motion-reduce:animate-none',
   composerStack: 'relative mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
-  composerStrip:
-    'rounded-[var(--dcf-harness-radius-chat-composer)_var(--dcf-harness-radius-chat-composer)_0_0] bg-[var(--dcf-harness-bg-2)] px-3 pt-[var(--dcf-harness-alias-space-1)] pb-[calc(var(--dcf-harness-radius-chat-composer)+var(--dcf-harness-alias-space-1))] dark:bg-[color-mix(in_oklch,var(--dcf-harness-bg-2)_35%,var(--dcf-harness-bg)_65%)]',
+  composerStrip: `${composerDockSurface} ${composerStripPadding}`,
   composerCardWrap: 'relative z-10',
   composerCardOverlap: '-mt-[var(--dcf-harness-radius-chat-composer)]',
   composerCard: 'mx-auto w-full min-w-0 max-w-[var(--dcf-chat-width,768px)]',
@@ -199,6 +242,59 @@ export const harnessWorkspaceCaptureComposerTheme: Partial<IChatComposerTheme> =
   ...harnessWorkspaceComposerTheme,
   start: 'hidden',
   end: 'flex min-w-0 flex-1 items-center justify-end gap-1.5',
+};
+
+/**
+ * Dock look of the `@` file picker: the shared dock box owns the surface, corners and motion, so the
+ * picker drops its own card, its enter animation and its horizontal padding, and scrolls its list
+ * vertically only.
+ */
+export const harnessWorkspaceAtFilePickerTheme: Partial<IHarnessAtFilePickerTheme> = {
+  root: 'flex w-full min-w-0 flex-col overflow-hidden bg-transparent text-[var(--dcf-harness-fg)]',
+  header: 'flex items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-0 py-1.5',
+  list: 'm-0 flex max-h-[min(60dvh,16rem)] list-none flex-col overflow-x-hidden overflow-y-auto p-0',
+  name: 'min-w-0 flex-1 break-words',
+  description:
+    'min-w-0 break-words text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]',
+  panelEnter: '',
+  panelLeave: '',
+};
+
+/**
+ * Dock look of the slash-command menu: the shared dock box owns the surface, so the list drops its
+ * own card and padding and scrolls vertically only.
+ */
+export const harnessWorkspaceSlashCommandsTheme: Partial<IChatSlashCommandsTheme> = {
+  list: 'flex max-h-[min(60dvh,24rem)] flex-col gap-0.5 overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  emptyList:
+    'flex max-h-[min(60dvh,16rem)] flex-col overflow-x-hidden overflow-y-auto rounded-none border-0 bg-transparent p-0 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-alias-border-focus)]',
+  description:
+    'break-words text-left text-[length:calc(var(--dcf-font-size)*11/14)] leading-snug text-[var(--dcf-harness-fg-muted)]',
+};
+
+/**
+ * Dock look of the command popup select: the shared dock box owns the surface, so the popup drops
+ * its own card and horizontal padding and scrolls its list vertically only.
+ */
+export const harnessWorkspaceCommandPopupTheme: Partial<IHarnessCommandPopupSelectTheme> = {
+  root: 'flex w-full min-w-0 flex-col overflow-hidden bg-transparent text-[var(--dcf-harness-fg)]',
+  search: 'border-b border-[var(--dcf-harness-color-border)] px-0 py-1.5',
+  list: 'm-0 flex max-h-[min(60dvh,18rem)] list-none flex-col overflow-x-hidden overflow-y-auto p-0',
+  optionLabel: 'break-words text-xs font-medium text-[var(--dcf-harness-fg)]',
+  optionDetail:
+    'break-words text-[length:calc(var(--dcf-font-size)*11/14)] leading-snug text-[var(--dcf-harness-fg-muted)]',
+};
+
+/**
+ * Dock look of the goal strip: the shared dock box owns the surface, so the goal bar drops its own
+ * card, width and horizontal padding, and lets the objective wrap whole.
+ */
+export const harnessWorkspaceGoalBarTheme: Partial<IHarnessChatGoalBarTheme> = {
+  dock: 'h-auto! w-full min-w-0',
+  card: 'h-auto! w-full min-w-0 overflow-hidden! rounded-none! border-0! bg-transparent! shadow-none!',
+  bar: 'flex min-h-9 min-w-0 items-center gap-2.5 px-0 py-0 text-[length:calc(var(--dcf-font-size)*13/14)]',
+  editBar:
+    'flex min-h-9 w-full min-w-0 items-end gap-2.5 px-0 py-0 text-[length:calc(var(--dcf-font-size)*13/14)]',
 };
 
 /** Attachment-input theme override: the 28 px ghost-circle attach button of the workspace toolbar. */

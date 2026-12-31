@@ -4,7 +4,7 @@
  */
 import { Injectable, computed, effect, inject, signal, untracked } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
-import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import {
   voiceUnknownLanguage,

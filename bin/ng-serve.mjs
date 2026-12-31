@@ -22,8 +22,11 @@
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
  * 4. Apply the frontend environment patch from the selected file, with the
- *    resolved API port (skipped with `--no-patch`), and write the list of the
- *    client plugins (`bin/plugin-list.mjs`).
+ *    resolved API port (skipped with `--no-patch`), write the list of the
+ *    client plugins (`bin/plugin-list.mjs`), and write the trimmed icon sprite
+ *    through `npm run icons:sprite` when the installed decaf CLI is present
+ *    (otherwise logs that it was skipped); a failed sprite exits 1 and starts
+ *    nothing.
  * 5. Remove the Angular build cache (`src/frontend/.angular`, and a root
  *    `.angular` when present) so a library re-synced under an unchanged
  *    version is never served from a stale cache; skipped with `--keep-cache`.
@@ -259,6 +262,12 @@ async function resolvePort(requested) {
       console.log(
         `harness: port ${requested} was held by this repository's process ${pid}; restarted on it`,
       );
+      return requested;
+    }
+  } else if (!pid || !isAlive(pid)) {
+    // Ending the old API also ends its page server, whose port may still be closing here.
+    if (await waitForFree(requested, 5000)) {
+      console.log(`harness: port ${requested} was closing; using it`);
       return requested;
     }
   }
@@ -516,6 +525,17 @@ async function main() {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
   writePluginList();
+  if (existsSync(join(root, "node_modules", ".bin", "decaf"))) {
+    const sprite = spawnSync("npm", ["run", "icons:sprite"], { cwd: root, stdio: "inherit" });
+    if (sprite.error || sprite.status !== 0) {
+      console.error(
+        `harness: icons sprite failed${sprite.error ? `: ${sprite.error.message}` : ""}`,
+      );
+      process.exit(sprite.status || 1);
+    }
+  } else {
+    console.log("harness: icons sprite skipped (decaf CLI not installed)");
+  }
 
   if (!keepCache) {
     clearAngularCache([

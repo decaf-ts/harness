@@ -36,7 +36,7 @@
               [className]="resolvedTheme().pillRemove"
               [unstyled]="true"
               [aria-label]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
-              [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
+              [ngx-decaf-tooltip]="{ text: ('harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }), limit: 0, position: 'bottom' }"
               data-action="remove"
               (clickEvent)="removeAttachment(attachment.id)"
             >
@@ -88,7 +88,7 @@
               [className]="resolvedTheme().removeButton"
               [unstyled]="true"
               [aria-label]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
-              [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }"
+              [ngx-decaf-tooltip]="{ text: ('harness.workspace.composer.reference.removeChip' | translate: { label: attachment.name }), limit: 0, position: 'bottom' }"
               data-action="remove"
               (clickEvent)="removeAttachment(attachment.id)"
             >

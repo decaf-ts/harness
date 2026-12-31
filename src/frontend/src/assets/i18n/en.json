@@ -246,8 +246,11 @@
           "agent": "Use agent permissions",
           "edits": "Accept edits",
           "auto": "Auto-approve",
-          "full": "Bypass permissions",
+          "full": "Bypass permissions (YOLO mode)",
           "read-only": "Read only"
+        },
+        "trigger": {
+          "full": "Bypass permissions"
         },
         "description": {
           "agent": "Follows the agent's own permission settings",
@@ -388,8 +391,10 @@
       "footer": {
         "branch": "Branch",
         "turns": "Turns: {count}",
-        "input": "Input tokens: {count}",
-        "output": "Output tokens: {count}",
+        "input": "Input: {count}",
+        "inputTitle": "Input tokens: {count}",
+        "output": "Output: {count}",
+        "outputTitle": "Output tokens: {count}",
         "estimate": "Next message: about {count}"
       },
       "chat": {
@@ -1772,6 +1777,8 @@
       "target": "Target",
       "dataset": "Dataset",
       "graders": "Graders",
+      "gradersCount": "{count} graders",
+      "gradersTag": "GRADERS",
       "gatePolicy": "Regression gate",
       "schedule": "Schedule",
       "recentRuns": "Recent runs",
@@ -1785,7 +1792,9 @@
       "fail": "fail",
       "noResults": "No case results yet.",
       "caseInput": "Case input (frozen dataset)",
+      "inputTag": "INPUT",
       "modelOutput": "Model output",
+      "modelTag": "MODEL",
       "groundTruth": "Ground truth",
       "scoring": "Scoring",
       "weightedScore": "Weighted score",
@@ -2978,6 +2987,16 @@
       "startWithComputer": {
         "label": "Start with the computer",
         "description": "Opens Decaf Harness when you log in, hidden in the tray while closing to the tray is on."
+      },
+      "videoAcceleration": {
+        "label": "Video acceleration",
+        "description": "Composites the window with the graphics card; the DMABUF renderer stays off either way. Turning it on or off restarts the app and stops what is running: agent replies, terminals and recordings.",
+        "confirm": {
+          "title": "Restart to apply video acceleration?",
+          "message": "The app will restart to apply the change. Whatever is running stops: agent replies, terminals and recordings.",
+          "action": "Save and restart"
+        },
+        "restartFailed": "The change was saved, but the app could not restart. Restart it yourself to apply it."
       }
     },
     "groups": {
@@ -3102,7 +3121,8 @@
         "current": "Current",
         "no_changes": "No changes",
         "added_line": "added",
-        "removed_line": "removed"
+        "removed_line": "removed",
+        "mark_line": "Mark line {n}"
       },
       "chat_reasoning": {
         "streaming": "Thinking…",

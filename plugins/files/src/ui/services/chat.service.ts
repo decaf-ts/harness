@@ -34,7 +34,12 @@ export class DcfHarnessFilesChatService implements WorkspaceFilesChat {
   private sequence = Date.now();
 
   constructor() {
-    this.composer.registerFileOpener((path) => this.openFile(path));
+    this.composer.registerFileOpener((path, target) =>
+      this.openFile(
+        path,
+        target?.line === undefined ? undefined : { start: target.line, end: target.lineEnd ?? target.line }
+      )
+    );
     effect(() => {
       const session = this.page.activeSessionId();
       if (session) untracked(() => void this.restore(session));

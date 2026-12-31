@@ -132,6 +132,9 @@ const bridgeScript = `
 (() => {
   const invokeLog = [];
   window.__invokes = invokeLog;
+  window.__cues = [];
+  window.__failCue = false;
+  window.__audioContexts = [];
   window.__deliveredTexts = [];
   window.__deliverResult = { clipboard: true, pasted: true, reason: null };
   window.__listeners = {};
@@ -205,14 +208,46 @@ const bridgeScript = `
     constructor() {
       this.sampleRate = window.__sampleRate || 16000;
       this.state = "running";
-      this.destination = {};
+      this.id = (window.__nextAudioContextId = (window.__nextAudioContextId || 0) + 1);
+      this.kind = { oscillator: false, mediaSource: false, scriptProcessor: false };
+      this.currentTime = 0;
+      this.destination = { kind: "destination" };
+      window.__audioContexts.push(this);
     }
     resume() { return Promise.resolve(); }
     close() { this.state = "closed"; return Promise.resolve(); }
-    createMediaStreamSource() { return { connect() {}, disconnect() {} }; }
+    createMediaStreamSource() { this.kind.mediaSource = true; return { connect() {}, disconnect() {} }; }
+    createOscillator() {
+      if (window.__failCue) throw new Error("cue failed");
+      this.kind.oscillator = true;
+      const destination = this.destination;
+      const contextId = this.id;
+      const oscillator = {
+        type: "sine",
+        frequency: {
+          value: 0,
+          setValueAtTime(value) { this.value = value; },
+        },
+        connect(target) { this._target = target; },
+        start() { this._started = true; },
+        stop() {
+          window.__cues.push({
+            frequency: this.frequency.value,
+            type: this.type,
+            contextId,
+            toDestination: Boolean(this._target && this._target.down === destination),
+          });
+        },
+      };
+      return oscillator;
+    }
     createGain() {
       const node = {
-        gain: { value: 1 },
+        gain: {
+          value: 1,
+          setValueAtTime() {},
+          exponentialRampToValueAtTime() {},
+        },
         down: null,
         connect(target) {
           this.down = target;
@@ -224,6 +259,7 @@ const bridgeScript = `
       return node;
     }
     createScriptProcessor() {
+      this.kind.scriptProcessor = true;
       const proc = {
         _fn: null,
         _gain: null,
@@ -425,9 +461,9 @@ test.describe("microphone orb page", () => {
     await clickOrb(page);
     await page.waitForFunction(() => document.querySelector('[data-testid="orb"]')?.getAttribute("data-phase") === "recording");
     await expect(page.locator('[data-testid="orb"]')).toHaveClass(/recording/);
-    const before = await page.locator(".wave-svg line").nth(3).getAttribute("y1");
+    const before = await page.locator(".wave-svg line").last().getAttribute("y1");
     await expect
-      .poll(() => page.locator(".wave-svg line").nth(3).getAttribute("y1"), { timeout: 3000 })
+      .poll(() => page.locator(".wave-svg line").last().getAttribute("y1"), { timeout: 3000 })
       .not.toBe(before);
     let release!: () => void;
     api.holdTranscription = new Promise<void>((done) => (release = done));
@@ -533,7 +569,7 @@ test.describe("microphone orb page", () => {
           api.transcription = { status: 200, body: { text: "hello", engine: "native", device: null } };
           api.deliverResult = { clipboard: true, pasted: true, reason: null };
         },
-        text: "Pasted",
+        text: "",
         delivered: true,
       },
       {
@@ -586,6 +622,20 @@ test.describe("microphone orb page", () => {
       await expect.poll(() => phase(page), { timeout: 3000, message: entry.title }).toBe("notice");
       const notice = await statusText(page);
       expect(notice, entry.title).toBe(entry.text);
+      if (entry.title === "pasted") {
+        await page.clock.fastForward(400);
+        const shown = await page.evaluate(() => {
+          const root = document.getElementById("orb-root")!;
+          const check = root.querySelector(".icon-check") as HTMLElement;
+          const resizes = (window as unknown as { __invokes: { command: string; args?: { width?: number } }[] }).__invokes.filter(
+            (call) => call.command === "orb_resize"
+          );
+          return { className: root.className, check: getComputedStyle(check).opacity, width: resizes.at(-1)?.args?.width };
+        });
+        expect(shown.className).toBe("done");
+        expect(Number(shown.check)).toBeGreaterThan(0);
+        expect(shown.width).toBe(44);
+      }
       const deliveries = await page.evaluate(() => (window as unknown as { __deliveredTexts: string[] }).__deliveredTexts.length);
       if (entry.delivered) expect(deliveries, entry.title).toBeGreaterThan(deliveredBefore);
       else expect(deliveries, entry.title).toBe(deliveredBefore);
@@ -606,5 +656,135 @@ test.describe("microphone orb page", () => {
     const calls = await page.evaluate(() => (window as unknown as { __micCalls: unknown[] }).__micCalls.length);
     expect(calls).toBe(0);
     expect(await statusText(page)).toContain("recording package is not installed");
+  });
+
+  test("the window grows before the pill and shrinks after it", async ({ page }) => {
+    api.transcription = { status: 200, body: { text: "hello", engine: "native", device: null } };
+    await page.evaluate(() => {
+      const state = window as unknown as {
+        __invokes: { command: string; args?: { width?: number } }[];
+        __order: { width: string; resizes: (number | undefined)[] }[];
+      };
+      state.__order = [];
+      const root = document.getElementById("orb-root")!;
+      new MutationObserver(() => {
+        const resizes = state.__invokes
+          .filter((call) => call.command === "orb_resize")
+          .map((call) => call.args?.width);
+        state.__order.push({ width: root.style.width, resizes: resizes.slice() });
+      }).observe(root, { attributes: true, attributeFilter: ["style"] });
+    });
+    const snapshot = () =>
+      page.evaluate(() => {
+        const state = window as unknown as {
+          __invokes: { command: string; args?: { width?: number } }[];
+          __order: { width: string; resizes: (number | undefined)[] }[];
+        };
+        const root = document.getElementById("orb-root") as HTMLElement;
+        return {
+          styleWidth: root.style.width,
+          resizes: state.__invokes
+            .filter((call) => call.command === "orb_resize")
+            .map((call) => call.args?.width),
+          order: state.__order,
+          computedWidth: root.getBoundingClientRect().width,
+        };
+      });
+
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    await expect.poll(async () => (await snapshot()).styleWidth, { timeout: 3000 }).toBe("134px");
+    const expanded = await snapshot();
+    // The native window was already 134 when the pill started to grow.
+    expect(expanded.order.find((entry) => entry.width === "134px")?.resizes.at(-1)).toBe(134);
+
+    let release!: () => void;
+    api.holdTranscription = new Promise<void>((done) => (release = done));
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("transcribing");
+    await expect.poll(async () => (await snapshot()).styleWidth, { timeout: 3000 }).toBe("44px");
+    const collapsing = await snapshot();
+    // The pill collapses inside the still-wide window; the shrink comes last.
+    expect(collapsing.order.find((entry) => entry.width === "44px")?.resizes.at(-1)).toBe(134);
+    const samples: { computed: number; native: number }[] = [];
+    for (let i = 0; i < 8; i++) {
+      const now = await snapshot();
+      samples.push({ computed: now.computedWidth, native: now.resizes.at(-1) ?? 44 });
+      await page.waitForTimeout(20);
+    }
+    await expect.poll(async () => (await snapshot()).resizes.at(-1), { timeout: 3000 }).toBe(44);
+    for (const sample of samples) {
+      expect(sample.native).toBe(134);
+      expect(sample.computed).toBeGreaterThanOrEqual(43.5);
+      expect(sample.computed).toBeLessThanOrEqual(sample.native + 0.5);
+    }
+    release();
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("notice");
+  });
+
+  test("start and end cues sound, stay out of the recorded audio, and a failed cue never stops recording", async ({ page }) => {
+    api.transcription = { status: 200, body: { text: "hello", engine: "native", device: null } };
+    await page.evaluate(() => { (window as unknown as { __audioLevel: number }).__audioLevel = 0.25; });
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __cues: unknown[] }).__cues.length), { timeout: 3000 })
+      .toBe(1);
+    const start = await page.evaluate(() => {
+      const state = window as unknown as {
+        __cues: { frequency: number; type: string; contextId: number; toDestination: boolean }[];
+        __audioContexts: { id: number; kind: { oscillator: boolean; mediaSource: boolean; scriptProcessor: boolean } }[];
+      };
+      const cue = state.__cues[0];
+      const context = state.__audioContexts.find((entry) => entry.id === cue.contextId)!;
+      return { cue, kind: context.kind };
+    });
+    expect(start.cue.frequency).toBe(660);
+    expect(start.cue.toDestination).toBe(true);
+    expect(start.kind).toEqual({ oscillator: true, mediaSource: false, scriptProcessor: false });
+
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("notice");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as { __cues: unknown[] }).__cues.length), { timeout: 3000 })
+      .toBe(2);
+    const end = await page.evaluate(() => (window as unknown as { __cues: { frequency: number; toDestination: boolean }[] }).__cues[1]);
+    expect(end.frequency).toBe(440);
+    expect(end.frequency).not.toBe(start.cue.frequency);
+    expect(end.toDestination).toBe(true);
+    // The posted audio holds only the microphone signal: the cue never mixed into it.
+    expect(api.bodies).toHaveLength(1);
+    expect(Math.abs(api.bodies[0].readInt16LE(0) - Math.round(0.25 * 32767))).toBeLessThanOrEqual(2);
+
+    await expect.poll(() => phase(page), { timeout: 6000 }).toBe("idle");
+    await page.evaluate(() => { (window as unknown as { __failCue: boolean }).__failCue = true; });
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("notice");
+    expect(api.bodies).toHaveLength(2);
+  });
+
+  test("the recording bars are the chat capture row and respect reduced motion", async ({ page }) => {
+    expect(await page.locator(".wave-svg line").count()).toBe(80);
+    expect(await page.locator(".wave-svg").getAttribute("viewBox")).toBe("0 0 640 40");
+
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await page.waitForFunction(() => Boolean((window as unknown as { __harnessOrb?: unknown }).__harnessOrb));
+    api.transcription = { status: 200, body: { text: "hello", engine: "native", device: null } };
+    await page.evaluate(() => { (window as unknown as { __audioLevel: number }).__audioLevel = 0.2; });
+    await clickOrb(page);
+    await expect.poll(() => phase(page), { timeout: 3000 }).toBe("recording");
+    await expect
+      .poll(() =>
+        page.evaluate(() => {
+          const lines = Array.from(document.querySelectorAll(".wave-svg line"));
+          return Array.from(
+            new Set(lines.map((line) => Math.round(Number(line.getAttribute("y2")) - Number(line.getAttribute("y1")))))
+          );
+        })
+      )
+      .toEqual([36]);
   });
 });

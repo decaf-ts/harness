@@ -288,3 +288,63 @@ describe('SettingsMenuService groups', () => {
     await vi.waitFor(() => expect(pages.select('settings', 'section')()).toBe('providers'));
   });
 });
+
+describe('SettingsMenuService load', () => {
+  let saved: PluginSettingsEntry[] = [];
+
+  beforeEach(() => {
+    saved = (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0);
+  });
+
+  afterEach(() => {
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).splice(0, PLUGIN_SETTINGS.length, ...saved);
+    TestBed.resetTestingModule();
+  });
+
+  it('waits for the statuses only for a plugin section', async () => {
+    const plainLoad = vi.fn(async () => ({ value: 1 }));
+    const pluggedLoad = vi.fn(async () => ({ value: 2 }));
+    (PLUGIN_SETTINGS as PluginSettingsEntry[]).push(
+      { key: 'plain', label: 'Plain', load: plainLoad } as PluginSettingsEntry,
+      { key: 'plugged', label: 'Plugged', plugin: 'demo', load: pluggedLoad } as PluginSettingsEntry
+    );
+    let releaseStatuses!: (statuses: unknown[]) => void;
+    const statusesGate = new Promise<unknown[]>((resolve) => {
+      releaseStatuses = resolve;
+    });
+    const pluginStatuses = vi.fn(() => statusesGate);
+    const sections = signal<readonly unknown[]>([]);
+    const router = {
+      url: '/settings/plain',
+      events: new Subject<Event>(),
+      navigateByUrl: vi.fn(async () => true),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        { provide: Router, useValue: router },
+        { provide: MenuService, useValue: { set: vi.fn(), setTop: vi.fn(), clear: vi.fn() } },
+        { provide: TranslateService, useValue: { instant: (key: string) => key, onLangChange: new Subject() } },
+        { provide: HarnessApiClient, useValue: { baseUrl: 'http://harness.test' } },
+        {
+          provide: DcfHarnessNoticesService,
+          useValue: {
+            settingsSections: sections.asReadonly(),
+            readSettingsSections: vi.fn(async () => undefined),
+            pluginStatuses,
+            statuses: signal([]).asReadonly(),
+          },
+        },
+      ],
+    });
+    TestBed.inject(SettingsMenuService);
+    await vi.waitFor(() => expect(plainLoad).toHaveBeenCalledTimes(1));
+    expect(pluginStatuses).not.toHaveBeenCalled();
+    router.url = '/settings/plugged';
+    router.events.next(new NavigationEnd(1, '/settings/plugged', '/settings/plugged'));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    expect(pluginStatuses).toHaveBeenCalledTimes(1);
+    expect(pluggedLoad).not.toHaveBeenCalled();
+    releaseStatuses([]);
+    await vi.waitFor(() => expect(pluggedLoad).toHaveBeenCalledTimes(1));
+  });
+});

@@ -79,6 +79,9 @@ if (!serverModule) {
   console.error("The compiled harness server is missing from the desktop server folder");
   process.exit(1);
 }
+// The voice plugin hides and refuses the browser engine in the app: WebKitGTK has no speech
+// recognition. Not a HARNESS__ variable, so the environment accumulation ignores it.
+process.env.DECAF_HARNESS_DESKTOP = "1";
 if (!process.env.HARNESS__REMOTE__CLIENT_ROOT) {
   process.env.HARNESS__REMOTE__CLIENT_ROOT = clientRoot
     ? dirname(clientRoot)

@@ -1,7 +1,10 @@
 import { TestBed } from "@angular/core/testing";
-import { provideTranslateService } from "@ngx-translate/core";
+import { TranslateParser, TranslateService, provideTranslateService } from "@ngx-translate/core";
+import { I18nParser } from "@decaf-ts/for-angular";
 import { afterEach, expect, it, vi } from "vitest";
 import { USAGE_ACCOUNT_TRANSPORT } from "../../transport/account.client";
+import en from "../../i18n/en.json";
+import pt from "../../i18n/pt.json";
 import { DcfHarnessUsageAccountComponent } from "./account.component";
 
 afterEach(() => vi.unstubAllGlobals());
@@ -71,4 +74,44 @@ it("uses a provided account transport even when the address inputs are set", asy
     expect((fixture.nativeElement as HTMLElement).textContent).toContain("Provided");
   });
   expect(fetch).not.toHaveBeenCalled();
+});
+
+it("[C52] names each window", async () => {
+  const windows = [
+    { kind: "5h", usedPercent: 30, remainingPercent: 70, resetsAt: null },
+    { kind: "week", usedPercent: 30, remainingPercent: 70, resetsAt: null },
+    { kind: "week", model: "gpt-6", usedPercent: 30, remainingPercent: 70, resetsAt: null },
+    { kind: "30d", usedPercent: 30, remainingPercent: 70, resetsAt: null },
+  ];
+  for (const [lang, names] of [
+    ["en", ["5 hours", "Week", "Week, gpt-6", "30d"]],
+    ["pt", ["5 horas", "Semana", "Semana, gpt-6", "30d"]],
+  ] as const) {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn().mockResolvedValue({ ok: true, status: 200, json: async () => ({ ...base, status: "ok", windows }) })
+    );
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      providers: [provideTranslateService({ parser: { provide: TranslateParser, useClass: I18nParser } })],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", en);
+    translate.setTranslation("pt", pt);
+    translate.use(lang);
+    const fixture = TestBed.createComponent(DcfHarnessUsageAccountComponent);
+    fixture.componentRef.setInput("apiBaseUrl", "http://x");
+    fixture.componentRef.setInput("provider", "codex-cli");
+    for (let turn = 0; turn < 3; turn++) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const shown = [...root.querySelectorAll("span")]
+      .filter((span) => span.className.includes("truncate"))
+      .map((span) => span.textContent!.trim());
+    expect({ lang, shown }).toEqual({ lang, shown: names });
+    fixture.destroy();
+  }
 });

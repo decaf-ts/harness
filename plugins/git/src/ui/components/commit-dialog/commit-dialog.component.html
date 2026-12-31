@@ -1,0 +1,168 @@
+@let t = theme;
+<ngx-decaf-harness-modal
+  [open]="open()"
+  (openChange)="handleOpen($event)"
+  (closeEvent)="close()"
+  [title]="'harness.git.commitDialog.title' | translate"
+  size="default"
+  [closeDisabled]="busy() !== null"
+  data-testid="git-commit-dialog"
+  (keydown)="handleKey($event)"
+>
+  <div [class]="t.body" data-testid="git-commit-body">
+    <div [class]="t.top">
+      <ngx-decaf-button
+        class="inline-flex h-7 min-w-0 max-w-[14rem] shrink overflow-hidden [&>div]:min-w-0"
+        type="button"
+        [unstyled]="true"
+        data-testid="git-commit-branch"
+        [className]="t.branch"
+        [ariaHasPopup]="'menu'"
+        [ariaExpanded]="branchOpen()"
+        [attr.aria-haspopup]="'menu'"
+        [attr.aria-expanded]="branchOpen()"
+        (clickEvent)="openBranch($event)"
+      >
+        @if (base(); as baseBranch) {
+          @if (baseBranch.name !== branch()) {
+            <span class="text-[var(--dcf-harness-fg-muted)]">{{ baseBranch.name }}</span>
+            <span aria-hidden="true" class="text-[var(--dcf-harness-fg-muted)]">→</span>
+          }
+        }
+        <span [class]="t.branchCurrent">{{ branchLabel() }}</span>
+        <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
+      </ngx-decaf-button>
+      <span [class]="t.totals" data-testid="git-commit-totals">
+        <span [class]="t.added">+{{ totals().additions.toLocaleString() }}</span>
+        <span [class]="t.removed">−{{ totals().deletions.toLocaleString() }}</span>
+      </span>
+    </div>
+
+    <div [class]="t.messageWrap">
+      <ngx-decaf-text-area
+        [for]="'git-commit-message-input'"
+        [name]="'git-commit-message-input'"
+        [rows]="5"
+        [value]="message()"
+        [disabled]="busy() !== null"
+        [placeholder]="'harness.git.commitDialog.message' | translate"
+        [attr.data-testid]="'git-commit-message'"
+        (inputEvent)="message.set($any($event).value ?? $event)"
+      ></ngx-decaf-text-area>
+      @if (commitAiEnabled()) {
+        <ngx-decaf-button
+          class="absolute right-1 top-1 inline-flex size-7"
+          type="button"
+          [unstyled]="true"
+          data-testid="git-commit-generate"
+          [className]="t.generate + (suggesting() ? ' animate-pulse' : '')"
+          [disabled]="busy() !== null || suggesting()"
+          [ariaLabel]="'harness.git.commitDialog.generate' | translate"
+          [attr.aria-busy]="suggesting()"
+          [attr.aria-label]="'harness.git.commitDialog.generate' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.git.commitDialog.generate' | translate), limit: 0, position: 'bottom' }"
+          (clickEvent)="generate()"
+        >
+          <ngx-decaf-icon name="sparkles" [size]="15" aria-hidden="true" />
+        </ngx-decaf-button>
+      }
+    </div>
+
+    <div [class]="t.row">
+      <ngx-decaf-checkbox
+        [name]="'git-commit-include'"
+        [for]="'git-commit-include'"
+        [checked]="includeUnstaged()"
+        [disabled]="busy() !== null"
+        [label]="'harness.git.commitDialog.includeUnstaged' | translate"
+        [translatable]="false"
+        data-testid="git-commit-include"
+        (changeEvent)="handleInclude($event)"
+      ></ngx-decaf-checkbox>
+      <span [class]="t.rowMeta" data-testid="git-commit-file-count">
+        {{ includeUnstaged() ? ('harness.git.commitDialog.files' | translate: { n: fileCount() }) : selectionLabel() }}
+      </span>
+    </div>
+
+    @if (!includeUnstaged()) {
+      <div [class]="t.files" data-testid="git-commit-files" (scroll)="handleScroll($event)">
+        @for (file of shownFiles(); track file.path) {
+          <div [class]="t.fileRow" data-testid="git-commit-file" [attr.data-path]="file.path">
+            <ngx-decaf-checkbox
+              [name]="'git-commit-file-' + file.path"
+              [for]="'git-commit-file-' + file.path"
+              [checked]="checked(file.path)"
+              [disabled]="busy() !== null"
+              [attr.data-testid]="'git-commit-file-check-' + file.path"
+              (changeEvent)="toggleFile(file.path, $event)"
+            ></ngx-decaf-checkbox>
+            <span [class]="t.fileName">{{ file.path.slice(file.path.lastIndexOf('/') + 1) }}</span>
+            <span [class]="t.fileFolder">{{ file.path.slice(0, Math.max(0, file.path.lastIndexOf('/'))) }}</span>
+            <span [class]="t.fileMeta">
+              @if (file.letter && file.letter !== 'M') {
+                <span>{{ file.letter }}</span>
+              }
+            </span>
+            @if (checked(file.path) && partial(file) && selectionDiffers()) {
+              <span [class]="t.notice" data-testid="git-commit-whole-file">{{ 'harness.git.commitDialog.wholeFile' | translate }}</span>
+            }
+          </div>
+        }
+      </div>
+    }
+
+    @if (failure(); as error) {
+      <p [class]="t.error" role="alert" data-testid="git-commit-error">{{ error }}</p>
+    }
+  </div>
+
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="default"
+      fill="outline"
+      data-testid="git-commit-push"
+      [disabled]="pushDisabled()"
+      [title]="pushTitle() ?? ''"
+      [attr.aria-busy]="busy() === 'push'"
+      (clickEvent)="run('push')"
+    >
+      {{ 'harness.git.commitDialog.push' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="default"
+      fill="outline"
+      className="normal-case!"
+      data-testid="git-commit-and-push"
+      [disabled]="commitPushDisabled()"
+      [attr.aria-busy]="busy() === 'commitPush'"
+      (clickEvent)="run('commitPush')"
+    >
+      {{ 'harness.git.commitDialog.commitAndPush' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      fill="solid"
+      data-testid="git-commit-action"
+      [disabled]="commitDisabled()"
+      [attr.aria-busy]="busy() === 'commit'"
+      (clickEvent)="run('commit')"
+    >
+      <span>{{ 'harness.git.commitDialog.commit' | translate }}</span>
+      <span [class]="t.hint" aria-hidden="true">Ctrl+⏎</span>
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
+
+<ngx-decaf-harness-menu
+  [open]="branchOpen()"
+  [anchor]="branchAnchor()"
+  [items]="branchItems()"
+  [searchable]="true"
+  label="harness.git.selector.search"
+  testId="git-commit-branch-menu"
+  (selectEvent)="pickBranch($event)"
+  (closeEvent)="branchOpen.set(false)"
+/>

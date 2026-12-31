@@ -18,8 +18,9 @@ import {
  * `tasksAtOnce`, `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`, `chainDepth`,
  * `chainRequests`, `chainTurns`, `chainTotal`, `chainFailures`,
  * `protectedBranches`, `taskNotices`, `followPullRequests`, `pullRequestSeconds`), the
- * instructions of the lead, of an agent on a task and of the reviewer, and the limits of
- * the test bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
+ * instructions of the lead, of an agent on a task and of the reviewer, the limits of
+ * the test bench (`testCalls`, `testSpend`) and the switch of the end-of-turn question
+ * card (`questionCardOnQuestion`). The service checks every bound on its own; no
  * generated route may write the row.
  * @class AgentsSettings
  * @extends Model
@@ -117,6 +118,17 @@ export class AgentsSettings extends Model {
     theme: { required: "hidden" },
   })
   testSpend!: number;
+
+  /** Whether an answer that ends with a question opens the question card. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.questionCardOnQuestion.label",
+    helperText: "agents.settings.questionCardOnQuestion.help",
+    switcher: true,
+    theme: { required: "hidden" },
+  })
+  questionCardOnQuestion!: boolean;
 
   /** Whether every code task works in its own copy of the repository. */
   @required()

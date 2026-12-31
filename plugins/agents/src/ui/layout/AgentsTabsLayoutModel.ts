@@ -9,10 +9,11 @@ import { HarnessLayoutModel, uislot } from "@decaf-ts/harness-core/ui/slots";
 import { AgentsInstructionsModel } from "./AgentsInstructionsModel";
 import { AgentsLayoutModel } from "./AgentsLayoutModel";
 import { AgentsLimitsModel } from "./AgentsLimitsModel";
+import { AgentsRulesLayoutModel } from "./AgentsRulesLayoutModel";
 import { AgentsTeamLayoutModel } from "./AgentsTeamLayoutModel";
 
 /**
- * @description Agents section: `main` the tabs: agents, team, instructions and limits
+ * @description Agents section: `main` the tabs: agents, team, rules, instructions and limits
  * @class AgentsTabsLayoutModel
  * @extends HarnessLayoutModel
  */
@@ -32,6 +33,7 @@ export class AgentsTabsLayoutModel extends HarnessLayoutModel {
     tabs: [
       { title: "agents.tabs.agents", layout: AgentsLayoutModel },
       { title: "agents.tabs.team", layout: AgentsTeamLayoutModel },
+      { title: "agents.tabs.rules", layout: AgentsRulesLayoutModel },
       { title: "agents.tabs.instructions", layout: AgentsInstructionsModel },
       { title: "agents.tabs.limits", layout: AgentsLimitsModel },
     ],

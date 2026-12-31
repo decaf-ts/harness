@@ -74,6 +74,8 @@ export interface VoiceModelView {
   active: boolean;
   /** An old model that stays until the one that uses it lets go; read again until it goes. */
   removing?: boolean;
+  /** A matching file of OpenWhispr is on this computer and can be linked instead of downloaded. */
+  importable?: boolean;
 }
 
 /** What `GET /voice/gpu` answers. */

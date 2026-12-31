@@ -16,7 +16,7 @@
         [unstyled]="true"
         [className]="theme.iconButton"
         [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
-        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.moreActions' | translate), limit: 0, position: 'bottom' }"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="moreMenuOpen()"
         [ariaControls]="uid() + '-more'"
@@ -41,7 +41,7 @@
       [unstyled]="true"
       [className]="theme.iconButton"
       [ariaLabel]="'harness.sessionsList.view.close' | translate"
-      [attr.title]="'harness.sessionsList.view.close' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.sessionsList.view.close' | translate), limit: 0, position: 'bottom' }"
       data-testid="sessions-list-view-close"
       (clickEvent)="closeEvent.emit()"
     >
@@ -69,7 +69,7 @@
         [unstyled]="true"
         [className]="theme.iconButton"
         [ariaLabel]="'harness.workspaces.files.moreActions' | translate"
-        [attr.title]="'harness.workspaces.files.moreActions' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.moreActions' | translate), limit: 0, position: 'bottom' }"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="moreMenuOpen()"
         [ariaControls]="uid() + '-more'"
@@ -183,7 +183,7 @@
           [unstyled]="true"
           [className]="theme.iconButton"
           [ariaLabel]="'harness.workspaces.files.upload.files' | translate"
-          [attr.title]="'harness.workspaces.files.upload.files' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.upload.files' | translate), limit: 0, position: 'bottom' }"
           [disabled]="!!uploading() || !workspaceId()"
           data-testid="workspace-files-upload"
           (clickEvent)="pickUpload('.', false)"
@@ -195,7 +195,7 @@
           [unstyled]="true"
           [className]="theme.iconButton"
           [ariaLabel]="'harness.workspaces.files.upload.folder' | translate"
-          [attr.title]="'harness.workspaces.files.upload.folder' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.upload.folder' | translate), limit: 0, position: 'bottom' }"
           [disabled]="!!uploading() || !workspaceId()"
           data-testid="workspace-files-upload-folder"
           (clickEvent)="pickUpload('.', true)"
@@ -673,6 +673,7 @@
               (openPath)="openPathFromView($event)"
               [leading]="filePathTpl"
               [trailing]="fileControlsTpl"
+              [hideSave]="hiddenControls().includes('save')"
             />
           } @else {
             <ngx-decaf-harness-file-preview
@@ -700,6 +701,9 @@
   />
 
   <ng-template #filePathTpl>
+    @if (hiddenControls().includes('path')) {
+      <span [class]="theme.filePathSpacer"></span>
+    } @else {
     <input
       type="text"
       spellcheck="false"
@@ -712,9 +716,11 @@
       (keydown.escape)="$event.stopPropagation(); handlePathReset($event)"
       (blur)="handlePathReset($event)"
     />
+    }
   </ng-template>
 
   <ng-template #fileControlsTpl>
+    @if (!hiddenControls().includes('reload')) {
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -726,6 +732,7 @@
     >
       <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
+    }
     @if (openRequest() && setSplit()) {
       <ngx-decaf-button
         type="button"
@@ -741,6 +748,7 @@
         <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
     }
+    @if (!hiddenControls().includes('tree')) {
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -753,6 +761,7 @@
     >
       <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
+    }
     @if (!hostedInTabs) {
       <ngx-decaf-button
         type="button"
@@ -779,7 +788,7 @@
         [className]="theme.chatButton"
         [disabled]="!canMention(entry)"
         [ariaLabel]="'harness.workspaces.files.addRowToChat' | translate: { name: entry.name }"
-        [attr.title]="'harness.workspaces.files.menu.addToChat' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.menu.addToChat' | translate), limit: 0, position: 'bottom' }"
         data-testid="workspace-files-row-chat"
         (clickEvent)="handleAddToChat(entry, $event)"
       >

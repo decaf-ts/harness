@@ -18,6 +18,15 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   to 500 characters, empty by default; a second pause keeps `since` and takes the reason) without
   changing `revision`, `updatedAt` or the published content; Resume clears it. Both are refused
   to a limited remote device (`403`).
+- `GET`/`POST /agents/rules`, `PATCH`/`DELETE /agents/rules/:id` and
+  `POST /agents/rules/:id/restore` manage `AgentRule` rows (table
+  `harness_agent_rules`), one row per rule with name, text, on/off and a Global
+  mark. The first rule is the built-in `ask-user` rule: it starts on and Global,
+  can be edited, turned off, made non-Global and restored to its default text,
+  and cannot be deleted. A rule that is off enters no prompt; one that is on
+  enters every conversation and every agent when Global, and only the agents
+  that tick it when not Global. The rules service hands the ordered snapshot to
+  the core `AgentRulesService`, the one owner every prompt builder asks.
 - Tool roster: `GET /agents/tools` answers `{ name, description }` of every
   registered tool, without the tools of delegation.
 - Settings: `GET`/`PUT /agents/settings` reads and saves `AgentsSettings`
@@ -37,8 +46,9 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   checked by their own table (`AGENTS_SETTINGS_CHOICES`); a wrong value is
   refused `400` naming the field. The team defaults reach
   `AgentHierarchyService.configureTeamDefaults` at the start and after every
-  save, with no restart. The operator ceilings win over the row and
-  over the defaults at the start and after every save: `HARNESS__AGENTIC__MAX_DEPTH`,
+  save, with no restart. The operator ceilings win over the row and, and the `questionCardOnQuestion` switch (on
+  by default, also for old rows) that lets the loop force a question card when an answer ends
+  with a question. The operator ceilings win over the row and  over the defaults at the start and after every save: `HARNESS__AGENTIC__MAX_DEPTH`,
   `HARNESS__AGENTIC__MAX_CHILDREN`, `HARNESS__AGENTIC__MAX_STEPS`,
   `HARNESS__AGENTIC__MAX_TOKENS`, `HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL`,
   `HARNESS__STUDIO__TESTBENCH__MAX_CALLS` and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`.
@@ -52,7 +62,7 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   now starts with the defaults of 30 calls and 5 of cost; the person may raise
   them in the settings up to the values of those variables. The effective values are handed to
   `AgenticRunService.initialize`, `AgentProfileService.configureTestBenchLimits`
-  and `TaskFlowService.configure` (the five limits of a chain of conversations
+  and `TaskFlowService.configure` and `AgentLoopService.configure` (the five limits of a chain of conversations
   between agents go with the rest) at the start and after every save. The bounds, defaults and ceilings have one
   home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
   The option "Who an agent may talk to" (`talk`, `under` by default) decides whom
@@ -91,8 +101,8 @@ npm --prefix plugins/agents run test:unit
 
 The plugin loads on every server boot; nothing turns it off or removes it. An
 admitted remote device keeps what `src/shared/remote/device-routes.ts` gives it
-on `/agents`; `tools`, `settings`, `restore`, `pause` and `resume` are not on that list and are
-refused to a limited device (`403`).
+on `/agents`; `tools`, `settings`, `rules`, `restore`, `pause` and `resume` are not on that list
+and are refused to a limited device (`403`).
 
 ## Prerequisites
 
@@ -157,19 +167,30 @@ Settings > Agents (`/settings/agents`) is a section with tabs:
   stored; the graph arrow keys follow tree order and move the focus; switching or closing a dirty
   team asks first (the core discard question), and deleting a team or a place uses the core delete
   dialog.
+- **Rules**: the rules that exist, the built-in `ask-user` rule first, each with its name, text
+  (wrapped, never cut), Global mark, on/off switch, Edit, Delete after a question (off on the
+  built-in rule) and "Restore default text" when the built-in rule text changed. "New rule" opens
+  a window with name, text and, when editing, the on and Global switches; a new rule comes on and
+  not Global; a failed save says why and keeps what was typed. The total size of the on+Global
+  rules is shown in characters and approximate tokens. The same tab has a separate card with the
+  switch "Open the question card when an answer ends with a question" (on by default), which
+  saves by itself and returns to its stored value when the save fails. The agent editor has a
+  **Rules** section that lists the rules that are on, each with a checkbox and the Global mark,
+  and the total size of the rules ticked for this agent; the agent stores only what differs from
+  the Global default, and the choice travels with the agent's versions, difference and restore.
 - **Instructions**: `AgentsSettings` in one card, "How each one behaves", with the three texts of
   the lead, of an agent on a task and of the reviewer, each with its default text and a Restore
   default button, saved on each change through the settings handler.
-- **Limits**: `AgentsSettings` in three cards, "Team run", "Test" and "Tasks of a team", each read
-  and saved through a settings handler; a value over the bounds, over the operator ceiling or a
-  wrong choice shows the refusal in its field. The tasks card holds "After the merge" after the
-  worktrees and, last, the task-notices switch: turning it on asks the browser for the notice
-  permission before saving, and a refusal or no `Notification` shows the
-  `agents.settings.taskNotices.refused` toast while the switch stays on. The
-  last two rows of the tasks card are "Pull requests of a team" (a select:
-  correct and send, correct and ask before sending, or only tell) and "Seconds
-  between two looks at a pull request" (a number from 15 to 3600); both reach
-  `TaskFlowService.configure` through the settings service.
+- **Limits**: `AgentsSettings` in four cards, "Team run", "Test", "Tasks of a team" and
+  "Conversations between agents", each read and saved through a settings handler; a value over
+  the bounds, over the operator ceiling or a wrong choice shows the refusal in its field. The
+  tasks card holds "After the merge" after the worktrees and, last, the task-notices switch:
+  turning it on asks the browser for the notice permission before saving, and a refusal or no
+  `Notification` shows the `agents.settings.taskNotices.refused` toast while the switch stays on.
+  The last two rows of the tasks card are "Pull requests of a team" (a select: correct and send,
+  correct and ask before sending, or only tell) and "Seconds between two looks at a pull request"
+  (a number from 15 to 3600); both reach `TaskFlowService.configure` through the settings
+  service.
 - **View Team** of the orchestration page (`/orchestration/:workspaceId?view=agents.team-at-work`):
   the graph of the team, with one line per agent under it — who works, waits or rests, its task
   (opens the board drawer) and the last activity — read from the conversation and followed by board

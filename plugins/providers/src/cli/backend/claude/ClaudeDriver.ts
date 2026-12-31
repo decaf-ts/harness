@@ -16,6 +16,7 @@ export class ClaudeDriver implements CliDriver {
   readonly command = "claude";
   readonly honorsProjectInstructions = true;
   readonly hostTools = true;
+  readonly vision = true;
   readonly status = claudeStatus;
   readonly models = claudeModels;
   readonly usage = claudeUsage;

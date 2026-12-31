@@ -71,9 +71,14 @@ export class DcfHarnessUsageAccountComponent {
     }
   }
 
-  /** Translation key of a quota name of the closed list; the raw name for anything else. */
-  protected windowKey(kind: string): string {
-    return WINDOW_KINDS.includes(kind) ? `harness.ai.usage.account.window.${kind}` : kind;
+  /** Translation key and values of a quota name; a length with no name of its own stays as given. */
+  protected windowName(kind: string, model?: string): { key: string; params: Record<string, string> } {
+    if (kind === "5h") return { key: "harness.ai.usage.account.window.5h", params: {} };
+    if (kind === "week")
+      return model
+        ? { key: "harness.ai.usage.account.window.weekModel", params: { model } }
+        : { key: "harness.ai.usage.account.window.week", params: {} };
+    return WINDOW_KINDS.includes(kind) ? { key: `harness.ai.usage.account.window.${kind}`, params: {} } : { key: kind, params: {} };
   }
 
   protected date(value: string | number | null | undefined): string {

@@ -1,4 +1,4 @@
-import type { CliConfig } from "../CliDriver";
+import type { CliConfig } from "./CliDriver";
 
 /** Shortest value hidden from a failure; a shorter one may be a switch. */
 const MIN_SECRET = 8;

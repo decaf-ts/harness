@@ -3,13 +3,18 @@ import { Component } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { provideRouter } from '@angular/router';
-import { ElementRef, isSignal, signal } from '@angular/core';
+import { ElementRef, input, isSignal, signal } from '@angular/core';
 import { TranslateService } from '@ngx-translate/core';
 import { of } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { NgxMediaService } from '@decaf-ts/for-angular';
+import { NgxMediaService, getNgxToast } from '@decaf-ts/for-angular';
+import {
+  DcfHarnessComposerInsertService,
+  HARNESS_WORKSPACE_PAGE,
+  setActivePlugins,
+} from '@decaf-ts/harness-core/ui/common';
 
 import type { AgentChatAttachment, AgentChatMessagePart, AgentChatRole, AgentChatToolPart } from '../../../shared/types';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
@@ -91,6 +96,58 @@ class ChatMessageHostComponent {
   avatar: 'default' | 'none' = 'default';
   role: AgentChatRole = 'user';
 }
+
+/** One conversation pane with its own workspace. */
+@Component({
+  selector: 'app-file-link-pane-one',
+  standalone: true,
+  imports: [DcfHarnessChatMessageComponent],
+  providers: [
+    {
+      provide: HARNESS_WORKSPACE_PAGE,
+      useValue: {
+        workspaces: signal([{ workspaceId: 'one', title: 'One', path: '/workspace/one' }]),
+        activeWorkspaceId: signal<string | null>('one'),
+      },
+    },
+  ],
+  template: `<ngx-decaf-harness-chat-message role="assistant" [renderMarkdown]="true" [content]="content()" />`,
+})
+class FileLinkPaneOneComponent {
+  readonly content = input('');
+}
+
+/** The other conversation pane, in another workspace. */
+@Component({
+  selector: 'app-file-link-pane-two',
+  standalone: true,
+  imports: [DcfHarnessChatMessageComponent],
+  providers: [
+    {
+      provide: HARNESS_WORKSPACE_PAGE,
+      useValue: {
+        workspaces: signal([{ workspaceId: 'two', title: 'Two', path: '/workspace/two' }]),
+        activeWorkspaceId: signal<string | null>('two'),
+      },
+    },
+  ],
+  template: `<ngx-decaf-harness-chat-message role="assistant" [renderMarkdown]="true" [content]="content()" />`,
+})
+class FileLinkPaneTwoComponent {
+  readonly content = input('');
+}
+
+/** The split view: the two panes of the page. */
+@Component({
+  selector: 'app-file-link-panes',
+  standalone: true,
+  imports: [FileLinkPaneOneComponent, FileLinkPaneTwoComponent],
+  template: `
+    <app-file-link-pane-one content="[file](/workspace/two/b.ts)" />
+    <app-file-link-pane-two content="[file](/workspace/two/b.ts)" />
+  `,
+})
+class FileLinkPanesHostComponent {}
 
 const ATTACHMENT: AgentChatAttachment = {
   id: 'att-1',
@@ -644,6 +701,149 @@ describe('DcfHarnessChatMessageComponent', () => {
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');
     expect(host.querySelector('summary')?.getAttribute('data-slot')).toBe('tool-summary');
     expect(host.querySelector('summary')?.classList.contains('min-h-6')).toBe(true);
+  });
+
+  describe('workspace file links', () => {
+    const workspaces = signal([{ workspaceId: 'w1', title: 'Repo', path: '/workspace/repo' }]);
+    const activeWorkspaceId = signal<string | null>('w1');
+    let opened: Array<[string, { line?: number; lineEnd?: number }?]> = [];
+    let warn: ReturnType<typeof vi.spyOn>;
+    const openerFn = (path: string, target?: { line?: number; lineEnd?: number }): void => {
+      opened.push(target === undefined ? [path] : [path, target]);
+    };
+
+    const click = (anchor: Element): MouseEvent => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      anchor.dispatchEvent(event);
+      return event;
+    };
+
+    beforeEach(() => {
+      workspaces.set([{ workspaceId: 'w1', title: 'Repo', path: '/workspace/repo' }]);
+      activeWorkspaceId.set('w1');
+      warn = vi.spyOn(getNgxToast(), 'warn').mockResolvedValue(undefined as never);
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [DcfHarnessChatMessageComponent],
+        providers: [
+          ...providers(),
+          { provide: HARNESS_WORKSPACE_PAGE, useValue: { workspaces, activeWorkspaceId } },
+        ],
+      });
+      opened = [];
+      TestBed.inject(DcfHarnessComposerInsertService).registerFileOpener(openerFn);
+    });
+
+    afterEach(() => {
+      setActivePlugins(null);
+      vi.restoreAllMocks();
+    });
+
+    const forms: Array<[string, string, { line?: number; lineEnd?: number }?]> = [
+      ['/workspace/repo/src/a.ts', 'src/a.ts'],
+      ['src/a.ts', 'src/a.ts'],
+      ['./src/a.ts', 'src/a.ts'],
+      ['/workspace/repo/src/a%20b%20%C3%A7.ts', 'src/a b ç.ts'],
+      ['<src/meu arquivo ç.txt>', 'src/meu arquivo ç.txt'],
+      ['src/a.ts:12', 'src/a.ts', { line: 12 }],
+      ['src/a.ts:12:5', 'src/a.ts', { line: 12 }],
+      ['src/a.ts#L12', 'src/a.ts', { line: 12 }],
+      ['src/a.ts#L12-L20', 'src/a.ts', { line: 12, lineEnd: 20 }],
+      ['/workspace/repo/meu%20arquivo.txt:7', 'meu arquivo.txt', { line: 7 }],
+    ];
+    it.each(forms)('opens %s in the Files tab', (href, path, lines) => {
+      const fixture = mount({
+        role: 'assistant',
+        renderMarkdown: true,
+        content: `[file](${href})`,
+      });
+      const event = click(element(fixture).querySelector('a') as Element);
+      expect(event.defaultPrevented).toBe(true);
+      expect(opened).toEqual(lines ? [[path, lines]] : [[path]]);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('opens a workspace file from Enter and also does it for a text part', () => {
+      const fixture = mount({
+        role: 'assistant',
+        renderMarkdown: true,
+        parts: [{ id: 'p', kind: 'text', text: '[file](src/a.ts#L4)' }],
+      });
+      const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+      element(fixture).querySelector('a')!.dispatchEvent(key);
+      expect(key.defaultPrevented).toBe(true);
+      expect(opened).toEqual([['src/a.ts', { line: 4 }]]);
+    });
+
+    it('warns and never navigates for a file outside the workspace', () => {
+      for (const href of ['/srv/elsewhere/a.ts', '../outside/a.ts']) {
+        opened = [];
+        warn.mockClear();
+        const fixture = mount({
+          role: 'assistant',
+          renderMarkdown: true,
+          content: `[out](${href})`,
+        });
+        const event = click(element(fixture).querySelector('a') as Element);
+        expect(event.defaultPrevented).toBe(true);
+        expect(opened).toEqual([]);
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(String(warn.mock.calls[0]?.[0])).toContain('workspace');
+        fixture.destroy();
+      }
+    });
+
+    it('leaves web, mailto and fragment links untouched', () => {
+      const fixture = mount({
+        role: 'assistant',
+        renderMarkdown: true,
+        content: '[web](https://a.test/x) [mail](mailto:a@b.test) [part](#part)',
+      });
+      const anchors = Array.from(element(fixture).querySelectorAll('a'));
+      expect(anchors.map((anchor) => anchor.getAttribute('href'))).toEqual([
+        'https://a.test/x',
+        'mailto:a@b.test',
+        '#part',
+      ]);
+      expect(anchors[0].getAttribute('target')).toBe('_blank');
+      for (const anchor of anchors) {
+        expect(click(anchor).defaultPrevented).toBe(false);
+      }
+      expect(opened).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+    });
+
+    it('opens the file in the workspace of the pane where the click was', () => {
+      TestBed.resetTestingModule();
+      TestBed.configureTestingModule({
+        imports: [FileLinkPanesHostComponent],
+        providers: providers(),
+      });
+      opened = [];
+      TestBed.inject(DcfHarnessComposerInsertService).registerFileOpener(openerFn);
+      const fixture = TestBed.createComponent(FileLinkPanesHostComponent);
+      fixture.detectChanges();
+      const anchors = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('a'));
+      expect(anchors).toHaveLength(2);
+      expect(click(anchors[0]).defaultPrevented).toBe(true);
+      expect(opened).toEqual([]);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(click(anchors[1]).defaultPrevented).toBe(true);
+      expect(opened).toEqual([['b.ts']]);
+    });
+
+    it('prevents navigation and asks no panel while the files plugin is off', () => {
+      setActivePlugins([]);
+      const fixture = mount({
+        role: 'assistant',
+        renderMarkdown: true,
+        content: '[file](src/a.ts)',
+      });
+      const event = click(element(fixture).querySelector('a') as Element);
+      expect(event.defaultPrevented).toBe(true);
+      expect(opened).toEqual([]);
+      expect(warn).not.toHaveBeenCalled();
+    });
   });
 
   describe('GenUI agent seam', () => {

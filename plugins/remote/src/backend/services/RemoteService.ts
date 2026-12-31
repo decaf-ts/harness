@@ -499,11 +499,17 @@ export class RemoteService extends Service {
    */
   async state(...args: MaybeContextualArg<any>): Promise<RemoteState> {
     const settings = await this.currentSettings(...args);
-    const devices = await this.devices().views(...args);
+    const devices = this.devices();
     const codes = this.codes();
-    const pin = await codes.pinEnabled(...args);
-    const tokenSaved = await this.tunnelTokenSaved();
-    const download = await this.downloadView(settings);
+    // Independent reads: all start before any answer, so no one waits for another.
+    const [views, pin, tokenSaved, download, pinTurnedOff, install] = await Promise.all([
+      devices.views(...args),
+      codes.pinEnabled(...args),
+      this.tunnelTokenSaved(),
+      this.downloadView(settings),
+      codes.pinTurnedOff(...args),
+      this.installViewNow(),
+    ]);
     if (!this.running && !this.starting && !this.disposed) await this.sweepFor(settings);
     const publicDoor = (this.running?.driver?.needsRequestCode ?? settings.way === "cloudflare") === true;
     const vaultMissing =
@@ -524,17 +530,17 @@ export class RemoteService extends Service {
       port: this.port,
       terminal: settings.terminal,
       pin,
-      pinTurnedOff: await codes.pinTurnedOff(...args),
+      pinTurnedOff,
       qrExpiresAt: codes.qrExpiresAt(),
       tokenSaved,
       download,
-      install: await this.installViewNow(),
+      install,
       access: settings.access,
       device: false,
-      devices,
-      requests: this.devices().waitingViews(!publicDoor, publicDoor ? MAX_VISIBLE_WAITING : undefined),
-      waitingCount: this.devices().waitingCount(),
-      requestsFull: this.devices().waitingFull(),
+      devices: views,
+      requests: devices.waitingViews(!publicDoor, publicDoor ? MAX_VISIBLE_WAITING : undefined),
+      waitingCount: devices.waitingCount(),
+      requestsFull: devices.waitingFull(),
     };
   }
 

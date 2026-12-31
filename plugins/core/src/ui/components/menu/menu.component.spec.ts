@@ -1,6 +1,6 @@
 import '@angular/compiler';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideTranslateService } from '@ngx-translate/core';
+import { TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { DcfHarnessMenuComponent, harnessMenuPoint } from './menu.component';
 import { harnessMenuTheme } from './theme';
 import type { IHarnessMenuItem } from './theme';
@@ -66,6 +66,31 @@ describe('DcfHarnessMenuComponent', () => {
     expect(document.activeElement).toBe(row('with'));
   });
 
+  it('[GP-C9] draws a row hint muted at the row end and leaves rows without one bare', async () => {
+    const hinted: IHarnessMenuItem[] = [
+      { id: 'goto', label: 'Go to file', literal: true, hint: 'Ctrl+P' },
+      { id: 'plain', label: 'Plain', literal: true },
+    ];
+    await create({ items: hinted });
+    const hint: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-goto-hint"]');
+    expect(hint).not.toBeNull();
+    expect(hint.textContent!.trim()).toBe('Ctrl+P');
+    expect(hint.classList.contains('text-[var(--dcf-harness-fg-muted)]')).toBe(true);
+    expect(row('goto').lastElementChild).toBe(hint);
+    expect(fixture.nativeElement.querySelector('[data-testid="harness-menu-plain-hint"]')).toBeNull();
+  });
+
+  it('indents a row by its level when asked and leaves the others to the theme padding', async () => {
+    await create({
+      items: [
+        { id: 'one', label: 'One', literal: true },
+        { id: 'two', label: 'Two', literal: true, indent: 2 },
+      ],
+    });
+    expect(row('one').style.paddingInlineStart).toBe('');
+    expect(row('two').style.paddingInlineStart).toBe('calc(2rem)');
+  });
+
   it('tells the row and the second action; only a row closes it', async () => {
     await create();
     const chosen: string[] = [];
@@ -88,6 +113,166 @@ describe('DcfHarnessMenuComponent', () => {
     await settle();
     expect(row('open')).toBeNull();
     expect(row('with').getAttribute('role')).toBe('option');
+  });
+
+  it('ignores case, picks by mouse and keys, says when empty and gives the focus back', async () => {
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', { harness: { menu: { empty: 'No matches' } } });
+    translate.setDefaultLang('en');
+    translate.use('en');
+    const anchor = document.body.appendChild(document.createElement('div'));
+    const trigger = anchor.appendChild(document.createElement('button'));
+    trigger.focus();
+    const listed: IHarnessMenuItem[] = [
+      { id: 'one', label: 'One', literal: true, checked: true },
+      { id: 'two', label: 'Two', literal: true },
+      { id: 'tree', label: 'Tree', literal: true },
+    ];
+    await create({ items: listed, point: null, anchor, searchable: true });
+    const searchField = (): HTMLInputElement =>
+      fixture.nativeElement.querySelector('[data-testid="harness-menu-search"]');
+    const field = searchField();
+    expect(document.activeElement).toBe(field);
+    expect(field.getAttribute('placeholder')).toBe('menu');
+    const chosen: string[] = [];
+    const closings: number[] = [];
+    fixture.componentInstance.selectEvent.subscribe((item) => chosen.push(item.id));
+    fixture.componentInstance.closeEvent.subscribe(() => closings.push(1));
+
+    field.value = 'TWO';
+    field.dispatchEvent(new Event('input'));
+    await settle();
+    expect(row('one')).toBeNull();
+    expect(row('two').getAttribute('role')).toBe('option');
+    expect(row('two').getAttribute('aria-selected')).toBe('false');
+    expect(row('one')).toBeNull();
+
+    row('two').click();
+    await settle();
+    expect(chosen).toEqual(['two']);
+    expect(closings).toHaveLength(1);
+    expect(document.activeElement).toBe(trigger);
+
+    fixture.componentRef.setInput('open', false);
+    await settle();
+    fixture.componentRef.setInput('open', true);
+    await settle();
+    const press = async (key: string): Promise<KeyboardEvent> => {
+      const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true });
+      searchField().dispatchEvent(event);
+      await settle();
+      return event;
+    };
+    const current = searchField();
+    expect(document.activeElement).toBe(current);
+    current.value = 't';
+    current.dispatchEvent(new Event('input'));
+    await settle();
+    expect(searchField().getAttribute('aria-activedescendant')).toBe(row('two').id);
+    await press('ArrowDown');
+    expect(searchField().getAttribute('aria-activedescendant')).toBe(row('tree').id);
+    for (const token of harnessMenuTheme.active.split(/\s+/).filter(Boolean)) {
+      expect(row('tree').classList.contains(token), token).toBe(true);
+    }
+    await press('Enter');
+    expect(chosen).toEqual(['two', 'tree']);
+    expect(document.activeElement).toBe(trigger);
+
+    fixture.componentRef.setInput('open', false);
+    await settle();
+    fixture.componentRef.setInput('open', true);
+    await settle();
+    const empty = searchField();
+    empty.value = 'zzz';
+    empty.dispatchEvent(new Event('input'));
+    await settle();
+    expect(fixture.nativeElement.querySelector('p[role="status"]')?.textContent).toContain('No matches');
+    expect(row('one')).toBeNull();
+    const escape = await press('Escape');
+    expect(escape.defaultPrevented).toBe(true);
+    expect(closings).toHaveLength(3);
+    expect(document.activeElement).toBe(trigger);
+    anchor.remove();
+  });
+
+  it('opens a searchable menu on the row it marks, scrolled into view', async () => {
+    const scrolled: { id: string; options?: ScrollIntoViewOptions }[] = [];
+    const proto = Element.prototype as Element & { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };
+    const original = proto.scrollIntoView;
+    proto.scrollIntoView = function (this: Element, options?: ScrollIntoViewOptions) {
+      scrolled.push({ id: this.id, options });
+    };
+    try {
+      const marked: IHarnessMenuItem[] = Array.from({ length: 12 }, (_, index) => ({
+        id: `row-${index}`,
+        label: `Row ${index}`,
+        literal: true,
+        checked: index === 8,
+      }));
+      await create({ items: marked, searchable: true });
+      const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-search"]');
+      const current = row('row-8');
+      expect(current.getAttribute('aria-selected')).toBe('true');
+      expect(field.getAttribute('aria-activedescendant')).toBe(current.id);
+      for (const token of harnessMenuTheme.active.split(/\s+/).filter(Boolean)) {
+        expect(current.classList.contains(token), token).toBe(true);
+      }
+      expect(scrolled).toContainEqual({ id: current.id, options: { block: 'nearest' } });
+    } finally {
+      if (original) proto.scrollIntoView = original;
+      else Reflect.deleteProperty(proto, 'scrollIntoView');
+    }
+  });
+
+  it('caps the box at 20rem and scrolls only the rows under the fixed search field', () => {
+    expect(harnessMenuTheme.panel).toContain('max-h-[min(20rem,calc(100dvh-1rem))]');
+    for (const token of ['min-h-0', 'flex-1', 'overflow-y-auto']) {
+      expect(harnessMenuTheme.list.split(/\s+/).filter(Boolean)).toContain(token);
+    }
+    expect(harnessMenuTheme.search.split(/\s+/).filter(Boolean)).toContain('shrink-0');
+  });
+
+  it('opens under the trigger by default, above with placement top, and a point ignores it', async () => {
+    const anchor = document.body.appendChild(document.createElement('div'));
+    try {
+      await create({ point: null, anchor });
+      const box = (): HTMLElement => fixture.nativeElement.querySelector('ngx-decaf-dropdown [role="menu"]');
+      expect(box().classList.contains('top-full')).toBe(true);
+      expect(box().classList.contains('bottom-full')).toBe(false);
+      fixture.componentRef.setInput('placement', 'top');
+      await settle();
+      expect(box().classList.contains('bottom-full')).toBe(true);
+      expect(box().classList.contains('mb-1')).toBe(true);
+      expect(box().classList.contains('top-full')).toBe(false);
+      fixture.componentRef.setInput('point', { x: 10, y: 10 });
+      await settle();
+      expect(box().classList.contains('top-full')).toBe(true);
+      expect(box().classList.contains('bottom-full')).toBe(false);
+    } finally {
+      anchor.remove();
+    }
+  });
+
+  it('ignores placement beside an anchor', async () => {
+    const anchor = document.body.appendChild(document.createElement('div'));
+    try {
+      await create({ point: null, anchor, beside: true, placement: 'top' });
+      const box: HTMLElement = fixture.nativeElement.querySelector('[data-testid="harness-menu"]');
+      expect(box.classList.contains('bottom-full')).toBe(false);
+      expect(box.classList.contains('top-full')).toBe(false);
+    } finally {
+      anchor.remove();
+    }
+  });
+
+  it('draws the magnifier in the search field', async () => {
+    await create({ searchable: true });
+    const field: HTMLInputElement = fixture.nativeElement.querySelector('[data-testid="harness-menu-search"]');
+    const glyph = field.parentElement?.querySelector('span[aria-hidden="true"]');
+    expect(glyph).not.toBeNull();
+    for (const token of harnessMenuTheme.searchGlyph.split(/\s+/).filter(Boolean)) {
+      expect(glyph!.classList.contains(token), token).toBe(true);
+    }
   });
 
   it('opens at a point from a right click or from the keyboard', () => {

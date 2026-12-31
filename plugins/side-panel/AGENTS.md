@@ -11,7 +11,7 @@
 | `src/ui/registry.ts` | nothing at run time but `@angular/core`; from `@decaf-ts/harness-core/ui/common` types only, so that `src/ui` can import it without a circle |
 | `src/ui/shell.ts` | the plugin class, the registry and the state service: no component, so the panel stays out of the first load |
 
-Plugins and the application import `/ui/shell`; `src/ui` imports only `/ui/registry`; the Workspace page model mounts the component from `/ui`. The Workspaces plugin registers the page (`registerRightPanelPage`) in its `start()`.
+Plugins and the application import `/ui/shell`; `src/ui` imports only `/ui/registry`; the Workspace page model mounts the component from `/ui`. The Workspaces plugin registers the page (`registerRightPanelPage`) in its `page()`.
 
 ## Server side
 

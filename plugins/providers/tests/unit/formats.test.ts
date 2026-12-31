@@ -15,6 +15,11 @@ import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterSe
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
+import { SystemPromptService } from "../../../../src/backend/core/prompt/SystemPromptService";
+import { InteractionService } from "../../../../src/backend/core/interaction/InteractionService";
+import { AskUserQuestionTool } from "../../../../src/backend/core/interaction/tools";
+import { registerInteractionEventTypes } from "../../../../src/backend/core/events/interaction-events";
+import { waitFor } from "../../../../tests/unit/core/tools/support";
 import { createSdkAdapter } from "../../src/backend/adapters";
 import {
   listProviderModels,
@@ -94,6 +99,7 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header, fast })
   const alias = `formats-${randomUUID()}`;
   const server = new FormatServer(format);
   let sessions: SessionLogService;
+  let tools: ToolRegistry;
   let selector: LlmSelector;
   let meter: TokenMeterService;
   const undo: Array<() => void> = [];
@@ -135,7 +141,7 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header, fast })
     await sessions.initialize({ adapter: "ram", alias });
     meter = new TokenMeterService();
     meter.initialize({ sessions });
-    const tools = new ToolRegistry();
+    tools = new ToolRegistry();
     tools.configure({ guardMode: "auto", workspaceRoot: process.cwd(), maxConcurrent: 1 });
     undo.push(tools.register(new PingTool()));
     // The server adds a dated reminder to the request: it must not undo the signatures.
@@ -557,6 +563,133 @@ describe.each(FORMATS)("$format", ({ format, model, typed, path, header, fast })
       })
     ).rejects.toThrow("aborted");
     expect(seen).toEqual(["half"]);
+  });
+
+  it("sends a forced tool choice in the words of its format", async () => {
+    const bare = await service(KEY);
+    server.replies.push({ frames: answerCall(format) });
+    await bare.stream(
+      {
+        ...say("hi"),
+        tools: [new PingTool().definition()],
+        toolChoice: { type: "function", function: { name: "ping" } },
+      },
+      () => undefined
+    );
+    const body = server.requests[0].body;
+    if (format === "openai-responses") {
+      expect(body.tool_choice).toEqual({ type: "function", name: "ping" });
+    } else if (format === "anthropic-messages") {
+      expect(body.tool_choice).toEqual({ type: "tool", name: "ping" });
+    } else {
+      expect(body.toolConfig).toMatchObject({
+        functionCallingConfig: { mode: "ANY", allowedFunctionNames: ["ping"] },
+      });
+    }
+  });
+
+  it("accepts the fallback answer history in the prompt of its format", async () => {
+    const bare = await service(KEY);
+    const answer = {
+      id: "u2",
+      role: "user",
+      content: 'The user answered your question "Which color do you prefer?": blue',
+    };
+    server.replies.push({ frames: answerText(format, "ok") });
+    await bare.stream(
+      {
+        messages: [
+          { id: "u1", role: "user", content: "hello" },
+          { id: "a1", role: "assistant", content: "Which color do you prefer?" },
+          answer,
+        ],
+      },
+      () => undefined
+    );
+    const plain = JSON.stringify(server.requests[0].body);
+    expect(plain).toContain("Which color do you prefer?");
+    expect(plain).toContain("blue");
+
+    server.reset();
+    server.replies.push({ frames: answerText(format, "ok") });
+    await bare.stream(
+      {
+        messages: [
+          { id: "u1", role: "user", content: "hello" },
+          {
+            id: "a2",
+            role: "assistant",
+            content: "",
+            toolCalls: [{ id: "call-1", name: "ask_user", arguments: "{" }],
+          },
+          {
+            id: "t1",
+            role: "tool",
+            toolCallId: "call-1",
+            content: "questions must be a non-empty array",
+          },
+          answer,
+        ],
+      },
+      () => undefined
+    );
+    expect(JSON.stringify(server.requests[0].body)).toContain("blue");
+  });
+
+  it("falls back to the card when thinking on keeps the forced choice from calling the tool", async () => {
+    if (format !== "anthropic-messages") return;
+    const disposeEvents = registerInteractionEventTypes();
+    const interactions = new InteractionService();
+    const interactionAlias = `formats-ask-${randomUUID()}`;
+    await interactions.initialize({
+      adapter: "ram",
+      alias: interactionAlias,
+      questionTimeoutMs: 0,
+    });
+    const detach = interactions.attachSurface();
+    const prompts = new SystemPromptService();
+    const disposeSchemas = prompts.tools(() => ({ schemas: tools.list() }));
+    const disposeAsk = tools.register(new AskUserQuestionTool(interactions));
+    try {
+      server.replies.push(
+        { frames: answerText(format, "Thinking done. Which color do you prefer?") },
+        { frames: answerText(format, "Thinking more. Which color do you prefer?") },
+        { frames: answerText(format, "Using blue.") }
+      );
+      const { sessionId } = await sessions.createSession({ model });
+      const pending = new AgentLoopService().runTurn(sessionId, "hello", {
+        model: { provider: "row", model },
+        reasoningEffort: "high",
+      });
+      const [row] = await waitFor(
+        () => interactions.listPending(sessionId),
+        (rows) => rows.length === 1
+      );
+      expect(row.payload.questions).toEqual([
+        { question: "Which color do you prefer?" },
+      ]);
+      await interactions.submit(row.id, {
+        answer: { answers: [{ selected: [], custom: "blue" }] },
+      });
+
+      const result = await pending;
+      expect(result.finishReason).toBe("stop");
+      expect(result.steps).toBe(3);
+      // The AI SDK drops the forced choice to `auto` while thinking is on and
+      // sends only ask_user; the text answer then reaches the fallback card.
+      const forced = server.requests[1].body;
+      expect(forced.thinking).toBeDefined();
+      expect(forced.tool_choice).toEqual({ type: "auto" });
+      expect(forced.tools.map((tool: any) => tool.name)).toEqual(["ask_user"]);
+      expect(JSON.stringify(server.requests[2].body)).toContain("blue");
+    } finally {
+      disposeAsk();
+      disposeSchemas();
+      detach();
+      await interactions.dispose();
+      Adapter.unregister(interactionAlias);
+      disposeEvents();
+    }
   });
 });
 

@@ -44,6 +44,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   favicon: "",
   closeToTray: true,
   startWithComputer: false,
+  videoAcceleration: false,
 };
 
 /** Field of the settings the user edits; the id, the upload rows and the timestamp are not. */
@@ -63,7 +64,8 @@ export type GeneralSettingsField =
   | "harnessName"
   | "appTitle"
   | "closeToTray"
-  | "startWithComputer";
+  | "startWithComputer"
+  | "videoAcceleration";
 
 /** Values the route answers and the screens read. */
 export type GeneralSettingsValues = Omit<
@@ -105,6 +107,8 @@ const READERS: {
   closeToTray: (value) => flag(value, "closeToTray", DEFAULT_GENERAL_SETTINGS.closeToTray),
   startWithComputer: (value) =>
     flag(value, "startWithComputer", DEFAULT_GENERAL_SETTINGS.startWithComputer),
+  videoAcceleration: (value) =>
+    flag(value, "videoAcceleration", DEFAULT_GENERAL_SETTINGS.videoAcceleration),
 };
 
 function flag(value: unknown, field: string, fallback: boolean): boolean {

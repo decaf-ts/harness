@@ -177,6 +177,59 @@ pub fn place_on_monitor(
     clamp_to(&monitors[index], x, y)
 }
 
+/// Floating place after a width change: the window grows or shrinks around
+/// its horizontal center, kept whole inside its monitor so the pill is never
+/// cut by a screen edge.
+pub fn resize_position(
+    x: f64,
+    y: f64,
+    current_width: f64,
+    next_width: f64,
+    monitors: &[Monitor],
+    primary: Option<usize>,
+) -> (f64, f64) {
+    let centered = x + (current_width - next_width) / 2.0;
+    if monitors.is_empty() {
+        return (centered, y);
+    }
+    let monitor = monitors
+        .iter()
+        .find(|monitor| {
+            let left = monitor.logical_x();
+            let top = monitor.logical_y();
+            x >= left && x < left + monitor.logical_width() && y >= top && y < top + monitor.logical_height()
+        })
+        .or_else(|| {
+            let index = primary.unwrap_or(0).min(monitors.len() - 1);
+            monitors.get(index)
+        });
+    let Some(monitor) = monitor else {
+        return (centered, y);
+    };
+    let left = monitor.logical_x();
+    let top = monitor.logical_y();
+    let max_x = (left + monitor.logical_width() - next_width).max(left);
+    let max_y = (top + monitor.logical_height() - ORB_SIZE).max(top);
+    (centered.clamp(left, max_x), y.clamp(top, max_y))
+}
+
+/// Floating place of a window of `width`: the stored orb place with the window
+/// grown around its horizontal center, kept whole inside its monitor. At the
+/// idle orb width it is the stored place itself, so the idle orb never drifts
+/// after a wider pill is clamped inward.
+pub fn floating_window_position(
+    config: &VoiceConfig,
+    width: f64,
+    monitors: &[Monitor],
+    primary: Option<usize>,
+) -> (f64, f64) {
+    let (x, y) = floating_position(config, monitors, primary);
+    if width <= ORB_SIZE {
+        return (x, y);
+    }
+    resize_position(x, y, ORB_SIZE, width, monitors, primary)
+}
+
 /// Floating place: the stored one, or near the top-right of the main monitor.
 pub fn floating_position(config: &VoiceConfig, monitors: &[Monitor], primary: Option<usize>) -> (f64, f64) {
     if let (Some(x), Some(y)) = (config.x, config.y) {
@@ -276,6 +329,57 @@ mod tests {
         for phase in [OrbPhase::Recording, OrbPhase::Transcribing, OrbPhase::Notice] {
             assert!(visible(DisplayMode::Docked, phase, false));
         }
+    }
+
+    #[test]
+    fn resize_keeps_the_center_and_stays_on_screen() {
+        let single = monitor(0.0, 0.0, 1920.0, 1080.0, 1.0);
+        // Widening around the center: left moves half the difference.
+        assert_eq!(
+            resize_position(100.0, 50.0, 44.0, 134.0, std::slice::from_ref(&single), None),
+            (55.0, 50.0)
+        );
+        // Shrinking reverses it.
+        assert_eq!(
+            resize_position(55.0, 50.0, 134.0, 44.0, std::slice::from_ref(&single), None),
+            (100.0, 50.0)
+        );
+        // Near the right edge the whole pill stays inside the monitor.
+        let near_right = resize_position(1876.0, 50.0, 44.0, 134.0, std::slice::from_ref(&single), None);
+        assert_eq!(near_right.0, 1920.0 - 134.0);
+        // Widening near the left edge clamps at the edge.
+        let near_left = resize_position(0.0, 50.0, 44.0, 134.0, std::slice::from_ref(&single), None);
+        assert_eq!(near_left.0, 0.0);
+        // No monitor known: the center still holds.
+        assert_eq!(resize_position(100.0, 50.0, 44.0, 180.0, &[], None), (32.0, 50.0));
+    }
+
+    #[test]
+    fn floating_window_stays_whole_and_the_idle_orb_does_not_drift() {
+        let single = monitor(0.0, 0.0, 1920.0, 1080.0, 1.0);
+        let monitors = std::slice::from_ref(&single);
+        let default = VoiceConfig::default();
+        // Default place (x = 1920 - 120): 134 fits; 220 clamps at the right edge.
+        assert_eq!(floating_window_position(&default, 134.0, monitors, None), (1920.0 - 120.0 - 45.0, 100.0));
+        assert_eq!(floating_window_position(&default, 220.0, monitors, None), (1920.0 - 220.0, 100.0));
+        for width in [44.0, 134.0, 180.0, 220.0] {
+            let (x, _) = floating_window_position(&default, width, monitors, None);
+            assert!(x >= 0.0 && x + width <= 1920.0, "default place cut at width {width}");
+        }
+        // Stored near the right edge (the 44 px clamp limit).
+        let mut near_edge = VoiceConfig::default();
+        near_edge.x = Some(1876.0);
+        near_edge.y = Some(50.0);
+        for width in [134.0, 220.0] {
+            let (x, y) = floating_window_position(&near_edge, width, monitors, None);
+            assert_eq!(x, 1920.0 - width, "near-edge place cut at width {width}");
+            assert_eq!(y, 50.0);
+        }
+        // Back at the idle width the stored place is restored: no drift.
+        assert_eq!(floating_window_position(&near_edge, ORB_SIZE, monitors, None), (1876.0, 50.0));
+        // A width above 44 on a monitor smaller than the window stays in the monitor.
+        let tiny = monitor(0.0, 0.0, 200.0, 100.0, 1.0);
+        assert_eq!(floating_window_position(&near_edge, 220.0, std::slice::from_ref(&tiny), None), (0.0, 50.0));
     }
 
     #[test]

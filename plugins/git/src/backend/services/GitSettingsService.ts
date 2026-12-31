@@ -9,8 +9,10 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import {
   isValidWorktreesPath,
   normalizeGitSettings,
+  normalizeGitViewOptions,
   type GitSettingsValues,
 } from "../../shared/settings.js";
+import type { GitViewOptions } from "../../shared/contracts.js";
 import {
   GIT_SETTINGS_ID,
   GitSettings,
@@ -25,6 +27,18 @@ interface FieldRule {
 }
 
 const BOOLEAN_RULE: FieldRule = { expected: "a boolean", accepts: (value) => typeof value === "boolean" };
+
+const VIEW_FIELD_RULES: Record<keyof GitViewOptions, FieldRule> = {
+  diffSideBySide: BOOLEAN_RULE,
+  diffWrap: BOOLEAN_RULE,
+  diffHideWhitespace: BOOLEAN_RULE,
+  fileListOpen: BOOLEAN_RULE,
+  fileListPosition: {
+    expected: 'one of "auto", "left" or "right"',
+    accepts: (value) => value === "auto" || value === "left" || value === "right",
+  },
+  fileTree: BOOLEAN_RULE,
+};
 
 /** What a client may send, with the limits of the configuration schema of the manifest. */
 const FIELD_RULES: Record<keyof GitSettingsValues, FieldRule> = {
@@ -105,6 +119,7 @@ export class GitSettingsService extends Service {
     const row = defaultGitSettingsRow({
       id: GIT_SETTINGS_ID,
       ...values,
+      ...this.viewOf(current),
       redactDiff: current.redactDiff !== false,
       updatedAt: Date.now(),
     });
@@ -113,6 +128,60 @@ export class GitSettingsService extends Service {
     const next = this.project(saved);
     for (const listener of [...this.listeners]) listener(next);
     return next;
+  }
+
+  /**
+   * @description Read the view options of the Changes tab
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitViewOptions>} the six view options, with defaults for an older row.
+   * @method
+   */
+  async viewOptions(...args: MaybeContextualArg<any>): Promise<GitViewOptions> {
+    await this.logCtx(args, "viewOptions", true);
+    return this.viewOf(await this.ensure(...args));
+  }
+
+  /**
+   * @description Validate and save a partial view-options patch
+   * @param {unknown} patch - fields of {@link GitViewOptions} to change.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<GitViewOptions>} the six view options after the change.
+   * @throws {GitValidationError} (400) for a body that is not an object, an unknown field or a refused value.
+   * @method
+   */
+  async setViewOptions(patch: unknown, ...args: MaybeContextualArg<any>): Promise<GitViewOptions> {
+    const { log, ctxArgs } = (await this.logCtx(args, "setViewOptions", true)).for(this.setViewOptions);
+    if (!isPlainObject(patch)) throw new GitValidationError("A view options update requires an object body");
+    for (const [field, value] of Object.entries(patch)) {
+      if (!Object.hasOwn(VIEW_FIELD_RULES, field)) {
+        throw new GitValidationError(`Unknown view option "${field}"`);
+      }
+      const rule = VIEW_FIELD_RULES[field as keyof GitViewOptions];
+      if (!rule.accepts(value)) throw new GitValidationError(`${field} must be ${rule.expected}`);
+    }
+    const current = await this.ensure(...args);
+    const next = normalizeGitViewOptions({ ...this.viewOf(current), ...(patch as Partial<GitViewOptions>) });
+    const row = defaultGitSettingsRow({
+      ...this.project(current),
+      ...next,
+      id: GIT_SETTINGS_ID,
+      redactDiff: current.redactDiff !== false,
+      updatedAt: Date.now(),
+    });
+    const saved = await this.repo().update(row, ...ctxArgs);
+    log.info("Saved git view options", { fields: Object.keys(patch).sort() });
+    return this.viewOf(saved);
+  }
+
+  private viewOf(row: GitSettings): GitViewOptions {
+    return normalizeGitViewOptions({
+      diffSideBySide: row.diffSideBySide,
+      diffWrap: row.diffWrap,
+      diffHideWhitespace: row.diffHideWhitespace,
+      fileListOpen: row.fileListOpen,
+      fileListPosition: row.fileListPosition,
+      fileTree: row.fileTree,
+    });
   }
 
   /**

@@ -21,29 +21,32 @@
         [id]="uid()"
         [anchor]="mark"
         [ariaLabel]="label() | translate: (labelParams() ?? {})"
-        [baseClassName]="resolvedTheme().panel + ' ' + place.side"
+        [baseClassName]="panelClass() + ' ' + place.side"
         [className]="className()"
         [attr.data-testid]="panelTestId() ?? testId()"
         (closeEvent)="closeEvent.emit()"
       >
         @if (searchable()) {
-          <input
-            #search
-            type="text"
-            role="combobox"
-            spellcheck="false"
-            autocomplete="off"
-            aria-expanded="true"
-            [class]="resolvedTheme().search"
-            [value]="query()"
-            [placeholder]="label() | translate: (labelParams() ?? {})"
-            [attr.aria-label]="label() | translate: (labelParams() ?? {})"
-            [attr.aria-controls]="uid() + '-list'"
-            [attr.aria-activedescendant]="rows()[active()] ? uid() + '-option-' + active() : null"
-            [attr.data-testid]="testId() + '-search'"
-            (input)="handleSearch($event)"
-            (keydown)="handleSearchKeydown($event)"
-          />
+          <div [class]="resolvedTheme().searchWrap">
+            <span [class]="resolvedTheme().searchGlyph" aria-hidden="true"></span>
+            <input
+              #search
+              type="text"
+              role="combobox"
+              spellcheck="false"
+              autocomplete="off"
+              aria-expanded="true"
+              [class]="resolvedTheme().search"
+              [value]="query()"
+              [placeholder]="label() | translate: (labelParams() ?? {})"
+              [attr.aria-label]="label() | translate: (labelParams() ?? {})"
+              [attr.aria-controls]="uid() + '-list'"
+              [attr.aria-activedescendant]="rows()[active()] ? uid() + '-option-' + active() : null"
+              [attr.data-testid]="testId() + '-search'"
+              (input)="handleSearch($event)"
+              (keydown)="handleSearchKeydown($event)"
+            />
+          </div>
           <div
             [class]="resolvedTheme().list"
             role="listbox"
@@ -98,6 +101,7 @@
           ' ' + (listed && active() === index ? resolvedTheme().active : resolvedTheme().idle)
         "
         [attr.role]="rowRole(item, level)"
+        [attr.title]="item.title ?? null"
         [attr.id]="listed ? uid() + '-option-' + index : null"
         [attr.aria-selected]="listed ? !!item.checked : null"
         [attr.aria-checked]="!listed && item.checked !== undefined ? item.checked : null"
@@ -107,6 +111,7 @@
         [attr.data-level]="level"
         [attr.data-row]="item.id"
         [attr.data-testid]="testId() + '-' + item.id"
+        [style.padding-inline-start]="indentStyle(item.indent)"
         [disabled]="!!item.disabled"
         (click)="handleSelect(item, level, $event)"
         (keydown)="handleKeydown($event, item, level)"
@@ -129,6 +134,9 @@
         }
         @if (item.key) {
           <span [class]="resolvedTheme().key" aria-hidden="true">{{ item.key }}</span>
+        }
+        @if (item.hint) {
+          <span [class]="resolvedTheme().hint" [attr.data-testid]="testId() + '-' + item.id + '-hint'">{{ item.hint }}</span>
         }
         @if (item.children) {
           <span [class]="resolvedTheme().trail" aria-hidden="true">

@@ -170,6 +170,30 @@ export class GitSettings extends Model {
   @prop()
   redactDiff!: boolean;
 
+  /** Changes tab: draw old and new columns side by side. Saved by `POST /view-options`. */
+  @prop()
+  diffSideBySide!: boolean;
+
+  /** Changes tab: wrap long lines instead of horizontal scroll. Saved by `POST /view-options`. */
+  @prop()
+  diffWrap!: boolean;
+
+  /** Changes tab: reload diffs ignoring whitespace (`git diff -w`). Saved by `POST /view-options`. */
+  @prop()
+  diffHideWhitespace!: boolean;
+
+  /** Changes tab: show the file list column. Saved by `POST /view-options`. */
+  @prop()
+  fileListOpen!: boolean;
+
+  /** Changes tab: side of the file list (`auto`, `left` or `right`). Saved by `POST /view-options`. */
+  @prop()
+  fileListPosition!: "auto" | "left" | "right";
+
+  /** Changes tab: group the files by folder. Saved by `POST /view-options`. */
+  @prop()
+  fileTree!: boolean;
+
   /** Millisecond timestamp of the last update. */
   @required()
   @prop()

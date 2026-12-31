@@ -310,6 +310,7 @@ const otherPort = other.address().port;
 append("other:" + otherPort);
 
 function pageHtml(port) {
+  const holdReady = ${JSON.stringify(env("FIXTURE_HOLD_PAGE_READY", "0") === "1")};
   return `<!doctype html><html><head><title>fixture page</title><style>
 #controls a, #controls button { position: fixed; left: 20px; width: 180px; height: 36px; display: block; z-index: 10; background: #ddd; }
 </style></head><body>
@@ -343,6 +344,12 @@ document.getElementById("blobdl").href = URL.createObjectURL(
   new Blob(["blob-download-content\\n"], { type: "text/plain" })
 );
 report("loaded:" + location.port);
+if (!holdReady) {
+  const readyBridge = window.__TAURI__;
+  if (readyBridge && readyBridge.core && typeof readyBridge.core.invoke === "function") {
+    readyBridge.core.invoke("page_ready").then(() => report("page_ready:ok")).catch(() => report("page_ready:refused"));
+  } else { report("page_ready:no-bridge"); }
+}
 setInterval(() => report("alive:" + document.getElementById("note").value), 1000);
 if (!${JSON.stringify(quiet)}) setTimeout(async () => {
   const tauri = window.__TAURI__;
@@ -1209,6 +1216,31 @@ PYIGNORE
   ok "$TITLE"
 }
 
+check_page_ready() {
+  TITLE="the main window waits for page_ready or its limit"
+  local env="$RUN/pageready"
+  prepare_fixture_env "$env"
+  start_fixture_app "$env" "$env/app.out" "$env/app.err" 1
+  wait_main_loaded "$env" 30 || fail "page never loaded"
+  wait_until 15 state_has "page_ready:ok" "$env" || fail "the fixture page did not report page_ready: $(tail -5 "$env/fixture-state.txt" 2>/dev/null)"
+  wait_until 10 main_window_mapped || fail "the main window stayed hidden after page_ready"
+  [ -z "$(splash_window_id)" ] || fail "the opening window is still there after page_ready"
+  stop_app
+  wait_no_servers "$env" 15 || fail "server left after quit"
+
+  local env2="$RUN/pageready-limit"
+  prepare_fixture_env "$env2"
+  start_fixture_app "$env2" "$env2/app.out" "$env2/app.err" 1 FIXTURE_HOLD_PAGE_READY=1
+  wait_main_loaded "$env2" 30 || fail "page never loaded without page_ready"
+  sleep 0.5
+  if main_window_mapped; then fail "the main window showed before page_ready without waiting for the limit"; fi
+  wait_until 15 main_window_mapped || fail "the main window stayed hidden after the page_ready limit"
+  [ -z "$(splash_window_id)" ] || fail "the opening window is still there after the page_ready limit"
+  stop_app
+  wait_no_servers "$env2" 15 || fail "server left after quit without page_ready"
+  ok "$TITLE"
+}
+
 check_c28() {
   TITLE="main window at the port of the server"
   local env="$RUN/c28"
@@ -2028,6 +2060,7 @@ run_check check_c23
 run_check check_npm_offline
 run_check check_real_app_visual_preview
 run_check check_real_terminal_stop
+run_check check_page_ready
 run_check check_c28
 run_check check_c29
 run_check check_c30

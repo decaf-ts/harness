@@ -20,6 +20,8 @@ export interface VoiceAcceleration {
   view(...args: MaybeContextualArg<any>): Promise<VoiceGpuView>;
   enable(...args: MaybeContextualArg<any>): Promise<VoiceGpuView | undefined>;
   disable(...args: MaybeContextualArg<any>): Promise<VoiceGpuView>;
+  /** Turns the acceleration off and removes the driver packs from the disk. */
+  remove(...args: MaybeContextualArg<any>): Promise<VoiceGpuView>;
   missingLibrary(): { plan: string; command: string } | undefined;
   dispose(): void;
 }

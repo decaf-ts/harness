@@ -34,8 +34,11 @@ import type {
 import type {
   AgentApprovalAccess,
   AgentApprovalHeaders,
+  AgentRuleView,
   AgentTeamView,
   AgentToolView,
+  CreateAgentRuleRequest,
+  UpdateAgentRuleRequest,
 } from "../../shared/contracts.js";
 import { AgentsClient } from "./agents.client";
 
@@ -75,6 +78,16 @@ export interface AgentsTransport {
   settings(): Promise<AgentsSettingsValues>;
   /** Saves the fields of the limits sent. */
   saveSettings(patch: Partial<AgentsSettingsValues>): Promise<AgentsSettingsValues>;
+  /** The rules of the agent conversations, the built-in one first. */
+  rules(): Promise<AgentRuleView[]>;
+  /** Creates a rule; it comes on and not Global. */
+  createRule(body: CreateAgentRuleRequest): Promise<AgentRuleView>;
+  /** Changes the fields of a rule sent. */
+  updateRule(id: string, body: UpdateAgentRuleRequest): Promise<AgentRuleView>;
+  /** Deletes a rule; the built-in one is refused. */
+  deleteRule(id: string): Promise<{ id: string; removed: boolean }>;
+  /** Restores the default text of the built-in rule. */
+  restoreRule(id: string): Promise<AgentRuleView>;
   /** What the page has to type to approve a wide mode: the PIN, the configured credential or nothing. */
   approvalAccess(): Promise<AgentApprovalAccess>;
   /** The teams (hierarchies), optionally filtered. */

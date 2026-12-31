@@ -20,7 +20,7 @@ import {
   signal,
   viewChild,
 } from '@angular/core';
-import { DcfButtonComponent, DcfIconComponent, Dynamic, NgxTranslateService } from '@decaf-ts/for-angular';
+import { DcfButtonComponent, DcfIconComponent, Dynamic, NgxTranslateService, DcfTooltipDirective } from '@decaf-ts/for-angular';
 import { DcfHarnessComposerInsertService, HARNESS_SHORTCUTS, ShellResizeHandleComponent } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessWorkspacesChatComponent } from '../chat/chat.component';
@@ -41,7 +41,7 @@ const KEYS_BLOCKED =
 @Component({
   selector: 'ngx-decaf-harness-workspaces-panes',
   standalone: true,
-  imports: [DcfButtonComponent, DcfIconComponent, NgComponentOutlet, NgStyle, ShellResizeHandleComponent],
+  imports: [DcfButtonComponent, DcfIconComponent, NgComponentOutlet, NgStyle, ShellResizeHandleComponent, DcfTooltipDirective],
   templateUrl: './panes.component.html',
   styleUrl: './panes.component.scss',
   host: { class: 'contents', '(document:keydown)': 'handleKeydown($event)' },

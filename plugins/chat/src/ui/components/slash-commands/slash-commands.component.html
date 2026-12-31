@@ -6,7 +6,7 @@
     <div
       #list
       [id]="listId()"
-      [class]="filtered().length > 0 ? theme.list : theme.emptyList"
+      [class]="filtered().length > 0 ? resolvedTheme().list : resolvedTheme().emptyList"
       data-testid="chat-slash-commands"
       [attr.role]="filtered().length > 0 ? 'listbox' : 'group'"
       tabindex="0"
@@ -20,7 +20,7 @@
         @for (command of filtered(); track command.id ?? command.name; let index = $index) {
           @if (sectionHeading(index); as headingKey) {
             <div
-              [class]="theme.sectionTitle"
+              [class]="resolvedTheme().sectionTitle"
               role="presentation"
               data-testid="chat-slash-section"
               [attr.data-section]="headingKey"
@@ -32,7 +32,7 @@
             type="button"
             [unstyled]="true"
             [className]="
-              activeIndex() === index ? theme.optionActive : theme.option
+              activeIndex() === index ? resolvedTheme().optionActive : resolvedTheme().option
             "
             [tabIndex]="-1"
             [attr.data-testid]="'chat-slash-command-' + command.name"
@@ -46,14 +46,14 @@
             (mousemove)="setActive(index)"
             (clickEvent)="selectCommand(command)"
           >
-            <span [class]="theme.glyph" data-slot="glyph" [attr.data-glyph]="glyphOf(command)" aria-hidden="true">
+            <span [class]="resolvedTheme().glyph" data-slot="glyph" [attr.data-glyph]="glyphOf(command)" aria-hidden="true">
               <ngx-decaf-icon [name]="glyphOf(command)" [size]="14" />
             </span>
-            <span [class]="theme.rowText" data-slot="text">
-              <span [class]="theme.titleRow">
-                <span [class]="theme.name" data-slot="title">{{ titleOf(command) }}</span>
+            <span [class]="resolvedTheme().rowText" data-slot="text">
+              <span [class]="resolvedTheme().titleRow">
+                <span [class]="resolvedTheme().name" data-slot="title">{{ titleOf(command) }}</span>
                 @if (aliasOf(command); as alias) {
-                  <span [class]="theme.alias" data-slot="alias">{{ alias }}</span>
+                  <span [class]="resolvedTheme().alias" data-slot="alias">{{ alias }}</span>
                 }
                 @if (command.scope) {
                   <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" data-slot="scope">
@@ -62,7 +62,7 @@
                 }
                 @if (command.pluginId) {
                   <span
-                    [class]="theme.plugin"
+                    [class]="resolvedTheme().plugin"
                     data-slot="plugin"
                     [attr.data-plugin]="command.pluginId"
                     [attr.title]="command.pluginId"
@@ -72,17 +72,17 @@
                 }
               </span>
               @if (command.description) {
-                <span [class]="theme.description" data-slot="description">{{ command.description }}</span>
+                <span [class]="resolvedTheme().description" data-slot="description">{{ command.description }}</span>
               }
             </span>
           </ngx-decaf-button>
         }
       } @else {
-        <div role="status" aria-live="polite" [class]="theme.empty" data-testid="chat-slash-empty">
+        <div role="status" aria-live="polite" [class]="resolvedTheme().empty" data-testid="chat-slash-empty">
           <ngx-decaf-empty-state
             [title]="emptyLabelKey"
             [showIcon]="false"
-            [className]="theme.emptyState"
+            [className]="resolvedTheme().emptyState"
           />
         </div>
       }

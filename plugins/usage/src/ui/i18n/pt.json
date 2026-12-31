@@ -130,7 +130,9 @@
           "resets": "Renova em {date}",
           "readAt": "Números lidos em {date}",
           "window": {
+            "5h": "5 horas",
             "week": "Semana",
+            "weekModel": "Semana, {model}",
             "window": "Janela",
             "quota": "Cota"
           },

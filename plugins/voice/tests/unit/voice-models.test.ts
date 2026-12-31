@@ -173,7 +173,8 @@ describe("voice models", () => {
     await replacing();
     await stack.models.install("turbo", ["base", "small"]);
     await later();
-    expect([existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([true, true, "base"]);
+    // The model clicked is selected at once, while its download runs.
+    expect([existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([true, true, "turbo"]);
     await end();
     await until(async () => (await state("turbo")) === "ready");
     expect([existsSync(folder("base")), existsSync(folder("small"))]).toEqual([false, false]);
@@ -203,12 +204,12 @@ describe("voice models", () => {
       await stack.models.install("turbo");
       await end();
       await later();
-      expect([how, existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([how, true, true, "base"]);
+      expect([how, existsSync(folder("base")), existsSync(folder("small")), await activeModel()]).toEqual([how, true, true, "turbo"]);
     }
   });
 
-  it("R5 passes the place of the active model to the new one", async () => {
-    for (const [active, after] of [["base", "turbo"], ["tiny", "tiny"]]) {
+  it("R5 selects the model at the click and keeps it active when it is ready", async () => {
+    for (const active of ["base", "tiny"]) {
       await stack?.close();
       await replacing(active);
       const updates: unknown[] = [];
@@ -218,11 +219,12 @@ describe("voice models", () => {
         return update(patch, ...args);
       });
       await stack.models.install("turbo", ["base"]);
+      // Selected at the click, while the old one is still on the disk.
+      expect(await activeModel()).toBe("turbo");
+      expect(updates).toEqual([["turbo", true]]);
       await end();
       await until(async () => (await state("turbo")) === "ready");
-      expect([await activeModel(), (await stack.settings.get()).backend]).toEqual([after, "whisper"]);
-      // The new one is stored while the old one is still on the disk, and the model is never empty.
-      expect(updates).toEqual(active === "base" ? [["turbo", true]] : []);
+      expect([await activeModel(), (await stack.settings.get()).backend]).toEqual(["turbo", "whisper"]);
     }
   });
 
@@ -232,7 +234,7 @@ describe("voice models", () => {
     await end();
     await stack.models.cancel("turbo");
     await later();
-    expect([existsSync(folder("base")), await activeModel(), await state("turbo")]).toEqual([true, "base", "ready"]);
+    expect([existsSync(folder("base")), await activeModel(), await state("turbo")]).toEqual([true, "turbo", "ready"]);
   });
 
   it("R5 keeps a model removed by hand and downloaded again", async () => {

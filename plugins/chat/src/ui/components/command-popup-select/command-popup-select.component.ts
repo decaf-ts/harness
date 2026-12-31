@@ -28,6 +28,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import {
@@ -142,11 +143,18 @@ export class DcfHarnessChatCommandPopupSelectComponent implements IDecafComponen
   /** Emits when the popup should close. */
   readonly dismiss = output<void>();
 
-  /** Tailwind class slots of the component. */
-  readonly theme: IHarnessCommandPopupSelectTheme =
-    harnessCommandPopupSelectTheme;
+  /** Consumer theme override merged one level over `harnessCommandPopupSelectTheme`. */
+  readonly theme = input<Partial<IHarnessCommandPopupSelectTheme>>();
+  /** Theme slots of the popup after the consumer override. */
+  protected readonly resolvedTheme =
+    computed<IHarnessCommandPopupSelectTheme>(() =>
+      mergeTheme<IHarnessCommandPopupSelectTheme>(
+        harnessCommandPopupSelectTheme,
+        this.theme()
+      )
+    );
   readonly elementClass = computed(
-    () => `${this.theme.root} ${this.className()}`.trim()
+    () => `${this.resolvedTheme().root} ${this.className()}`.trim()
   );
   /** Live search text. */
   readonly search = signal('');

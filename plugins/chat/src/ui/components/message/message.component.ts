@@ -20,6 +20,7 @@ import {
   NgxMediaService,
   NgxTranslateService,
   generateRandomValue,
+  getNgxToast,
   mergeTheme,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
@@ -31,6 +32,7 @@ import {
   type GenuiRenderContext,
   type GenuiSpec,
 } from '@decaf-ts/harness-genui/ui';
+import { resolveWorkspaceFileLink } from '@decaf-ts/harness/shared';
 import type {
   AgentChatAttachment,
   AgentChatAttachmentPart,
@@ -46,7 +48,12 @@ import type {
 import { DcfHarnessChatCodeBlockComponent, type IChatCodeBlockTheme } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessChatToolComponent, chatToolEditPath, chatToolKind } from '../tool/tool.component';
 import type { IChatToolTheme } from '../tool/theme';
-import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
+import {
+  DcfHarnessComposerInsertService,
+  HARNESS_WORKSPACE_PAGE,
+  HarnessInnerAriaDirective,
+  isPluginActive,
+} from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessMarkdownComponent, type IHarnessMarkdownTheme } from '@decaf-ts/harness-core/ui/markdown';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
 import { DcfHarnessChatReasoningComponent } from '../reasoning/reasoning.component';
@@ -151,6 +158,8 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   private readonly mediaService = inject(NgxMediaService);
   private readonly translateService = inject(TranslateService, { optional: true });
   private readonly translate = inject(NgxTranslateService, { optional: true });
+  private readonly workspacePage = inject(HARNESS_WORKSPACE_PAGE, { optional: true });
+  private readonly composerInsert = inject(DcfHarnessComposerInsertService, { optional: true });
   /** Author role driving the avatar and default styling. */
   readonly role = input<AgentChatRole>('assistant');
   /** Plain text content of the message. */
@@ -528,6 +537,51 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   handleOpenTalk(): void {
     const taskId = this.author()?.taskId;
     if (taskId && this.canOpenTalk()) this.openTalk.emit(taskId);
+
+  }
+
+  /**
+   * Handles a Markdown link press: a file of the open workspace opens in the Files tab (at its line when
+   * named), a file outside the workspace is refused with a warning, and any other address keeps the native link.
+   * @param url - Link address as written in the Markdown.
+   * @returns `true` when the link was taken and the browser must not follow it.
+   */
+  protected readonly handleMarkdownLink = (url: string): boolean => {
+    if (/^(?:https?:\/\/|mailto:|#)/i.test(url)) return false;
+    const link = resolveWorkspaceFileLink(url, this.workspacePath());
+    if (link === undefined) return false;
+    if (link.kind === 'outside') {
+      this.warnFileOutsideWorkspace(link.path);
+      return true;
+    }
+    if (isPluginActive('files')) {
+      this.composerInsert?.openFile(
+        link.path,
+        link.line === undefined
+          ? undefined
+          : link.lineEnd === undefined
+            ? { line: link.line }
+            : { line: link.line, lineEnd: link.lineEnd }
+      );
+    }
+    return true;
+  };
+
+  /** Folder of the workspace of this conversation (the pane's own, in the split view), or `''`. */
+  private workspacePath(): string {
+    const page = this.workspacePage;
+    if (!page) return '';
+    const id = page.activeWorkspaceId();
+    return page.workspaces().find((workspace) => workspace.workspaceId === id)?.path ?? '';
+  }
+
+  /** Tells the reader that a link names a file outside the workspace of this conversation. */
+  private warnFileOutsideWorkspace(path: string): void {
+    const key = 'harness.chat.fileLink.outsideWorkspace';
+    const translated = this.translateService?.instant(key, { path });
+    const message =
+      translated && translated !== key ? translated : `This file is not in this workspace: ${path}`;
+    void getNgxToast().warn(message);
   }
 
   /** Serializes a tool payload for display, falling back to `String` on cyclic values. */

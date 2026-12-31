@@ -139,7 +139,7 @@
             type="button"
             [class]="resolvedTheme().trayManage"
             [attr.aria-label]="'harness.workspace.composer.manageProviders' | translate"
-            [attr.title]="'harness.workspace.composer.manageProviders' | translate"
+            [ngx-decaf-tooltip]="{ text: ('harness.workspace.composer.manageProviders' | translate), limit: 0, position: 'bottom' }"
             data-action="manage-providers"
             (click)="handleManage()"
           >
@@ -170,7 +170,7 @@
                       type="button"
                       [class]="isFavourite(item) ? resolvedTheme().panelStarButtonFilled : resolvedTheme().panelStarButton"
                       [attr.aria-label]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
-                      [attr.title]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                      [ngx-decaf-tooltip]="{ text: ((isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate), limit: 0, position: 'bottom' }"
                       data-action="favourite"
                       (click)="handleFavouriteToggle($event, item)"
                     >
@@ -211,7 +211,7 @@
                   type="button"
                   [class]="isFavourite(item) ? resolvedTheme().panelStarButtonFilled : resolvedTheme().panelStarButton"
                   [attr.aria-label]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
-                  [attr.title]="(isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate"
+                  [ngx-decaf-tooltip]="{ text: ((isFavourite(item) ? 'harness.workspace.composer.removeFavourite' : 'harness.workspace.composer.addFavourite') | translate), limit: 0, position: 'bottom' }"
                   data-action="favourite"
                   (click)="handleFavouriteToggle($event, item)"
                 >
@@ -324,7 +324,7 @@
         [ariaExpanded]="isOpen() && pane() === 'model'"
         [ariaLabel]="('component.agent.model_selector.model' | translate) + ': ' + (selected()?.name ?? '')"
         [ariaHasPopup]="'menu'"
-        [attr.title]="selected()?.name ?? ('component.agent.model_selector.trigger' | translate)"
+        [ngx-decaf-tooltip]="{ text: (selected()?.name ?? ('component.agent.model_selector.trigger' | translate)), limit: 0, position: 'bottom' }"
         data-action="trigger"
         (clickEvent)="togglePane('model')"
       >
@@ -339,7 +339,7 @@
           [ariaExpanded]="isOpen() && pane() === 'effort'"
           [ariaLabel]="('component.agent.model_selector.effort' | translate) + ': ' + ((currentEffort()?.name) ?? ('component.agent.model_selector.provider_default' | translate))"
           [ariaHasPopup]="'menu'"
-          [attr.title]="currentEffort()?.name ?? ('component.agent.model_selector.provider_default' | translate)"
+          [ngx-decaf-tooltip]="{ text: (currentEffort()?.name ?? ('component.agent.model_selector.provider_default' | translate)), limit: 0, position: 'bottom' }"
           data-action="effort-trigger"
           (clickEvent)="togglePane('effort')"
         >

@@ -988,8 +988,9 @@ describe('DcfHarnessChatAtFileController', () => {
     await chat.flush();
     await chat.flush();
     const host = chat.root().querySelector('ngx-decaf-harness-chat-at-file-picker') as HTMLElement;
-    expect(host.className).toContain('w-full');
-    expect(host.className).toContain('max-w-[var(--dcf-chat-width,768px)]');
+    const dock = host.closest('[data-testid="workspace-composer-dock"]');
+    expect(dock).not.toBeNull();
+    expect(dock!.parentElement!.className).toContain('max-w-[var(--dcf-chat-width,768px)]');
     const listbox = chat.root().querySelector('[role="listbox"]') as HTMLElement;
     const active = chat.root().querySelector('[role="option"][aria-selected="true"]') as HTMLElement;
     const textarea = chat.textarea();

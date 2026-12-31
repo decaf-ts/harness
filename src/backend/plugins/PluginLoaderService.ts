@@ -376,6 +376,7 @@ interface ResolvedModules {
 interface ModuleSnapshot {
   root: string;
   digest: string;
+  sourceDigest: string;
   cacheRoot: string;
   packageRoot: string;
 }
@@ -1898,6 +1899,7 @@ export class PluginLoaderService extends Service {
   /** Plugins whose invalid onboarding block was already warned about, once per loader. */
   private readonly warnedOnboarding = new Set<string>();
   private readonly moduleSnapshots = new Map<string, ModuleSnapshot>();
+  private readonly reloadDigests = new Map<string, string>();
   private readonly installSources = new Map<string, string>();
   private readonly uninstalledNames = new Set<string>();
   private contributions = new ContributionRegistry();
@@ -4525,6 +4527,15 @@ export class PluginLoaderService extends Service {
         });
         return this.toStatus(entry);
       }
+      let sourceDigest: string | undefined;
+      try {
+        sourceDigest = await this.digestPackageTree(entry.plugin.directory);
+      } catch {
+        sourceDigest = undefined;
+      }
+      if (sourceDigest && this.reloadDigests.get(name) === sourceDigest) {
+        return this.toStatus(entry);
+      }
       const previousPlugin = entry.plugin;
       const previousModules: CachedPluginModules = {
         bundles: entry.bundles,
@@ -4670,6 +4681,7 @@ export class PluginLoaderService extends Service {
     handle: LifecycleLockHandle | undefined,
     ...args: MaybeContextualArg<any>[]
   ): Promise<unknown | undefined> {
+    const previousSourceDigest = previousSnapshot?.sourceDigest;
     try {
       const failedSnapshot = this.moduleSnapshots.get(name);
       if (
@@ -4715,6 +4727,12 @@ export class PluginLoaderService extends Service {
       return undefined;
     } catch (error: unknown) {
       return error;
+    } finally {
+      if (previousSourceDigest) {
+        this.reloadDigests.set(name, previousSourceDigest);
+      } else {
+        this.reloadDigests.delete(name);
+      }
     }
   }
 
@@ -6490,7 +6508,7 @@ export class PluginLoaderService extends Service {
         snapshotRoot,
       });
       registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-      return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+      return { root: snapshotRoot, digest, sourceDigest, cacheRoot, packageRoot };
     }
     await mkdir(cacheRoot, { recursive: true, mode: 0o700 });
     const staging = join(
@@ -6541,7 +6559,7 @@ export class PluginLoaderService extends Service {
             snapshotRoot,
           });
           registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-          return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+          return { root: snapshotRoot, digest, sourceDigest, cacheRoot, packageRoot };
         }
         await rm(snapshotRoot, { recursive: true, force: true });
         await rename(staging, snapshotRoot);
@@ -6551,7 +6569,7 @@ export class PluginLoaderService extends Service {
         snapshotRoot,
       });
       registerSnapshotResolutionRoot(packageRoot, sourceRoot);
-      return { root: snapshotRoot, digest, cacheRoot, packageRoot };
+      return { root: snapshotRoot, digest, sourceDigest, cacheRoot, packageRoot };
     } catch (error: unknown) {
       await rm(staging, { recursive: true, force: true }).catch(
         () => undefined
@@ -6616,6 +6634,7 @@ export class PluginLoaderService extends Service {
     }
   ): Promise<void> {
     this.moduleSnapshots.delete(name);
+    this.reloadDigests.delete(name);
     const cacheRootBase = join(this.installRoot(), MODULE_CACHE_DIR);
     const cacheRoot = join(cacheRootBase, safeToken(name));
     if (!isPathInside(cacheRootBase, cacheRoot)) return;
@@ -6746,9 +6765,11 @@ export class PluginLoaderService extends Service {
     this.moduleSnapshots.set(plugin.name, {
       root: cacheSnapshotRoot,
       digest: snapshot.digest,
+      sourceDigest: snapshot.sourceDigest,
       cacheRoot: snapshot.cacheRoot,
       packageRoot: snapshotRoot,
     });
+    this.reloadDigests.set(plugin.name, snapshot.sourceDigest);
     return result;
   }
 

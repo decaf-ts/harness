@@ -6,4 +6,4 @@
  */
 export { DcfHarnessMenuComponent, harnessMenuPoint } from './menu.component';
 export { harnessMenuTheme } from './theme';
-export type { IHarnessMenuAction, IHarnessMenuItem, IHarnessMenuPoint, IHarnessMenuTheme } from './theme';
+export type { HarnessMenuPlacement, IHarnessMenuAction, IHarnessMenuItem, IHarnessMenuPoint, IHarnessMenuTheme } from './theme';

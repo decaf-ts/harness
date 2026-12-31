@@ -39,7 +39,7 @@ describe("panels a plugin declares", () => {
     TestBed.configureTestingModule({
       providers: [
         provideTranslateService(),
-        provideHarnessPlugins(HARNESS_PLUGINS.filter(({ id }) => id === "workspaces")),
+        provideHarnessPlugins(HARNESS_PLUGINS.filter(({ id }) => id === "workspaces"), true),
         provideRouter([]),
         {
           provide: WorkspaceService,

@@ -10,8 +10,8 @@ import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
-import { TranslateModule, TranslateService } from '@ngx-translate/core';
-import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
+import { TranslateModule, TranslateService, provideTranslateParser } from '@ngx-translate/core';
+import { I18nParser, NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { BUILTIN_COMMAND_DEFINITION_IDS } from '@decaf-ts/harness/shared';
@@ -42,6 +42,7 @@ import { DcfHarnessPanesService } from '../../services/panes.service';
 import { DcfHarnessConversationService } from '../../services/conversation.service';
 import { HARNESS_PANE } from '../../helpers/workspace-pane';
 import { DcfHarnessWorkspacesChatComponent } from './chat.component';
+import { harnessWorkspaceChatTheme } from './theme';
 import { DcfHarnessVoiceMicButtonComponent } from '../../../../../voice/src/ui/components/mic-button/mic-button.component';
 import { fakeBrowser } from '../../../../../voice/src/ui/helpers/fakes';
 import { VOICE_SETTINGS_TRANSPORT, VOICE_TRANSPORT } from '../../../../../voice/src/ui/transport/voice.client';
@@ -498,7 +499,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     chat.sessionId = 'new-session';
     chat.configure.mockReset();
     TestBed.configureTestingModule({
-      imports: [DcfHarnessWorkspacesChatComponent, TranslateModule.forRoot()],
+      imports: [DcfHarnessWorkspacesChatComponent, TranslateModule.forRoot({ parser: provideTranslateParser(I18nParser) })],
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
@@ -1987,6 +1988,17 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     expect(text('workspace-footer-turns')).toContain('1');
     expect(text('workspace-footer-input')).toContain('1.2');
     expect(text('workspace-footer-output')).toContain('30');
+    const labelOf = (id: string) =>
+      Array.from(view.querySelector(`[data-testid="${id}"]`)?.children ?? [])
+        .find((child) => child.tagName === 'SPAN' && child.getAttribute('aria-hidden') !== 'true')
+        ?.textContent?.trim();
+    const titleOf = (id: string) => view.querySelector(`[data-testid="${id}"]`)?.getAttribute('title');
+    expect(labelOf('workspace-footer-turns')).toBe('Turns: 1');
+    expect(titleOf('workspace-footer-turns')).toBe('Turns: 1');
+    expect(labelOf('workspace-footer-input')).toBe('Input: 1.2K');
+    expect(titleOf('workspace-footer-input')).toBe('Input tokens: 1.2K');
+    expect(labelOf('workspace-footer-output')).toBe('Output: 30');
+    expect(titleOf('workspace-footer-output')).toBe('Output tokens: 30');
     expect(view.querySelector('[data-testid="workspace-composer-row"]')).toBeNull();
     const composer = view.querySelector('[data-testid="chat-composer"] [data-role="end"]') as HTMLElement;
     expect(composer.querySelector('ngx-decaf-harness-workspace-approval-selector')).not.toBeNull();
@@ -2044,6 +2056,37 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     });
   });
 
+  it('C34 the footer keeps brief counter labels in English and Portuguese and the full text in the title', () => {
+    const load = (lang: string) =>
+      JSON.parse(readFileSync(join(process.cwd(), `src/assets/i18n/${lang}.json`), 'utf8')).harness.workspace.footer;
+    const en = load('en');
+    const pt = load('pt');
+    for (const footer of [en, pt]) {
+      expect(Object.keys(footer).sort()).toEqual(['branch', 'estimate', 'input', 'inputTitle', 'output', 'outputTitle', 'turns']);
+      for (const id of ['turns', 'input', 'output']) {
+        expect(footer[id]).toMatch(/^[^:]+: \{count\}$/);
+        expect(footer[id].toLowerCase()).not.toContain('token');
+      }
+      for (const id of ['input', 'output']) {
+        expect(footer[id + 'Title'].toLowerCase()).toContain('token');
+        expect(footer[id + 'Title'].length).toBeGreaterThan(footer[id].length);
+        expect(footer[id + 'Title']).toContain('{count}');
+      }
+      expect(footer.input).not.toBe(footer.output);
+      expect(footer.inputTitle).not.toBe(footer.outputTitle);
+    }
+    expect(en.input).not.toBe(pt.input);
+    expect(en.output).not.toBe(pt.output);
+    expect(en.inputTitle).not.toBe(pt.inputTitle);
+  });
+
+  it('C35 hides the footer counter labels below the measured one-line width', () => {
+    // Same container-query bound on both slots: below it the values show and the labels stay for screen readers.
+    const bound = (value: string) => /@max-\[(\d+)px\]:/.exec(value)?.[1];
+    expect(bound(harnessWorkspaceChatTheme.footerCounterLabel)).toBe('723');
+    expect(bound(harnessWorkspaceChatTheme.footerCounterValue)).toBe('723');
+  });
+
   it('C33 the footer shows the branch seat with git on, the label with git off and nothing without a repository', async () => {
     seatRepo.set(true);
     const dispose = registerWorkspaceBranchEntry({
@@ -2059,6 +2102,11 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       setActivePlugins(['git']);
       fixture.detectChanges();
       expect(root().querySelector('[data-testid="test-branch-seat"]')?.textContent?.trim()).toBe('ws-1');
+      const seatClasses = fixture.componentInstance.theme.footerSeat.split(/\s+/).filter(Boolean);
+      const seatWrapper = Array.from(root().querySelectorAll('[data-testid="workspace-footer"] > span')).find((el) =>
+        seatClasses.every((name) => el.classList.contains(name))
+      );
+      expect(seatWrapper?.querySelector('[data-testid="test-branch-seat"]')).not.toBeNull();
       expect(root().querySelector('[data-testid="workspace-footer-branch"]')).toBeNull();
 
       conversation.activeSessionId.set('session-running');
@@ -2115,6 +2163,162 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       setActivePlugins(null);
       page.workspaces.set([]);
     }
+  });
+
+  describe('workspace selector above the composer', () => {
+    const workspaces = (count: number) =>
+      Array.from({ length: count }, (_, index) => ({
+        workspaceId: `ws-${index + 1}`,
+        title: `Workspace ${index + 1}`,
+        path: `/w/${index + 1}`,
+      }));
+    const trigger = (): HTMLButtonElement =>
+      root().querySelector('[data-testid="workspace-composer-workspace-trigger"] button') as HTMLButtonElement;
+    const field = (): HTMLInputElement | null =>
+      root().querySelector('[data-testid="workspace-composer-workspace-search"]');
+    const option = (id: string): HTMLButtonElement | null =>
+      root().querySelector(`[data-testid="workspace-composer-workspace-option-${id}"]`);
+    const settle = async (): Promise<void> => {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+      await flushAll();
+      await new Promise((resolve) => setTimeout(resolve));
+      fixture.detectChanges();
+    };
+    const openMenu = async (): Promise<void> => {
+      trigger().click();
+      await settle();
+    };
+    const type = async (text: string): Promise<void> => {
+      const input = field()!;
+      input.value = text;
+      input.dispatchEvent(new Event('input'));
+      await settle();
+    };
+    const key = async (name: string): Promise<void> => {
+      field()!.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, cancelable: true }));
+      await settle();
+    };
+
+    afterEach(() => {
+      page.workspaces.set([]);
+      conversation.activeWorkspaceId.set('ws-1');
+    });
+
+    it('shows no field for six workspaces or fewer and filters above six', async () => {
+      page.workspaces.set(workspaces(6));
+      fixture.detectChanges();
+      await openMenu();
+      expect(field()).toBeNull();
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(6);
+      trigger().click();
+      await settle();
+
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      const input = field();
+      expect(input).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(input!.getAttribute('placeholder')).toBe(lookup('harness.workspaces.list.searchPlaceholder'));
+      const panelId = trigger().getAttribute('aria-controls')!;
+      expect(root().querySelector(`[id="${panelId}"]`)?.getAttribute('role')).toBe('dialog');
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(7);
+    });
+
+    it('ignores case, chooses by mouse and gives the focus back to the trigger', async () => {
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      await type('WORKSPACE 3');
+      expect(root().querySelectorAll('[data-testid^="workspace-composer-workspace-option-"]')).toHaveLength(1);
+      const chosen = option('ws-3');
+      expect(chosen?.getAttribute('role')).toBe('option');
+      expect(chosen?.getAttribute('aria-selected')).toBe('false');
+      chosen!.click();
+      await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe('ws-3'));
+      await settle();
+      expect(document.activeElement).toBe(trigger());
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-menu"]')).toBeNull();
+    });
+
+    it('moves with the arrows, chooses with Enter, closes with Escape and says when nothing matches', async () => {
+      page.workspaces.set(workspaces(7));
+      conversation.activeWorkspaceId.set('ws-2');
+      fixture.detectChanges();
+      await openMenu();
+      const input = field()!;
+      expect(document.activeElement).toBe(input);
+      const current = option('ws-2')!;
+      expect(current.getAttribute('aria-selected')).toBe('true');
+      expect(input.getAttribute('aria-activedescendant')).toBe(current.id);
+
+      await type('nothing here');
+      expect(option('ws-1')).toBeNull();
+      expect(
+        root().querySelector('[data-testid="workspace-composer-workspace-menu"] [role="status"]')?.textContent
+      ).toContain(lookup('harness.menu.empty'));
+
+      await type('workspace');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-1')!.id);
+      await key('ArrowDown');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-2')!.id);
+      await key('ArrowDown');
+      expect(field()!.getAttribute('aria-activedescendant')).toBe(option('ws-3')!.id);
+      await key('Enter');
+      await vi.waitFor(() => expect(page.activeWorkspaceId()).toBe('ws-3'));
+      await settle();
+      expect(document.activeElement).toBe(trigger());
+
+      await openMenu();
+      await key('Escape');
+      expect(root().querySelector('[data-testid="workspace-composer-workspace-menu"]')).toBeNull();
+      expect(document.activeElement).toBe(trigger());
+      expect(page.activeWorkspaceId()).toBe('ws-3');
+    });
+
+    it('opens upwards with the box of the branch selector', async () => {
+      page.workspaces.set(workspaces(7));
+      fixture.detectChanges();
+      await openMenu();
+      const panelId = trigger().getAttribute('aria-controls')!;
+      const menu = root().querySelector(`[id="${panelId}"]`) as HTMLElement;
+      for (const token of [
+        'bottom-full',
+        'mb-1',
+        'w-80',
+        'border-[var(--dcf-harness-color-border-overlay)]',
+        '[box-shadow:var(--dcf-harness-shadow-popover)]',
+      ]) {
+        expect(menu.classList.contains(token), token).toBe(true);
+      }
+      expect(menu.classList.contains('top-full')).toBe(false);
+      expect(option('ws-1')!.classList.contains('h-8')).toBe(true);
+      expect(menu.querySelector('[data-testid="workspace-composer-workspace-search"]')).not.toBeNull();
+    });
+
+    it('opens with the current workspace marked and in view', async () => {
+      const scrolled: { id: string; options?: ScrollIntoViewOptions }[] = [];
+      const proto = Element.prototype as Element & { scrollIntoView?: (options?: ScrollIntoViewOptions) => void };
+      const original = proto.scrollIntoView;
+      proto.scrollIntoView = function (this: Element, options?: ScrollIntoViewOptions) {
+        scrolled.push({ id: this.id, options });
+      };
+      try {
+        page.workspaces.set(workspaces(7));
+        conversation.activeWorkspaceId.set('ws-6');
+        fixture.detectChanges();
+        await openMenu();
+        const marked = option('ws-6')!;
+        expect(marked.getAttribute('aria-selected')).toBe('true');
+        expect(field()!.getAttribute('aria-activedescendant')).toBe(marked.id);
+        expect(scrolled).toContainEqual({ id: marked.id, options: { block: 'nearest' } });
+      } finally {
+        if (original) proto.scrollIntoView = original;
+        else Reflect.deleteProperty(proto, 'scrollIntoView');
+      }
+    });
   });
 
   it('keeps only the workspace in the new-conversation row while the git plugin is off', () => {

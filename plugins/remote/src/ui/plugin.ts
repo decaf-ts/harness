@@ -16,6 +16,7 @@ import { DcfHarnessRemoteInfoService } from "./services/info.service";
 export class RemotePlugin extends HarnessPlugin {
   readonly id = "remote";
   override readonly panels = REMOTE_PANELS;
+  override readonly components = ["ngx-decaf-harness-remote-info-line"];
   override readonly providers = [DcfHarnessRemoteInfoService];
   override readonly texts = { en, pt };
   override readonly layout = () => import("./layout/RemoteLayoutModel").then((m) => m.RemoteLayoutModel);
@@ -24,7 +25,7 @@ export class RemotePlugin extends HarnessPlugin {
    * Adds the shortcut of the menu footer while the plugin is on. It has no `active`: the state of remote control is
    * only known after a request.
    */
-  override start(): void {
+  override page(): void {
     inject(DestroyRef).onDestroy(
       registerMenuFooterAction({
         id: "remote",

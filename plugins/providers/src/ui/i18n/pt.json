@@ -101,7 +101,8 @@
         "copy": "Copiar",
         "copied": "Copiado",
         "install": {
-          "claude": "npm install -g @anthropic-ai/claude-code"
+          "claude": "npm install -g @anthropic-ai/claude-code",
+          "codex": "npm install -g @openai/codex"
         },
         "id": "ID",
         "command": "Comando",
@@ -163,7 +164,17 @@
           "newProfile": "Cria um lugar separado para outra conta. Depois, rode no terminal o comando mostrado para entrar nela.",
           "token": "Alternativa ao login: o token do comando `claude setup-token`. Fica cifrado e não aparece de novo. Pode não mostrar a cota.",
           "models": "Busca na CLI os modelos da sua conta. Os ligados aparecem no chat; o primeiro da lista é o padrão.",
-          "quota": "Quanto do seu plano já foi usado e quando zera. Quem responde é a própria CLI, sem gastar mensagem."
+          "quota": "Quanto do seu plano já foi usado e quando zera. Quem responde é a própria CLI, sem gastar mensagem.",
+          "codex": {
+            "isolated": "Ligado, o Codex usa só o que o harness entrega. Desligado, usa a configuração do Codex (config.toml, AGENTS.md, skills, plugins, prompts e rules). Com o login deste computador, duas coisas não podem ficar de fora nem quando está isolado ou com as instruções do projeto desligadas: o AGENTS.md global e as regras de comando (rules/*.rules), que então rodam sem pedir aprovação. Em \"Aceitar edições\" e \"Aprovação automática\", o que essas regras já liberam roda sem pedir aprovação; em \"Usar permissões do agente\" e somente leitura, uma mensagem é recusada quando a home em uso tem regras de comando, e tudo que não é só leitura continua pedindo. Em \"Aceitar edições\", edições e comandos dentro do workspace rodam no sandbox sem perguntar, enquanto sair do workspace, a rede e o .git perguntam. Em \"Aprovação automática\", a rede e o .git rodam sem perguntar também; sair do workspace continua perguntando. Os dois modos ficam no sandbox, mantêm a pasta de hooks e .git/hooks somente leitura (e em \"Aprovação automática\" .git/config e config.worktree), e um comando que precise sair dele sempre pergunta.",
+            "mcpServers": "Ferramentas extras que o Codex pode usar. Isolado, só estas valem; sem isolar, as do Codex são somadas. Os servidores destas configurações sempre pedem aprovação antes de usar uma ferramenta.",
+            "token": "Alternativa ao login: um token de login da sua conta, entregue ao Codex como `CODEX_ACCESS_TOKEN`. Fica cifrado e não aparece de novo. Pode não mostrar a cota."
+          },
+          "claude": {
+            "isolated": "Ligado, a CLI usa só o que o harness entrega. Desligado, ela usa a configuração do Claude Code, com permissões, hooks e MCPs. Em \"Aceitar edições\" e \"Aprovação automática\", o que já está liberado lá roda sem pedir aprovação. Em \"Usar permissões do agente\", tudo que não é só leitura continua pedindo.",
+            "mcpServers": "Ferramentas extras que a CLI pode usar. Só valem quando ela está isolada; sem isolar, valem as do Claude Code.",
+            "token": "Alternativa ao login: o token do comando `claude setup-token`. Fica cifrado e não aparece de novo. Pode não mostrar a cota."
+          }
         }
       }
     }

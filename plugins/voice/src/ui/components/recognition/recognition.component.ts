@@ -17,6 +17,7 @@ import {
   voiceBackendOptions,
   voiceLanguageOptions,
 } from "../../../shared/models/VoiceSettings";
+import { isDesktopApp } from "../../helpers/desktop";
 import { textOf } from "../../helpers/format";
 import { DcfHarnessVoiceSettingsService, type VoiceSettingsValues } from "../../services/settings.service";
 import { DcfHarnessVoiceCaptureTestComponent } from "../capture-test/capture-test.component";
@@ -61,7 +62,9 @@ type NumberField = "silenceSeconds" | "noiseGate";
 export class DcfHarnessVoiceRecognitionComponent {
   protected readonly store = inject(DcfHarnessVoiceSettingsService);
   protected readonly theme = voiceSectionTheme;
-  protected readonly engines = voiceBackendOptions();
+  /** The engines of the select: the browser one is hidden in the desktop app. */
+  protected readonly engines = voiceBackendOptions({ desktop: isDesktopApp() });
+  protected readonly desktop = isDesktopApp();
   protected readonly languages = voiceLanguageOptions();
   protected readonly remote: readonly { field: TextField; label: string; help?: string }[] = [
     { field: "endpoint", label: "voice.settings.endpoint", help: "voice.settings.endpointHelp" },

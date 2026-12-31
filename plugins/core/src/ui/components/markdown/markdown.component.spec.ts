@@ -24,12 +24,13 @@ class MarkdownHostComponent {
 }
 
 describe('DcfHarnessMarkdownComponent', () => {
-  function mount(text: string, streaming = false) {
+  function mount(text: string, streaming = false, linkHandler?: ((url: string) => boolean) | null) {
     TestBed.resetTestingModule();
     TestBed.configureTestingModule({ imports: [TranslateModule.forRoot()] });
     const fixture = TestBed.createComponent(DcfHarnessMarkdownComponent);
     fixture.componentRef.setInput('text', text);
     fixture.componentRef.setInput('streaming', streaming);
+    if (linkHandler !== undefined) fixture.componentRef.setInput('linkHandler', linkHandler);
     fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const all = (selector: string) => Array.from(root.querySelectorAll<HTMLElement>(selector));
@@ -202,6 +203,39 @@ describe('DcfHarnessMarkdownComponent', () => {
     document.body.append(root);
     const { violations } = await axe.run(root, { runOnly: ['wcag2a', 'wcag2aa'] });
     expect(violations.map(({ id }) => id)).toEqual([]);
+  });
+
+  it('asks an optional link handler about a pressed link and stops the browser when it takes it', () => {
+    const seen: string[] = [];
+    const handler = vi.fn((url: string) => {
+      seen.push(url);
+      return url.startsWith('/workspace/');
+    });
+    const { all } = mount('[web](https://a.test/x) and [file](/workspace/a.ts)', false, handler);
+    const [web, file] = all('a');
+    const webClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    web.dispatchEvent(webClick);
+    expect(webClick.defaultPrevented).toBe(false);
+    const fileClick = new MouseEvent('click', { bubbles: true, cancelable: true });
+    file.dispatchEvent(fileClick);
+    expect(fileClick.defaultPrevented).toBe(true);
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(seen).toEqual(['https://a.test/x', '/workspace/a.ts']);
+  });
+
+  it('asks the link handler on Enter too and leaves the native link when there is none', () => {
+    const handler = vi.fn(() => true);
+    const taken = mount('[file](/workspace/a.ts)', false, handler);
+    const key = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    taken.all('a')[0].dispatchEvent(key);
+    expect(key.defaultPrevented).toBe(true);
+    expect(handler).toHaveBeenCalledExactlyOnceWith('/workspace/a.ts');
+
+    const plain = mount('[file](/workspace/a.ts)');
+    expect(plain.all('a')[0].getAttribute('href')).toBe('/workspace/a.ts');
+    const native = new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true });
+    plain.all('a')[0].dispatchEvent(native);
+    expect(native.defaultPrevented).toBe(false);
   });
 
   describe('streaming fade', () => {

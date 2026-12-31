@@ -20,6 +20,11 @@ import {
   realTargetNearest,
 } from "../../core/tools/FileSystemService";
 import { TokenMeterService } from "../../core/llm/TokenMeterService";
+import {
+  AGENT_RULES_SECTION_NAME,
+  AGENT_RULES_SECTION_ORDER,
+  agentRulesSectionText,
+} from "../../core/agent/agentRulesSection";
 import { BasicCompactionService } from "../../core/session/BasicCompactionService";
 import { SubagentService } from "../../core/subagent/SubagentService";
 import { registerCompactionEventType } from "../../core/session/compaction";
@@ -1178,6 +1183,18 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
     ctx.effect(
       tools.register(
         new AskUserQuestionTool(interactions),
+        ctx.context
+      )
+    );
+    // The rules of the agents plugin: the built-in question rule is one of them, so its fixed
+    // section is gone and one place (the core rule owner) resolves every rule text.
+    ctx.effect(
+      ctx.prompts.section(
+        {
+          name: AGENT_RULES_SECTION_NAME,
+          order: AGENT_RULES_SECTION_ORDER,
+          text: agentRulesSectionText,
+        },
         ctx.context
       )
     );

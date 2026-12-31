@@ -4,7 +4,7 @@ The side panel of the harness: tabs, launcher and split panes, as a plugin of it
 (`DEFAULT_ENABLED_PLUGINS` and `LOCKED_PLUGINS`).
 
 A page gives it its session, workspace and folder with `registerRightPanelPage` (`src/ui/registry.ts`);
-the Workspaces plugin registers the Workspace in its `start()`. `src/ui` imports only
+the Workspaces plugin registers the Workspace in its `page()`. `src/ui` imports only
 `@decaf-ts/harness-side-panel/ui/registry`; plugins and the application import `/ui/shell`, and the
 Workspace page model mounts the component from `/ui`.
 

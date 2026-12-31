@@ -33,8 +33,11 @@ import { failureReason } from "@decaf-ts/harness-plugin-sdk/utils";
 import type {
   AgentApprovalAccess,
   AgentApprovalHeaders,
+  AgentRuleView,
   AgentTeamView,
   AgentToolView,
+  CreateAgentRuleRequest,
+  UpdateAgentRuleRequest,
 } from "../../shared/contracts.js";
 import type { AgentsTransport } from "./agents.transport";
 
@@ -147,6 +150,34 @@ export class AgentsClient implements AgentsTransport {
     patch: Partial<AgentsSettingsValues>
   ): Promise<AgentsSettingsValues> {
     return this.request("PUT", "/agents/settings", patch);
+  }
+
+  rules(): Promise<AgentRuleView[]> {
+    return this.request("GET", "/agents/rules");
+  }
+
+  createRule(body: CreateAgentRuleRequest): Promise<AgentRuleView> {
+    return this.request("POST", "/agents/rules", body);
+  }
+
+  updateRule(id: string, body: UpdateAgentRuleRequest): Promise<AgentRuleView> {
+    return this.request(
+      "PATCH",
+      `/agents/rules/${encodeURIComponent(id)}`,
+      body
+    );
+  }
+
+  deleteRule(id: string): Promise<{ id: string; removed: boolean }> {
+    return this.request("DELETE", `/agents/rules/${encodeURIComponent(id)}`);
+  }
+
+  restoreRule(id: string): Promise<AgentRuleView> {
+    return this.request(
+      "POST",
+      `/agents/rules/${encodeURIComponent(id)}/restore`,
+      {}
+    );
   }
 
   approvalAccess(): Promise<AgentApprovalAccess> {

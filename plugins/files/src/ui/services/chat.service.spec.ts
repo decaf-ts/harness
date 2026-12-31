@@ -136,5 +136,13 @@ describe('DcfHarnessFilesChatService', () => {
     expect(request?.id).toBe('files.panel');
     expect((request?.data as { openRequest?: { path?: string } } | undefined)?.openRequest?.path).toBe('src/a.ts');
     expect(request?.instance?.key).toBe('src/a.ts');
+    composer.openFile('src/b.ts', { line: 3, lineEnd: 5 });
+    const withLines = rightPanelRequest();
+    expect((withLines?.data as { openRequest?: unknown } | undefined)?.openRequest).toEqual({
+      path: 'src/b.ts',
+      line: 3,
+      lineEnd: 5,
+      token: expect.any(Number),
+    });
   });
 });

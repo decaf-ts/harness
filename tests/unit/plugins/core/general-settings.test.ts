@@ -43,6 +43,7 @@ describe("general settings rules", () => {
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
       closeToTray: true,
       startWithComputer: false,
+      videoAcceleration: false,
     });
     expect(generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })).toEqual({
       fontSize: 18,
@@ -341,14 +342,19 @@ describe("GeneralSettingsService", () => {
   });
 
   test("desktop choices of the general settings", async () => {
-    // A row stored before the two fields existed reads their defaults.
+    // A row stored before the fields existed reads their defaults.
     expect(generalSettingsValues({ id: "general", updatedAt: 1 })).toMatchObject({
       closeToTray: true,
       startWithComputer: false,
+      videoAcceleration: false,
     });
     const previous = new GeneralSettingsService();
     await expect(previous.save({ closeToTray: "yes" })).rejects.toThrow("closeToTray");
     await expect(previous.save({ startWithComputer: 1 })).rejects.toThrow("startWithComputer");
+    await expect(previous.save({ videoAcceleration: "on" })).rejects.toThrow("videoAcceleration");
+    expect(validationFieldForMessage("videoAcceleration must be true or false")).toBe(
+      "videoAcceleration"
+    );
     await expect(stored()).rejects.toThrow();
 
     const seen: Array<{ closeToTray: boolean; startWithComputer: boolean }> = [];
@@ -364,6 +370,8 @@ describe("GeneralSettingsService", () => {
     service.detachDesktopSettings();
     await service.save({ startWithComputer: false });
     expect(seen).toHaveLength(3);
+    await service.save({ videoAcceleration: true });
+    expect((await service.get()).videoAcceleration).toBe(true);
 
     const controller = new GeneralSettingsController({} as never);
     const saved = vi.fn(async (patch: unknown) => ({ ...(await service.get()), ...(patch as object) }));
@@ -423,6 +431,7 @@ describe("GeneralSettings model", () => {
       commandEnvFilter: [...DEFAULT_COMMAND_ENV_FILTER],
       closeToTray: true,
       startWithComputer: false,
+      videoAcceleration: false,
     });
     await ModelService.forModel(GeneralSettings).delete("general");
   });

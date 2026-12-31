@@ -11,7 +11,10 @@ slot or template draws them yet) live in `plugins/core/src/ui/undrawn`; the main
 exports them.
 
 The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the slot registry (`plugins/core/src/ui/slots`) and the outlet
-`ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`.
+`ngx-decaf-harness-slot-outlet`, imported from `@decaf-ts/harness-core/ui/slots`. A component a plugin declares in
+`HarnessPlugin.components` and a page places by hand (`@uislot(Component)`) is created with the injector of that plugin while
+it is on and is not drawn while it is off; the page body draws it through `ngx-decaf-harness-plugin-host`
+(`plugins/core/src/ui/components/plugin-host/`).
 
 The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
 It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
@@ -44,6 +47,12 @@ Settings > General: it reads `GET /harness-home` and saves `PUT /harness-home`; 
 The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/components/markdown`), imported from `@decaf-ts/harness-core/ui/markdown`.
 
 The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugins/core/src/ui/styles/tokens.css`; `angular.json` registers `variables.css` as the single harness stylesheet.
+
+The harness page transition is `provideHarnessPageTransition()` (`plugins/core/src/ui/provide.ts`, exported by
+`@decaf-ts/harness-core/ui/shell`): it registers `harnessPageTransition` as Ionic's `navAnimation` (in place of the
+library `provideDecafPageTransition()`). The entering page fades in with opacity only for `HARNESS_PAGE_TRANSITION_MS`
+(110 ms) with no transform, the leaving page is held hidden for that time, and `prefers-reduced-motion: reduce`
+returns an empty animation with no visible change.
 
 - `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
   keeps the others. An invalid field answers 400 with a message that starts with it.

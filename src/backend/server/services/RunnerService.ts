@@ -295,15 +295,18 @@ export class RunnerService {
     context?: unknown
   ): Promise<RunnerSnapshot> {
     const contributions = this.contributions();
-    const statuses = await this.deps.plugins.status(context as any);
-    const settings = await this.deps.settings.get(context as any);
+    const organizationId =
+      text(options?.organizationId) ?? DEFAULT_ORGANIZATION_ID;
+    // Independent reads: all start before any answer, so no one waits for another.
+    const [statuses, settings, inventory] = await Promise.all([
+      this.deps.plugins.status(context as any),
+      this.deps.settings.get(context as any),
+      this.loadInventory(organizationId, context),
+    ]);
     const values =
       settings?.values && typeof settings.values === "object"
         ? settings.values
         : {};
-    const organizationId =
-      text(options?.organizationId) ?? DEFAULT_ORGANIZATION_ID;
-    const inventory = await this.loadInventory(organizationId, context);
     return {
       contributions,
       statuses,

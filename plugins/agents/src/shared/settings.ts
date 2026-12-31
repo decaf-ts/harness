@@ -8,6 +8,17 @@
  */
 export {
   AGENT_APPROVAL_MODE_PRESETS,
+  AGENT_ASK_USER_RULE_ID,
+  AGENT_ASK_USER_RULE_NAME,
+  AGENT_ASK_USER_RULE_TEXT,
+  AGENT_RULES_LIMITS,
+  AGENTS_QUESTION_CARD_FIELD,
+  EMPTY_AGENT_RULE_CHOICE,
+  acceptsAgentsSettingField,
+  agentRuleChoiceOf,
+  agentsSettingFieldRule,
+  isAgentRuleActive,
+  resolveAgentRules,
   AGENT_DELEGATION_TOOL_PREFIXES,
   AGENTS_SETTINGS_CHOICES,
   AGENTS_SETTINGS_FIELDS,
@@ -31,6 +42,9 @@ export {
 } from "@decaf-ts/harness-plugin-sdk/shared";
 export type {
   AgentApprovalModeName,
+  AgentRuleChoice,
+  AgentRuleResolveOptions,
+  AgentRuleSnapshot,
   AgentSettingLimit,
   AgentsSettingChoice,
   AgentsSettingField,

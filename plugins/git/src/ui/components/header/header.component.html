@@ -1,0 +1,124 @@
+<div [class]="theme.root" data-testid="git-header">
+  <div [class]="theme.left">
+    <ngx-decaf-button
+      class="inline-flex size-7 shrink-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-file-list-toggle"
+      [className]="theme.iconButton + (fileListOpen() ? ' ' + theme.iconButtonPressed : '')"
+      [ariaPressed]="fileListOpen()"
+      [ariaLabel]="'harness.git.header.showFileList' | translate"
+      [attr.aria-pressed]="fileListOpen()"
+      [attr.aria-label]="'harness.git.header.showFileList' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.header.showFileList' | translate), limit: 0, position: 'bottom' }"
+      (clickEvent)="toggleFileList.emit()"
+    >
+      <ngx-decaf-icon name="file-diff" [size]="15" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      class="inline-flex size-7 shrink-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-graph-button"
+      [className]="theme.iconButton"
+      [ariaLabel]="'harness.git.selector.graph' | translate"
+      [attr.aria-label]="'harness.git.selector.graph' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.selector.graph' | translate), limit: 0, position: 'bottom' }"
+      (clickEvent)="openGraph.emit()"
+    >
+      <ngx-decaf-icon name="git-branch" [size]="15" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      class="inline-flex h-7 min-w-0 max-w-[16rem] shrink overflow-hidden [&>div]:min-w-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-branch-select"
+      [className]="theme.branch"
+      [ariaHasPopup]="'menu'"
+      [ariaExpanded]="branchOpen()"
+      [attr.aria-haspopup]="'menu'"
+      [attr.aria-expanded]="branchOpen()"
+      [title]="branchTitle()"
+      [attr.aria-label]="branchTitle()"
+      (clickEvent)="openBranch($event)"
+    >
+      @if (baseLabel(); as base) {
+        <span [class]="theme.base" data-testid="git-branch-base">{{ base }}</span>
+        <span [class]="theme.arrow" aria-hidden="true">→</span>
+      }
+      <span [class]="theme.branchName" data-testid="git-branch-name">{{ branchLabel() }}</span>
+      @if (aheadBehind(); as counts) {
+        <span [class]="theme.ahead">{{ counts }}</span>
+      }
+      <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      class="inline-flex h-7 shrink-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-filter-select"
+      [className]="theme.filter"
+      [ariaHasPopup]="'menu'"
+      [ariaExpanded]="filterOpen()"
+      [attr.aria-haspopup]="'menu'"
+      [attr.aria-expanded]="filterOpen()"
+      (clickEvent)="openFilter($event)"
+    >
+      <span data-testid="git-filter-label">{{ filterLabel() }}</span>
+      <ngx-decaf-icon name="chevron-down" [size]="11" aria-hidden="true" />
+    </ngx-decaf-button>
+    @if (large()) {
+      <span [class]="theme.chip" data-testid="git-large-diff">{{ 'harness.git.header.large' | translate }}</span>
+    }
+  </div>
+  <div [class]="theme.right">
+    <ngx-decaf-button
+      class="inline-flex h-7 shrink-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-commit-button"
+      [className]="theme.commit"
+      [disabled]="commitDisabled()"
+      (clickEvent)="openCommit.emit()"
+    >
+      <ngx-decaf-icon name="check" [size]="13" aria-hidden="true" />
+      <span [class]="theme.commitLabel">{{ 'harness.git.header.commit' | translate }}</span>
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      class="inline-flex size-7 shrink-0"
+      type="button"
+      [unstyled]="true"
+      data-testid="git-more-button"
+      [className]="theme.more"
+      [ariaHasPopup]="'menu'"
+      [ariaLabel]="'harness.git.menu.moreSettings' | translate"
+      [attr.aria-haspopup]="'menu'"
+      [attr.aria-label]="'harness.git.menu.moreSettings' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.menu.moreSettings' | translate), limit: 0, position: 'bottom' }"
+      (clickEvent)="openMore.emit($any($event.currentTarget))"
+    >
+      <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+</div>
+
+<ngx-decaf-harness-menu
+  [open]="branchOpen()"
+  [anchor]="branchAnchor()"
+  [items]="branchItems()"
+  [searchable]="true"
+  label="harness.git.selector.search"
+  testId="git-branch-menu"
+  (selectEvent)="pickBranch($event)"
+  (closeEvent)="branchOpen.set(false)"
+/>
+
+<ngx-decaf-harness-menu
+  [open]="filterOpen()"
+  [anchor]="filterAnchor()"
+  [items]="filterItems()"
+  label="harness.git.filter.label"
+  testId="git-filter-menu"
+  (selectEvent)="pickFilter($event)"
+  (closeEvent)="filterOpen.set(false)"
+/>

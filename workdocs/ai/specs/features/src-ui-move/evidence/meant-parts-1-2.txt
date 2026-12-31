@@ -1,0 +1,51 @@
+test id | 1 -> 0 | 'sessions-list-group-' + groupKey(group) | the same test id; the template of the conversations section reads the list store (store.groupKey)
+test id | 0 -> 1 | 'sessions-list-group-' + store.groupKey(group) | the same test id; the template of the conversations section reads the list store (store.groupKey)
+test id | 1 -> 0 | 'sessions-list-group-empty-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-group-empty-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-group-overflow-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-group-overflow-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-group-rows-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-group-rows-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-group-title-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-group-title-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-group-toggle-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-group-toggle-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-new-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-new-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 1 -> 0 | 'sessions-list-orchestration-' + groupKey(group) | the same test id; the template reads the list store
+test id | 0 -> 1 | 'sessions-list-orchestration-' + store.groupKey(group) | the same test id; the template reads the list store
+test id | 2 -> 1 | sessions-list-archived-filter | one copy of the view options menu in the filter component (it was written twice, in the scoped header and in the group header)
+test id | 2 -> 1 | sessions-list-search | one copy of the search toggle in the filter component (it was written twice, in the scoped header and in the group header)
+test id | 2 -> 1 | sessions-list-view-options | one copy of the view options button in the filter component (it was written twice, in the scoped header and in the group header)
+test id | 2 -> 3 | sessions-list-search-input | the same test id (one search box); the list keeps a focus helper for its public focusSearch/handleToggleSearch and the filter box has its own focus helper for the clear button (it no longer focuses on open)
+element | 2 -> 0 | app-shell-menu-actions | the selector the component-selector rule refuses; the actions moved to the workspaces plugin as ngx-decaf-harness-workspaces-actions
+element | 0 -> 2 | ngx-decaf-harness-workspaces-actions | the actions component of the workspaces plugin, drawn by the shell and the Settings menu
+element | 1 -> 0 | ngx-decaf-harness-workspace-sessions-list | the list of the side menu moved to the workspaces plugin; its selector is ngx-decaf-harness-workspaces-sessions-list
+element | 1 -> 0 | ngx-decaf-harness-workspace-sidebar | the sidebar host and the sidebar component became one (ngx-decaf-harness-workspaces-sidebar)
+element | 0 -> 1 | ngx-decaf-harness-workspaces-sessions-list | the list of the side menu in the workspaces plugin (named sessions-list so it does not collide with the existing src/ui ngx-decaf-harness-workspaces-list)
+element | 0 -> 1 | ngx-decaf-harness-workspaces-sidebar | the sidebar host of the side menu, one component for the former host and sidebar
+element | 0 -> 1 | ngx-decaf-harness-workspaces-archive-dialog | the stop-and-archive question is its own component of the split
+element | 0 -> 2 | ngx-decaf-harness-workspaces-conversations | the Sessões section and the group rows are its own component of the split
+element | 0 -> 4 | ngx-decaf-harness-workspaces-filter | the view options, the search toggle and the search box (two uses of the actions part and two of the box) are its own component of the split
+element | 0 -> 2 | ngx-decaf-harness-workspaces-folder | the scoped folder selector and the group folder header are its own component of the split
+element | 0 -> 1 | ngx-decaf-harness-workspaces-pinned | the Fixadas section is its own component of the split
+element | 0 -> 4 | ngx-decaf-harness-workspaces-row | one conversation row and its search result are its own component of the split
+element | 568 -> 566 | ngx-decaf-button | one copy of the view options button and one of the search toggle instead of two each (the duplicated header markup)
+element | 201 -> 199 | ngx-decaf-icon | the icons of the one copy of the view options button and of the search toggle (the duplicated header markup)
+element | 12 -> 11 | ngx-decaf-harness-menu | one copy of the view options menu instead of two (the duplicated header markup)
+selector | 1 -> 0 | app-shell-menu-actions | the component-selector rule refuses the selector; renamed to ngx-decaf-harness-workspaces-actions
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-actions | the selector of DcfHarnessWorkspacesActionsComponent in the workspaces plugin
+selector | 1 -> 0 | app-workspace-sidebar-host | the component-selector rule refuses the selector; host and sidebar became ngx-decaf-harness-workspaces-sidebar
+selector | 1 -> 0 | ngx-decaf-harness-workspace-sessions-list | renamed with the move to the workspaces plugin: ngx-decaf-harness-workspaces-sessions-list
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-sessions-list | the selector of DcfHarnessWorkspacesListComponent in the workspaces plugin
+selector | 1 -> 0 | ngx-decaf-harness-workspace-sidebar | the sidebar component merged with its host: ngx-decaf-harness-workspaces-sidebar
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-sidebar | the selector of DcfHarnessWorkspacesSidebarComponent in the workspaces plugin
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-archive-dialog | the selector of DcfHarnessWorkspacesArchiveDialogComponent
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-conversations | the selector of DcfHarnessWorkspacesConversationsComponent
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-filter | the selector of DcfHarnessWorkspacesFilterComponent
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-folder | the selector of DcfHarnessWorkspacesFolderComponent
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-pinned | the selector of DcfHarnessWorkspacesPinnedComponent
+selector | 0 -> 1 | ngx-decaf-harness-workspaces-row | the selector of DcfHarnessWorkspacesRowComponent
+text | 5 -> 4 | harness.sessionsList.search.sessions.aria | one copy of the search toggle label instead of two (the duplicated header markup)
+text | 4 -> 2 | harness.sessionsList.viewOptions.label | one copy of the view options button and menu labels instead of two (the duplicated header markup)
+role or name | 393 -> 391 | aria-hidden="true" | the two header icons (view options and search toggle) are written once in the filter component instead of twice

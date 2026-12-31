@@ -16,8 +16,9 @@
       [ngClass]="[
         theme.dialog,
         sizeClass(),
+        heightClass(),
         fullscreen() ? '' : theme.windowed,
-        headless() ? theme.headless : theme.framed,
+        headless() ? theme.headless : bodySize() === 'blank' ? theme.framedBlank : theme.framed,
         className(),
       ]"
       [style.width.px]="activeSize()?.width"
@@ -62,7 +63,7 @@
                   (clickEvent)="handleToggleFullscreen()"
                 >
                   <ngx-decaf-icon
-                    [name]="fullscreen() ? 'arrows-minimize' : 'arrows-maximize'"
+                    [name]="fullscreen() ? 'minimize' : 'maximize'"
                     size="small"
                     aria-hidden="true"
                   />
@@ -78,6 +79,7 @@
                 [className]="theme.iconButton"
                 [ariaLabel]="closeLabel() || ('harness.modal.close' | translate)"
                 data-testid="modal-close"
+                [disabled]="closeDisabled()"
                 (clickEvent)="handleClose()"
               >
                 <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
@@ -86,7 +88,7 @@
           </div>
         </header>
         @if (hasBody()) {
-          <div [ngClass]="[theme.body, contentClassName()]" data-modal-scroll data-testid="modal-body">
+          <div [ngClass]="[bodySize() === 'blank' ? theme.bodyBlank : theme.body, contentClassName()]" data-modal-scroll data-testid="modal-body">
             <ng-container [ngTemplateOutlet]="bodySlot" />
           </div>
         }
@@ -114,7 +116,7 @@
             (pointerup)="handleResizeEnd($event)"
             (pointercancel)="handleResizeEnd($event)"
           >
-            <ngx-decaf-icon name="arrows-diagonal" size="small" aria-hidden="true" />
+            <ngx-decaf-icon name="chevron-down-right" size="small" aria-hidden="true" />
           </div>
         }
       }

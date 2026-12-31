@@ -72,9 +72,9 @@ the `ReferenceTokenKind`, `ReferenceToken`, `ReferenceTextToken`, `ReferenceChip
   and asks nothing of the opener.
 - A skill token keeps the pill (`data-slot="chip"`, `data-reference-kind="skill"`): inline icon
   `sparkles` through `DcfHarnessChatIconComponent`, monospace label, accent `theme.skill`, raw
-  spelling in `title` and `aria-label`. A known skill pill renders through the library
-  `ngx-decaf-button` (`unstyled`, native `<button>` inside) with `data-interactive="true"` and
-  `theme.chipAction`, when the catalog (read through the optional `AGENT_SKILL_TRANSPORT` token)
+  spelling in `title` on the plain pill and in the kit tooltip and `aria-label` on the button. A known
+  skill pill renders through the library `ngx-decaf-button` (`unstyled`, native `<button>` inside) with
+  `data-interactive="true"` and `theme.chipAction`, when the catalog (read through the optional `AGENT_SKILL_TRANSPORT` token)
   lists that exact name with a non-empty `path` and the optional `AGENT_SKILL_PREVIEW_OPENER`
   token is provided; clicking it calls the opener with the skill name. Unknown names, skills
   without a path, and an app without the tokens keep the plain `<span>` pill, and nothing fails.

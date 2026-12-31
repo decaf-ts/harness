@@ -340,6 +340,11 @@ export class WorkspaceService implements HarnessWorkspacePage {
     await this.panes.focused().newSession();
   }
 
+  /** Opens a new conversation of the workspace beside the current one, with the focus. */
+  async openSideConversation(): Promise<void> {
+    await this.panes.openSideConversation();
+  }
+
   /** Opens a session in the focused pane, or focuses the pane that already shows it. */
   async openSession(sessionId: string, title?: string, workspaceId?: string | null): Promise<void> {
     await this.panes.openSession(sessionId, title, workspaceId);

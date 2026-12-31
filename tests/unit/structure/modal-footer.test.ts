@@ -14,7 +14,6 @@ const ROOT = resolve(__dirname, "../../..");
 /** Footers that arrange themselves: a class of their own, each with the reason. */
 const SELF_ARRANGED: Readonly<Record<string, string>> = {
   "plugins/agents/src/ui/components/picker/picker.component.html": "count on the left, buttons on the right",
-  "plugins/git/src/ui/components/branch/branch.component.html": "the graph dialog's one centred button",
 };
 
 /** Attributes that make the footer arrange itself. */

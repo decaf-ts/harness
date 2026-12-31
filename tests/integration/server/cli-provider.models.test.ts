@@ -45,8 +45,8 @@ describe("the models and the quota of a CLI, in the built server", () => {
     await start();
     const on = await putJson<any>(route(), { on: true });
     expect(on.body.models).toEqual([
-      { id: "large", name: "Large", reasoningEfforts: ["low", "high"] },
-      { id: "small", name: "Small" },
+      { id: "large", name: "Large", vision: true, reasoningEfforts: ["low", "high"] },
+      { id: "small", name: "Small", vision: true },
     ]);
     expect(await offered()).toMatchObject({ models: ["large", "small"] });
     const fetched = await postJson(route("/models"), {});

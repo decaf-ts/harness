@@ -66,8 +66,43 @@
 
 - `backend/CliService.ts` (`harness-cli`) is the only entry: every method receives which CLI. Its parts are `models`,
   `quota`, `conversations` and `profiles`, one file each in `backend/services/`, with their routes in `backend/http/`.
-- `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver and one line in `backend/drivers.ts`. No other
-  file of `src/cli` has the name of a program: a test reads them, comments included.
+- `backend/CliDriver.ts` is the contract. Another CLI is one folder with its driver, one line in `src/shared/clis.ts` and one in
+  `backend/drivers.ts`; `clis.ts` is the one list of ids and names, read by `drivers.ts` and the first-run window. No other file of
+  `src/cli` has the name of a program: a test reads them, comments included.
+- `backend/hidden.ts` masks the secrets of a run in a failure for every driver. `backend/codex/` talks `codex app-server`
+  over JSON lines on stdio (`server.ts`): `status.ts` asks `--version` and `account/read`, `models.ts` reads every page of
+  `model/list` (the `isDefault` one first, `hidden` left out, levels and images from its own fields) and `usage.ts` reads
+  `account/rateLimits/read` (windows named by their length; a limit of a model carries its name). A profile runs with its
+  folder as `CODEX_HOME` and its token as `CODEX_ACCESS_TOKEN`; the login file is never read, copied or linked.
+- `thread.ts` answers a message through `thread/start` or `thread/resume` and `turn/start`: it streams the text and
+  reasoning deltas of the turn's thread only, counts the token usage of that answer (total minus total at its start,
+  input without the cached part), sends the newest images as data URLs and never earlier ones, and keeps one process
+  open per conversation (`CodexProcess`). A resume the program refuses before anything is shown is retried once on a new
+  thread with the history in the message. A stop sends `turn/interrupt` once and ends the process group after 5 seconds;
+  the time limit pauses while a question waits. `permission.ts` maps each mode to the thread and turn settings: `ask`
+  and `read-only` run `sandbox: "read-only"` with `untrusted`; `edits` uses the permission profile `harness` (extends
+  `:workspace`, protected folders read only, hooks folder read only) with `on-request`; `auto` uses the profile
+  `harness-auto` (extends `:workspace`, protected folders read only, network enabled, the workspace git folder
+  writable and its hooks, `config` and `config.worktree` read only from `git rev-parse`) with `on-request`; `full` runs `danger-full-access` with `untrusted`; every thread
+  carries `approvalsReviewer: "user"`, and a message with no permission or no gate runs `read-only` with `never`. A
+  thread of `edits` or `auto` carries both profiles, and a narrower mode picks its own through the turn override. A narrower mode is read at the next approval, and at the next
+  action the turn is interrupted once and continued in the same thread with the new mode. A home with `rules/*.rules`
+  refuses a `read-only` or `ask` message before it is sent, naming a profile of the harness or another mode; in those
+  modes each MCP server gets `default_tools_approval_mode: "prompt"`, and the servers of the settings get it in every
+  mode. `approvals.ts` sends command and patch approvals to the gate (patch paths include `move_path`; network
+  requests ask by host; MCP tool approvals are tools; other MCP elicitations cancel; permissions grants stay empty;
+  legacy approvals decline); `questions.ts` serves waiting and non-blocking questions, the latter answered into the
+  running turn by `turn/steer` or a new turn in the same thread; `activity.ts` turns action starts, plans and tasks
+  into reasoning lines; unsupported server requests are refused with `-32601`.
+  A message's subagent thread adds no text or tokens to the answer; its approvals still reach the gate.
+- `computer.ts` keeps the profile folder's links to the owner home (`config.toml`, `AGENTS.md`, `skills`, `plugins`,
+  `prompts`, `rules`, only when not isolated; isolated removes only those links), reads `config.toml` for the trusted
+  folders without ever writing it, and builds the isolation overrides: disabled home MCP servers, the settings
+  servers enabled for a conversation only (a request without a conversation has no MCP server), no hooks, plugins,
+  apps or notify, `model_provider: "openai"`, `project_doc_max_bytes: 0` when project instructions are left out,
+  and `untrusted` for a folder the config does not trust. The driver is registered in `drivers.ts` and offered as
+  `codex-cli` with `ownTools`; with the login of the computer, the global `AGENTS.md` and the command rules
+  (`rules/*.rules`) cannot be left out.
 - Every process starts through `CliProcesses` (`config.processes`), in a group of its own. It ends with the CLI, the plugin
   and the server, with what it started. Its log never has an argument, a variable or a line of output.
 - When a conversation is deleted for good, `CliConversations` ends its processes and removes its `CliSession` link rows on
@@ -79,10 +114,20 @@
 - `permission.ts` is the one place where the mode of a conversation becomes what the CLI may do (`CliPermission`), by the
   rule of the preset; the driver gives each the mode of its program. The permissions of the agent of the harness go there.
 - `CliGate` decides every tool that reaches it: a write to the data of the server (`isSandboxData`) is denied in every
-  mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. A driver
+  mode, full access allows the rest, and otherwise a read passes and anything else asks; a doubt denies or asks. A write
+  names one file (`path`) or several (`paths`, moves included): one path that is data of the server or that may land
+  elsewhere refuses the whole call without asking and names that path, and one approval names the real place of every
+  target and refuses the write if a link leads elsewhere after the answer. A call marked `byMode` is decided by the gate
+  under the mode: a write whose real targets are all inside the workspace passes in `edits` and `auto` without a question,
+  a command is still asked about, and any other write asks once. The conversation gives the driver in `protectedFolders`
+  the real path of the persistence root and of every protected folder of the policy, only the persistence root in full
+  access. It also
+  owns the questions of the CLI: `askUser` calls `harness-interactions` `askQuestions` and encodes the answers as the
+  program reads them (labels, then custom text, joined by `", "`); a delegated session or one with no surface answers
+  `undefined`. A driver
   names what each tool does (`CliToolCall.access`), asks `forbids` before the rules of its program, has the harness decide
-  each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI, nor the harness-only marks (`skill-catalog-*`, `skill-invoke-*`, `agent-call-*`): the person's newest message wins, the agent's own text travels apart as `agentInstructions` and the driver appends it, and `projectInstructions: false` sets `claudeMdExcludes` so the user, project and local instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) stay out while the `project` setting source, permission rules and hooks stay loaded (a driver that does not declare `honorsProjectInstructions` is refused with a message instead of loading them). After something was
-  shown, an error has `noFallback`.
+  each tool in `ask` and `read-only`, and never stays in a wider mode than `currentPermission` answers. The system prompt and tools of the harness never reach a CLI, nor the harness-only marks (`skill-catalog-*`, `skill-invoke-*`, `agent-call-*`): the person's newest message wins, the agent's own text travels apart as `agentInstructions` and the driver appends it, and `projectInstructions: false` sets `claudeMdExcludes` so the user, project and local instruction files (`CLAUDE.md`, `AGENTS.md`, their `.claude` copies and the rules) stay out while the `project` setting source, permission rules and hooks stay loaded (a driver that does not declare `honorsProjectInstructions` is refused with a message instead of loading them). The newest message's images travel as base64 `image` blocks (earlier ones stay out of history; a part that is not a base64 data URL fails 502 before anything is sent); `AskUserQuestion` reaches the person in every approval mode with the time limit paused while a question is open; task messages become reasoning lines unless marked hidden. After something was
+  shown or a question was asked about, an error has `noFallback`.
 - `CliConversations` keeps the processes that stay (`CliDriver.open`): one for each conversation, at most 5. What a
   process is started with is its `signature`: a message that needs something else takes a new one. The `gate`, `forbids`
   and signal are the ones of each message. Whatever removes something a process uses ends it first

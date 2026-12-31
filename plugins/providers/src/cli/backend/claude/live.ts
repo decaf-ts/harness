@@ -14,12 +14,21 @@ import type {
 } from "@anthropic-ai/claude-agent-sdk";
 import { ProvidersError } from "../../../shared/errors";
 import type { CliUsage } from "../../shared/contracts";
-import type { CliChunk, CliConfig, CliConversation, CliRequest } from "../CliDriver";
+import type {
+  CliAnswers,
+  CliChunk,
+  CliConfig,
+  CliConversation,
+  CliImage,
+  CliQuestion,
+  CliRequest,
+} from "../CliDriver";
+import { questionUnavailable } from "../CliGate";
 import { isNarrower, type CliPermission } from "../permission";
 import { computerSettings } from "./computer";
 import { claudeSdk } from "./control";
 import { claudeEnvironment } from "./environment";
-import { hidden } from "./hidden";
+import { hidden } from "../hidden";
 import { readProjectInstructions } from "./instructions";
 import { TEAM_SERVER, hostToolOf, teamServer } from "./team-server";
 import { claudeToolCall, toolSummaries } from "./tool-calls";
@@ -29,6 +38,28 @@ import { claudeQuota } from "./usage";
 const LEAVE_AFTER_MS = 2_000;
 /** Longest tail of what the program printed as errors that goes into a failure. */
 const MAX_STDERR = 2_000;
+/** What Claude is told when nobody in the session can answer its question. */
+const NO_USER_TO_ASK =
+  "No user is available to answer questions in this session. Proceed with your best judgment.";
+/** What Claude is told when a question ended without an answer while the turn is alive. */
+const QUESTION_NOT_ANSWERED = "The question was not answered. Proceed with your best judgment.";
+
+/** The reasoning line of a task message of the program; `undefined` for other messages and hidden tasks. */
+function taskLine(message: SDKMessage): string | undefined {
+  if (message.type !== "system") return undefined;
+  const raw = message as unknown as Record<string, unknown>;
+  if (raw.skip_transcript === true || raw.ambient === true) return undefined;
+  const text = (key: string): string => (typeof raw[key] === "string" ? (raw[key] as string) : "");
+  if (raw.subtype === "task_started") return `[task] ${text("description")}`;
+  if (raw.subtype === "task_progress") {
+    const detail = text("summary") || text("last_tool_name");
+    return `[task] ${text("description")}${detail ? `: ${detail}` : ""}`;
+  }
+  if (raw.subtype === "task_notification") {
+    return `[task] ${text("status")}: ${text("summary")}`;
+  }
+  return undefined;
+}
 
 /** The Agent SDK as a conversation uses it; a test gives its own. */
 export type ClaudeSdkLoader = () => Promise<Pick<Awaited<ReturnType<typeof claudeSdk>>, "query">>;
@@ -52,6 +83,10 @@ interface Answering {
   done?: boolean;
   /** Why it was stopped, once somebody asked. */
   stopped?: string;
+  /** Stops the time limit from counting while a question of the person is open. */
+  pauseLimit(): void;
+  /** Lets the time limit count again once the question ended. */
+  resumeLimit(): void;
   stop(reason: string): void;
 }
 
@@ -184,12 +219,29 @@ class Input implements AsyncIterable<SDKUserMessage> {
   private over = false;
   private wake: () => void = () => undefined;
 
-  push(content: string): void {
-    this.waiting.push({
-      type: "user",
-      message: { role: "user", content },
-      parent_tool_use_id: null,
-    });
+  push(content: string, images: CliImage[] = []): void {
+    const message: SDKUserMessage =
+      images.length === 0
+        ? {
+            type: "user",
+            message: { role: "user", content },
+            parent_tool_use_id: null,
+          }
+        : {
+            type: "user",
+            message: {
+              role: "user",
+              content: [
+                ...(content ? [{ type: "text" as const, text: content }] : []),
+                ...images.map(({ mediaType, data }) => ({
+                  type: "image" as const,
+                  source: { type: "base64" as const, media_type: mediaType, data },
+                })),
+              ],
+            },
+            parent_tool_use_id: null,
+          };
+    this.waiting.push(message);
     this.wake();
   }
 
@@ -229,12 +281,15 @@ async function leave(config: CliConfig, child: ChildProcess, reason: string): Pr
  * @summary Drives the installed program through the Agent SDK, never the program the SDK ships. The
  * first message starts it, with the options of its request: the folder, the login, the model, the
  * level, the permission mode and the session to resume are fixed from then on. The `gate`, the
- * `forbids` and the signal are the ones of the message being answered; a tool asked after it ended is
- * decided as for it. The tools of the harness of the turn (`hostTools`) are given as the in-process
- * server `harness_team` and allowed directly in the hook and in `canUseTool` while the message offers
- * them. When the mode of the chat gets narrower while a message is answered, the program
- * is put in the narrower one and the process ends after the answer. A stop or the time limit of a
- * message ends the process.
+ * `forbids`, the `askUser` and the signal are the ones of the message being answered; a tool asked
+ * after it ended is decided as for it. The tools of the harness of the turn (`hostTools`) are given
+ * as the in-process server `harness_team` and allowed directly in the hook and in `canUseTool` while
+ * the message offers them. `AskUserQuestion` reaches the person through `askUser` in every approval
+ * mode and its wait does not count against the time limit. The newest message's images travel as
+ * base64 image blocks after its text. The task messages of its subagents become reasoning lines,
+ * and the ones marked hidden stay out. When the mode of the chat gets narrower while a message is
+ * answered, the program is put in the narrower one and the process ends after the answer. A stop or
+ * the time limit of a message ends the process.
  * @class ClaudeProcess
  * @category Providers
  */
@@ -298,11 +353,13 @@ export class ClaudeProcess implements CliConversation {
     request: CliRequest,
     last: boolean
   ): AsyncGenerator<CliChunk, ClaudeFailure | undefined> {
-    const { config, signal, conversation, prompt, history, resume } = request;
+    const { config, signal, conversation, prompt, history, resume, images } = request;
     const answering: Answering = {
       request,
       shown: false,
       ...(this.over !== undefined ? { stopped: this.over } : {}),
+      pauseLimit: () => undefined,
+      resumeLimit: () => undefined,
       stop: (reason) => {
         answering.stopped ??= reason;
         this.abort.abort();
@@ -314,10 +371,38 @@ export class ClaudeProcess implements CliConversation {
     const onAbort = (): void =>
       answering.stop(typeof signal?.reason === "string" ? signal.reason : "it was stopped");
     const minutes = Math.round(config.timeLimitMs / 60_000);
-    const timer = setTimeout(
-      () => answering.stop(`it took longer than its time limit of ${minutes} minutes`),
-      config.timeLimitMs
-    );
+    const overLimit = (): void =>
+      answering.stop(`it took longer than its time limit of ${minutes} minutes`);
+    let timer: NodeJS.Timeout | undefined;
+    let left = config.timeLimitMs;
+    let from = 0;
+    /** Questions open at the same time: the limit counts again only when the last one ends. */
+    let openQuestions = 0;
+    const arm = (): void => {
+      from = Date.now();
+      timer = setTimeout(overLimit, Math.max(0, left));
+    };
+    const pause = (): void => {
+      openQuestions += 1;
+      if (openQuestions > 1 || timer === undefined) return;
+      clearTimeout(timer);
+      timer = undefined;
+      left -= Date.now() - from;
+    };
+    const resumeLimit = (): void => {
+      if (openQuestions > 0) openQuestions -= 1;
+      if (openQuestions > 0 || timer !== undefined || answering.done || answering.stopped !== undefined) {
+        return;
+      }
+      if (left <= 0) {
+        overLimit();
+        return;
+      }
+      arm();
+    };
+    answering.pauseLimit = pause;
+    answering.resumeLimit = resumeLimit;
+    arm();
     if (signal?.aborted) onAbort();
     else signal?.addEventListener("abort", onAbort, { once: true });
 
@@ -328,7 +413,10 @@ export class ClaudeProcess implements CliConversation {
       const first = !this.asked;
       if (answering.stopped === undefined && first) await this.start(answering);
       if (answering.stopped === undefined && this.messages) {
-        this.input.push(first && history && !resume ? `${history}\n\n${prompt}` : prompt);
+        this.input.push(
+          first && history && !resume ? `${history}\n\n${prompt}` : prompt,
+          images
+        );
         if (last) this.input.end();
         // Not a `for await`: leaving one would close the stream, which the next message reads.
         for (;;) {
@@ -341,6 +429,12 @@ export class ClaudeProcess implements CliConversation {
           }
           if (message.type === "system" && message.subtype === "init") {
             if (conversation) yield { type: "session", id: message.session_id };
+          } else if (message.type === "system") {
+            const line = taskLine(message);
+            if (line) {
+              answering.shown = true;
+              yield { type: "reasoning", text: line };
+            }
           } else if (message.type === "stream_event" && !message.parent_tool_use_id) {
             if (message.event.type !== "content_block_delta") continue;
             const delta = message.event.delta;
@@ -379,7 +473,7 @@ export class ClaudeProcess implements CliConversation {
     } catch (error: unknown) {
       failed = error instanceof Error ? error.message : String(error);
     } finally {
-      clearTimeout(timer);
+      if (timer !== undefined) clearTimeout(timer);
       signal?.removeEventListener("abort", onAbort);
       answering.done = true;
     }
@@ -440,10 +534,31 @@ export class ClaudeProcess implements CliConversation {
 
   private readonly canUseTool: CanUseTool = async (name, input, options) => {
     if (name === "AskUserQuestion") {
+      const answering = this.current;
+      const ask = answering?.request.askUser;
+      if (!answering || !ask) {
+        return { behavior: "deny", message: NO_USER_TO_ASK };
+      }
+      // The person was asked about the tool: a later failure is not sent again.
+      answering.shown = true;
+      const questions = Array.isArray(input.questions) ? (input.questions as CliQuestion[]) : [];
+      const signal = AbortSignal.any([options.signal, this.abort.signal]);
+      answering.pauseLimit();
+      let answers: CliAnswers | undefined;
+      try {
+        answers = await ask(questions, signal);
+      } catch (error: unknown) {
+        return {
+          behavior: "deny",
+          message: questionUnavailable(error) ? NO_USER_TO_ASK : QUESTION_NOT_ANSWERED,
+        };
+      } finally {
+        answering.resumeLimit();
+      }
+      if (!answers) return { behavior: "deny", message: NO_USER_TO_ASK };
       return {
-        behavior: "deny",
-        message:
-          "No user is available to answer questions in this session. Proceed with your best judgment.",
+        behavior: "allow",
+        updatedInput: { questions: input.questions, answers },
       };
     }
     const answering = this.current;
@@ -472,6 +587,15 @@ export class ClaudeProcess implements CliConversation {
   // `canUseTool`: it refuses what no mode writes, and where the harness decides it asks about each.
   private readonly beforeTool: HookCallback = async (input) => {
     if (input.hook_event_name !== "PreToolUse") return {};
+    if (input.tool_name === "AskUserQuestion") {
+      // The question reaches the person in every approval mode, through `canUseTool` alone.
+      return {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision: "ask",
+        },
+      };
+    }
     const answering = this.current;
     if (answering && hostToolOf(input.tool_name, answering.request.hostTools)) {
       answering.shown = true;

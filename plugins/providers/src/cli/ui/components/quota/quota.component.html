@@ -83,7 +83,7 @@
           @if (profile.id !== terminal) {
             <ngx-decaf-harness-settings-item
               [label]="'harness.ai.cli.tokenOf' | translate: { name: profile.name }"
-              helperText="harness.ai.cli.help.token"
+              [helperText]="tokenHelp()"
             >
               <div [class]="resolvedTheme().field">
                 <div [class]="resolvedTheme().grow" (keydown.enter)="saveToken(profile.id)">

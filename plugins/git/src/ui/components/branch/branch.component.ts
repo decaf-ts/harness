@@ -50,7 +50,7 @@ import {
 } from "../../../shared/index";
 import { gitErrorMessage } from "../../helpers/error-copy";
 import { layoutGraph } from "../../helpers/graph-layout";
-import { DcfHarnessGitCommitRowsComponent } from "../commit-rows/commit-rows.component";
+import { DcfHarnessGitGraphComponent } from "../graph/graph.component";
 import { GitClient } from "../../transport/git.client";
 import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
@@ -66,6 +66,10 @@ export const FOCUS_REFRESH_MIN_MS = 5_000;
 export const SUCCESS_DISMISS_MS = 900;
 /** First graph page. */
 export const GRAPH_INITIAL = 200;
+/** Commits added by each graph scroll page. */
+export const GRAPH_STEP = 100;
+/** Backend cap of the graph entry count (one request returns at most 1000). */
+export const GRAPH_MAX = 1000;
 
 /**
  * @description Git branch selector for the Workspace chat footer
@@ -86,7 +90,7 @@ export const GRAPH_INITIAL = 200;
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfHarnessModalComponent,
-    DcfHarnessGitCommitRowsComponent,
+    DcfHarnessGitGraphComponent,
   ],
   templateUrl: "./branch.component.html",
   styleUrl: "./branch.component.scss",
@@ -195,6 +199,7 @@ export class DcfHarnessGitBranchComponent {
       text: branch.name,
     }))
   );
+  protected readonly graphMaxReached = computed(() => this.graphEntries().length >= GRAPH_MAX);
   protected readonly graphSubtitle = computed(() => {
     const entries = this.graphEntries();
     const lanes = layoutGraph(entries).reduce(
@@ -398,6 +403,13 @@ export class DcfHarnessGitBranchComponent {
     this.graphLoaded.set(false);
     this.graphOpen.set(true);
     this.loadGraph(GRAPH_INITIAL);
+  }
+
+  /** Loads the next graph page (`GRAPH_STEP` more commits, capped at the backend limit). */
+  protected loadMoreGraph(): void {
+    if (this.graphLoading() || this.graphMaxReached()) return;
+    const entries = this.graphEntries().length;
+    this.loadGraph(entries === 0 ? GRAPH_INITIAL : Math.min(entries + GRAPH_STEP, GRAPH_MAX));
   }
 
   /** Loads `limit` commits of the graph. */

@@ -13,6 +13,7 @@ import type {
   AgentReplyStyle,
   AgentToolsMode,
 } from "./types";
+import type { AgentRuleChoice } from "@decaf-ts/harness-plugin-sdk/shared/agents";
 
 /**
  * @description Persisted, editable agent profile
@@ -123,6 +124,10 @@ export class AgentProfile extends Model {
   /** Why and since when a person paused the agent; null while it is not paused. */
   @column("paused")
   paused?: AgentPause | null;
+
+  /** What differs from the default rules: the Global rules refused and the other rules taken. */
+  @column("rules")
+  rules?: AgentRuleChoice;
 
   @required()
   @column("revision")

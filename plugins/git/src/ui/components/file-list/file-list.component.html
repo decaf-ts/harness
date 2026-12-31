@@ -1,0 +1,162 @@
+@let t = theme;
+<div [class]="t.root" data-testid="git-file-list">
+  <div #filesSection [class]="t.section" role="list">
+    <div [class]="t.heading">
+      <span>{{ 'harness.git.changes' | translate }}</span>
+    </div>
+    @if (loading()) {
+      <p [class]="t.empty" role="status">{{ 'harness.git.loading' | translate }}</p>
+    } @else if (failure(); as error) {
+      <p [class]="t.error" role="alert">{{ error }}</p>
+    } @else if (!files().length) {
+      <p [class]="t.empty" data-testid="git-list-empty">
+        {{ emptyText() }}
+        @if (emptyLink(); as link) {
+          <ngx-decaf-button type="button" [unstyled]="true" [className]="t.more" data-testid="git-list-empty-link" (clickEvent)="emptyLinkClick.emit()">{{ link }}</ngx-decaf-button>
+        }
+      </p>
+    }
+    <div
+      *dcfVirtualFor="let row of rows(); key: fileKey; estimate: fileRowHeight; scroller: filesScroller()"
+      role="listitem"
+      [class]="row.kind === 'folder' ? t.folder : t.row + ' ' + (row.file && activePath() === row.file.path ? t.rowActive : '')"
+      [attr.data-testid]="row.kind === 'file' ? 'git-file-list-row' : null"
+      [attr.data-path]="row.kind === 'file' ? row.path : null"
+      (contextmenu)="row.file && openFileMenu($event, row.file)"
+      (keydown.shift.f10)="row.file && openFileMenu($event, row.file)"
+    >
+      @if (row.kind === 'folder') {
+        <ngx-decaf-button
+          class="block min-w-0 flex-1"
+          type="button"
+          [unstyled]="true"
+          [className]="t.folderButton"
+          [ariaExpanded]="row.open"
+          [attr.aria-expanded]="row.open"
+          (clickEvent)="toggleFolder(row.key)"
+        >
+          <ngx-decaf-icon [name]="row.open ? 'chevron-down' : 'chevron-right'" [size]="12" aria-hidden="true" />
+          <ngx-decaf-icon name="folder" [size]="13" aria-hidden="true" />
+          <span [class]="t.name">{{ row.name }}</span>
+        </ngx-decaf-button>
+      } @else if (row.file; as file) {
+        <ngx-decaf-button
+          class="block min-w-0 flex-1"
+          type="button"
+          [unstyled]="true"
+          data-testid="git-file-list-file"
+          [className]="t.rowButton"
+          [title]="fileTitle(file)"
+          (clickEvent)="pickFile.emit(file.path)"
+        >
+          <ngx-decaf-icon [name]="file.letter === 'D' ? 'trash' : 'file'" [size]="12" aria-hidden="true" />
+          <span [class]="t.name">{{ row.name }}</span>
+          <span [class]="t.meta">
+            @if (file.letter && file.letter !== 'M') {
+              <span [class]="t.letter + ' ' + (tone(file) === 'added' ? t.added : tone(file) === 'deleted' ? t.deleted : t.neutral)">{{ file.letter }}</span>
+            }
+            @if (binary(file)) {
+              <span>{{ 'harness.git.diff.binaryLabel' | translate }}</span>
+            } @else if (sums(file); as counts) {
+              @if (counts.additions) {
+                <span [class]="t.addedCount">+{{ counts.additions.toLocaleString() }}</span>
+              }
+              @if (counts.deletions) {
+                <span [class]="t.removedCount">−{{ counts.deletions.toLocaleString() }}</span>
+              }
+            }
+          </span>
+        </ngx-decaf-button>
+      }
+    </div>
+  </div>
+
+  <div [class]="t.commits" data-testid="git-commits">
+    <div [class]="t.heading">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="t.headingButton"
+        [ariaExpanded]="commitsOpen()"
+        [attr.aria-expanded]="commitsOpen()"
+        data-testid="git-commits-toggle"
+        (clickEvent)="commitsToggle.emit(!commitsOpen())"
+      >
+        <ngx-decaf-icon [name]="commitsOpen() ? 'chevron-down' : 'chevron-right'" [size]="11" aria-hidden="true" />
+        <span>{{ 'harness.git.list.commits' | translate }}</span>
+      </ngx-decaf-button>
+      <span [class]="t.count" data-testid="git-commits-count">{{ commitCount().toLocaleString() }}</span>
+    </div>
+    @if (commitsOpen()) {
+      <div #commitsSection [class]="t.section" data-testid="git-commits-scroll" (scroll)="onCommitsScroll($event)">
+        <ngx-decaf-button
+          class="block! w-full shrink-0"
+          type="button"
+          [unstyled]="true"
+          data-testid="git-commits-all"
+          [className]="t.commitRow + ' ' + (commitSelection() === 'branch' ? t.commitRowActive : '')"
+          [disabled]="allChangesDisabled()"
+          [title]="allChangesDisabled() ? ('harness.git.filter.noBase' | translate) : ''"
+          (clickEvent)="pickAllChanges.emit()"
+        >
+          <span [class]="t.commitSubject">{{ 'harness.git.list.allChanges' | translate }}</span>
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          class="block! w-full shrink-0"
+          type="button"
+          [unstyled]="true"
+          data-testid="git-commits-uncommitted"
+          [className]="t.commitRow + ' ' + (commitSelection() === 'uncommitted' ? t.commitRowActive : '')"
+          (clickEvent)="pickUncommitted.emit()"
+        >
+          <span [class]="t.commitSubject">{{ 'harness.git.list.uncommitted' | translate }}</span>
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          *dcfVirtualFor="let row of commitRows(); key: commitKey; estimate: commitRowHeight; scroller: commitsScroller()"
+          class="block! w-full shrink-0"
+          type="button"
+          [unstyled]="true"
+          data-testid="git-list-commit"
+          [className]="t.commitRow + ' ' + (commitActive(row.entry) ? t.commitRowActive : '')"
+          [attr.data-hash]="row.entry.hashFull"
+          [title]="row.entry.subject"
+          (contextmenu)="openCommitMenu($event, row.entry)"
+          (keydown.shift.f10)="openCommitMenu($event, row.entry)"
+          (clickEvent)="pickCommit.emit(row.entry)"
+        >
+          <span [class]="t.commitSubject">{{ row.entry.subject }}</span>
+          <span [class]="t.commitMeta">
+            <code>{{ row.entry.hash }}</code>
+            <span aria-hidden="true">·</span>
+            <span>{{ row.entry.author }}</span>
+            <span aria-hidden="true">·</span>
+            <span>{{ row.age.key ? (row.age.key | translate: { n: row.age.n }) : row.age.date }}</span>
+            @for (ref of row.refs; track ref) {
+              <span [class]="t.ref + (ref === 'HEAD' || ref === 'HEAD ->' ? ' ' + t.refCurrent : '')">{{ ref }}</span>
+            }
+          </span>
+        </ngx-decaf-button>
+        @if (commitsError(); as error) {
+          <div [class]="t.moreRow" role="alert" data-testid="git-commits-more-error">
+            <span [class]="t.moreError">{{ error }}</span>
+            <ngx-decaf-button
+              type="button"
+              color="default"
+              fill="outline"
+              size="small"
+              data-testid="git-commits-retry"
+              [disabled]="loadingMore()"
+              (clickEvent)="retry()"
+            >
+              {{ 'harness.git.list.retry' | translate }}
+            </ngx-decaf-button>
+          </div>
+        } @else if (hasMoreCommits() && loadingMore()) {
+          <p [class]="t.moreRow" role="status" data-testid="git-commits-loading-more">
+            {{ 'harness.git.loading' | translate }}
+          </p>
+        }
+      </div>
+    }
+  </div>
+</div>

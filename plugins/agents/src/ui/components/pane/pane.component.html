@@ -378,6 +378,42 @@
         </div>
       </section>
 
+      <section [class]="resolvedTheme().section" data-testid="agents-section-rules">
+        <h2 [class]="resolvedTheme().heading2">{{ "agents.rules.section" | translate }}</h2>
+        @if (rulesOn().length) {
+          @for (rule of rulesOn(); track rule.id) {
+            <ngx-decaf-harness-settings-item
+              [theme]="rowTheme()"
+              [literal]="true"
+              [label]="rule.name"
+            >
+              <div itemText class="flex flex-wrap items-center gap-2">
+                @if (rule.global) {
+                  <ngx-decaf-badge size="small" shape="rounded" fill="light" color="light" data-testid="agents-rule-global-mark">
+                    {{ "agents.rules.global" | translate }}
+                  </ngx-decaf-badge>
+                }
+              </div>
+              <ngx-decaf-checkbox
+                [name]="uid() + '-rule-' + rule.id"
+                [checked]="ruleChecked(rule)"
+                [harnessInnerAria]="{ 'aria-label': rule.name }"
+                data-testid="agents-agent-rule"
+                [attr.data-rule]="rule.id"
+                (changeEvent)="toggleRule(rule, $event)"
+              ></ngx-decaf-checkbox>
+            </ngx-decaf-harness-settings-item>
+          }
+          <p [class]="resolvedTheme().help" data-testid="agents-rules-size">
+            {{ "agents.rules.sizeAgent" | translate: { chars: rulesSize().chars, tokens: rulesSize().tokens } }}
+          </p>
+        } @else {
+          <p [class]="resolvedTheme().muted" data-testid="agents-rules-empty">
+            {{ "agents.rules.sectionEmpty" | translate }}
+          </p>
+        }
+      </section>
+
       <section [class]="resolvedTheme().section" data-testid="agents-section-identity">
         <h2 [class]="resolvedTheme().heading2">{{ "agents.group.identity" | translate }}</h2>
         <div [class]="resolvedTheme().fields">

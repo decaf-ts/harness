@@ -24,6 +24,7 @@ other one does, which would close an import cycle.
 | `streaming` | `false` | The source is growing: caret after the last text, new text fades in, open syntax is drawn as if closed. |
 | `codeTemplate` | `null` | Draws a code block (`{ $implicit: Code }`: `value`, `lang`). Without it, a plain `pre`. |
 | `imageTemplate` | `null` | Draws an image (`{ $implicit: MarkdownImage }`: `url`, `alt`, `linked`). Without it, a link to the address: nothing is loaded. |
+| `linkHandler` | `null` | Called with the address when a reader activates a link (click or Enter). Return `true` when the handler took the link, so the browser does not follow it; `false` leaves the native link. |
 | `headingLevels` | `3` | Deepest heading element, 1 to 5; `data-level` keeps the level written. |
 | `anchors` | `false` | Puts the `headingSlug` of each heading in `data-slug`. |
 | `theme` | - | Partial `IHarnessMarkdownTheme` over `harnessMarkdownTheme`. |
@@ -61,6 +62,8 @@ splits it from the body and draws it above the page.
 - **No HTML string.** Angular templates only: no `innerHTML`, no bypass of the sanitizer.
 - **Links.** `isSafeMarkdownHref` decides on the final address, after the parser decoded entities and escapes, for every kind of
   link and image. What it refuses is drawn as its label. `http(s)` links open in a new tab with `rel="noopener noreferrer"`.
+  The optional `linkHandler` is asked when a link is activated (click or Enter); the component stays generic and only stops the
+  browser when the handler returns `true`.
 - **Limits.** 40 levels of nodes, 64 quote or list markers on a line, 1000 marker runs and 200 images in a paragraph, 2000 empty cells
   added to the short rows of a table, 8000 characters in an address written alone. What is over them is
   text. Without them a few KB of `*a *a ...`, `> > ...` or `![![...` stop the page for seconds.

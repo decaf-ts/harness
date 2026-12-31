@@ -99,6 +99,9 @@
   },
   "harness": {
     "chat": {
+      "fileLink": {
+        "outsideWorkspace": "Este ficheiro não está neste workspace: {path}"
+      },
       "plan": {
         "state": {
           "completed": "concluído",
