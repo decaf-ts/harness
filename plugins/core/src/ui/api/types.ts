@@ -75,8 +75,8 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 /**
  * @description Where a task was created or imported from.
- * @summary `local` tasks are authored in the harness; `jira` and `github`
- * tasks arrive through a board source provider.
+ * @summary `local` tasks are authored in the harness; `jira`, `github` and
+ * `gitlab` tasks arrive through a board source provider.
  * @typedef {('local'|'jira'|'github'|'gitlab')} TaskSource
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1092,7 +1092,7 @@ export interface BoardSourceStatusBack {
  * @category Harness UI
  */
 export interface BoardSourceConfig {
-  /** Base address of the Jira site, or of a GitHub server of your own. */
+  /** Base address of the Jira site, or of a GitHub or GitLab server of your own. */
   baseUrl?: string;
   /** Account of the Jira site. */
   username?: string;

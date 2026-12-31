@@ -14,6 +14,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Adapter } from "@decaf-ts/core";
 import { BoardSyncService } from "../../../../src/backend/core/board/BoardSyncService";
+import {
+  readSourceConfig,
+  sourceConfigOf,
+} from "../../../../src/backend/core/board/sources";
 import type { BoardIntakeScope } from "../../../../src/backend/core/board/types";
 import { HarnessSecretStore } from "../../../../src/backend/core/credentials/secretStore";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
@@ -210,6 +214,69 @@ describe("BoardSyncService over a RAM adapter (integration)", () => {
       config: { baseUrl: "https://jira.example", projectKeys: ["ABC"] },
     });
     expect(await vault.retrieve(name)).toBe(KEY);
+  });
+
+  it("refuses a field of another source and limits labels and project path", () => {
+    const fields = [
+      [{ owner: "acme" }, "jira", /config field "owner" is not a known field/],
+      [{ projectPath: "group/app" }, "github", /config field "projectPath" is not a known field/],
+      [{ labels: ["bug"] }, "jira", /config field "labels" is not a known field/],
+      [{ fieldMap: {} }, "gitlab", /config field "fieldMap" is not a known field/],
+    ] as const;
+    for (const [value, sourceId, expected] of fields) {
+      let error: unknown;
+      try {
+        readSourceConfig(value, sourceId);
+      } catch (caught: unknown) {
+        error = caught;
+      }
+      expect(error, `${JSON.stringify(value)} on ${sourceId}`).toBeInstanceOf(BoardSourceError);
+      expect((error as BoardSourceError).code).toBe(400);
+      expect((error as BoardSourceError).message).toMatch(expected);
+    }
+
+    const badLabels = [
+      [Array.from({ length: 11 }, (_, index) => `label-${index}`), /at most 10 names/],
+      [["a".repeat(101)], /at most 100 characters/],
+      [["bug,urgent"], /must not contain commas/],
+      [[42], /must contain strings/],
+    ] as const;
+    for (const [labels, expected] of badLabels) {
+      let error: unknown;
+      try {
+        readSourceConfig({ labels }, "github");
+      } catch (caught: unknown) {
+        error = caught;
+      }
+      expect(error, JSON.stringify(labels)).toBeInstanceOf(BoardSourceError);
+      expect((error as BoardSourceError).message).toMatch(expected);
+    }
+
+    for (const projectPath of ["group /app", "group//app", "a".repeat(201)]) {
+      let error: unknown;
+      try {
+        readSourceConfig({ projectPath }, "gitlab");
+      } catch (caught: unknown) {
+        error = caught;
+      }
+      expect(error, projectPath).toBeInstanceOf(BoardSourceError);
+      expect((error as BoardSourceError).message).toMatch(/projectPath/);
+    }
+
+    let networkError: unknown;
+    try {
+      readSourceConfig({ network: "yes" }, "gitlab");
+    } catch (caught: unknown) {
+      networkError = caught;
+    }
+    expect(networkError).toBeInstanceOf(BoardSourceError);
+    expect((networkError as BoardSourceError).message).toMatch(/must be true or false/);
+    const defaults = readSourceConfig({}, "gitlab");
+    expect(defaults.labels).toEqual([]);
+    expect(defaults.network).toBe(false);
+    const stored = sourceConfigOf({ owner: "acme", projectPath: "leak/app" }, "github");
+    expect(stored.owner).toBe("acme");
+    expect("projectPath" in stored).toBe(false);
   });
 
   it("an old card of GitHub gets its full id and stays one", async () => {

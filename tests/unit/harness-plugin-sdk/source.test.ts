@@ -50,6 +50,8 @@ describe("the guard of source addresses", () => {
       "https://metadata.google.internal/path",
       "https://metadata.amazonaws.com/path",
       "https://metadata.azure.internal/path",
+      "https://localhost.localdomain/path",
+      "https://api.localhost/path",
       "https://[::ffff:169.254.169.254]/",
     ];
     for (const address of never) {

@@ -395,8 +395,10 @@ function statusBackOf(value: unknown): BoardSourceStatusBack[] {
  * key or a field of the wrong shape is refused with a
  * {@link BoardSourceError} (400) that names the field.
  * @param {unknown} value - candidate config.
+ * @param {string} [sourceId] - source the config is for; the fields of the source table
+ * ({@link BOARD_SOURCE_FIELDS}) only are allowed when given.
  * @returns {BoardSourceConfig} the validated config with its defaults.
- * @throws {BoardSourceError} (400) when a field is unknown or invalid.
+ * @throws {BoardSourceError} (400) when a field is unknown, belongs to another source, or is invalid.
  * @function readSourceConfig
  * @category Board
  */
@@ -409,10 +411,12 @@ export function readSourceConfig(
 
 /**
  * @description Safely read the settings of a source binding
- * @summary Keeps only the known keys of a stored config, dropping any older
- * or unrecognized field, and falls back to the defaults when nothing usable
- * is left.
+ * @summary Keeps only the keys allowed for the source (its row in
+ * {@link BOARD_SOURCE_FIELDS}, or every known key without a `sourceId`),
+ * dropping any older, unrecognized or other-source field, and falls back to
+ * the defaults when nothing usable is left.
  * @param {unknown} raw - stored binding config.
+ * @param {string} [sourceId] - source the stored config belongs to.
  * @returns {BoardSourceConfig} the validated config with its defaults.
  * @function sourceConfigOf
  * @category Board

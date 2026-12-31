@@ -220,6 +220,10 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
     put(config, "projectPath", draft.connection.projectPath);
     config["labels"] = labelsOf(draft.rules.onlyLabels);
     if (saved.state !== undefined) config["state"] = saved.state;
+  } else {
+    // A registered source the screen does not know: keep every saved field it had.
+    Object.assign(config, saved);
+    put(config, "baseUrl", draft.connection.baseUrl);
   }
   config["network"] = draft.connection.network === true;
   config["direction"] = draft.rules.direction;

@@ -386,9 +386,9 @@ function optionalProjectId(value: unknown): string | undefined {
  * @description Owner of the settings and the talk with the ticket sources.
  * @summary Keeps the configuration of each source in its integration binding
  * and its key in the secret vault under `<SOURCE>_BOARD_<8>`, the first eight
- * hex of the sha256 of the binding id. Answers the settings of Jira, GitHub
- * and every other registered source, saves and forgets them, and tests a
- * connection without creating anything.
+ * hex of the sha256 of the binding id. Answers the settings of Jira, GitHub,
+ * GitLab and every other registered source, saves and forgets them, and tests
+ * a connection without creating anything.
  * @class BoardSyncService
  * @extends Service
  * @category Board

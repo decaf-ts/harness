@@ -829,6 +829,41 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     ]);
   });
 
+  it("keeps the saved fields of another registered source on save", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const linear = boardSourceSettingsView({
+      sourceId: "linear",
+      title: "Linear",
+      group: "other",
+      on: true,
+      binding: {
+        id: "b-linear",
+        enabled: true,
+        keySaved: true,
+        config: boardSourceConfig({ baseUrl: "https://linear.example", jql: "saved filter" }),
+      },
+      statuses: [],
+    });
+    sources = [linear];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of({ ...linear, binding: { ...linear.binding!, config: body.config as never } })
+    );
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://linear-2.example");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const config = api.saveBoardSource.mock.calls[0][1].config;
+    expect(config.baseUrl).toBe("https://linear-2.example");
+    expect(config.jql).toBe("saved filter");
+  });
+
   it("removing asks first", async () => {
     confirm = vi.fn(async () => false);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };

@@ -262,7 +262,8 @@ function unsafeLiteralHost(host: string, network: boolean): boolean {
 /**
  * @description Detects a hostname that must not be targeted.
  * @summary Canonicalizes the hostname and returns `true` for metadata
- * hostnames (always, except `localhost` when `network` is set), loopback,
+ * hostnames and loopback aliases (`localhost.localdomain`, `*.localhost`;
+ * always, and exact `localhost` unless `network` is set), loopback,
  * link-local, private (RFC 1918 and CGNAT), unique-local/link-local IPv6,
  * decoded IPv4-mapped/translated/NAT64 forms, and an empty host. Without
  * `network` every loopback and private address fails. This is a
@@ -276,13 +277,13 @@ function unsafeLiteralHost(host: string, network: boolean): boolean {
 function isUnsafeHost(hostname: string, network: boolean): boolean {
   const host = canonicalHost(hostname);
   if (!host) return true;
-  const loopbackName = host === "localhost" || host.endsWith(".localhost");
-  const loopbackFamily =
-    host === "localhost" || host === "localhost.localdomain" || host.endsWith(".localhost");
-  if (UNSAFE_METADATA_HOSTS.includes(host) && !(network && loopbackFamily)) {
+  const localhost = host === "localhost";
+  const loopbackName =
+    localhost || host === "localhost.localdomain" || host.endsWith(".localhost");
+  if (UNSAFE_METADATA_HOSTS.includes(host) && !(network && localhost)) {
     return true;
   }
-  if (loopbackName && !network) return true;
+  if (loopbackName && !(network && localhost)) return true;
   return unsafeLiteralHost(host, network);
 }
 
@@ -307,12 +308,13 @@ async function resolvesToUnsafeHost(
 ): Promise<boolean> {
   const host = canonicalHost(hostname);
   if (!host || isIP(host) !== 0) return false;
-  const loopbackFamily =
-    host === "localhost" || host === "localhost.localdomain" || host.endsWith(".localhost");
-  if (UNSAFE_METADATA_HOSTS.includes(host) && !(network && loopbackFamily)) {
+  const localhost = host === "localhost";
+  const loopbackName =
+    localhost || host === "localhost.localdomain" || host.endsWith(".localhost");
+  if (UNSAFE_METADATA_HOSTS.includes(host) && !(network && localhost)) {
     return true;
   }
-  if (loopbackFamily && !network) return true;
+  if (loopbackName && !(network && localhost)) return true;
   let timer: ReturnType<typeof setTimeout> | undefined;
   try {
     const records = await Promise.race([
@@ -342,8 +344,9 @@ async function resolvesToUnsafeHost(
  * password, or when the host is unsafe. Without `network`, loopback, private,
  * link-local, CGNAT and metadata hosts are refused; with `network`, the
  * network and loopback addresses of the person pass, while `0.0.0.0`,
- * `169.254.0.0/16`, `fe80::/10`, `ff00::/8` and the metadata host names other
- * than `localhost` never do. The DNS step issues a `node:dns/promises`
+ * `169.254.0.0/16`, `fe80::/10`, `ff00::/8`, the metadata host names and the
+ * loopback aliases (`localhost.localdomain`, `*.localhost`) never do; only the
+ * exact `localhost` passes with `network`. The DNS step issues a `node:dns/promises`
  * `lookup({ all: true })` bounded by a 1.5s timeout and allows the host when
  * the lookup fails or times out, so ordinary public hosts are unaffected. The
  * original trimmed string is returned unchanged so the caller sees exactly what
