@@ -1142,19 +1142,23 @@
           "block": "Block",
           "cheap": "Cheap",
           "fallback": "Fallback",
-          "agent": "Agent"
+          "agent": "Agent",
+          "inEffect": "in effect",
+          "global": "Application"
         },
         "exec": {
           "label": "Execution & governance",
           "maxOut": "Max output tokens",
           "exit": "Exit condition",
           "cap": "Most this block may cost",
-          "onCap": "At the cap it stops and says so.",
-          "exitHelp": "For example: last != \"\"",
+          "onCap": "At the cap",
+          "exitHelp": "For example: last.confidence >= 0.8. When it is false the block counts as failed.",
           "retries": "Tries again",
           "retrySeconds": "Seconds between tries",
           "onFailure": "On failure it goes to \"{name}\".",
-          "onFailureEnds": "On failure the run ends. Connect it with \"Failed\" to change that."
+          "onFailureEnds": "On failure the run ends. Connect it with \"Failed\" to change that.",
+          "onCapStop": "Stop and say so",
+          "onCapMain": "Try once with the main model"
         },
         "agent": "Agent",
         "command": "Command",
@@ -1177,7 +1181,16 @@
         "makesCards": "It may make cards on the board",
         "makesCardsHelp": "They wait in the first column until you move them.",
         "atOnce": "Blocks at the same time",
-        "atOnceHelp": "Its paths run together. A Merge waits for all of them."
+        "atOnceHelp": "Its paths run together. A Merge waits for all of them.",
+        "modelDefault": "The model of the application",
+        "none": "None",
+        "cheap": "Model of the new tries",
+        "cheapHelp": "Used when an answer was refused.",
+        "fallbacks": "When a provider fails, in this order",
+        "modelsFailed": "The models could not be read.",
+        "modelGone": "No active provider has this model.",
+        "form": "Form of the answer (JSON)",
+        "formHelp": "A branch reads its fields as last.name. Example: {example}"
       },
       "stage": {
         "tone": {
@@ -1194,7 +1207,9 @@
         "scrollHint": "Scroll the canvas horizontally and vertically to reach every block.",
         "selectNode": "select this block",
         "selected": "selected",
-        "makesCards": "writes on the board"
+        "makesCards": "writes on the board",
+        "form": "JSON",
+        "maxOut": "up to {n}"
       },
       "meta": {
         "nodes": "nodes",

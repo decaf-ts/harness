@@ -638,4 +638,62 @@ describe("workflow validation (unit)", () => {
       ]);
     });
   });
+
+  describe("answer form and onCap", () => {
+    function llmWith(config: Record<string, unknown>): WorkflowDocument {
+      return {
+        nodes: [
+          block("trigger", "trigger"),
+          block("llm-1", "llm", { prompt: "go", config }),
+          block("done", "notify", { message: "{{last}}" }),
+        ],
+        edges: [edge("trigger", "llm-1"), edge("llm-1", "done")],
+        entry: "trigger",
+      };
+    }
+
+    it("accepts a form that readForm holds", () => {
+      const result = validateWorkflowDocument(
+        llmWith({
+          schema: JSON.stringify({
+            type: "object",
+            properties: { size: { type: "string", enum: ["S", "M"] } },
+          }),
+        })
+      );
+      expect(result.valid).toBe(true);
+    });
+
+    it("refuses a form that readForm refuses, with the block id and the reason", () => {
+      const result = validateWorkflowDocument(
+        llmWith({ schema: '{"type":"object","properties":{"a":{"type":"bogus"}}}' })
+      );
+      expect(result.valid).toBe(false);
+      const problem = result.issues.find((issue) => issue.code === "answer.form");
+      expect(problem).toBeTruthy();
+      expect(problem?.nodeId).toBe("llm-1");
+      expect(problem?.message).toContain("bogus");
+    });
+
+    it("refuses a form that is not text", () => {
+      const result = validateWorkflowDocument(
+        llmWith({ schema: { type: "object" } })
+      );
+      expect(result.issues.map((issue) => issue.code)).toContain("answer.form");
+    });
+
+    it("refuses an onCap value other than stop or main", () => {
+      const result = validateWorkflowDocument(
+        llmWith({ onCap: "escalate" })
+      );
+      expect(result.valid).toBe(false);
+      const problem = result.issues.find((issue) => issue.code === "limits.onCap");
+      expect(problem?.nodeId).toBe("llm-1");
+    });
+
+    it("accepts onCap stop and main", () => {
+      expect(validateWorkflowDocument(llmWith({ onCap: "stop" })).valid).toBe(true);
+      expect(validateWorkflowDocument(llmWith({ onCap: "main" })).valid).toBe(true);
+    });
+  });
 });

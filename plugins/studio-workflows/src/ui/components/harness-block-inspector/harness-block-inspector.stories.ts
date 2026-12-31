@@ -4,6 +4,7 @@ import { HarnessBlockInspector } from './harness-block-inspector.component';
 import type { WorkflowBlock } from '@decaf-ts/harness-core/ui/common';
 import type { AgentProfileView } from '@decaf-ts/harness/shared';
 import { DcfThemeToggleButtonComponent } from '@decaf-ts/for-angular';
+import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView } from '@harness/testing/harness-fixtures';
 import { darkModeTemplate } from '@harness/stories/dark-mode';
 import { getStoryMeta } from '@harness/stories/story-meta';
@@ -68,18 +69,34 @@ type Args = Omit<HarnessBlockInspector, 'valueOf'>;
 const meta: Meta<Args> = {
   title: 'Libraries/Harness/Block Inspector',
   component: HarnessBlockInspector,
-  ...getStoryMeta([DcfThemeToggleButtonComponent], [], {
-    argTypes: {
-      block: { control: false },
-      agents: { control: false },
-    },
-    args: {
-      block: LLM_BLOCK,
-      agents: AGENTS,
-      change: fn(),
-      remove: fn(),
-    },
-  }),
+  ...getStoryMeta(
+    [DcfThemeToggleButtonComponent],
+    [
+      {
+        provide: HARNESS_PROVIDERS_API,
+        useValue: {
+          aiProviders: async () => [
+            { id: 'deepseek', models: ['deepseek-chat', 'deepseek-mini'] },
+            { id: 'openai', models: ['gpt-5-mini', 'gpt-5'] },
+          ],
+          providerDefault: async () => ({ provider: 'deepseek', model: 'deepseek-chat' }),
+          setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
+        },
+      },
+    ],
+    {
+      argTypes: {
+        block: { control: false },
+        agents: { control: false },
+      },
+      args: {
+        block: LLM_BLOCK,
+        agents: AGENTS,
+        change: fn(),
+        remove: fn(),
+      },
+    }
+  ),
 };
 
 export default meta;

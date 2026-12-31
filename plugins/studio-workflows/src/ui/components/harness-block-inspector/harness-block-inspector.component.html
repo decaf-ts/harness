@@ -440,16 +440,97 @@
           [label]="'harness.workflow.inspector.model'"
           [className]="theme.label"
         ></ngx-decaf-label>
-        <ngx-decaf-input
-          type="text"
-          [for]="fieldId('model')"
-          [name]="'model'"
-          [className]="theme.input"
-          data-testid="inspector-model-input"
-          [value]="block()!.model ?? ''"
-          (inputEvent)="patch({ model: valueOf($event) })"
-        ></ngx-decaf-input>
+        @if (block()!.kind === 'llm') {
+          <ngx-decaf-select
+            [for]="fieldId('model')"
+            [name]="'model'"
+            [className]="theme.input"
+            data-testid="inspector-model-input"
+            [options]="modelOptions()"
+            [value]="modelValue()"
+            [placeholder]="'harness.workflow.inspector.modelDefault'"
+            (changeEvent)="setModel($event)"
+          ></ngx-decaf-select>
+          @if (modelsFailed()) {
+            <p [class]="theme.hint" data-testid="inspector-models-failed">
+              {{ 'harness.workflow.inspector.modelsFailed' | translate }}
+            </p>
+          } @else if (modelGone()) {
+            <p [class]="theme.hint" data-testid="inspector-model-gone">
+              {{ 'harness.workflow.inspector.modelGone' | translate }}
+            </p>
+          }
+        } @else {
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('model')"
+            [name]="'model'"
+            [className]="theme.input"
+            data-testid="inspector-model-input"
+            [value]="block()!.model ?? ''"
+            (inputEvent)="patch({ model: valueOf($event) })"
+          ></ngx-decaf-input>
+        }
       </div>
+      @if (block()!.kind === 'llm') {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('cheap')"
+            [label]="'harness.workflow.inspector.cheap'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('cheap')"
+            [name]="'cheap'"
+            [className]="theme.input"
+            data-testid="inspector-cheap-input"
+            [options]="cheapOptions()"
+            [value]="cheapValue()"
+            [placeholder]="'harness.workflow.inspector.none'"
+            (changeEvent)="setCheap($event)"
+          ></ngx-decaf-select>
+          <p [class]="theme.hint" data-testid="inspector-cheap-help">
+            {{ 'harness.workflow.inspector.cheapHelp' | translate }}
+          </p>
+          @if (!modelsFailed() && cheapGone()) {
+            <p [class]="theme.hint" data-testid="inspector-cheap-gone">
+              {{ 'harness.workflow.inspector.modelGone' | translate }}
+            </p>
+          }
+          @if (modelsFailed()) {
+            <p [class]="theme.hint" data-testid="inspector-cheap-models-failed">
+              {{ 'harness.workflow.inspector.modelsFailed' | translate }}
+            </p>
+          }
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('fallbacks')"
+            [label]="'harness.workflow.inspector.fallbacks'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-multi-select
+            [for]="fieldId('fallbacks')"
+            [name]="'fallbacks'"
+            [className]="theme.input"
+            data-testid="inspector-fallbacks-input"
+            [options]="fallbackOptions()"
+            [selected]="fallbackValues()"
+            [translatable]="false"
+            (selectionChangeEvent)="setFallbacks($event)"
+          ></ngx-decaf-multi-select>
+          @if (!modelsFailed() && fallbacksGone()) {
+            <p [class]="theme.hint" data-testid="inspector-fallbacks-gone">
+              {{ 'harness.workflow.inspector.modelGone' | translate }}
+            </p>
+          }
+          @if (modelsFailed()) {
+            <p [class]="theme.hint" data-testid="inspector-fallbacks-models-failed">
+              {{ 'harness.workflow.inspector.modelsFailed' | translate }}
+            </p>
+          }
+        </div>
+      }
       <div [class]="theme.field">
         <span [class]="theme.label">{{ 'harness.workflow.inspector.routing.label' | translate }}</span>
         <dl [class]="theme.routes" data-testid="inspector-routes">
@@ -458,6 +539,11 @@
               <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.routing.block' | translate }}</dt>
               <dd [class]="theme.routeValue">
                 <code [class]="theme.routeCode">{{ routeBlock }}</code>
+                @if (routing().inEffect === 'block') {
+                  <ngx-decaf-badge color="success" size="small" data-testid="inspector-route-in-effect">
+                    {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
+                  </ngx-decaf-badge>
+                }
               </dd>
             </div>
           }
@@ -480,7 +566,27 @@
           @if (routing().agent; as routeAgent) {
             <div [class]="theme.route" data-testid="inspector-route-agent">
               <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.routing.agent' | translate }}</dt>
-              <dd [class]="theme.routeValue">{{ routeAgent }}</dd>
+              <dd [class]="theme.routeValue">
+                {{ routeAgent }}
+                @if (routing().inEffect === 'agent') {
+                  <ngx-decaf-badge color="success" size="small" data-testid="inspector-route-in-effect">
+                    {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
+                  </ngx-decaf-badge>
+                }
+              </dd>
+            </div>
+          }
+          @if (routing().global; as routeGlobal) {
+            <div [class]="theme.route" data-testid="inspector-route-global">
+              <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.routing.global' | translate }}</dt>
+              <dd [class]="theme.routeValue">
+                <code [class]="theme.routeCode">{{ routeGlobal }}</code>
+                @if (routing().inEffect === 'global') {
+                  <ngx-decaf-badge color="success" size="small" data-testid="inspector-route-in-effect">
+                    {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
+                  </ngx-decaf-badge>
+                }
+              </dd>
             </div>
           }
         </dl>
@@ -558,9 +664,23 @@
               (inputEvent)="setLimit('cap', $event)"
             ></ngx-decaf-input>
           </div>
-          <p [class]="theme.hint" data-testid="inspector-exec-on-cap">
-            {{ 'harness.workflow.inspector.exec.onCap' | translate }}
-          </p>
+          <div [class]="theme.field" data-testid="inspector-exec-on-cap">
+            <ngx-decaf-label
+              [for]="fieldId('exec-on-cap')"
+              [label]="'harness.workflow.inspector.exec.onCap'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="fieldId('exec-on-cap')"
+              [name]="'exec-on-cap'"
+              [className]="theme.execInput"
+              data-testid="inspector-exec-on-cap-select"
+              [options]="onCapOptions"
+              [value]="exec().onCap"
+              [placeholder]="'harness.workflow.inspector.exec.onCap'"
+              (changeEvent)="setOnCap($event)"
+            ></ngx-decaf-select>
+          </div>
         }
         <div [class]="theme.field">
           <ngx-decaf-label
@@ -581,6 +701,30 @@
             {{ 'harness.workflow.inspector.exec.exitHelp' | translate }}
           </p>
         </div>
+        @if (block()!.kind === 'llm' || block()!.kind === 'agent') {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('form')"
+              [label]="'harness.workflow.inspector.form'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-text-area
+              [rows]="5"
+              [for]="fieldId('form')"
+              [name]="'form'"
+              [className]="theme.input"
+              data-testid="inspector-form-input"
+              [value]="exec().form"
+              (inputEvent)="patchConfig({ schema: valueOf($event) })"
+            ></ngx-decaf-text-area>
+            <p [class]="theme.hint" data-testid="inspector-form-help">
+              {{ 'harness.workflow.inspector.formHelp' | translate: { example: formExample } }}
+            </p>
+            @if (formProblem(); as problem) {
+              <p [class]="theme.problem" role="alert" data-testid="inspector-form-problem">{{ problem }}</p>
+            }
+          </div>
+        }
         <div [class]="theme.field">
           <ngx-decaf-label
             [for]="fieldId('exec-retries')"

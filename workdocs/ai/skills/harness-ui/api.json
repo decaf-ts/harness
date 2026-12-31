@@ -799,6 +799,11 @@
         "default": "undefined",
         "required": false
       },
+      "formProblem": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "listsFailed": {
         "type": "boolean",
         "default": "false",

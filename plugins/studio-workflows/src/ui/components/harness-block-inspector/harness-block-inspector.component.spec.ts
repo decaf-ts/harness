@@ -12,7 +12,13 @@ import { By } from '@angular/platform-browser';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfCronBuilderComponent } from '@decaf-ts/for-angular/cron';
 import { HarnessBlockInspector } from './harness-block-inspector.component';
-import { type BoardColumnView, type WorkflowBlock, type WorkflowTrigger } from '@decaf-ts/harness-core/ui/common';
+import {
+  HARNESS_PROVIDERS_API,
+  type BoardColumnView,
+  type WorkflowBlock,
+  type WorkflowTrigger,
+} from '@decaf-ts/harness-core/ui/common';
+import type { LlmProviderDescriptor } from '@decaf-ts/harness/shared';
 import { agentProfileView, workflowTriggerView } from '@harness/testing/harness-fixtures';
 import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText, settleFixture } from '@harness/testing/harness-ui-testing';
 import { harnessBlockInspectorTheme } from './theme';
@@ -41,10 +47,33 @@ function mediaProvider(): { provide: unknown; useValue: unknown } {
 }
 
 describe('HarnessBlockInspector', () => {
+  let providersImpl: {
+    aiProviders: () => Promise<LlmProviderDescriptor[]>;
+    providerDefault: () => Promise<{ provider: string; model: string } | null>;
+  };
+
   beforeEach(() => {
+    providersImpl = {
+      aiProviders: async () => [
+        { id: 'deepseek', models: ['deepseek-chat', 'deepseek-mini'] },
+        { id: 'openai', models: ['gpt-5'] },
+      ],
+      providerDefault: async () => ({ provider: 'openai', model: 'gpt-5' }),
+    };
     TestBed.configureTestingModule({
       imports: [HarnessBlockInspector],
-      providers: [...harnessTestProviders(undefined as never), mediaProvider()],
+      providers: [
+        ...harnessTestProviders(undefined as never),
+        mediaProvider(),
+        {
+          provide: HARNESS_PROVIDERS_API,
+          useValue: {
+            aiProviders: () => providersImpl.aiProviders(),
+            providerDefault: () => providersImpl.providerDefault(),
+            setProviderDefault: async (provider: string, model?: string) => ({ provider, model }),
+          },
+        },
+      ],
     });
   });
 
@@ -872,5 +901,230 @@ describe('HarnessBlockInspector', () => {
     fixture.componentRef.setInput('enableDarkMode', false);
     fixture.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+  });
+
+  it('offers the models and says which one is in effect', async () => {
+    const fixture = mount({
+      id: 'llm-1',
+      kind: 'llm',
+      prompt: 'go',
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+      config: { maxOutputTokens: 2000 },
+    });
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    const modelHost = byTestId(fixture, 'inspector-model-input') as HTMLElement;
+    const modelCombo = modelHost.querySelector('[role="combobox"]') as HTMLElement;
+    modelCombo.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(modelHost.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+        normalizeText(option.textContent)
+      )
+    ).toEqual([
+      'harness.workflow.inspector.modelDefault',
+      'deepseek/deepseek-chat',
+      'deepseek/deepseek-mini',
+      'openai/gpt-5',
+    ]);
+    const chosen = Array.from(modelHost.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (option) => normalizeText(option.textContent) === 'openai/gpt-5'
+    );
+    chosen!.click();
+    fixture.detectChanges();
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-1',
+      patch: { provider: 'openai', model: 'gpt-5' },
+    });
+
+    const inEffect = byTestId(fixture, 'inspector-route-block')?.querySelector(
+      '[data-testid="inspector-route-in-effect"]'
+    ) as HTMLElement | null;
+    expect(inEffect).not.toBeNull();
+    expect(normalizeText(inEffect?.textContent)).toBe('harness.workflow.inspector.routing.inEffect');
+    expect(
+      normalizeText(byTestId(fixture, 'inspector-route-global')?.textContent)
+    ).toContain('openai/gpt-5');
+
+    const cheapHost = byTestId(fixture, 'inspector-cheap-input') as HTMLElement;
+    const cheapCombo = cheapHost.querySelector('[role="combobox"]') as HTMLElement;
+    cheapCombo.click();
+    fixture.detectChanges();
+    const cheapOptions = Array.from(cheapHost.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(cheapOptions.map((option) => normalizeText(option.textContent))).toEqual([
+      'harness.workflow.inspector.none',
+      'deepseek/deepseek-chat',
+      'deepseek/deepseek-mini',
+      'openai/gpt-5',
+    ]);
+    cheapOptions.find((option) => normalizeText(option.textContent) === 'deepseek/deepseek-mini')!.click();
+    fixture.detectChanges();
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-1',
+      patch: {
+        config: { maxOutputTokens: 2000, models: { cheap: 'deepseek/deepseek-mini' } },
+      },
+    });
+    expect(normalizeText(byTestId(fixture, 'inspector-cheap-help')?.textContent)).toContain(
+      'harness.workflow.inspector.cheapHelp'
+    );
+    expect(byTestId(fixture, 'inspector-fallbacks-input')).not.toBeNull();
+
+    fixture.componentInstance.setFallbacks(['openai/gpt-5', 'deepseek/deepseek-chat', 'a', 'b']);
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-1',
+      patch: {
+        config: {
+          maxOutputTokens: 2000,
+          models: {
+            fallbacks: ['openai/gpt-5', 'deepseek/deepseek-chat', 'a'],
+          },
+        },
+      },
+    });
+
+    const noModel = mount({ id: 'llm-2', kind: 'llm', prompt: 'go' });
+    await settleFixture(noModel);
+    await settleFixture(noModel);
+    const globalRow = byTestId(noModel, 'inspector-route-global');
+    expect(normalizeText(globalRow?.textContent)).toContain('openai/gpt-5');
+    expect(globalRow?.querySelector('[data-testid="inspector-route-in-effect"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="inspector-model-gone"]')).toBeNull();
+
+    const gone = mount({
+      id: 'llm-3',
+      kind: 'llm',
+      prompt: 'go',
+      provider: 'openai',
+      model: 'ghost-model',
+    });
+    await settleFixture(gone);
+    await settleFixture(gone);
+    expect(normalizeText(byTestId(gone, 'inspector-model-gone')?.textContent)).toBe(
+      'harness.workflow.inspector.modelGone'
+    );
+  });
+
+  it('writes the form and shows what is wrong in it', async () => {
+    const fixture = mount(
+      {
+        id: 'llm-form',
+        kind: 'llm',
+        prompt: 'go',
+        config: { schema: '{"type":"object"}' },
+      },
+      [],
+      { formProblem: 'Block "llm-form" has an invalid answer form: bad' }
+    );
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    const textarea = root.querySelector('[data-testid="inspector-form-input"] textarea') as HTMLTextAreaElement;
+    expect(textarea).toBeTruthy();
+    expect(textarea.getAttribute('rows')).toBe('5');
+    expect(textarea.value).toBe('{"type":"object"}');
+    expect(normalizeText(byTestId(fixture, 'inspector-form-help')?.textContent)).toContain(
+      'harness.workflow.inspector.formHelp'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-form-help')?.textContent)).toContain(
+      'example={"type":"object"'
+    );
+    const problem = byTestId(fixture, 'inspector-form-problem');
+    expect(problem?.getAttribute('role')).toBe('alert');
+    expect(normalizeText(problem?.textContent)).toContain('invalid answer form');
+
+    textarea.value = '{"type":"object","properties":{"a":{"type":"string"}}}';
+    textarea.dispatchEvent(new Event('input'));
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-form',
+      patch: {
+        config: { schema: '{"type":"object","properties":{"a":{"type":"string"}}}' },
+      },
+    });
+    expect(normalizeText(byTestId(fixture, 'inspector-exec-exit-help')?.textContent)).toContain(
+      'harness.workflow.inspector.exec.exitHelp'
+    );
+  });
+
+  it('says what happens at the cap', async () => {
+    const fixture = mount({
+      id: 'llm-cap',
+      kind: 'llm',
+      prompt: 'go',
+      config: { cap: 0.1 },
+    });
+    await settleFixture(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+    const host = byTestId(fixture, 'inspector-exec-on-cap-select') as HTMLElement;
+    const combobox = host.querySelector('[role="combobox"]') as HTMLElement;
+    expect(normalizeText(combobox.textContent)).toBe('harness.workflow.inspector.exec.onCapStop');
+    combobox.click();
+    fixture.detectChanges();
+    const options = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]'));
+    expect(options.map((option) => normalizeText(option.textContent))).toEqual([
+      'harness.workflow.inspector.exec.onCapStop',
+      'harness.workflow.inspector.exec.onCapMain',
+    ]);
+    options[1].click();
+    fixture.detectChanges();
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-cap',
+      patch: { config: { cap: 0.1, onCap: 'main' } },
+    });
+
+    const main = mount({
+      id: 'llm-main',
+      kind: 'llm',
+      prompt: 'go',
+      config: { onCap: 'main' },
+    });
+    await settleFixture(main);
+    const mainCombo = byTestId(main, 'inspector-exec-on-cap-select')?.querySelector(
+      '[role="combobox"]'
+    ) as HTMLElement;
+    expect(normalizeText(mainCombo.textContent)).toBe('harness.workflow.inspector.exec.onCapMain');
+  });
+
+  it('keeps the value when the models cannot be read', async () => {
+    providersImpl = {
+      aiProviders: async () => {
+        throw new Error('models down');
+      },
+      providerDefault: async () => null,
+    };
+    const fixture = mount({
+      id: 'llm-1',
+      kind: 'llm',
+      prompt: 'go',
+      model: 'ghost-model',
+      config: { models: { fallbacks: ['ghost/fallback'] } },
+    });
+    await settleFixture(fixture);
+    expect(normalizeText(byTestId(fixture, 'inspector-models-failed')?.textContent)).toBe(
+      'harness.workflow.inspector.modelsFailed'
+    );
+    const host = byTestId(fixture, 'inspector-model-input') as HTMLElement;
+    const combobox = host.querySelector('[role="combobox"]') as HTMLElement;
+    expect(normalizeText(combobox.textContent)).toBe('ghost-model');
+    combobox.click();
+    fixture.detectChanges();
+    expect(
+      Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+        normalizeText(option.textContent)
+      )
+    ).toEqual(['ghost-model']);
+    expect(normalizeText(byTestId(fixture, 'inspector-cheap-models-failed')?.textContent)).toBe(
+      'harness.workflow.inspector.modelsFailed'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-fallbacks-models-failed')?.textContent)).toBe(
+      'harness.workflow.inspector.modelsFailed'
+    );
   });
 });

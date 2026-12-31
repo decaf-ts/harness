@@ -24,7 +24,7 @@ const TAIL_LINES = 20;
 /** Longest one line of the failure text, in characters. */
 const LINE_MAX_CHARS = 500;
 
-const VALUE_PATTERN = /\{\{\s*([\w.]+)\s*\}\}/g;
+const VALUE_PATTERN = /\{\{\s*([\w.-]+)\s*\}\}/g;
 
 /**
  * @description What {@link runCommandBlock} needs to run a command
@@ -59,6 +59,8 @@ export interface CommandBlockRequest {
   values?: Record<string, any>;
   /** Output of the previous block, given as `WF_LAST` and `{{last}}`. */
   lastOutput?: string;
+  /** The data that entered the block, read by `{{last.<path>}}`. */
+  lastData?: unknown;
   /** Input of the run, given as `WF_INPUT` and `{{input}}`. */
   input?: string;
   /** Limit in minutes, 1 to 60, 10 when absent or not a number. */
@@ -158,7 +160,7 @@ export function commandMinutes(
  * `{{input}}` is `WF_INPUT` and `{{last}}` is `WF_LAST`, always present. No
  * value ever enters the command text.
  * @param {string} text - the command text.
- * @param {object} source - input, last output and variables of the run.
+ * @param {object} source - input, last output, `last` answer data and variables of the run.
  * @return {{ command: string; env: Record<string, string> }} the command with `${WF_*}` references and the environment entries.
  * @function commandLiteral
  * @memberOf module:harness/core/workflow
@@ -168,6 +170,7 @@ export function commandLiteral(
   source: {
     input?: string;
     lastOutput?: string;
+    lastData?: unknown;
     values?: Record<string, any>;
   }
 ): { command: string; env: Record<string, string> } {
@@ -183,6 +186,16 @@ export function commandLiteral(
     names.set(path, name);
     return name;
   };
+  const valueOf = (path: string): unknown => {
+    if (path.startsWith("last.")) {
+      const data = source.lastData;
+      if (data === undefined || data === null || typeof data !== "object") {
+        return undefined;
+      }
+      return readPath(data as Record<string, any>, path.slice(5));
+    }
+    return readPath(variables, path);
+  };
   const command = text.replace(
     VALUE_PATTERN,
     (_match, path: string) => `\${${envName(path)}}`
@@ -192,7 +205,7 @@ export function commandLiteral(
     WF_LAST: textValue(source.lastOutput ?? ""),
   };
   for (const [path, name] of names) {
-    env[name] = textValue(readPath(variables, path));
+    env[name] = textValue(valueOf(path));
   }
   return { command, env };
 }
@@ -257,6 +270,7 @@ export async function runCommandBlock(
   const literal = commandLiteral(request.block.command ?? "", {
     input: request.input ?? "",
     lastOutput: request.lastOutput ?? "",
+    ...(request.lastData !== undefined ? { lastData: request.lastData } : {}),
     values: request.values ?? {},
   });
   const env = isolatedEnvironment(childEnvironment({ ...literal.env }));

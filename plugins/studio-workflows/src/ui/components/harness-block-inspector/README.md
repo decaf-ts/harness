@@ -27,6 +27,7 @@ store and the run to open. Styling comes from
   [trigger]="trigger"         <!-- WorkflowTriggerView | undefined; default undefined -->
   [published]="published"     <!-- boolean; default false -->
   [listsFailed]="listsFailed" <!-- boolean; default false -->
+  [formProblem]="formProblem" <!-- string | undefined; server validation problem of the answer form -->
   [result]="result"           <!-- WorkflowBlockResult | undefined; block result of the open run -->
   [projectName]="projectName" <!-- string; name of the workflow's project, '' when none -->
   (change)="applyPatch($event)"  <!-- { id: string; patch: Partial<WorkflowBlock> } -->
@@ -47,15 +48,17 @@ store and the run to open. Styling comes from
 | `trigger` | `undefined` | Input; the workflow's trigger view (state, limits, `nextAt`, `paused`, `note`, published trigger). |
 | `published` | `false` | Input; whether the workflow has a published version. Gates the events button and the publish-first notice. |
 | `listsFailed` | `false` | Input; whether `columns`/`sources` could not be read. Shows `trigger.listsFailed` and keeps the document's named values selectable. |
+| `formProblem` | `undefined` | Input; problem the server validation found in the answer form (`answer.form`) of this block. Shown under the form textarea (`inspector-form-problem`, `role="alert"`). |
+| `providersApi` | Injected optional | `HARNESS_PROVIDERS_API`: `aiProviders()` fills the model, cheap and fallback selects; `providerDefault()` fills the Global route row. Without the token or when a read fails, the selects keep the document's value as their only option and the form shows `inspector.modelsFailed`. |
 | `change` | - | Output; `{ id, patch }` for every edit. |
 | `remove` | - | Output; `block.id` when the remove button is clicked. |
 | `limits` | - | Output; `{ atOnce, perHour }` when a limits field is left with a changed valid value. |
 | `openRun` | - | Output; the event's `runId` when the events window's run button is clicked (after closing the window). |
-| `routing` | Computed | `{ block, cheap, fallback, agent }` display values; `agent` resolves the name from `agents`, falling back to the raw id. |
+| `routing` | Computed | `{ block, cheap, fallback, agent, global, inEffect }` display values; `agent` resolves the name from `agents`, falling back to the raw id; `global` is the application default from `providerDefault()`; `inEffect` is `block`, `agent` or `global`, marked with `ngx-decaf-badge color="success" size="small"`. |
 | `agentOptions` | Computed | Select options: the `pickAgent` placeholder entry plus one entry per `agents` profile. |
 | `fieldId(key)` | - | Builds a uid-derived control id (`<uid>-<key>`), unique per instance. |
 | `valueOf(value)` | - | Reads the string from a library field event detail (`{ value }`) or bare value. |
-| `exec` | Computed | `{ maxOut, exit, cap, retries, retrySeconds, timeout, atOnce }` display strings from `config` (numeric fields read as text too, `"2,000"`, `"$0.05"`; defaults `retries` `0`, `retrySeconds` `30`, `atOnce` `4`). Tools, runner and persona are not offered; a document's existing `config` values stay and are kept by `patchConfig`. |
+| `exec` | Computed | `{ maxOut, exit, cap, retries, retrySeconds, timeout, atOnce, onCap, form }` display strings from `config` (numeric fields read as text too, `"2,000"`, `"$0.05"`; defaults `retries` `0`, `retrySeconds` `30`, `atOnce` `4`; `onCap` is `stop` when absent or not `main`; `form` is `config.schema`). Tools, runner and persona are not offered; a document's existing `config` values stay and are kept by `patchConfig`. |
 | `failureTarget` | `undefined` | Input; label or id of the block the edge `failed` from this block leads to; absent shows `exec.onFailureEnds`. |
 | `patch(patch)` | - | Emits `{ id, patch }` for the bound block. |
 | `patchConfig(patch)` | - | Merges into the current config and drops empty keys (see below). |
@@ -73,7 +76,7 @@ store and the run to open. Styling comes from
 | --- | --- |
 | every kind | Kind token, block id, label input, remove button. |
 | `trigger` | How it starts (`ngx-decaf-select`, five kinds); by time `ngx-decaf-cron-builder` with `describeCron` and `compact` plus the browser zone; by card event/column (required for `moved`)/source/label; by ticket source/event/status (for `moved`); by GitHub event (required)/action/repository/branch; the sentence (`trigger.says.*`); next time for an on schedule; stop note alert; `listsFailed` hint; events button and window when published; at-once/per-hour number inputs saved on blur; publish-first hint when the draft differs from the published trigger. |
-| `llm`, `agent` | Prompt textarea, model input, routing summary (only non-empty rows), execution & governance group (`inspector-exec`): max output, block cost cap (`exec.cap`) and the `exec.onCap` note, exit condition with `exec.exitHelp`, tries (`exec.retries`), seconds between tries (`exec.retrySeconds`), time limit (`timeoutMinutes`), failure route text (`exec.onFailure` with the target, or `exec.onFailureEnds`). Tools, runner and persona are not drawn: they belong to the agent, by its page. |
+| `llm`, `agent` | Prompt textarea; for an `llm` the model `ngx-decaf-select` (`modelOptions`: `modelDefault` then each `<provider>/<model>` of `aiProviders()`, keeping a value no provider has with `modelGone`; `modelsFailed` when the read failed) and for an `agent` the free model input; for an `llm` the cheap select (`cheapOptions`, with `none`, help `cheapHelp`, writing `config.models.cheap` and clearing the older `cheapModel`) and fallback multi-select (`ngx-decaf-multi-select`, at most three, writing `config.models.fallbacks` and clearing the older `fallbackModel`); the routing summary (block, cheap, fallback, agent, global rows, only when non-empty, with the `routing.inEffect` badge on the row in effect); the execution & governance group (`inspector-exec`): max output, block cost cap (`exec.cap`) and the `exec.onCap` select (`onCapStop`/`onCapMain`, writing `config.onCap`), exit condition with the changed `exec.exitHelp`, the answer form textarea (`ngx-decaf-text-area [rows]="5"`, label `form`, help `formHelp` with `{ example: formExample }`, writing `config.schema`, and `formProblem` under it), tries (`exec.retries`), seconds between tries (`exec.retrySeconds`), time limit (`timeoutMinutes`), failure route text (`exec.onFailure` with the target, or `exec.onFailureEnds`). Tools, runner and persona are not drawn: they belong to the agent, by its page. |
 | `agent` | Additional `ngx-decaf-select` with the `pickAgent` placeholder entry and one option per `agents` entry, then `ngx-decaf-checkbox [switcher]="true"` labelled `makesCards` (`inspector-makes-cards`, checked when `config.makesCards === true`) with the `makesCardsHelp` hint under it (`inspector-makes-cards-help`). Toggling writes `config.makesCards: true` or deletes the key; turning it off keeps the other `config` keys. |
 | `command` | Command textarea (`ngx-decaf-text-area [rows]="4"`), help under it (`commandHelp` with `{ example: "{{last}}" }`, in the `empty` theme slot), shared execution & governance group (`inspector-exec`) with time limit (`config.timeoutMinutes`, facts `inspector-command-facts`), tries, seconds between tries, failure route text, facts line (`commandFacts`, in the `empty` theme slot), folder line (`folder` with `{ name }`, or `noFolder` when `projectName` is empty), and the block's result in the open run (`lastResult`: status, and its output or error) when `result` is set. |
 | `branch` | Condition input. |
@@ -93,16 +96,27 @@ store and the run to open. Styling comes from
   `config.makesCards: true` when on and deletes the key when off, emitting
   `{ config }` with the sibling keys preserved.
 
+## Answer form
+
+`config.schema` holds the JSON form of an `llm`/`agent` answer. Held words: `type` (`object`, `array`,
+`string`, `number`, `integer`, `boolean`), `properties`, `required`, `items`, `enum`, `minimum`,
+`maximum`, `description`. Root type is `object`; limits are 8,000 characters, 5 levels and 100 fields;
+field names match `/^[A-Za-z][A-Za-z0-9_]{0,40}$/` and are none of `constructor`, `prototype`,
+`__proto__`. Any other word is refused by name and the server reports `answer.form` under the
+textarea (`formProblem`).
+
 ## i18n keys
 
 Every string renders through `DcfTranslatePipe`; the keys live in both
 `src/frontend/src/assets/i18n/en.json` and `pt.json`:
 
-`harness.workflow.inspector.{title, empty, label, prompt, model, agent, pickAgent, makesCards,
-makesCardsHelp, command, commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder,
-condition, options, message, remove, routing.label, routing.block, routing.cheap,
-routing.fallback, routing.agent, exec.label, exec.maxOut, exec.exit, exec.cap, exec.onCap,
-exec.exitHelp, exec.retries, exec.retrySeconds, exec.onFailure, exec.onFailureEnds, atOnce, atOnceHelp}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
+`harness.workflow.inspector.{title, empty, label, prompt, model, modelDefault, none, cheap, cheapHelp,
+fallbacks, modelsFailed, modelGone, form, formHelp, agent, pickAgent, makesCards, makesCardsHelp,
+command, commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder, condition, options,
+message, remove, routing.label, routing.block, routing.cheap, routing.fallback, routing.agent,
+routing.global, routing.inEffect, exec.label, exec.maxOut, exec.exit, exec.cap, exec.onCap,
+exec.onCapStop, exec.onCapMain, exec.exitHelp, exec.retries, exec.retrySeconds, exec.onFailure,
+exec.onFailureEnds, atOnce, atOnceHelp}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
 task.*, ticket.*, github.*, says.*, next, listsFailed, events.*, atOnce, perHour, perHourHelp,
 publishFirst, any}`.
 
@@ -114,12 +128,14 @@ publishFirst, any}`.
 | `inspector-empty` | Empty paragraph with `role="status"` and `aria-live="polite"`. |
 | `inspector-kind`, `inspector-id` | Kind token and block id. |
 | `inspector-label-input` | Label `ngx-decaf-input` host (every kind). |
-| `inspector-prompt-input`, `inspector-model-input` | Prompt `ngx-decaf-text-area` and model `ngx-decaf-input` hosts (`llm`/`agent`). |
+| `inspector-prompt-input`, `inspector-model-input` | Prompt `ngx-decaf-text-area`; model `ngx-decaf-select` host for an `llm` and `ngx-decaf-input` host for an `agent`. |
+| `inspector-models-failed`, `inspector-model-gone`, `inspector-cheap-input`, `inspector-cheap-help`, `inspector-cheap-gone`, `inspector-cheap-models-failed`, `inspector-fallbacks-input`, `inspector-fallbacks-gone`, `inspector-fallbacks-models-failed` | Models not readable hint, value no provider has hint, cheap `ngx-decaf-select` and its help, fallback `ngx-decaf-multi-select` and the hints under them (`llm`). |
 | `inspector-routes` | Routing `<dl>`. |
-| `inspector-route-block`, `inspector-route-cheap`, `inspector-route-fallback`, `inspector-route-agent` | One row per non-empty route. |
+| `inspector-route-block`, `inspector-route-cheap`, `inspector-route-fallback`, `inspector-route-agent`, `inspector-route-global`, `inspector-route-in-effect` | One row per non-empty route (global is the application default) and the badge marking the row in effect. |
 | `inspector-exec` | Execution & governance group (`role="group"`, labelled by its visible legend span) (`llm`/`agent`/`command`). |
 | `inspector-exec-max-out`, `inspector-exec-cap`, `inspector-exec-exit`, `inspector-exec-retries`, `inspector-exec-retry-seconds`, `inspector-timeout-minutes` | Execution `ngx-decaf-input` hosts: max output and cap (`llm`/`agent`), exit (`llm`/`agent`/`command`), tries and seconds between tries (`llm`/`agent`/`command`), time limit (`llm`/`agent`/`command`). Tools, runner and persona are not offered. |
-| `inspector-exec-on-cap`, `inspector-exec-exit-help`, `inspector-exec-on-failure` | Notes of the execution group: the stops-at-cap sentence, the exit condition help and where a failure goes. |
+| `inspector-exec-on-cap`, `inspector-exec-on-cap-select`, `inspector-exec-exit-help`, `inspector-exec-on-failure` | At-cap field with its `ngx-decaf-select` (`inspector-exec-on-cap-select`), the exit condition help and where a failure goes. |
+| `inspector-form-input`, `inspector-form-help`, `inspector-form-problem` | Answer form `ngx-decaf-text-area [rows]="5"` host, its help and the validation problem (`role="alert"`). |
 | `inspector-agent-select` | Agent `ngx-decaf-select` host (`agent`). |
 | `inspector-makes-cards`, `inspector-makes-cards-help` | Agent `ngx-decaf-checkbox` host (switcher, label `makesCards`) and its help text (`agent`). |
 | `inspector-command-input` | Command `ngx-decaf-text-area` host (`command`), inner `<textarea rows="4">`. |

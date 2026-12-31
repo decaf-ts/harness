@@ -88,8 +88,12 @@ it created a workflow. An address of no workflow resets the editor and shows
 - The `+ node` menu lists the nine `BLOCK_PALETTE` entries in order plus one row after `agent`
   (`agent-cards`, text `toolbar.addCards`) that adds an `agent` block with that label and
   `config: { makesCards: true }`; the other rows add the chosen kind; a trigger block becomes the
-  entry when the document has none. The stage node footer shows `stage.makesCards` in
-  `data-slot="node-makes-cards"` for an agent with `config.makesCards === true`.
+  entry when the document has none. The stage node footer shows the model and the output limit
+  (`node-model`, `node-max-out` with `stage.maxOut { n }`, `maxOutText` as `2k`/`500`) when the
+  block has no cost yet, `stage.makesCards` in `data-slot="node-makes-cards"` for an agent with
+  `config.makesCards === true`, and `stage.form` in `data-slot="node-form"` when an `llm`/`agent`
+  block has a text `config.schema` (`hasForm`; the form words it may hold are in the inspector
+  README).
   `HarnessBlockPalette` stays exported from `src/ui/undrawn/` and is drawn by nobody.
 - **Trigger on the page.** `workflowTrigger(id)` is read when a workflow is selected and again at
   each `WORKFLOWS_UPDATES` (`all`) and after Publish (`select(fresh)`). When the trigger is not
@@ -116,7 +120,8 @@ a click (`openCard`) navigates to `/orchestration?task=<id>`. With the board plu
   `nodeIo`. The inspector receives `result` (the selected block's result of the open run,
   `selectedBlockResult`) and `projectName` (the selected project's name, `selectedProjectName`);
   a projects read that fails leaves an empty list and the open workflow's project still in the
-  select.
+  select. It also receives `formProblem` (`selectedFormProblem`): the `answer.form` validation
+  issue of the selected block, shown under the answer form.
 
 ## Run lifecycle
 

@@ -2009,6 +2009,66 @@ describe('HarnessWorkflowCanvas', () => {
     expect(new Set(drawn)).toEqual(new Set(BLOCK_KINDS));
   });
 
+  it('the block says its model, its limit and its form', async () => {
+    const document = {
+      nodes: [
+        { id: 'trigger', kind: 'trigger' as const, label: 'Start' },
+        {
+          id: 'llm',
+          kind: 'llm' as const,
+          label: 'Classify',
+          prompt: 'Classify the ticket',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          config: {
+            maxOutputTokens: 2000,
+            schema: '{"type":"object","properties":{"size":{"type":"string"}}}',
+          },
+        },
+        { id: 'notify', kind: 'notify' as const, label: 'Done', message: '{{last}}' },
+      ],
+      edges: [
+        { from: 'trigger', to: 'llm' },
+        { from: 'llm', to: 'notify' },
+      ],
+      entry: 'trigger',
+    };
+    api.workflows.mockReturnValue(of([workflowView({ id: 'wf-answer', name: 'Answer', document })]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const llm = root.querySelector('li[data-testid="workflow-node-llm"]') as HTMLElement;
+    expect(llm, 'llm stage node').not.toBeNull();
+    expect(normalizeText(llm.querySelector('[data-slot="node-model"]')?.textContent)).toBe(
+      'deepseek-chat'
+    );
+    expect(normalizeText(llm.querySelector('[data-slot="node-max-out"]')?.textContent)).toContain(
+      'harness.workflow.stage.maxOut'
+    );
+    expect(normalizeText(llm.querySelector('[data-slot="node-max-out"]')?.textContent)).toContain(
+      'n=2k'
+    );
+    expect(normalizeText(llm.querySelector('[data-slot="node-form"]')?.textContent)).toBe(
+      'harness.workflow.stage.form'
+    );
+    expect(root.querySelectorAll('[data-slot="node-form"]')).toHaveLength(1);
+
+    const noForm = {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === 'llm' ? { ...node, config: { maxOutputTokens: 500 } } : node
+      ),
+    };
+    api.workflows.mockReturnValue(of([workflowView({ id: 'wf-plain', name: 'Plain', document: noForm })]));
+    const plain = mount();
+    await settleFixture(plain);
+    const plainRoot = harnessRoot(plain);
+    expect(plainRoot.querySelector('li[data-testid="workflow-node-llm"] [data-slot="node-form"]')).toBeNull();
+    expect(
+      normalizeText(plainRoot.querySelector('li[data-testid="workflow-node-llm"] [data-slot="node-max-out"]')?.textContent)
+    ).toContain('n=500');
+  });
+
   it('the page has the regions of its map in order', async () => {
     api.workflows.mockReturnValue(of([workflowBody()]));
     const fixture = mount();

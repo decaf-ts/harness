@@ -52,7 +52,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom, forkJoin } from "rxjs";
-import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
+import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES, hasAnswerForm } from "@decaf-ts/harness/shared";
 import { DcfHarnessApprovalService, harnessErrorMessage, isPluginActive, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
@@ -460,6 +460,15 @@ export class HarnessWorkflowCanvas
       };
     }
     return this.run()?.results?.find((result) => result.nodeId === id);
+  });
+  /** Problem the server validation found in the answer form of the selected block, when one exists. */
+  readonly selectedFormProblem = computed<string | undefined>(() => {
+    const id = this.selectedNodeId();
+    if (!id) return undefined;
+    const issue = (this.validation()?.issues ?? []).find(
+      (entry) => entry.code === "answer.form" && entry.nodeId === id
+    );
+    return issue?.message;
   });
   /** Trigger of the selected workflow when it does not start by hand; absent hides the switch. */
   readonly triggerSwitch = computed(() => {
@@ -1721,6 +1730,35 @@ export class HarnessWorkflowCanvas
     if (status !== "paused") return status;
     this.langVersion();
     return this.translate?.instant("harness.workflow.run.paused") ?? "harness.workflow.run.paused";
+  }
+
+  /**
+   * @description Whether a block has an answer form.
+   * @param {WorkflowBlock} block - the block of the stage.
+   * @return {boolean} `true` for an llm or agent block whose `config.schema` has text.
+   * @method
+   */
+  hasForm(block: WorkflowBlock): boolean {
+    return hasAnswerForm(block);
+  }
+
+  /**
+   * @description Limit of output of a block written in short form for the stage.
+   * @param {WorkflowBlock} block - the block of the stage.
+   * @return {string} the limit as `2k` or its number, or `""` when the block has none.
+   * @method
+   */
+  maxOutText(block: WorkflowBlock): string {
+    const raw = (block.config ?? {})["maxOutputTokens"];
+    if (raw === undefined || raw === null) return "";
+    const parsed = Number(String(raw).replace(/[$,\s]/g, ""));
+    if (!Number.isFinite(parsed) || parsed <= 0) return "";
+    const whole = Math.trunc(parsed);
+    if (whole >= 1000) {
+      const compact = (whole / 1000).toFixed(1).replace(/\.0$/, "");
+      return `${compact}k`;
+    }
+    return String(whole);
   }
 
   /**

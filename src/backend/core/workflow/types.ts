@@ -406,6 +406,26 @@ export interface WorkflowBlockCost {
 }
 
 /**
+ * @description Retry state a pending block keeps so a resumed run continues the same try
+ * @summary Written when a block pauses in the wait between tries; absent from finished results.
+ * @interface WorkflowRetryState
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowRetryState {
+  /** Whether the one main-model try at the cap was already used. */
+  escalated?: boolean;
+  /** Whether the next try uses the cheap model because the last answer was refused. */
+  cheap?: boolean;
+  /** Why the last answer was refused, to tell the model on the next try. */
+  refusal?: string;
+  /** Spend counted against the block cap since its last reset. */
+  spent?: WorkflowBlockCost;
+  /** Spend before the cap reset that is reported but no longer counted against the block cap. */
+  carried?: WorkflowBlockCost;
+}
+
+/**
  * @description Outcome recorded for a block after it executes.
  * @summary Captures the produced `output`, any `usage`/`cost`, the branch taken,
  * and an `error` when the block failed.
@@ -418,6 +438,12 @@ export interface WorkflowBlockResult {
   kind: BlockKind;
   status: WorkflowBlockStatus;
   output?: string;
+  /** The value of an answer that has a form, or the data a branch or gate passed on. */
+  data?: unknown;
+  /** The model that answered the block; absent for blocks that call none. */
+  model?: string;
+  /** Retry state carried by a pending result across a pause. */
+  retry?: WorkflowRetryState;
   usage?: LlmUsage;
   cost?: WorkflowBlockCost;
   branch?: BranchLabel;
