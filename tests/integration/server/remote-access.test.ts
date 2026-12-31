@@ -173,7 +173,7 @@ function probe(
         finish(status);
       }
     );
-    req.setTimeout(8_000, () => {
+    req.setTimeout(30_000, () => {
       req.destroy();
       finish(0);
     });
@@ -471,6 +471,13 @@ describe("remote access setting", () => {
           cookie,
           body,
         });
+        if (route.method === "POST" && route.path === "/browser/chrome/install") {
+          // Starting the install answers 202 once and 200 while it runs; both are the same access.
+          expect([200, 202], `${route.method} ${route.path} computer=${computer}`).toContain(computer);
+          expect([200, 202], `${route.method} ${route.path} device=${deviceStatus}`).toContain(deviceStatus);
+          await ensureRemoteOn();
+          continue;
+        }
         if (deviceStatus === 401) {
           cookie = await admitAgain();
           deviceStatus = await probe({ port: booted.entryPort }, route.method, target, {

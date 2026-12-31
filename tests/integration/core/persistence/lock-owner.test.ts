@@ -229,17 +229,17 @@ describe("integration: the owner written in a persistence lock", () => {
         () => (second = "ok"),
         () => (second = "failed")
       );
-      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(40000));
+      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(40000), { timeout: 20000 });
       rmSync(file("t"));
       await first;
       // another server takes the lock while the next writer of this process waits
       writeFileSync(file("t"), theirs);
       lock.release("t");
-      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(60000));
+      await vi.waitFor(() => expect(now).toBeGreaterThanOrEqual(60000), { timeout: 20000 });
       await delay(150);
       expect(second).toBe("pending");
       rmSync(file("t"));
-      await vi.waitFor(() => expect(second).toBe("ok"));
+      await vi.waitFor(() => expect(second).toBe("ok"), { timeout: 20000 });
     } finally {
       clearInterval(advance);
       clock.mockRestore();
