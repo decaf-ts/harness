@@ -151,7 +151,8 @@
     "limits": {
       "teamRun": "Team run",
       "test": "Test",
-      "tasks": "Tasks of a team"
+      "tasks": "Tasks of a team",
+      "chain": "Conversations between agents"
     },
     "settings": {
       "maxDepth": {
@@ -219,6 +220,26 @@
       "stallMinutes": {
         "label": "Minutes without activity",
         "help": "After this time a task that shows no activity is stopped and tried again."
+      },
+      "chainDepth": {
+        "label": "Agents in a line",
+        "help": "How many agents may be asked, one by the other, from one message of yours."
+      },
+      "chainRequests": {
+        "label": "Requests without a finished task",
+        "help": "After this many, the agents stop and ask you whether to go on."
+      },
+      "chainTurns": {
+        "label": "Turns without a finished task",
+        "help": "One turn is one time an agent works."
+      },
+      "chainTotal": {
+        "label": "Turns in all",
+        "help": "The most one message of yours may cause, whatever is finished."
+      },
+      "chainFailures": {
+        "label": "Failures in a row",
+        "help": "After this many requests that failed one after the other, no other starts."
       },
       "protectedBranches": {
         "label": "Protected branches",

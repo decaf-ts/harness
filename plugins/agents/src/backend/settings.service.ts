@@ -224,6 +224,11 @@ export class AgentsSettingsService extends Service {
         stallMinutes: effective.stallMinutes,
         checkMinutes: effective.checkMinutes,
         pullRequestSeconds: effective.pullRequestSeconds,
+        chainDepth: effective.chainDepth,
+        chainRequests: effective.chainRequests,
+        chainTurns: effective.chainTurns,
+        chainTotal: effective.chainTotal,
+        chainFailures: effective.chainFailures,
       });
     }
   }

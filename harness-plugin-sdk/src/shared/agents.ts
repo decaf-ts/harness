@@ -191,7 +191,9 @@ export const DEFAULT_REVIEWER_INSTRUCTIONS = [
  * the team run; `tasksAtOnce` and `reviewRounds` are the defaults of every team that
  * sets none; `stallMinutes` stops a task that shows no activity and `checkMinutes` is how
  * often the program looks at the running tasks; `pullRequestSeconds` is how often the
- * program reads an open pull request. `testCalls` and `testSpend` feed the test
+ * program reads an open pull request; `chainDepth`, `chainRequests`, `chainTurns`,
+ * `chainTotal` and `chainFailures` limit the requests agents make to each other from one
+ * message of the person. `testCalls` and `testSpend` feed the test
  * bench, each minute for an agent.
  * @const AGENTS_SETTINGS_LIMITS
  * @category Agents
@@ -211,6 +213,11 @@ export const AGENTS_SETTINGS_LIMITS = {
   reviewRounds: { min: 0, max: 5, fallback: 2 },
   checkMinutes: { min: 1, max: 60, fallback: 5 },
   stallMinutes: { min: 1, max: 240, fallback: 20 },
+  chainDepth: { min: 1, max: 10, fallback: 4 },
+  chainRequests: { min: 1, max: 200, fallback: 24 },
+  chainTurns: { min: 1, max: 500, fallback: 48 },
+  chainTotal: { min: 10, max: 5_000, fallback: 300 },
+  chainFailures: { min: 1, max: 50, fallback: 5 },
   pullRequestSeconds: { min: 15, max: 3_600, fallback: 30 },
   testCalls: { min: 1, max: 300, fallback: 30, ceilingEnv: "HARNESS__STUDIO__TESTBENCH__MAX_CALLS" },
   testSpend: {
@@ -411,6 +418,11 @@ export const DEFAULT_AGENTS_SETTINGS: AgentsSettingsValues = {
   reviewRounds: AGENTS_SETTINGS_LIMITS.reviewRounds.fallback,
   checkMinutes: AGENTS_SETTINGS_LIMITS.checkMinutes.fallback,
   stallMinutes: AGENTS_SETTINGS_LIMITS.stallMinutes.fallback,
+  chainDepth: AGENTS_SETTINGS_LIMITS.chainDepth.fallback,
+  chainRequests: AGENTS_SETTINGS_LIMITS.chainRequests.fallback,
+  chainTurns: AGENTS_SETTINGS_LIMITS.chainTurns.fallback,
+  chainTotal: AGENTS_SETTINGS_LIMITS.chainTotal.fallback,
+  chainFailures: AGENTS_SETTINGS_LIMITS.chainFailures.fallback,
   pullRequestSeconds: AGENTS_SETTINGS_LIMITS.pullRequestSeconds.fallback,
   testCalls: AGENTS_SETTINGS_LIMITS.testCalls.fallback,
   testSpend: AGENTS_SETTINGS_LIMITS.testSpend.fallback,

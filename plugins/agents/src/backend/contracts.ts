@@ -206,5 +206,10 @@ export interface TaskFlowServiceLike {
     stallMinutes: number;
     checkMinutes: number;
     pullRequestSeconds: number;
+    chainDepth: number;
+    chainRequests: number;
+    chainTurns: number;
+    chainTotal: number;
+    chainFailures: number;
   }): void;
 }

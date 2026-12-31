@@ -214,6 +214,54 @@ describe("the agents section", () => {
     expect(card.querySelectorAll('[role="combobox"]').length).toBeGreaterThanOrEqual(2);
   });
 
+  it("the limits of a chain have their card", async () => {
+    await open();
+    const tabs = (): HTMLElement[] =>
+      all('ngx-decaf-harness-settings-tabs [role="tab"]').filter(
+        (tab) => !tab.closest("ngx-decaf-harness-agents-list")
+      );
+    tabs().find((tab) => tab.textContent!.trim() === "Limits")!.click();
+    await until(() =>
+      expect(
+        all('[data-testid="settings-card-title"]').filter(
+          (title) => title.textContent!.trim() === "Conversations between agents"
+        )
+      ).toHaveLength(1)
+    );
+    const title = all('[data-testid="settings-card-title"]').find(
+      (entry) => entry.textContent!.trim() === "Conversations between agents"
+    )!;
+    const card = title.closest("section")!;
+    const items = [...card.querySelectorAll<HTMLElement>('[data-testid="settings-item"]')];
+    expect(items).toHaveLength(5);
+    const labels = [
+      "Agents in a line",
+      "Requests without a finished task",
+      "Turns without a finished task",
+      "Turns in all",
+      "Failures in a row",
+    ];
+    for (let index = 0; index < labels.length; index += 1) {
+      expect(items[index].textContent).toContain(labels[index]);
+    }
+    for (const name of [
+      "chainDepth",
+      "chainRequests",
+      "chainTurns",
+      "chainTotal",
+      "chainFailures",
+    ]) {
+      expect(card.querySelector(`input[name="${name}"]`)).not.toBeNull();
+    }
+    expect(document.body.textContent).not.toMatch(/\bagents\.[a-zA-Z]/);
+    const tasksTitle = all('[data-testid="settings-card-title"]').find(
+      (entry) => entry.textContent!.trim() === "Tasks of a team"
+    )!;
+    expect(
+      tasksTitle.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it("the tab of the instructions draws one card with three texts, each with its default", async () => {
     await open();
     const tabs = (): HTMLElement[] =>

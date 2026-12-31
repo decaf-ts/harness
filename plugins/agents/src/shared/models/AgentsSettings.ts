@@ -15,7 +15,8 @@ import {
  * @description The stored row of the agents plugin settings
  * @summary One row with the limits of a team run (`maxDepth`, `maxChildren`, `maxSteps`,
  * `maxTokens`, `maxOutputTokens`), the defaults of every team (`worktrees`, `afterMerge`,
- * `tasksAtOnce`, `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`,
+ * `tasksAtOnce`, `reviewRounds`, `talk`, `checkMinutes`, `stallMinutes`, `chainDepth`,
+ * `chainRequests`, `chainTurns`, `chainTotal`, `chainFailures`,
  * `protectedBranches`, `taskNotices`, `followPullRequests`, `pullRequestSeconds`), the
  * instructions of the lead, of an agent on a task and of the reviewer, and the limits of
  * the test bench (`testCalls`, `testSpend`). The service checks every bound on its own; no
@@ -220,6 +221,61 @@ export class AgentsSettings extends Model {
     theme: { required: "hidden" },
   })
   stallMinutes!: number;
+
+  /** How many agents may be asked, one by the other, from one message of the person. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.chainDepth.label",
+    helperText: "agents.settings.chainDepth.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  chainDepth!: number;
+
+  /** Talks a chain may make before a task of it is finished. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.chainRequests.label",
+    helperText: "agents.settings.chainRequests.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  chainRequests!: number;
+
+  /** Turns of talks a chain may take before a task of it is finished. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.chainTurns.label",
+    helperText: "agents.settings.chainTurns.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  chainTurns!: number;
+
+  /** Turns one chain may take in all. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.chainTotal.label",
+    helperText: "agents.settings.chainTotal.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  chainTotal!: number;
+
+  /** Talks that may fail in a row before no other starts. */
+  @required()
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "agents.settings.chainFailures.label",
+    helperText: "agents.settings.chainFailures.help",
+    type: "number",
+    theme: { required: "hidden" },
+  })
+  chainFailures!: number;
 
   /** Branches named as protected, separated by commas. */
   @required()
