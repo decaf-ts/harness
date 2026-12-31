@@ -17,6 +17,7 @@ export const WORKFLOW_LIMIT_RANGES = {
   capUsd: { min: 0.0001, max: 10_000 },
   documentCapUsd: { min: 0.0001, max: 100_000 },
   exit: { min: 1, max: 500 },
+  atOnce: { min: 1, max: 8 },
 } as const;
 
 /** Tries after a failure when `retries` is absent. */
@@ -25,6 +26,8 @@ export const DEFAULT_RETRIES = 0;
 export const DEFAULT_RETRY_SECONDS = 30;
 /** Minutes a `command` block may run when `timeoutMinutes` is absent. */
 export const DEFAULT_COMMAND_MINUTES = 10;
+/** Blocks a `parallel` runs at the same time when `atOnce` is absent. */
+export const DEFAULT_PARALLEL_AT_ONCE = 4;
 
 /**
  * @description The effective limits of one block
@@ -84,6 +87,32 @@ function inRange(value: number, range: { min: number; max: number }): boolean {
 function present(raw: Record<string, unknown>, key: string): boolean {
   const value = raw[key];
   return value !== undefined && value !== null && !(typeof value === "string" && !value.trim().length);
+}
+
+/**
+ * @description How many blocks a `parallel` runs at the same time
+ * @summary `config.atOnce`, a whole number from 1 to 8; 4 when absent or
+ * outside the range. Other kinds read as 4.
+ * @param {Pick<WorkflowBlock, "kind" | "config">} [block] - the parallel block.
+ * @return {number} the number of blocks that may run together below it.
+ * @function atOnceOf
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function atOnceOf(
+  block: Pick<WorkflowBlock, "kind" | "config"> | undefined
+): number {
+  if (block?.kind !== "parallel") return DEFAULT_PARALLEL_AT_ONCE;
+  const config = (block.config ?? {}) as Record<string, unknown>;
+  const parsed = parseLimitNumber(config["atOnce"]);
+  if (
+    parsed === undefined ||
+    !Number.isInteger(parsed) ||
+    !inRange(parsed, WORKFLOW_LIMIT_RANGES.atOnce)
+  ) {
+    return DEFAULT_PARALLEL_AT_ONCE;
+  }
+  return parsed;
 }
 
 /**

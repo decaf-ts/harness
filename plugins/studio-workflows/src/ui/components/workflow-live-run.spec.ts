@@ -395,6 +395,74 @@ describe('workflow live-run reducer', () => {
     });
   });
 
+  describe('parallel gates', () => {
+    it('two blocks at work, two gates', () => {
+      let live = seed();
+      live = applyWorkflowRunEvent(live, event(1, 'workflow/block-start', { nodeId: 'llm', kind: 'llm' }));
+      live = applyWorkflowRunEvent(live, event(2, 'workflow/block-start', { nodeId: 'human', kind: 'human' }));
+      live = applyWorkflowRunEvent(
+        live,
+        event(3, 'workflow/gate', { nodeId: 'human', options: ['approve', 'reject'] })
+      );
+      live = applyWorkflowRunEvent(live, event(4, 'workflow/block-start', { nodeId: 'review', kind: 'human' }));
+      live = applyWorkflowRunEvent(
+        live,
+        event(5, 'workflow/gate', { nodeId: 'review', options: ['ship', 'hold'] })
+      );
+
+      expect(live.status).toBe('running');
+      expect(live.pendingNodeIds).toEqual(['human', 'review']);
+      expect(live.pendingNodeId).toBe('human');
+      expect(live.pendingOptions).toEqual(['approve', 'reject']);
+      expect(live.pendingOptionsByNode).toEqual({
+        human: ['approve', 'reject'],
+        review: ['ship', 'hold'],
+      });
+
+      live = applyWorkflowRunEvent(
+        live,
+        event(6, 'workflow/block-end', { nodeId: 'human', status: 'succeeded', output: 'approve' })
+      );
+      expect(live.status).toBe('running');
+      expect(live.pendingNodeIds).toEqual(['review']);
+      expect(live.pendingNodeId).toBe('review');
+      expect(live.pendingOptions).toEqual(['ship', 'hold']);
+      expect(live.pendingOptionsByNode).toEqual({ review: ['ship', 'hold'] });
+
+      live = applyWorkflowRunEvent(
+        live,
+        event(7, 'workflow/block-end', { nodeId: 'review', status: 'succeeded', output: 'ship' })
+      );
+      expect(live.pendingNodeIds).toBeUndefined();
+      expect(live.pendingNodeId).toBeUndefined();
+      expect(live.pendingOptionsByNode).toBeUndefined();
+
+      live = applyWorkflowRunEvent(live, event(8, 'workflow/run-end', { status: 'succeeded' }));
+      expect(live.status).toBe('succeeded');
+      expect(live.pendingNodeIds).toBeUndefined();
+    });
+
+    it('keeps a running view with several gates through a merge and clears them at an end', () => {
+      let live = seed();
+      live = applyWorkflowRunEvent(live, event(1, 'workflow/block-start', { nodeId: 'llm', kind: 'llm' }));
+      live = applyWorkflowRunEvent(live, event(2, 'workflow/gate', { nodeId: 'human', options: ['approve'] }));
+      live = applyWorkflowRunEvent(live, event(3, 'workflow/gate', { nodeId: 'review', options: ['ship'] }));
+
+      const merged = mergeWorkflowRunView(
+        live,
+        runningView({ pendingNodeIds: ['human', 'review'], pendingNodeId: 'human', pendingOptions: ['approve'] })
+      );
+      expect(merged.status).toBe('running');
+      expect(merged.pendingNodeIds).toEqual(['human', 'review']);
+      expect(merged.pendingOptionsByNode).toEqual({ human: ['approve'], review: ['ship'] });
+
+      const ended = mergeWorkflowRunView(merged, runningView({ status: 'failed' }));
+      expect(ended.pendingNodeIds).toBeUndefined();
+      expect(ended.pendingNodeId).toBeUndefined();
+      expect(ended.pendingOptionsByNode).toBeUndefined();
+    });
+  });
+
   describe('block retries', () => {
     it('records the try from a block-retry event and keeps an event it does not know', () => {
       let live = seed();

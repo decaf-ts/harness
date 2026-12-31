@@ -494,6 +494,41 @@ export function validateWorkflowDocument(
         );
       }
     }
+    if (kind === "parallel") {
+      const rawAtOnce = (node.config ?? {})["atOnce"];
+      const atOncePresent =
+        rawAtOnce !== undefined &&
+        rawAtOnce !== null &&
+        !(typeof rawAtOnce === "string" && !rawAtOnce.trim().length);
+      if (atOncePresent) {
+        const parsed = parseLimitNumber(rawAtOnce);
+        const range = WORKFLOW_LIMIT_RANGES.atOnce;
+        if (
+          parsed === undefined ||
+          !Number.isInteger(parsed) ||
+          parsed < range.min ||
+          parsed > range.max
+        ) {
+          issues.push(
+            issue(
+              "parallel.atOnce",
+              `Parallel block "${node.id}" runs 1 to ${range.max} blocks at the same time`,
+              { nodeId: node.id }
+            )
+          );
+        }
+      }
+      const exits = edges.filter((edge) => edge.from === node.id).length;
+      if (exits < 2) {
+        issues.push(
+          issue(
+            "parallel.paths",
+            `Parallel block "${node.id}" needs at least two outgoing edges`,
+            { nodeId: node.id }
+          )
+        );
+      }
+    }
   }
 
   for (const node of byId.values()) {

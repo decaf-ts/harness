@@ -484,6 +484,8 @@ export interface WorkflowRunView {
   output?: string;
   pendingNodeId?: string;
   pendingOptions?: string[];
+  /** Every gate that still waits, in the order of the document. */
+  pendingNodeIds?: string[];
   error?: string;
   results: WorkflowBlockResult[];
   costByBlock: Record<string, WorkflowBlockCost>;
@@ -702,6 +704,8 @@ export interface ResumeWorkflowRunRequest {
   /** Gate answer; not needed for a run that was paused. */
   decision?: string;
   note?: string;
+  /** Gate the answer is for; absent is `pendingNodeId`, the first gate that waits. */
+  nodeId?: string;
 }
 
 /**

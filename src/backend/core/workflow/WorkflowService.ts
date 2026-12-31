@@ -40,8 +40,10 @@ import {
 } from "./errors";
 import { Workflow, WorkflowRun, WorkflowRunEvent, WorkflowVersion } from "./models";
 import {
+  WORKFLOW_BLOCK_END_EVENT,
   WORKFLOW_CANCEL_EVENT,
   WORKFLOW_CHUNK_EVENT,
+  WORKFLOW_GATE_EVENT,
   WORKFLOW_RUN_CHANNEL,
   WORKFLOW_RUN_END_EVENT,
   WORKFLOW_RUN_START_EVENT,
@@ -54,6 +56,7 @@ import {
   type WorkflowCostSink,
   type WorkflowExecutionResult,
   type WorkflowExecutorOptions,
+  type WorkflowGateSnapshot,
   type WorkflowRoutingLike,
 } from "./executor";
 import type { AgentProfileService } from "../studio/AgentProfileService";
@@ -75,6 +78,7 @@ import type {
   ResumeWorkflowRunRequest,
   RunWorkflowRequest,
   UpdateWorkflowRequest,
+  WorkflowBlockCost,
   WorkflowBlockResult,
   WorkflowDocument,
   WorkflowRunEventView,
@@ -141,6 +145,14 @@ interface ActiveWorkflowRun {
   reason?: string;
   done: Promise<void>;
   resolveDone: () => void;
+  /** Gates that wait right now, in the order of the document. */
+  gates: string[];
+  /** Options of each gate that waits, by block id. */
+  gateOptions: Record<string, string[]>;
+  /** Gives an answer to the live loop; `false` when the gate no longer waits. */
+  answer?: (nodeId: string, decision: string) => boolean;
+  /** Waiters of callers that answered a gate, resolved once its outcome is stored. */
+  gateWaiters: Map<string, () => void>;
 }
 
 /** The part of the agentic run service a workflow block uses. */
@@ -227,6 +239,14 @@ function normalizeCause(cause: WorkflowRunCause | undefined): WorkflowRunCause {
     ...(eventId ? { eventId } : {}),
     ...(text ? { text } : {}),
   };
+}
+
+/** The gates of a run that wait, in the order of the document. */
+function gateIdsOf(run: WorkflowRun): string[] {
+  if (Array.isArray(run.pendingNodeIds) && run.pendingNodeIds.length) {
+    return [...run.pendingNodeIds];
+  }
+  return run.pendingNodeId ? [run.pendingNodeId] : [];
 }
 
 /** The document a run executes and the revision it names. */
@@ -954,6 +974,8 @@ export class WorkflowService extends Service {
    * in the executor: only an explicit approve token from the gate's own options
    * advances the run; any other decision leaves it `blocked`. A paused run goes
    * on from the block after the last one it finished, with no approval given.
+   * A run live in this process takes the answer directly into its loop and
+   * answers the view once that outcome is stored.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} request - the gate decision; not needed for a paused run.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
@@ -991,21 +1013,64 @@ export class WorkflowService extends Service {
       },
       ...args
     );
-    const observedPaused = observed.status === "paused";
+    // A run live in this process takes the answer directly into its loop.
+    if (this.activeRuns.has(key)) {
+      const answered = await this.withRunLock(key, async () => {
+        const active = this.activeRuns.get(key);
+        if (!active || !active.answer) return undefined;
+        const waiting = active.gates;
+        const target = request.nodeId ?? waiting[0];
+        if (!waiting.length) {
+          if (request.nodeId !== undefined) {
+            throw new WorkflowRunError("This gate is not waiting");
+          }
+          return undefined;
+        }
+        if (!target || !waiting.includes(target)) {
+          throw new WorkflowRunError("This gate is not waiting");
+        }
+        const decision = requiredText(request?.decision, "decision", 200);
+        let settle!: () => void;
+        const settled = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        active.gateWaiters.set(target, settle);
+        if (!active.answer(target, decision)) {
+          active.gateWaiters.delete(target);
+          return undefined;
+        }
+        await Promise.race([settled, active.done]);
+        active.gateWaiters.delete(target);
+        const row = await this.runRow(key, ...args);
+        return this.runView(row);
+      });
+      if (answered) return answered;
+    }
+    const fresh = this.activeRuns.has(key) ? observed : await this.runRow(key, ...args);
+    const observedPaused = fresh.status === "paused";
+    const observedGates = gateIdsOf(fresh);
     const waiting =
       observedPaused ||
-      observed.status === "awaiting_human" ||
-      resumeLeaseExpired(observed);
-    if (!waiting || (!observedPaused && !observed.pendingNodeId)) {
+      fresh.status === "awaiting_human" ||
+      resumeLeaseExpired(fresh);
+    if (!waiting || (!observedPaused && !observedGates.length)) {
       throw new WorkflowRunError(
         `Run "${key}" is not waiting on a human decision`
       );
     }
-    const observedNodeId = observed.pendingNodeId;
-    const observedVersion = normalizeVersion(observed.version);
+    const observedNodeId = observedPaused
+      ? undefined
+      : request.nodeId ?? observedGates[0];
+    if (
+      !observedPaused &&
+      (!observedNodeId || !observedGates.includes(observedNodeId))
+    ) {
+      throw new WorkflowRunError("This gate is not waiting");
+    }
+    const observedVersion = normalizeVersion(fresh.version);
     return this.withRunLock(key, async () => {
       const run = await this.runRow(key, ...args);
-      const nodeId = run.pendingNodeId;
+      const gates = gateIdsOf(run);
       const reclaimable = resumeLeaseExpired(run);
       const versionMoved = normalizeVersion(run.version) !== observedVersion;
       const claimedWhilePaused =
@@ -1015,8 +1080,8 @@ export class WorkflowService extends Service {
       const claimedWhileGate =
         !observedPaused &&
         !versionMoved &&
-        !!nodeId &&
-        nodeId === observedNodeId &&
+        !!observedNodeId &&
+        gates.includes(observedNodeId) &&
         (run.status === "awaiting_human" || reclaimable);
       if (!claimedWhilePaused && !claimedWhileGate) {
         throw new WorkflowRunError(
@@ -1056,7 +1121,9 @@ export class WorkflowService extends Service {
         throw error;
       }
       const approvals =
-        !observedPaused && nodeId && decision ? { [nodeId]: decision } : {};
+        !observedPaused && observedNodeId && decision
+          ? { [observedNodeId]: decision }
+          : {};
       const active = this.beginRun(key);
       try {
         await this.recordRunStart(running, ...args);
@@ -1790,6 +1857,9 @@ export class WorkflowService extends Service {
       cancelled: false,
       done,
       resolveDone,
+      gates: [],
+      gateOptions: {},
+      gateWaiters: new Map(),
     };
     this.activeRuns.set(runId, active);
     return active;
@@ -1958,6 +2028,7 @@ export class WorkflowService extends Service {
       owner: undefined,
       pendingNodeId: undefined,
       pendingOptions: undefined,
+      pendingNodeIds: undefined,
       version: observedVersion + 1,
       updatedAt: Date.now(),
       finishedAt: Date.now(),
@@ -2354,7 +2425,57 @@ export class WorkflowService extends Service {
     const routing = tryService<WorkflowRoutingLike>("harness-ai-routing");
     const bus = tryService<EventBus>("harness-event-bus");
     let seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
+    let current = run;
+    let gateChain: Promise<void> = Promise.resolve();
+    const answerListeners = new Set<
+      (nodeId: string, decision: string) => void
+    >();
+    const documentOrder = new Map(
+      (run.document.nodes ?? []).map((node, index) => [node.id, index])
+    );
+    if (active) {
+      active.gates = [];
+      active.gateOptions = {};
+      active.gateWaiters = new Map();
+      active.answer = (nodeId: string, decision: string): boolean => {
+        if (!active.gates.includes(nodeId)) return false;
+        active.gates = active.gates.filter((id) => id !== nodeId);
+        delete active.gateOptions[nodeId];
+        for (const listener of [...answerListeners]) {
+          try {
+            listener(nodeId, decision);
+          } catch {
+            void 0;
+          }
+        }
+        return true;
+      };
+    }
     const emit = (type: string, payload: Record<string, any>): void => {
+      if (active) {
+        if (type === WORKFLOW_RUN_END_EVENT) {
+          for (const resolve of active.gateWaiters.values()) resolve();
+          active.gateWaiters.clear();
+        }
+        const nodeId =
+          typeof payload.nodeId === "string" ? payload.nodeId : undefined;
+        if (type === WORKFLOW_GATE_EVENT && nodeId) {
+          if (!active.gates.includes(nodeId)) active.gates.push(nodeId);
+          active.gates.sort(
+            (left, right) =>
+              (documentOrder.get(left) ?? 0) -
+              (documentOrder.get(right) ?? 0)
+          );
+          active.gateOptions[nodeId] = Array.isArray(payload.options)
+            ? payload.options.map((option: unknown) => String(option))
+            : [];
+        } else if (type === WORKFLOW_BLOCK_END_EVENT && nodeId) {
+          if (active.gates.includes(nodeId)) {
+            active.gates = active.gates.filter((id) => id !== nodeId);
+            delete active.gateOptions[nodeId];
+          }
+        }
+      }
       this.publishRunEvent(
         bus,
         this.buildRunEvent(run, seq++, type, payload),
@@ -2559,8 +2680,125 @@ export class WorkflowService extends Service {
           : {}),
         signal: active?.controller.signal,
         ...(active ? { pauseAsked: () => !!active.pausing } : {}),
+        ...(active
+          ? {
+              answers: {
+                onAnswer: (
+                  listener: (nodeId: string, decision: string) => void
+                ) => {
+                  answerListeners.add(listener);
+                  return () => {
+                    answerListeners.delete(listener);
+                  };
+                },
+              },
+            }
+          : {}),
+        onGates: (snapshot: WorkflowGateSnapshot) => {
+          const write = gateChain.then(async () => {
+            const warn = async (error?: unknown): Promise<void> => {
+              try {
+                const { log } = await this.logCtx(args, "gateSnapshot", true);
+                log.warn("A workflow gate snapshot could not be stored", {
+                  runId: run.id,
+                  ...(error !== undefined
+                    ? {
+                        error:
+                          error instanceof Error ? error.message : String(error),
+                      }
+                    : {}),
+                });
+              } catch {
+                void 0;
+              }
+            };
+            const build = (base: WorkflowRun): WorkflowRun => {
+              const state = snapshot.state;
+              const results = state.results ?? {};
+              const costByBlock: Record<string, WorkflowBlockCost> = {};
+              let totalCost = 0;
+              let totalTokens = 0;
+              let currency = base.currency ?? "USD";
+              for (const result of Object.values(results)) {
+                if (!result.cost) continue;
+                costByBlock[result.nodeId] = { ...result.cost };
+                totalCost += result.cost.totalCost;
+                totalTokens +=
+                  result.cost.inputTokens + result.cost.outputTokens;
+                currency = result.cost.currency || currency;
+              }
+              return new WorkflowRun({
+                ...base,
+                status: "running",
+                pendingNodeIds: snapshot.pendingNodeIds.length
+                  ? snapshot.pendingNodeIds
+                  : undefined,
+                pendingNodeId: snapshot.pendingNodeId,
+                pendingOptions: snapshot.pendingNodeId
+                  ? snapshot.pendingOptions
+                  : undefined,
+                state: {
+                  variables: state.variables ?? {},
+                  ...(state.lastOutput !== undefined
+                    ? { lastOutput: state.lastOutput }
+                    : {}),
+                  results,
+                  takenEdges: state.takenEdges ?? [],
+                },
+                blockResults: Object.values(results).map((result) => ({
+                  nodeId: result.nodeId,
+                  kind: result.kind,
+                  status: result.status,
+                  output: result.output,
+                  branch: result.branch,
+                  error: result.error,
+                  ...(result.attempts !== undefined
+                    ? { attempts: result.attempts }
+                    : {}),
+                  ...(result.routed ? { routed: true } : {}),
+                  ...(result.cards ? { cards: result.cards } : {}),
+                })),
+                costByBlock,
+                totalCost,
+                totalTokens,
+                currency,
+                updatedAt: Date.now(),
+              });
+            };
+            let stored = false;
+            try {
+              const base = current;
+              const persisted = await this.persistRunUpdate(
+                base,
+                build(base),
+                ...args
+              );
+              if (persisted) {
+                current = persisted;
+                stored = true;
+              }
+            } catch (error: unknown) {
+              await warn(error);
+            }
+            if (!stored) await warn();
+            if (active) {
+              for (const gateId of [...active.gateWaiters.keys()]) {
+                if (snapshot.pendingNodeIds.includes(gateId)) continue;
+                active.gateWaiters.get(gateId)?.();
+                active.gateWaiters.delete(gateId);
+              }
+            }
+          });
+          gateChain = write.catch(() => undefined);
+          return write;
+        },
         emit,
       });
+      if (active) {
+        active.gates = [];
+        active.gateOptions = {};
+        active.answer = undefined;
+      }
       const cardStore = tryService<TaskService>("harness-tasks");
       if (cardStore) {
         for (const node of run.document.nodes ?? []) {
@@ -2579,6 +2817,11 @@ export class WorkflowService extends Service {
         }
       }
     } catch (error) {
+      if (active) {
+        active.gates = [];
+        active.gateOptions = {};
+        active.answer = undefined;
+      }
       const message = error instanceof Error ? error.message : String(error);
       const aborted = !!active?.cancelled || !!active?.controller.signal.aborted;
       const status: WorkflowRunStatus = aborted ? "cancelled" : "failed";
@@ -2586,15 +2829,18 @@ export class WorkflowService extends Service {
         ? active?.reason ?? "Workflow cancelled"
         : message;
       const failed = new WorkflowRun({
-        ...run,
+        ...current,
         status,
         error: detail,
+        pendingNodeId: undefined,
+        pendingOptions: undefined,
+        pendingNodeIds: undefined,
         agents: undefined,
         owner: undefined,
         updatedAt: Date.now(),
         finishedAt: Date.now(),
       });
-      const persisted = await this.persistRunUpdate(run, failed, ...args);
+      const persisted = await this.persistRunUpdate(current, failed, ...args);
       if (persisted) {
         emit(WORKFLOW_RUN_END_EVENT, {
           status,
@@ -2610,11 +2856,12 @@ export class WorkflowService extends Service {
     const status: WorkflowRunStatus = cancelled ? "cancelled" : execution.status;
     const finished = TERMINAL_STATUSES.has(status);
     const next = new WorkflowRun({
-      ...run,
+      ...current,
       status,
       output: execution.output,
       pendingNodeId: cancelled ? undefined : execution.pendingNodeId,
       pendingOptions: cancelled ? undefined : execution.pendingOptions,
+      pendingNodeIds: cancelled ? undefined : execution.pendingNodeIds,
       error: cancelled
         ? active?.reason ?? execution.error ?? "Workflow cancelled"
         : execution.error,
@@ -2641,7 +2888,7 @@ export class WorkflowService extends Service {
       updatedAt: Date.now(),
       ...(finished ? { finishedAt: Date.now() } : {}),
     });
-    const persisted = await this.persistRunUpdate(run, next, ...args);
+    const persisted = await this.persistRunUpdate(current, next, ...args);
     if (persisted) {
       emit(WORKFLOW_RUN_END_EVENT, {
         status: persisted.status,
@@ -2653,8 +2900,8 @@ export class WorkflowService extends Service {
       return this.runView(persisted);
     }
     await this.flushRunEvents(run.id);
-    const current = await this.runRow(run.id, ...args).catch(() => undefined);
-    return this.runView(current ?? next);
+    const latest = await this.runRow(run.id, ...args).catch(() => undefined);
+    return this.runView(latest ?? next);
   }
 
   /**
@@ -2782,6 +3029,9 @@ export class WorkflowService extends Service {
       output: row.output,
       pendingNodeId: row.pendingNodeId,
       pendingOptions: row.pendingOptions,
+      ...(row.pendingNodeIds?.length
+        ? { pendingNodeIds: [...row.pendingNodeIds] }
+        : {}),
       error: row.error,
       results: Object.values(state.results ?? {}) as WorkflowBlockResult[],
       costByBlock: row.costByBlock ?? {},

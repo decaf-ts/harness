@@ -2447,17 +2447,26 @@ export class HarnessUiApi {
 
   /**
    * @description Resume a run paused at a human gate, or a run a person paused
-   * @summary A gate answer sends its `decision`; a paused run goes on with no decision.
+   * @summary A gate answer sends its `decision` and its `nodeId`; a paused run
+   * goes on with no decision.
    * @param {string} runId - the run id.
    * @param {string} [decision] - the gate option to resume with.
+   * @param {string} [nodeId] - the gate the answer is for; absent is the first gate that waits.
    * @return {Observable<WorkflowRunView>}
    * @method
    * @memberOf HarnessUiApi
    */
-  resumeWorkflowRun(runId: string, decision?: string): Observable<WorkflowRunView> {
+  resumeWorkflowRun(
+    runId: string,
+    decision?: string,
+    nodeId?: string
+  ): Observable<WorkflowRunView> {
+    const body: Record<string, string> = {};
+    if (decision) body['decision'] = decision;
+    if (nodeId) body['nodeId'] = nodeId;
     return this.http.post<WorkflowRunView>(
       this.url(`/workflows/runs/${encodeURIComponent(runId)}/resume`),
-      decision ? { decision } : {}
+      body
     );
   }
 

@@ -770,6 +770,35 @@ describe('HarnessBlockInspector', () => {
     expect(normalizeText(combobox.textContent)).toContain('c1');
   });
 
+  it('writes how many blocks a parallel runs together', async () => {
+    const fixture = mount({ id: 'par-1', kind: 'parallel', label: 'Fork', config: {} });
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const input = root.querySelector('[data-testid="inspector-parallel-at-once"] input') as HTMLInputElement;
+    expect(input).toBeTruthy();
+    expect(input.value).toBe('4');
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-parallel-at-once-help"]')?.textContent)
+    ).toContain('harness.workflow.inspector.atOnceHelp');
+
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    input.value = '2';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(patches.at(-1)).toEqual({ id: 'par-1', patch: { config: { atOnce: 2 } } });
+
+    input.value = '9';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect((patches.at(-1)!.patch.config as Record<string, unknown>)['atOnce']).toBe(9);
+
+    const other = mount({ id: 'llm-1', kind: 'llm', label: 'Ask', prompt: 'x', model: 'm' });
+    await settleFixture(other);
+    expect(byTestId(other, 'inspector-parallel-at-once')).toBeNull();
+  });
+
   it('renders every theme slot through the DOM', async () => {
     const fixture = mount(
       {

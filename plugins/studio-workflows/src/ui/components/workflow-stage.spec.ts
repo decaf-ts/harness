@@ -188,6 +188,34 @@ describe('workflow stage layout', () => {
     expect(view.gates).toBe(2);
   });
 
+  it('marks every waiting gate of several paths as held', () => {
+    const view = buildWorkflowStage(
+      document(
+        [block('trigger', 'trigger'), block('llm', 'llm'), block('human', 'human'), block('review', 'human')],
+        [
+          { from: 'trigger', to: 'llm' },
+          { from: 'trigger', to: 'human' },
+          { from: 'trigger', to: 'review' },
+        ]
+      ),
+      {
+        selectedNodeId: 'human',
+        pendingNodeIds: ['human', 'review'],
+        blocks: [
+          { nodeId: 'trigger', status: 'succeeded', output: '', logs: [] },
+          { nodeId: 'llm', status: 'running', output: '', logs: [] },
+        ],
+      }
+    );
+
+    expect(node(view, 'trigger').held).toBe(false);
+    expect(node(view, 'llm').held).toBe(false);
+    expect(node(view, 'llm').status).toBe('running');
+    expect(node(view, 'human').held).toBe(true);
+    expect(node(view, 'review').held).toBe(true);
+    expect(view.gates).toBe(2);
+  });
+
   it('threads selection, the held gate, live status, and per-block cost', () => {
     const view = buildWorkflowStage(
       document(

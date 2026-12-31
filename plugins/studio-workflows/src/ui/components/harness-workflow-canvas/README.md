@@ -129,10 +129,14 @@ streaming and reconciles against `workflowRun`; a run at a human gate goes on. `
 `pauseWorkflowRun`, keeps the Pause button disabled with `run.pausing` until the block at work
 ends, and lands in `workflow-alert` on refusal; a run status `paused` draws Go on (`resume()` with
 no decision, `resumeWorkflowRun(runId)`) and the state text `run.paused`. `cancelRun()` calls
-`cancelWorkflowRun` and reconciles (also for a paused run); `resume(decision)` follows the run
-again and calls `resumeWorkflowRun(runId, decision)` for a gate, `resumeWorkflowRun(runId)` for a
-paused run; a refusal stops the follow and shows in `workflow-alert`; `openRun(id)` loads a
-recorded run and follows it, the first read replaying its event history. Events for another run
+`cancelWorkflowRun` and reconciles (also for a paused run); `resume(decision, nodeId)` follows the
+run again and calls `resumeWorkflowRun(runId, decision, nodeId)` for a gate,
+`resumeWorkflowRun(runId)` for a paused run; a refusal shows its reason in `workflow-alert` and
+reads the run again (`reconcileRun`); `openRun(id)` loads a recorded run and follows it, the first
+read replaying its event history. Each gate of `pendingNodeIds` draws its own group
+(`workflow-run-pending-<id>`, label of the block) with one button per option
+(`workflow-run-resume-<id>-<option>`), also while other paths of the run go on; the stage marks
+every gate that waits as held. Events for another run
 are ignored. Validation draws `warnings` (`validation.warnings`, list
 `workflow-validation-warnings`) after the issues without blocking Publish.
 
@@ -167,11 +171,11 @@ trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards`,
   `workflow-run-input`, `workflow-run-pause`, `workflow-run-go-on`, `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`,
   `workflow-runs-reload`, `workflow-runs-empty`, `workflow-runs-more`, `workflow-run-detail`,
   `workflow-run-id`, `workflow-run-status`, `workflow-run-elapsed`, `workflow-run-total`,
-  `workflow-run-pending`, `workflow-run-error`, `workflow-run-cap-unknown`, `workflow-run-blocks`, `workflow-run-logs`,
+  `workflow-run-error`, `workflow-run-cap-unknown`, `workflow-run-blocks`, `workflow-run-logs`,
   `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`, `workflow-validation-warnings`,
   `workflow-stage-scroll`, `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`,
   `workflow-node-selected`, `workflow-trigger-switch`, `workflow-trigger-badge`.
-- Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,
+- Dynamic: `workflow-run-<id>`, `workflow-run-pending-<gateId>`, `workflow-run-resume-<gateId>-<option>`, `workflow-block-<nodeId>`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
   `workflow-edge-<index>`, `workflow-block-attempts-<nodeId>`, `workflow-run-test-badge`, `workflow-versions-<revision>`,
@@ -212,7 +216,8 @@ and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`
   type="number"`, label `field.cap`) writes it through `setCapUsd` (empty removes the key);
   `capField` reads `doc().capUsd`, else the legacy `variables.cap`/`perRunCap`/`budgetCap` or the sum
   of the node config caps, and `save()` writes that legacy value into `capUsd` when present. A
-  document with a value out of range shows the `limits.capUsd` validation issue.
+  document with a value out of range shows the `limits.capUsd` validation issue. The cap is asked
+  before each try: with n paths at work the run may pass it by one call of each path.
 - **The try badge and the unknown price.** In the run block table a block with `attempts >= 2`
   shows `ngx-decaf-badge color="light" size="small"` (`workflow-block-attempts-<nodeId>`,
   `run.attempts { n }`); a run with `capUnknown` shows the warning `ngx-decaf-alert`

@@ -480,6 +480,7 @@ export class HarnessWorkflowCanvas
     buildWorkflowStage(this.doc(), {
       selectedNodeId: this.selectedNodeId(),
       pendingNodeId: this.liveRun()?.pendingNodeId,
+      pendingNodeIds: this.liveRun()?.pendingNodeIds,
       blocks: this.blocks(),
       costByBlock: this.run()?.costByBlock,
     })
@@ -1790,15 +1791,57 @@ export class HarnessWorkflowCanvas
   }
 
   /**
+   * @description Every gate that waits in the live run, in the order of the document
+   * @summary Reads `pendingNodeIds`; a view with only `pendingNodeId` reads as
+   * one gate.
+   * @param {WorkflowLiveRun} live - the live run shown in the detail.
+   * @return {string[]} the ids of the gates that wait.
+   * @method
+   */
+  pendingGateIds(live: WorkflowLiveRun | undefined): string[] {
+    if (!live) return [];
+    if (live.pendingNodeIds?.length) return live.pendingNodeIds;
+    return live.pendingNodeId ? [live.pendingNodeId] : [];
+  }
+
+  /**
+   * @description Label of a block of the open document, else its id
+   * @param {string} nodeId - the block id.
+   * @return {string} the label shown beside the gate.
+   * @method
+   */
+  gateLabel(nodeId: string): string {
+    const node = this.doc().nodes.find((entry) => entry.id === nodeId);
+    return node?.label?.trim() || nodeId;
+  }
+
+  /**
+   * @description Options of the gate a block waits at
+   * @param {WorkflowLiveRun} live - the live run shown in the detail.
+   * @param {string} nodeId - the gate block id.
+   * @return {string[]} the options of that gate.
+   * @method
+   */
+  gateOptions(live: WorkflowLiveRun, nodeId: string): string[] {
+    const options =
+      live.pendingOptionsByNode?.[nodeId] ??
+      (live.pendingNodeId === nodeId ? live.pendingOptions : undefined);
+    return options ?? [];
+  }
+
+  /**
    * @description Resume a run parked at a human gate with the chosen decision,
    * or a paused run with no decision
    * @summary Reopens the live stream before submitting and merges the returned
-   * run view. A paused run goes on from its next block.
+   * run view. A gate answer carries the id of its gate, so each of several
+   * waiting gates is answered on its own. A refused answer shows its reason
+   * and reads the run again. A paused run goes on from its next block.
    * @param {string} [decision] - the gate option to resume with; absent for a paused run.
+   * @param {string} [nodeId] - the gate the answer is for.
    * @return {void}
    * @method
    */
-  resume(decision?: string): void {
+  resume(decision?: string, nodeId?: string): void {
     const runId = this.liveRun()?.runId ?? this.run()?.id;
     if (!runId) return;
     const workflowId =
@@ -1809,7 +1852,9 @@ export class HarnessWorkflowCanvas
     const request =
       decision === undefined
         ? this.api.resumeWorkflowRun(runId)
-        : this.api.resumeWorkflowRun(runId, decision);
+        : nodeId === undefined
+          ? this.api.resumeWorkflowRun(runId, decision)
+          : this.api.resumeWorkflowRun(runId, decision, nodeId);
     request
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -1822,8 +1867,8 @@ export class HarnessWorkflowCanvas
         },
         error: (error: unknown) => {
           this.pausing.set(false);
-          this.stopStream();
           this.error.set(harnessErrorMessage(error));
+          this.reconcileRun(runId);
         },
       });
   }
@@ -1846,6 +1891,7 @@ export class HarnessWorkflowCanvas
     let closed = false;
     let reading = false;
     let again = false;
+    let readFailed = false;
     let retryTimer: ReturnType<typeof setTimeout> | undefined;
     let retryDelay: number = UPDATES_LIMITS.retryMinMs;
     let waiting: WorkflowRunEvent[] = [];
@@ -1892,6 +1938,7 @@ export class HarnessWorkflowCanvas
           );
         } catch (error: unknown) {
           if (closed) return;
+          readFailed = true;
           this.error.set(harnessErrorMessage(error));
           if (isRefusedRead(error)) {
             this.streaming.set(false);
@@ -1908,7 +1955,10 @@ export class HarnessWorkflowCanvas
           return;
         }
         if (closed) return;
-        this.error.set(undefined);
+        if (readFailed) {
+          readFailed = false;
+          this.error.set(undefined);
+        }
         for (const event of events ?? []) {
           apply(event);
           if (closed) return;

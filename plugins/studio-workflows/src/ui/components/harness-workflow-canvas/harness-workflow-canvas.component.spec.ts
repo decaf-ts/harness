@@ -1030,6 +1030,9 @@ describe('HarnessWorkflowCanvas', () => {
     expect(goOn).not.toBeNull();
     expect(normalizeText(goOn.textContent)).toContain('harness.workflow.run.goOn');
 
+    api.workflowRun.mockReturnValue(
+      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'paused' }))
+    );
     api.resumeWorkflowRun.mockReturnValueOnce(
       throwError(() => ({ status: 409, error: 'Already resumed' }))
     );
@@ -1179,7 +1182,7 @@ describe('HarnessWorkflowCanvas', () => {
     );
     fixture.detectChanges();
 
-    const gate = harnessRoot(fixture).querySelector('[data-testid="workflow-run-pending"]') as HTMLElement;
+    const gate = harnessRoot(fixture).querySelector('[data-testid="workflow-run-pending-human"]') as HTMLElement;
     expect(gate.getAttribute('role')).toBe('group');
     expect(normalizeText(gate.textContent)).toContain('human');
 
@@ -1194,11 +1197,145 @@ describe('HarnessWorkflowCanvas', () => {
         })
       )
     );
-    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-approve"]') as HTMLButtonElement).click();
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-human-approve"]') as HTMLButtonElement).click();
     await settleLive(fixture);
 
-    expect(api.resumeWorkflowRun).toHaveBeenCalledWith('run-1', 'approve');
+    expect(api.resumeWorkflowRun).toHaveBeenCalledWith('run-1', 'approve', 'human');
     expect(fixture.componentInstance.run()?.status).toBe('succeeded');
+    expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('succeeded');
+  });
+
+  it('answers each gate that waits, also while the run goes on', async () => {
+    const flow = workflowView({
+      id: 'wf-1',
+      name: 'Two gates',
+      publishedRevision: 1,
+      document: {
+        nodes: [
+          workflowBlock('trigger', 'trigger'),
+          workflowBlock('llm', 'llm', { prompt: 'x', provider: 'deepseek', model: 'deepseek-chat' }),
+          workflowBlock('human', 'human', { label: 'Approve', options: ['approve', 'reject'] }),
+          workflowBlock('review', 'human', { label: 'Review', options: ['approve', 'reject'] }),
+        ],
+        edges: [
+          { from: 'trigger', to: 'llm' },
+          { from: 'trigger', to: 'human' },
+          { from: 'trigger', to: 'review' },
+        ],
+        entry: 'trigger',
+      },
+    });
+    api.workflows.mockReturnValue(of([flow]));
+    const fixture = mount();
+    await selectFirst(fixture);
+    const stream = captureStream();
+    await startRun(fixture);
+
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 1,
+        type: 'workflow/block-start',
+        blockId: 'human',
+        payload: { nodeId: 'human', kind: 'human' },
+      })
+    );
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 2,
+        type: 'workflow/gate',
+        blockId: 'human',
+        payload: { nodeId: 'human', options: ['approve', 'reject'] },
+      })
+    );
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 3,
+        type: 'workflow/block-start',
+        blockId: 'llm',
+        payload: { nodeId: 'llm', kind: 'llm' },
+      })
+    );
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 4,
+        type: 'workflow/block-start',
+        blockId: 'review',
+        payload: { nodeId: 'review', kind: 'human' },
+      })
+    );
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 5,
+        type: 'workflow/gate',
+        blockId: 'review',
+        payload: { nodeId: 'review', options: ['approve', 'reject'] },
+      })
+    );
+    await settleLive(fixture);
+
+    expect(byTestId(fixture, 'workflow-run-status')?.dataset['status']).toBe('running');
+    expect(byTestId(fixture, 'workflow-run-pending-human')).not.toBeNull();
+    expect(byTestId(fixture, 'workflow-run-pending-review')).not.toBeNull();
+    expect(
+      harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-review-reject"]')
+    ).not.toBeNull();
+
+    api.resumeWorkflowRun.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'This gate is not waiting' }))
+    );
+    api.workflowRun.mockReturnValue(
+      of(
+        workflowRunView({
+          id: 'run-1',
+          workflowId: 'wf-1',
+          status: 'running',
+          pendingNodeIds: ['human', 'review'],
+          pendingNodeId: 'human',
+          pendingOptions: ['approve', 'reject'],
+        })
+      )
+    );
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-human-approve"]') as HTMLButtonElement).click();
+    await settleLive(fixture);
+
+    expect(api.resumeWorkflowRun).toHaveBeenLastCalledWith('run-1', 'approve', 'human');
+    expect(fixture.componentInstance.error()).toBe('This gate is not waiting');
+    expect(normalizeText(byTestId(fixture, 'workflow-alert')?.textContent)).toContain(
+      'This gate is not waiting'
+    );
+    expect(api.workflowRun).toHaveBeenCalledWith('run-1');
+    expect(byTestId(fixture, 'workflow-run-pending-human')).not.toBeNull();
+    expect(byTestId(fixture, 'workflow-run-pending-review')).not.toBeNull();
+
+    api.resumeWorkflowRun.mockReturnValueOnce(
+      of(
+        workflowRunView({
+          id: 'run-1',
+          workflowId: 'wf-1',
+          status: 'running',
+          pendingNodeIds: ['review'],
+          pendingNodeId: 'review',
+          pendingOptions: ['approve', 'reject'],
+        })
+      )
+    );
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-human-approve"]') as HTMLButtonElement).click();
+    await settleLive(fixture);
+
+    expect(api.resumeWorkflowRun).toHaveBeenLastCalledWith('run-1', 'approve', 'human');
+    expect(byTestId(fixture, 'workflow-run-pending-human')).toBeNull();
+    expect(byTestId(fixture, 'workflow-run-pending-review')).not.toBeNull();
+    expect(byTestId(fixture, 'workflow-run-status')?.dataset['status']).toBe('running');
+
+    api.resumeWorkflowRun.mockReturnValueOnce(
+      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'succeeded' }))
+    );
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-review-reject"]') as HTMLButtonElement).click();
+    await settleLive(fixture);
+
+    expect(api.resumeWorkflowRun).toHaveBeenLastCalledWith('run-1', 'reject', 'review');
+    expect(byTestId(fixture, 'workflow-run-pending-human')).toBeNull();
+    expect(byTestId(fixture, 'workflow-run-pending-review')).toBeNull();
     expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('succeeded');
   });
 
@@ -1229,7 +1366,7 @@ describe('HarnessWorkflowCanvas', () => {
       );
       fixture.detectChanges();
 
-      expect(byTestId(fixture, 'workflow-run-pending')).not.toBeNull();
+      expect(byTestId(fixture, 'workflow-run-pending-human')).not.toBeNull();
       expect(harnessRoot(fixture).querySelectorAll('[data-testid^="workflow-run-resume-"]')).toHaveLength(2);
 
       api.resumeWorkflowRun.mockReturnValue(
@@ -1245,12 +1382,12 @@ describe('HarnessWorkflowCanvas', () => {
         )
       );
 
-      (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-approve"]') as HTMLButtonElement).click();
+      (harnessRoot(fixture).querySelector('[data-testid="workflow-run-resume-human-approve"]') as HTMLButtonElement).click();
       await settleLive(fixture);
 
-      expect(api.resumeWorkflowRun).toHaveBeenCalledWith('run-1', 'approve');
+      expect(api.resumeWorkflowRun).toHaveBeenCalledWith('run-1', 'approve', 'human');
       expect(harnessRoot(fixture).querySelector('[data-testid^="workflow-run-resume-"]')).toBeNull();
-      expect(byTestId(fixture, 'workflow-run-pending')).toBeNull();
+      expect(byTestId(fixture, 'workflow-run-pending-human')).toBeNull();
       expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe(status);
     }
   );
@@ -2083,8 +2220,8 @@ describe('HarnessWorkflowCanvas', () => {
     expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
     expect(api.workflowRun).toHaveBeenCalledWith('run-oldest');
     expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('awaiting_human');
-    expect(normalizeText(byTestId(fixture, 'workflow-run-pending')?.textContent)).toContain('human');
-    expect(root.querySelector('[data-testid="workflow-run-resume-approve"]')).not.toBeNull();
+    expect(normalizeText(byTestId(fixture, 'workflow-run-pending-human')?.textContent)).toContain('human');
+    expect(root.querySelector('[data-testid="workflow-run-resume-human-approve"]')).not.toBeNull();
   });
 
   it('relabels the versions menu when the language changes', async () => {

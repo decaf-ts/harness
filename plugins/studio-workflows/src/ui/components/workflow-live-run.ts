@@ -58,6 +58,10 @@ export interface WorkflowLiveRun {
   finishedAt?: number;
   pendingNodeId?: string;
   pendingOptions?: string[];
+  /** Every gate that waits, in the order of the document. */
+  pendingNodeIds?: string[];
+  /** Options of each gate that waits, by block id. */
+  pendingOptionsByNode?: Record<string, string[]>;
   error?: string;
   totalCost?: number;
   totalTokens?: number;
@@ -105,6 +109,11 @@ function optionsOf(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((option): option is string => typeof option === 'string') : undefined;
 }
 
+function pendingIdsOf(state: { pendingNodeIds?: string[]; pendingNodeId?: string }): string[] {
+  if (state.pendingNodeIds?.length) return state.pendingNodeIds;
+  return state.pendingNodeId ? [state.pendingNodeId] : [];
+}
+
 function blocksFromResults(results: WorkflowBlockResult[]): WorkflowLiveBlock[] {
   return results.map((result) => ({
     nodeId: result.nodeId,
@@ -132,14 +141,25 @@ function blocksFromResults(results: WorkflowBlockResult[]): WorkflowLiveBlock[] 
  * @memberOf module:for-angular/harness-ui/workflow
  */
 export function liveRunFromView(view: WorkflowRunView): WorkflowLiveRun {
+  const pendingNodeIds = view.pendingNodeIds?.length
+    ? [...view.pendingNodeIds]
+    : view.pendingNodeId
+      ? [view.pendingNodeId]
+      : [];
+  const pendingNodeId = view.pendingNodeId ?? pendingNodeIds[0];
+  const pendingOptions = view.pendingOptions;
   return {
     runId: view.id,
     workflowId: view.workflowId,
     status: view.status,
     ...(view.startedAt ? { startedAt: view.startedAt } : {}),
     ...(view.finishedAt ? { finishedAt: view.finishedAt } : {}),
-    ...(view.pendingNodeId ? { pendingNodeId: view.pendingNodeId } : {}),
-    ...(view.pendingOptions ? { pendingOptions: view.pendingOptions } : {}),
+    ...(pendingNodeId ? { pendingNodeId } : {}),
+    ...(pendingOptions ? { pendingOptions } : {}),
+    ...(pendingNodeIds.length ? { pendingNodeIds } : {}),
+    ...(pendingNodeId && pendingOptions
+      ? { pendingOptionsByNode: { [pendingNodeId]: [...pendingOptions] } }
+      : {}),
     ...(view.error ? { error: view.error } : {}),
     totalCost: view.totalCost,
     totalTokens: view.totalTokens,
@@ -197,7 +217,14 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         status,
         startedAt: state.startedAt ?? event.ts,
         lastSeq: event.seq,
-        ...(status === 'awaiting_human' ? {} : { pendingNodeId: undefined, pendingOptions: undefined }),
+        ...(status === 'awaiting_human'
+          ? {}
+          : {
+              pendingNodeId: undefined,
+              pendingOptions: undefined,
+              pendingNodeIds: undefined,
+              pendingOptionsByNode: undefined,
+            }),
         logs: [...state.logs, { ...log, status }],
       };
     }
@@ -208,6 +235,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
       const kind = textOf(payload['kind']);
       return {
         ...state,
+        status: state.status === 'awaiting_human' ? 'running' : state.status,
         blocks: withBlock(state, blockId, (block) => ({
           ...block,
           status: 'running',
@@ -272,40 +300,61 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
       const status = asRunStatus(payload['status'], 'succeeded');
       const error = textOf(payload['error']);
       const output = textOf(payload['output']);
+      const blocks = blockId
+        ? withBlock(state, blockId, (block) => ({
+            ...block,
+            status,
+            endedAt: event.ts,
+            ...(error ? { error } : {}),
+            ...(output ? { output } : {}),
+          }))
+        : state.blocks;
+      const waiting = blockId ? pendingIdsOf(state).filter((id) => id !== blockId) : pendingIdsOf(state);
+      const optionsByNode = { ...(state.pendingOptionsByNode ?? {}) };
+      if (blockId) delete optionsByNode[blockId];
+      const stillRunning = blocks.some((block) => block.nodeId !== blockId && block.status === 'running');
+      const first = waiting[0];
       const next: WorkflowLiveRun = {
         ...state,
+        status: waiting.length && !stillRunning ? 'awaiting_human' : state.status,
         lastSeq: event.seq,
+        blocks,
+        pendingNodeIds: waiting.length ? waiting : undefined,
+        pendingNodeId: first,
+        pendingOptions: first
+          ? optionsByNode[first] ?? (first === state.pendingNodeId ? state.pendingOptions : undefined)
+          : undefined,
+        pendingOptionsByNode: Object.keys(optionsByNode).length ? optionsByNode : undefined,
         logs: [...state.logs, { ...log, status, ...(error ? { error } : {}) }],
       };
-      if (!blockId) return next;
-      return {
-        ...next,
-        blocks: withBlock(next, blockId, (block) => ({
-          ...block,
-          status,
-          endedAt: event.ts,
-          ...(error ? { error } : {}),
-          ...(output ? { output } : {}),
-        })),
-      };
+      return next;
     }
     case 'workflow/gate': {
       const options = optionsOf(payload['options']);
-      const next: WorkflowLiveRun = {
-        ...state,
-        status: 'awaiting_human',
-        lastSeq: event.seq,
-        ...(blockId ? { pendingNodeId: blockId } : {}),
-        ...(options ? { pendingOptions: options } : {}),
-        logs: [...state.logs, log],
-      };
-      if (!blockId) return next;
+      const pendingNodeIds = blockId ? [...new Set([...pendingIdsOf(state), blockId])] : pendingIdsOf(state);
+      const optionsByNode = { ...(state.pendingOptionsByNode ?? {}) };
+      if (blockId && options) optionsByNode[blockId] = options;
+      const first = pendingNodeIds[0];
+      const firstOptions = first
+        ? optionsByNode[first] ?? (first === blockId ? options : state.pendingOptions)
+        : undefined;
+      const blocks = blockId
+        ? withBlock(state, blockId, (block) => ({
+            ...block,
+            status: 'awaiting_human',
+          }))
+        : state.blocks;
+      const othersRunning = blocks.some((block) => block.nodeId !== blockId && block.status === 'running');
       return {
-        ...next,
-        blocks: withBlock(next, blockId, (block) => ({
-          ...block,
-          status: 'awaiting_human',
-        })),
+        ...state,
+        status: othersRunning ? state.status : 'awaiting_human',
+        lastSeq: event.seq,
+        blocks,
+        pendingNodeIds: pendingNodeIds.length ? pendingNodeIds : undefined,
+        pendingNodeId: first,
+        pendingOptions: firstOptions,
+        pendingOptionsByNode: Object.keys(optionsByNode).length ? optionsByNode : undefined,
+        logs: [...state.logs, log],
       };
     }
     case 'workflow/notify': {
@@ -333,6 +382,8 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         lastSeq: event.seq,
         pendingNodeId: undefined,
         pendingOptions: undefined,
+        pendingNodeIds: undefined,
+        pendingOptionsByNode: undefined,
         ...(error ? { error } : {}),
         logs: [...state.logs, { ...log, ...(error ? { error } : {}) }],
       };
@@ -351,6 +402,8 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
               finishedAt: state.finishedAt ?? event.ts,
               pendingNodeId: undefined,
               pendingOptions: undefined,
+              pendingNodeIds: undefined,
+              pendingOptionsByNode: undefined,
             }
           : {}),
         ...(error ? { error } : {}),
@@ -411,8 +464,32 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
     }
   }
   const status = isWorkflowRunTerminal(view.status) ? view.status : live.status;
-  const pendingNodeId = status === 'awaiting_human' ? (view.pendingNodeId ?? live.pendingNodeId) : undefined;
-  const pendingOptions = status === 'awaiting_human' ? (view.pendingOptions ?? live.pendingOptions) : undefined;
+  const terminal = isWorkflowRunTerminal(status);
+  const pendingNodeIds = terminal
+    ? []
+    : (view.pendingNodeIds?.length
+        ? view.pendingNodeIds
+        : live.pendingNodeIds?.length
+          ? live.pendingNodeIds
+          : pendingIdsOf({
+              ...(view.pendingNodeId ? { pendingNodeId: view.pendingNodeId } : {}),
+              ...(live.pendingNodeId ? { pendingNodeId: live.pendingNodeId } : {}),
+            }));
+  const pendingNodeId = terminal ? undefined : pendingNodeIds[0] ?? view.pendingNodeId ?? live.pendingNodeId;
+  const optionsByNode = { ...(live.pendingOptionsByNode ?? {}) };
+  if (view.pendingNodeId && view.pendingOptions) {
+    optionsByNode[view.pendingNodeId] = [...view.pendingOptions];
+  }
+  const keptOptions = Object.fromEntries(
+    Object.entries(optionsByNode).filter(([id]) => pendingNodeIds.includes(id))
+  );
+  const pendingOptions = terminal
+    ? undefined
+    : pendingNodeId
+      ? optionsByNode[pendingNodeId] ??
+        (pendingNodeId === view.pendingNodeId ? view.pendingOptions : undefined) ??
+        (pendingNodeId === live.pendingNodeId ? live.pendingOptions : undefined)
+      : undefined;
   return {
     ...live,
     status,
@@ -420,6 +497,8 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
     ...(view.finishedAt ? { finishedAt: view.finishedAt } : {}),
     pendingNodeId,
     pendingOptions,
+    pendingNodeIds: pendingNodeIds.length ? pendingNodeIds : undefined,
+    pendingOptionsByNode: Object.keys(keptOptions).length ? keptOptions : undefined,
     ...(view.error ? { error: view.error } : {}),
     totalCost: view.totalCost,
     totalTokens: view.totalTokens,

@@ -558,8 +558,8 @@ export class WorkflowTriggerService extends Service {
   /**
    * @description One line for each workflow with a trigger, and the runs that wait
    * @summary Lists triggers that are not by hand, or that were turned on
-   * before, and the runs `awaiting_human` of every workflow, the oldest first,
-   * at most 100.
+   * before, and the runs `awaiting_human` or `running` with a waiting gate
+   * (`pendingNodeIds`) of every workflow, the oldest first, at most 100.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowTriggerOverview>} the triggers and the waiting runs.
    * @category Workflow
@@ -583,7 +583,10 @@ export class WorkflowTriggerService extends Service {
       }
       const runs = await workflows.listRuns(workflow.id, ...args);
       for (const run of runs) {
-        if (run.status !== "awaiting_human") continue;
+        const waitingGate =
+          run.status === "awaiting_human" ||
+          (run.status === "running" && !!run.pendingNodeIds?.length);
+        if (!waitingGate) continue;
         waitingRuns.push({
           runId: run.id,
           workflowId: workflow.id,
