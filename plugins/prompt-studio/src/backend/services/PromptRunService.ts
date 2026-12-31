@@ -283,13 +283,33 @@ export class PromptRunService extends Service {
       let recorded: any;
       try {
         const cost = Service.get<any>("harness-cost");
-        recorded = cost.record({
-          id: row.id,
-          projectId: row.projectId,
-          provider: row.provider,
-          model: row.model,
-          usage,
-        });
+        try {
+          recorded = cost.record({
+            id: row.id,
+            projectId: row.projectId,
+            provider: row.provider,
+            model: row.model,
+            usage,
+          });
+        } catch (recordError: unknown) {
+          const price = cost?.priceFor?.(row.provider, row.model);
+          if (price) {
+            const input = Number(usage.inputTokens ?? 0);
+            const outputTokens = Number(usage.outputTokens ?? 0);
+            recorded = {
+              priceKnown: true,
+              totalCost:
+                (input * Number(price.inputPerMillion ?? 0) +
+                  outputTokens * Number(price.outputPerMillion ?? 0)) /
+                1_000_000,
+              currency: price.currency ?? "USD",
+            };
+          }
+          log.warn("Could not record the completion cost", {
+            completionId: row.id,
+            error: sanitize(recordError),
+          });
+        }
       } catch (error: unknown) {
         log.warn("Could not record the completion cost", {
           completionId: row.id,
@@ -306,7 +326,11 @@ export class PromptRunService extends Service {
           new PromptStudioCompletion({
             ...current,
             status: "done",
-            answeredModel: row.model,
+            answeredModel:
+              typeof answered?.message?.model === "string" &&
+              answered.message.model.trim().length
+                ? answered.message.model
+                : row.model,
             output,
             usage: cloneJson(usage),
             priceKnown,
