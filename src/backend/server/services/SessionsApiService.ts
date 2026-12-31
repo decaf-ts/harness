@@ -1997,8 +1997,10 @@ export class SessionsApiService extends Service {
 
   /**
    * @description Enqueue a user message and start an agent turn
-   * @summary The message is committed by the agent loop (as `user/message`), so
-   * this method only validates and schedules. Attachment references are
+   * @summary For a room, the message is stored by `TaskFlowService.sayInRoom`
+   * as `user/message` and no agent turn is queued. Elsewhere the message is
+   * committed by the agent loop (as `user/message`), so this method only
+   * validates and schedules. Attachment references are
    * resolved through `AttachmentService.composeUserMessage` before anything is
    * queued: every id must exist and belong to the caller, and the stored user
    * message keeps only the attachment references, never the bytes. Before

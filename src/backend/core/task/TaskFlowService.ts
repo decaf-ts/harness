@@ -1662,8 +1662,12 @@ export class TaskFlowService extends Service {
           },
           ...args
         );
-      } catch {
+      } catch (error: unknown) {
         // The opening row helps the prompt; a room whose row failed still answers.
+        const { log } = (await this.logCtx(args, "askInRoom", true)).for(
+          this.askInRoom
+        );
+        log.debug("Could not store the opening row of a room talk", error);
       }
       return talk;
     });
@@ -1768,6 +1772,7 @@ export class TaskFlowService extends Service {
   private async prepareRoomTurn(
     task: TaskView,
     roomId: string,
+    runId: string | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ prompt: string; openingId: string } | { nothing: true }> {
     const profiles =
@@ -1784,7 +1789,7 @@ export class TaskFlowService extends Service {
       (task.agentProfileId ? names.get(task.agentProfileId) : undefined) ??
       (task.agentProfileId ?? "");
     const others = lines.filter((line) => line.author !== ownName);
-    const since = await this.roomSinceOf(task, roomId, task.runId, ...args);
+    const since = await this.roomSinceOf(task, roomId, runId, ...args);
     const feed = roomFeed(others, since);
     const openingId = (await this.openingIdOf(task, ...args)) ?? "";
     const openingEvent = history.find((event) => {
@@ -1929,9 +1934,16 @@ export class TaskFlowService extends Service {
       );
     if (!due.length) return false;
     for (const task of due) {
-      await this.deliverInRoom(task, ...args);
+      try {
+        await this.deliverInRoom(task, ...args);
+      } catch (error: unknown) {
+        const { log } = (await this.logCtx(args, "deliverRoom", true)).for(
+          this.deliverRoom
+        );
+        log.debug("Could not deliver a room notice", error);
+      }
     }
-    return false;
+    return true;
   }
 
   /** Delivers one due notice of a room: an answer, its end, and who it calls. */
@@ -7983,7 +7995,7 @@ export class TaskFlowService extends Service {
   /** Starts or continues the run of a task, once its folder and setup are ready. */
   private async launchAgent(
     taskId: string,
-    order: TaskOrder & { force?: boolean },
+    order: TaskOrder & { force?: boolean; preferredRunId?: string },
     holder: string,
     preclaimed: boolean,
     ...args: MaybeContextualArg<any>
@@ -8036,7 +8048,14 @@ export class TaskFlowService extends Service {
       if (fresh.kind === "talk") {
         const roomId = await this.roomOfTalk(fresh, ...args);
         if (roomId) {
-          const prepared = await this.prepareRoomTurn(fresh, roomId, ...args);
+          const runId =
+            fresh.runId ?? (await this.roomContinuableRunId(fresh, ...args));
+          const prepared = await this.prepareRoomTurn(
+            fresh,
+            roomId,
+            runId,
+            ...args
+          );
           if ("nothing" in prepared) {
             const settled = await this.quiet(() =>
               this.deps.tasks.settle(
@@ -8055,6 +8074,9 @@ export class TaskFlowService extends Service {
           }
           await this.beginRoomTurn(roomId, fresh, prepared.openingId, ...args);
           prompt = prepared.prompt;
+          if (runId && !fresh.runId) {
+            order = { ...order, preferredRunId: runId };
+          }
         } else {
           prompt = await this.talkPrompt(fresh, ...args);
         }
@@ -8207,6 +8229,68 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * The run of the agent this room talk would go on in, chosen as {@link startTalk} chooses it.
+   * @summary The newest earlier talk of the same agent in the same room whose run has no open
+   * task, whose conversation exists, is not archived, is in the workspace the run would work in
+   * and runs the revision of the agent now; `undefined` when a new conversation is due.
+   */
+  private async roomContinuableRunId(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const agentId = task.agentProfileId;
+    const requester = task.requesterSessionId;
+    if (!agentId) return undefined;
+    const runtime = await this.deps.profiles.runtimeForRun(
+      agentId,
+      undefined,
+      ...args
+    );
+    const requesterSession = requester
+      ? await this.sessionOf(requester, ...args)
+      : undefined;
+    const workspaceId = requesterSession?.workspaceId ?? task.workspaceId;
+    const all = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const candidates = all
+      .filter(
+        (entry) =>
+          entry.kind === "talk" &&
+          Boolean(entry.runId) &&
+          entry.id !== task.id &&
+          entry.requesterSessionId === requester &&
+          entry.agentProfileId === agentId &&
+          Boolean(entry.answerOnly) === Boolean(task.answerOnly)
+      )
+      .sort(
+        (left, right) =>
+          right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+      );
+    for (const candidate of candidates) {
+      const runId = candidate.runId!;
+      if (
+        all.some(
+          (entry) =>
+            entry.runId === runId &&
+            entry.id !== task.id &&
+            entry.status !== "done" &&
+            entry.status !== "cancelled"
+        )
+      ) {
+        continue;
+      }
+      const session = await this.sessionOf(runId, ...args);
+      if (!session) continue;
+      if (await this.archived(runId, ...args)) continue;
+      if ((session.workspaceId ?? undefined) !== (workspaceId ?? undefined)) {
+        continue;
+      }
+      if (session.agentRevision !== runtime.revision) continue;
+      return runId;
+    }
+    return undefined;
+  }
+
+  /**
    * Starts a talk, or goes on in the work conversation of the same pair.
    * @summary Inside one queue for the pair, it looks for the newest request of
    * the same conversation, agent and answer mode that has a run, whose run has
@@ -8219,7 +8303,7 @@ export class TaskFlowService extends Service {
   private async startTalk(
     task: TaskView,
     prompt: string,
-    order: TaskOrder & { force?: boolean },
+    order: TaskOrder & { force?: boolean; preferredRunId?: string },
     approveOnce: (() => Promise<unknown>) | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ runId: string; rootSessionId: string }> {
@@ -8251,7 +8335,14 @@ export class TaskFlowService extends Service {
           (left, right) =>
             right.createdAt - left.createdAt || right.id.localeCompare(left.id)
         );
-      for (const candidate of candidates) {
+      const ordered = order.preferredRunId
+        ? [...candidates].sort(
+            (left, right) =>
+              Number(right.runId === order.preferredRunId) -
+              Number(left.runId === order.preferredRunId)
+          )
+        : candidates;
+      for (const candidate of ordered) {
         const runId = candidate.runId!;
         if (
           all.some(

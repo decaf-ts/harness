@@ -47,6 +47,15 @@ describe("room", () => {
       expect(feed.last).toBe(1000);
     });
 
+    it("skips no line when the newest alone is over the character limit", () => {
+      const lines: RoomLine[] = [
+        { seq: 1, author: "Person", text: "x".repeat(33_000) },
+      ];
+      expect(roomFeed(lines, undefined)).toEqual({ lines: [], last: 0 });
+      expect(roomFeed(lines, 0)).toEqual({ lines: [], last: 0 });
+      expect(roomFeed(lines, 3)).toEqual({ lines: [], last: 3 });
+    });
+
     it("keeps at most 32,000 characters, whole lines only, the newest kept", () => {
       const lines: RoomLine[] = Array.from({ length: 6 }, (_, index) => ({
         seq: index + 1,

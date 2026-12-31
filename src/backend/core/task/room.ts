@@ -104,7 +104,7 @@ export function roomFeed(
   const last = kept.length
     ? kept[kept.length - 1].seq
     : since === undefined
-      ? (lines.length ? lines[lines.length - 1].seq : 0)
+      ? 0
       : since;
   return { lines: kept, last };
 }
