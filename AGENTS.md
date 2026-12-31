@@ -120,8 +120,9 @@ design; update it with every token or menu change.
     both decorated forms, their handlers and the root `DcfHarnessAuthService` live in the core
     plugin (`@decaf-ts/harness-core/ui/shell`), so they draw with every plugin off. A typed token
     is checked with `GET /auth/session` before it is kept; a wrong token is told in the modal and
-    not saved. `signInGuard` covers every route but `login` (and redirect-only entries) and is
-    attached once by `signInGuardedRoutes` in `app.config.ts`; the session answer is asked once,
+    not saved. An admitted caller opening `/login` directly is sent to the requested address and
+    the login screen is not drawn. `signInGuard` covers every route but `login` (and redirect-only
+    entries) and is attached once by `signInGuardedRoutes` in `app.config.ts`; the session answer is asked once,
     cached, re-asked on `401` (`harnessAuthInterceptor`) or a dropped updates connection, waits at
     most 5 s (`AUTH_SESSION_TIMEOUT_MS`), and no answer or a network error never sends the person
     to login while `503` opens `/login?reason=unreadable`. `returnTo` accepts only a path starting

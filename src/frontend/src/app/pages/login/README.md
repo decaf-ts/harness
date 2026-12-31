@@ -14,6 +14,9 @@ from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
 
 ## States
 
+- Admitted (`admitted: true`, including no account on an open loopback server):
+  nothing is drawn and the page leaves at once for `signInDestination(router.url)` (Home when
+  `/login` had no safe `returnTo`).
 - `GET /auth/session` unreadable (`state.kind === "unreadable"`, or `503`):
   `[data-testid="login-unreadable"]` says the account cannot be read.
 - No account (`account: false`): `[data-testid="login-account-missing"]` shows

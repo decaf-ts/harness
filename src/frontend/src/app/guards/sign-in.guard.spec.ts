@@ -183,6 +183,20 @@ describe("sign-in guard [C22]", () => {
       "/projects/abc?tab=1"
     );
   });
+
+  it("[C22] returnTo with an ASCII control character before a second slash falls back to Home", () => {
+    for (const value of ["/\t/host", "/\n/host", "/\r/host", "/\u0000/host", "/\u007f/host"]) {
+      expect(safeReturnTo(value), JSON.stringify(value)).toBe("/home");
+      expect(
+        signInDestination(`http://harness.local/login?returnTo=${encodeURIComponent(value)}`),
+        JSON.stringify(value)
+      ).toBe("/home");
+    }
+    const dest = signInDestination(
+      `http://harness.local/login?returnTo=${encodeURIComponent("/\t/host")}`
+    );
+    expect(new URL(dest, "http://127.0.0.1:3080/login").origin).toBe("http://127.0.0.1:3080");
+  });
 });
 
 describe("sign-in guard [C23]", () => {
@@ -262,6 +276,36 @@ describe("sign-in guard [C23]", () => {
     http.expectOne("/sessions").flush("refused", { status: 401, statusText: "Unauthorized" });
     await vi.waitFor(() => expect(api.authSession).toHaveBeenCalledTimes(2));
     expect(router.url).toBe("/projects");
+  });
+
+  it("[C23] opening /login directly while the server admits with no account leaves for Home", async () => {
+    const noAccount: HarnessAuthSessionView = {
+      admitted: true,
+      account: false,
+      session: false,
+      token: false,
+    };
+    configure({
+      session: noAccount,
+      translate: true,
+      routes: signInGuardedRoutes([
+        { path: "home", component: BlankComponent },
+        { path: "login", component: BlankComponent },
+      ]) as Routes,
+    });
+    const router = TestBed.inject(Router);
+    await router.navigateByUrl("/login");
+    const fixture = TestBed.createComponent(DcfHarnessLoginPageComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(router.url).toBe("/home");
+    });
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="login-account-missing"]')
+    ).toBeNull();
+    fixture.destroy();
   });
 
   it("[C23] with no account and admitted:true the login screen is never shown and the answer is asked once", async () => {

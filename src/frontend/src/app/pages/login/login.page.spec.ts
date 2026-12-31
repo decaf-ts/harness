@@ -211,7 +211,7 @@ describe("login screen [C24]", () => {
     );
   });
 
-  it("[C24] opens the library dialog with the token form, tells a wrong token without keeping it, and closes on Escape back to the button", async () => {
+  it("[C24] opens the shared token modal with the form, tells a wrong token without keeping it, and closes on Escape back to the button", async () => {
     const T = "right-token-9";
     const { root, api, app } = await open({
       session: { admitted: false, account: true, session: false, token: true },

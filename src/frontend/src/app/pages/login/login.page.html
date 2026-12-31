@@ -1,4 +1,5 @@
 <main [class]="theme.page" data-testid="login-page">
+  @if (!admitted()) {
   <section [class]="theme.column" aria-labelledby="login-title">
     <header class="flex flex-col gap-1">
       <h1 id="login-title" [class]="theme.title" data-testid="login-title">
@@ -67,4 +68,5 @@
       </div>
     }
   </ngx-decaf-harness-modal>
+  }
 </main>

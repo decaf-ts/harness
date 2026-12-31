@@ -129,7 +129,7 @@ export class AuthController {
 
   /**
    * @description Read the sign-in state
-   * @summary `admitted`, `account`, `session` and `username` while admitted;
+   * @summary `admitted`, `account`, `session`, `token` and `username` while admitted;
    * `503` when the account record cannot be read.
    * @param {Request} request - request with marked headers.
    * @param {Response} response - response.

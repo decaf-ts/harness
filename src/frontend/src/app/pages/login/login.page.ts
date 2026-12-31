@@ -3,11 +3,13 @@
  * @description Login screen of the harness client (`/login`).
  * @summary The core plugin serves the two decorated form models, their handlers and the sign-in
  * state; this page mounts them. The account form is drawn first and, under it, the token button
- * only when the server has a token configured. The button opens the library dialog with the token
- * form; a wrong token is told inside it. With no account the page says the account is created on
- * the computer with `harness account set`; an unreadable account is told as such.
+ * only when the server has a token configured. The button opens the shared token modal with the
+ * token form; a wrong token is told inside it. With no account the page says the account is
+ * created on the computer with `harness account set`; an unreadable account is told as such. An
+ * admitted caller is sent on to the requested address instead of being shown the login screen.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from "@angular/core";
+import { Router } from "@angular/router";
 import { DcfButtonComponent, DcfRendererComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -21,6 +23,7 @@ import {
   DcfHarnessAuthService,
   type SignInErrorKind,
 } from "@decaf-ts/harness-core/ui/shell";
+import { signInDestination } from "../../services/sign-in-destination";
 import { harnessLoginTheme, type IHarnessLoginTheme } from "./theme";
 
 const SIGN_IN_ERROR_KEYS: Readonly<Record<string, string>> = {
@@ -46,6 +49,7 @@ export class DcfHarnessLoginPageComponent {
   /** Theme slots of the screen. */
   protected readonly theme: IHarnessLoginTheme = harnessLoginTheme;
   private readonly auth = inject(DcfHarnessAuthService);
+  private readonly router = inject(Router);
 
   /** Sign-in state of the page. */
   protected readonly state = this.auth.state;
@@ -64,6 +68,9 @@ export class DcfHarnessLoginPageComponent {
 
   /** Whether the account cannot be read (`503`). */
   protected readonly unreadable = computed(() => this.state().kind === "unreadable");
+
+  /** Whether the server already admits this caller: the screen is left at once. */
+  protected readonly admitted = computed(() => this.answer()?.admitted === true);
 
   /** Whether the token button is shown: the server has a token configured. */
   protected readonly tokenShown = computed(() => this.answer()?.token === true);
@@ -85,6 +92,11 @@ export class DcfHarnessLoginPageComponent {
 
   constructor() {
     void this.auth.ensure();
+    effect(() => {
+      const state = this.state();
+      if (state.kind !== "answer" || state.session.admitted !== true) return;
+      void this.router.navigateByUrl(signInDestination(this.router.url), { replaceUrl: true });
+    });
   }
 
   /**
