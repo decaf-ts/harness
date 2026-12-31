@@ -2315,6 +2315,8 @@
         "path": "Folder path",
         "pathPlaceholder": "/absolute/path/to/folder",
         "project": "Project",
+        "projectInsideFolder": "Its folder is inside {name}",
+        "projectSameOwner": "Same repository owner as {name}",
         "title": "Workspace name",
         "useFolder": "Use this folder"
       },

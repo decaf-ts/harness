@@ -11,15 +11,16 @@ import type { Mock } from 'vitest';
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
-import { provideTranslateService } from '@ngx-translate/core';
+import { of, Subject, throwError } from 'rxjs';
+import { TranslateService, provideTranslateParser, provideTranslateService } from '@ngx-translate/core';
 import { provideRouter } from '@angular/router';
 
-import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { AngularEngineKeys, I18nParser, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfHarnessNewWorkspaceDialogComponent } from './harness-new-workspace-dialog.component';
 import type { WorkspaceView } from '@decaf-ts/harness-core/ui/common';
 import { HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
 import { createHarnessApi, projectView, workspaceView } from '@harness/testing/harness-fixtures';
+import { en as appEn } from '@harness/testing/catalogs';
 import type { HarnessApiMethod } from '@harness/testing/harness-fixtures';
 import { harnessNewWorkspaceDialogTheme } from './theme';
 
@@ -54,8 +55,16 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     api.hostDirectoryPick.mockReturnValue(of({ path: null }));
     TestBed.configureTestingModule({
       imports: [DcfHarnessNewWorkspaceDialogComponent],
-      providers: [{ provide: HarnessUiApi, useValue: api }, provideRouter([]), provideTranslateService(), mediaProvider()],
+      providers: [
+        { provide: HarnessUiApi, useValue: api },
+        provideRouter([]),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        mediaProvider(),
+      ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation('en', appEn);
+    translate.use('en');
   });
 
   function harnessRoot(fixture: ComponentFixture<DcfHarnessNewWorkspaceDialogComponent>): HTMLElement {
@@ -151,7 +160,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     clickTestId(fixture, 'new-workspace-submit');
     await settle(fixture);
 
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', title: 'New one' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', title: 'New one', projectId: null });
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
     expect(emitted).toEqual([created]);
     expect(fixture.componentInstance.open()).toBe(false);
@@ -198,14 +207,72 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
-  it('assigns the selected project after creating', () => {
+  it('names the selected project in the create request', () => {
     api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-9' }), created: true }));
     const fixture = mount();
     fixture.componentInstance.newPath.set('/work/new');
     fixture.componentInstance.newProjectId.set('p1');
     fixture.componentInstance.handleSubmit();
-    expect(api.assignProjectWorkspace).toHaveBeenCalledWith('p1', 'ws-9');
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', projectId: 'p1' });
+    expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
     expect(fixture.componentInstance.open()).toBe(false);
+  });
+
+  it('fills the project select with the suggestion and says why under it', async () => {
+    api.projects.mockReturnValue(of([projectView({ id: 'p1', name: 'Decaf', key: 'DEC' })]));
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'p1', reason: 'folder' }));
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(fixture);
+
+    expect(api.projectSuggestion).toHaveBeenLastCalledWith('/work/decaf/lib');
+    expect(fixture.componentInstance.newProjectId()).toBe('p1');
+    const note = byTestId(fixture, 'new-workspace-project-note');
+    expect(note?.getAttribute('role')).toBe('status');
+    expect(note?.textContent?.trim()).toBe('Its folder is inside Decaf');
+
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'p1', reason: 'repository' }));
+    fixture.componentInstance.handlePathCommit('/work/other');
+    await settle(fixture);
+    expect(byTestId(fixture, 'new-workspace-project-note')?.textContent?.trim()).toBe('Same repository owner as Decaf');
+
+    fixture.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/other', projectId: 'p1' });
+  });
+
+  it('never changes a project chosen by hand', async () => {
+    api.projects.mockReturnValue(of([projectView({ id: 'p1', name: 'Decaf', key: 'DEC' })]));
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'p1', reason: 'folder' }));
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handleProjectChange('');
+    fixture.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(fixture);
+
+    expect(api.projectSuggestion).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.newProjectId()).toBe('');
+    expect(byTestId(fixture, 'new-workspace-project-note')).toBeNull();
+  });
+
+  it('drops a late suggestion answer for an older path', async () => {
+    api.projects.mockReturnValue(of([projectView({ id: 'p1', name: 'Old', key: 'OLD' }), projectView({ id: 'p2', name: 'New', key: 'NEW' })]));
+    const old = new Subject<{ projectId: string; reason: 'folder' } | null>();
+    const fresh = new Subject<{ projectId: string; reason: 'folder' } | null>();
+    api.projectSuggestion.mockReturnValueOnce(old.asObservable()).mockReturnValueOnce(fresh.asObservable());
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handlePathCommit('/work/old');
+    fixture.componentInstance.handlePathCommit('/work/new');
+    fresh.next({ projectId: 'p2', reason: 'folder' });
+    fresh.complete();
+    await settle(fixture);
+    old.next({ projectId: 'p1', reason: 'folder' });
+    old.complete();
+    await settle(fixture);
+
+    expect(fixture.componentInstance.newProjectId()).toBe('p2');
+    expect(byTestId(fixture, 'new-workspace-project-note')?.textContent?.trim()).toBe('Its folder is inside New');
   });
 
   it('keeps the dialog open with an alert when creation fails', async () => {

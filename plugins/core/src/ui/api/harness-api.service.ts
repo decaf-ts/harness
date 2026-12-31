@@ -57,6 +57,7 @@ import type {
   PlanDiff,
   PlanTask,
   ProjectDetail,
+  ProjectSuggestion,
   ProjectTaskRow,
   ProjectView,
   ProjectsOverview,
@@ -1362,16 +1363,33 @@ export class HarnessUiApi {
 
   /**
    * @description Register a workspace pointing at a folder on disk.
-   * @summary POSTs `{ path, title? }` to `/workspaces`; the server validates
+   * @summary POSTs `{ path, title?, projectId? }` to `/workspaces`; the server validates
    * the folder and returns the persisted workspace together with a `created`
-   * flag that is `false` when the path was already registered.
-   * @param {CreateWorkspaceRequest} body - the folder path and optional title.
+   * flag that is `false` when the path was already registered. `projectId` adds
+   * the folder to that project, `null` says no project was chosen, and omitted
+   * lets the server suggest a project for a newly created workspace.
+   * @param {CreateWorkspaceRequest} body - the folder path, optional title and project choice.
    * @return {Observable<WorkspaceCreateValue>} the workspace and creation flag.
    * @method
    * @memberOf HarnessUiApi
    */
   createWorkspace(body: CreateWorkspaceRequest): Observable<WorkspaceCreateValue> {
     return this.http.post<WorkspaceCreateValue>(this.url('/workspaces'), body);
+  }
+
+  /**
+   * @description The project the server suggests for a folder path.
+   * @summary Calls `GET /host/directory/project-suggest` with the folder `path`;
+   * answers `{ projectId, reason }` (`reason` `folder` or `repository`), or
+   * `null` when the server suggests no project.
+   * @param {string} path - folder path on disk.
+   * @return {Observable<ProjectSuggestion | null>} the suggested project, or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  projectSuggestion(path: string): Observable<ProjectSuggestion | null> {
+    const params = withParam(new HttpParams(), 'path', path);
+    return this.http.get<ProjectSuggestion | null>(this.url('/host/directory/project-suggest'), { params });
   }
 
   /**
