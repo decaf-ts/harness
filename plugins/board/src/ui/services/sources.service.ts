@@ -334,6 +334,7 @@ export class DcfHarnessBoardSourcesService {
     this.actionError.set("");
     this.loadError.set("");
     this.notice.set(null);
+    this.fieldError.set(null);
     await this.load();
   }
 
@@ -357,11 +358,11 @@ export class DcfHarnessBoardSourcesService {
       if (turn !== this.turn) return;
       this.projects.set(projects ?? []);
       const list = sources ?? [];
+      const previousSources = new Map(this.sources().map((source) => [source.sourceId, source]));
       this.sources.set(list);
       this.columns.set(columns ?? []);
       const previousDrafts = this.drafts();
       const previousBaselines = this.baselines();
-      const previousSources = new Map(this.sources().map((source) => [source.sourceId, source]));
       const drafts: Record<string, SourceDraft> = {};
       for (const source of list) {
         const old = previousDrafts[source.sourceId];
@@ -402,6 +403,7 @@ export class DcfHarnessBoardSourcesService {
     this.logTotal.set(0);
     this.notice.set(null);
     this.actionError.set("");
+    this.fieldError.set(null);
     void this.load();
   }
 
@@ -416,6 +418,7 @@ export class DcfHarnessBoardSourcesService {
     this.formEpoch.update((value) => value + 1);
     this.notice.set(null);
     this.actionError.set("");
+    this.fieldError.set(null);
     void this.readLog(this.activeSource()?.sourceId ?? "");
   }
 

@@ -284,7 +284,7 @@
                   <div data-testid="board-source-fields-form">
                     <ngx-decaf-renderer #fieldsRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
                   </div>
-                  @if (fieldErrorAt("fieldMap"); as message) {
+                  @if (!fieldErrorApplied() && fieldErrorAt("fieldMap"); as message) {
                     <div [class]="theme.cardContent">
                       <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
                     </div>

@@ -342,6 +342,50 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(byId("board-sources-alert")!.textContent).toContain("This device may not change the sources");
   });
 
+  it("a field map refusal sits on its control only, not twice", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockReturnValueOnce(
+      throwError(() => ({ status: 400, message: 'config field "fieldMap.title" must be text' }))
+    );
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://orbit2.atlassian.net");
+    await click(buttonByText("Save changes"));
+    await until(() =>
+      expect(byId("board-source-field-map")!.textContent).toContain('config field "fieldMap.title" must be text')
+    );
+    expect(all('[data-testid="board-source-field-error"]')).toHaveLength(0);
+  });
+
+  it("a placed field refusal leaves with the tab it belonged to", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira(), github()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockReturnValueOnce(
+      throwError(() => ({ status: 400, message: "Give the key first" }))
+    );
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://orbit2.atlassian.net");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(byId("board-source-field-error")!.textContent).toContain("Give the key first"));
+    await click(tabButton("GitHub"));
+    await settle();
+    expect(byId("board-source-field-error")).toBeNull();
+  });
+
   it("a mapped status can be added, changed and removed", async () => {
     confirm = vi.fn(async () => true);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };
