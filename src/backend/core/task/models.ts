@@ -206,6 +206,10 @@ export class Task extends Model {
   @prop()
   doneAt?: number;
 
+  /** Whether the talk comes from a message of a limited device. */
+  @prop()
+  fromDevice?: boolean;
+
   /** Whether worktrees are asked for the task. */
   @prop()
   worktrees?: boolean;

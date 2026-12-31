@@ -49,6 +49,8 @@ export interface SessionRowLike {
   orchestration?: unknown;
   /** Task whose agent works in this conversation, when it is a task run. */
   taskId?: string;
+  /** What makes the conversation a room, when it is one. */
+  room?: unknown;
 }
 
 /**
@@ -646,7 +648,7 @@ export class SessionAutoResumeService extends Service {
     if (!this.deps) return false;
     try {
       const session = await this.deps.sessions.getSession(sessionId, ...args);
-      return Boolean(session?.orchestration || session?.taskId);
+      return Boolean(session?.orchestration || session?.taskId || session?.room);
     } catch {
       return false;
     }
@@ -931,6 +933,7 @@ export class SessionAutoResumeService extends Service {
     sessionId: string,
     patch: Partial<Pick<AutoResumeMarker, "title" | "awaitingDecision">>
   ): Promise<void> {
+    if (await this.teamConversation(sessionId)) return;
     const repo = this.markerRepo();
     const args = callArgs(this.deps?.context, []);
     let current: AutoResumeMarker | undefined;

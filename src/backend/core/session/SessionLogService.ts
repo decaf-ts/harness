@@ -45,6 +45,7 @@ import {
   withoutProviderReplay,
   type LlmMessage,
   type SessionOrchestration,
+  type SessionRoom,
   type SessionStatus,
 } from "../../../shared/session/models";
 import {
@@ -150,6 +151,8 @@ export interface CreateSessionInput {
   orchestration?: SessionOrchestration;
   /** The one conversation of its agent with the person in this workspace. */
   agentMain?: boolean;
+  /** What makes this conversation a room, when it is one. */
+  room?: SessionRoom;
 }
 
 /**
@@ -180,6 +183,8 @@ export interface UpdateSessionInput {
   agentRevision?: number;
   /** Replacement task whose agent works in this conversation. */
   taskId?: string;
+  /** Replacement room of the conversation; pass `null` to clear it. */
+  room?: SessionRoom | null;
 }
 
 /**
@@ -772,6 +777,12 @@ export class SessionLogService extends Service {
           ? current.agentRevision
           : patch.agentRevision,
       taskId: patch.taskId === undefined ? current.taskId : patch.taskId,
+      room:
+        patch.room === undefined
+          ? current.room
+          : patch.room === null
+            ? undefined
+            : patch.room,
       updatedAt: new Date(),
     });
     try {
@@ -1552,6 +1563,7 @@ export class SessionLogService extends Service {
           ...((input.origin ?? "fork") === "rewind" && source.agentMain
             ? { agentMain: source.agentMain }
             : {}),
+          ...(source.room ? { room: source.room } : {}),
         },
         ...args
       );
@@ -2265,6 +2277,7 @@ export class SessionLogService extends Service {
           }
         : {}),
       ...(input.agentMain ? { agentMain: true } : {}),
+      ...(input.room ? { room: input.room } : {}),
       ...(deviceOrigin ? { deviceOrigin: true } : {}),
     });
     this.assertMayOpen(session);

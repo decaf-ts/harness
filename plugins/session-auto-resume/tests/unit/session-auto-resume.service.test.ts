@@ -415,6 +415,41 @@ describe("session auto-resume service (unit)", () => {
     expect(await readMarker("team-live")).toBeUndefined();
   });
 
+  it("leaves a room alone", async () => {
+    const roomId = "room-conversation";
+    await seedState(true);
+    await seedMarker(roomId);
+    const dependency = deps({
+      sessions: {
+        getSession: async (sessionId: string) => ({
+          sessionId,
+          title: "Resumed session",
+          model: "model-1",
+          ...(sessionId.startsWith("room-")
+            ? { room: { members: [] } }
+            : {}),
+        }),
+        history: async () => [],
+        append: async () => ({ type: "noop" }),
+      },
+    });
+    const runTurn = dependency.agents.runTurn as Mock;
+    const instance = service({ policy: "resume", unsettledPolicy: "resume" });
+    instance.attach(dependency);
+    await instance.start();
+    expect(instance.view().items.map((item) => item.sessionId)).not.toContain(
+      roomId
+    );
+    expect(await readMarker(roomId)).toBeUndefined();
+    expect(runTurn).not.toHaveBeenCalled();
+    const bus = dependency.bus as FakeBus;
+    await bus.dispatch("session/event", {
+      type: "turn/start",
+      sessionId: roomId,
+    });
+    expect(await readMarker(roomId)).toBeUndefined();
+  });
+
   it("validates recovery decisions before applying them", () => {
     expect(normalizeDecision({})).toEqual({
       resume: [],

@@ -261,6 +261,16 @@ export class GoalService extends Service {
     request: CreateGoalRequest,
     ...args: MaybeContextualArg<any>
   ): Promise<GoalView> {
+    const session = await this.sessionLog()
+      .getSession(sessionId, ...args)
+      .catch(() => undefined);
+    if (session?.room) {
+      throw new HarnessError(
+        "A room answers through its agents: name one with @.",
+        "RoomTurnError",
+        409
+      );
+    }
     const spec = {
       objective: resolveObjective(request?.objective),
       maxGoalRounds: resolveMaxGoalRounds(

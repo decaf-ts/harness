@@ -42,6 +42,7 @@ import type { AgentConversationRow } from "../../../shared/agents/types";
 import { withApprovalWaiting } from "../controllers/approval-waiting";
 import {
   DELEGATED_SESSION_ORIGINS,
+  ROOM_DEFAULT_TITLE,
   Session,
   SessionEvent,
   type LlmMessage,
@@ -116,6 +117,35 @@ export interface CreateOrchestrationBody {
 export interface OpenAgentConversationBody {
   agentId: string;
   workspaceId: string;
+}
+
+/**
+ * @description Request accepted by `POST /rooms`
+ * @summary Opens a room: a conversation of the person with several agents, empty until a message names one.
+ * @interface CreateRoomBody
+ * @category Server
+ */
+export interface CreateRoomBody {
+  /** Workspace the room belongs to. */
+  workspaceId: string;
+  /** Title of 1 to 200 characters; `New room` when absent. */
+  title?: string;
+}
+
+/**
+ * @description Request accepted by `PATCH /rooms/:id`
+ * @summary Agents to add and take out, and who answers when nobody is named. Applied in the order
+ * `add`, `remove`, `lead`.
+ * @interface UpdateRoomBody
+ * @category Server
+ */
+export interface UpdateRoomBody {
+  /** Agent profile ids to bring into the room. */
+  add?: string[];
+  /** Agent profile ids to take out of the room. */
+  remove?: string[];
+  /** Agent profile id that answers when nobody is named, or `null` to clear it. */
+  lead?: string | null;
 }
 
 /**
@@ -762,6 +792,218 @@ export class SessionsApiService extends Service {
     });
   }
 
+  /**
+   * @description Open an empty room: a conversation of the person with several agents
+   * @summary The workspace must exist (`404`); the title is 1 to 200 characters after trim,
+   * else `400`, and `New room` when absent. The room starts with no agent and no model of its own.
+   * @param {CreateRoomBody} input - workspace and optional title.
+   * @param {...MaybeContextualArg<any>} args - request-scoped decaf context.
+   * @returns {Promise<Session>} the room conversation.
+   * @throws {HarnessError} `400` for a malformed body, `404` for an unknown workspace.
+   * @method
+   */
+  async createRoom(
+    input: CreateRoomBody,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "createRoom", true)).for(
+      this.createRoom
+    );
+    if (!input || typeof input !== "object" || Array.isArray(input)) {
+      throw new HarnessError("A request is required", "ValidationError", 400);
+    }
+    const workspaceId =
+      typeof input.workspaceId === "string" ? input.workspaceId.trim() : "";
+    if (!workspaceId.length) {
+      throw new HarnessError(
+        "workspaceId must be a non-empty string",
+        "ValidationError",
+        400
+      );
+    }
+    let title = ROOM_DEFAULT_TITLE;
+    if (input.title !== undefined) {
+      if (typeof input.title !== "string") {
+        throw new HarnessError("title must be a string", "ValidationError", 400);
+      }
+      const trimmed = input.title.trim();
+      if (!trimmed.length || trimmed.length > 200) {
+        throw new HarnessError(
+          "title must have 1 to 200 characters",
+          "ValidationError",
+          400
+        );
+      }
+      title = trimmed;
+    }
+    const context = await this.resolveContext({ workspaceId }, ...args);
+    const created = await this.sessions.createSession(
+      {
+        title,
+        workspaceId: context.workspaceId,
+        room: { members: [] },
+        status: "active",
+      },
+      ...args
+    );
+    await this.attachToWorkspace(created, log, ...args);
+    log.info(`Opened a room "${created.sessionId}"`);
+    return created;
+  }
+
+  /**
+   * @description Change the agents of a room and who answers when nobody is named
+   * @summary Applied in the order `add`, `remove`, `lead`. The session must be a room, else `404`;
+   * an agent added must exist, else `404`; a room has at most 12 agents, else `400`; a lead not in
+   * the room after the change gives `400`. Taking out the lead clears it. An agent taken out while
+   * answering ends its answer and is called no more.
+   * @param {string} id - the room conversation.
+   * @param {UpdateRoomBody} patch - agents to add and take out, and the lead.
+   * @param {...MaybeContextualArg<any>} args - request-scoped decaf context.
+   * @returns {Promise<Session>} the updated room.
+   * @throws {HarnessError} `400` for a malformed patch, `404` for an unknown room or agent.
+   * @method
+   */
+  async updateRoom(
+    id: string,
+    patch: UpdateRoomBody,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Session> {
+    const { log } = (await this.logCtx(args, "updateRoom", true)).for(
+      this.updateRoom
+    );
+    const roomId = typeof id === "string" ? id.trim() : "";
+    if (!roomId.length) {
+      throw new HarnessError("A room id is required", "ValidationError", 400);
+    }
+    if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+      throw new HarnessError("A room patch is required", "ValidationError", 400);
+    }
+    const keys = Object.keys(patch);
+    const unknown = keys.filter(
+      (key) => key !== "add" && key !== "remove" && key !== "lead"
+    );
+    if (unknown.length > 0) {
+      throw new HarnessError(
+        `Unknown room field(s): ${unknown.join(", ")}`,
+        "ValidationError",
+        400
+      );
+    }
+    const listOf = (
+      value: unknown,
+      name: string
+    ): string[] | undefined => {
+      if (value === undefined) return undefined;
+      if (
+        !Array.isArray(value) ||
+        value.some(
+          (item) => typeof item !== "string" || !item.trim().length
+        )
+      ) {
+        throw new HarnessError(
+          `${name} must be a list of agent ids`,
+          "ValidationError",
+          400
+        );
+      }
+      return value.map((item: string) => item.trim());
+    };
+    const add = listOf(patch.add, "add");
+    const remove = listOf(patch.remove, "remove");
+    if (
+      patch.lead !== undefined &&
+      patch.lead !== null &&
+      (typeof patch.lead !== "string" || !patch.lead.trim().length)
+    ) {
+      throw new HarnessError(
+        "lead must be an agent id or null",
+        "ValidationError",
+        400
+      );
+    }
+    const session = await this.sessions.getSession(roomId, ...args);
+    if (!session.room) {
+      throw new HarnessError(
+        "This conversation is not a room",
+        "RoomNotFoundError",
+        404
+      );
+    }
+    if (add?.length) {
+      const profiles = Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      for (const agentId of add) {
+        try {
+          await profiles.getStored(agentId, ...args);
+        } catch (error: unknown) {
+          if (error instanceof AgentProfileNotFoundError) {
+            throw new HarnessError(
+              `Agent "${agentId}" was not found`,
+              "NotFoundError",
+              404
+            );
+          }
+          throw error;
+        }
+      }
+    }
+    let members = [...session.room.members];
+    for (const agentId of add ?? []) {
+      if (!members.includes(agentId)) members.push(agentId);
+    }
+    const removed: string[] = [];
+    for (const agentId of remove ?? []) {
+      if (members.includes(agentId)) {
+        members = members.filter((member) => member !== agentId);
+        removed.push(agentId);
+      }
+    }
+    if (members.length > 12) {
+      throw new HarnessError(
+        "A room has at most 12 agents.",
+        "RoomLimitError",
+        400
+      );
+    }
+    let lead = session.room.lead;
+    if (removed.includes(lead ?? "")) lead = undefined;
+    if (patch.lead === null) {
+      lead = undefined;
+    } else if (patch.lead !== undefined) {
+      const wanted = patch.lead.trim();
+      if (!members.includes(wanted)) {
+        throw new HarnessError(
+          "The lead must be in the room",
+          "ValidationError",
+          400
+        );
+      }
+      lead = wanted;
+    }
+    const updated = await this.sessions.updateSession(
+      roomId,
+      { room: { members, ...(lead ? { lead } : {}) } },
+      ...args
+    );
+    if (removed.length > 0) {
+      try {
+        await Service.get<TaskFlowService>("harness-task-flow").roomAgentRemoved(
+          roomId,
+          removed,
+          ...args
+        );
+      } catch (error: unknown) {
+        log.warn(`Could not end the answer of a removed agent of "${roomId}"`, {
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    log.info(`Updated room "${roomId}"`, { members: members.length });
+    return updated;
+  }
+
   private enqueueAgentConversation<T>(
     key: string,
     work: () => Promise<T>
@@ -1154,7 +1396,11 @@ export class SessionsApiService extends Service {
       ? []
       : ((await rows
           .select(["sessionId"])
-          .where(listed.and(rows.attr("agentMain").eq(true)))
+          .where(
+            listed.and(
+              rows.attr("agentMain").eq(true).or(rows.attr("room").exists(true))
+            )
+          )
           .execute(...ctxArgs)) as Pick<Session, "sessionId">[])
           .map(({ sessionId }) => sessionId)
           .filter(
@@ -1751,8 +1997,10 @@ export class SessionsApiService extends Service {
 
   /**
    * @description Enqueue a user message and start an agent turn
-   * @summary The message is committed by the agent loop (as `user/message`), so
-   * this method only validates and schedules. Attachment references are
+   * @summary For a room, the message is stored by `TaskFlowService.sayInRoom`
+   * as `user/message` and no agent turn is queued. Elsewhere the message is
+   * committed by the agent loop (as `user/message`), so this method only
+   * validates and schedules. Attachment references are
    * resolved through `AttachmentService.composeUserMessage` before anything is
    * queued: every id must exist and belong to the caller, and the stored user
    * message keeps only the attachment references, never the bytes. Before
@@ -1819,6 +2067,20 @@ export class SessionsApiService extends Service {
       );
     }
     const session = this.shown(await this.sessions.getSession(sessionId, ...args));
+    if (session.room) {
+      const roomMessage = composed ?? {
+        id: messageId,
+        role: "user" as const,
+        content,
+      };
+      await Service.get<TaskFlowService>("harness-task-flow").sayInRoom(
+        { sessionId },
+        roomMessage,
+        ...args
+      );
+      log.info(`Accepted user message for room "${sessionId}"`);
+      return { sessionId, accepted: true, queuedAt: Date.now(), messageId };
+    }
     if (session.agentMain && session.agentProfileId) {
       try {
         const runtime = await Service.get<AgentProfileService>(
@@ -2153,8 +2415,18 @@ export class SessionsApiService extends Service {
       typeof reason === "string" && reason.trim().length > 0
         ? reason.trim()
         : "cancelled by client";
-    await this.sessions.getSession(sessionId, ...args);
+    const session = await this.sessions.getSession(sessionId, ...args);
     await this.sessions.assertDeviceMayWrite(sessionId);
+    if (session.room) {
+      const flow = Service.get<TaskFlowService>("harness-task-flow");
+      this.sessions.cancelRunningTurns(sessionId, normalizedReason, messageId);
+      const cancelled = await flow.closeRoom(sessionId, "cancelled", ...args);
+      log.info(`Cancel requested for room "${sessionId}"`, {
+        cancelled,
+        reason: normalizedReason,
+      });
+      return { sessionId, cancelled };
+    }
     const stopped =
       this.sessions.cancelRunningTurns(sessionId, normalizedReason, messageId) > 0;
     const accepted = messageId

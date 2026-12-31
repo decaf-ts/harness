@@ -115,9 +115,10 @@ function userMessageIdOf(event: BoundaryEvent): string | undefined {
  * Find the inclusive completed-turn boundary before a retracted user message.
  * @summary Mirrors the rewind rule: locate the message's Turn, require a
  * preceding `turn/end`, and extend the cut over standalone events up to the
- * Turn's first queued input or `turn/start`. A message inside the first Turn,
- * outside every Turn, or in a Turn without a preceding completed Turn has no
- * boundary.
+ * Turn's first queued input or `turn/start`. A message between Turns has the
+ * last completed `turn/end` before it, extended over the standalone events that
+ * follow it. A message inside the first Turn, before every Turn, or in a Turn
+ * without a preceding completed Turn has no boundary.
  * @param {ReadonlyArray<BoundaryEvent>} events - durable events in seq order.
  * @param {string} messageId - the `user/message` id to retract.
  * @return {number | undefined} the inclusive boundary seq, or undefined.
@@ -140,10 +141,32 @@ export function findRewindBoundary(
       break;
     }
   }
-  if (start < 0) return undefined;
-
-  for (let index = start + 1; index < message; index += 1) {
-    if (events[index].type === "turn/end") return undefined;
+  let enclosing = start >= 0;
+  if (enclosing) {
+    for (let index = start + 1; index < message; index += 1) {
+      if (events[index].type === "turn/end") {
+        enclosing = false;
+        break;
+      }
+    }
+  }
+  if (!enclosing) {
+    // The message sits between Turns (a room message): the cut is the last
+    // completed turn/end before it, extended over the standalone events after it.
+    let ended = -1;
+    for (let index = message - 1; index >= 0; index -= 1) {
+      if (events[index].type === "turn/end") {
+        ended = index;
+        break;
+      }
+    }
+    if (ended < 0) return undefined;
+    let boundary = ended;
+    for (let index = ended + 1; index < message; index += 1) {
+      if (events[index].type === "user/message") break;
+      boundary = index;
+    }
+    return events[boundary]?.seq;
   }
 
   let boundary = -1;

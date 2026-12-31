@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
-import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
+import { ComputerOnlyError, HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {
   agentCallNames,
   agentPausedText,
@@ -13,7 +13,7 @@ import {
   type TeamPosition,
 } from "../../../shared/agents";
 import { activityState, type TaskActivity } from "../../../shared/tasks/activity";
-import type { LlmMessage, Session } from "../../../shared/session/models";
+import { ROOM_DEFAULT_TITLE, type LlmMessage, type Session } from "../../../shared/session/models";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { AgentLoopService } from "../agent/AgentLoopService";
 import type { AgenticRunService } from "../agentic/AgenticRunService";
@@ -27,7 +27,10 @@ import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
 import { LLM_STREAM_CHANNEL } from "../llm/LlmService";
 import { coreProviderOwnTools } from "../llm/providerOwnTools";
 import { withHarnessContext } from "../context";
-import { runWithDeviceOrigin } from "../context/device-origin";
+import {
+  currentRequestIsLimitedDevice,
+  runWithDeviceOrigin,
+} from "../context/device-origin";
 import {
   SESSION_CHANGE_CHANNEL,
   SESSION_EVENT_CHANNEL,
@@ -106,6 +109,7 @@ import { reviewPrompt } from "./review";
 import { reviewVerdict } from "./reviewGuard";
 import { isProtected } from "./protectedBranches";
 import { mayAskCode, mayTalk, talkReach } from "./talk";
+import { roomCalls, roomFeed, roomLines, roomMessageText } from "./room";
 import type {
   TaskEvidence,
   TaskEvidenceCheck,
@@ -135,6 +139,7 @@ import {
   stoppedLine,
   storedMessageIds,
   waitingRows,
+  wakeLine,
   wakeMessageId,
   wakeText,
   type ConsultWakeEntry,
@@ -270,6 +275,17 @@ interface PendingReview {
   missingAsked?: boolean;
 }
 
+/** The open turn of a room in memory: the talk that answers and how to let the turn go. */
+interface RoomTurn {
+  taskId: string;
+  turnId: string;
+  release: () => void;
+  controller: AbortController;
+}
+
+/** Most agents a room holds. */
+const ROOM_MAX_AGENTS = 12;
+
 /** Who a row of the thread waited for, in the text that releases a stopped agent. */
 const WAITED_LABELS: Readonly<Record<string, string>> = {
   verdict: "From the reviewer",
@@ -393,6 +409,10 @@ function isBusyError(error: unknown): boolean {
       typeof error === "object" &&
       (error as { agenticCode?: string }).agenticCode === "BUSY"
   );
+}
+
+function oneLineText(text: string, max: number): string {
+  return text.replace(/\s+/g, " ").trim().slice(0, max);
 }
 
 function errorText(error: unknown): string {
@@ -818,6 +838,10 @@ export class TaskFlowService extends Service {
       this.talkAskers.delete(task.sessionId);
     }
   }
+  /** The open answer of each room, in memory. */
+  private readonly roomTurns = new Map<string, RoomTurn>();
+  /** Closes of rooms running now, so a second call does nothing. */
+  private readonly roomClosing = new Map<string, Promise<boolean>>();
 
   /** Refuses the actions of a card on a consult, a talk and a row of the list of a conversation. */
   private assertCard(task: Pick<TaskView, "kind">): void {
@@ -1333,6 +1357,931 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * @description A message of the person in a room: names who answers and stores the message
+   * @summary One at a time for each room. The agents named by their call name in the text answer, in
+   * the order of the text; with none named, the lead or the first member answers. An agent named
+   * that is gone is left out, and with no other left the request fails with `404`; a paused one is
+   * refused with `409`; more than 12 agents is refused with `400`; a limited device that names an
+   * agent not in the room is refused with `403`. All of it before anything is stored. The new
+   * agents enter the room in order, a room still called `New room` takes the first 60 characters of
+   * the text, the message is appended to the log and a talk is opened for each answering agent.
+   * @param {{ sessionId: string }} room - the room conversation.
+   * @param {LlmMessage & { id: string }} message - the message of the person.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once the message and its talks are stored.
+   * @throws {HarnessError} `400`, `403`, `404` or `409` when the message is refused.
+   * @category Tasks
+   */
+  async sayInRoom(
+    room: { sessionId: string },
+    message: LlmMessage & { id: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "sayInRoom", true);
+    const roomId = String(room?.sessionId ?? "");
+    if (!roomId) throw new TaskError("A message in a room requires a conversation");
+    if (!message || typeof message.id !== "string" || !message.id.trim()) {
+      throw new TaskError("A message in a room requires an id");
+    }
+    await this.serial(this.talkQueues, roomId, async () => {
+      const session = await this.sessionOf(roomId, ...args);
+      if (!session?.room) {
+        throw new TaskTransitionError("This conversation is not a room");
+      }
+      const roomNow = session.room;
+      const text = roomMessageText(message.content);
+      const calls = Service.get<AgentCallService>("harness-agent-calls");
+      const named: Array<{ id: string; callName: string }> = [];
+      const seen = new Set<string>();
+      for (const call of scanAgentCalls(text)) {
+        if (seen.has(call.callName)) continue;
+        seen.add(call.callName);
+        const entry = await calls
+          .resolve(call.callName, ...args)
+          .catch(() => undefined);
+        if (!entry?.agentProfileId) continue;
+        if (named.some((item) => item.id === entry.agentProfileId)) continue;
+        named.push({ id: entry.agentProfileId, callName: call.callName });
+      }
+      let targets: Array<{ id: string; label: string }>;
+      if (named.length > 0) {
+        targets = named.map((item) => ({ id: item.id, label: item.callName }));
+      } else {
+        const fallback =
+          roomNow.lead && roomNow.members.includes(roomNow.lead)
+            ? roomNow.lead
+            : roomNow.members[0];
+        if (!fallback) {
+          throw new HarnessError(
+            "Name an agent with @ to bring it into the room.",
+            "RoomEmptyError",
+            400
+          );
+        }
+        targets = [{ id: fallback, label: fallback }];
+      }
+      const surviving: Array<{ id: string; label: string }> = [];
+      for (const target of targets) {
+        try {
+          await this.deps.profiles.getStored(target.id, ...args);
+          surviving.push(target);
+        } catch (error: unknown) {
+          if (isNotFoundError(error)) continue;
+          throw error;
+        }
+      }
+      if (surviving.length === 0) {
+        throw new HarnessError(
+          `This agent does not exist any more: ${targets[0].label}`,
+          "NotFoundError",
+          404
+        );
+      }
+      for (const target of surviving) {
+        const held = await this.heldByPause(target.id, ...args);
+        if (held) throw new HarnessError(held, "AgentPausedError", 409);
+      }
+      const members = [...roomNow.members];
+      const newcomers = surviving
+        .map((target) => target.id)
+        .filter((id) => !members.includes(id));
+      if (members.length + newcomers.length > ROOM_MAX_AGENTS) {
+        throw new HarnessError(
+          "A room has at most 12 agents.",
+          "RoomLimitError",
+          400
+        );
+      }
+      const fromDevice = currentRequestIsLimitedDevice();
+      if (fromDevice && newcomers.length > 0) {
+        throw new ComputerOnlyError(
+          "A device with limited access cannot bring an agent into a room."
+        );
+      }
+      const nextMembers = [...members, ...newcomers];
+      const patch: { room?: { members: string[]; lead?: string }; title?: string } = {};
+      if (newcomers.length > 0) {
+        patch.room = {
+          members: nextMembers,
+          ...(roomNow.lead && nextMembers.includes(roomNow.lead)
+            ? { lead: roomNow.lead }
+            : {}),
+        };
+      }
+      if (session.title === ROOM_DEFAULT_TITLE) {
+        const title = oneLineText(text, 60);
+        if (title.length > 0) patch.title = title;
+      }
+      if (Object.keys(patch).length > 0) {
+        await this.deps.sessions.updateSession(roomId, patch, ...args);
+      }
+      await this.deps.sessions.append(
+        roomId,
+        "user/message",
+        message as unknown as Record<string, any>,
+        ...args
+      );
+      const { chain, depth } = await this.chainOf(roomId, ...args);
+      for (const target of surviving) {
+        await this.askInRoom(
+          roomId,
+          target.id,
+          {
+            id: message.id,
+            text,
+            chain,
+            depth,
+            ...(fromDevice ? { fromDevice: true } : {}),
+          },
+          ...args
+        );
+      }
+      void this.follow(this.next(...args));
+    });
+  }
+
+  /**
+   * @description Takes the agents an update removed out of the room: the one answering ends its answer
+   * @summary An open talk of a removed agent is cancelled silent, its turn in the room ended, and it
+   * is called no more.
+   * @param {string} roomId - the room conversation.
+   * @param {readonly string[]} agentIds - agent profile ids taken out of the room.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once the answers ended.
+   * @category Tasks
+   */
+  async roomAgentRemoved(
+    roomId: string,
+    agentIds: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.logCtx(args, "roomAgentRemoved", true);
+    const removed = new Set(agentIds ?? []);
+    if (!roomId || removed.size === 0) return;
+    const talks = (await this.deps.tasks.list({ kinds: ["talk"] }, ...args)).filter(
+      (task) =>
+        task.requesterSessionId === roomId &&
+        task.agentProfileId !== undefined &&
+        removed.has(task.agentProfileId) &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    for (const talk of talks) {
+      await this.enqueueTask(talk.id, () =>
+        runWithDeviceOrigin(false, () =>
+          this.cancelNow(
+            talk.id,
+            { by: "program", reason: "The agent left the room" },
+            { silent: true },
+            ...args
+          )
+        )
+      );
+      const fresh = await this.deps.tasks
+        .get(talk.id, ...args)
+        .catch(() => undefined);
+      if (fresh) await this.deliverInRoom(fresh, ...args);
+    }
+    if (talks.length > 0) await this.next(...args);
+  }
+
+  /**
+   * @description Closes a room from outside: ends the open answer and cancels its open talks
+   * @summary While the server closes, does nothing at all. Else takes the open turn out of memory,
+   * cancels every open talk of the room silent, appends `step/end` and `turn/end` cancelled when the
+   * log has the start and not the end, and releases the turn in a `finally`. A second call does
+   * nothing. Used by the abort of the turn, by Stop, by `conversationClosed` (archive, delete) and
+   * by `moveRequester` for a rewound room.
+   * @param {string} roomId - the room conversation.
+   * @param {"cancelled"} [status] - status recorded in the turn end.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when there was an open turn or talk to close.
+   * @category Tasks
+   */
+  async closeRoom(
+    roomId: string,
+    status: "cancelled" = "cancelled",
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = (await this.logCtx(args, "closeRoom", true)).for(
+      this.closeRoom
+    );
+    if (this.deps.sessions.isClosing?.()) return false;
+    const id = String(roomId ?? "");
+    if (!id) return false;
+    const running = this.roomClosing.get(id);
+    if (running) return running;
+    const work = this.closeRoomNow(id, status, log, ...args).finally(() => {
+      if (this.roomClosing.get(id) === work) this.roomClosing.delete(id);
+    });
+    this.roomClosing.set(id, work);
+    return work;
+  }
+
+  /** The body of {@link TaskFlowService.closeRoom}: one call at a time for each room. */
+  private async closeRoomNow(
+    roomId: string,
+    status: "cancelled",
+    log: { debug: (message: string, error?: unknown) => void },
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const open = this.roomTurns.get(roomId);
+    if (open) this.roomTurns.delete(roomId);
+    const talks = (await this.deps.tasks.list({ kinds: ["talk"] }, ...args)).filter(
+      (task) =>
+        task.requesterSessionId === roomId &&
+        task.status !== "done" &&
+        task.status !== "cancelled"
+    );
+    if (!open && talks.length === 0) return false;
+    for (const talk of talks) {
+      await this.enqueueTask(talk.id, () =>
+        runWithDeviceOrigin(false, () =>
+          this.cancelNow(
+            talk.id,
+            { by: "program", reason: "The room was closed" },
+            { silent: true },
+            ...args
+          )
+        )
+      );
+    }
+    if (!open) return true;
+    try {
+      const history = await this.historyOf(roomId, ...args);
+      const has = (type: string): boolean =>
+        history.some(
+          (event) =>
+            event.type === type &&
+            (event.payload as Record<string, any> | undefined)?.turnId ===
+              open.turnId
+        );
+      if (has("turn/start") && !has("turn/end")) {
+        if (!has("step/end")) {
+          await this.deps.sessions.append(
+            roomId,
+            "step/end",
+            {
+              turnId: open.turnId,
+              step: 0,
+              stepId: `${open.turnId}:0`,
+              cancelled: true,
+            },
+            ...args
+          );
+        }
+        await this.deps.sessions.append(
+          roomId,
+          "turn/end",
+          {
+            turnId: open.turnId,
+            status,
+            finishReason: "aborted",
+          },
+          ...args
+        );
+      }
+    } catch (error: unknown) {
+      log.debug("Could not write the end of a room turn", error);
+    } finally {
+      open.release();
+    }
+    return true;
+  }
+
+  /** Opens a talk of one agent of a room for the text that opened it. */
+  private async askInRoom(
+    roomId: string,
+    agentId: string,
+    opening: {
+      id: string;
+      text: string;
+      chain: string;
+      depth: number;
+      fromDevice?: boolean;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const chainDepth = opening.depth + 1;
+    const result = await this.serial(this.chainQueues, opening.chain, async () => {
+      const stopText = chainStop(
+        "talk",
+        chainDepth,
+        await this.chainCount(opening.chain, ...args),
+        this.chainLimits()
+      );
+      if (stopText) return { stopText } as const;
+      const title = oneLineText(opening.text, 80);
+      const talk = await this.deps.tasks.createTalk(
+        {
+          title: title || "Room message",
+          description: opening.text,
+          agentProfileId: agentId,
+          requesterSessionId: roomId,
+          ...(opening.fromDevice ? { fromDevice: true } : {}),
+          chain: opening.chain,
+          chainDepth,
+        },
+        ...args
+      );
+      try {
+        await this.deps.tasks.say(
+          {
+            id: `room-open-${talk.id}`,
+            taskId: talk.id,
+            kind: "status",
+            author: "program",
+            text: "Opened by the room",
+            facts: { roomMessage: opening.id },
+          },
+          ...args
+        );
+      } catch (error: unknown) {
+        // The opening row helps the prompt; a room whose row failed still answers.
+        const { log } = (await this.logCtx(args, "askInRoom", true)).for(
+          this.askInRoom
+        );
+        log.debug("Could not store the opening row of a room talk", error);
+      }
+      return talk;
+    });
+    if ("stopText" in result) {
+      await this.appendRoomNotice(
+        roomId,
+        `room-${opening.id}-stop-${agentId}`,
+        result.stopText,
+        ...args
+      );
+      return undefined;
+    }
+    return result;
+  }
+
+  /** Appends a notice to the room once, by id. */
+  private async appendRoomNotice(
+    roomId: string,
+    id: string,
+    content: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const history = await this.historyOf(roomId, ...args);
+    const has = history.some(
+      (event) =>
+        event.type === "user/message" &&
+        (event.payload as Record<string, any> | undefined)?.id === id
+    );
+    if (has) return;
+    await this.deps.sessions.append(
+      roomId,
+      "user/message",
+      { id, role: "user", content, source: { kind: "task" } },
+      ...args
+    );
+  }
+
+  /** The room a talk belongs to, when its requester is a room. */
+  private async roomOfTalk(
+    task: Pick<TaskView, "kind" | "requesterSessionId">,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    if (task.kind !== "talk" || !task.requesterSessionId) return undefined;
+    const requester = await this.sessionOf(task.requesterSessionId, ...args);
+    return requester?.room ? task.requesterSessionId : undefined;
+  }
+
+  /** The opening message id of a room talk: the message or the answer that opened it. */
+  private async openingIdOf(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const thread = await this.deps.tasks
+      .wholeThread(task.id, ...args)
+      .catch(() => []);
+    for (let index = thread.length - 1; index >= 0; index -= 1) {
+      const value = thread[index]?.facts?.roomMessage;
+      if (typeof value === "string" && value.length > 0) return value;
+    }
+    return undefined;
+  }
+
+  /** The last room sequence one agent read before this talk, from its newest earlier talk with the same run. */
+  private async roomSinceOf(
+    task: TaskView,
+    roomId: string,
+    runId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number | undefined> {
+    if (!runId) return undefined;
+    const talks = (await this.deps.tasks.list({ kinds: ["talk"] }, ...args))
+      .filter(
+        (entry) =>
+          entry.id !== task.id &&
+          entry.requesterSessionId === roomId &&
+          entry.agentProfileId === task.agentProfileId &&
+          entry.runId === runId &&
+          (entry.createdAt < task.createdAt ||
+            (entry.createdAt === task.createdAt && entry.id < task.id))
+      )
+      .sort(
+        (left, right) =>
+          right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+      );
+    for (const earlier of talks) {
+      const thread = await this.deps.tasks
+        .wholeThread(earlier.id, ...args)
+        .catch(() => []);
+      for (let index = thread.length - 1; index >= 0; index -= 1) {
+        const value = thread[index]?.facts?.roomSeq;
+        if (typeof value === "number") return value;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * Reads the room for one room talk and writes the sequence it read, before the run starts.
+   * @returns the prompt and the opening message, or `nothing` when the opening message is not newer
+   * than the last answer of the agent.
+   */
+  private async prepareRoomTurn(
+    task: TaskView,
+    roomId: string,
+    runId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ prompt: string; openingId: string } | { nothing: true }> {
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const names = new Map<string, string>();
+    for (const profile of profiles) {
+      if (profile.id && profile.name) names.set(profile.id, profile.name);
+    }
+    const history = await this.historyOf(roomId, ...args);
+    const lines = roomLines(history, names);
+    const ownName =
+      (task.agentProfileId ? names.get(task.agentProfileId) : undefined) ??
+      (task.agentProfileId ?? "");
+    const others = lines.filter((line) => line.author !== ownName);
+    const since = await this.roomSinceOf(task, roomId, runId, ...args);
+    const feed = roomFeed(others, since);
+    const openingId = (await this.openingIdOf(task, ...args)) ?? "";
+    const openingEvent = history.find((event) => {
+      const payload = event.payload as Record<string, any> | undefined;
+      return (
+        payload?.id === openingId ||
+        payload?.message?.id === openingId
+      );
+    });
+    const openingSeq = openingEvent?.seq;
+    if (
+      since !== undefined &&
+      openingSeq !== undefined &&
+      openingSeq <= since
+    ) {
+      return { nothing: true };
+    }
+    const eligible =
+      since === undefined
+        ? others
+        : others.filter((line) => line.seq > since);
+    const cut = eligible.length > feed.lines.length;
+    await this.deps.tasks.say(
+      {
+        id: `room-read-${task.id}`,
+        taskId: task.id,
+        kind: "status",
+        author: "program",
+        text: "Read the room",
+        facts: { roomSeq: feed.last },
+      },
+      ...args
+    );
+    const session = await this.sessionOf(roomId, ...args);
+    const room = session?.room;
+    const memberNames = (room?.members ?? [])
+      .filter((id) => id !== task.agentProfileId)
+      .map((id) => names.get(id) ?? id);
+    const memberCalls = (room?.members ?? [])
+      .filter((id) => id !== task.agentProfileId)
+      .map((id) => `@agent:${agentCallNames(profiles).get(id) ?? id}`);
+    const selfName = ownName || task.agentProfileId || "Agent";
+    const header = `You are ${selfName}, in a room with the person${
+      memberNames.length > 0 ? `, ${memberNames.join(", ")}` : ""
+    }.`;
+    const body = feed.lines
+      .map((line) => `[${line.author}]: ${line.text}`)
+      .join("\n\n");
+    const preamble = cut
+      ? `(earlier messages were left out)${
+          body.length > 0 ? `\n\n${body}` : ""
+        }`
+      : body;
+    const calling =
+      memberCalls.length > 0
+        ? ` To call one of them, write its name as ${memberCalls.join(
+            ", "
+          )}; call one only when you need its answer.`
+        : "";
+    const prompt = `${header}\nWhat was said since your last answer:\n\n${preamble}\n\nAnswer in the room. The person and the others read your last message as it is.${calling} If you have nothing to add, say so in one short sentence and call nobody.`;
+    return { prompt, openingId };
+  }
+
+  /** Registers the open turn of a room for a talk and writes its start when the log has none. */
+  private async beginRoomTurn(
+    roomId: string,
+    task: TaskView,
+    inputId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const turnId = `room-${task.id}`;
+    if (this.roomTurns.get(roomId)?.taskId === task.id) return;
+    const controller = new AbortController();
+    const release = this.deps.sessions.beginTurn(roomId, controller, inputId);
+    controller.signal.addEventListener(
+      "abort",
+      () => {
+        void this.closeRoom(roomId, "cancelled", ...args).catch(
+          () => undefined
+        );
+      },
+      { once: true }
+    );
+    this.roomTurns.set(roomId, { taskId: task.id, turnId, release, controller });
+    const history = await this.historyOf(roomId, ...args);
+    const hasStart = history.some(
+      (event) =>
+        event.type === "turn/start" &&
+        (event.payload as Record<string, any> | undefined)?.turnId === turnId
+    );
+    if (!hasStart) {
+      await this.deps.sessions.append(
+        roomId,
+        "turn/start",
+        {
+          turnId,
+          inputId,
+          agentId: task.agentProfileId,
+          sessionId: roomId,
+        },
+        ...args
+      );
+      await this.deps.sessions.append(
+        roomId,
+        "step/start",
+        {
+          turnId,
+          step: 0,
+          stepId: `${turnId}:0`,
+          agentId: task.agentProfileId,
+          sessionId: roomId,
+        },
+        ...args
+      );
+    }
+  }
+
+  /** Whether the session is a room. */
+  private async isRoom(sessionId: string, ...args: MaybeContextualArg<any>): Promise<boolean> {
+    const session = await this.sessionOf(sessionId, ...args);
+    return Boolean(session?.room);
+  }
+
+  /** Delivers every due notice of a room, in order, one at a time. */
+  private async deliverRoom(
+    roomId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const due = tasks
+      .filter(
+        (task) =>
+          task.requesterSessionId === roomId &&
+          task.notice === "due" &&
+          task.kind !== "list"
+      )
+      .sort(
+        (left, right) =>
+          left.updatedAt - right.updatedAt ||
+          left.createdAt - right.createdAt ||
+          left.id.localeCompare(right.id)
+      );
+    if (!due.length) return false;
+    for (const task of due) {
+      try {
+        await this.deliverInRoom(task, ...args);
+      } catch (error: unknown) {
+        const { log } = (await this.logCtx(args, "deliverRoom", true)).for(
+          this.deliverRoom
+        );
+        log.debug("Could not deliver a room notice", error);
+      }
+    }
+    return true;
+  }
+
+  /** Delivers one due notice of a room: an answer, its end, and who it calls. */
+  private async deliverInRoom(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "deliverInRoom", true)).for(
+      this.deliverInRoom
+    );
+    const roomId = task.requesterSessionId;
+    if (!roomId) return;
+    const fresh = await this.deps.tasks
+      .get(task.id, ...args)
+      .catch(() => undefined);
+    if (!fresh) return;
+    if (fresh.kind !== "talk") {
+      const id = wakeMessageId([fresh]);
+      try {
+        await this.appendRoomNotice(roomId, id, wakeLine(fresh), ...args);
+      } catch (error: unknown) {
+        log.debug("Could not tell a card in a room", error);
+      }
+      await this.settleNotices([fresh], ...args);
+      void this.follow(this.next(...args));
+      return;
+    }
+    const turnId = `room-${fresh.id}`;
+    const ended =
+      fresh.status === "done" || fresh.status === "cancelled";
+    if (!ended) {
+      await this.settleNotices([fresh], ...args);
+      void this.follow(this.next(...args));
+      return;
+    }
+    const history = await this.historyOf(roomId, ...args);
+    const payloadOf = (event: SessionEvent): Record<string, any> =>
+      (event.payload ?? {}) as Record<string, any>;
+    const has = (type: string): boolean =>
+      history.some(
+        (event) => event.type === type && payloadOf(event).turnId === turnId
+      );
+    const mine =
+      this.roomTurns.get(roomId)?.taskId === fresh.id
+        ? this.roomTurns.get(roomId)
+        : undefined;
+    let answerText: string | undefined;
+    if (has("turn/start") && !has("turn/end")) {
+      const failed = fresh.endedBy === "failed";
+      const cancelled =
+        fresh.status === "cancelled" || fresh.endedBy === "stopped";
+      try {
+        if (!failed && !cancelled) {
+          const thread = await this.deps.tasks
+            .wholeThread(fresh.id, ...args)
+            .catch(() => []);
+          const report = [...thread]
+            .reverse()
+            .find(
+              (row) =>
+                row.kind === "report" && row.id.startsWith("report-")
+            );
+          answerText = report?.text ?? "";
+          const answerId = `room-${fresh.id}-answer`;
+          if (!has("assistant/message")) {
+            await this.deps.sessions.append(
+              roomId,
+              "assistant/message",
+              {
+                turnId,
+                stepId: `${turnId}:0`,
+                message: {
+                  id: answerId,
+                  role: "assistant",
+                  content: [{ type: "text", text: answerText }],
+                },
+                source: {
+                  kind: "agent",
+                  agentProfileId: fresh.agentProfileId,
+                  name: await this.agentNameOf(fresh.agentProfileId!, ...args),
+                  taskId: fresh.id,
+                },
+                agentId: fresh.agentProfileId,
+                sessionId: roomId,
+              },
+              ...args
+            );
+          }
+        }
+        if (!has("step/end")) {
+          await this.deps.sessions.append(
+            roomId,
+            "step/end",
+            {
+              turnId,
+              step: 0,
+              stepId: `${turnId}:0`,
+              ...(failed ? { error: "RoomAnswerError" } : {}),
+              ...(cancelled ? { cancelled: true } : {}),
+            },
+            ...args
+          );
+        }
+        if (failed) {
+          let why = "";
+          try {
+            const thread = await this.deps.tasks
+              .wholeThread(fresh.id, ...args)
+              .catch(() => []);
+            const end = [...thread]
+              .reverse()
+              .find((row) => row.id === `end-${fresh.id}`);
+            why = (end?.text ?? "").replace(/^The agent failed: /, "");
+          } catch {
+            // Without the end row the failure still ends the turn.
+          }
+          const name = fresh.agentProfileId
+            ? await this.agentNameOf(fresh.agentProfileId, ...args)
+            : "Agent";
+          await this.deps.sessions.append(
+            roomId,
+            "turn/end",
+            {
+              turnId,
+              status: "failed",
+              finishReason: "error",
+              error: {
+                name: "RoomAnswerError",
+                message: `${name}: ${why}`,
+              },
+            },
+            ...args
+          );
+        } else {
+          await this.deps.sessions.append(
+            roomId,
+            "turn/end",
+            {
+              turnId,
+              status: cancelled ? "cancelled" : "done",
+              finishReason: cancelled ? "aborted" : "stop",
+            },
+            ...args
+          );
+        }
+      } catch (error: unknown) {
+        log.debug("Could not write the end of a room answer", error);
+      }
+    }
+    if (mine) {
+      if (this.roomTurns.get(roomId) === mine) this.roomTurns.delete(roomId);
+      mine.release();
+    }
+    await this.settleNotices([fresh], ...args);
+    if (
+      fresh.status === "done" &&
+      fresh.endedBy !== "failed" &&
+      answerText !== undefined
+    ) {
+      await this.callFromAnswer(fresh, roomId, answerText, ...args);
+    }
+    void this.follow(this.next(...args));
+  }
+
+  /** Calls the agents of the room that an answer writes by their call name. */
+  private async callFromAnswer(
+    answer: TaskView,
+    roomId: string,
+    text: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const author = answer.agentProfileId ?? "";
+    const session = await this.sessionOf(roomId, ...args);
+    const members = new Set(session?.room?.members ?? []);
+    const profiles =
+      typeof this.deps.profiles.list === "function"
+        ? await this.deps.profiles.list(...args)
+        : [];
+    const callNames = agentCallNames(profiles);
+    const names = new Map<string, string>();
+    for (const [agentId, callName] of callNames) {
+      if (members.has(agentId)) names.set(agentId, callName);
+    }
+    if (!names.has(author)) {
+      try {
+        const history = await this.historyOf(roomId, ...args);
+        for (const event of [...history].reverse()) {
+          const payload = (event.payload ?? {}) as Record<string, any>;
+          const source = payload.source;
+          if (
+            event.type === "assistant/message" &&
+            source?.kind === "agent" &&
+            typeof source.agentProfileId === "string" &&
+            typeof source.name === "string" &&
+            members.has(source.agentProfileId) &&
+            !names.has(source.agentProfileId)
+          ) {
+            const profile = profiles.find(
+              (entry) => entry.id === source.agentProfileId
+            );
+            names.set(
+              source.agentProfileId,
+              callNames.get(source.agentProfileId) ??
+                profile?.name ??
+                source.name
+            );
+          }
+        }
+      } catch {
+        // Without the names an answer calls nobody.
+      }
+    }
+    const called = roomCalls(text, author, names);
+    if (called.length === 0) return;
+    const chain = answer.chain ?? `${roomId}:start`;
+    const depth = answer.chainDepth ?? 1;
+    let stopNotices = 0;
+    for (const agentId of called) {
+      let label = callNames.get(agentId) ?? agentId;
+      let gone = false;
+      try {
+        const profile = await this.deps.profiles.getStored(agentId, ...args);
+        label = profile?.name ?? label;
+      } catch (error: unknown) {
+        if (isNotFoundError(error)) gone = true;
+        else throw error;
+      }
+      if (gone) {
+        await this.appendRoomNotice(
+          roomId,
+          `room-${answer.id}-stop-${agentId}`,
+          `This agent does not exist any more: ${label}`,
+          ...args
+        );
+        continue;
+      }
+      const held = await this.heldByPause(agentId, ...args);
+      if (held) {
+        await this.appendRoomNotice(
+          roomId,
+          `room-${answer.id}-stop-${agentId}`,
+          held,
+          ...args
+        );
+        continue;
+      }
+      const stopText = await this.serial(
+        this.chainQueues,
+        chain,
+        async () =>
+          chainStop(
+            "talk",
+            depth + 1,
+            await this.chainCount(chain, ...args),
+            this.chainLimits()
+          )
+      );
+      if (stopText) {
+        stopNotices += 1;
+        const id =
+          stopNotices === 1
+            ? `room-${answer.id}-stop`
+            : `room-${answer.id}-stop-${stopNotices}`;
+        await this.appendRoomNotice(roomId, id, stopText, ...args);
+        continue;
+      }
+      if (!session?.room?.members.includes(agentId)) continue;
+      const openingId =
+        (await this.answerEventId(answer, roomId, ...args)) ??
+        `room-${answer.id}-answer`;
+      await this.askInRoom(
+        roomId,
+        agentId,
+        {
+          id: openingId,
+          text,
+          chain,
+          depth,
+          ...(answer.fromDevice ? { fromDevice: true } : {}),
+        },
+        ...args
+      );
+    }
+  }
+
+  /** Id of the answer event of a talk in the room log. */
+  private async answerEventId(
+    answer: TaskView,
+    roomId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const turnId = `room-${answer.id}`;
+    const history = await this.historyOf(roomId, ...args);
+    const event = history.find(
+      (entry) =>
+        entry.type === "assistant/message" &&
+        (entry.payload as Record<string, any> | undefined)?.turnId === turnId
+    );
+    const message = (event?.payload as Record<string, any> | undefined)
+      ?.message;
+    return typeof message?.id === "string" ? message.id : undefined;
+  }
+
+  /**
    * @description Ask for a change of code from a conversation of an agent
    * @summary In the queue of `talk` by the conversation of the caller. Refuses
    * bounds with the name of the field, a closed conversation, a conversation
@@ -1419,6 +2368,13 @@ export class TaskFlowService extends Service {
         "You were asked a question: answer it, and ask nobody"
       );
     }
+    if (callerTask?.fromDevice) {
+      throw new HarnessError(
+        "A device with limited access cannot divide or change the work of a team.",
+        "ComputerOnlyError",
+        403
+      );
+    }
     const mainConversation = session.agentMain === true;
     const talkConversation = callerTask?.kind === "talk";
     if (!mainConversation && !talkConversation) {
@@ -1490,13 +2446,20 @@ export class TaskFlowService extends Service {
       );
       if (stop) throw new TaskTransitionError(projectPausedText(stop));
     }
+    const roomRequesterId =
+      callerTask?.kind === "talk" && callerTask.requesterSessionId
+        ? (await this.isRoom(callerTask.requesterSessionId, ...args))
+          ? callerTask.requesterSessionId
+          : undefined
+        : undefined;
+    const cardRequester = roomRequesterId ?? sessionId;
     const cards = await this.deps.tasks.list(
-      { kinds: ["code"], requesterSessionId: sessionId },
+      { kinds: ["code"], requesterSessionId: cardRequester },
       ...args
     );
     const existing = cards.find(
       (task) =>
-        task.requesterSessionId === sessionId &&
+        task.requesterSessionId === cardRequester &&
         task.title === title &&
         task.status !== "done" &&
         task.status !== "cancelled"
@@ -1596,7 +2559,7 @@ export class TaskFlowService extends Service {
           description: description.trim(),
           acceptance,
           agentProfileId: doerId,
-          requesterSessionId: sessionId,
+          requesterSessionId: cardRequester,
           ...(parentCard ? { parentId: parentCard.id } : {}),
           ...(workspaceId ? { workspaceId } : {}),
           ...(projectId ? { projectId } : {}),
@@ -3770,12 +4733,19 @@ export class TaskFlowService extends Service {
     const id = String(sessionId ?? "");
     if (!id) return;
     await this.logCtx(args, "conversationClosed", true);
+    const raw = await this.deps.sessions
+      .getSession(id, ...args)
+      .catch(() => undefined);
+    const roomConversation = Boolean(raw?.room);
+    if (roomConversation) {
+      await this.closeRoom(id, "cancelled", ...args);
+    }
     const talks = await this.deps.tasks.list(
       { kinds: ["talk"], requesterSessionId: id },
       ...args
     );
     const mine = talks.filter((task) => task.requesterSessionId === id);
-    if (!mine.length && !options?.stop) return;
+    if (!mine.length && !options?.stop && !roomConversation) return;
     for (const task of mine) {
       if (task.status === "done" || task.status === "cancelled") continue;
       await this.enqueueTask(task.id, () =>
@@ -3795,6 +4765,16 @@ export class TaskFlowService extends Service {
       (task) => task.requesterSessionId === id && task.notice === "due"
     );
     if (due.length) await this.settleNotices(due, ...args);
+    if (roomConversation) {
+      const cards = await this.deps.tasks.list(
+        { kinds: ["work", "code"], requesterSessionId: id },
+        ...args
+      );
+      const dueCards = cards.filter(
+        (task) => task.requesterSessionId === id && task.notice === "due"
+      );
+      if (dueCards.length) await this.settleNotices(dueCards, ...args);
+    }
     if (!options?.stop) return;
     const session = await this.sessionOf(id, ...args);
     if (!session || session.orchestration || session.taskId) return;
@@ -7059,7 +8039,7 @@ export class TaskFlowService extends Service {
   /** Starts or continues the run of a task, once its folder and setup are ready. */
   private async launchAgent(
     taskId: string,
-    order: TaskOrder & { force?: boolean },
+    order: TaskOrder & { force?: boolean; preferredRunId?: string },
     holder: string,
     preclaimed: boolean,
     ...args: MaybeContextualArg<any>
@@ -7108,10 +8088,45 @@ export class TaskFlowService extends Service {
         return fresh;
       }
       this.assertAgent(fresh);
-      const prompt =
-        fresh.kind === "talk"
-          ? await this.talkPrompt(fresh, ...args)
-          : await this.promptOf(fresh, ...args);
+      let prompt: string;
+      if (fresh.kind === "talk") {
+        const roomId = await this.roomOfTalk(fresh, ...args);
+        if (roomId) {
+          const runId =
+            fresh.runId ?? (await this.roomContinuableRunId(fresh, ...args));
+          const prepared = await this.prepareRoomTurn(
+            fresh,
+            roomId,
+            runId,
+            ...args
+          );
+          if ("nothing" in prepared) {
+            const settled = await this.quiet(() =>
+              this.deps.tasks.settle(
+                fresh.id,
+                {
+                  status: "done",
+                  holder: null,
+                  waiting: null,
+                  notice: "due",
+                },
+                ...args
+              )
+            );
+            void this.follow(this.wake(roomId, ...args));
+            return settled ?? fresh;
+          }
+          await this.beginRoomTurn(roomId, fresh, prepared.openingId, ...args);
+          prompt = prepared.prompt;
+          if (runId && !fresh.runId) {
+            order = { ...order, preferredRunId: runId };
+          }
+        } else {
+          prompt = await this.talkPrompt(fresh, ...args);
+        }
+      } else {
+        prompt = await this.promptOf(fresh, ...args);
+      }
       const waitingNow = await this.waitingMessages(fresh, ...args);
       const messageId =
         force || !fresh.runId
@@ -7228,6 +8243,18 @@ export class TaskFlowService extends Service {
     const known = await this.deps.tasks
       .get(taskId, ...args)
       .catch(() => undefined);
+    if (known?.kind === "talk") {
+      const roomId = await this.roomOfTalk(known, ...args).catch(
+        () => undefined
+      );
+      if (roomId) {
+        const ended = await this.endTalk(known, reason, ...args).catch(
+          () => undefined
+        );
+        void this.follow(this.wake(roomId, ...args));
+        return ended ?? known;
+      }
+    }
     const requester = known?.requesterSessionId;
     const blocked = await this.park(
       taskId,
@@ -7248,6 +8275,68 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * The run of the agent this room talk would go on in, chosen as {@link startTalk} chooses it.
+   * @summary The newest earlier talk of the same agent in the same room whose run has no open
+   * task, whose conversation exists, is not archived, is in the workspace the run would work in
+   * and runs the revision of the agent now; `undefined` when a new conversation is due.
+   */
+  private async roomContinuableRunId(
+    task: TaskView,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const agentId = task.agentProfileId;
+    const requester = task.requesterSessionId;
+    if (!agentId) return undefined;
+    const runtime = await this.deps.profiles.runtimeForRun(
+      agentId,
+      undefined,
+      ...args
+    );
+    const requesterSession = requester
+      ? await this.sessionOf(requester, ...args)
+      : undefined;
+    const workspaceId = requesterSession?.workspaceId ?? task.workspaceId;
+    const all = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const candidates = all
+      .filter(
+        (entry) =>
+          entry.kind === "talk" &&
+          Boolean(entry.runId) &&
+          entry.id !== task.id &&
+          entry.requesterSessionId === requester &&
+          entry.agentProfileId === agentId &&
+          Boolean(entry.answerOnly) === Boolean(task.answerOnly)
+      )
+      .sort(
+        (left, right) =>
+          right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+      );
+    for (const candidate of candidates) {
+      const runId = candidate.runId!;
+      if (
+        all.some(
+          (entry) =>
+            entry.runId === runId &&
+            entry.id !== task.id &&
+            entry.status !== "done" &&
+            entry.status !== "cancelled"
+        )
+      ) {
+        continue;
+      }
+      const session = await this.sessionOf(runId, ...args);
+      if (!session) continue;
+      if (await this.archived(runId, ...args)) continue;
+      if ((session.workspaceId ?? undefined) !== (workspaceId ?? undefined)) {
+        continue;
+      }
+      if (session.agentRevision !== runtime.revision) continue;
+      return runId;
+    }
+    return undefined;
+  }
+
+  /**
    * Starts a talk, or goes on in the work conversation of the same pair.
    * @summary Inside one queue for the pair, it looks for the newest request of
    * the same conversation, agent and answer mode that has a run, whose run has
@@ -7260,7 +8349,7 @@ export class TaskFlowService extends Service {
   private async startTalk(
     task: TaskView,
     prompt: string,
-    order: TaskOrder & { force?: boolean },
+    order: TaskOrder & { force?: boolean; preferredRunId?: string },
     approveOnce: (() => Promise<unknown>) | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ runId: string; rootSessionId: string }> {
@@ -7292,7 +8381,14 @@ export class TaskFlowService extends Service {
           (left, right) =>
             right.createdAt - left.createdAt || right.id.localeCompare(left.id)
         );
-      for (const candidate of candidates) {
+      const ordered = order.preferredRunId
+        ? [...candidates].sort(
+            (left, right) =>
+              Number(right.runId === order.preferredRunId) -
+              Number(left.runId === order.preferredRunId)
+          )
+        : candidates;
+      for (const candidate of ordered) {
         const runId = candidate.runId!;
         if (
           all.some(
@@ -10332,6 +11428,7 @@ export class TaskFlowService extends Service {
       if (due.length) await this.settleNotices(due, ...args);
       return false;
     }
+    if (session.room) return this.deliverRoom(requester, ...args);
     if (
       session.agentProfileId &&
       (session.orchestration || session.agentMain) &&
@@ -11075,6 +12172,12 @@ export class TaskFlowService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    const raw = await this.deps.sessions
+      .getSession(sessionId, ...args)
+      .catch(() => undefined);
+    if (raw?.room) {
+      await this.closeRoom(sessionId, "cancelled", ...args);
+    }
     const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
     const touched = tasks.filter(
       (task) =>
@@ -11224,6 +12327,15 @@ export class TaskFlowService extends Service {
           task.holder,
           ...args
         );
+        return;
+      }
+    }
+    if (task.kind === "talk") {
+      const roomId = await this.roomOfTalk(task, ...args).catch(
+        () => undefined
+      );
+      if (roomId) {
+        await this.endTalk(task, why, ...args).catch(() => undefined);
         return;
       }
     }
@@ -14073,6 +15185,36 @@ export class TaskFlowService extends Service {
     );
   }
 
+  /** Registers again the open turn of each room whose talk still runs, after a start. */
+  private async recoverRoomTurns(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const { log } = (await this.logCtx(args, "recoverRoomTurns", true)).for(
+      this.recoverRoomTurns
+    );
+    const tasks = await this.deps.tasks.list({ kinds: ["talk"] }, ...args);
+    for (const task of tasks) {
+      if (task.status === "done" || task.status === "cancelled") continue;
+      if (!task.runId || !(await this.runActive(task, ...args))) continue;
+      const roomId = await this.roomOfTalk(task, ...args).catch(
+        () => undefined
+      );
+      if (!roomId) continue;
+      if (this.roomTurns.get(roomId)?.taskId === task.id) continue;
+      const openingId =
+        (await this.openingIdOf(task, ...args)) ?? `task-${task.id}`;
+      try {
+        await this.beginRoomTurn(roomId, task, openingId, ...args);
+      } catch (error: unknown) {
+        log.warn("Could not register the open turn of a room after a start", {
+          taskId: task.id,
+          roomId,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+  }
+
   /**
    * @description Continue the work that a stopped server left half done
    * @summary Runs once at the start of the server, after `listen`: every open
@@ -14114,6 +15256,8 @@ export class TaskFlowService extends Service {
         });
       }
     }
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.recoverRoomTurns(...args);
     if (this.deps.sessions.isClosing?.()) return;
     await this.recoverLeads(...args);
     if (this.deps.sessions.isClosing?.()) return;
@@ -16554,10 +17698,38 @@ export class TaskFlowService extends Service {
           const priority =
             PRIORITY_ORDER[left.priority] - PRIORITY_ORDER[right.priority];
           if (priority !== 0) return priority;
-          return left.createdAt - right.createdAt;
+          return (
+            left.createdAt - right.createdAt ||
+            (left.order ?? 0) - (right.order ?? 0) ||
+            left.id.localeCompare(right.id)
+          );
         });
+      const roomOfRequester = new Map<string, boolean>();
+      const occupiedRooms = new Set<string>();
+      for (const task of tasks) {
+        if (task.kind !== "talk" || !task.requesterSessionId) continue;
+        const requester = task.requesterSessionId;
+        if (!roomOfRequester.has(requester)) {
+          roomOfRequester.set(
+            requester,
+            await this.isRoom(requester, ...args)
+          );
+        }
+        if (!roomOfRequester.get(requester)) continue;
+        if (task.status === "in_progress" || task.holder || task.notice === "due") {
+          occupiedRooms.add(requester);
+        }
+      }
       const picked: Array<{ taskId: string; holder: string }> = [];
       for (const task of candidates) {
+        if (
+          task.kind === "talk" &&
+          task.requesterSessionId &&
+          roomOfRequester.get(task.requesterSessionId) &&
+          occupiedRooms.has(task.requesterSessionId)
+        ) {
+          continue;
+        }
         const key = countKey(task);
         let limit = defaultLimit;
         if (task.requesterSessionId && task.teamId) {
@@ -16593,6 +17765,13 @@ export class TaskFlowService extends Service {
         }
         running.set(key, (running.get(key) ?? 0) + 1);
         if (usesFolder) busyFolders.add(this.folderKey(task));
+        if (
+          task.kind === "talk" &&
+          task.requesterSessionId &&
+          roomOfRequester.get(task.requesterSessionId)
+        ) {
+          occupiedRooms.add(task.requesterSessionId);
+        }
         picked.push({ taskId: task.id, holder });
       }
       return picked;

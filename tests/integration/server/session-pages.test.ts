@@ -179,4 +179,13 @@ describe("harness server integration: conversations by page", () => {
     expect(ids(archived.agents)).not.toContain("agent-old");
     expect(archived.total).toBe(total);
   });
+
+  it("a room older than the first page is in the list of the agents, and the others do not count it", async () => {
+    const before = await read(`?workspace=${workspaceId}&limit=10`);
+    await talk("room-old", 0, { room: { members: [] } });
+    const first = await read(`?workspace=${workspaceId}&limit=10`);
+    expect(ids(first.agents)).toEqual(["room-old"]);
+    expect(ids(first.rows)).not.toContain("room-old");
+    expect(first.total).toBe(before.total);
+  });
 });
