@@ -137,9 +137,7 @@
       [ngx-decaf-tooltip]="{ text: ('harness.workspaces.preview.contents' | translate), limit: 0, position: 'bottom' }"
       [ariaHasPopup]="'menu'"
       [ariaExpanded]="navOpen()"
-      [attr.aria-haspopup]="'menu'"
-      [attr.aria-expanded]="navOpen()"
-      [attr.aria-controls]="navUid()"
+      [ariaControls]="navUid()"
       (clickEvent)="toggleNav($event)"
     >
       <ngx-decaf-icon name="list" [size]="14" aria-hidden="true" />

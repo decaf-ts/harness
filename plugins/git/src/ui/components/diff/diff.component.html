@@ -126,6 +126,10 @@
                 (activeLineChange)="embedded() ? onCommentLine($event) : null"
                 [rangeEnd]="embedded() ? commentRangeEnd() : null"
                 (rangeEndChange)="embedded() ? commentRangeEnd.set($event) : null"
+                [markAnchor]="embedded() ? markAnchor() : null"
+                (markAnchorChange)="embedded() ? markAnchor.set($event) : null"
+                [markEnd]="embedded() ? markEnd() : null"
+                (markEndChange)="embedded() ? markEnd.set($event) : null"
               />
               @for (note of item.notes; track $index) {
                 <p [class]="theme.note">{{ note }}</p>

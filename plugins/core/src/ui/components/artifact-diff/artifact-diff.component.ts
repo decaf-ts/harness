@@ -14,7 +14,6 @@ import {
   input,
   model,
   output,
-  signal,
   untracked,
 } from "@angular/core";
 import {
@@ -266,10 +265,10 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   readonly activeLine = model<string | null>(null);
   /** Key (`<side>:<number>`) of the last line of the range, on the side of `activeLine`; `null` for one line. */
   readonly rangeEnd = model<string | null>(null);
-  /** Key (`<side>:<number>`) of the first marked line; marks are shown while no footer is open. */
-  private readonly markAnchor = signal<string | null>(null);
-  /** Key (`<side>:<number>`) of the last marked line on the anchor's side; `null` for one marked line. */
-  private readonly markEnd = signal<string | null>(null);
+  /** Key (`<side>:<number>`) of the first marked line; marks are shown while no footer is open. Two-way model so a host that remounts the diff can keep the mark. */
+  readonly markAnchor = model<string | null>(null);
+  /** Key (`<side>:<number>`) of the last marked line on the anchor's side; `null` for one marked line. Two-way model like {@link markAnchor}. */
+  readonly markEnd = model<string | null>(null);
   /** The line action was pressed. */
   readonly lineActionEvent = output<ArtifactDiffLineAction>();
 

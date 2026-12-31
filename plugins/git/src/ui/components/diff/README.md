@@ -39,7 +39,8 @@ Contracts:
   adds the comment to `DcfHarnessGitCommentsService` (composer chip).
 - Embedded state lives outside the row (`helpers/diff-state.ts`, `DcfHarnessGitDiffStateStore`,
   one store per Changes panel, keyed by file and reload key): the loaded patch, folds, show-all-rows,
-  open line comment with its range and its typed text come back unchanged when the row scrolls out
+  open line comment with its range and its typed text, and the marked lines (`markAnchor`/`markEnd`)
+  come back unchanged when the row scrolls out
   of the window and enters it again, with no second diff read while the reload key is the same.
   Nothing stale is kept: the panel drops a path's state when it leaves the file list and drops all
   state on a branch or HEAD change, and the reload key includes the checkout identity.

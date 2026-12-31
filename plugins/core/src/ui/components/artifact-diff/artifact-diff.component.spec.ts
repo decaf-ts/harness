@@ -186,6 +186,8 @@ describe("DcfHarnessGitArtifactDiffComponent", () => {
       [lineFooter]="footer"
       [lineTemplate]="draw"
       [(activeLine)]="active"
+      [(markAnchor)]="markAnchor"
+      [(markEnd)]="markEnd"
     />
   `,
 })
@@ -197,6 +199,8 @@ class OptionsHostComponent {
   readonly bar = signal(false);
   readonly action = signal<string | undefined>(undefined);
   readonly active = signal<string | null>(null);
+  readonly markAnchor = signal<string | null>(null);
+  readonly markEnd = signal<string | null>(null);
 }
 
 describe("DcfHarnessGitArtifactDiffComponent options", () => {
@@ -350,6 +354,26 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
     numbers()[1].querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     fixture.detectChanges();
     expect(html.querySelectorAll('[data-line-selected="true"]')).toHaveLength(0);
+  });
+
+  it("[GP-C49] keeps the mark through the markAnchor and markEnd models", () => {
+    const fixture = mountOptions();
+    const html = root(fixture);
+    const numbers = (): HTMLElement[] => [...html.querySelectorAll<HTMLElement>('[data-slot="line-number"]')];
+    const selected = (): number => html.querySelectorAll('[data-line-selected="true"]').length;
+    // A host that remounts the diff restores the mark by setting the models.
+    fixture.componentInstance.markAnchor.set("current:1");
+    fixture.componentInstance.markEnd.set("current:2");
+    fixture.detectChanges();
+    expect(selected()).toBe(2);
+    expect(numbers()[0].getAttribute("aria-pressed")).toBe("true");
+    expect(numbers()[2].getAttribute("aria-pressed")).toBe("true");
+    // Clicking a line number writes the models back to the host.
+    numbers()[1].querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.markAnchor()).toBe("previous:2");
+    expect(fixture.componentInstance.markEnd()).toBeNull();
+    expect(selected()).toBe(1);
   });
 
   it("[GP-C49] marks and extends from the keyboard and keeps the + Shift-click range", () => {

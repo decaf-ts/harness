@@ -77,7 +77,7 @@ with `comments !== false`):
   extends the range.
 - Without `lineFooter` line numbers stay plain spans and nothing changes.
 
-The git diff keeps comment drafts in `helpers/diff-state.ts` across windowed rows;
+The git diff keeps comment drafts and marked lines (`markAnchor`/`markEnd`) in `helpers/diff-state.ts` across windowed rows;
 closing a box clears the draft on the anchor line change as before.
 
 ### Open file from Changes in a modal

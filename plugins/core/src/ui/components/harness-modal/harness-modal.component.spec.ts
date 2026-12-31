@@ -57,6 +57,8 @@ class StackHostComponent {
       contentClassName="caller-body"
       titleClassName="caller-title"
       [headless]="headless()"
+      [bodySize]="bodySize()"
+      [maxHeight]="maxHeight()"
       [fullscreenToggle]="true"
       [resizable]="true"
       (closeEvent)="closed.push(1)"
@@ -77,6 +79,8 @@ class StackHostComponent {
 class SlotsHostComponent {
   readonly open = signal(true);
   readonly headless = signal(false);
+  readonly bodySize = signal<"default" | "blank">("default");
+  readonly maxHeight = signal<"inherit" | "auto">("inherit");
   readonly body = signal(true);
   readonly nested = signal(true);
   readonly footer = signal(true);
@@ -510,6 +514,28 @@ describe('DcfHarnessModalComponent', () => {
       expect(byTestId(fixture, 'content')).toBe(content);
     });
 
+    it('[C33] bodySize blank drops the dialog and body padding, keeping the header and footer', () => {
+      const fixture = render(SlotsHostComponent);
+      const dialog = (): HTMLElement => dialogOf(fixture)!;
+      const body = (): HTMLElement => byTestId(fixture, 'modal-body')!;
+      expectClasses(dialog(), theme.framed);
+      expectClasses(body(), theme.body);
+      fixture.componentInstance.bodySize.set('blank');
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.framedBlank);
+      expectClasses(dialog(), 'gap-4 p-5', false);
+      expectClasses(body(), theme.bodyBlank);
+      expectClasses(body(), '-mx-5 -my-1 px-5 py-1', false);
+      expect(body().className).not.toContain('px-5');
+      expect(body().className).not.toContain('py-1');
+      expectClasses(byTestId(fixture, 'modal-header'), theme.header);
+      expectClasses(byTestId(fixture, 'modal-footer'), theme.footer);
+      fixture.componentInstance.bodySize.set('default');
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.framed);
+      expectClasses(body(), theme.body);
+    });
+
     it('[C17] names the close button with the translation, or with closeLabel as given', () => {
       const { fixture } = mount();
       expect(innerButton(fixture, 'modal-close').getAttribute('aria-label')).toBe('Close it');
@@ -694,6 +720,56 @@ describe('DcfHarnessModalComponent', () => {
       expect(inlineSize(fixture)).toEqual(expected);
       expectClasses(dialogOf(fixture), theme.resized);
       expectClasses(dialogOf(fixture), theme.size.default, false);
+    });
+
+    it('[C32] caps the dialog height per size preset and drops the cap for auto, fullscreen and a resize', () => {
+      const { fixture } = mount({ fullscreenToggle: true, resizable: true, size: 'large' });
+      const dialog = (): HTMLElement => dialogOf(fixture)!;
+      for (const preset of presets) {
+        fixture.componentRef.setInput('size', preset);
+        fixture.detectChanges();
+        expectClasses(dialog(), theme.heightCap[preset]);
+        if (theme.heightCap[preset] !== theme.uncapped) {
+          expectClasses(dialog(), theme.uncapped, false);
+        }
+      }
+      fixture.componentRef.setInput('size', 'large');
+      fixture.componentRef.setInput('maxHeight', 'auto');
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.uncapped);
+      expectClasses(dialog(), theme.heightCap.large, false);
+
+      fixture.componentRef.setInput('maxHeight', 'inherit');
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.heightCap.large);
+
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.uncapped);
+      expectClasses(dialog(), theme.heightCap.large, false);
+      innerButton(fixture, 'modal-fullscreen').click();
+      fixture.detectChanges();
+      expectClasses(dialog(), theme.heightCap.large);
+
+      layout(fixture);
+      drag(fixture, 100, 50);
+      expectClasses(dialog(), theme.resized);
+      expectClasses(dialog(), theme.uncapped);
+      expectClasses(dialog(), theme.heightCap.large, false);
+    });
+
+    it('[C33] renders the uncapped and blank-body theme slots through the DOM', () => {
+      const fixture = render(SlotsHostComponent);
+      fixture.componentInstance.maxHeight.set('auto');
+      fixture.componentInstance.bodySize.set('blank');
+      fixture.detectChanges();
+      const dialog = dialogOf(fixture)!;
+      expectClasses(dialog, theme.uncapped);
+      expectClasses(dialog, theme.framedBlank);
+      expectClasses(dialog, 'gap-4 p-5', false);
+      const body = byTestId(fixture, 'modal-body')!;
+      expectClasses(body, theme.bodyBlank);
+      expectClasses(body, '-mx-5 -my-1 px-5 py-1', false);
     });
 
     it('[C26] ignores other pointers and secondary buttons', () => {

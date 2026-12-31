@@ -250,6 +250,12 @@ describe('HarnessFilePreviewComponent', () => {
       expect(toggle.querySelector('button')?.getAttribute('aria-label')).toBe('harness.workspaces.preview.contents');
       expect(toggle.hasAttribute('title')).toBe(false);
       expect(toggle.querySelector('button')?.hasAttribute('title')).toBe(false);
+      const navButton = toggle.querySelector('button')!;
+      const controls = navButton.getAttribute('aria-controls')!;
+      expect(controls).toMatch(/-nav$/);
+      expect(toggle.hasAttribute('aria-controls')).toBe(false);
+      expect(navButton.getAttribute('aria-haspopup')).toBe('menu');
+      expect(navButton.getAttribute('aria-expanded')).toBe('false');
       expect(Array.from(root.querySelectorAll('[data-slug]')).map((title) => [title.tagName, title.getAttribute('data-slug')])).toEqual([
         ['H1', 'the-api-v2'],
         ['H2', 'use'],
@@ -257,6 +263,8 @@ describe('HarnessFilePreviewComponent', () => {
       ]);
       (toggle.querySelector('button') ?? toggle).click();
       await new Promise((resolve) => setTimeout(resolve));
+      expect(navButton.getAttribute('aria-expanded')).toBe('true');
+      expect(document.getElementById(controls)).not.toBeNull();
       const rows = ['heading-0', 'heading-1', 'heading-2'].map((id) =>
         document.querySelector<HTMLElement>(`[data-testid="harness-file-preview-nav-${id}"]`)
       );

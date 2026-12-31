@@ -318,6 +318,55 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     expect(document.activeElement).toBe(scroll);
   });
 
+  it("[GP-V5] keeps marked lines across scrolling a row out", async () => {
+    const patch = [
+      "diff --git a/src/file0.ts b/src/file0.ts",
+      "--- a/src/file0.ts",
+      "+++ b/src/file0.ts",
+      "@@ -1,2 +1,2 @@",
+      "-old1",
+      "-old2",
+      "+new1",
+      "+new2",
+    ].join("\n");
+    await mount(statusOf(30), {
+      setup: (value) => {
+        value.diff.mockImplementation((async (_workspaceId: string, path?: string) => {
+          if (path === "src/file0.ts") return { diff: patch };
+          return { diff: FAKE_PATCH };
+        }) as never);
+      },
+    });
+    const block0 = () => block("src/file0.ts")!;
+    const pressIn = (scope: HTMLElement, id: string, shiftKey = false) => {
+      const host = scope.querySelector<HTMLElement>(`[data-testid="${id}"]`)!;
+      (host.querySelector("button") ?? host).dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true, shiftKey }));
+      fixture!.detectChanges();
+    };
+    const marked = () => Array.from(block0().querySelectorAll<HTMLElement>('[data-line-selected="true"]'));
+    await until(() => expect(block0().querySelector('[data-testid="artifact-diff-number-previous-1"]')).toBeTruthy());
+    pressIn(block0(), "artifact-diff-number-previous-1");
+    pressIn(block0(), "artifact-diff-number-previous-2", true);
+    await until(() => expect(marked()).toHaveLength(2));
+
+    const scroll = one("git-diff-scroll")!;
+    scroll.scrollTop = 5000;
+    scroll.dispatchEvent(new Event("scroll"));
+    fixture!.detectChanges();
+    await settle();
+    expect(block("src/file0.ts")).toBeNull();
+
+    scroll.scrollTop = 0;
+    scroll.dispatchEvent(new Event("scroll"));
+    fixture!.detectChanges();
+    await until(() => expect(block("src/file0.ts")).toBeTruthy());
+    await until(() => expect(marked()).toHaveLength(2));
+    for (const number of [1, 2]) {
+      const button = block0().querySelector<HTMLElement>(`[data-testid="artifact-diff-number-previous-${number}"]`);
+      expect(button?.getAttribute("aria-pressed")).toBe("true");
+    }
+  });
+
   it("[GP-V6] a branch checkout in All branch changes reads the new diff and drops kept state and drafts", async () => {
     let branch = "branchA";
     const patchOf = (side: string) =>

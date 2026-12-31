@@ -2,7 +2,8 @@
 
 `ngx-decaf-harness-file-editor`: the editor of one workspace file.
 
-Inputs: `workspaceId`, `path`, `root` (keys the draft), `file` (`content`, `version`, `writable`).
+Inputs: `workspaceId`, `path`, `root` (keys the draft), `file` (`content`, `version`, `writable`),
+`hideSave` (leaves the save button out of the bar; Ctrl+S still saves).
 Public: `dirty()`, `save()`, `confirmDiscard()`.
 
 CodeMirror is built in the shared `ngx-decaf-harness-text-editor` of the core plugin; this editor

@@ -40,7 +40,7 @@ Layout and behavior:
   drawn, with spacer divs for the rest; measured row heights replace the estimates (33 px collapsed,
   400 px expanded) as rows render and are dropped when a row's expanded state changes, even off
   screen. An expanded diff is created and read only while its row is in the window, but its loaded
-  patch, folds, show-all-rows, open comment range and typed drafts live in the panel's
+  patch, folds, show-all-rows, open comment range, marked lines and typed drafts live in the panel's
   `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a row that scrolls back keeps them
   and reads no diff again while its reload key is unchanged. The kept state of a path is dropped
   when the path leaves the file list, and every kept state is dropped when the checked-out branch

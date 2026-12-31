@@ -415,6 +415,19 @@ describe("DcfHarnessFileEditorComponent", () => {
     again.fixture.destroy();
   });
 
+  it("hides the save button with hideSave while Ctrl+S still saves", async () => {
+    const { fixture, type } = await mount(true);
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-files-save"]')).not.toBeNull();
+    fixture.componentRef.setInput("hideSave", true);
+    fixture.detectChanges();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-files-save"]')).toBeNull();
+    type("two");
+    const root = (fixture.nativeElement as HTMLElement).querySelector('[data-testid="workspace-files-editor"]')!;
+    root.dispatchEvent(new KeyboardEvent("keydown", { key: "s", ctrlKey: true, bubbles: true, cancelable: true }));
+    await vi.waitFor(() => expect(transport.save).toHaveBeenCalledWith("w1", "a.ts", "two", "v1"));
+    fixture.destroy();
+  });
+
   it("B4 draws line numbers", async () => {
     const { fixture } = await mount(true);
     const element = fixture.nativeElement as HTMLElement;

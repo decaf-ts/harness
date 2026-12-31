@@ -5702,6 +5702,16 @@
         "default": "\"\"",
         "required": false
       },
+      "markAnchor": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "markEnd": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "previous": {
         "type": "string | readonly string[]",
         "default": "\"\"",
@@ -5757,6 +5767,12 @@
       },
       "localeChange": {
         "type": "string"
+      },
+      "markAnchorChange": {
+        "type": "string | null"
+      },
+      "markEndChange": {
+        "type": "string | null"
       },
       "rangeEndChange": {
         "type": "string | null"

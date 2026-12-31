@@ -2,7 +2,7 @@
  * @module harness-git/ui/helpers/diff-state
  * @description State of an embedded diff kept across its row leaving the virtual window.
  * @summary The windowed Changes panel destroys the row of an expanded file when it scrolls
- * away. The loaded patch, folds, comments and comment drafts live here, keyed by file, so the
+ * away. The loaded patch, folds, comments, marks and comment drafts live here, keyed by file, so the
  * row comes back as it was left and reads no diff again while its reload key is unchanged.
  */
 import { Injectable, signal, type WritableSignal } from "@angular/core";
@@ -28,6 +28,10 @@ export interface GitDiffState {
   readonly foldReveals: WritableSignal<ReadonlyMap<string, GitFoldReveal>>;
   readonly commentLine: WritableSignal<string | null>;
   readonly commentRangeEnd: WritableSignal<string | null>;
+  /** Key (`<side>:<number>`) of the first marked line, or `null` when nothing is marked. */
+  readonly markAnchor: WritableSignal<string | null>;
+  /** Key (`<side>:<number>`) of the last marked line on the anchor's side, or `null` for one line. */
+  readonly markEnd: WritableSignal<string | null>;
   /** Text typed in the open line or range comment box. */
   readonly commentDraft: WritableSignal<string>;
 }
@@ -45,6 +49,8 @@ export function createDiffState(key: string): GitDiffState {
     foldReveals: signal<ReadonlyMap<string, GitFoldReveal>>(new Map()),
     commentLine: signal<string | null>(null),
     commentRangeEnd: signal<string | null>(null),
+    markAnchor: signal<string | null>(null),
+    markEnd: signal<string | null>(null),
     commentDraft: signal(""),
   };
 }
@@ -61,6 +67,8 @@ export function resetDiffState(state: GitDiffState, key = state.key): void {
   state.foldReveals.set(new Map());
   state.commentLine.set(null);
   state.commentRangeEnd.set(null);
+  state.markAnchor.set(null);
+  state.markEnd.set(null);
   state.commentDraft.set("");
 }
 

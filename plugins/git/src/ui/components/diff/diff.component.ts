@@ -235,6 +235,12 @@ export class DcfHarnessGitDiffComponent implements OnInit, OnDestroy {
   protected get commentRangeEnd(): WritableSignal<string | null> {
     return this.state.commentRangeEnd;
   }
+  protected get markAnchor(): WritableSignal<string | null> {
+    return this.state.markAnchor;
+  }
+  protected get markEnd(): WritableSignal<string | null> {
+    return this.state.markEnd;
+  }
   protected get commentDraft(): WritableSignal<string> {
     return this.state.commentDraft;
   }

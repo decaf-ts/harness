@@ -17,6 +17,7 @@ gen-ui `diff` block draws one per file with `showHeader`.
 | `lineFooter` | template drawn under the line whose `+` was pressed; gets the line (`$implicit`), its `side`, its `key`, its `range` (`{ side, from, to }`) and `close`. Its presence turns line numbers into controls and enables marks |
 | `activeLine` | two-way model of the key (`<side>:<number>`) of the anchor line whose footer is open, or `null` |
 | `rangeEnd` | two-way model of the key (`<side>:<number>`) of the last line of the range on the anchor's side, or `null` for one line |
+| `markAnchor`, `markEnd` | two-way models of the marked lines (`markAnchor` the first key, `markEnd` the last on its side or `null` for one line), so a host that remounts the diff can keep the mark; marks are shown while no footer is open |
 | `lineActionEvent` | output with `{ key, side, line }` when a `+` opens a new footer |
 | `theme` | class slots merged over `artifactDiffTheme` |
 | `className` | classes joined to the root |
