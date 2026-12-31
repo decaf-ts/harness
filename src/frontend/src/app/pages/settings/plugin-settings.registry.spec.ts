@@ -201,7 +201,7 @@ describe('agents settings section', () => {
 });
 
 describe('board settings section', () => {
-  it('is the layout of its plugin, and shows only the switch while the plugin is off', async () => {
+  it('the board sections show only the switch while the plugin is off', async () => {
     const entry = findPluginSettings('board')!;
     expect(entry).toMatchObject({
       plugin: 'board',

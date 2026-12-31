@@ -84,7 +84,8 @@ export class BoardService extends Service {
    * else the one of the workspace, else every column — ordered by the column
    * service. Each card goes to the column {@link placeOf} answers; a card no
    * visible column holds is left out. `total` is the number of cards of the
-   * column.
+   * column and `revision` is the revision of its scope row (`0` when the scope
+   * has none), the value a change of the column sends as `expectedRevision`.
    * @param {object} [filter] - optional project, workspace and conversation scope.
    * @param {string} [filter.projectId] - restrict the board to one project.
    * @param {string} [filter.workspaceId] - restrict the board to one workspace.
