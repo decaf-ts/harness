@@ -2572,6 +2572,38 @@ describe('HarnessWorkflowCanvas', () => {
     );
   });
 
+  it('reads the averages again when an update brings a finished run', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    api.workflowRunsPage.mockReturnValue(of({ runs: [], total: 0 }));
+    const fixture = mount();
+    await selectFirst(fixture);
+    const reads = api.workflowAverages.mock.calls.length;
+    expect(reads).toBeGreaterThanOrEqual(1);
+
+    const workflowsUpdate = updates.observed.find((entry) => entry.name === WORKFLOWS_UPDATES);
+    expect(workflowsUpdate?.id).toBe('all');
+    api.workflowRunsPage.mockReturnValueOnce(
+      of({
+        runs: [workflowRunView({ id: 'run-running', workflowId: 'wf-1', status: 'running', startedAt: Date.now() })],
+        total: 1,
+      })
+    );
+    workflowsUpdate!.changed();
+    await settleFixture(fixture);
+    expect(api.workflowAverages).toHaveBeenCalledTimes(reads);
+
+    api.workflowRunsPage.mockReturnValueOnce(
+      of({
+        runs: [workflowRunView({ id: 'run-ended', workflowId: 'wf-1', status: 'succeeded', startedAt: Date.now() })],
+        total: 1,
+      })
+    );
+    workflowsUpdate!.changed();
+    await settleFixture(fixture);
+    expect(api.workflowAverages).toHaveBeenCalledTimes(reads + 1);
+    expect(api.workflowAverages).toHaveBeenLastCalledWith('wf-1');
+  });
+
   it('shows what the trigger received, by page, and opens its run', async () => {
     const flow = workflowBody();
     api.workflows.mockReturnValue(of([flow]));
@@ -2864,6 +2896,26 @@ describe('HarnessWorkflowCanvas', () => {
     expect(component.zoom()).toBe(1.5);
     expect(scroll.scrollLeft).toBeCloseTo(150);
     expect(scroll.scrollTop).toBeCloseTo(80);
+
+    clickButton(fixture, 'workflow-fit');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(0.35);
+    expect(scroll.scrollLeft).toBe(0);
+    expect(scroll.scrollTop).toBe(0);
+
+    clickButton(fixture, 'workflow-zoom-reset');
+    await settleFixture(fixture);
+    clickButton(fixture, 'workflow-zoom-out');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(0.9);
+
+    clickButton(fixture, 'workflow-zoom-reset');
+    await settleFixture(fixture);
+    for (let step = 0; step < 2; step += 1) {
+      clickButton(fixture, 'workflow-zoom-in');
+      await settleFixture(fixture);
+    }
+    expect(component.zoom()).toBe(1.5);
 
     const key = async (name: string, extra: KeyboardEventInit = {}): Promise<void> => {
       scroll.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, ...extra }));

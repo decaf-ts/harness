@@ -1044,8 +1044,10 @@ export class HarnessWorkflowCanvas
       .subscribe({
         next: (page) => {
           if (this.selected()?.id !== id) return;
-          this.runs.set(mergeRuns(page?.runs ?? [], this.runs()));
+          const first = page?.runs ?? [];
+          this.runs.set(mergeRuns(first, this.runs()));
           this.runsTotal.set(page?.total ?? 0);
+          if (first.some((run) => isWorkflowRunTerminal(run.status))) this.loadAverages(id);
         },
         error: () => undefined,
       });
