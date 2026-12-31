@@ -57,7 +57,8 @@ While the plugin is on, its `start()` listens to the notices of the tab (`DcfHar
 ## The page and the limits
 
 The Usage page and the usage section of the settings draw the same screen with the tabs **Overview**, **Conversations**,
-**Agents**, **Budgets** and **Statement** (the full map is in `src/ui/components/screens/README.md`). Overview reads the calls of the
+**Agents**, **Budgets** and **Statement** (the full map is in `src/ui/components/screens/README.md`). An alert over the tabs
+names the worst limit at alert or reached and opens Budgets. Overview reads the calls of the
 chosen period (7, 14, 30 or 92 days), the first page of calls, the names of the projects, tasks and agents from core
 `GET /ai/cost/names`, the budgets of `GET /ai/budgets` and the accounts of `GET /usage/accounts` together; it shows the
 tiles (the savings tile shows the money the cache saved and the share of the prompt that came from it), the charts with
@@ -75,9 +76,10 @@ present one and the eleven before): one line for each project and currency, name
 project last, the calls with no known price counted in a note under the table, and a total row for each currency. The
 address of `/usage` keeps the open tab and project (`?view=statement` included); in the settings the open tab stays in
 memory. When the plugin is off the page leads Home; the limits and `/ai/cost` stay in core. The report endpoints
-(`/ai/cost/names`, `/ai/cost/sessions`, `/ai/cost/agents`, `/ai/cost/statement`, `/ai/cost/page?sessionId=`) live in core
-`CostReportService` and `CostService`, and the `attempt` of a task try reaches each saved call through
-`AgenticRunService` and the agent loop.
+(`/ai/cost/names`, `/ai/cost/sessions`, `/ai/cost/agents`, `/ai/cost/statement`, `/ai/cost/estimate`, `/ai/cost/page?sessionId=`)
+live in core `CostReportService` and `CostService`, and the `attempt` of a task try reaches each saved call through
+`AgenticRunService` and the agent loop. The composer footer and the card drawer of a task read `/ai/cost/estimate` for
+what the next message or the rest of the task may cost.
 
 ### The columns of the files
 

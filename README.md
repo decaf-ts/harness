@@ -2180,12 +2180,12 @@ curl -X PUT 'http://127.0.0.1:PORT/ai/budget' \
 `PUT /ai/budget` validates the update (limit greater than zero, three-letter
 currency, `0 < warningThreshold <= hardStopThreshold`, non-negative per-provider
 caps), persists it, and returns the recomputed view. The Usage screen's
-**Budgets & caps** editor writes through this route and re-populates from the
-response; the budget meter, thresholds, and provider limits on the page read
-`GET /ai/budget`, not a fixture or hard-coded value. The state badge reflects
-persisted spend against the thresholds and is a reporting signal, not a
-model-call gate. Model fallback editing stays in the `/routing` editor, which
-the budget editor's fallback action opens.
+**Budgets** tab and its **Change** window write through this route and
+re-populate from the response; the budget meter, thresholds, and provider limits
+on the page read `GET /ai/budgets`, not a fixture or hard-coded value. The state
+reflects persisted spend against the thresholds and gates the next model call
+(`BudgetGate`). Model fallback editing stays in the `/routing` editor, which the
+budget editor's fallback action opens.
 
 ### Evals and prompt evaluation
 
@@ -2233,8 +2233,8 @@ Providers, Runners, and Usage are composable plugins
 (`/providers`, `/runners`, `/usage`). The screens belong to their plugins
 (`plugins/providers/src/ui`, `plugins/runners/src/ui`, `plugins/usage/src/ui`); their pre-merge
 host routes are not mounted in the merged `AppRoutes`; the usage screens
-(`plugins/usage/src/ui`) and show at `/usage` and in the Usage tab of Settings,
-Providers. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
+(`plugins/usage/src/ui`) and show at `/usage` and in the Usage section of
+Settings. The `/providers`, `/runners`, and `/ai/cost|budget` APIs remain.
 Providers and Usage are on by default. Enable
 them through the allowlist or patch overlay:
 

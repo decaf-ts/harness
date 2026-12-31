@@ -294,7 +294,7 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
   );
 
   void itReportsOnFailure(
-    "selects a workspace key for an explicit workspace scope",
+    "selects the key of the folder's project for an explicit workspace scope",
     async () => {
       const { workspaceId } = await seedScopedBindings();
       const { service } = await bootService();
@@ -306,9 +306,9 @@ describe("per-request LLM credential scope (DeepSeek provider + real scoping)", 
 
       const report = newReport();
       report.assertToBe(
-        `Bearer ${WORKSPACE_SECRET}`,
+        `Bearer ${PROJECT_SECRET}`,
         authorization(calls[0]),
-        "workspace-scoped key"
+        "the key of the folder's project"
       );
       await submitReport(reporter, report, {
         data: { header: authorization(calls[0]) },
