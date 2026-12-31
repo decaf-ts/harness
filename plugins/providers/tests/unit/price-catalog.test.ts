@@ -88,6 +88,22 @@ describe("PriceCatalog", () => {
     }
   });
 
+  it("refreshes after 24 hours, and after 1 hour when a download fails", async () => {
+    let answer = ok;
+    const { catalog } = catalogOf(() => answer());
+    open.push(catalog);
+    const spy = vi.spyOn(globalThis, "setTimeout");
+    try {
+      await catalog.refresh();
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), 24 * 3_600_000);
+      answer = () => new Response("no", { status: 500 });
+      await catalog.refresh();
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), 3_600_000);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
   it("asks once, only for an address it could know, and not when turned off", async () => {
     const off = ["false", "0", "off"].map((value) => catalogOf(ok, { HARNESS__PROVIDERS__PRICE_CATALOG: value }));
     for (const { catalog, fetchImpl } of off) {

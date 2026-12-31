@@ -5,7 +5,7 @@ Run node: `npx vitest run tests/unit/core/cost/price-layers.test.ts plugins/prov
 Run screen: `npm run test:frontend -- "../../../plugins/providers/src/ui/components/models/models.component.spec.ts"`
 Plan: `workdocs/ai/specs/features/model-price/plan.md`
 
-14 checks in 2 slices · 3 one-way doors · 0 open
+16 checks in 2 slices · 3 one-way doors · 0 open
 
 ## Checks
 
@@ -57,6 +57,9 @@ Proof: run node | ✓ keeps the built-in price behind a price typed before the b
 
 **C15** - A call reporting cache read or cache write tokens under a typed or catalog price that names no cache rate is priced at the input rate (AC 6)
 Proof: run node | ✓ prices of the registered models prices cache tokens at the input rate when the typed or catalog price names no cache rate
+
+**C16** - The catalog download repeats every 24 hours, and after 1 hour when it fails (AC 17)
+Proof: run node | ✓ PriceCatalog refreshes after 24 hours, and after 1 hour when a download fails
 
 ## Coverage
 
