@@ -1,6 +1,7 @@
 export * from "./access";
 export * from "./config";
 export * from "./errors";
+export * from "./DirectoryPickService";
 export * from "./HostController";
 export * from "./HostShellController";
 export * from "./PluginInventoryService";

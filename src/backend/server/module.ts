@@ -96,6 +96,7 @@ import { AgentHierarchyController } from "./controllers/hierarchies.controller";
 import { HostController } from "./host/HostController";
 import { HostShellController } from "./host/HostShellController";
 import { HostAccessGuard } from "./host/access";
+import "./host/DirectoryPickService";
 import "./host/open-in-app/OpenInAppService";
 import "./host/PluginInventoryService";
 import "./host/StaticShellService";

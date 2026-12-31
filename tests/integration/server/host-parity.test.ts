@@ -3,6 +3,12 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
+import { withRemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import {
+  isLocalPersonRequest,
+  type DirectoryPickerOutcome,
+  type DirectoryPickerPlan,
+} from "../../../src/backend/server/host/DirectoryPickService";
 import { bootHarness, request, serverUrl } from "./server-support";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 
@@ -22,6 +28,11 @@ type HostServer = Awaited<ReturnType<typeof bootHarness>>;
 
 interface OpenInAppSeam {
   configure(options: Record<string, unknown>): unknown;
+}
+
+interface DirectoryPickSeam {
+  configure(options: Record<string, unknown>): unknown;
+  reset(): unknown;
 }
 
 async function jsonRequest<T = any>(
@@ -47,6 +58,14 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
   let shellRoot = "";
   let workspace = "";
   let workspaceFile = "";
+  let directoryPick: DirectoryPickSeam;
+  let pickRun: (
+    plan: DirectoryPickerPlan,
+    signal: AbortSignal
+  ) => Promise<DirectoryPickerOutcome> = async () => ({
+    code: 1,
+    stdout: "",
+  });
 
   beforeAll(async () => {
     for (const key of HOST_ENV_KEYS) {
@@ -95,6 +114,22 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
       isDirectory: async () => false,
       resolveExecutable: async (name: string) =>
         name === "code" ? "/usr/bin/code" : null,
+    });
+
+    directoryPick = Service.get(
+      "harness-host-directory-pick"
+    ) as unknown as DirectoryPickSeam;
+    directoryPick.configure({
+      platform: "linux",
+      env: { DISPLAY: ":99", PATH: "/usr/bin:/bin", HOME: workspace },
+      resolveExecutable: async (name: string) =>
+        name === "zenity" ? "/usr/bin/zenity" : null,
+      isDirectory: async (path: string) =>
+        path === workspace || path === join(workspace, "sub"),
+      run: (
+        plan: DirectoryPickerPlan,
+        signal: AbortSignal
+      ): Promise<DirectoryPickerOutcome> => pickRun(plan, signal),
     });
   });
 
@@ -189,6 +224,143 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
       { path: workspace }
     );
     expect(missingName.status).toBe(400);
+  });
+
+  it("offers the folder chooser only to the local person and returns the chosen folder", async () => {
+    expect(
+      isLocalPersonRequest({
+        headers: withRemoteVisitor(
+          {},
+          { id: "device-1", label: "phone", terminal: false, access: "full" }
+        ),
+        socket: { remoteAddress: "127.0.0.1" },
+      })
+    ).toBe(false);
+    expect(
+      isLocalPersonRequest({
+        headers: {},
+        socket: { remoteAddress: "10.0.0.8" },
+      })
+    ).toBe(false);
+    expect(
+      isLocalPersonRequest({
+        headers: {},
+        socket: { remoteAddress: "127.0.0.1" },
+      })
+    ).toBe(true);
+
+    const available = await request(`${baseUrl}/host/directory/pick`);
+    expect(available.status).toBe(200);
+    expect(available.body).toEqual({ available: true });
+
+    const chosen = join(workspace, "sub");
+    let seen: DirectoryPickerPlan | undefined;
+    pickRun = async (plan) => {
+      seen = plan;
+      return { code: 0, stdout: `${chosen}\n` };
+    };
+    const picked = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {
+      path: workspace,
+    });
+    expect(picked.status).toBe(200);
+    expect(picked.body).toEqual({ path: chosen });
+    expect(seen?.command).toBe("/usr/bin/zenity");
+    expect(seen?.args).toEqual([
+      "--file-selection",
+      "--directory",
+      `--filename=${workspace}/`,
+    ]);
+    expect(seen?.startPath).toBe(workspace);
+
+    pickRun = async () => ({ code: 1, stdout: "" });
+    const cancelled = await jsonRequest(
+      `${baseUrl}/host/directory/pick`,
+      "POST",
+      {}
+    );
+    expect(cancelled.status).toBe(200);
+    expect(cancelled.body).toEqual({ path: null });
+
+    const relative = await jsonRequest(
+      `${baseUrl}/host/directory/pick`,
+      "POST",
+      { path: "relative/folder" }
+    );
+    expect(relative.status).toBe(400);
+    const missing = await jsonRequest(
+      `${baseUrl}/host/directory/pick`,
+      "POST",
+      { path: join(workspace, "missing") }
+    );
+    expect(missing.status).toBe(400);
+  });
+
+  it("reports the folder chooser unavailable without a graphical session", async () => {
+    directoryPick.configure({ env: { PATH: "/usr/bin" } });
+    try {
+      const available = await request(`${baseUrl}/host/directory/pick`);
+      expect(available.status).toBe(200);
+      expect(available.body).toEqual({ available: false });
+      const refused = await jsonRequest(
+        `${baseUrl}/host/directory/pick`,
+        "POST",
+        {}
+      );
+      expect(refused.status).toBe(503);
+    } finally {
+      directoryPick.configure({
+        env: { DISPLAY: ":99", PATH: "/usr/bin:/bin", HOME: workspace },
+      });
+    }
+  });
+
+  it("opens one chooser at a time and aborts it when the request is dropped", async () => {
+    let aborted = false;
+    let started!: () => void;
+    const open = new Promise<void>((resolve) => {
+      started = resolve;
+    });
+    pickRun = (_plan, signal) =>
+      new Promise<DirectoryPickerOutcome>((resolve) => {
+        started();
+        signal.addEventListener(
+          "abort",
+          () => {
+            aborted = true;
+            resolve({ code: 1, stdout: "" });
+          },
+          { once: true }
+        );
+      });
+    const controller = new AbortController();
+    const first = fetch(`${baseUrl}/host/directory/pick`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: "{}",
+      signal: controller.signal,
+    }).catch((error: unknown) => error);
+    await open;
+    const second = await jsonRequest(
+      `${baseUrl}/host/directory/pick`,
+      "POST",
+      {}
+    );
+    expect(second.status).toBe(409);
+    controller.abort();
+    await first;
+    for (let turn = 0; turn < 100 && !aborted; turn += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    expect(aborted).toBe(true);
+
+    pickRun = async () => ({ code: 0, stdout: workspace });
+    const again = await jsonRequest(
+      `${baseUrl}/host/directory/pick`,
+      "POST",
+      {}
+    );
+    expect(again.status).toBe(200);
+    expect(again.body).toEqual({ path: workspace });
   });
 
   it("resolves the injected open-in-app catalog and opens a path in dry-run mode", async () => {
