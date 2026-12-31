@@ -99,7 +99,7 @@ describe('workspace settings block', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('asks the providers plugin for the models, and stores the default with no preferences given', async () => {
-    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const block = findPluginSettings('general')!.tabs![0].blocks!.find(({ key }) => key === 'workspace')!;
     const answers: Record<string, string> = {
       'GET http://x/ai/providers': '[{"id":"p","label":"P","models":["m"]}]',
       'GET http://x/providers/default': '{"provider":"p","model":"m","updatedAt":1}',
@@ -121,7 +121,7 @@ describe('workspace settings block', () => {
   });
 
   it('neither draws nor saves what Archived conversations keeps, and every field has one screen', async () => {
-    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const block = findPluginSettings('general')!.tabs![0].blocks!.find(({ key }) => key === 'workspace')!;
     const saveWorkspace = vi.fn(async () => undefined);
     // Opened before the switch was turned on in the other screen.
     await block.save!({} as never, { ...workspaceSettingsValues(), deleteConversations: false }, { saveWorkspace } as never);
@@ -137,7 +137,7 @@ describe('workspace settings block', () => {
   it('offers the editors of this computer', async () => {
     setEditorOptions([]);
     (globalThis as Record<string, unknown>)['HARNESS_API_TOKEN'] = 'tok';
-    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const block = findPluginSettings('general')!.tabs![0].blocks!.find(({ key }) => key === 'workspace')!;
     const send = vi.fn(async (url: string, _init: RequestInit) => {
       if (url.endsWith('/open-in-app/apps')) {
         return new Response(JSON.stringify({
@@ -165,7 +165,7 @@ describe('workspace settings block', () => {
 
   it('offers no editor while the plugin is off', async () => {
     setEditorOptions([{ value: 'gone.desktop', text: 'Gone' }]);
-    const block = findPluginSettings('general')!.tabs![0].blocks![0];
+    const block = findPluginSettings('general')!.tabs![0].blocks!.find(({ key }) => key === 'workspace')!;
     vi.stubGlobal('fetch', vi.fn(async (url: string) =>
       new Response('{}', { status: String(url).endsWith('/open-in-app/apps') ? 404 : 200 })));
     const api = {
