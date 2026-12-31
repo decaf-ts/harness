@@ -14,6 +14,7 @@
 @source "../../../plugins/providers/src/cli/ui/**/*.{html,ts}";
 @source "../../../plugins/usage/src/ui/**/*.{html,ts}";
 @source "../../../plugins/voice/src/ui/**/*.{html,ts}";
+@source "../../../plugins/slack/src/ui/**/*.{html,ts}";
 @source "../../../plugins/open-in-app/src/ui/**/*.{html,ts}";
 @source "../../../plugins/chat/src/ui/**/*.{html,ts}";
 @source "../../../plugins/gen-ui/src/ui/**/*.{html,ts}";

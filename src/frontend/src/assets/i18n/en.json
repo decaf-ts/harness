@@ -941,6 +941,7 @@
         "projects": "Multi-project management with scope, credentials, and defaults.",
         "providers": "Model providers, routing policy, and per-provider caps.",
         "runners": "Harness runners and runner health for agent execution.",
+        "slack": "Tells a Slack channel when something needs you.",
         "studio-workflows": "Workflow library and the single mixed-block editor.",
         "terminal": "Agent questions, approvals, and the interactive shell surface.",
         "workflow": "Skills, models, roles, subagents, presets, and readonly planning.",

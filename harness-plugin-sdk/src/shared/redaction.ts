@@ -127,6 +127,18 @@ const SECRET_REFERENCE_VALUE =
  */
 export const REDACTED = "[REDACTED]";
 
+/** Environment values inspected for secret assignments. */
+type RedactionEnvironment = Readonly<Record<string, string | undefined>>;
+
+/** Reads the runtime environment without importing a Node module, so the module also loads in a screen. */
+function defaultEnvironment(): RedactionEnvironment {
+  return (
+    globalThis as {
+      process?: { env?: Record<string, string | undefined> };
+    }
+  ).process?.env ?? {};
+}
+
 /**
  * @description Escapes a literal string so it can be embedded in a `RegExp`.
  * @summary Replaces every regular-expression metacharacter with its escaped
@@ -148,14 +160,14 @@ function escapeRegExp(value: string): string {
  * @summary Skips non-strings, values shorter than eight characters, and
  * low-entropy values such as `true`/`production`. Results are sorted longest
  * first so a longer secret is replaced before a shorter substring of it.
- * @param {NodeJS.ProcessEnv} [environment] Environment source, defaults to `process.env`.
+ * @param {Record<string, string | undefined>} [environment] Environment source, defaults to `process.env`.
  * @return {string[]} the secret-looking values, longest first.
  * @function collectSecretEnvironmentValues
  * @memberOf module:harness-plugin-sdk
  * @category Plugins
  */
 export function collectSecretEnvironmentValues(
-  environment: NodeJS.ProcessEnv = process.env
+  environment: RedactionEnvironment = defaultEnvironment()
 ): string[] {
   const values = new Set<string>();
   for (const [name, raw] of Object.entries(environment)) {
@@ -222,7 +234,7 @@ function redactAssignment(
  * separator of assignments. `env:`/`secret:` references are left intact in
  * both standalone and `name: value` / `name=value` assignment form.
  * @param {string} value The text to redact.
- * @param {NodeJS.ProcessEnv} [environment] Environment source, defaults to `process.env`.
+ * @param {Record<string, string | undefined>} [environment] Environment source, defaults to `process.env`.
  * @return {string} the redacted text; non-strings are returned unchanged.
  * @function redactSecrets
  * @memberOf module:harness-plugin-sdk
@@ -230,7 +242,7 @@ function redactAssignment(
  */
 export function redactSecrets(
   value: string,
-  environment: NodeJS.ProcessEnv = process.env
+  environment: RedactionEnvironment = defaultEnvironment()
 ): string {
   if (typeof value !== "string" || value.length === 0) return value;
   let output = value;
@@ -257,7 +269,7 @@ export function redactSecrets(
  * string values; non-string primitives are returned unchanged.
  * @template T The type of the value being redacted.
  * @param {T} value The value to walk.
- * @param {NodeJS.ProcessEnv} [environment] Environment source, defaults to `process.env`.
+ * @param {Record<string, string | undefined>} [environment] Environment source, defaults to `process.env`.
  * @return {T} a redacted copy of the value.
  * @function redactDeep
  * @memberOf module:harness-plugin-sdk
@@ -265,7 +277,7 @@ export function redactSecrets(
  */
 export function redactDeep<T>(
   value: T,
-  environment: NodeJS.ProcessEnv = process.env
+  environment: RedactionEnvironment = defaultEnvironment()
 ): T {
   if (typeof value === "string") {
     return redactSecrets(value, environment) as unknown as T;
@@ -309,7 +321,7 @@ export function secretReferences(value: string): string[] {
  * @summary Detects well-known token shapes, assigned secrets, connection
  * strings, and environment secret values.
  * @param {string} value The text to scan.
- * @param {NodeJS.ProcessEnv} [environment] Environment source, defaults to `process.env`.
+ * @param {Record<string, string | undefined>} [environment] Environment source, defaults to `process.env`.
  * @return {string[]} sorted kinds of detected secrets.
  * @function scanSecretKinds
  * @memberOf module:harness-plugin-sdk
@@ -317,7 +329,7 @@ export function secretReferences(value: string): string[] {
  */
 export function scanSecretKinds(
   value: string,
-  environment: NodeJS.ProcessEnv = process.env
+  environment: RedactionEnvironment = defaultEnvironment()
 ): string[] {
   const kinds = new Set<string>();
   if (typeof value !== "string") return [];

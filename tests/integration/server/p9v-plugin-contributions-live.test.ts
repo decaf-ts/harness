@@ -66,6 +66,7 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-agents",
   "@decaf-ts/harness-studio-workflows",
   "@decaf-ts/harness-terminal",
+  "@decaf-ts/harness-slack",
   "@decaf-ts/harness-workflow",
   "@decaf-ts/harness-workspaces",
 ];
