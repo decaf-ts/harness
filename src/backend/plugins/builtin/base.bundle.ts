@@ -8,6 +8,7 @@ import "../../core/session/SessionDeletionService";
 import { WorkspaceRecord, WorkspaceRegistryState } from "../../core/workspace/models";
 import { COMMAND_NAME_PATTERN } from "../../../shared/commands/parse-command";
 import { Adapter, Service } from "@decaf-ts/core";
+import { Injectables } from "@decaf-ts/injectable-decorators";
 import { Logging } from "@decaf-ts/logging";
 import { mkdir, stat } from "node:fs/promises";
 import { homedir, tmpdir } from "node:os";
@@ -327,18 +328,22 @@ async function isUsableWorkspaceRoot(root: string): Promise<boolean> {
 /**
  * @description Read a registered service when this boot may not include its module
  * @summary A partial boot (tests, tools only) registers only the services it loads. Callers treat
- * an absent service as no work to do instead of failing the bundle.
- * @param {string} key - the decaf service key.
+ * an absent service as no work to do instead of failing the bundle. The injectable registry tells
+ * the two cases apart: an unregistered key has no definition, so it answers `undefined`; a
+ * registered service is returned (or built through the registry, which keeps a construction error
+ * intact), so a broken gate fails the boot instead of disappearing.
+ * @param {string} key - the decaf service key (dots normalize to dashes as in `Service.get`).
  * @return {T | undefined} the service, or `undefined` when it is not registered.
+ * @throws {Error} When the service is registered but its construction fails.
  * @function optionalService
  * @category Plugins
  */
 function optionalService<T>(key: string): T | undefined {
-  try {
-    return Service.get(key) as T;
-  } catch {
-    return undefined;
-  }
+  const serviceKey = key.replaceAll(".", "-");
+  const definition = Injectables.scoped().definition(serviceKey);
+  if (!definition) return undefined;
+  if (definition.instance) return definition.instance as T;
+  return Injectables.build(Symbol.for(serviceKey)) as T;
 }
 
 const log = Logging.for("HarnessBaseBundle");
