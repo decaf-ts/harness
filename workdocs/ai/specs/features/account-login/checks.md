@@ -124,10 +124,10 @@ Proof: `npm run test:frontend -- '../../../plugins/core/src/ui/components/onboar
 
 ### S5 - Default project
 
-**C32** - Default is created once (also with two creations at once, after a rename, with key `DEFAULT` taken); its folders are the unheld, unexcluded, non-task, non-linked-worktree workspaces; a new workspace appears; a worktree follows its main checkout; another project takes a folder without `move`, two other projects get `409` on create (main and list), update, assign and add; hand removal survives a restart; taken then removed returns to Default; a worktree of an unregistered main has no project; pause and archive answer `409` (AC 43, AC 44, AC 45, AC 46, AC 47, AC 48)
+**C32** - Default is created once and empty: also with two creations at once, after a rename, after an archive, and with key `DEFAULT` taken (AC 43)
 Proof: run project | ✓ [C32]
 
-**C33** - With an unchanged Default: card order among old and new cards, visible columns, budget decision, new conversation mode and model, and branch name equal those of a folder with no project; a task stamped `default` is updated after its folder moved (AC 49, AC 50)
+**C33** - A folder with no project still has none after the start, and Default takes a folder, a new name, a pause and an archive as any project does (AC 44)
 Proof: run project | ✓ [C33]
 
 **C34** - Every new component, panel, layout and tag keeps the plugin structure contract (AGENTS.md, plugins)
@@ -148,7 +148,6 @@ Proof: `npx vitest run tests/unit/structure`
 | approval configuration (4) | nothing C20 · auth token C20 · approval token only C20 · desktop secret only C20 | - |
 | ways a session ends (5) | logout C12 · change C13 · reset C14 · limit C16 · idle or cap C19 | - |
 | onboarding endings (3) | finish C31 · skip last C31 · skip middle C30 | - |
-| ways a folder is assigned (4) | create project C32 · update main folder C32 · assign workspace C32 · add workspace C32 | - |
 
 ## Swept
 

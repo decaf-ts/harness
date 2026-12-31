@@ -13,7 +13,7 @@ the Projects page has work that belongs to nothing.
 
 When this ships, a person can create a user name and password, stays signed in until they sign out,
 and any screen leads to the login screen when the server needs one. The account is optional in every
-case. Every installation has a project named "Default" that holds the folders no other project holds.
+case. Every installation has a project named "Default", empty at first, that can be renamed.
 
 ## Shape
 
@@ -71,7 +71,6 @@ While no account exists, every row above behaves exactly as before this change.
 | Front | What changes |
 | --- | --- |
 | domain | "trusted because it is local" now holds only while no account exists; read today by `createRestAuthGuard`, `createStreamAuthGuard`, `createTokenRule`, `PluginHttpRegistry`, `decideRemoteMethodAccess`, `decideHostAccess`, `ApprovalAccessService.grant` |
-| domain | a folder with no project now belongs to "Default"; read today by `ProjectService.projectOf`/`holds` callers: board, tasks, costs, budgets, bindings, branch names, stopped checks |
 | stored data | two new tables; one row in `harness_projects` created at the first start; no backfill of tasks, costs or workspaces |
 | readers | Settings > General, onboarding window, menu footer, Projects page, cost report grouped by project |
 
@@ -114,7 +113,7 @@ environment variable. Exit `0` on success, not `0` with one line of reason other
 | 4. A session is a human approval credential | `verifyApprovalAccess` answers `via: "session"` for a marked request when `HARNESS__AUTH__TOKEN` is set, or when neither `HARNESS__APPROVAL__TOKEN` nor `HARNESS__HOST__DESKTOP_SECRET` is set; the PIN is asked for `session` as for `auth-token` | session never approves: with the token out of the page, a person could use the app and no longer approve |
 | 5. Session limit | `GeneralSettings.sessionDays: string` (`""` installation default, `"0"` no limit, `"1"`..`"3650"` days), env `HARNESS__AUTH__SESSION_DAYS` (empty or `0` no limit) | a number field with a magic value for "not set"; a second settings model |
 | 6. Password command | `harness account set`, writing through `AccountService` in the CLI runtime; the server learns of it by re-reading the account row at most once a second and comparing `generation` | a reset route or token: a way in for a stranger; a disk read per request |
-| 7. Default project | `harness_projects` row with `id: "default"`, name `Default`, key `DEFAULT` (or `DEFAULT-2`...), `excludedWorkspaceIds?: string[]`; membership is derived, no folder id is stored in it | storing folder ids in it: needs a backfill, a hook on every workspace creation, and two holders when a real project takes a folder |
+| 7. Default project | `harness_projects` row with `id: "default"`, name `Default`, key `DEFAULT` (or `DEFAULT-2`...), created at the start with no folder | every folder with no project belonging to it by derivation: touches board, tasks, costs and budgets, and belongs to the later talk about projects (owner, 2026-12-31: "simples") |
 
 - Nothing else in this change is hard to reverse
 
@@ -203,20 +202,13 @@ Onboarding ends with an optional account, and the person ends at their workspace
 
 ### S5: The Default project (P2, independent of S1 to S4)
 
-Every folder belongs to a project.
+An installation never starts without a project.
 
 **Acceptance Criteria**
 
-43. WHEN the server starts and no project has the id `default` THEN the system SHALL create it once, named `Default`
-    - two starts at once -> one row; a user project with key `DEFAULT` -> key `DEFAULT-2`; renamed then restarted -> no second one
-44. The system SHALL count as folders of Default every registered workspace that no other project holds, that is not excluded, not the folder of a task, and not a linked git worktree
-45. WHEN a linked worktree is asked for its project THEN the system SHALL answer the project of its main checkout, as today
-46. WHEN another project takes a folder of Default, by any way of assigning a folder, THEN the system SHALL accept it without `move`; between two other projects the system SHALL answer `409` without `move` (or `reassign`) on create (main folder and list), update, assign and add
-47. WHEN a folder is removed from Default by hand THEN the system SHALL keep it out after restarts; adding it to Default again, or another project taking it, clears the exclusion; a folder removed from another project therefore returns to Default
-    - a linked worktree whose main checkout is not a registered folder -> no project
-48. IF pause or archive is asked for Default THEN the system SHALL answer `409`, and the Projects page SHALL offer neither for it
-49. WHILE Default is unchanged the system SHALL give a folder with no other project the same behaviour as before: board cards and their order, columns, budgets, approval mode and model of new conversations, branch names and prompts
-50. WHEN a task stamped `default` is changed after its folder moved to another project THEN the system SHALL accept the change
+43. WHEN the server starts and no project has the id `default` THEN the system SHALL create it once, named `Default`, with no folder
+    - two starts at once -> one row; a user project with key `DEFAULT` -> key `DEFAULT-2`; renamed or archived then restarted -> no second one and nothing overwritten
+44. The system SHALL treat Default as any other project (rename, folders, pause, archive) and SHALL leave every folder with no project as it is
 
 ## Out of scope
 
@@ -225,7 +217,7 @@ Every folder belongs to a project.
 | project name in onboarding, Home by projects | the owner resumes this later |
 | several users, roles, companies, renaming the user, deleting the account | not asked |
 | login across different sites (page and API on unrelated domains) | a `SameSite=Strict` cookie does not travel there; the bearer token still works |
-| moving old tasks and costs into Default | they behave as today; only new rows are stamped |
+| putting folders, tasks or costs into Default; the project main folder that can have two owners (`BUG-31-12-2026-04`) | the owner chose the simple form; folders are treated in the later talk about projects |
 
 ## Assumptions
 
@@ -238,9 +230,6 @@ Every folder belongs to a project.
 | a browser with no saved token on a token-only server with no account | types the token at the login screen, as today | owner, 2026-12-31: the login accepts both | y |
 | first account on a non-loopback bind with no token | command only | the owner asked not to loosen the door | n |
 | forgotten password on the packaged desktop app | a command shipped in the package (criterion 53) | the package carries the compiled backend; no launcher for the command line was found in it | n |
-| Default pause and archive | refused | keeps any new workspace able to start work | n |
-| folder removed from a real project | returns to Default | "workspaces with no project belong to it" | n |
-| new tasks and costs of a Default folder | stamped `default`, so reports show "Default" instead of no project | it is a real project | n |
 
 **Open questions:** none - all resolved or logged above.
 
