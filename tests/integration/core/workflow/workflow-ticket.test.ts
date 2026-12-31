@@ -445,17 +445,71 @@ describe("tickets that start the workflows that wait for them", () => {
   it("the status is compared with no difference of case", async () => {
     const u = await unit("ticket-case");
     await saveBinding(u);
-    const moved = await on(u, { kind: "ticket", source: "jira", event: "moved" });
+    const moved = await on(u, {
+      kind: "ticket",
+      source: "jira",
+      event: "moved",
+      status: "In Progress",
+    });
     u.state.items = [
-      { externalId: "J-1", title: "Ticket", externalStatus: "In Progress" },
+      { externalId: "J-1", title: "Ticket", externalStatus: "To Do" },
     ];
     await u.sync.sync("jira", { projectId: u.projectId });
+    expect(await u.workflows.listRuns(moved)).toHaveLength(0);
+
     u.state.items = [
       { externalId: "J-1", title: "Ticket", externalStatus: "in progress" },
     ];
     await u.sync.sync("jira", { projectId: u.projectId });
+    const runs = await runsOf(u, moved, 1);
+    expect((runs[0].variables as any)?.event).toMatchObject({
+      event: "moved",
+      from: "To Do",
+      status: "in progress",
+    });
+
+    u.state.items = [
+      { externalId: "J-1", title: "Ticket", externalStatus: "IN PROGRESS" },
+    ];
+    await u.sync.sync("jira", { projectId: u.projectId });
     await sleep(150);
-    expect(await u.workflows.listRuns(moved)).toHaveLength(0);
+    expect(await u.workflows.listRuns(moved)).toHaveLength(1);
+  });
+
+  it("a card given to the workflow does not start it", async () => {
+    const u = await unit("ticket-own");
+    await saveBinding(u);
+    const own = await on(u, {
+      kind: "ticket",
+      source: "jira",
+      event: "moved",
+      status: "In Progress",
+    });
+    const other = await on(
+      u,
+      {
+        kind: "ticket",
+        source: "jira",
+        event: "moved",
+        status: "In Progress",
+      },
+      { name: "Other ticket workflow" }
+    );
+    u.state.items = [
+      { externalId: "J-1", title: "Ticket", externalStatus: "To Do" },
+    ];
+    await u.sync.sync("jira", { projectId: u.projectId });
+    const card = (await u.unit.tasks.list({ source: "jira" }))[0];
+    await u.unit.tasks.setRoute(card.id, { workflowId: own });
+    expect((await u.unit.tasks.get(card.id)).workflowId).toBe(own);
+    u.state.items = [
+      { externalId: "J-1", title: "Ticket", externalStatus: "In Progress" },
+    ];
+    await u.sync.sync("jira", { projectId: u.projectId });
+    await runsOf(u, other, 1);
+    await sleep(150);
+    expect(await u.workflows.listRuns(own)).toHaveLength(0);
+    expect(await u.workflows.listRuns(other)).toHaveLength(1);
   });
 
   it("the same change read twice starts it once", async () => {
