@@ -7,6 +7,14 @@ import {
 } from "./support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+interface RunCost {
+  totalCost?: number;
+  currency?: string;
+  priceKnown?: boolean;
+  inputTokens?: number;
+  outputTokens?: number;
+}
+
 function branchDocument(): WorkflowDocument {
   return {
     nodes: [
@@ -48,13 +56,7 @@ function branchDocument(): WorkflowDocument {
   };
 }
 
-function costStub(options: {
-  totalCost?: number;
-  currency?: string;
-  priceKnown?: boolean;
-  inputTokens?: number;
-  outputTokens?: number;
-}) {
+function costStub(options: RunCost) {
   const currency = options.currency ?? "USD";
   const priceKnown = options.priceKnown ?? true;
   return {
@@ -92,42 +94,41 @@ describe("Workflow block averages", () => {
 
   async function runOnce(
     workflowId: string,
-    cost: {
-      totalCost?: number;
-      currency?: string;
-      priceKnown?: boolean;
-      inputTokens?: number;
-      outputTokens?: number;
-    } = {}
-  ): Promise<void> {
+    cost: RunCost = {},
+    llm = stubLlm()
+  ): Promise<string> {
     const run = await unit.workflows.run(
       workflowId,
       { input: "go" },
-      { llm: stubLlm(), cost: costStub(cost) }
+      { llm, cost: costStub(cost) }
     );
     expect(run.status).toBe("succeeded");
+    return run.id;
   }
 
   it("averages cost and tokens over three runs and reads the newest price", async () => {
     const id = await create();
+    const runIds: string[] = [];
     for (let index = 0; index < 3; index += 1) {
-      await runOnce(id, {
-        totalCost: 0.25,
-        inputTokens: 100,
-        outputTokens: 50,
-      });
+      runIds.push(
+        await runOnce(id, {
+          totalCost: 0.25,
+          inputTokens: 100,
+          outputTokens: 50,
+        })
+      );
     }
-    const allSpy = vi.spyOn(unit.cost, "all").mockResolvedValue([
+    vi.spyOn(unit.cost, "all").mockResolvedValue([
       {
         id: "cost-old",
-        runId: "other-run",
+        runId: runIds[0],
         blockId: "llm",
         createdAt: 10,
         priceSnapshot: { inputPerMillion: 0.27, currency: "USD" },
       },
       {
         id: "cost-new",
-        runId: "other-run",
+        runId: runIds[1],
         blockId: "llm",
         createdAt: 20,
         priceSnapshot: { inputPerMillion: 0.5, currency: "USD" },
@@ -135,7 +136,6 @@ describe("Workflow block averages", () => {
     ] as never);
 
     const averages = await unit.workflows.averages(id);
-    allSpy.mockRestore();
 
     expect(averages.llm).toMatchObject({
       runs: 3,
@@ -143,59 +143,99 @@ describe("Workflow block averages", () => {
     });
     expect(averages.llm.cost?.amount).toBeCloseTo(0.25);
     expect(averages.llm.cost?.currency).toBe("USD");
+    expect(averages.llm.price).toEqual({ inputPerMillion: 0.5, currency: "USD" });
     expect(averages.yes).toMatchObject({ runs: 3, tokens: 150 });
     expect(averages.no).toBeUndefined();
   });
 
-  it.each([
-    ["two runs", 2, {}, undefined],
-    ["a price not known", 3, { priceKnown: false }, undefined],
-  ])("%s has no cost", async (_label, count, cost, expectedCost) => {
+  it("has no price when the newest cost row has no priceSnapshot", async () => {
     const id = await create();
-    for (let index = 0; index < (count as number); index += 1) {
-      await runOnce(id, cost as Record<string, unknown>);
+    const runIds: string[] = [];
+    for (let index = 0; index < 3; index += 1) {
+      runIds.push(await runOnce(id));
     }
-
-    const averages = await unit.workflows.averages(id);
-
-    if ((count as number) < 3) {
-      expect(averages).toEqual({});
-    } else {
-      expect(averages.llm).toMatchObject({ runs: 3, tokens: 150 });
-      expect(averages.llm.cost).toBe(expectedCost);
-    }
-  });
-
-  it("omits the cost when two currencies are mixed", async () => {
-    const id = await create();
-    await runOnce(id, { currency: "USD" });
-    await runOnce(id, { currency: "EUR" });
-    await runOnce(id, { currency: "USD" });
+    vi.spyOn(unit.cost, "all").mockResolvedValue([
+      {
+        id: "cost-old",
+        runId: runIds[0],
+        blockId: "llm",
+        createdAt: 10,
+        priceSnapshot: { inputPerMillion: 0.27, currency: "USD" },
+      },
+      {
+        id: "cost-new",
+        runId: runIds[1],
+        blockId: "llm",
+        createdAt: 20,
+      },
+    ] as never);
 
     const averages = await unit.workflows.averages(id);
 
     expect(averages.llm).toMatchObject({ runs: 3, tokens: 150 });
-    expect(averages.llm.cost).toBeUndefined();
+    expect(averages.llm.cost?.amount).toBeCloseTo(0.25);
+    expect(averages.llm.price).toBeUndefined();
   });
 
-  it("does not count a block that was skipped", async () => {
+  const averageRows: Array<{
+    runs: RunCost[];
+    outcome: "empty" | "no-cost" | "skipped";
+  }> = [
+    { runs: [{}, {}], outcome: "empty" },
+    {
+      runs: [{ priceKnown: false }, { priceKnown: false }, { priceKnown: false }],
+      outcome: "no-cost",
+    },
+    {
+      runs: [{ currency: "USD" }, { currency: "EUR" }, { currency: "USD" }],
+      outcome: "no-cost",
+    },
+    { runs: [{}, {}, {}], outcome: "skipped" },
+  ];
+
+  it.each(averageRows)(
+    "the average of a block needs three runs and known prices",
+    async ({ runs, outcome }) => {
+      const id = await create();
+      for (const cost of runs) {
+        await runOnce(id, cost);
+      }
+
+      const averages = await unit.workflows.averages(id);
+
+      if (outcome === "empty") {
+        expect(averages).toEqual({});
+        return;
+      }
+      expect(averages.llm).toMatchObject({ runs: 3, tokens: 150 });
+      if (outcome === "no-cost") {
+        expect(averages.llm.cost).toBeUndefined();
+        return;
+      }
+      expect(averages.llm?.runs).toBe(3);
+      expect(averages.yes?.runs).toBe(3);
+      expect(averages.no).toBeUndefined();
+    }
+  );
+
+  it("averages only the last twenty succeeded runs", async () => {
+    let clock = 1_700_000_000_000;
+    vi.spyOn(Date, "now").mockImplementation(() => {
+      clock += 1;
+      return clock;
+    });
     const id = await create();
     for (let index = 0; index < 3; index += 1) {
-      await runOnce(id, {});
+      await runOnce(id, {}, stubLlm("no-output"));
+    }
+    for (let index = 0; index < 20; index += 1) {
+      await runOnce(id);
     }
 
     const averages = await unit.workflows.averages(id);
 
-    expect(averages.llm?.runs).toBe(3);
-    expect(averages.yes?.runs).toBe(3);
+    expect(averages.llm?.runs).toBe(20);
+    expect(averages.yes?.runs).toBe(20);
     expect(averages.no).toBeUndefined();
-  });
-
-  it("ignores blocks with fewer than three of the last twenty runs", async () => {
-    const id = await create();
-    await runOnce(id, {});
-    await runOnce(id, {});
-
-    await expect(unit.workflows.averages(id)).resolves.toEqual({});
   });
 });

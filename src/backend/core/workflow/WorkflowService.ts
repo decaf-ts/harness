@@ -1749,7 +1749,7 @@ export class WorkflowService extends Service {
    * that called a model in at least 3 of them, averages its `costByBlock` cost
    * and its input plus output tokens. `cost` is absent when a price was not
    * known or the runs used two currencies; `price` comes from the newest cost
-   * row of the block that carries a `priceSnapshot`.
+   * row of the block when that row carries a `priceSnapshot`.
    * @param {string} id - the workflow id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowAverages>} the averages by block id.
