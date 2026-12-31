@@ -16,6 +16,30 @@ import {
 } from "../constants.js";
 import { DEFAULT_BROWSER_SETTINGS } from "../settings.js";
 
+/** Folder that holds the browser data, given by `GET /browser/settings`; `outputDir` must stay inside it. */
+let outputDirRoot = "";
+
+/**
+ * @description Keep the folder `outputDir` must stay inside
+ * @summary Given by `GET /browser/settings` (`outputDirRoot`) when the section loads, so the
+ * folder tree of the setting starts there and does not go above it.
+ * @param {string} path - absolute folder of the browser plugin data.
+ * @return {void}
+ * @function setBrowserOutputDirRoot
+ */
+export function setBrowserOutputDirRoot(path: string): void {
+  outputDirRoot = path;
+}
+
+/**
+ * @description Folder `outputDir` must stay inside, as the server last answered
+ * @return {string} absolute folder, or `""` before the settings are loaded.
+ * @function browserOutputDirRoot
+ */
+export function browserOutputDirRoot(): string {
+  return outputDirRoot;
+}
+
 /**
  * @description Persisted browser plugin settings (one singleton row).
  * @param {ModelArg<BrowserSettings>} [data] - optional initial values.
@@ -54,7 +78,7 @@ export class BrowserSettings extends Model {
 
   /** Optional absolute path of the Chrome executable. */
   @prop()
-  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.chromePath", type: "text" })
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.chromePath", type: "file" })
   chromePath?: string;
 
   /** Whether Chromium runs headless. */
@@ -116,7 +140,11 @@ export class BrowserSettings extends Model {
 
   /** Optional absolute output directory inside the plugin data dir. */
   @prop()
-  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.outputDir", type: "text" })
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "browser.settings.outputDir",
+    type: "folder",
+    rootPath: () => browserOutputDirRoot(),
+  })
   outputDir?: string;
 
   /** Maximum context observation deltas kept in the session surface. */

@@ -26,23 +26,68 @@
     <ng-content select="[itemText]" />
   </div>
   <div #controlElement [class]="resolvedTheme().control">
-    @if (field(); as definition) {
-      <ngx-decaf-renderer [definition]="definition" [session]="session()" />
-    }
-    <ng-content />
-    @if (restoreValue()) {
-      <div class="flex justify-end">
-        <ngx-decaf-button
-          type="button"
-          fill="outline"
-          size="small"
-          data-testid="settings-item-restore"
-          [disabled]="atDefault() || faded()"
-          (clickEvent)="restore()"
-        >
-          {{ "settings.item.restore" | translate }}
-        </ngx-decaf-button>
+    @if (isFolders()) {
+      <div class="flex w-full min-w-0 flex-col gap-2" data-testid="settings-folders">
+        @for (root of roots(); track $index) {
+          <div class="flex w-full min-w-0 items-start gap-2" data-testid="settings-folder-row">
+            <div class="min-w-0 flex-1">
+              <ngx-decaf-harness-folder-field
+                [testId]="'settings-folder-root-' + $index"
+                [value]="root"
+                [disabled]="faded() || disabled() === true"
+                (inputEvent)="inputRoot($index, $event)"
+                (changeEvent)="changeRoot($index, $event)"
+              />
+            </div>
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              color="default"
+              size="small"
+              data-testid="settings-folder-remove"
+              [className]="rowButtonClass"
+              [disabled]="faded() || disabled() === true"
+              [ariaLabel]="'settings.item.removeFolder' | translate: { path: root || '—' }"
+              [ngx-decaf-tooltip]="{ text: ('settings.item.removeFolder' | translate: { path: root || '—' }), limit: 0, position: 'bottom' }"
+              (clickEvent)="removeRoot($index)"
+            >
+              <ngx-decaf-icon name="trash" size="small" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+        }
+        <div class="flex justify-start">
+          <ngx-decaf-button
+            type="button"
+            color="default"
+            fill="outline"
+            size="small"
+            data-testid="settings-folder-add"
+            [disabled]="faded() || disabled() === true"
+            (clickEvent)="addRoot()"
+          >
+            {{ "settings.item.addFolder" | translate }}
+          </ngx-decaf-button>
+        </div>
       </div>
+    } @else {
+      @if (field(); as definition) {
+        <ngx-decaf-renderer [definition]="definition" [session]="session()" />
+      }
+      <ng-content />
+      @if (restoreValue()) {
+        <div class="flex justify-end">
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            data-testid="settings-item-restore"
+            [disabled]="atDefault() || faded()"
+            (clickEvent)="restore()"
+          >
+            {{ "settings.item.restore" | translate }}
+          </ngx-decaf-button>
+        </div>
+      }
     }
   </div>
 </div>

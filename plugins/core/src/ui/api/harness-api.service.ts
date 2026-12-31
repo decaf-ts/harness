@@ -1437,30 +1437,38 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Whether the computer can open its own folder chooser.
-   * @summary Calls `GET /host/directory/pick`; a remote device or a caller that
-   * is not at the computer receives `{ available: false }`.
+   * @description Whether the computer can open its own folder or file chooser.
+   * @summary Calls `GET /host/directory/pick` with an optional `kind`
+   * (`folder`, the default, or `file`); a remote device or a caller that is
+   * not at the computer receives `{ available: false }`.
+   * @param {"folder" | "file"} [kind] - what the chooser selects.
    * @return {Observable<{ available: boolean }>} availability of the chooser.
    * @method
    * @memberOf HarnessUiApi
    */
-  hostDirectoryPickAvailable(): Observable<{ available: boolean }> {
-    return this.http.get<{ available: boolean }>(this.url('/host/directory/pick'));
+  hostDirectoryPickAvailable(kind?: 'folder' | 'file'): Observable<{ available: boolean }> {
+    const params = withParam(new HttpParams(), 'kind', kind);
+    return this.http.get<{ available: boolean }>(this.url('/host/directory/pick'), { params });
   }
 
   /**
-   * @description Open the folder chooser of the computer and wait for its answer.
-   * @summary POSTs `{ path }` (optional existing absolute start folder) to
-   * `/host/directory/pick`; `path` answers `null` when the person cancels.
-   * @param {string} [path] - existing absolute folder to open at.
-   * @return {Observable<{ path: string | null }>} chosen folder, or `null`.
+   * @description Open the folder or file chooser of the computer and wait for its answer.
+   * @summary POSTs `{ path, kind }` (optional existing absolute start path,
+   * `folder` when absent or `file`) to `/host/directory/pick`; `path` answers
+   * `null` when the person cancels.
+   * @param {string} [path] - existing absolute folder (or file for the `file` kind) to open at.
+   * @param {"folder" | "file"} [kind] - what the chooser selects; `folder` when absent.
+   * @return {Observable<{ path: string | null }>} chosen path, or `null`.
    * @method
    * @memberOf HarnessUiApi
    */
-  hostDirectoryPick(path?: string): Observable<{ path: string | null }> {
+  hostDirectoryPick(path?: string, kind?: 'folder' | 'file'): Observable<{ path: string | null }> {
     return this.http.post<{ path: string | null }>(
       this.url('/host/directory/pick'),
-      path === undefined ? {} : { path }
+      {
+        ...(path === undefined ? {} : { path }),
+        ...(kind === undefined ? {} : { kind }),
+      }
     );
   }
 

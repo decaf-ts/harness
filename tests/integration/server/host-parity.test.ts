@@ -131,6 +131,7 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
         name === "zenity" ? "/usr/bin/zenity" : null,
       isDirectory: async (path: string) =>
         path === workspace || path === join(workspace, "sub"),
+      isFile: async (path: string) => path === workspaceFile,
       run: (
         plan: DirectoryPickerPlan,
         signal: AbortSignal
@@ -298,6 +299,44 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
       { path: join(workspace, "missing") }
     );
     expect(missing.status).toBe(400);
+  });
+
+  it("offers the file chooser with an optional kind and validates kind, start and answer", async () => {
+    const invalidGet = await request(`${baseUrl}/host/directory/pick?kind=drive`);
+    expect(invalidGet.status).toBe(400);
+    const invalidPost = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", { kind: "drive" });
+    expect(invalidPost.status).toBe(400);
+
+    const available = await request(`${baseUrl}/host/directory/pick?kind=file`);
+    expect(available.status).toBe(200);
+    expect(available.body).toEqual({ available: true });
+
+    let seen: DirectoryPickerPlan | undefined;
+    pickRun = async (plan) => {
+      seen = plan;
+      return { code: 0, stdout: `${workspaceFile}\n` };
+    };
+    const picked = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {
+      path: workspaceFile,
+      kind: "file",
+    });
+    expect(picked.status).toBe(200);
+    expect(picked.body).toEqual({ path: workspaceFile });
+    expect(seen?.command).toBe("/usr/bin/zenity");
+    expect(seen?.args).toEqual(["--file-selection", `--filename=${workspace}/`]);
+    expect(seen?.startPath).toBe(workspace);
+
+    pickRun = async () => ({ code: 0, stdout: `${workspace}\n` });
+    const wrongKind = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", { kind: "file" });
+    expect(wrongKind.status).toBe(200);
+    expect(wrongKind.body).toEqual({ path: null });
+
+    const missing = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {
+      path: join(workspace, "missing.txt"),
+      kind: "file",
+    });
+    expect(missing.status).toBe(400);
+    configureDefaultPicker();
   });
 
   it("reports the folder chooser unavailable without a graphical session", async () => {

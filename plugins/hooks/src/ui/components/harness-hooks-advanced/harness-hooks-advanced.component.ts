@@ -40,7 +40,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
+import { DcfHarnessFolderFieldComponent, DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
   HookDialect,
@@ -100,6 +100,7 @@ function errorMessageOf(error: unknown): string {
     DcfTranslatePipe,
     DcfHarnessModalComponent,
     DcfHarnessSettingsCardComponent,
+    DcfHarnessFolderFieldComponent,
     DcfHarnessSettingsItemComponent,
   ],
   templateUrl: "./harness-hooks-advanced.component.html",

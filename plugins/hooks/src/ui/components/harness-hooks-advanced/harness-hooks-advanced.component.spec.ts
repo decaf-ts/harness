@@ -8,6 +8,8 @@ import {
   TranslateService,
 } from "@ngx-translate/core";
 import { I18nParser } from "@decaf-ts/for-angular";
+import { of } from "rxjs";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import EN from "../../i18n/en.json";
 import type {
   HookSourcesResponse,
@@ -85,6 +87,7 @@ function mount(transport: FakeTransport): {
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: HOOKS_SETTINGS_TRANSPORT, useValue: transport },
+      { provide: HarnessUiApi, useValue: { hostDirectoryPickAvailable: () => of({ available: false }) } },
     ],
   });
   const translate = TestBed.inject(TranslateService);

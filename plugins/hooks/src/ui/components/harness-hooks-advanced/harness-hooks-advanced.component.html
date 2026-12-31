@@ -230,62 +230,34 @@
           label="settings.hooks.projectDir"
           helperText="settings.hooks.projectDirHint"
         >
-          <ngx-decaf-input
-            type="text"
-            autocomplete="off"
-            [for]="fieldId('projectDir')"
-            [name]="'projectDir'"
-            [className]="
-              errorKey('projectDir') ? theme.inputInvalid : theme.input
-            "
-            data-testid="hooks-project-dir"
+          <ngx-decaf-harness-folder-field
+            testId="hooks-project-dir"
             [value]="formProjectDir()"
-            [ariaDescribedBy]="describedBy('projectDir', false)"
-            [error]="!!errorKey('projectDir')"
+            [errorText]="
+              errorKey('projectDir')
+                ? (errorKey('projectDir') | translate)
+                : ''
+            "
             (inputEvent)="formProjectDir.set(valueOf($event))"
-          ></ngx-decaf-input>
-          @if (errorKey("projectDir"); as key) {
-            <p
-              [class]="theme.fieldError"
-              role="alert"
-              aria-live="assertive"
-              [id]="fieldErrorId('projectDir')"
-              data-testid="hooks-project-dir-error"
-            >
-              {{ key | translate }}
-            </p>
-          }
+            (changeEvent)="formProjectDir.set(valueOf($event)); commit()"
+          ></ngx-decaf-harness-folder-field>
         </ngx-decaf-harness-settings-item>
 
         <ngx-decaf-harness-settings-item
           label="settings.hooks.pluginRoot"
           helperText="settings.hooks.pluginRootHint"
         >
-          <ngx-decaf-input
-            type="text"
-            autocomplete="off"
-            [for]="fieldId('pluginRoot')"
-            [name]="'pluginRoot'"
-            [className]="
-              errorKey('pluginRoot') ? theme.inputInvalid : theme.input
-            "
-            data-testid="hooks-plugin-root"
+          <ngx-decaf-harness-folder-field
+            testId="hooks-plugin-root"
             [value]="formPluginRoot()"
-            [ariaDescribedBy]="describedBy('pluginRoot', false)"
-            [error]="!!errorKey('pluginRoot')"
+            [errorText]="
+              errorKey('pluginRoot')
+                ? (errorKey('pluginRoot') | translate)
+                : ''
+            "
             (inputEvent)="formPluginRoot.set(valueOf($event))"
-          ></ngx-decaf-input>
-          @if (errorKey("pluginRoot"); as key) {
-            <p
-              [class]="theme.fieldError"
-              role="alert"
-              aria-live="assertive"
-              [id]="fieldErrorId('pluginRoot')"
-              data-testid="hooks-plugin-root-error"
-            >
-              {{ key | translate }}
-            </p>
-          }
+            (changeEvent)="formPluginRoot.set(valueOf($event)); commit()"
+          ></ngx-decaf-harness-folder-field>
         </ngx-decaf-harness-settings-item>
 
         <section
@@ -347,39 +319,20 @@
                   ></ngx-decaf-select>
                 </div>
                 <div [class]="theme.field">
-                  <ngx-decaf-label
-                    [for]="fieldId('add-path')"
-                    [label]="'settings.hooks.pathLabel'"
-                    [className]="theme.label"
-                  ></ngx-decaf-label>
-                  <ngx-decaf-input
-                    type="text"
-                    autocomplete="off"
-                    [for]="fieldId('add-path')"
-                    [name]="'add-path'"
-                    [className]="
-                      addPathInvalid() ? theme.inputInvalid : theme.input
-                    "
-                    data-testid="hooks-add-path"
+                  <ngx-decaf-harness-folder-field
+                    testId="hooks-add-path"
+                    kind="file"
+                    label="settings.hooks.pathLabel"
+                    helperText="settings.hooks.pathHint"
                     [value]="addPath()"
-                    [ariaDescribedBy]="fieldErrorId('add-path')"
-                    [error]="addPathInvalid()"
+                    [errorText]="
+                      addPathInvalid()
+                        ? ('settings.hooks.errors.invalid-path' | translate)
+                        : ''
+                    "
                     (inputEvent)="handleAddPath($event)"
-                  ></ngx-decaf-input>
-                  <p [class]="theme.fieldHint" [id]="fieldHintId('add-path')">
-                    {{ "settings.hooks.pathHint" | translate }}
-                  </p>
-                  @if (addPathInvalid()) {
-                    <p
-                      [class]="theme.fieldError"
-                      role="alert"
-                      aria-live="assertive"
-                      [id]="fieldErrorId('add-path')"
-                      data-testid="hooks-add-path-error"
-                    >
-                      {{ "settings.hooks.errors.invalid-path" | translate }}
-                    </p>
-                  }
+                    (changeEvent)="handleAddPath($event)"
+                  ></ngx-decaf-harness-folder-field>
                 </div>
                 <div [class]="theme.actions">
                   <ngx-decaf-button

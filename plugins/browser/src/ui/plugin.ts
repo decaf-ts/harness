@@ -5,7 +5,7 @@
 import { HarnessPlugin, type HarnessPluginApi, type HarnessPluginSettings } from "@decaf-ts/harness-core/ui/shell";
 import { CONNECTION_TYPE } from "@decaf-ts/harness/shared";
 import { DcfHarnessComposerInsertService } from "@decaf-ts/harness-core/ui/common";
-import { BrowserSettings } from "../shared/models/BrowserSettings.js";
+import { BrowserSettings, setBrowserOutputDirRoot } from "../shared/models/BrowserSettings.js";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { BrowserPanel } from "./panels.js";
@@ -37,10 +37,12 @@ export class BrowserPlugin extends HarnessPlugin {
     super({ connection: { type: CONNECTION_TYPE.WEBSOCKET, own: true } });
   }
 
-  /** `GET /browser/settings` answers `{ settings, defaults, display }`; the form takes the settings. */
+  /** `GET /browser/settings` answers `{ settings, defaults, display, outputDirRoot }`; the form takes the settings. */
   override async loadSettings(api: HarnessPluginApi): Promise<HarnessPluginSettings> {
-    const { settings } = await super.loadSettings(api);
-    return { chromePath: "", outputDir: "", ...(settings as HarnessPluginSettings), id: "browser" };
+    const body = await super.loadSettings(api);
+    setBrowserOutputDirRoot(typeof body["outputDirRoot"] === "string" ? body["outputDirRoot"] : "");
+    const { settings } = body as { settings?: HarnessPluginSettings };
+    return { chromePath: "", outputDir: "", ...(settings ?? {}), id: "browser" };
   }
 
   /**

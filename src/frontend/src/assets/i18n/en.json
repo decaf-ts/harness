@@ -2780,7 +2780,9 @@
     "loadError": "Could not load the installed plugins.",
     "retry": "Retry",
     "item": {
-      "restore": "Restore default"
+      "restore": "Restore default",
+      "addFolder": "Add folder",
+      "removeFolder": "Remove folder {path}"
     },
     "empty": "No plugins installed",
     "selectPlugin": "Select a plugin",

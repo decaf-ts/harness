@@ -3,6 +3,8 @@ import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
 import { TranslateService, provideTranslateService } from "@ngx-translate/core";
 import { FormControl } from "@angular/forms";
+import { of } from "rxjs";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { DcfCheckboxComponent, DcfInputFieldComponent, DcfRendererComponent, DcfSelectComponent, NgxMediaService } from "@decaf-ts/for-angular";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessSettingsItemComponent } from "./item.component";
@@ -156,6 +158,66 @@ describe("DcfHarnessSettingsItemComponent", () => {
       });
       renderer.destroy();
     }
+  });
+
+  it("draws folder, file and folders kinds with the folder field", async () => {
+    TestBed.configureTestingModule({
+      imports: [DcfRendererComponent, DcfHarnessSettingsItemComponent],
+      providers: [
+        provideTranslateService(),
+        { provide: HarnessUiApi, useValue: { hostDirectoryPickAvailable: () => of({ available: false }) } },
+      ],
+    });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", { settings: { item: { addFolder: "Add folder", removeFolder: "Remove folder {path}" } } });
+    translate.use("en");
+
+    const folder = new FormControl<unknown>("/start");
+    const renderer = TestBed.createComponent(DcfRendererComponent);
+    renderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: { name: "outputDir", label: "Output", helperText: "Where", type: "folder", value: "/start", formControl: folder },
+    });
+    const root = renderer.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      renderer.detectChanges();
+      expect(root.querySelector<HTMLInputElement>('[data-testid="settings-folder-field"] [data-folder-text] input')?.value).toBe("/start");
+    });
+    renderer.destroy();
+
+    const fileRenderer = TestBed.createComponent(DcfRendererComponent);
+    fileRenderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: { name: "chromePath", label: "Chrome", type: "file", value: "", formControl: new FormControl("") },
+    });
+    const fileRoot = fileRenderer.nativeElement as HTMLElement;
+    await vi.waitFor(() => {
+      fileRenderer.detectChanges();
+      expect(fileRoot.querySelector('[data-testid="settings-folder-field"]')).not.toBeNull();
+    });
+    expect(fileRoot.querySelector('[data-folder-toggle]')).toBeNull();
+    fileRenderer.destroy();
+
+    const roots = new FormControl<unknown>("/a, /b");
+    const listRenderer = TestBed.createComponent(DcfRendererComponent);
+    listRenderer.componentRef.setInput("definition", {
+      tag: "ngx-decaf-harness-settings-item",
+      props: { name: "customRoots", label: "Roots", type: "folders", value: "/a, /b", formControl: roots },
+    });
+    const listRoot = listRenderer.nativeElement as HTMLElement;
+    const rowInputs = () => Array.from(listRoot.querySelectorAll<HTMLInputElement>('[data-testid^="settings-folder-root-"] input'));
+    await vi.waitFor(() => {
+      listRenderer.detectChanges();
+      expect(rowInputs().map((input) => input.value)).toEqual(["/a", "/b"]);
+    });
+    listRoot.querySelector<HTMLButtonElement>('[data-testid="settings-folder-add"] button')!.click();
+    await vi.waitFor(() => {
+      listRenderer.detectChanges();
+      expect(rowInputs()).toHaveLength(3);
+    });
+    listRoot.querySelectorAll<HTMLButtonElement>('[data-testid="settings-folder-remove"] button')[1]!.click();
+    expect(roots.value).toBe("/a");
+    listRenderer.destroy();
   });
 
   it("draws no helper when there is none", () => {

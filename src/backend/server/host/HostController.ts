@@ -16,6 +16,7 @@ import { HostAccessGuard } from "./access";
 import {
   DirectoryPickerService,
   isLocalPersonRequest,
+  parseDirectoryPickKind,
   type PickCallerRequest,
 } from "./DirectoryPickService";
 import { HostError } from "./errors";
@@ -74,25 +75,28 @@ export class HostController {
 
   @Get("directory/pick")
   async directoryPickAvailable(
+    @Query("kind") kind: string | undefined,
     @Req() request: HostCallbackRequest
   ): Promise<{ available: boolean }> {
+    const pickKind = parseDirectoryPickKind(kind);
     if (!isLocalPersonRequest(request)) return { available: false };
     return {
-      available: await this.directoryPick.available(this.context),
+      available: await this.directoryPick.available(pickKind, this.context),
     };
   }
 
   @Post("directory/pick")
   @HttpCode(200)
   async directoryPickAt(
-    @Body() body: { path?: string } = {},
+    @Body() body: { path?: string; kind?: string } = {},
     @Req() request: HostCallbackRequest,
     @Res({ passthrough: true }) response: HostCallbackResponse
   ): Promise<{ path: string | null }> {
+    const pickKind = parseDirectoryPickKind(body?.kind);
     if (!isLocalPersonRequest(request)) {
       throw new HostError(
         "HOST_FORBIDDEN",
-        "Only the person at this computer may open the folder chooser"
+        "Only the person at this computer may open the chooser"
       );
     }
     const start =
@@ -105,6 +109,7 @@ export class HostController {
     response?.once?.("close", cancel);
     try {
       return await this.directoryPick.pick(
+        pickKind,
         start,
         abort.signal,
         this.context

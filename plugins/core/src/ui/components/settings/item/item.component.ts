@@ -3,6 +3,9 @@
  * @description One field of a settings card.
  * @summary Label and helper on the left, the control on the right. A model declares it in
  * `@uielement` and it draws the decaf input of the field; a template may project a control instead.
+ * `type` `folder` and `file` draw the shared folder field (tree and chooser, or chooser only for a
+ * file), with `startPath` and `rootPath`; `type` `folders` draws a list of folder fields with Add
+ * folder and a remove button on each row (comma-separated text in the form control).
  * The control gets no label and no helper of its own: the row draws both and names the control with them.
  * While the plugin of the page is off the row looks disabled (muted label, disabled control), unless it is `usableWhileOff`.
  */
@@ -28,7 +31,9 @@ import type { FormControl } from "@angular/forms";
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfIconComponent,
   DcfRendererComponent,
+  DcfTooltipDirective,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -38,8 +43,9 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { parseSelectOptions } from "@decaf-ts/harness-plugin-sdk/utils";
 import { DcfHarnessSettingsStateService } from "../../../services/settings-state.service";
+import { DcfHarnessFolderFieldComponent } from "../../folder-field/folder-field.component";
 import type { IHarnessSettingsItemTheme } from "./theme";
-import { harnessSettingsItemTheme } from "./theme";
+import { harnessSettingsItemTheme, harnessSettingsRowButtonClass } from "./theme";
 
 type FieldDefinition = NonNullable<ReturnType<DcfRendererComponent["definition"]>>;
 
@@ -59,7 +65,14 @@ const CONTROL = '[role="combobox"], input:not([type="hidden"]), select, textarea
 @Component({
   selector: "ngx-decaf-harness-settings-item",
   standalone: true,
-  imports: [DcfButtonComponent, DcfRendererComponent, DcfTranslatePipe],
+  imports: [
+    DcfButtonComponent,
+    DcfHarnessFolderFieldComponent,
+    DcfIconComponent,
+    DcfRendererComponent,
+    DcfTooltipDirective,
+    DcfTranslatePipe,
+  ],
   templateUrl: "./item.component.html",
   styleUrl: "./item.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -138,6 +151,10 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly rows = input<number>();
   /** Default text of the field: a button under the control restores it; absent, no button is drawn. */
   readonly restoreValue = input<string | undefined>();
+  /** Folder the folder tree of a `folder` or `file` field shows first. */
+  readonly startPath = input<string>();
+  /** Folder the folder tree of a `folder` or `file` field starts at and cannot go above; a function gives it when the model renders. */
+  readonly rootPath = input<string | (() => string)>();
 
   /**
    * Options of the input, through `parseSelectOptions`, with their texts in the current language. A
@@ -170,9 +187,38 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     });
   }
 
+  /** Effective root folder of a folder or file field: called when given as a function. */
+  private readonly resolvedRootPath = computed<string | undefined>(() => {
+    const root = this.rootPath();
+    const value = typeof root === "function" ? root() : root;
+    return value?.trim() || undefined;
+  });
+
   /** Decaf input of a declared field, without label and helper; none when the control is projected. */
   protected readonly field = computed<FieldDefinition | undefined>(() => {
     if (!this.name()) return undefined;
+    if (this.type() === "folders") return undefined;
+    if (this.type() === "folder" || this.type() === "file") {
+      const props = {
+        formControl: this.formControl(),
+        name: this.name(),
+        placeholder: this.placeholder(),
+        required: this.required() || undefined,
+        disabled: this.disabled(),
+        readonly: this.readonly(),
+        kind: this.type() === "file" ? "file" : "folder",
+        startPath: this.startPath(),
+        rootPath: this.resolvedRootPath(),
+        testId: "settings-folder-field",
+      };
+      return {
+        tag: "ngx-decaf-harness-folder-field",
+        // An undefined prop would replace the default of the input.
+        props: Object.fromEntries(
+          Object.entries(props).filter(([, value]) => value !== undefined)
+        ),
+      } as unknown as FieldDefinition;
+    }
     const props = {
       formControl: this.formControl(),
       name: this.name(),
@@ -219,6 +265,14 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   private readonly held = signal(false);
   /** Whether the row looks disabled. */
   protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
+  /** Whether the field is a list of folders (`type` `folders`). */
+  protected readonly isFolders = computed(() => this.type() === "folders");
+  /** Rows of a `folders` field: the folders of the comma-separated control value, an added row may be blank. */
+  protected readonly roots = signal<string[]>([]);
+  /** Text last written into the control by this row, so its own change does not drop an added blank row. */
+  private writtenRoots: string | null = null;
+  /** Class of the remove button of a row of `folders`. */
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   /** What the control was last told. */
   private offNow = false;
   /** Present value of the form control, as text, following its changes. */
@@ -255,6 +309,14 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
       );
       onCleanup(() => subscription.unsubscribe());
     });
+    // Rows of a `folders` field follow the control when the value changes outside this row.
+    effect(() => {
+      if (!this.isFolders()) return;
+      const value = this.controlValue();
+      if (this.writtenRoots !== null && value === this.writtenRoots) return;
+      this.writtenRoots = null;
+      this.roots.set(this.parseRoots(value));
+    });
     // After every render: the control is mounted later than the row, and the library writes its own
     // `aria-describedby` again when the error state changes.
     afterEveryRender({
@@ -286,7 +348,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
       ({ location, instance }) =>
         this.controlElement().nativeElement.contains(location.nativeElement as Node) && "disabled" in (instance as object)
     );
-    if (!inside.length) return;
+    if (!inside.length && !this.isFolders()) return;
     this.offNow = off;
     for (const ref of inside) ref.setInput("disabled", off || !!this.disabled());
     const control = this.formControl();
@@ -297,6 +359,71 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   /** Value of a form control as text; absent and null read as the empty text. */
   private asText(value: unknown): string {
     return value === undefined || value === null ? "" : String(value);
+  }
+
+  /** Folders of a `folders` control value: a comma-separated text, or a list, trimmed and without blanks. */
+  private parseRoots(value: unknown): string[] {
+    if (Array.isArray(value)) return value.map((entry) => String(entry ?? "").trim()).filter(Boolean);
+    return this.asText(value).split(",").map((entry) => entry.trim()).filter(Boolean);
+  }
+
+  /** Text of the rows of a `folders` field: comma-separated, as the server reads it. */
+  private serializeRoots(rows: readonly string[]): string {
+    return rows.map((entry) => entry.trim()).filter(Boolean).join(", ");
+  }
+
+  /** Keeps the rows in the `folders` field and writes them to the control. */
+  private writeRoots(rows: string[]): void {
+    this.roots.set(rows);
+    const text = this.serializeRoots(rows);
+    this.writtenRoots = text;
+    this.controlValue.set(text);
+    const control = this.formControl();
+    if (control && this.asText(control.value) !== text) {
+      control.setValue(text);
+      control.markAsDirty();
+    }
+  }
+
+  /** Tells the form that the value of a `folders` field is ready to be saved. */
+  private commitRoots(): void {
+    const control = this.controlElement().nativeElement.querySelector<HTMLElement>(CONTROL);
+    control?.dispatchEvent(new Event("change", { bubbles: true }));
+  }
+
+  /** Takes the text typed in a row of a `folders` field, without writing the control yet. */
+  protected inputRoot(index: number, detail: { value?: unknown }): void {
+    const path = detail?.value == null ? "" : String(detail.value);
+    this.roots.update((rows) => rows.map((row, at) => (at === index ? path : row)));
+  }
+
+  /** Takes a committed or chosen folder of a row of a `folders` field and saves it. */
+  protected changeRoot(index: number, detail: { value?: unknown }): void {
+    if (this.faded() || this.disabled() === true) return;
+    const path = detail?.value == null ? "" : String(detail.value);
+    const next = [...this.roots()];
+    next[index] = path;
+    this.writeRoots(next);
+    this.commitRoots();
+  }
+
+  /** Adds a blank row to a `folders` field and focuses its field. */
+  protected addRoot(): void {
+    if (this.faded() || this.disabled() === true) return;
+    this.roots.update((rows) => [...rows, ""]);
+    setTimeout(() => {
+      const fields = this.controlElement().nativeElement.querySelectorAll<HTMLInputElement>(
+        '[data-testid^="settings-folder-root-"] input'
+      );
+      fields[fields.length - 1]?.focus();
+    }, 0);
+  }
+
+  /** Drops a row of a `folders` field and saves the list. */
+  protected removeRoot(index: number): void {
+    if (this.faded() || this.disabled() === true) return;
+    this.writeRoots(this.roots().filter((_, at) => at !== index));
+    this.commitRoots();
   }
 
   /**

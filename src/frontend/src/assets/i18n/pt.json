@@ -2780,7 +2780,9 @@
     "loadError": "Não foi possível carregar os plugins instalados.",
     "retry": "Tentar novamente",
     "item": {
-      "restore": "Restaurar padrão"
+      "restore": "Restaurar padrão",
+      "addFolder": "Adicionar pasta",
+      "removeFolder": "Remover a pasta {path}"
     },
     "empty": "Nenhum plugin instalado",
     "selectPlugin": "Selecionar um plugin",

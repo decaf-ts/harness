@@ -47,6 +47,22 @@ const MAC_SCRIPT_WITH_START = `on run argv
   return POSIX path of chosen
 end run`;
 
+const MAC_FILE_SCRIPT = `try
+  set chosen to choose file with prompt "Choose a file"
+on error number -128
+  return ""
+end try
+return POSIX path of chosen`;
+
+const MAC_FILE_SCRIPT_WITH_START = `on run argv
+  try
+    set chosen to choose file with prompt "Choose a file" default location (POSIX file (item 1 of argv))
+  on error number -128
+    return ""
+  end try
+  return POSIX path of chosen
+end run`;
+
 const WINDOWS_SCRIPT = [
   "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
   "Add-Type -AssemblyName System.Windows.Forms",
@@ -54,6 +70,35 @@ const WINDOWS_SCRIPT = [
   `if ($env:${PICK_START_ENV}) { $d.SelectedPath = $env:${PICK_START_ENV} }`,
   "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.SelectedPath) }",
 ].join("; ");
+
+const WINDOWS_FILE_SCRIPT = [
+  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
+  "Add-Type -AssemblyName System.Windows.Forms",
+  "$d = New-Object System.Windows.Forms.OpenFileDialog",
+  `if ($env:${PICK_START_ENV}) { $d.InitialDirectory = $env:${PICK_START_ENV} }`,
+  "if ($d.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { [Console]::Out.Write($d.FileName) }",
+].join("; ");
+
+/** What the graphical chooser selects: a folder (default) or a file. */
+export type DirectoryPickKind = "folder" | "file";
+
+/**
+ * @description Read the optional kind of a chooser request
+ * @summary An absent or blank kind is `folder`; any other value than `folder`
+ * or `file` is refused with `400`.
+ * @param {unknown} value - the raw `kind` query or body value.
+ * @return {DirectoryPickKind} the accepted kind.
+ * @function parseDirectoryPickKind
+ * @category Server
+ */
+export function parseDirectoryPickKind(value: unknown): DirectoryPickKind {
+  if (value === undefined || value === null || value === "") return "folder";
+  if (value === "folder" || value === "file") return value;
+  throw new HostError(
+    "HOST_BAD_REQUEST",
+    "The chooser kind must be folder or file"
+  );
+}
 
 /** One graphical chooser program and its fixed arguments. */
 export interface DirectoryPickerPlan {
@@ -87,6 +132,7 @@ export interface DirectoryPickerOptions {
   readonly env?: Readonly<Record<string, string | undefined>>;
   readonly resolveExecutable?: (name: string) => Promise<string | null>;
   readonly isDirectory?: (path: string) => Promise<boolean>;
+  readonly isFile?: (path: string) => Promise<boolean>;
   readonly run?: DirectoryPickerRun;
 }
 
@@ -146,16 +192,26 @@ async function defaultIsDirectory(path: string): Promise<boolean> {
   }
 }
 
+async function defaultIsFile(path: string): Promise<boolean> {
+  try {
+    return (await stat(path)).isFile();
+  } catch {
+    return false;
+  }
+}
+
 /**
- * @description Graphical folder chooser of the operating system
- * @summary Opens the folder chooser window of the computer on the request of
- * the person sitting at it: on Linux `zenity` or else `kdialog`, only with a
+ * @description Graphical folder or file chooser of the operating system
+ * @summary Opens the chooser window of the computer on the request of the
+ * person sitting at it: on Linux `zenity` or else `kdialog`, only with a
  * graphical session; on macOS `osascript`; on Windows PowerShell
- * `FolderBrowserDialog`. Programs are resolved like open-in-app and spawned
- * with an argument array and a filtered environment; the start folder is an
- * existing absolute directory and travels as data. One chooser runs at a time
- * (`409` for a second); it ends when its request is dropped and when the server
- * stops. The answer is validated as an existing folder.
+ * `FolderBrowserDialog` or `OpenFileDialog` for a file. Programs are resolved
+ * like open-in-app and spawned with an argument array and a filtered
+ * environment; the start folder is an existing absolute directory (a file
+ * start of a file chooser uses its folder) and travels as data. One chooser
+ * runs at a time (`409` for a second); it ends when its request is dropped and
+ * when the server stops. The answer is validated as an existing folder, or an
+ * existing file for the `file` kind.
  * @class DirectoryPickerService
  * @extends Service
  * @category Server
@@ -210,10 +266,18 @@ export class DirectoryPickerService extends Service {
     return (this.options.isDirectory ?? defaultIsDirectory)(path);
   }
 
-  private async plan(startPath?: string): Promise<DirectoryPickerPlan | null> {
+  private async isFile(path: string): Promise<boolean> {
+    return (this.options.isFile ?? defaultIsFile)(path);
+  }
+
+  private async plan(
+    kind: DirectoryPickKind,
+    startPath?: string
+  ): Promise<DirectoryPickerPlan | null> {
     const platform = this.platform();
     const env = this.environment();
     const source = env as NodeJS.ProcessEnv;
+    const file = kind === "file";
     if (platform === "linux") {
       if (!env.DISPLAY && !env.WAYLAND_DISPLAY) return null;
       const zenity = await this.resolve("zenity");
@@ -227,7 +291,7 @@ export class DirectoryPickerService extends Service {
           command: zenity,
           args: [
             "--file-selection",
-            "--directory",
+            ...(file ? [] : ["--directory"]),
             ...(directory ? [`--filename=${directory}`] : []),
           ],
           ...(startPath === undefined ? {} : { startPath }),
@@ -238,7 +302,10 @@ export class DirectoryPickerService extends Service {
       if (kdialog) {
         return {
           command: kdialog,
-          args: ["--getexistingdirectory", ...(startPath ? [startPath] : [])],
+          args: [
+            file ? "--getopenfilename" : "--getexistingdirectory",
+            ...(startPath ? [startPath] : []),
+          ],
           ...(startPath === undefined ? {} : { startPath }),
           source,
         };
@@ -248,13 +315,16 @@ export class DirectoryPickerService extends Service {
     if (platform === "darwin") {
       const osascript = await this.resolve("osascript");
       if (!osascript) return null;
+      const script = file
+        ? startPath
+          ? MAC_FILE_SCRIPT_WITH_START
+          : MAC_FILE_SCRIPT
+        : startPath
+          ? MAC_SCRIPT_WITH_START
+          : MAC_SCRIPT;
       return {
         command: osascript,
-        args: [
-          "-e",
-          startPath ? MAC_SCRIPT_WITH_START : MAC_SCRIPT,
-          ...(startPath ? [startPath] : []),
-        ],
+        args: ["-e", script, ...(startPath ? [startPath] : [])],
         ...(startPath === undefined ? {} : { startPath }),
         source,
       };
@@ -265,7 +335,7 @@ export class DirectoryPickerService extends Service {
       if (!powershell) return null;
       return {
         command: powershell,
-        args: ["-NoProfile", "-STA", "-Command", WINDOWS_SCRIPT],
+        args: ["-NoProfile", "-STA", "-Command", file ? WINDOWS_FILE_SCRIPT : WINDOWS_SCRIPT],
         ...(startPath === undefined ? {} : { startPath }),
         source,
       };
@@ -274,17 +344,22 @@ export class DirectoryPickerService extends Service {
   }
 
   /**
-   * @description Whether a graphical folder chooser can be opened on this computer
+   * @description Whether a graphical folder or file chooser can be opened on this computer
    * @summary A graphical session and the chooser program of the platform must
    * exist. The person calling it decides separately whether the caller is local.
+   * @param {DirectoryPickKind} [kind="folder"] - what the chooser selects.
    * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
    * @return {Promise<boolean>} `true` when a chooser is available.
    * @method
    */
-  async available(...args: MaybeContextualArg<any>): Promise<boolean> {
+  async available(
+    kind: DirectoryPickKind = "folder",
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
     const { log } = this.logCtx(args, this.available);
-    const plan = await this.plan();
-    log.debug("Checked the folder chooser availability", {
+    const plan = await this.plan(kind);
+    log.debug("Checked the chooser availability", {
+      kind,
       available: plan !== null,
       platform: this.platform(),
     });
@@ -292,43 +367,56 @@ export class DirectoryPickerService extends Service {
   }
 
   /**
-   * @description Open the folder chooser of the computer and wait for its answer
+   * @description Open the folder or file chooser of the computer and wait for its answer
    * @summary A second chooser while one runs is refused with `409`. An absent
-   * or invalid start folder is refused with `400`. A cancelled chooser or a
+   * or invalid start folder is refused with `400`; for the `file` kind an
+   * existing absolute file start uses its folder. A cancelled chooser or a
    * dropped request answers `{ path: null }`; an answer that is not an existing
-   * absolute folder also answers `null`.
+   * absolute folder (or file for the `file` kind) also answers `null`.
+   * @param {DirectoryPickKind} [kind="folder"] - what the chooser selects.
    * @param {string | undefined} startPath - optional existing absolute folder to open at.
    * @param {AbortSignal} signal - aborts the chooser when its request is dropped.
    * @param {...MaybeContextualArg<any>} args - trailing decaf context arguments.
-   * @return {Promise<{ path: string | null }>} chosen folder, or `null` when cancelled.
+   * @return {Promise<{ path: string | null }>} chosen folder or file, or `null` when cancelled.
    * @method
    */
   async pick(
+    kind: DirectoryPickKind = "folder",
     startPath: string | undefined,
     signal: AbortSignal | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<{ path: string | null }> {
     const { log } = this.logCtx(args, this.pick);
     const platform = this.platform();
+    const noun = kind === "file" ? "file" : "folder";
     let start: string | undefined;
     const requested = typeof startPath === "string" ? startPath.trim() : "";
     if (requested) {
       const target = isAbsoluteFor(requested, platform)
         ? resolveFor(requested, platform)
         : "";
-      if (!target || !(await this.isDirectory(target))) {
+      if (kind === "file") {
+        if (target && (await this.isDirectory(target))) start = target;
+        else if (target && (await this.isFile(target))) {
+          start = (platform === "win32" ? win32 : posix).dirname(target);
+        }
+      } else if (target && (await this.isDirectory(target))) {
+        start = target;
+      }
+      if (!start) {
         throw new HostError(
           "HOST_BAD_REQUEST",
-          "The folder chooser start path must be an existing absolute directory"
+          kind === "file"
+            ? "The file chooser start path must be an existing absolute folder or file"
+            : "The folder chooser start path must be an existing absolute directory"
         );
       }
-      start = target;
     }
     if (signal?.aborted) return { path: null };
     if (this.active) {
       throw new HostError(
         "HOST_CONFLICT",
-        "Another folder chooser is already open"
+        `Another ${noun} chooser is already open`
       );
     }
     this.active = true;
@@ -336,11 +424,11 @@ export class DirectoryPickerService extends Service {
     const abort = (): void => controller.abort();
     const stop = (): void => controller.abort();
     try {
-      const plan = await this.plan(start);
+      const plan = await this.plan(kind, start);
       if (!plan) {
         throw new HostError(
           "HOST_UNAVAILABLE",
-          "No folder chooser is available on this computer"
+          `No ${noun} chooser is available on this computer`
         );
       }
       if (signal) {
@@ -381,7 +469,7 @@ export class DirectoryPickerService extends Service {
       if (outcome.code !== 0) {
         throw new HostError(
           "HOST_OPEN_FAILED",
-          `The folder chooser failed with exit code ${outcome.code ?? "unknown"}`
+          `The ${noun} chooser failed with exit code ${outcome.code ?? "unknown"}`
         );
       }
       const chosen = outcome.stdout.replace(/\r?\n$/, "");
@@ -389,8 +477,12 @@ export class DirectoryPickerService extends Service {
         return { path: null };
       }
       const canonical = resolveFor(chosen, platform);
-      if (!(await this.isDirectory(canonical))) return { path: null };
-      log.info("Chose a folder with the host chooser", { platform });
+      const valid =
+        kind === "file"
+          ? await this.isFile(canonical)
+          : await this.isDirectory(canonical);
+      if (!valid) return { path: null };
+      log.info(`Chose a ${noun} with the host chooser`, { platform });
       return { path: canonical };
     } finally {
       openPickers.delete(stop);
@@ -452,7 +544,7 @@ export class DirectoryPickerService extends Service {
           settle(
             new HostError(
               "HOST_OPEN_FAILED",
-              `Failed to open the folder chooser: ${error.message}`
+              `Failed to open the chooser: ${error.message}`
             ),
             { code: null, stdout: "" }
           );

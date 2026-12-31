@@ -79,6 +79,8 @@ describe("harness server integration: browser plugin enabled", () => {
     expect(status).toBe(200);
     expect(body.settings).toEqual(body.defaults);
     expect(body.defaults).toMatchObject({ enabled: true, headless: true, approvalMode: "mutating" });
+    expect(typeof body.outputDirRoot).toBe("string");
+    expect(body.outputDirRoot.length).toBeGreaterThan(0);
     const display = async (platform: string, env: Record<string, string>) => {
       Object.assign(settings, { platform, env });
       return (await request(`${baseUrl}/browser/settings`)).body.display;
