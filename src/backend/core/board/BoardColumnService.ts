@@ -154,6 +154,29 @@ export class BoardColumnService extends Service {
   }
 
   /**
+   * @description Whether some scope knows a column
+   * @summary The `all` scope plus every project that has column rows. Base and
+   * plugin columns are known in every scope; a column of a person made for one
+   * project is known only in its project.
+   * @param {string} columnId - the column id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} `true` when some scope holds the column.
+   * @category Board
+   */
+  async exists(
+    columnId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const { log } = await this.logCtx(args, "exists", true);
+    const rows = await this.loadRows(...args);
+    return this.scopesWithRows(rows, rows).some((scope) =>
+      this.build(scope, rows, log, true).some(
+        (column) => column.id === columnId
+      )
+    );
+  }
+
+  /**
    * @description Create a column of a person in the scope.
    * @summary The column id is `own:<uuid>` and its order is the highest of the
    * scope plus 10. No board holds more than 24 columns.

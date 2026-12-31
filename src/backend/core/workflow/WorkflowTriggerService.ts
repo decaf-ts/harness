@@ -291,6 +291,9 @@ export class WorkflowTriggerService extends Service {
     kind: WorkflowTrigger["kind"];
     read: (trigger: WorkflowTrigger, projectId?: string) => Promise<string | undefined>;
   }>();
+  private readonly takeChecks = new Set<
+    (trigger: WorkflowTrigger, projectId?: string) => Promise<string | undefined>
+  >();
   private readonly documents = new Map<string, WorkflowDocument>();
   private surface = 0;
 
@@ -805,6 +808,96 @@ export class WorkflowTriggerService extends Service {
   }
 
   /**
+   * @description Register a check that may pause a trigger before it starts a run
+   * @summary Each check answers a reason to pause the trigger, or nothing to
+   * let it go on. It is asked before {@link WorkflowTriggerService.take} starts
+   * waiting events and when {@link WorkflowTriggerService.recheck} runs.
+   * @param {function(WorkflowTrigger, string=): Promise<string|undefined>} read - answers the reason, or nothing.
+   * @returns {function(): void} removes the check.
+   * @category Workflow
+   */
+  useTakeCheck(
+    read: (trigger: WorkflowTrigger, projectId?: string) => Promise<string | undefined>
+  ): () => void {
+    this.takeChecks.add(read);
+    return () => {
+      this.takeChecks.delete(read);
+    };
+  }
+
+  /**
+   * @description Ask the checks of the triggers that are on again
+   * @summary Used when what a check reads changed, such as a column removed or
+   * a plugin turned off: a trigger an on check answers a reason for is paused
+   * with that reason. Does nothing while the plugin is off or nobody holds the surface.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves when every trigger was asked.
+   * @category Workflow
+   */
+  async recheck(...args: MaybeContextualArg<any>): Promise<void> {
+    if (!this.initialized || this.surface === 0) return;
+    const rows = await this.allRows(...args);
+    for (const row of rows) {
+      if (!row.on || row.paused) continue;
+      try {
+        await this.enqueue(row.id, () => this.recheckOne(row.id, ...args));
+      } catch {
+        // One failing trigger never stops the others from being asked.
+      }
+    }
+  }
+
+  /** The first reason a take check answers for a trigger, or nothing. */
+  private async takeReason(
+    trigger: WorkflowTrigger,
+    projectId: string | undefined
+  ): Promise<string | undefined> {
+    for (const check of this.takeChecks) {
+      const reason = await check(trigger, projectId);
+      if (reason && reason.trim().length) return reason;
+    }
+    return undefined;
+  }
+
+  /** Pauses an on trigger with a reason and tells the listeners. */
+  private async pauseRow(
+    row: WorkflowTriggerRow,
+    why: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.storeRow(
+      new WorkflowTriggerRow({ ...row, paused: why, updatedAt: this.now() }),
+      true,
+      ...args
+    );
+    this.notify(row.id);
+    await this.followSchedule(row.id, ...args);
+  }
+
+  /** Asks the take checks of one on trigger and pauses it when one answers. */
+  private async recheckOne(
+    workflowId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const row = await this.row(workflowId, ...args);
+    if (!row || !row.on || row.paused) return;
+    const workflow = await this.workflows()
+      .get(workflowId, ...args)
+      .catch((error: unknown) => {
+        if (error instanceof HarnessError && error.code === 404) return undefined;
+        throw error;
+      });
+    if (!workflow) return;
+    const revision = workflow.publishedRevision ?? row.revision;
+    if (revision === undefined) return;
+    const document = await this.publishedDocument(workflowId, revision, ...args);
+    if (!document) return;
+    const why = await this.takeReason(triggerOf(document), workflow.projectId);
+    if (!why) return;
+    await this.pauseRow(row, why, ...args);
+  }
+
+  /**
    * @description Run one change of a workflow's trigger at a time
    * @param {string} workflowId - the workflow the change belongs to.
    * @param {function(): Promise<T>} run - the change to run.
@@ -1137,7 +1230,14 @@ export class WorkflowTriggerService extends Service {
     const revision = row.revision ?? workflow.publishedRevision;
     if (revision === undefined) return;
     const document = await this.publishedDocument(workflowId, revision, ...args);
-    if (!document || triggerOf(document).kind === "manual") return;
+    if (!document) return;
+    const trigger = triggerOf(document);
+    if (trigger.kind === "manual") return;
+    const why = await this.takeReason(trigger, workflow.projectId);
+    if (why) {
+      await this.pauseRow(row, why, ...args);
+      return;
+    }
     const needs = await workflows.startNeeds(workflowId, "published", ...args);
     const accepted = new Set(row.accepted ?? []);
     if (needs.some((need) => !accepted.has(need))) {

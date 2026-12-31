@@ -239,6 +239,7 @@ import { NoticeSource } from "./updates/NoticeSource";
 import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
 import type { WorkflowService } from "../core/workflow/WorkflowService";
+import { registerCardEvents } from "../core/workflow/cardEvents";
 import type { WorkflowTriggerService } from "../core/workflow/WorkflowTriggerService";
 import { sessionEventTypes } from "../../shared/session/models";
 import { HarnessExceptionFilter } from "./exception-filter";
@@ -2729,6 +2730,15 @@ export async function bootstrapHarnessServer(
     },
     context
   );
+  const stopCardEvents = registerCardEvents(
+    {
+      tasks: Service.get<TaskService>("harness-tasks"),
+      flow: taskFlow,
+      columns,
+      triggers: workflowTriggers,
+    },
+    context
+  );
   const taskProfiles = Service.get<AgentProfileService>(
     "harness-agent-profiles"
   );
@@ -3246,6 +3256,7 @@ export async function bootstrapHarnessServer(
       unregisterProjectSource();
       unregisterBudgetSource();
       unregisterWorkflowsSource();
+      stopCardEvents();
       stopWorkflowSchedule();
       stopWorkflowTriggers();
       stopTeamInUse();
