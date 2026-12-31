@@ -46,6 +46,30 @@ describe("session transcript interrupted answer", () => {
     expect(assistant?.["metadata"]["interrupted"]).toBeUndefined();
   });
 
+  it("the author of an answer, live and read again, is the same", () => {
+    const author = { id: "agent-1", name: "Browser QA", taskId: "task-1" };
+    const { messages } = sessionTranscript([
+      event(1, "turn/start", { turnId: "t1", inputId: "u1" }),
+      event(2, "user/message", { id: "u1", role: "user", content: "@Browser QA check the page" }),
+      event(3, "assistant/message", {
+        message: { id: "room-1-answer", role: "assistant", content: [{ type: "text", text: "Looks good" }] },
+        source: { kind: "agent", agentProfileId: "agent-1", name: "Browser QA", taskId: "task-1" },
+      }),
+      event(4, "turn/end", { turnId: "t1", status: "done" }),
+      event(5, "turn/start", { turnId: "t2", inputId: "u2" }),
+      event(6, "user/message", { id: "u2", role: "user", content: "plain question" }),
+      event(7, "assistant/message", {
+        message: { id: "a2", role: "assistant", content: [{ type: "text", text: "Plain answer" }] },
+      }),
+      event(8, "turn/end", { turnId: "t2", status: "done" }),
+    ]);
+    const assistants = (messages as unknown as Array<Record<string, any>>).filter(
+      (message) => message["role"] === "assistant"
+    );
+    expect(assistants[0]["metadata"]["author"]).toEqual(author);
+    expect(assistants[1]["metadata"]["author"]).toBeUndefined();
+  });
+
   it("marks a message that was stopped before its turn began, and no other", () => {
     const { messages } = sessionTranscript([
       event(1, "user/message", { id: "u1", role: "user", content: "never ran", stopped: true }),

@@ -87,6 +87,8 @@ export interface HarnessSession {
   agentMain?: boolean;
   /** Agent profile whose conversation this is, when one owns it. */
   agentProfileId?: string;
+  /** Agents of a room and the one that answers when nobody is named; absent outside a room. */
+  room?: { members: string[]; lead?: string };
   /** Session-specific settings; absent when the session has none. */
   settings?: Record<string, unknown>;
 }

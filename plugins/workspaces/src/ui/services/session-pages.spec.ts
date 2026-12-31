@@ -59,4 +59,18 @@ describe("SessionPages orchestrations", () => {
     expect(pages.rows().map((row) => row.sessionId)).toEqual(["s1"]);
     expect(pages.total()).toBe(1);
   });
+
+  it("a new room goes to the agents list", () => {
+    const answer: SessionPageAnswer = { rows: [sessionSummary({ sessionId: "s1" })], total: 1, pinned: [] };
+    const read = vi.fn(() => of(answer));
+    const pages = new SessionPages(read, destroyRef);
+    pages.more();
+
+    const room = sessionSummary({ sessionId: "room-1", title: "New room", room: { members: [] } });
+    pages.put(room);
+    expect(pages.agents().map((row) => [row.sessionId, row.room])).toEqual([["room-1", { members: [] }]]);
+    expect(pages.rows().map((row) => row.sessionId)).toEqual(["s1"]);
+    expect(pages.total()).toBe(1);
+    expect(pages.has("room-1")).toBe(true);
+  });
 });

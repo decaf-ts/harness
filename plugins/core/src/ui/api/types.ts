@@ -2441,6 +2441,8 @@ export interface SessionSummary {
   agentMain?: boolean;
   /** Agent profile whose main conversation this is, when one owns it. */
   agentProfileId?: string;
+  /** Agents of a room and the one that answers when nobody is named; absent outside a room. */
+  room?: { members: string[]; lead?: string };
   /** Whether a turn of the conversation is running now. */
   running?: boolean;
 }

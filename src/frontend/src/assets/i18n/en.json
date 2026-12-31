@@ -375,6 +375,9 @@
       "greeting": {
         "title": "What do you want to work on?"
       },
+      "room": {
+        "empty": "Name an agent with @ to bring it into the room."
+      },
       "turn": {
         "error_unknown": "The turn ended without a result."
       },
@@ -2317,6 +2320,15 @@
         "waits": "Waiting",
         "rests": "Resting",
         "paused": "Paused"
+      },
+      "room": {
+        "new": "New room",
+        "untitled": "New room",
+        "mark": "Room",
+        "agents": "Agents in the room",
+        "takeOut": "Take {name} out",
+        "lead": "Who answers when nobody is named",
+        "gone": "Agent deleted"
       },
       "sessions": {
         "empty": "No Historic Yet",

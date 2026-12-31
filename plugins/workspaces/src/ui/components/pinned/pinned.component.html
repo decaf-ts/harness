@@ -39,7 +39,7 @@
           label="harness.sessionsList.agents.choose"
           [items]="store.agentItems()"
           testId="sessions-list-agents-menu"
-          (selectEvent)="store.talkTo($event.id)"
+          (selectEvent)="handleSelectAgent($event)"
           (closeEvent)="closeAgentsMenu()"
         />
       </span>

@@ -1833,6 +1833,40 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Open an empty room in a workspace
+   * @summary Calls `POST /rooms`; the room starts with no agent and answers nobody until one is named with `@`.
+   * @param {{ workspaceId: string; title?: string }} body - the workspace and optional title.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide request.
+   * @return {Observable<HarnessSession>} the room conversation.
+   * @method
+   */
+  createRoom(
+    body: { workspaceId: string; title?: string },
+    approval?: HarnessApprovalHeaders
+  ): Observable<HarnessSession> {
+    const options = this.approvalOptions(approval);
+    return this.http.post<HarnessSession>(this.url('/rooms'), body, options);
+  }
+
+  /**
+   * @description Change the agents of a room and who answers when nobody is named
+   * @summary Calls `PATCH /rooms/:id`; applied in the order `add`, `remove`, `lead`.
+   * @param {string} id - the room conversation.
+   * @param {{ add?: string[]; remove?: string[]; lead?: string | null }} patch - agents to add and take out, and the lead.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide request.
+   * @return {Observable<HarnessSession>} the updated room.
+   * @method
+   */
+  updateRoom(
+    id: string,
+    patch: { add?: string[]; remove?: string[]; lead?: string | null },
+    approval?: HarnessApprovalHeaders
+  ): Observable<HarnessSession> {
+    const options = this.approvalOptions(approval);
+    return this.http.patch<HarnessSession>(this.url(`/rooms/${encodeURIComponent(id)}`), patch, options);
+  }
+
+  /**
    * @description Open the conversation of the lead of a team, or answer the one in use.
    * @param {{ sessionId?: string; workspaceId: string; teamId: string; worktrees?: boolean; title?: string }} body - session, workspace, team and choices.
    * @param {HarnessApprovalHeaders} [approval] - human approval headers for a wide lead.

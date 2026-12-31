@@ -295,6 +295,7 @@ export class AgentChatService {
       chat.clearError();
     }
     let settled = false;
+    let refusedBefore = false;
     const stored = (): void => {
       if (settled) return;
       settled = true;
@@ -303,6 +304,7 @@ export class AgentChatService {
     const refused = (err?: unknown): void => {
       if (settled) return;
       settled = true;
+      refusedBefore = true;
       outcome?.onRefused?.(err);
     };
     const sendSideChannel: AgentChatSideChannelHandlers = {
@@ -312,7 +314,7 @@ export class AgentChatService {
         stored();
       },
       onError: (error) => {
-        sideChannel.onError?.(error);
+        if (!refusedBefore) sideChannel.onError?.(error);
         refused(error);
       },
     };
@@ -327,7 +329,7 @@ export class AgentChatService {
       .then(
         () => stored(),
         (err) => {
-          if (chat === this.chat) this.surfaceStreamError(err);
+          if (chat === this.chat && !refusedBefore) this.surfaceStreamError(err);
           refused(err);
         }
       );
@@ -603,6 +605,7 @@ export function agentChatMessagesFromUI(messages: AgentChatUIMessage[]): AgentCh
       ...(metadata.cancelled ? { cancelled: true } : {}),
       ...(metadata.interrupted ? { interrupted: true } : {}),
       ...(metadata.trigger ? { trigger: metadata.trigger } : {}),
+      ...(metadata.author ? { author: metadata.author } : {}),
       role,
       content: role === 'error' ? (errorPart?.data.message ?? '') : text,
       attachments: metadata.attachments ?? [],

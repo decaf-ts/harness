@@ -307,6 +307,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const headline = this.preferences.branding().heroHeadline;
     return headline.trim().length > 0 ? headline : null;
   });
+  /** Title of the greeting of an empty conversation: the text key of the host, the hero headline, or nothing for the default. */
+  protected readonly emptyGreetingTitle = computed(() => {
+    const key = this.host().emptyText?.() ?? null;
+    return key ? (this.translateService?.instant(key) ?? key) : this.greetingTitle();
+  });
   /** Non-empty hero badge shown beside the greeting title, or `null`. */
   protected readonly greetingBadge = computed(() => {
     const badge = this.preferences.branding().heroBadge;

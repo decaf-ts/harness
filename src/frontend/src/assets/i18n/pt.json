@@ -375,6 +375,9 @@
       "greeting": {
         "title": "No que você quer trabalhar?"
       },
+      "room": {
+        "empty": "Chame um agente com @ para trazê-lo para a sala."
+      },
       "turn": {
         "error_unknown": "O turno terminou sem resultado."
       },
@@ -2317,6 +2320,15 @@
         "waits": "Esperando",
         "rests": "Descansando",
         "paused": "Pausado"
+      },
+      "room": {
+        "new": "Nova sala",
+        "untitled": "Nova sala",
+        "mark": "Sala",
+        "agents": "Agentes na sala",
+        "takeOut": "Tirar {name}",
+        "lead": "Quem responde quando ninguém é chamado",
+        "gone": "Agente excluído"
       },
       "sessions": {
         "empty": "Nenhum histórico ainda",

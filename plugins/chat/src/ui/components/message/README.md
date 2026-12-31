@@ -30,9 +30,10 @@ chat surface uses for every transcript entry.
 | `interrupted` | `false` | Answer cut short by a stop: shows the interrupted state label (`data-slot="interrupted"`, `data-interrupted="true"`). |
 | `avatar` | `default` | Shows or omits the decorative role avatar. |
 | `avatarIcon`, `roleLabel` | `null` | Overrides the icon name or translated role label. |
+| `author` | `null` | Agent that wrote the answer in a room (`{ id, name, taskId? }`): draws its name line (`roleLabel` wins) and, with `taskId` and `canOpenTalk`, the `Open the conversation` button (`data-testid="chat-message-open-talk"`, `harness.workspace.tools.openTalk`) at the right end of the meta row (`theme.metaAction`). Without `author` no button is drawn and the markup is unchanged. |
 | `sessionId` | `''` | GenUI action/provenance scope forwarded to every inline block. |
-| `canOpenTalk` | `false` | Passed to both tool-row forms so an asked agent's conversation action is drawn only when the host offers it. |
-| `openTalk` | output | Emits the task id of an asked agent from both tool-row forms. |
+| `canOpenTalk` | `false` | Passed to both tool-row forms and gates the name-line conversation button, so an asked agent's conversation action is drawn only when the host offers it. |
+| `openTalk` | output | Emits the task id of an asked agent from both tool-row forms and from the name-line button (`author.taskId`). |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | shared component defaults | Decaf component API. |
 
 Public members: the computed values `hasParts`, `showsAttachmentList` and `avatarName`, and the
@@ -76,6 +77,10 @@ instead of throwing.
   role entries are complete replacements for `theme.body` selected by the role; `pending` is the
   only additive entry (dashes the bubble border without lowering text contrast).
   `theme.rolePending` replaces `theme.role` while pending.
+- `author` names the agent of a room answer in the meta row (`data-slot="role"`, `roleLabel` still wins). Its
+  `taskId`, when present and `canOpenTalk` is true, adds `ngx-decaf-button` `type="button" fill="clear" size="small"`
+  `data-testid="chat-message-open-talk"` in a `theme.metaAction` (`ml-auto`) wrapper; clicking it emits `openTalk`
+  with the task id. A message without `author` renders exactly as before (no name, no button).
 - `theme.toolState` carries the tool status accent (`succeeded`, `failed`, `running`); a `queued`
   call reads as `running`.
 - The attachment and action chips use the harness tokens `--dcf-harness-color-warning` for the

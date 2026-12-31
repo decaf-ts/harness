@@ -1717,6 +1717,7 @@ export class DcfHarnessConversationService {
       const sentWorkspace = this.activeWorkspaceId() ?? initialWorkspace;
       const sentConversation = conversation ?? key;
       const sentStored = this.drafts.storedConversationId(sentConversation, sentWorkspace, this.draftContext());
+      const sentRoom = !!this.activeSession()?.room;
       const tracked = this.chat.tracksSendOutcome === true;
       let outcome: { onStored?: () => void; onRefused?: (error?: unknown) => void } | undefined;
       if (tracked) {
@@ -1735,7 +1736,12 @@ export class DcfHarnessConversationService {
               this.drafts.forgetStoredDraft(initialWorkspace, initialStored);
             }
           },
-          onRefused: () => this.drafts.settlePendingSend(sentWorkspace, sentStored, false),
+          onRefused: (error) => {
+            this.drafts.settlePendingSend(sentWorkspace, sentStored, false);
+            if (!sentRoom || error === undefined || !isRoomRefusal(error)) return;
+            this.keepDraft(sentConversation, written ?? { text: message, attachments: requestAttachments });
+            this.chat.error.set(refusalTextOf(error));
+          },
         };
       }
       try {
@@ -2783,3 +2789,26 @@ export class DcfHarnessConversationService {
   }
 }
 
+
+/** Statuses with which the server refuses a message of a room: empty room, paused agent, limited device or gone agent. */
+const ROOM_REFUSAL_STATUSES = new Set([400, 403, 404, 409]);
+
+/** Whether the server refused a message of a room. */
+function isRoomRefusal(error: unknown): boolean {
+  const record = error as { code?: unknown; status?: unknown } | null;
+  const status =
+    typeof record?.code === 'number'
+      ? record.code
+      : typeof record?.status === 'number'
+        ? record.status
+        : null;
+  return status !== null && ROOM_REFUSAL_STATUSES.has(status);
+}
+
+/** Text of the server out of a refusal, without the client wrapper and the error code it appends. */
+function refusalTextOf(error: unknown): string {
+  const message = errorMessageOf(error);
+  const wrapped = /^Harness REST [A-Z]+ \S+ failed: ([\s\S]*) \(HTTP \d+\)$/.exec(message);
+  const text = wrapped ? wrapped[1] : message;
+  return text.replace(/\s+\([A-Za-z][A-Za-z0-9]*Error\)$/, '') || message;
+}

@@ -285,20 +285,22 @@ export class DcfHarnessWorkspacesListStore {
   readonly agents = signal<readonly AgentConversationRow[]>([]);
   /** Why the last read of the agents failed; the rows stay. */
   readonly agentsError = signal<string | null>(null);
-  /** Rows of the menu that talks to one agent, in the order of the answer. */
-  readonly agentItems = computed<readonly IHarnessMenuItem[]>(() =>
-    this.agents().map((agent) => ({
+  /** Rows of the menu that talks to one agent, in the order of the answer; a new room comes first, then the agents. */
+  readonly agentItems = computed<readonly IHarnessMenuItem[]>(() => [
+    { id: "new-room", icon: "users", label: "harness.sessionsList.room.new" },
+    ...this.agents().map((agent, index) => ({
       id: agent.agentId,
       label: agent.name,
       literal: true,
       icon: "robot",
+      ...(index === 0 ? { separatorBefore: true } : {}),
       ...(agent.paused
         ? { title: this.translate.instant("harness.sessionsList.agents.paused") }
         : agent.role
           ? { title: agent.role }
           : {}),
-    }))
-  );
+    })),
+  ]);
   /** Whether the Sessões section is folded. */
   readonly foldedSessions = signal(false);
   /** Folded workspace group keys in all-workspaces mode. */
@@ -643,6 +645,73 @@ export class DcfHarnessWorkspacesListStore {
       error: (error: unknown) => {
         void this.approvals
           .request(error, () => firstValueFrom(this.api.approvalAccess()), () => this.talkTo(agentId))
+          .then((asked) => {
+            if (!asked) void getNgxToast().error(harnessErrorMessage(error));
+          });
+      },
+    });
+  }
+
+  /**
+   * @description Open an empty room in the workspace of the list
+   * @summary A `401` opens the approval question and repeats the request after the secret; cancel leaves
+   * everything as it was. Another failure raises a toast. On success the room is selected and the list refreshed.
+   * @return {void}
+   * @method
+   */
+  newRoom(): void {
+    const workspaceId = this.workspaceId();
+    if (!workspaceId) return;
+    const headers = this.approvals.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.createRoom({ workspaceId }, headers)
+        : this.api.createRoom({ workspaceId });
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: (session) => {
+        if (this.workspaceId() !== workspaceId) return;
+        const sessionId = session?.sessionId;
+        if (!sessionId) return;
+        this.outputs?.sessionSelected.emit({ sessionId, workspaceId });
+        this.refresh();
+      },
+      error: (error: unknown) => {
+        void this.approvals
+          .request(error, () => firstValueFrom(this.api.approvalAccess()), () => this.newRoom())
+          .then((asked) => {
+            if (!asked) void getNgxToast().error(harnessErrorMessage(error));
+          });
+      },
+    });
+  }
+
+  /**
+   * @description Change the agents of a room and who answers when nobody is named
+   * @summary A `401` opens the approval question and repeats the request after the secret; cancel leaves
+   * everything as it was. Another failure raises a toast. On success the list is refreshed.
+   * @param {IHarnessSessionRow} row - the room to change.
+   * @param {{ add?: string[]; remove?: string[]; lead?: string | null }} patch - agents to add and take out, and the lead.
+   * @return {void}
+   * @method
+   */
+  updateRoom(
+    row: IHarnessSessionRow,
+    patch: { add?: string[]; remove?: string[]; lead?: string | null }
+  ): void {
+    const workspaceId = this.workspaceId();
+    const headers = this.approvals.headers();
+    const request =
+      headers.pin || headers.token
+        ? this.api.updateRoom(row.sessionId, patch, headers)
+        : this.api.updateRoom(row.sessionId, patch);
+    request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
+      next: () => {
+        if (this.workspaceId() !== workspaceId) return;
+        this.refresh();
+      },
+      error: (error: unknown) => {
+        void this.approvals
+          .request(error, () => firstValueFrom(this.api.approvalAccess()), () => this.updateRoom(row, patch))
           .then((asked) => {
             if (!asked) void getNgxToast().error(harnessErrorMessage(error));
           });
@@ -1080,6 +1149,13 @@ export class DcfHarnessWorkspacesListStore {
    * @return {readonly IHarnessListMenuItem[]} the rows, in menu order.
    */
   conversationMenu(row: IHarnessSessionRow): readonly IHarnessListMenuItem[] {
+    const agentById = new Map(this.agents().map((agent) => [agent.agentId, agent]));
+    const roomAgents = row.room
+      ? row.room.members.map((id) => {
+          const agent = agentById.get(id);
+          return agent ? { id, name: agent.name, gone: false } : { id, name: id, gone: true };
+        })
+      : undefined;
     return conversationMenu(
       row,
       {
@@ -1101,11 +1177,15 @@ export class DcfHarnessWorkspacesListStore {
           });
         },
         openInApp: (target, app) => this.launchOpenInApp(target, app),
+        takeOut: (target, agentId) => this.updateRoom(target, { remove: [agentId] }),
+        chooseLead: (target, agentId) => this.updateRoom(target, { lead: agentId }),
       },
       {
         canDelete: this.canDeleteConversations(),
         openInApps: isPluginActive("open-in-app") ? this.openInApps() : [],
         desktop: isDesktopApplication(),
+        ...(roomAgents ? { roomAgents } : {}),
+        roomAgentsError: this.agentsError() !== null,
       }
     );
   }

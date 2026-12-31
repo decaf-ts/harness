@@ -17,6 +17,7 @@ import {
 } from "@decaf-ts/for-angular";
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
+import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionGroup, IHarnessSessionRow } from "../list/harness-session-list.model";
@@ -135,6 +136,13 @@ export class DcfHarnessWorkspacesPinnedComponent {
   /** Closes the menu that chooses an agent to talk to. */
   protected closeAgentsMenu(): void {
     this.agentsMenuOpen.set(false);
+  }
+
+  /** Opens a new room, or the conversation of the chosen agent. */
+  protected handleSelectAgent(item: IHarnessMenuItem): void {
+    this.agentsMenuOpen.set(false);
+    if (item.id === "new-room") this.store.newRoom();
+    else this.store.talkTo(item.id);
   }
 
   /**

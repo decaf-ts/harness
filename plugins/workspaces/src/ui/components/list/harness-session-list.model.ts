@@ -70,6 +70,8 @@ export interface IHarnessSessionRow {
   orchestration: boolean;
   /** Agent profile whose main conversation the row is, when one owns it. */
   agentId?: string;
+  /** Agents of the room and who answers when nobody is named; absent outside a room. */
+  room?: { members: string[]; lead?: string };
   /** What the agent of the row does now, given by the store from the agents answer. */
   agent?: { state: AgentActivity; on?: string; paused?: AgentPause };
   /** Source session of a forked row. */
@@ -282,6 +284,7 @@ export function buildSessionRow(
     forked: !!lineage.forkedFrom,
     orchestration: !!session.orchestration,
     ...(session.agentProfileId ? { agentId: session.agentProfileId } : {}),
+    ...(session.room ? { room: session.room } : {}),
     conversationId: lineage.conversationId,
     ...(lineage.forkedFrom
       ? { parentSessionId: lineage.forkedFrom, parentConversationId: lineage.parentConversationId ?? lineage.forkedFrom }
@@ -458,10 +461,12 @@ function buildGroup(
   const partitioned = partitionPinned(ordered);
   const orchestrationRows: IHarnessSessionRow[] = [];
   const agentRows: IHarnessSessionRow[] = [];
+  const roomRows: IHarnessSessionRow[] = [];
   const ordinaryRows: IHarnessSessionRow[] = [];
   for (const row of partitioned.rest) {
     if (row.orchestration) orchestrationRows.push(row);
     else if (sessionById.get(row.sessionId)?.agentMain) agentRows.push(row);
+    else if (row.room) roomRows.push(row);
     else ordinaryRows.push(row);
   }
   return {
@@ -473,7 +478,7 @@ function buildGroup(
     rows: nestForkedRows(ordered),
     pinnedRows: nestForkedRows(partitioned.pinned),
     orchestrationRows: nestForkedRows(orchestrationRows),
-    agentRows: nestForkedRows(agentRows),
+    agentRows: nestForkedRows([...agentRows, ...roomRows]),
     unpinnedRows: nestForkedRows(ordinaryRows),
   };
 }

@@ -50,6 +50,17 @@ export interface IConversationMenuActions {
   readonly split?: (row: IHarnessSessionRow) => void;
   /** Opens the workspace folder in one installed application. */
   readonly openInApp: (row: IHarnessSessionRow, app: OpenInApp) => void;
+  /** Takes an agent out of a room. */
+  readonly takeOut?: (row: IHarnessSessionRow, agentId: string) => void;
+  /** Makes an agent of a room the one that answers when nobody is named. */
+  readonly chooseLead?: (row: IHarnessSessionRow, agentId: string) => void;
+}
+
+/** One agent offered by the rows of a room, with whether the agent no longer exists. */
+export interface IConversationRoomAgent {
+  readonly id: string;
+  readonly name: string;
+  readonly gone: boolean;
 }
 
 /** What the rows of the menu know beside the actions. */
@@ -64,6 +75,10 @@ export interface IConversationMenuOptions {
    * the browser keeps it.
    */
   readonly desktop?: boolean;
+  /** Agents of the room, in the order of its members; absent or empty in a menu of another conversation. */
+  readonly roomAgents?: readonly IConversationRoomAgent[];
+  /** Whether the agents of the workspace could not be read: the two rows of a room stay disabled and say why. */
+  readonly roomAgentsError?: boolean;
 }
 
 function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): IHarnessListMenuItem {
@@ -78,6 +93,58 @@ function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): 
   };
 }
 
+/** Rows of a room: who is in it and who answers when nobody is named; empty for other conversations. */
+function roomRows(
+  row: IHarnessSessionRow,
+  actions: IConversationMenuActions,
+  options: IConversationMenuOptions
+): IHarnessListMenuItem[] {
+  if (!row.room) return [];
+  const agents = options.roomAgents ?? [];
+  const error = options.roomAgentsError === true;
+  const empty = agents.length === 0 || error;
+  const title = error ? "harness.sessionsList.agents.error" : undefined;
+  const lead = row.room.lead ?? row.room.members[0];
+  return [
+    {
+      id: "room-agents",
+      icon: "users",
+      label: "harness.sessionsList.room.agents",
+      disabled: empty,
+      ...(title ? { title } : {}),
+      children: agents.map((agent) => ({
+        id: `room-agent-${agent.id}`,
+        icon: "robot",
+        ...(agent.gone
+          ? { label: "harness.sessionsList.room.gone", title: "harness.sessionsList.room.gone" }
+          : { label: agent.name, literal: true }),
+        action: {
+          icon: "x",
+          label: "harness.sessionsList.room.takeOut",
+          params: { name: agent.gone ? agent.id : agent.name },
+        },
+        run: () => actions.takeOut?.(row, agent.id),
+      })),
+    },
+    {
+      id: "room-lead",
+      icon: "message-circle",
+      label: "harness.sessionsList.room.lead",
+      disabled: empty,
+      ...(title ? { title } : {}),
+      children: agents.map((agent) => ({
+        id: `room-lead-${agent.id}`,
+        icon: "robot",
+        ...(agent.gone
+          ? { label: "harness.sessionsList.room.gone", title: "harness.sessionsList.room.gone" }
+          : { label: agent.name, literal: true }),
+        checked: agent.id === lead,
+        run: () => actions.chooseLead?.(row, agent.id),
+      })),
+    },
+  ];
+}
+
 /**
  * @description Rows of the menu of one conversation row.
  * @summary Active conversations: Open in (a box beside it with New window, Split view and the
@@ -85,11 +152,13 @@ function deleteRow(row: IHarnessSessionRow, actions: IConversationMenuActions): 
  * {@link IConversationMenuActions.split} exists, Pin or Unpin, Mark as unread or Mark as read,
  * Rename, Fork, Export, Archive and, only while
  * {@link IConversationMenuOptions.canDelete} is true, Delete after a separator in the danger
- * colour. The Split view row inside Open in carries no key, so S opens it once. Every row has its key: O, S, P, U,
+ * colour. A room adds, before Rename, the agents in it (each child takes its agent out) and who
+ * answers when nobody is named (each child, checked on the one answering now, makes that agent
+ * the lead). The Split view row inside Open in carries no key, so S opens it once. Every row has its key: O, S, P, U,
  * R, F, E, A, D (N for New window inside Open in).
  * @param {IHarnessSessionRow} row - the row the menu belongs to.
  * @param {IConversationMenuActions} actions - what each row calls.
- * @param {IConversationMenuOptions} options - whether Delete and New window are offered and the applications of this computer.
+ * @param {IConversationMenuOptions} options - whether Delete and New window are offered and the applications of this computer, and the agents of a room.
  * @return {readonly IHarnessListMenuItem[]} the rows, in menu order.
  * @function conversationMenu
  */
@@ -178,6 +247,7 @@ export function conversationMenu(
           key: "U",
           run: () => actions.markUnread(row),
         },
+    ...roomRows(row, actions, options),
     {
       id: "rename",
       icon: "pencil",

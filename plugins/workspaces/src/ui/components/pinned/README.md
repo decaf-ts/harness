@@ -36,8 +36,11 @@ through its optional inputs, the Orchestrations and Agents sections.
   `sessions-list-orchestrations` and `hideEmpty` on. With no orchestration the section is absent.
 - The list binds `agents` to the Agents section with `rows` = `group.agentRows`, `titleKey` `harness.sessionsList.section.agents`,
   `folded` = `store.foldedAgents()`, `handleToggleAgents()` on toggle and `testId="sessions-list-agents"`; the
-  section is drawn only when there is an agent row, an answer or an error. Its talk button opens the menu; choosing
-  an agent calls `store.talkTo(agentId)`. Every row shows the agent name, its state mark and the `agent.on` tooltip.
+  section is drawn only when there is an agent row, an answer or an error. Its talk button opens the menu; the
+  first row of the menu is `new-room` (`harness.sessionsList.room.new`, icon `users`), which calls
+  `store.newRoom()`; the first agent after it carries a divider and choosing an agent calls `store.talkTo(agentId)`.
+  Every row shows the agent name, its state mark and the `agent.on` tooltip. Rooms are in `group.agentRows`, so a
+  workspace with a room and no agent still draws the section.
 - The host element is `display: contents`.
 
 Spec: `pinned.component.spec.ts`.

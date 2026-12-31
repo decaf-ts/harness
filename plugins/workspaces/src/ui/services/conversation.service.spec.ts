@@ -2866,6 +2866,34 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
     expect(api.sessionApprovals.mock.calls.length).toBe(calls);
   });
 
+    it('a refused message of a room keeps its text', async () => {
+      const cases = [
+        [400, 'Name an agent with @ to bring it into the room.', 'RoomEmptyError'],
+        [403, 'This action is not open to a remote device', 'ComputerOnlyError'],
+        [409, 'The agent is paused and cannot answer now.', 'AgentPausedError'],
+      ] as const;
+      for (const [status, serverText, name] of cases) {
+        const pending = pendingTransport();
+        build('ws-1', 'room-1', pending.transport);
+        page.sessions.set([
+          { ...row('room-1', 'New room'), room: { members: [] }, model: '', createdAt: 1, updatedAt: 1 } as never,
+        ]);
+        service.noteComposerDraft({ text: 'anyone here?', attachments: [] });
+        await waitForDraft('ws-1', 'room-1', 'anyone here?');
+        await service.sendMessage('anyone here?');
+        await settle();
+        pending.reject(
+          Object.assign(
+            new Error(`Harness REST POST /sessions/room-1/messages failed: ${serverText} (${name}) (HTTP ${status})`),
+            { code: status, status }
+          )
+        );
+        await vi.waitFor(() => expect(TestBed.inject(HARNESS_CHAT_ENGINE).error()).toBe(serverText));
+        expect(service.takeComposerDraft()?.text).toBe('anyone here?');
+        expect(read('ws-1', 'room-1')).toContain('anyone here?');
+      }
+    });
+
     it('keeps a message the server never stored after a reload, and drops one already stored while the page was closed', async () => {
       for (const stored of [false, true]) {
         const pending = pendingTransport();

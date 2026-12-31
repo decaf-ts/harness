@@ -17,7 +17,8 @@ application provides with `provideHarnessChat`.
 | `loadFileIndex` | the files of a session, or of the default place without an id |
 | `openTalk` (optional) | opens the conversation in which an asked agent works, with the task id of the row; absent: the action is not drawn |
 | `openProviders` | the link of the missing-provider message and of the model selector |
-| `modelSeat` (optional) | `"agent"` disables the model selector while the open conversation has an agent profile; absent or `"choose"` leaves it as before |
+| `modelSeat` (optional) | `"agent"` disables the model selector while the open conversation has an agent profile, `"none"` hides the selector (a room); absent or `"choose"` leaves it as before |
+| `emptyText` (optional) | text key of an empty conversation, translated by the greeting title in place of the greeting; absent is the greeting (the hero headline still applies when absent) |
 | `goal` | the open conversation's goal with its activation, or `null` |
 | `editGoal`, `pauseGoal`, `resumeGoal`, `clearGoal` | the goal strip's verbs; each rejects with the server reason on failure |
 | `draftChanged` (optional) | called on every user or composer change of the open draft (including cleared/sent as empty), so the page can keep its text across reloads |
@@ -68,6 +69,13 @@ recorded model-facing content in a scrollable focusable block. The raw content s
 log and the model transcript unchanged, and the message keeps its user role for turn telemetry,
 navigation, fork and rollback. Goal, schedule, export, fork and rewind data stay as recorded; only
 the transcript presentation changes, live and after reload. Texts live in `message.trigger.*` (en/pt).
+
+## Author of an answer
+
+A message whose `author` is set (an agent's answer in a room) draws the meta row with the avatar, the author name
+(`[roleLabel] = author.name`) and the hour, and, with `author.taskId` and `host.openTalk`, the `Open the conversation`
+button (`chat-message-open-talk`). A message without `author` keeps `[showMeta]="false"` and `[avatar]="'none'"`:
+no name, no avatar, no button. The greeting of an empty conversation uses `host.emptyText` when present.
 
 ## Parts
 

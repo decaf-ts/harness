@@ -12,7 +12,7 @@ import { of, Subject, throwError } from "rxjs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { getNgxToast } from "@decaf-ts/for-angular";
 import { HARNESS_WORKSPACE_API, HarnessPreferencesService, HarnessUiApi, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
-import { createHarnessApi } from "@harness/testing/harness-fixtures";
+import { createHarnessApi, agentConversationRow, sessionSummary } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "../list/harness-session-list.model";
@@ -551,6 +551,88 @@ describe("DcfHarnessWorkspacesRowComponent", () => {
       fetchMock.mock.calls.some(([input]) => String(input).endsWith("/open-in-app/launch"))
     ).toBe(false);
   });
+  it("the menu of a room", async () => {
+    api.agentConversations.mockReturnValue(
+      of([agentConversationRow({ agentId: "a1", name: "Browser QA" }), agentConversationRow({ agentId: "a2", name: "Reviewer" })])
+    );
+    api.updateRoom.mockImplementation((id: string) =>
+      of(sessionSummary({ sessionId: id, title: "Room", workspaceId: "ws-1", room: { members: ["a1", "a2"] } }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.row.set(
+      row({ sessionId: "room-1", title: "Room", room: { members: ["a1", "a2"], lead: "a2" } })
+    );
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    openMenu(fixture, "room-1");
+    const ids = menuRows(fixture, "room-1").map((item) => item.dataset["row"]);
+    expect(ids.indexOf("room-agents")).toBeGreaterThan(-1);
+    expect(ids.indexOf("room-lead")).toBeGreaterThan(ids.indexOf("room-agents"));
+    expect(ids.indexOf("rename")).toBeGreaterThan(ids.indexOf("room-lead"));
+
+    clickable(fixture, "sessions-list-session-room-agents").click();
+    fixture.detectChanges();
+    expect(find(fixture, "sessions-list-session-room-agent-a1")!.textContent).toContain("Browser QA");
+    expect(find(fixture, "sessions-list-session-room-agent-a2")!.textContent).toContain("Reviewer");
+    clickable(fixture, "sessions-list-session-room-agent-a1").click();
+    fixture.detectChanges();
+    expect(api.updateRoom).toHaveBeenCalledWith("room-1", { remove: ["a1"] });
+
+    api.updateRoom.mockClear();
+    openMenu(fixture, "room-1");
+    clickable(fixture, "sessions-list-session-room-lead").click();
+    fixture.detectChanges();
+    const leadA1 = clickable(fixture, "sessions-list-session-room-lead-a1");
+    const leadA2 = clickable(fixture, "sessions-list-session-room-lead-a2");
+    expect(leadA2.getAttribute("aria-checked")).toBe("true");
+    expect(leadA1.getAttribute("aria-checked")).toBe("false");
+    leadA1.click();
+    fixture.detectChanges();
+    expect(api.updateRoom).toHaveBeenCalledWith("room-1", { lead: "a1" });
+
+    // A room with nobody: both rows are disabled and open no box.
+    api.updateRoom.mockClear();
+    fixture.componentInstance.row.set(row({ sessionId: "room-1", title: "Room", room: { members: [] } }));
+    fixture.detectChanges();
+    openMenu(fixture, "room-1");
+    expect((clickable(fixture, "sessions-list-session-room-agents") as HTMLButtonElement).disabled).toBe(true);
+    expect((clickable(fixture, "sessions-list-session-room-lead") as HTMLButtonElement).disabled).toBe(true);
+    expect(find(fixture, "sessions-list-session-room-agent-a1")).toBeNull();
+    expect(api.updateRoom).not.toHaveBeenCalled();
+
+    // An agent of the room that was deleted says so and can be taken out.
+    fixture.componentInstance.store.closeRowMenu();
+    fixture.componentInstance.row.set(
+      row({ sessionId: "room-1", title: "Room", room: { members: ["a1", "ghost"] } })
+    );
+    fixture.detectChanges();
+    openMenu(fixture, "room-1");
+    clickable(fixture, "sessions-list-session-room-agents").click();
+    fixture.detectChanges();
+    const gone = clickable(fixture, "sessions-list-session-room-agent-ghost");
+    expect(gone.textContent).toContain("harness.sessionsList.room.gone");
+    clickable(fixture, "sessions-list-session-room-agent-ghost-action").click();
+    fixture.detectChanges();
+    expect(api.updateRoom).toHaveBeenCalledWith("room-1", { remove: ["ghost"] });
+  });
+
+  it("the menu of a room when the agents cannot be read", async () => {
+    api.agentConversations.mockReturnValue(throwError(() => new Error("offline")));
+    const fixture = mount();
+    fixture.componentInstance.row.set(row({ sessionId: "room-1", title: "Room", room: { members: ["a1"] } }));
+    fixture.detectChanges();
+    fixture.detectChanges();
+
+    openMenu(fixture, "room-1");
+    const agents = clickable(fixture, "sessions-list-session-room-agents") as HTMLButtonElement;
+    const lead = clickable(fixture, "sessions-list-session-room-lead") as HTMLButtonElement;
+    expect(agents.disabled).toBe(true);
+    expect(lead.disabled).toBe(true);
+    expect(agents.querySelector("[title]")?.getAttribute("title")).toBe("harness.sessionsList.agents.error");
+    expect(lead.querySelector("[title]")?.getAttribute("title")).toBe("harness.sessionsList.agents.error");
+  });
+
   it("says what the agent does", () => {
     const fixture = mount();
     fixture.componentInstance.row.set(

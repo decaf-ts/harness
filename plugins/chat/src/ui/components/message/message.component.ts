@@ -35,6 +35,7 @@ import type {
   AgentChatAttachment,
   AgentChatAttachmentPart,
   AgentChatCodePart,
+  AgentChatMessageAuthor,
   AgentChatMessagePart,
   AgentChatReasoningPart,
   AgentChatRole,
@@ -199,6 +200,8 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   readonly avatarIcon = input<string | null>(null);
   /** Optional role label override. */
   readonly roleLabel = input<string | null>(null);
+  /** Agent that wrote the answer in a room; draws the conversation action of its task. */
+  readonly author = input<AgentChatMessageAuthor | null>(null);
   /**
    * @description Conversation session id used as the GenUI action/provenance scope
    * @summary Forwarded into every {@link GenuiRenderContext} built by
@@ -519,6 +522,12 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   /** Tracks message parts by id. */
   trackPart(_: number, part: AgentChatMessagePart): string {
     return part.id;
+  }
+
+  /** Emits the task of the answer's author when the host opens the conversation of an asked agent. */
+  handleOpenTalk(): void {
+    const taskId = this.author()?.taskId;
+    if (taskId && this.canOpenTalk()) this.openTalk.emit(taskId);
   }
 
   /** Serializes a tool payload for display, falling back to `String` on cyclic values. */

@@ -478,6 +478,57 @@ describe('harness-session-list.model', () => {
     });
   });
 
+  describe('rooms', () => {
+    const roomSession = (sessionId: string, overrides: Partial<IHarnessSessionListSession> = {}) =>
+      session(sessionId, {
+        workspaceId: 'ws-r',
+        updatedAt: NOW,
+        room: { members: ['agent-1'] },
+        ...overrides,
+      });
+    const derive = (sessions: IHarnessSessionListSession[], pinnedSessionIds: string[] = []) =>
+      deriveGroups({ workspaces: [workspace('ws-r')], workspaceId: 'ws-r', sessions, pinnedSessionIds })[0];
+
+    it('a room is only in the section of the agents', () => {
+      const agent = session('main', {
+        workspaceId: 'ws-r',
+        updatedAt: NOW - 1000,
+        agentMain: true,
+        agentProfileId: 'agent-1',
+      });
+      const group = derive([roomSession('room'), agent, session('plain', { workspaceId: 'ws-r', updatedAt: NOW - 2000 })]);
+      expect(group.agentRows.map((row) => row.sessionId)).toEqual(['main', 'room']);
+      expect(group.agentRows[1].room).toEqual({ members: ['agent-1'] });
+      expect(group.unpinnedRows.map((row) => row.sessionId)).toEqual(['plain']);
+
+      const pinned = derive([roomSession('room'), agent], ['room']);
+      expect(pinned.pinnedRows.map((row) => row.sessionId)).toEqual(['room']);
+      expect(pinned.agentRows.map((row) => row.sessionId)).toEqual(['main']);
+      expect(pinned.unpinnedRows).toEqual([]);
+
+      const fork = derive([
+        roomSession('room'),
+        session('fork', {
+          workspaceId: 'ws-r',
+          origin: 'fork',
+          parentSessionId: 'room',
+          updatedAt: NOW - 1000,
+        }),
+      ]);
+      expect(fork.agentRows.map((row) => row.sessionId)).toEqual(['room']);
+      expect(fork.unpinnedRows.map((row) => [row.sessionId, row.room])).toEqual([['fork', undefined]]);
+
+      const fresh = buildSessionRow(roomSession('fresh', { room: { members: [] } }));
+      const noticed = derive([agent, roomSession('fresh', { room: { members: [] } })]);
+      expect(fresh.room).toEqual({ members: [] });
+      expect(noticed.agentRows.map((row) => [row.sessionId, row.room])).toEqual([
+        ['main', undefined],
+        ['fresh', { members: [] }],
+      ]);
+      expect(noticed.unpinnedRows).toEqual([]);
+    });
+  });
+
   describe('fork nesting', () => {
     const fork = (id: string, parentSessionId: string, updatedAt = NOW): IHarnessSessionListSession =>
       session(id, { parentSessionId, origin: 'fork', workspaceId: 'ws', updatedAt });

@@ -48,6 +48,7 @@ import type { AgentChatRole, AgentChatToolPartStatus } from '../../../shared/typ
  * @property {string} rolePending - Complete role label classes while the message is pending
  * (replaces `role`, so the two text colours never compete).
  * @property {string} metaUser - Extra meta row classes for the user role.
+ * @property {string} metaAction - Wrapper of the name-line action, pushed to the right end of the meta row.
  * @property {string} listsUser - Extra list classes for the user role.
  * @property {string} toolGroup - Tool group wrapper classes (hover group included).
  * @property {string} toolGroupButton - Tool group summary trigger classes.
@@ -97,6 +98,7 @@ export interface IChatMessageTheme {
   readonly actionChip: string;
   readonly rolePending: string;
   readonly metaUser: string;
+  readonly metaAction: string;
   readonly listsUser: string;
   readonly toolGroup: string;
   readonly toolGroupButton: string;
@@ -157,6 +159,7 @@ export const chatMessageTheme = {
   rolePending:
     'text-[length:calc(var(--dcf-font-size)*10.88/14)] uppercase tracking-widest text-[var(--dcf-harness-fg)]',
   metaUser: 'justify-end',
+  metaAction: 'ml-auto',
   listsUser: 'justify-end',
   toolGroup: 'group/toolgroup flex min-w-0 flex-col',
   toolGroupButton:

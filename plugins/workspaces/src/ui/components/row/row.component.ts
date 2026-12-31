@@ -17,6 +17,7 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
+import { ROOM_DEFAULT_TITLE } from "@decaf-ts/harness/shared";
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionRow } from "../list/harness-session-list.model";
@@ -49,6 +50,8 @@ import type { IHarnessWorkspacesRowTheme } from "./theme";
 export class DcfHarnessWorkspacesRowComponent {
   /** Theme slots of one conversation row. */
   readonly theme: IHarnessWorkspacesRowTheme = harnessWorkspacesRowTheme;
+  /** Default title of a room, drawn with its own translated text. */
+  protected readonly defaultRoomTitle = ROOM_DEFAULT_TITLE;
   /** The conversation row drawn. */
   readonly sessionRow = input.required<IHarnessSessionRow>();
   /** Draw the row as one search result. */
