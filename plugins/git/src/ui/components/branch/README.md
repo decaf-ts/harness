@@ -17,8 +17,10 @@ the four actions: create and switch to a new branch, Git graph, start a new sess
 manage worktrees. The create-branch, create-worktree, Git graph and worktree-manager dialogs are
 content of `DcfHarnessModalComponent`; Escape leaves the graph and the worktree manager open.
 The graph dialog draws the shared `ngx-decaf-harness-git-graph` table read-only (`toolbar` and
-`actions` off): rows show details but offer no row actions; its modal footer is drawn only when
-more commits exist, with the centred Load more button asking the next 100 commits.
+`actions` off): rows show details but offer no row actions. The list is infinite: the graph asks
+the next 100 commits (`GRAPH_STEP`) when the modal body scrolls near its bottom or the first page
+does not fill it, capped at `GRAPH_MAX` (1000, the backend limit). There is no Load more button
+and no footer.
 
 It follows its workspace through `HARNESS_UPDATES.observe(GIT_WORKSPACE_UPDATES, workspaceId, ...)` and reads
 the status and branches again when told, on window focus (at most once per 5 s) and at start. A change of

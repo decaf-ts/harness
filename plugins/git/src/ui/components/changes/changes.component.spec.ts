@@ -417,7 +417,12 @@ describe("DcfHarnessGitChangesComponent", () => {
     await until(() => expect(transport.commitDiff).toHaveBeenCalledWith("w1", commits[0].hashFull, { repo: undefined, worktree: "/w" }, { ignoreWhitespace: false }));
     expect(block("src/b.ts")).toBeTruthy();
     transport.log.mockResolvedValue(commits.slice(0, 4));
-    press("git-commits-more");
+    const section = root().querySelector<HTMLElement>('[data-testid="git-commits-scroll"]')!;
+    Object.defineProperty(section, "scrollHeight", { value: 200, configurable: true });
+    Object.defineProperty(section, "clientHeight", { value: 200, configurable: true });
+    Object.defineProperty(section, "scrollTop", { value: 10, writable: true, configurable: true });
+    section.dispatchEvent(new Event("scroll"));
+    fixture!.detectChanges();
     await until(() => expect(transport.log).toHaveBeenLastCalledWith("w1", 20, 20, { repo: undefined, worktree: "/w" }));
     await openFileMenu("src/b.ts");
     context(all("git-list-commit")[0]);

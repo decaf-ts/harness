@@ -213,6 +213,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly log = signal<readonly GitLogEntry[]>([]);
   protected readonly logEnded = signal(false);
   protected readonly logLoading = signal(false);
+  protected readonly logLoadError = signal<string | undefined>(undefined);
   protected readonly logMenu = signal<{ commit: GitLogEntry; point: IHarnessMenuPoint } | undefined>(undefined);
   private logMenuContext: { commit: GitLogEntry; point: IHarnessMenuPoint } | undefined;
   private readonly commitPatch = signal<string>("");
@@ -269,6 +270,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private lastLarge = false;
   private embeddedCache = new Map<string, { key: string; target: GitEmbeddedDiff }>();
   private reloadVersion = 0;
+  /** Line totals read from the expanded diff of a file whose status has no counts (untracked). */
+  private readonly diffCounts = signal<ReadonlyMap<string, { readonly additions: number; readonly deletions: number }>>(
+    new Map()
+  );
 
   /** Filter text of the header. */
   protected readonly filterLabel = computed(() => {
@@ -825,6 +830,23 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       worktree: this.worktree(),
       root: this.worktree() ?? this.status()?.root,
     });
+  }
+
+  /** File as drawn in its row: adds the diff totals when the status carries none. */
+  protected fileView(file: GitPanelFile): GitPanelFile {
+    if (file.counts || file.binary) return file;
+    const counts = this.diffCounts().get(file.path);
+    return counts ? { ...file, counts: { additions: counts.additions, deletions: counts.deletions } } : file;
+  }
+
+  /** Keeps the line totals of an embedded diff for its row. */
+  protected recordDiffCounts(path: string, counts: { readonly added: number; readonly removed: number }): void {
+    const current = this.diffCounts();
+    const existing = current.get(path);
+    if (existing && existing.additions === counts.added && existing.deletions === counts.removed) return;
+    const next = new Map(current);
+    next.set(path, { additions: counts.added, deletions: counts.removed });
+    this.diffCounts.set(next);
   }
 
   protected embeddedFor(file: GitPanelFile): GitEmbeddedDiff | undefined {
@@ -1393,13 +1415,14 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (!workspaceId || this.logLoading() || this.logEnded()) return;
     const generation = this.generation;
     this.logLoading.set(true);
+    this.logLoadError.set(undefined);
     try {
       const next = await this.api().log(workspaceId, LOG_PAGE, this.log().length, this.target());
       if (generation !== this.generation) return;
       this.log.update((entries) => [...entries, ...next]);
       this.logEnded.set(next.length < LOG_PAGE);
     } catch (error) {
-      if (generation === this.generation) this.actionError.set(gitFailureText(error));
+      if (generation === this.generation) this.logLoadError.set(gitFailureText(error));
     } finally {
       if (generation === this.generation) this.logLoading.set(false);
     }
@@ -1419,6 +1442,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   // ── graph ───────────────────────────────────────────────────────────────────
   protected openGraph(): void {
     this.graphOpen.set(true);
+    this.graphFull.set(false);
     void this.loadGraph();
   }
 
@@ -1435,7 +1459,9 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   }
 
   protected moreGraph(): void {
-    this.graphCount.update((count) => Math.min(count + GRAPH_PAGE, GRAPH_MAX));
+    const loaded = this.graph().length;
+    if (this.graphLoading() || this.graphFull() || loaded >= GRAPH_MAX) return;
+    this.graphCount.set(Math.min(loaded + GRAPH_PAGE, GRAPH_MAX));
     void this.loadGraph();
   }
 
@@ -1526,6 +1552,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       if (log) {
         this.log.set(log);
         this.logEnded.set(log.length < LOG_PAGE);
+        this.logLoadError.set(undefined);
       }
       void this.loadGraph();
     } catch (error) {
@@ -1570,7 +1597,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       if (generation !== this.generation || count !== this.graphCount() || branch !== this.graphBranch()) return;
       this.graph.set(page.entries);
       this.graphMore.set(page.hasMore);
-      this.graphFull.set(count >= GRAPH_MAX);
+      this.graphFull.set(count >= GRAPH_MAX || page.entries.length >= GRAPH_MAX);
     } catch (error) {
       if (generation === this.generation) this.graphError.set(gitFailureText(error));
     } finally {
@@ -1739,6 +1766,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.branchesView.set([]);
     this.log.set([]);
     this.logEnded.set(false);
+    this.logLoadError.set(undefined);
     this.commitView.set(undefined);
     this.commitPatch.set("");
     this.closeFileComment();
@@ -1748,6 +1776,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.knownPaths = new Set();
     this.lastViewKey = "";
     this.embeddedCache.clear();
+    this.diffCounts.set(new Map());
     this.diffStates.clear();
     this.rowHeights.set(new Map());
     this.diffScrollTop.set(0);
@@ -1798,8 +1827,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.branchChanges.set(undefined);
     this.log.set([]);
     this.logEnded.set(false);
+    this.logLoadError.set(undefined);
     this.actionError.set(undefined);
     this.embeddedCache.clear();
+    this.diffCounts.set(new Map());
     this.expanded.set(new Set());
     this.knownPaths = new Set();
     this.lastViewKey = "";

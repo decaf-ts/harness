@@ -45,9 +45,18 @@ export class DcfHarnessGitFileRowComponent {
   protected readonly folder = computed(() => {
     const path = this.file().path;
     const slash = path.lastIndexOf("/");
-    const from = this.file().from;
-    const base = slash > 0 ? path.slice(0, slash) : "";
-    return from ? `${base ? base + "/" : ""}${from}` : base;
+    return slash > 0 ? path.slice(0, slash) : "";
+  });
+  /** Old path of a rename, shown with the inner diff header arrow. */
+  protected readonly from = computed(() => this.file().from);
+  /** Status tag of the row, the same word the diff header used (binary is drawn on its own). */
+  protected readonly tag = computed(() => {
+    const file = this.file();
+    if (this.binary()) return undefined;
+    if (file.untracked || file.letter === "A") return "added";
+    if (file.letter === "D") return "deleted";
+    if (file.letter === "R" || file.from) return "renamed";
+    return undefined;
   });
   protected readonly counts = computed(() => numericCounts(this.file().counts));
   protected readonly binary = computed(() => !!this.file().counts && "binary" in this.file().counts!);
@@ -79,6 +88,7 @@ export class DcfHarnessGitFileRowComponent {
   protected letterClass(): string {
     return this.tone() === "added" ? this.theme.added : this.tone() === "deleted" ? this.theme.deleted : this.theme.neutral;
   }
+
 
   protected title(): string {
     const file = this.file();

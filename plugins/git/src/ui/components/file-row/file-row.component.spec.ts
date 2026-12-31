@@ -58,7 +58,7 @@ describe("DcfHarnessGitFileRowComponent", () => {
     expect(one("git-file-name")?.textContent).toContain("new.ts");
     expect(one("git-file-name")?.textContent).toContain("src/app");
     expect(one("git-file-name")?.querySelector("ngx-decaf-icon")).toBeTruthy();
-    expect(one("git-file-letter")?.textContent?.trim()).toBe("A");
+    expect(one("git-file-letter")?.textContent?.trim()).toBe("Added");
     expect(one("git-file-name")?.querySelector("ngx-decaf-icon")).toBeTruthy();
     expect(one("git-file-name")?.querySelector("button")?.className).toBeTruthy();
     expect(one("git-file-letter")?.className).toContain("text-[var(--dcf-harness-color-text-success)]");
@@ -80,6 +80,14 @@ describe("DcfHarnessGitFileRowComponent", () => {
     const event = new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 20 });
     row.dispatchEvent(event);
     expect(menus).toHaveLength(2);
+  });
+
+  it("shows the rename origin and the status tag of a renamed file", () => {
+    mount({ path: "src/new.ts", from: "src/old.ts", letter: "R", counts: { additions: 1, deletions: 1 }, signature: "R:1:1" });
+    expect(one("git-file-name")?.textContent).toContain("new.ts");
+    expect(one("git-file-name")?.textContent).toContain("src");
+    expect(one("git-file-from")?.textContent).toContain("← src/old.ts");
+    expect(one("git-file-letter")?.textContent?.trim()).toBe("Renamed");
   });
 
   it("hides Open outside the workspace, disables it on a deleted file and shows binary instead of counts", () => {

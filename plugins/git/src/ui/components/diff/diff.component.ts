@@ -196,6 +196,8 @@ export class DcfHarnessGitDiffComponent implements OnInit, OnDestroy {
   readonly closeEvent = output<void>();
   /** The height the user settled on. */
   readonly heightEvent = output<number>();
+  /** Line totals of the embedded file, so its outer row can show them. */
+  readonly statsEvent = output<{ readonly added: number; readonly removed: number }>();
 
   private readonly appTransport = inject(GIT_TRANSPORT, { optional: true });
   private readonly translate = inject(TranslateService);
@@ -600,6 +602,8 @@ export class DcfHarnessGitDiffComponent implements OnInit, OnDestroy {
     return /\.pdf$/i.test(op.path) ? "pdf" : undefined;
   });
 
+  private lastStats = "";
+
   constructor() {
     effect(() => {
       this.shown();
@@ -608,6 +612,17 @@ export class DcfHarnessGitDiffComponent implements OnInit, OnDestroy {
       this.workspaceId();
       this.refreshes();
       untracked(() => void this.load());
+    });
+    effect(() => {
+      if (!this.embedded() || this.loading() || this.failure() || !this.patch()) return;
+      const added = this.added();
+      const removed = this.removed();
+      const key = `${added}:${removed}`;
+      if (key === this.lastStats) return;
+      untracked(() => {
+        this.lastStats = key;
+        this.statsEvent.emit({ added, removed });
+      });
     });
   }
 

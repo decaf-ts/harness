@@ -36,8 +36,13 @@
     @if (folder()) {
       <span [class]="t.folder">{{ folder() }}</span>
     }
+    @if (from(); as from) {
+      <span [class]="t.from" data-testid="git-file-from" [title]="from">← {{ from }}</span>
+    }
     <span [class]="t.meta">
-      @if (file().letter && file().letter !== 'M') {
+      @if (tag(); as tag) {
+        <span [class]="t.letter + ' ' + letterClass()" data-testid="git-file-letter">{{ ('harness.git.diff.' + tag) | translate }}</span>
+      } @else if (file().letter && file().letter !== 'M') {
         <span [class]="t.letter + ' ' + letterClass()" data-testid="git-file-letter">{{ file().letter }}</span>
       }
       @if (binary()) {

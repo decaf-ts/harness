@@ -54,6 +54,15 @@ describe("DcfHarnessGitGraphComponent", () => {
     fixture.detectChanges();
   }
 
+  function scrollToBottom(top = 100, height = 100, total = 160): void {
+    const wrap = one("git-graph-scroll")!;
+    Object.defineProperty(wrap, "scrollHeight", { value: total, configurable: true });
+    Object.defineProperty(wrap, "clientHeight", { value: height, configurable: true });
+    Object.defineProperty(wrap, "scrollTop", { value: top, writable: true, configurable: true });
+    wrap.dispatchEvent(new Event("scroll"));
+    fixture.detectChanges();
+  }
+
   it("[GP-C34] shows Graph, Description, Date, Author and Commit columns, ref chips and the HEAD row", () => {
     mount();
     const headers = Array.from(root().querySelectorAll("th")).map((cell) => cell.textContent?.trim());
@@ -168,9 +177,12 @@ describe("DcfHarnessGitGraphComponent", () => {
       expect(filtered).toContain("feature");
     }
     one("git-graph-refresh")!.click();
-    one("git-graph-more")!.click();
     fixture.detectChanges();
     expect(refreshed).toBe(1);
+    expect(one("git-graph-more")).toBeUndefined();
+    scrollToBottom();
+    expect(more).toBe(1);
+    scrollToBottom();
     expect(more).toBe(1);
   });
 
@@ -191,9 +203,56 @@ describe("DcfHarnessGitGraphComponent", () => {
     expect(views).toEqual([]);
   });
 
-  it("hides load more at the maximum and shows loading, error and empty texts", () => {
-    mount({ hasMore: true, maxReached: true });
-    expect(one("git-graph-more")).toBeUndefined();
+  it("asks for the next page on scroll near the bottom, at most once and never at the maximum", () => {
+    let more = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitGraphComponent);
+    fixture.componentInstance.more.subscribe(() => (more += 1));
+    fixture.componentRef.setInput("entries", COMMITS);
+    fixture.componentRef.setInput("hasMore", true);
+    fixture.detectChanges();
+    scrollToBottom(0, 100, 500);
+    expect(more).toBe(0);
+    scrollToBottom();
+    expect(more).toBe(1);
+    scrollToBottom();
+    expect(more).toBe(1);
+    fixture.destroy();
+
+    fixture = TestBed.createComponent(DcfHarnessGitGraphComponent);
+    fixture.componentInstance.more.subscribe(() => (more += 1));
+    fixture.componentRef.setInput("entries", COMMITS);
+    fixture.componentRef.setInput("hasMore", true);
+    fixture.componentRef.setInput("maxReached", true);
+    fixture.detectChanges();
+    scrollToBottom();
+    expect(more).toBe(1);
+  });
+
+  it("shows a loading row while loading more, and a retry row instead of looping on error", () => {
+    let more = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitGraphComponent);
+    fixture.componentInstance.more.subscribe(() => (more += 1));
+    fixture.componentRef.setInput("entries", COMMITS);
+    fixture.componentRef.setInput("hasMore", true);
+    fixture.componentRef.setInput("loadingMore", true);
+    fixture.detectChanges();
+    expect(one("git-graph-loading-more")).toBeTruthy();
+    scrollToBottom();
+    expect(more).toBe(0);
+
+    fixture.componentRef.setInput("loadingMore", false);
+    fixture.componentRef.setInput("error", "failed page");
+    fixture.detectChanges();
+    expect(all("git-graph-row")).toHaveLength(2);
+    expect(one("git-graph-more-error")?.textContent).toContain("failed page");
+    scrollToBottom();
+    expect(more).toBe(0);
+    one("git-graph-retry")!.click();
+    fixture.detectChanges();
+    expect(more).toBe(1);
+  });
+
+  it("shows loading, error and empty texts", () => {
     mount({ entries: [], loading: true });
     expect(root().textContent).toContain("Loading");
     mount({ entries: [], error: "failed to read" });
@@ -205,7 +264,7 @@ describe("DcfHarnessGitGraphComponent", () => {
   it("[GP-F1] draws its toolbar and detail actions with the kit button", () => {
     mount({ toolbar: true, hasMore: true });
     expect(one("git-graph-refresh")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
-    expect(one("git-graph-more")?.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    expect(one("git-graph-more")).toBeUndefined();
     for (const name of ["inline-flex", "size-7", "shrink-0"]) {
       expect(one("git-graph-refresh")!.classList.contains(name)).toBe(true);
     }

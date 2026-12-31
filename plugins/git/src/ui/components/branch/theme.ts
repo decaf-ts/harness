@@ -23,7 +23,6 @@ export interface IHarnessGitBranchTheme {
   readonly error: string;
   readonly graphBody: string;
   readonly graphEmpty: string;
-  readonly graphFooter: string;
   readonly managerBody: string;
   readonly managerList: string;
   readonly managerRow: string;
@@ -70,7 +69,6 @@ export const harnessGitBranchTheme = {
   error: 'm-0 text-sm text-[var(--dcf-harness-color-text-danger)]',
   graphBody: 'flex min-h-0 flex-col overflow-y-auto',
   graphEmpty: 'p-4 text-center text-sm text-[var(--dcf-harness-fg-muted)]',
-  graphFooter: 'flex w-full items-center justify-center',
   managerBody: 'flex flex-col gap-3',
   managerList: 'flex flex-col gap-2',
   managerRow:

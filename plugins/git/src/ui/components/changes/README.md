@@ -22,15 +22,18 @@ Layout and behavior:
   the files it owns through `helpers/git-panel.ts`.
 - File list: flat or grouped by folder (`fileTree`), shows counts and the collapsible Commits
   section (All changes disabled with its reason without a base, Uncommitted changes, branch commits
-  newest first, Load more adds 20, context menu copies, views in a tab, reverts and cherry-picks
-  after confirmation). Its width resizes 180–360 px and is saved; position may be Left, Right or
+  newest first, infinite scroll adds 20 more at the bottom with a loading row and a Retry row on
+  error, context menu copies, views in a tab, reverts and cherry-picks after confirmation). Its width resizes 180–360 px and is saved; position may be Left, Right or
   Automatic. Below 480 px the file list is an overlay drawer toggled from the header, opened by the
   toggle and closed by choosing a file, Escape or the toggle.
 - Diff list: one scroll, each file row (`ngx-decaf-harness-git-file-row`) with viewed mark (viewed
   files collapse and dim; marks are keyed by repo/worktree/filter/path and drop when counts or
   status change, at most 500), open file, file menu and inline embedded diff
-  (`ngx-decaf-harness-git-diff`). A diff is read only when its file is expanded; source files start
-  open, more than 100 files or 5000 changed lines show Large diff and collapse all rows.
+  (`ngx-decaf-harness-git-diff`). The row carries the status word (Added/Deleted/Renamed), the
+  +N/−N totals (the embedded diff fills them in for untracked files, whose status has none) and
+  the rename origin (`← old path`); the embedded diff has no header of its own. A diff is read
+  only when its file is expanded; source files start open, more than 100 files or 5000 changed
+  lines show Large diff and collapse all rows.
 - Windowed rows (`helpers/virtual-list.ts`): only the file blocks around the scroll viewport are
   drawn, with spacer divs for the rest; measured row heights replace the estimates (33 px collapsed,
   400 px expanded) as rows render and are dropped when a row's expanded state changes, even off
@@ -74,8 +77,8 @@ Layout and behavior:
   Include unstaged with file list when off, Commit/Commit and push/Push with busy lock and push
   failure kept. The typed message survives closes and persists until a commit or checkout change.
 - Graph dialog (`ngx-decaf-harness-git-graph`, size xlarge): filter/refresh, details, row menu for
-  View diff/copies/Revert/Cherry-pick, Load more up to 1000; opening View diff closes the graph and
-  shows the commit.
+  View diff/copies/Revert/Cherry-pick, infinite scroll pages of 100 up to 1000 (the backend cap),
+  a loading row and a Retry row on error; opening View diff closes the graph and shows the commit.
 - Session history replaces the body with Back to changes, `ngx-decaf-harness-git-session` filters
   and the session preview diff (resizable, redaction and reading views); the operation count badge
   stays.

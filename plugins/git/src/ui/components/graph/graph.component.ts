@@ -2,7 +2,20 @@
  * @module harness-git/ui/components/graph
  * @description The Git Graph table: columns Graph, Description, Date, Author and Commit.
  */
-import { ChangeDetectionStrategy, Component, computed, inject, input, output, signal } from "@angular/core";
+import {
+  afterEveryRender,
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  DestroyRef,
+  effect,
+  ElementRef,
+  inject,
+  input,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { DcfButtonComponent, DcfIconComponent, DcfSelectComponent, Dynamic } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
@@ -13,6 +26,8 @@ import { edgePath, layoutGraph } from "../../helpers/graph-layout";
 import { harnessGitGraphTheme, type IHarnessGitGraphTheme } from "./theme";
 
 const ROW_HEIGHT = 36;
+/** Distance from the bottom of the scroll container that asks for the next page (px). */
+const LOAD_MORE_THRESHOLD = 80;
 const laneX = (lane: number): number => 10 + lane * 12;
 
 function two(value: number): string {
@@ -34,6 +49,9 @@ type Menu = { readonly entry: GitGraphEntry; readonly point: IHarnessMenuPoint }
  * @description Git Graph table (`ngx-decaf-harness-git-graph`)
  * @summary Draws the lanes, refs, subject, date, author and hash of each commit; a pressed row
  * shows its details. With `actions` the row menu offers View diff, the copies, Revert and Cherry-pick.
+ * While `hasMore` holds it asks for the next page through `more` when the scroll container of the
+ * dialog (its own or an ancestor's, such as the modal body) reaches the bottom, when the first page
+ * does not fill the viewport, or when Retry is pressed after a failed load. One request at a time.
  * @class DcfHarnessGitGraphComponent
  */
 @Dynamic()
@@ -78,6 +96,35 @@ export class DcfHarnessGitGraphComponent {
   protected readonly menu = signal<Menu | null>(null);
   private lastMenu: Menu | null = null;
   protected readonly rowHeight = ROW_HEIGHT;
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly destroyRef = inject(DestroyRef);
+  /** A page was asked and the parent has not finished it yet. */
+  private readonly requested = signal(false);
+  /** Entries length when the last page was asked; a page that adds nothing stops the bottom retry. */
+  private requestedLength = 0;
+  /** The scroller reached the bottom while a page was still loading. */
+  private pendingBottom = false;
+  private lastFillLength = -1;
+  private readonly listened = new Set<EventTarget>();
+  private readonly onScroll = (event: Event): void => this.handleScroll(event);
+
+  constructor() {
+    effect(() => {
+      if (this.loadingMore() || this.loading()) return;
+      untracked(() => {
+        this.requested.set(false);
+        if (this.pendingBottom && this.entries().length > this.requestedLength) {
+          this.pendingBottom = false;
+          this.requestMore();
+        }
+      });
+    });
+    afterEveryRender(() => {
+      this.listenScroll();
+      this.checkFill();
+    });
+    this.destroyRef.onDestroy(() => this.releaseScroll());
+  }
 
   protected readonly branchOptions = computed(() => [
     { value: "", text: this.translate.instant("harness.git.graph.allBranches") as string },
@@ -192,6 +239,94 @@ export class DcfHarnessGitGraphComponent {
   protected copyDetails(): void {
     const entry = this.details();
     if (entry) this.copy(entry.hashFull);
+  }
+
+  /** Asks again after a failed page; the parent clears its error when the request starts. */
+  protected retry(): void {
+    if (this.loading() || this.loadingMore()) return;
+    this.requested.set(true);
+    this.more.emit();
+  }
+
+  /** Listens on the table wrap and every ancestor (the modal body scrolls in both dialogs). */
+  private listenScroll(): void {
+    let current: HTMLElement | null = this.tableWrap();
+    const stop = this.element.nativeElement.ownerDocument.documentElement;
+    while (current) {
+      if (!this.listened.has(current)) {
+        current.addEventListener("scroll", this.onScroll);
+        this.listened.add(current);
+      }
+      if (current === stop) break;
+      current = current.parentElement;
+    }
+  }
+
+  private releaseScroll(): void {
+    for (const target of this.listened) target.removeEventListener("scroll", this.onScroll);
+    this.listened.clear();
+  }
+
+  private handleScroll(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    const host = this.element.nativeElement;
+    if (target !== host && !host.contains(target) && !target.contains(host)) return;
+    if (target.scrollTop + target.clientHeight < target.scrollHeight - LOAD_MORE_THRESHOLD) return;
+    if (this.loading() || this.loadingMore()) {
+      this.pendingBottom = true;
+      return;
+    }
+    this.requestMore();
+  }
+
+  /**
+   * Keeps loading while the entries do not fill the scroll container. Runs once per entries change
+   * so a backend that cannot grow the list (or an error) never loops.
+   */
+  private checkFill(): void {
+    const entries = this.entries();
+    if (!entries.length || entries.length === this.lastFillLength) return;
+    if (!this.hasMore() || this.maxReached() || this.loading() || this.loadingMore() || this.error()) return;
+    const scroller = this.scrollContainer();
+    this.lastFillLength = entries.length;
+    if (scroller) return;
+    if (this.scrollerVisible()) this.requestMore();
+  }
+
+  private requestMore(): void {
+    if (this.requested()) return;
+    if (!this.hasMore() || this.maxReached() || this.loading() || this.loadingMore() || this.error()) return;
+    this.requested.set(true);
+    this.requestedLength = this.entries().length;
+    this.pendingBottom = false;
+    this.more.emit();
+  }
+
+  /** Nearest ancestor (the table wrap included) that is scrollable and actually overflows. */
+  private scrollContainer(): HTMLElement | null {
+    let current = this.tableWrap();
+    const view = this.element.nativeElement.ownerDocument.defaultView;
+    while (current) {
+      const style = view?.getComputedStyle(current);
+      const overflow = style?.overflowY;
+      if ((overflow === "auto" || overflow === "scroll") && current.clientHeight > 0) {
+        if (current.scrollHeight > current.clientHeight + 1) return current;
+      }
+      current = current.parentElement;
+    }
+    return null;
+  }
+
+  /** Whether a real layout is available (jsdom reports zero heights): only then auto-fill. */
+  private scrollerVisible(): boolean {
+    const wrap = this.tableWrap();
+    if (!wrap || wrap.clientHeight === 0) return false;
+    return !this.scrollContainer();
+  }
+
+  private tableWrap(): HTMLElement | null {
+    return this.element.nativeElement.querySelector<HTMLElement>('[data-testid="git-graph-scroll"]');
   }
 
   protected handleFilter(event: unknown): void {

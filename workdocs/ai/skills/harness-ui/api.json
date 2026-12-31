@@ -6136,6 +6136,9 @@
       },
       "heightEvent": {
         "type": "number"
+      },
+      "statsEvent": {
+        "type": "{ readonly added: number; readonly removed: number; }"
       }
     },
     "internal": true
@@ -6168,6 +6171,11 @@
       "commits": {
         "type": "readonly GitLogEntry[]",
         "default": "[]",
+        "required": false
+      },
+      "commitsError": {
+        "type": "string | undefined",
+        "default": "undefined",
         "required": false
       },
       "commitsOpen": {

@@ -110,6 +110,7 @@
             [commitCount]="branchChanges()?.commitCount ?? log().length"
             [hasMoreCommits]="!logEnded()"
             [loadingMore]="logLoading()"
+            [commitsError]="logLoadError()"
             [commitSelection]="commitSelection()"
             [loading]="loading() && !status()"
             [failure]="failure()"
@@ -168,7 +169,7 @@
                 [attr.data-virtual-key]="file.path"
               >
                 <ngx-decaf-harness-git-file-row
-                  [file]="file"
+                  [file]="fileView(file)"
                   [open]="isExpanded(file.path)"
                   [viewed]="isViewed(file)"
                   [active]="activePath() === file.path"
@@ -215,6 +216,7 @@
                       [apiToken]="apiToken()"
                       [embedded]="embeddedFor(file)"
                       [find]="findQuery()"
+                      (statsEvent)="recordDiffCounts(file.path, $event)"
                     />
                   }
                 }
@@ -264,8 +266,8 @@
       [actions]="true"
       [branches]="branchesView()"
       [branch]="graphBranch()"
-      [loading]="graphLoading()"
-      [loadingMore]="graphLoading()"
+      [loading]="graphLoading() && !graph().length"
+      [loadingMore]="graphLoading() && !!graph().length"
       [error]="graphError()"
       [hasMore]="graphMore()"
       [maxReached]="graphFull()"

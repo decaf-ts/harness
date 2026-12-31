@@ -31,7 +31,8 @@ export interface IHarnessGitGraphTheme {
   readonly detailValue: string;
   readonly message: string;
   readonly copy: string;
-  readonly more: string;
+  readonly moreRow: string;
+  readonly moreError: string;
   readonly empty: string;
   readonly error: string;
   readonly rail: readonly string[];
@@ -65,7 +66,8 @@ export const harnessGitGraphTheme = {
   detailValue: "break-all font-mono text-[length:calc(var(--dcf-font-size)*11/14)]",
   message: "m-0 whitespace-pre-wrap text-xs",
   copy: "cursor-pointer rounded border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-0.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
-  more: "m-2 cursor-pointer rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
+  moreRow: "m-0 flex items-center justify-center gap-2 p-2 text-[var(--dcf-harness-fg-muted)]",
+  moreError: "m-0 text-[var(--dcf-harness-color-text-danger)]",
   empty: "m-0 p-3 text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 p-3 text-[var(--dcf-harness-color-text-danger)]",
   rail: [

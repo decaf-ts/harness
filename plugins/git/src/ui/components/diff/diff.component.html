@@ -90,7 +90,7 @@
       }
       @for (file of views(); track file.key) {
         <div data-testid="git-diff-file">
-          @if (!operation()) {
+          @if (!operation() && !embedded()) {
             <button type="button" [class]="theme.file" [disabled]="!file.expandable" [attr.aria-expanded]="file.expandable ? file.open : null" (click)="toggleFile(file.key)">
               <ngx-decaf-icon [name]="file.open ? 'chevron-down' : 'chevron-right'" size="small" aria-hidden="true" />
               <span [class]="theme.filePath">{{ file.path }}@if (file.from) { ← {{ file.from }}}</span>

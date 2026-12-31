@@ -15,6 +15,7 @@ the bottom of the changes tab; with `diff` it is the diff tab of the lower pane.
 | `height` | model | preview height, 140 px to 70 % of the window, 24 px by arrow key |
 | `transport`, `apiBaseUrl`, `apiToken` | input | server access |
 | `closeEvent`, `heightEvent` | output | close asked; height settled |
+| `statsEvent` | output | added/removed totals of the embedded file, so its outer row can show them |
 
 The line comment draft is bound two-way through the comment box's `text` model; switching the
 anchor line clears it, extending a range keeps it.
@@ -22,7 +23,10 @@ anchor line clears it, extending a range keeps it.
 Contracts:
 
 - Opening a tab or splitting the panel happens only by the arrow, through `GIT_HOST.openDiff`.
-- Embedded mode draws both line numbers, folds (first fold up arrow, last down arrow, a fold
+- Embedded mode has no per-file header (the file row above shows the name, status word, totals and
+  rename origin) and its file is forced open; the standalone preview, diff tab and session
+  operation keep their header, and the toggle for a diff with several files. Embedded mode draws
+  both line numbers, folds (first fold up arrow, last down arrow, a fold
   between hunks both; arrow reveals 20 lines on that side, text reveals all; lines are materialised
   from both sides only when a fold is revealed), a 3 px gutter bar on changed lines and one line
   comment box (`commentFooter`, `activeLine`) when `comments !== false`. `closeFooter` refocuses

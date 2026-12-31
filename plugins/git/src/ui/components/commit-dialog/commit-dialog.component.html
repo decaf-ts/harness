@@ -7,8 +7,9 @@
   size="default"
   [closeDisabled]="busy() !== null"
   data-testid="git-commit-dialog"
+  (keydown)="handleKey($event)"
 >
-  <div [class]="t.body" data-testid="git-commit-body" (keydown)="handleKey($event)">
+  <div [class]="t.body" data-testid="git-commit-body">
     <div [class]="t.top">
       <ngx-decaf-button
         class="inline-flex h-7 min-w-0 max-w-[14rem] shrink"
@@ -132,6 +133,7 @@
       type="button"
       color="default"
       fill="outline"
+      className="normal-case!"
       data-testid="git-commit-and-push"
       [disabled]="commitPushDisabled()"
       [attr.aria-busy]="busy() === 'commitPush'"

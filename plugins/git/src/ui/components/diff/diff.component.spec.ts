@@ -269,6 +269,17 @@ describe("DcfHarnessGitDiffComponent embedded", () => {
     expect(fold.textContent).toContain("unchanged lines");
   });
 
+  it("draws no duplicate file header in an embedded diff and keeps the file open", async () => {
+    const transport = fakeTransport();
+    transport.diff.mockResolvedValue({ diff: patch });
+    const { root, until } = await setup(transport);
+    await until(() => expect(root.querySelector('[data-testid="git-fold"]')).toBeTruthy());
+    const file = root.querySelector('[data-testid="git-diff-file"]') as HTMLElement;
+    expect(file.querySelector(":scope > button")).toBeNull();
+    expect(file.textContent).not.toContain("src/a.ts");
+    expect(root.querySelectorAll('[data-slot="line"]').length).toBeGreaterThan(0);
+  });
+
   it("[GP-F1] draws the embedded fold controls with the kit button", async () => {
     const transport = fakeTransport();
     transport.diff.mockResolvedValue({ diff: patch });

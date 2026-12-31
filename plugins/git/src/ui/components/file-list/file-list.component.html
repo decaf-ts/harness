@@ -95,7 +95,7 @@
       <span [class]="t.count" data-testid="git-commits-count">{{ commitCount().toLocaleString() }}</span>
     </div>
     @if (commitsOpen()) {
-      <div #commitsSection [class]="t.section" (scroll)="onCommitsScroll($event)">
+      <div #commitsSection [class]="t.section" data-testid="git-commits-scroll" (scroll)="onCommitsScroll($event)">
         <ngx-decaf-button
           class="block! w-full shrink-0"
           type="button"
@@ -148,10 +148,25 @@
           </ngx-decaf-button>
         }
         <div [style.height.px]="commitsView.bottom" aria-hidden="true"></div>
-        @if (hasMoreCommits()) {
-          <ngx-decaf-button type="button" [unstyled]="true" data-testid="git-commits-more" [className]="t.more" [disabled]="loadingMore()" (clickEvent)="loadMore.emit()">
-            {{ 'harness.git.list.loadMore' | translate }}
-          </ngx-decaf-button>
+        @if (commitsError(); as error) {
+          <div [class]="t.moreRow" role="alert" data-testid="git-commits-more-error">
+            <span [class]="t.moreError">{{ error }}</span>
+            <ngx-decaf-button
+              type="button"
+              color="default"
+              fill="outline"
+              size="small"
+              data-testid="git-commits-retry"
+              [disabled]="loadingMore()"
+              (clickEvent)="retry()"
+            >
+              {{ 'harness.git.list.retry' | translate }}
+            </ngx-decaf-button>
+          </div>
+        } @else if (hasMoreCommits() && loadingMore()) {
+          <p [class]="t.moreRow" role="status" data-testid="git-commits-loading-more">
+            {{ 'harness.git.loading' | translate }}
+          </p>
         }
       </div>
     }

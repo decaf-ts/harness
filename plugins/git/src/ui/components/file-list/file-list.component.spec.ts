@@ -41,6 +41,15 @@ describe("DcfHarnessGitFileListComponent", () => {
 
   afterEach(() => fixture?.destroy());
 
+  function scrollCommitsToBottom(): void {
+    const section = one("git-commits-scroll")!;
+    Object.defineProperty(section, "scrollHeight", { value: 200, configurable: true });
+    Object.defineProperty(section, "clientHeight", { value: 200, configurable: true });
+    Object.defineProperty(section, "scrollTop", { value: 10, writable: true, configurable: true });
+    section.dispatchEvent(new Event("scroll"));
+    fixture.detectChanges();
+  }
+
   it("[GP-C25] the file list shows files and Commits and pressing a file emits it", () => {
     const picked: string[] = [];
     const commits: string[] = [];
@@ -88,9 +97,18 @@ describe("DcfHarnessGitFileListComponent", () => {
     commit.dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, clientX: 4, clientY: 5 }));
     fixture.detectChanges();
     expect(menus).toEqual(["abc1234def"]);
-    one("git-commits-more")!.click();
-    fixture.detectChanges();
+    expect(one("git-commits-more")).toBeUndefined();
+    scrollCommitsToBottom();
     expect(more).toHaveLength(1);
+    scrollCommitsToBottom();
+    expect(more).toHaveLength(1);
+    fixture.componentRef.setInput("loadingMore", true);
+    fixture.detectChanges();
+    expect(one("git-commits-loading-more")).toBeTruthy();
+    fixture.componentRef.setInput("loadingMore", false);
+    fixture.detectChanges();
+    scrollCommitsToBottom();
+    expect(more).toHaveLength(2);
     fixture.componentRef.setInput("commitSelection", "commit:abc1234def");
     fixture.detectChanges();
     expect(button("git-list-commit")?.className).toContain("bg-");
@@ -112,6 +130,23 @@ describe("DcfHarnessGitFileListComponent", () => {
     expect(links).toEqual([1]);
   });
 
+  it("shows the commits error row with a Retry button and stops asking on error", () => {
+    let more = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentInstance.loadMore.subscribe(() => (more += 1));
+    fixture.componentRef.setInput("files", FILES);
+    fixture.componentRef.setInput("commits", COMMITS);
+    fixture.componentRef.setInput("hasMoreCommits", true);
+    fixture.componentRef.setInput("commitsError", "log failed");
+    fixture.detectChanges();
+    expect(one("git-commits-more-error")?.textContent).toContain("log failed");
+    scrollCommitsToBottom();
+    expect(more).toBe(0);
+    one("git-commits-retry")!.click();
+    fixture.detectChanges();
+    expect(more).toBe(1);
+  });
+
   it("[GP-F1] draws its controls with the kit button", () => {
     fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
     fixture.componentRef.setInput("files", FILES);
@@ -119,7 +154,7 @@ describe("DcfHarnessGitFileListComponent", () => {
     fixture.componentRef.setInput("hasMoreCommits", true);
     fixture.componentRef.setInput("tree", true);
     fixture.detectChanges();
-    for (const id of ["git-commits-toggle", "git-commits-all", "git-commits-uncommitted", "git-list-commit", "git-commits-more"]) {
+    for (const id of ["git-commits-toggle", "git-commits-all", "git-commits-uncommitted", "git-list-commit"]) {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }

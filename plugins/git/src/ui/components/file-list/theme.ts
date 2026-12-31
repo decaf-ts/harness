@@ -32,6 +32,8 @@ export interface IHarnessGitFileListTheme {
   readonly ref: string;
   readonly refCurrent: string;
   readonly more: string;
+  readonly moreRow: string;
+  readonly moreError: string;
   readonly empty: string;
   readonly error: string;
 }
@@ -68,6 +70,9 @@ export const harnessGitFileListTheme = {
   refCurrent: "text-primary-700 dark:text-primary-200",
   more:
     "m-1 cursor-pointer rounded-md border border-[var(--dcf-harness-color-border)] bg-transparent px-2 py-1 text-xs text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+  moreRow:
+    "flex items-center justify-center gap-2 px-2 py-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
+  moreError: "text-[var(--dcf-harness-color-text-danger)]",
   empty: "m-0 px-2 py-2 text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 px-2 py-2 text-[var(--dcf-harness-color-text-danger)]",
 } as const satisfies IHarnessGitFileListTheme;

@@ -191,7 +191,8 @@
         "columnAuthor": "Author",
         "columnCommit": "Commit",
         "refresh": "Refresh",
-        "copyHash": "Copy hash"
+        "copyHash": "Copy hash",
+        "retry": "Retry"
       },
       "menu": {
         "label": "Actions",
@@ -460,7 +461,8 @@
         "emptyStaged": "No staged changes",
         "emptyBranch": "No changes against {base}",
         "emptyLastTurn": "No files changed in the last turn. Changes made by shell commands are not listed.",
-        "stagedLink": "{n} staged files"
+        "stagedLink": "{n} staged files",
+        "retry": "Retry"
       },
       "commitDialog": {
         "title": "Commit",

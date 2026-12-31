@@ -191,7 +191,8 @@
         "columnAuthor": "Autor",
         "columnCommit": "Commit",
         "refresh": "Atualizar",
-        "copyHash": "Copiar hash"
+        "copyHash": "Copiar hash",
+        "retry": "Tentar novamente"
       },
       "menu": {
         "label": "Ações",
@@ -460,7 +461,8 @@
         "emptyStaged": "Nenhuma alteração preparada",
         "emptyBranch": "Nenhuma alteração contra {base}",
         "emptyLastTurn": "Nenhum arquivo alterado no último turno. Alterações feitas por comandos de shell não são listadas.",
-        "stagedLink": "{n} arquivos preparados"
+        "stagedLink": "{n} arquivos preparados",
+        "retry": "Tentar novamente"
       },
       "commitDialog": {
         "title": "Commit",

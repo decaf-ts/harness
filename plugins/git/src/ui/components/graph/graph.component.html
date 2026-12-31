@@ -30,10 +30,12 @@
   <div [class]="t.tableWrap" data-testid="git-graph-scroll">
     @if (loading() && !entries().length) {
       <p [class]="t.empty" role="status">{{ 'harness.git.selector.graphDialog.loading' | translate }}</p>
-    } @else if (error(); as message) {
-      <p [class]="t.error" role="alert">{{ message }}</p>
     } @else if (!entries().length) {
-      <p [class]="t.empty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
+      @if (error(); as message) {
+        <p [class]="t.error" role="alert">{{ message }}</p>
+      } @else {
+        <p [class]="t.empty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
+      }
     } @else {
       <table [class]="t.table" data-testid="git-graph-table">
         <thead [class]="t.head">
@@ -89,17 +91,25 @@
           }
         </tbody>
       </table>
-      @if (hasMore() && !maxReached()) {
-        <ngx-decaf-button
-          type="button"
-          [unstyled]="true"
-          [className]="t.more"
-          data-testid="git-graph-more"
-          [disabled]="loadingMore()"
-          (clickEvent)="more.emit()"
-        >
-          {{ 'harness.git.selector.graphDialog.loadMore' | translate }}
-        </ngx-decaf-button>
+      @if (error(); as message) {
+        <div [class]="t.moreRow" role="alert" data-testid="git-graph-more-error">
+          <span [class]="t.moreError">{{ message }}</span>
+          <ngx-decaf-button
+            type="button"
+            color="default"
+            fill="outline"
+            size="small"
+            data-testid="git-graph-retry"
+            [disabled]="loading() || loadingMore()"
+            (clickEvent)="retry()"
+          >
+            {{ 'harness.git.graph.retry' | translate }}
+          </ngx-decaf-button>
+        </div>
+      } @else if (hasMore() && !maxReached() && loadingMore()) {
+        <p [class]="t.moreRow" role="status" data-testid="git-graph-loading-more">
+          {{ 'harness.git.selector.graphDialog.loading' | translate }}
+        </p>
       }
     }
   </div>

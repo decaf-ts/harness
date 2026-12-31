@@ -378,13 +378,23 @@ describe("DcfHarnessGitBranchComponent", () => {
     all("git-graph-row")[0].dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 6 }));
     fixture.detectChanges();
     expect(one("git-graph-menu-view-diff")).toBeUndefined();
-    press("git-graph-more");
+    expect(one("git-graph-more")).toBeUndefined();
+    scrollGraphToBottom();
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
     escape();
     expect(one("git-graph-dialog")).toBeTruthy();
     press("modal-close");
     expect(one("git-graph-dialog")).toBeUndefined();
   });
+
+  function scrollGraphToBottom(): void {
+    const body = one("modal-body")!;
+    Object.defineProperty(body, "scrollHeight", { value: 400, configurable: true });
+    Object.defineProperty(body, "clientHeight", { value: 200, configurable: true });
+    Object.defineProperty(body, "scrollTop", { value: 300, writable: true, configurable: true });
+    body.dispatchEvent(new Event("scroll"));
+    fixture.detectChanges();
+  }
 
   const WORKTREES = {
     root: "/w",
@@ -617,7 +627,7 @@ describe("DcfHarnessGitBranchComponent", () => {
   });
 
 
-  it("[GP-F2] draws the graph Load more action in the dialog footer, outside the graph body", async () => {
+  it("[GP-F2] loads the next graph page by scrolling the modal body, with no Load more button or footer", async () => {
     transport.graph.mockResolvedValue({
       root: "/w",
       branch: "main",
@@ -639,9 +649,11 @@ describe("DcfHarnessGitBranchComponent", () => {
     press("git-branch-trigger");
     press("git-branch-graph");
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
-    await until(() => expect(one("git-graph-more")).toBeTruthy());
-    expect(one("git-graph-more").closest('[data-testid="git-graph-body"]')).toBeNull();
-    expect(one("git-graph-more").closest('[data-testid="modal-footer"]')).toBeTruthy();
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(one("git-graph-more")).toBeUndefined();
+    expect(one("modal-footer")).toBeUndefined();
+    scrollGraphToBottom();
+    await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
   });
 
   it("[GP-F2] draws no graph footer when there are no more commits", async () => {

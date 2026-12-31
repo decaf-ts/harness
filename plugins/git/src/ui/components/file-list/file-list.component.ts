@@ -7,10 +7,12 @@ import {
   ChangeDetectionStrategy,
   Component,
   computed,
+  effect,
   ElementRef,
   input,
   output,
   signal,
+  untracked,
   viewChild,
   type OnDestroy,
 } from "@angular/core";
@@ -28,6 +30,8 @@ const FILE_ROW_HEIGHT = 28;
 const COMMIT_ROW_HEIGHT = 40;
 const FALLBACK_VIEWPORT = 1200;
 const OVERSCAN = 160;
+/** Distance from the bottom of the Commits scroll that asks for the next page (px). */
+const LOAD_MORE_THRESHOLD = 80;
 
 /** One row of the flat or grouped list: a folder or a file. */
 interface ListRow {
@@ -65,6 +69,8 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
   readonly commitCount = input(0);
   readonly hasMoreCommits = input(false);
   readonly loadingMore = input(false);
+  /** Text of a failed Load more; draws the error row and the Retry button. */
+  readonly commitsError = input<string | undefined>(undefined);
   /** Filter shown: `branch` and `uncommitted` mark their row, `commit:<hash>` marks a commit. */
   readonly commitSelection = input<string | undefined>(undefined);
   readonly loading = input(false);
@@ -104,6 +110,8 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
       if (height && height !== this.filesViewport()) this.filesViewport.set(height);
     },
   });
+  private loadRequested = false;
+  private lastCommitFill = -1;
   private readonly commitsObserver = new VirtualRowObserver({
     height: (key, height) => {
       const current = this.commitHeights();
@@ -119,6 +127,10 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
     afterEveryRender(() => {
       this.filesObserver.sync(this.filesSection()?.nativeElement);
       this.commitsObserver.sync(this.commitsSection()?.nativeElement);
+      this.checkCommitsFill();
+    });
+    effect(() => {
+      if (!this.loadingMore()) untracked(() => (this.loadRequested = false));
     });
   }
 
@@ -222,6 +234,33 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
     const target = event.target as HTMLElement;
     this.commitsScrollTop.set(target.scrollTop);
     if (target.clientHeight) this.commitsViewport.set(target.clientHeight);
+    if (target.scrollTop + target.clientHeight >= target.scrollHeight - LOAD_MORE_THRESHOLD) {
+      this.requestLoadMore();
+    }
+  }
+
+  /** Asks again after a failed page. */
+  protected retry(): void {
+    if (this.loadingMore()) return;
+    this.loadRequested = true;
+    this.loadMore.emit();
+  }
+
+  private requestLoadMore(): void {
+    if (this.loadRequested || !this.hasMoreCommits() || this.loadingMore() || this.commitsError()) return;
+    this.loadRequested = true;
+    this.loadMore.emit();
+  }
+
+  /** Keeps loading while the commits do not fill their scroll; once per commits change, no loop. */
+  private checkCommitsFill(): void {
+    const commits = this.commits();
+    if (!this.commitsOpen() || !commits.length || commits.length === this.lastCommitFill) return;
+    if (!this.hasMoreCommits() || this.loadingMore() || this.commitsError()) return;
+    const section = this.commitsSection()?.nativeElement;
+    if (!section || section.clientHeight === 0) return;
+    this.lastCommitFill = commits.length;
+    if (section.scrollHeight <= section.clientHeight + 1) this.requestLoadMore();
   }
 
   protected toggleFolder(key: string): void {

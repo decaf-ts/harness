@@ -16,6 +16,8 @@ export interface IHarnessGitFileRowTheme {
   readonly neutral: string;
   readonly name: string;
   readonly folder: string;
+  /** Old path of a rename, drawn as `← path`. */
+  readonly from: string;
   readonly meta: string;
   readonly letter: string;
   readonly counts: string;
@@ -40,6 +42,7 @@ export const harnessGitFileRowTheme = {
   neutral: "text-[var(--dcf-harness-fg)]",
   name: "min-w-0 truncate font-medium",
   folder: "min-w-0 truncate text-[var(--dcf-harness-fg-muted)] @max-[390px]:hidden",
+  from: "min-w-0 truncate font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   meta: "inline-flex shrink-0 items-center gap-1 font-mono text-[length:calc(var(--dcf-font-size)*11/14)]",
   letter: "font-semibold",
   counts: "inline-flex shrink-0 items-center gap-1",
