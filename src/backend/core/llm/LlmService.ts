@@ -193,6 +193,23 @@ export interface LlmRequest {
     | { type: "function"; function: { name: string } };
   temperature?: number;
   topP?: number;
+  /**
+   * @description Ask the model for a JSON object answer
+   * @summary `"json"` maps to the wire field of each protocol; absent sends
+   * nothing. A protocol that does not take the parameter omits it.
+   * @type {"json"}
+   */
+  responseFormat?: "json";
+  /**
+   * @description Ask the provider to search the web before answering
+   * @summary `contextSize` is forwarded only to protocols that take it;
+   * absent sends no size. Absent means no search.
+   * @type {{ contextSize?: "low" | "medium" | "high" }}
+   */
+  webSearch?: { contextSize?: "low" | "medium" | "high" };
+  seed?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
   maxTokens?: number;
   stop?: string | string[];
   reasoning?: LlmReasoningRequest;
@@ -935,6 +952,11 @@ export function buildOpenAiRequestBody(
     tool_choice: request.toolChoice,
     temperature: request.temperature,
     top_p: request.topP,
+    response_format:
+      request.responseFormat === "json" ? { type: "json_object" } : undefined,
+    seed: request.seed,
+    frequency_penalty: request.frequencyPenalty,
+    presence_penalty: request.presencePenalty,
     max_tokens: limit(request.maxTokens),
     stop: request.stop,
     logprobs: request.logprobs,
@@ -2136,6 +2158,18 @@ export abstract class BaseLlmService extends ClientBasedService<
       outputTokens: response.usage.outputTokens,
     });
     return response;
+  }
+
+  /**
+   * @description Parameters the provider/model takes, by the names of {@link LlmRequest}
+   * @summary The base service takes none; an adapter answers the ones its
+   * protocol maps to wire fields for the model. The request builder omits
+   * every parameter the answer leaves out.
+   * @param {string} _model - model id being called.
+   * @returns {string[]} the supported request parameter names.
+   */
+  supportedParameters(_model: string): string[] {
+    return [];
   }
 
   /**

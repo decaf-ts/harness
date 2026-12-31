@@ -130,9 +130,19 @@ service.
 
 `{base}` is the stored address. An Anthropic address may be typed with or without `/v1`; on the public
 Gemini host `/v1beta` is added when the address names no version. The three AI SDK formats have no
-fill-in-the-middle, and a level a format does not take sends nothing. Signed thinking, thought
+fill-in-the-middle, and a level or request parameter a format does not take sends nothing. Signed thinking, thought
 signatures and encrypted reasoning items are kept with the answer and sent back only to the same
 provider, format and model.
+
+`BaseLlmService.supportedParameters(model)` answers the request parameters a protocol takes:
+`openai-completions` takes `responseFormat` (`response_format: { type: "json_object" }`), `seed`,
+`frequencyPenalty` and `presencePenalty`, never `webSearch`; `openai-responses` and
+`anthropic-messages` take `responseFormat` and `webSearch` (the OpenAI Responses search tool carries
+`searchContextSize`; Anthropic `webSearch_20250305` and Google `googleSearch` take no size) and omit
+seed and both penalties; `google-generative-ai` takes all five, except a Gemini 2.5 model, whose
+capability lacks penalties, omits both penalties from the list and the request. Anthropic JSON mode
+passes an open-object schema because the installed SDK ignores a `responseFormat` without one, which
+makes it force the `json` tool.
 
 | Surface | Description |
 |:--|:--|

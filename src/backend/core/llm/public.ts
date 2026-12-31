@@ -23,6 +23,12 @@ export {
   type LlmStreamChunk,
 } from "./LlmService";
 export {
+  LlmCallGate,
+  type LlmCallCheck,
+  type LlmCallInput,
+  type LlmCallStop,
+} from "./LlmCallGate";
+export {
   containsCredentialReference,
   extractCredentialReferences,
   LlmCredentialError,

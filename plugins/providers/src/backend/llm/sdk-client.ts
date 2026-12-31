@@ -73,6 +73,75 @@ const LEVELS: Record<SdkProtocol, readonly string[]> = {
   "google-generative-ai": ["minimal", "low", "medium", "high", "xhigh"],
 };
 
+/**
+ * Whether a Google model takes frequency and presence penalties. The installed
+ * SDK drops them for Gemini 2.5 on the Gemini API, where only Vertex AI accepts them.
+ */
+// ponytail: mirrors the SDK's own model rule, which it does not export; update when the package moves
+export function googleModelTakesPenalties(model: string): boolean {
+  return !/(^|[/.])gemini-2\.5(?:[.-]|$)/i.test(model);
+}
+
+/** Parameters an AI SDK protocol takes, by the names of `LlmRequest`. */
+export function sdkSupportedParameters(protocol: SdkProtocol, model: string): string[] {
+  if (protocol === "openai-responses" || protocol === "anthropic-messages") {
+    return ["responseFormat", "webSearch"];
+  }
+  return [
+    "responseFormat",
+    "webSearch",
+    "seed",
+    ...(googleModelTakesPenalties(model) ? ["frequencyPenalty", "presencePenalty"] : []),
+  ];
+}
+
+/** The request parameters as the call options of the SDK, leaving out those the protocol does not take. */
+function parameterOptions(
+  protocol: SdkProtocol,
+  request: LlmRequest,
+  model: string
+): Partial<LanguageModelV4CallOptions> {
+  const takes = sdkSupportedParameters(protocol, model);
+  const options: Partial<LanguageModelV4CallOptions> = {};
+  if (request.responseFormat === "json" && takes.includes("responseFormat")) {
+    options.responseFormat =
+      protocol === "anthropic-messages"
+        ? { type: "json", schema: { type: "object", additionalProperties: true } }
+        : { type: "json" };
+  }
+  if (request.seed !== undefined && takes.includes("seed")) options.seed = request.seed;
+  if (request.frequencyPenalty !== undefined && takes.includes("frequencyPenalty")) {
+    options.frequencyPenalty = request.frequencyPenalty;
+  }
+  if (request.presencePenalty !== undefined && takes.includes("presencePenalty")) {
+    options.presencePenalty = request.presencePenalty;
+  }
+  return options;
+}
+
+/** The provider web search tool a protocol uses for `request.webSearch`. */
+async function webSearchTools(
+  protocol: SdkProtocol,
+  request: LlmRequest
+): Promise<NonNullable<LanguageModelV4CallOptions["tools"]>> {
+  const search = request.webSearch;
+  if (!search) return [];
+  if (protocol === "openai-responses") {
+    const { openai } = await import("@ai-sdk/openai");
+    return [
+      openai.tools.webSearch(
+        search.contextSize ? { searchContextSize: search.contextSize } : {}
+      ) as never,
+    ];
+  }
+  if (protocol === "anthropic-messages") {
+    const { anthropic } = await import("@ai-sdk/anthropic");
+    return [anthropic.tools.webSearch_20250305() as never];
+  }
+  const { google } = await import("@ai-sdk/google");
+  return [google.tools.googleSearch({}) as never];
+}
+
 const own = <T>(map: Record<string, T> | undefined, key: string): T | undefined =>
   map && Object.prototype.hasOwnProperty.call(map, key) ? map[key] : undefined;
 
@@ -314,14 +383,22 @@ export class SdkClient implements LlmClient {
         apiKey,
         fetch: this.send(Object.keys(requestBody).length ? requestBody : undefined),
       });
+      const toolsAndChoice = toolOptions(request);
+      const tools = [
+        ...(toolsAndChoice.tools ?? []),
+        ...(await webSearchTools(this.protocol, request)),
+      ];
+      const parameters = parameterOptions(this.protocol, request, model);
       const { stream } = await languageModel.doStream({
         prompt,
-        ...toolOptions(request),
+        ...(tools.length ? { tools } : {}),
+        ...(toolsAndChoice.toolChoice ? { toolChoice: toolsAndChoice.toolChoice } : {}),
         ...reasoning.options,
         ...(providerOptions ? { providerOptions } : {}),
         ...(maxOutputTokens !== undefined ? { maxOutputTokens } : {}),
         ...(request.temperature !== undefined ? { temperature: request.temperature } : {}),
         ...(request.topP !== undefined ? { topP: request.topP } : {}),
+        ...parameters,
         ...(request.stop !== undefined ? { stopSequences: [request.stop].flat() } : {}),
         headers: {
           ...this.config.headers,

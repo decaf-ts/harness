@@ -379,5 +379,6 @@ Proof: `npx vitest run tests/unit/structure/own-texts.test.ts`
 - **Settled mid-build:** none
 - **Dispatched:** none
 - **Boundary:** nothing closed
+- **Batch 1 (S1 core):** C1-C8 implemented: `LlmRequest` fields and OpenAI-completions wire fields, `supportedParameters` on core/adapters, protocol mapping for `responseFormat`/`webSearch`/`seed`/penalties (Anthropic JSON via open-object schema), `LlmCallGate` service with paused/archived and budget checks registered in `bootstrap.ts`; proofs core-llm, core-gate, providers-params, anthropic-json pass.
 - **Abandoned:** none
 - **Walked:** nothing yet; screens are proven by component and page specs, and the page, side menu, model bar and cost estimate are to be walked in the running app when the build runs

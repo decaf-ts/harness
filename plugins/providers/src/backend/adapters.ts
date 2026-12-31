@@ -5,7 +5,7 @@ import type {
   LlmRequest,
   LlmServiceConfig,
 } from "@decaf-ts/harness/llm";
-import { SdkClient, type SdkProtocol } from "./llm/sdk-client";
+import { SdkClient, sdkSupportedParameters, type SdkProtocol } from "./llm/sdk-client";
 
 /** Constructor of an LLM adapter; every call gives an instance of its own. */
 export type ProviderAdapter = new () => BaseLlmService;
@@ -37,6 +37,10 @@ export function createChatCompletionsAdapter(core: LlmCore): ProviderAdapter {
     protected createClient(config: LlmServiceConfig): LlmClient {
       return new core.ChatCompletionsClient(config);
     }
+
+    override supportedParameters(): string[] {
+      return ["responseFormat", "seed", "frequencyPenalty", "presencePenalty"];
+    }
   };
 }
 
@@ -65,6 +69,10 @@ export function createSdkAdapter(core: LlmCore, protocol: SdkProtocol): Provider
 
     protected override buildRequestBody(request: LlmRequest): Record<string, unknown> {
       return { request };
+    }
+
+    override supportedParameters(model: string): string[] {
+      return sdkSupportedParameters(protocol, model);
     }
   };
 }

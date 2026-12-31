@@ -30,6 +30,7 @@ import "../core/skills/SkillFsProvider";
 import "../core/skills/SkillCatalogPublisher";
 import "../core/agent/AgentLoopService";
 import "../core/llm/LlmSelector";
+import { LlmCallGate } from "../core/llm/LlmCallGate";
 import "../core/llm/MockLlmService";
 import "../core/tools/ToolRegistry";
 import "../core/tools/ApprovalBrokerService";
@@ -2325,6 +2326,30 @@ export async function bootstrapHarnessServer(
       return { priceFor: () => undefined };
     }
   })();
+  const callGate = Service.get<LlmCallGate>("harness-llm-call-gate");
+  unwinders.push(
+    callGate.use(async (call) => {
+      if (!call.projectId) return undefined;
+      const stop = await budgetProjects.stopped({ projectId: call.projectId });
+      if (!stop) return undefined;
+      return {
+        reason: `Project "${stop.name}" is ${stop.reason}`,
+        ask: false,
+      };
+    })
+  );
+  unwinders.push(
+    callGate.use(async (call) => {
+      const budget = await budgetReady;
+      const stop = await budget.check({
+        ...(call.projectId ? { projectId: call.projectId } : {}),
+        ...(call.provider ? { provider: call.provider } : {}),
+        ...(call.runId ? { runId: call.runId } : {}),
+      });
+      if (!stop) return undefined;
+      return { reason: budgetReachedText(stop), ask: stop.ask };
+    })
+  );
   unwinders.push(
     registerBudgetGate(Service.get<EventBus>("harness-event-bus"), {
       budget: budgetReady,

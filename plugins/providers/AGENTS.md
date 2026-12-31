@@ -9,7 +9,10 @@
 - `src/backend/` holds `ProvidersService`, `ProvidersController`, the connection test with the model
   listing, and the adapters. `backend/llm/` is the client of the protocols served by the AI SDK
   (`@ai-sdk/openai`, `@ai-sdk/anthropic`, `@ai-sdk/google`): `sdk-client` (the `LlmClient`, one factory per
-  protocol, imported on first use), `prompt` (request to SDK prompt) and `replay` (signed reasoning). Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
+  protocol, imported on first use), `prompt` (request to SDK prompt) and `replay` (signed reasoning). Each adapter answers
+  `supportedParameters(model)` and maps only the request parameters its protocol takes (`responseFormat`, `webSearch`,
+  `seed`, `frequencyPenalty`, `presencePenalty`); Anthropic JSON mode sends an open-object schema because the installed SDK
+  ignores a format without a schema. Core arrives as `BundleContext.llmCore`; `@decaf-ts/harness/llm` is imported with
   `import type` only, because a value import does not resolve from the built plugin.
 - `src/ui/` holds the settings layout: `layout/` (the model of the screen), `handlers/` (the form),
   `components/` (list: the providers as tabs; pane: header and notices of the selected one; models: the models
