@@ -510,9 +510,9 @@ shows the **Configure your first provider** gate (step 1 of 4) with an inline
    name, key, description, default branch, and visibility.
 3. **Create a workspace folder.** The pre-merge gate linked to `/workspaces`
    (not ported into the merged shell; `/home` lists workspaces); **New
-   workspace** records a real folder path (type it or use the folder browser /
-   create-folder controls, which start at the first allowed root and reject
-   protected, outside-root, or symlink-escaping paths with `403` errors), a
+   workspace** records a real folder path (type it, pick it in the folder tree /
+   create-folder controls, or choose it in this computer's folder chooser; a
+   refused folder is rejected with an error under the field), a
    title, and an optional project to assign.
 4. **Open a session and reference a file with `@`.** Select the workspace, use
    **New session** (or open one from the explorer) to reach the chat view
@@ -615,9 +615,9 @@ merged `/home` lists workspaces and `/workspace` hosts the workspace surface.
 The historical page was the coding surface: file tree, editor, diff review,
 checks and branches.
 
-- **Create workspace:** **New workspace** records an absolute folder path (typed
-  or chosen through the folder browser, which starts at the first allowed root
-  and can create a folder), a title, and an optional project to assign; the
+- **Create workspace:** **New workspace** records an absolute folder path (typed,
+  chosen in the folder tree, which can create a folder, or picked with this
+  computer's folder chooser), a title, and an optional project to assign; the
   persistent workspace points at that real folder on disk. Protected locations
   and paths outside the configured allowed roots (including symlink escapes) are
   rejected with `403` errors.

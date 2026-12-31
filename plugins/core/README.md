@@ -37,9 +37,11 @@ stored choice). The brand is the same in every step (stacked at 1440x900, one li
 in the window at any size, the page hides the scrollbar and the page behind does not scroll, and leaving replaces the window in
 history and starts it anew wherever the route strategy kept it alive.
 
-The shared folder field (`ngx-decaf-harness-folder-field`) and folder browser (`ngx-decaf-harness-folder-browser`) live in
-`plugins/core/src/ui/components/folder-field/` and `folder-browser/`; the workspace step, the new-workspace dialog, the global
-folder row and the work folder field draw the field (the work folder field typed only, `browse` off).
+The shared folder field (`ngx-decaf-harness-folder-field`) lives in `plugins/core/src/ui/components/folder-field/`; it wraps
+the library `ngx-decaf-folder-input` with the host directory routes (`/host/directory/list`, `/host/directory/create`) and
+the computer folder chooser (`/host/directory/pick`, offered only to the person at this computer when the server reports it
+available). The workspace step, the new-workspace dialog, the global folder row and the work folder field draw the field
+(the work folder field typed only, `browse` off).
 
 The global folder row is `ngx-decaf-harness-home-row` (`plugins/core/src/ui/components/home-row`), shared by the general-settings onboarding step and
 Settings > General: it reads `GET /harness-home` and saves `PUT /harness-home`; in the desktop app a saved change offers Restart now.

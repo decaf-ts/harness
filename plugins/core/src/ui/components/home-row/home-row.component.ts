@@ -314,7 +314,7 @@ export class DcfHarnessHomeRowComponent implements OnDestroy {
 
   private focusInput(): void {
     this.host.nativeElement
-      .querySelector<HTMLInputElement>('ngx-decaf-input[data-testid="home-path-input"] input')
+      .querySelector<HTMLInputElement>('ngx-decaf-folder-input[data-testid="home-path-input"] input')
       ?.focus();
   }
 

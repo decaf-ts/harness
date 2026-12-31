@@ -151,7 +151,7 @@ export class DcfHarnessOnboardingSettingsService extends OnboardingStepState {
     const selector =
       field === "mode"
         ? 'ngx-decaf-select[data-testid="onboarding-settings-mode"] [role="combobox"]'
-        : 'ngx-decaf-input[data-testid="onboarding-settings-workfolder"] input';
+        : 'ngx-decaf-folder-input[data-testid="onboarding-settings-workfolder"] input';
     this.requestFocus(selector);
   }
 }

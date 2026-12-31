@@ -2,9 +2,8 @@
  * @module harness-core/ui/undrawn/harness-path-input/theme
  * @description Tailwind class slots and public types of the harness path input.
  * @summary Holds the constants and types that belong only to {@link DcfHarnessPathInputComponent}.
- * Inputs and buttons are styled by the `@decaf-ts/for-angular` kit through their own props; the list
- * follows the folder browser of `harnessNewWorkspaceDialogTheme` and the trail reuses
- * {@link harnessBreadcrumbTheme}. Colours come from the harness tokens (`var(--dcf-harness-*)`, which
+ * Inputs and buttons are styled by the `@decaf-ts/for-angular` kit through their own props; the trail
+ * reuses {@link harnessBreadcrumbTheme}. Colours come from the harness tokens (`var(--dcf-harness-*)`, which
  * flip under `.dcf-palette-dark`) or carry their `dark:` pair.
  */
 import { harnessBreadcrumbTheme } from "../harness-breadcrumb/theme";

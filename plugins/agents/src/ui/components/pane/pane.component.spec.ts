@@ -600,7 +600,7 @@ describe("the agent pane", () => {
     ]);
     expect(byId("agents-instructions-file")).toBeNull();
     expect(field("agents-instructions-folder").value).toBe("");
-    expect(byId("agents-instructions-folder-helper")!.textContent).toContain(
+    expect(byId("agents-instructions-folder")!.textContent).toContain(
       "SOUL.md is read before the text above"
     );
 
