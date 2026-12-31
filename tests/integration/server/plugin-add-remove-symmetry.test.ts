@@ -101,6 +101,8 @@ const ALWAYS_SERVED: readonly string[] = [
   "memory:model:MemorySettings",
   "modlens:controller:ModlensSettingsController",
   "modlens:model:ModlensSettings",
+  "slack:controller:SlackSettingsController",
+  "slack:model:SlackSettings",
   "terminal:controller:TerminalSettingsController",
   "voice:controller:VoiceSettingsController",
   "voice:model:VoiceSettings",
