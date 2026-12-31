@@ -41,7 +41,7 @@ import * as s32 from '../../../plugins/evals/src/ui/components/harness-evals/har
 import * as s33 from '../../../plugins/evals/src/ui/components/harness-evals/harness-evals-page.stories';
 import * as s34 from '../../../plugins/evals/src/ui/components/harness-evals/harness-prompt-eval-page.stories';
 import * as s35 from '../../../plugins/projects/src/ui/components/graph-canvas/harness-graph-canvas.stories';
-import * as s36 from '../../../plugins/core/src/ui/undrawn/run-graph-mini/harness-run-graph-mini.stories';
+import * as s36 from '../../../plugins/core/src/ui/components/run-graph-mini/harness-run-graph-mini.stories';
 import * as s37 from '../../../plugins/projects/src/ui/components/harness-integrations/harness-integrations-page.stories';
 import * as s38 from '../../../plugins/memory/src/ui/components/harness-memory-skills/harness-memory-skills.stories';
 import * as s39 from '../../../plugins/projects/src/ui/components/harness-project-settings/harness-project-settings.stories';
@@ -107,7 +107,7 @@ const FILES: Record<string, object> = {
   'plugins/evals/src/ui/components/harness-evals/harness-evals-page.stories.ts': s33,
   'plugins/evals/src/ui/components/harness-evals/harness-prompt-eval-page.stories.ts': s34,
   'plugins/projects/src/ui/components/graph-canvas/harness-graph-canvas.stories.ts': s35,
-  'plugins/core/src/ui/undrawn/run-graph-mini/harness-run-graph-mini.stories.ts': s36,
+  'plugins/core/src/ui/components/run-graph-mini/harness-run-graph-mini.stories.ts': s36,
   'plugins/projects/src/ui/components/harness-integrations/harness-integrations-page.stories.ts': s37,
   'plugins/memory/src/ui/components/harness-memory-skills/harness-memory-skills.stories.ts': s38,
   'plugins/projects/src/ui/components/harness-project-settings/harness-project-settings.stories.ts': s39,

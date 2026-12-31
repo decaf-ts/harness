@@ -1,0 +1,148 @@
+<section
+  [class]="elementClass()"
+  data-testid="run-graph-mini"
+  [attr.aria-busy]="loading()"
+  [attr.aria-hidden]="plain() ? 'true' : null"
+>
+  @if (!plain()) {
+    <h2 [class]="theme.title" data-slot="title" data-testid="run-graph-mini-title">
+      {{ label() || ('harness.graph.miniTitle' | translate) }}
+    </h2>
+
+    @if (error()) {
+      <p [class]="theme.stateError" data-slot="state-error" data-testid="run-graph-mini-error" role="alert" aria-live="assertive">
+        {{ error() }}
+      </p>
+    } @else if (loading()) {
+      <p [class]="theme.state" data-slot="state" data-testid="run-graph-mini-state" role="status" aria-live="polite">
+        {{ 'harness.graph.loading' | translate }}
+      </p>
+    } @else if (layout(); as canvas) {
+      @if (!canvas.nodes.length) {
+        <p [class]="theme.state" data-slot="state" data-testid="run-graph-mini-state" role="status" aria-live="polite">
+          {{ 'harness.graph.empty' | translate }}
+        </p>
+      } @else {
+        <div
+          [class]="theme.viewport"
+          data-slot="viewport"
+          data-testid="run-graph-mini-viewport"
+          role="group"
+          tabindex="0"
+          [attr.aria-label]="label() || ('harness.graph.miniTitle' | translate)"
+        >
+          <svg
+            [class]="theme.svg"
+            data-slot="svg"
+            data-testid="run-graph-mini-svg"
+            [attr.viewBox]="'0 0 ' + canvas.width + ' ' + canvas.height"
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            [attr.aria-label]="summary()"
+            (click)="handlePoint($event)"
+            (pointerdown)="handlePointerDown($event)"
+            (pointermove)="handlePointerMove($event)"
+            (pointerup)="handlePointerUp()"
+            (pointercancel)="handlePointerUp()"
+          >
+            <g>
+              @for (edge of canvas.edges; track $index) {
+                <path
+                  [class]="edge.kind === 'depends' ? theme.edgeDepends : theme.edge"
+                  data-slot="edge"
+                  [attr.stroke-dasharray]="edge.kind === 'depends' ? '5 4' : null"
+                  [attr.d]="edge.path"
+                />
+              }
+            </g>
+            <g>
+              @for (node of canvas.nodes; track node.id) {
+                <g [class]="theme.node" data-slot="node" [attr.data-marked]="node.id === marked() ? 'true' : null">
+                  <title>{{ node.title }} — {{ 'harness.graph.status.' + node.status | translate }}</title>
+                  <rect
+                    [attr.x]="node.x"
+                    [attr.y]="node.y"
+                    [attr.width]="node.width"
+                    [attr.height]="node.height"
+                    rx="8"
+                  />
+                  <text [class]="theme.nodeTitle" data-slot="node-title" [attr.x]="node.x + 10" [attr.y]="node.y + 24">
+                    {{ node.title.length > 18 ? node.title.slice(0, 17) + '…' : node.title }}
+                  </text>
+                  <text [class]="theme.nodeStatus" data-slot="node-status" [attr.x]="node.x + 10" [attr.y]="node.y + 42">
+                    {{ 'harness.graph.status.' + node.status | translate }}
+                  </text>
+                </g>
+              }
+            </g>
+            @if (frame(); as box) {
+              <rect
+                [class]="theme.frame"
+                data-slot="frame"
+                [attr.x]="box.x"
+                [attr.y]="box.y"
+                [attr.width]="box.width"
+                [attr.height]="box.height"
+                rx="2"
+              />
+            }
+          </svg>
+        </div>
+      }
+    } @else {
+      <p [class]="theme.state" data-slot="state" data-testid="run-graph-mini-state" role="status" aria-live="polite">
+        {{ 'harness.graph.empty' | translate }}
+      </p>
+    }
+  } @else if (layout(); as canvas) {
+    <svg
+      [class]="theme.svg"
+      data-slot="svg"
+      data-testid="run-graph-mini-svg"
+      [attr.viewBox]="'0 0 ' + canvas.width + ' ' + canvas.height"
+      preserveAspectRatio="xMidYMid meet"
+      aria-hidden="true"
+      (click)="handlePoint($event)"
+      (pointerdown)="handlePointerDown($event)"
+      (pointermove)="handlePointerMove($event)"
+      (pointerup)="handlePointerUp()"
+      (pointercancel)="handlePointerUp()"
+    >
+      <g>
+        @for (edge of canvas.edges; track $index) {
+          <path
+            [class]="theme.plainEdge"
+            data-slot="edge"
+            [attr.stroke-dasharray]="edge.kind === 'depends' ? '5 4' : null"
+            [attr.d]="edge.path"
+          />
+        }
+      </g>
+      <g>
+        @for (node of canvas.nodes; track node.id) {
+          <g data-slot="node">
+            <rect
+              [class]="node.id === marked() ? theme.plainNodeMarked : theme.plainNode"
+              [attr.x]="node.x"
+              [attr.y]="node.y"
+              [attr.width]="node.width"
+              [attr.height]="node.height"
+              rx="2"
+            />
+          </g>
+        }
+      </g>
+      @if (frame(); as box) {
+        <rect
+          [class]="theme.frame"
+          data-slot="frame"
+          [attr.x]="box.x"
+          [attr.y]="box.y"
+          [attr.width]="box.width"
+          [attr.height]="box.height"
+          rx="2"
+        />
+      }
+    </svg>
+  }
+</section>

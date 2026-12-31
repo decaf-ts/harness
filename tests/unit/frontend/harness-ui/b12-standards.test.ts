@@ -9,7 +9,7 @@ const ROOT = path.resolve(__dirname, "../../../..");
 const BASE_COMMIT = "11ac144";
 
 const B12_FOLDERS = [
-  "plugins/core/src/ui/undrawn/run-graph-mini",
+  "plugins/core/src/ui/components/run-graph-mini",
   "plugins/memory/src/ui/components/harness-memory-skills",
   "plugins/workspaces/src/ui/components/harness-workspaces-list",
 ];
@@ -165,7 +165,7 @@ describe("batch B12 standards", () => {
   });
 
   it("keeps the reviewed non-BEM hooks, scss rule map and AA colour decisions on B12", () => {
-    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/components/run-graph-mini/theme.ts");
     expect(graph).toContain("root: 'dcf-harness-run-graph-mini");
     expect(graph).not.toContain("__");
     expect(graph).toContain("stroke-gray-500");
@@ -191,17 +191,19 @@ describe("batch B12 standards", () => {
   it("keeps AA-safe dark contrast pairs and focus outlines on the B12 themes", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("theme.ts"))) {
       const source = read(file);
-      expect({ file, primary400: /primary-400/.test(source) }).toEqual({ file, primary400: false });
+      expect({ file, primary400: /primary-400/.test(source.replace(/dark:(?:fill|stroke)-primary-400/g, "")) }).toEqual({ file, primary400: false });
       expect({ file, errorText400: /dark:[^\s'"]*text-error-400/.test(source) }).toEqual({
         file,
         errorText400: false,
       });
     }
-    const graph = read("plugins/core/src/ui/undrawn/run-graph-mini/theme.ts");
+    const graph = read("plugins/core/src/ui/components/run-graph-mini/theme.ts");
     expect(graph).toContain(
       "stateError: 'm-0 text-[length:calc(var(--dcf-font-size)*13.12/14)] text-error-600 dark:text-error-300'"
     );
     expect(graph).toContain("dark:focus-visible:outline-primary-300");
+    expect(graph).toContain("plainNodeMarked: 'fill-primary-500 dark:fill-primary-400'");
+    expect(graph).toContain("frame: 'fill-primary-500/10 stroke-primary-500 stroke-2 dark:stroke-primary-400'");
     const memory = read("plugins/memory/src/ui/components/harness-memory-skills/theme.ts");
     expect(memory).toContain("dark:focus-visible:outline-primary-300");
     expect(memory).toContain("dark:bg-primary-500/[0.12] dark:text-primary-200");

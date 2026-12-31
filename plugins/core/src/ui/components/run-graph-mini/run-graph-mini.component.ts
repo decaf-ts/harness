@@ -1,5 +1,5 @@
 /**
- * @module harness-core/ui/undrawn/run-graph-mini/run-graph-mini.component
+ * @module harness-core/ui/components/run-graph-mini/run-graph-mini.component
  * @description Compact task-graph summary of the harness run and project cards.
  * @summary Renders the read-only miniature through the external template and the
  * {@link harnessRunGraphMiniTheme} slots; the host palette follows
@@ -15,6 +15,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -30,7 +31,8 @@ import {
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { HarnessUiApi } from '../../api/harness-api.service';
 import { harnessErrorMessage } from '../../api/errors';
-import { layoutGraph, subtreeOf } from '../graph-layout';
+import { layoutGraph, subtreeOf } from '../../undrawn/graph-layout';
+import type { GraphLayout } from '../../undrawn/graph-layout';
 import type { TaskGraphView } from '../../api/types';
 import type { IHarnessRunGraphMiniTheme } from './theme';
 import { harnessRunGraphMiniTheme } from './theme';
@@ -88,6 +90,17 @@ export class RunGraphMini implements IDecafComponent {
   readonly rootTaskId = input<string | null>(null);
   /** Visible title override; defaults to the translated mini title. */
   readonly label = input('');
+  /** A drawing that is already laid out; nothing is read or laid out again. */
+  readonly drawing = input<GraphLayout | null>(null);
+  /** Plain drawing: no title, no block text, no border of its own; blocks are filled. */
+  readonly plain = input(false);
+  /** Rectangle over a plain drawing, in drawing measures. */
+  readonly frame = input<{ x: number; y: number; width: number; height: number } | null>(null);
+  /** Id of the block that is chosen. */
+  readonly marked = input<string | null>(null);
+
+  /** A click or drag on the drawing, in the measures of the drawing. */
+  readonly pointEvent = output<{ x: number; y: number }>();
 
   readonly view = signal<TaskGraphView | null>(null);
   readonly loading = signal(false);
@@ -99,7 +112,9 @@ export class RunGraphMini implements IDecafComponent {
     return subtreeOf(source, this.rootTaskId());
   });
 
-  readonly layout = computed(() => {
+  readonly layout = computed<GraphLayout | null>(() => {
+    const ready = this.drawing();
+    if (ready) return ready;
     const view = this.effectiveView();
     return view ? layoutGraph(view) : null;
   });
@@ -122,6 +137,13 @@ export class RunGraphMini implements IDecafComponent {
       untracked(() => this.mediaService.toggleClass(this.host, AngularEngineKeys.DARK_PALETTE_CLASS, isDark));
     });
     effect(() => {
+      if (this.drawing()) {
+        untracked(() => {
+          this.error.set(null);
+          this.loading.set(false);
+        });
+        return;
+      }
       const supplied = this.graph();
       if (supplied) {
         untracked(() => {
@@ -159,5 +181,65 @@ export class RunGraphMini implements IDecafComponent {
           this.loading.set(false);
         },
       });
+  }
+
+  private dragging = false;
+
+  /**
+   * @description Handle a click on the drawing.
+   * @summary Emits the point under the pointer in drawing measures.
+   * @param {MouseEvent} event - the click event.
+   * @returns {void}
+   */
+  handlePoint(event: MouseEvent): void {
+    const point = this.pointOf(event);
+    if (point) this.pointEvent.emit(point);
+  }
+
+  /**
+   * @description Start a drag on the drawing.
+   * @param {PointerEvent} event - the pointer event.
+   * @returns {void}
+   */
+  handlePointerDown(event: PointerEvent): void {
+    this.dragging = true;
+    const point = this.pointOf(event);
+    if (point) this.pointEvent.emit(point);
+  }
+
+  /**
+   * @description Report the point of a drag that is under way.
+   * @param {PointerEvent} event - the pointer event.
+   * @returns {void}
+   */
+  handlePointerMove(event: PointerEvent): void {
+    if (!this.dragging) return;
+    const point = this.pointOf(event);
+    if (point) this.pointEvent.emit(point);
+  }
+
+  /**
+   * @description End a drag on the drawing.
+   * @returns {void}
+   */
+  handlePointerUp(): void {
+    this.dragging = false;
+  }
+
+  private pointOf(event: MouseEvent): { x: number; y: number } | null {
+    const drawing = this.layout();
+    const target = event.currentTarget as SVGSVGElement | null;
+    if (!drawing || !target) return null;
+    const rect = target.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const scale = Math.min(rect.width / drawing.width, rect.height / drawing.height);
+    const offsetX = (rect.width - drawing.width * scale) / 2;
+    const offsetY = (rect.height - drawing.height * scale) / 2;
+    const x = (event.clientX - rect.left - offsetX) / scale;
+    const y = (event.clientY - rect.top - offsetY) / scale;
+    return {
+      x: Math.min(drawing.width, Math.max(0, Math.round(x * 100) / 100)),
+      y: Math.min(drawing.height, Math.max(0, Math.round(y * 100) / 100)),
+    };
   }
 }

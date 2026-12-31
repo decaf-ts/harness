@@ -10,7 +10,6 @@ Parts of the core capability that no route, slot or template draws today; only t
 | `harness-rail/` | the collapsed rail of the old shell, with the inner aria directive |
 | `harness-scoped-credentials/` | the projects page list of credentials scoped to one workspace, and its panel-contrast spec |
 | `harness-scoped-integrations/` | the projects page list of integrations scoped to one workspace |
-| `run-graph-mini/` | the miniature task graph of the run and project cards (`ngx-decaf-harness-run-graph-mini`) |
 | `graph-layout.ts`, `scoping-validation.ts`, `session-grouping.ts`, `shell-types.ts` | pure helpers of the parts above |
 
 ## Why `package.json` says `sideEffects: false`

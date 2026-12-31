@@ -5,11 +5,7 @@ touching the component internals.
 
 ## What it is
 
-Compact, read-only task-graph miniatures of the harness screens (`plugins/core/src/ui`, entry
-`@decaf-ts/harness-core/ui`). It renders a supplied `graph` or loads one for a
-`projectId`, narrows it to an optional `rootTaskId` subtree, lays it out through the
-unchanged `graph/layout` helpers and draws the result as an SVG with a translated
-node/edge summary as its accessible name. It never edits and never fetches anything else.
+Compact, read-only task-graph miniatures of the harness screens (`plugins/core/src/ui/components/run-graph-mini`, entry `@decaf-ts/harness-core/ui`). It renders a supplied `graph` or loads one for a `projectId`, narrows it to an optional `rootTaskId` subtree, lays it out through the unchanged `undrawn/graph-layout.ts` helpers, or draws a ready `drawing` without reading or laying out anything (the workflow canvas small map), and draws the result as an SVG. It never edits and never fetches anything else when a `drawing` is given.
 Styling comes from `harnessRunGraphMiniTheme` (`theme.ts`); the component implements
 `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's dark
 palette.
@@ -22,6 +18,11 @@ palette.
   [projectId]="projectId"     <!-- project whose graph loads when no graph is supplied; default null -->
   [rootTaskId]="rootTaskId"   <!-- optional subtree root; default null -->
   [label]="label"             <!-- visible title override; default '' -->
+  [drawing]="drawing"         <!-- GraphLayout | null; ready drawing, nothing read or laid out; default null -->
+  [plain]="false"             <!-- no title, no text, no own border; blocks filled; default false -->
+  [frame]="frame"             <!-- { x, y, width, height } | null in drawing measures; default null -->
+  [marked]="marked"           <!-- id of the chosen block; default null -->
+  (pointEvent)="onPoint($event)" <!-- { x, y } of a click or drag in drawing measures -->
   [className]="extra"         <!-- appended to the root slot -->
   [enableDarkMode]="true"     <!-- follows NgxMediaService.isDarkModeSignal() when true -->
 ></ngx-decaf-harness-run-graph-mini>
@@ -33,6 +34,11 @@ palette.
 | `projectId` | `null` | Input; passed to `HarnessUiApi.graph(projectId)` when no graph is supplied. |
 | `rootTaskId` | `null` | Input; restricts the projection to the `decomposes` subtree, empty graph when absent. |
 | `label` | `''` | Input; visible title and viewport `aria-label`; falls back to `harness.graph.miniTitle`. |
+| `drawing` | `null` | Input; a ready `GraphLayout`. When present nothing is read from the server and nothing is laid out again; `plain` draws it without title, text or viewport border, with filled blocks (`plainNode`/`plainNodeMarked`) and `plainEdge`; root carries `aria-hidden="true"` and no focus. |
+| `plain` | `false` | Input; plain drawing mode. |
+| `frame` | `null` | Input; rectangle over the drawing (`data-slot="frame"`, slot `frame`). |
+| `marked` | `null` | Input; id of the block rendered with `plainNodeMarked` (or `data-marked="true"` in the full view). |
+| `pointEvent` | - | Output; `{ x, y }` of a click or of a pointer drag on the SVG, in drawing measures (the viewBox, respecting `preserveAspectRatio="xMidYMid meet"`). |
 | `view` | `null` | Signal; last loaded graph. |
 | `loading` | `false` | Signal; a graph read is in flight. |
 | `error` | `null` | Signal; translated failure message. |
@@ -44,15 +50,13 @@ palette.
 | `className` / `elementClass` | `''` / computed | Caller classes appended to the root theme slot. |
 | `enableDarkMode` | `true` | Toggles `AngularEngineKeys.DARK_PALETTE_CLASS` on the host from the media signal. |
 
-No outputs.
-
 ## Data flow
 
-`graph()` wins; otherwise the constructor effect calls `HarnessUiApi.graph(projectId)`.
-`effectiveView` applies `subtreeOf` for `rootTaskId`, `layout` runs `layoutGraph`
-(`plugins/core/src/ui/undrawn/graph-layout.ts`, a shared helper that must stay untouched) and
-`summary` interpolates `harness.graph.miniSummary`. Node titles longer than 18 characters
-are truncated with an ellipsis; the untouched title stays in the per-node `<title>`.
+`drawing()` wins over everything and is drawn as it is; `graph()` wins over loading; otherwise the constructor effect calls `HarnessUiApi.graph(projectId)`. `effectiveView` applies `subtreeOf` for `rootTaskId`, `layout` is the ready drawing or `layoutGraph` (`plugins/core/src/ui/undrawn/graph-layout.ts`, a shared helper that must stay untouched) and `summary` interpolates `harness.graph.miniSummary`. Node titles longer than 18 characters are truncated with an ellipsis; the untouched title stays in the per-node `<title>`. In plain mode no `<title>`, text or viewport border is drawn; blocks are filled and the chosen block uses `plainNodeMarked`; the frame rectangle uses the `frame` slot. A click or pointer drag emits `pointEvent` with the point in drawing measures.
+
+## Theme slots
+
+`harnessRunGraphMiniTheme` has fifteen slots: `root`, `title`, `state`, `stateError`, `viewport`, `svg`, `edge`, `edgeDepends`, `node`, `nodeTitle`, `nodeStatus`, `plainNode`, `plainNodeMarked`, `plainEdge` and `frame`. The four plain slots are `plainNode: 'fill-gray-300 dark:fill-gray-600'`, `plainNodeMarked: 'fill-primary-500 dark:fill-primary-400'`, `plainEdge: 'fill-none stroke-gray-300 dark:stroke-gray-600'` and `frame: 'fill-primary-500/10 stroke-primary-500 stroke-2 dark:stroke-primary-400'`.
 
 ## i18n keys
 
@@ -93,10 +97,7 @@ are truncated with an ellipsis; the untouched title stays in the per-node `<titl
 ## Spec
 
 ```bash
-npm run test:fast -- --include='**/graph/run-graph-mini/run-graph-mini.component.spec.ts'
+npm run test:frontend -- '../../../plugins/core/src/ui/components/run-graph-mini/*.spec.ts'
 ```
 
-`run-graph-mini.component.spec.ts` proves the loading/error/empty states, the supplied-graph
-precedence, the summary, the label override, the focusable viewport, the dash attributes,
-every theme slot through the DOM, the `IDecafComponent` surface, the dark palette reaction
-and WCAG A/AA.
+`run-graph-mini.component.spec.ts` proves the loading/error/empty states, the supplied-graph precedence, the summary, the label override, the focusable viewport, the dash attributes, every theme slot through the DOM, the ready drawing without a server read, the plain slots and frame, the point output of click and drag, that no new input changes the old render, the `IDecafComponent` surface, the dark palette reaction and WCAG A/AA.
