@@ -738,7 +738,10 @@ mod tests {
             ("token is ghp_abcdef1234567890 here", "abcdef1234567890"),
             ("token is github_pat_11abcdefghijklmnop here", "11abcdefghijklmnop"),
             ("token is npm_abcdefghijklmnopqrstuvwxyz0123456789 here", "abcdefghijklmnopqrstuvwxyz0123456789"),
-            ("token is xoxb-1234567890-abcdef here", "1234567890-abcdef"),
+            (
+                concat!("token is xox", "b-1234567890-abcdef here"),
+                concat!("1234567890", "-abcdef"),
+            ),
             ("token is AIzaSyabcdefghijklmnopqrstuvwxyz here", "Syabcdefghijklmnopqrstuvwxyz"),
             ("PASSWORD=hunter2", "hunter2"),
             ("client_secret: abc", "abc"),
