@@ -55,8 +55,8 @@ const fiveNodeDocument = {
       kind: "llm",
       label: "Draft",
       prompt: "Summarise {{input}}",
-      provider: "deepseek",
-      model: "deepseek-chat",
+      provider: "mock",
+      model: "mock-model",
     },
     {
       id: "human",
@@ -164,8 +164,8 @@ describe("M4 REST gate journey over /agents and /workflows", () => {
       run.body.results.find((result) => result.nodeId === "llm")?.status
     ).toBe("succeeded");
     expect(run.body.costByBlock.llm.calls).toBe(1);
-    expect(run.body.costByBlock.llm.totalCost).toBeGreaterThan(0);
-    expect(run.body.totalCost).toBeGreaterThan(0);
+    expect(run.body.costByBlock.llm.totalCost).toBe(0);
+    expect(run.body.totalCost).toBe(0);
     const runId = run.body.id;
 
     // The gate must be inert until the decision arrives.
