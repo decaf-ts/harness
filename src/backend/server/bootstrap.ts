@@ -2022,6 +2022,8 @@ export async function bootstrapHarnessServer(
 
   await Service.boot();
 
+  await Service.get<ProjectService>("harness-projects").ensureDefault(context);
+
   Service.get<RemoteAccessService>(REMOTE_ACCESS_SERVICE_KEY);
   const sessionsBase = Service.get<SessionLogService>("harness-sessions");
   await sessionsBase.initialize(

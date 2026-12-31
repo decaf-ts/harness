@@ -6,7 +6,7 @@ import {
   service,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import { NotFoundError } from "@decaf-ts/db-decorators";
+import { ConflictError, NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
 import type {
   ProjectApprovalMode,
@@ -36,6 +36,10 @@ const APPROVAL_MODES: readonly ProjectApprovalMode[] = [
   "auto",
   "full",
 ];
+
+const DEFAULT_PROJECT_ID = "default";
+const DEFAULT_PROJECT_NAME = "Default";
+const DEFAULT_PROJECT_KEY = "DEFAULT";
 
 function defaultsOf(value: unknown): ProjectDefaults | undefined {
   if (value === undefined || value === null) return undefined;
@@ -210,6 +214,51 @@ export class ProjectService extends Service {
     return rows
       .sort((left, right) => left.name.localeCompare(right.name))
       .map((row) => this.view(row));
+  }
+
+  /**
+   * @description Create the Default project when no project has the id `default`
+   * @summary Runs at server start. Creates one empty project (`id: "default"`,
+   * name `Default`, no folder) whose key is `DEFAULT`, or `DEFAULT-2`,
+   * `DEFAULT-3`... when earlier keys are taken. A row with that id that already
+   * exists (renamed or archived included) is left untouched, and a concurrent
+   * creation conflict is swallowed.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectView>} the Default project.
+   */
+  async ensureDefault(
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectView> {
+    return this.exclusive(async () => {
+      const existing = await this.findDefault(...args);
+      if (existing) return this.view(existing);
+      const rows = (await this.repo().select().execute(...args)) as Project[];
+      const used = new Set(rows.map((row) => row.key.toUpperCase()));
+      let key = DEFAULT_PROJECT_KEY;
+      for (let suffix = 2; used.has(key); suffix += 1) {
+        key = `${DEFAULT_PROJECT_KEY}-${suffix}`;
+      }
+      const now = Date.now();
+      const row = new Project({
+        id: DEFAULT_PROJECT_ID,
+        name: DEFAULT_PROJECT_NAME,
+        key,
+        visibility: "team",
+        createdAt: now,
+        updatedAt: now,
+      });
+      try {
+        const created = await this.repo().create(row, ...args);
+        this.notify();
+        return this.view(created);
+      } catch (error: unknown) {
+        if (error instanceof ConflictError) {
+          const raced = await this.findDefault(...args);
+          if (raced) return this.view(raced);
+        }
+        throw error;
+      }
+    });
   }
 
   /**
@@ -879,6 +928,17 @@ export class ProjectService extends Service {
         `Project key "${key}" is already used by "${clash.name}"`,
         409
       );
+    }
+  }
+
+  private async findDefault(
+    ...args: MaybeContextualArg<any>
+  ): Promise<Project | undefined> {
+    try {
+      return await this.repo().read(DEFAULT_PROJECT_ID, ...args);
+    } catch (error: unknown) {
+      if (error instanceof NotFoundError) return undefined;
+      throw error instanceof HarnessError ? error : new TaskError(error);
     }
   }
 

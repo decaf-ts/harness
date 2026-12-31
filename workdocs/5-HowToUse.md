@@ -263,8 +263,9 @@ One server per process: decaf's persistence boot is process-wide, so a second bo
 
 ### First run, persistence, and reset
 
-A fresh persistence root starts empty: there are no prepopulated projects,
-workspaces, or sessions. Projects, workspaces, sessions (including scope and
+A fresh persistence root starts with no user projects, workspaces, or sessions;
+the server start creates the Default project (`id: "default"`, name `Default`,
+key `DEFAULT` or `DEFAULT-2`... when taken, no folder), an ordinary project. Projects, workspaces, sessions (including scope and
 settings), provider configuration and defaults, and encrypted provider
 credentials persist under the configured `persistence.root`
 (`PERSISTENCE__ROOT`, default `./.harness/data`) and reload after a restart. A
@@ -600,6 +601,10 @@ budget and defaults under one owner (`@decaf-ts/harness-projects`, on by default
   naming it unless `move` is given, and `DELETE /projects/:id/workspaces/:workspaceId` takes it
   out (the next folder becomes the main one). A conversation's calls are stored with the project
   of their folder (`ProjectService.projectOf`).
+- **Default project.** Every server start ensures one project with id `default`, named `Default`
+  with no folder and key `DEFAULT` (or `DEFAULT-2`... when `DEFAULT` is taken). It is an ordinary
+  project (rename, folders, pause, archive); a renamed or archived Default is kept across starts,
+  and folders with no project stay without one.
 - **Pause, archive and restore.** `POST /projects/:id/{pause,resume,archive,restore}` run through
   `ProjectActionsService`. A paused or archived project starts nothing (`ProjectService.stopped`
   is asked before a turn, a task, an agentic run or a workflow starts); a message in one of its

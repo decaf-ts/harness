@@ -40,7 +40,10 @@ design; update it with every token or menu change.
    default, RAM for unit tests, CouchDB switchable by config. A plugin with settings
    has **one** settings model (`@table`); a new option is a field of it. The optional
    account and its login sessions are `@table` models too (`Account`, `AccountSession`),
-   and the sign-in forms are decorated models of the core plugin. Rules:
+   and the sign-in forms are decorated models of the core plugin. Every start
+   ensures one `harness_projects` row with id `default` (`ProjectService.ensureDefault`):
+   the Default project, an ordinary project with no folder (`DEFAULT` or `DEFAULT-2`...
+   as its key); folders with no project stay without one. Rules:
    skill `harness-settings`; storage in `harness-plugin`, `references/persistence.md`.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
    `PluginLoaderService` on top of `integrations-loader`; profile/bundle/patch
@@ -367,7 +370,7 @@ src/
       agent/     Agent model + turn/step loop; AgentRulesService (`harness-agent-rules`) is the one owner of which rules hold (built-in `ask-user` rule and the user's rules pushed by the agents plugin), read by the `harness:agent-rules` prompt section
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
-      project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages
+      project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages; `ensureDefault()` runs at server start and creates an ordinary empty `default` project named `Default` when none has that id (renamed or archived ones are kept), treating no folder as part of it
       changes/   `ChangeLogService` (`harness_changes`): who (`person` or `device:<label>`), when and which fields of a project or budget changed; records on create, update, pause, resume, archive and restore (each project of a bulk action too) and dispatches `change/recorded`
       cost/      `CostService` (`harness-cost`): one `CostRow` per model call (`harness_cost_rows`, saved at once and kept bounded in memory) with the try of a task (`attempt`) and the cache money saved; `all` reads every stored and in-process row once each, `groups`/`days`/`page` read by local day; `spentIn` adds the calls of the present local month or day by currency for the limits; the report of `/ai/cost` (names, conversations, agents, statement, next-call estimate) is `CostReportService` in the server
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
