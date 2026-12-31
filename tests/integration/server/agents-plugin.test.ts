@@ -719,6 +719,16 @@ describe("harness server integration: the agents plugin", () => {
         chainTotal: 900,
         chainFailures: 9,
       });
+      const flow = await libService<{ settings(): Record<string, unknown> }>(
+        "harness-task-flow"
+      );
+      expect(flow.settings()).toMatchObject({
+        chainDepth: 7,
+        chainRequests: 40,
+        chainTurns: 80,
+        chainTotal: 900,
+        chainFailures: 9,
+      });
       const answered = await call(base, "GET", "/agents/settings");
       expect(answered.status, answered.text).toBe(200);
       expect(answered.body).toMatchObject({

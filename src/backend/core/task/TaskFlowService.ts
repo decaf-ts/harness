@@ -906,8 +906,8 @@ export class TaskFlowService extends Service {
 
   /**
    * @description Whether some talk or card a conversation asked can still move by itself
-   * @summary Reads every task of the chain of the conversation and applies the rule of the
-   * wake of Teams ({@link canMoveByItself}) to the talks, work and code cards with this
+   * @summary Reads the tasks of the store and applies the rule of the wake of Teams
+   * ({@link canMoveByItself}) to the talks, work and code cards with this
    * `requesterSessionId`. A card that is blocked, or waits for a person, holds no goal.
    * @param {string} sessionId - the conversation that asked.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -918,6 +918,7 @@ export class TaskFlowService extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
+    await this.logCtx(args, "waitsForAgents", true);
     const requester = String(sessionId ?? "");
     if (!requester) return false;
     return this.canStillMove(requester, ...args);
