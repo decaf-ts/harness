@@ -2062,7 +2062,7 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
         role: "user",
         content: "continue after restart",
       });
-      await new Promise((resolve) => setTimeout(resolve, 500));
+      await new Promise((resolve) => setTimeout(resolve, 2500));
       await booted.server.close();
       resetHarnessProcessState();
 

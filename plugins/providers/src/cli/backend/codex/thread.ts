@@ -295,7 +295,7 @@ export class CodexThread {
       stop: (reason) => {
         if (answering.stopped === undefined) answering.stopped = reason;
         abort.abort(reason);
-        this.interrupt(answering);
+        queueMicrotask(() => this.interrupt(answering));
       },
       fail: (error) => {
         if (answering.done || answering.completion) return;
