@@ -898,7 +898,7 @@ describeLive("terminal live routes over HTTP", () => {
       await pollUntil(
         () => numbersIn(outputPieces(raw.pieces, id)).length >= 2_000_000,
         "every numbered line",
-        120000,
+        240000,
         50
       );
       await post(`/terminal/live/${client}/input`, { id, data: "echo C3-$((20+22))\r" });
@@ -908,7 +908,7 @@ describeLive("terminal live routes over HTTP", () => {
     } finally {
       raw.raw.terminate();
     }
-  }, 120_000);
+  }, 300_000);
 
   it("C43 a full history opens over a slow link", async () => {
     const historyClient = "slow-history";

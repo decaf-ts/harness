@@ -30,6 +30,12 @@ export default defineConfig({
         `${root}src/index.ts`,
         `${root}src/backend/plugins/index.ts`,
         `${root}src/backend/server/index.ts`,
+        // Specs are executed by their own runner, never production code.
+        `${root}src/**/*.spec.{js,jsx,ts,tsx}`,
+        `${root}src/**/*.test.{js,jsx,ts,tsx}`,
+        // Storybook mock apps and UI test fixtures are not runtime modules.
+        `${root}src/ui/stories/**`,
+        `${root}src/ui/testing/**`,
       ],
       thresholds: {
         branches: 60,
