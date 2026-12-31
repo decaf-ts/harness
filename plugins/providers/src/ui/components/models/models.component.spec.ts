@@ -3,6 +3,8 @@
  * @summary The models of the selected provider alone, over the real services: search, window, listing and an installed program.
  */
 import { TestBed, type ComponentFixture } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
+import { DcfHarnessSettingsRowsComponent } from '@decaf-ts/harness-core/ui';
 import { TranslateParser, TranslateService, provideTranslateService } from '@ngx-translate/core';
 import { I18nParser } from '@decaf-ts/for-angular';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +43,7 @@ describe('DcfHarnessProvidersModelsComponent', () => {
   let fixture: ComponentFixture<DcfHarnessProvidersModelsComponent>;
   let rows: ReturnType<typeof provider>[];
   let transport: Record<string, ReturnType<typeof vi.fn>>;
+  let page: HTMLElement | undefined;
 
   const setup = (more: unknown[] = []): void => {
     TestBed.configureTestingModule({
@@ -67,6 +70,7 @@ describe('DcfHarnessProvidersModelsComponent', () => {
 
   afterEach(() => {
     fixture?.destroy();
+    page = undefined;
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
@@ -100,6 +104,44 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     fixture.detectChanges();
   }
 
+  /** Mounts inside an `ion-content` page whose visible height is `height`, as the settings page scrolls it. */
+  async function mountPage(height: number): Promise<HTMLElement> {
+    await TestBed.inject(DcfHarnessProvidersService).load();
+    const content = document.createElement("ion-content");
+    Object.assign(content, { getScrollElement: () => Promise.resolve(content) });
+    document.body.appendChild(content);
+    page = content;
+    vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this === content ? height : 50;
+    });
+    vi.spyOn(Element.prototype, "clientHeight", "get").mockImplementation(function (this: HTMLElement) {
+      return this === content ? height : 0;
+    });
+    // jsdom has no layout: the page is as tall as the rows the list drew a page for (40px each).
+    vi.spyOn(Element.prototype, "scrollHeight", "get").mockImplementation(function (this: HTMLElement) {
+      if (this !== content) return 0;
+      const list = fixture?.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent))?.componentInstance as
+        | { count(): number }
+        | undefined;
+      return (list?.count() ?? 0) * 40;
+    });
+    fixture = TestBed.createComponent(DcfHarnessProvidersModelsComponent);
+    content.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    return content;
+  }
+
+  const scrollPage = async (top: number): Promise<void> => {
+    const content = page!;
+    content.scrollTop = top;
+    // The directive listens once its scroller promise settled.
+    await fixture.whenStable();
+    content.dispatchEvent(new Event("scroll"));
+    fixture.detectChanges();
+  };
+
   it('C63 searches a long list', async () => {
     const models = Array.from({ length: 8 }, (_, index) => ({ id: `m${index}` }));
     rows = [provider('eight', models), provider('nine', [...models, { id: 'm8', name: 'Zulu' }])];
@@ -124,6 +166,48 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     await until(() => expect(ids()).toHaveLength(12));
     expect(ids()[0]).toBe('m0');
     expect(ids().at(-1)).toBe('m11');
+  });
+
+  it('draws a window of a long list and loads the next pages on scroll', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    const content = await mountPage(200);
+    const modelIds = models.map((model) => model.id);
+    // The first page of 12 rows, of which only the window around the 200px viewport is drawn.
+    await until(() => expect(ids()).toEqual(modelIds.slice(0, 9)));
+    await scrollPage(content.scrollHeight - 200);
+    // The infinite list loads the next page; the window moves with the scroll and is still a window.
+    await until(() => expect(ids()).toEqual(modelIds.slice(3, 16)));
+    expect(ids().length).toBeLessThan(24);
+  });
+
+  it('finds a row outside the drawn window by searching', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    await mountPage(200);
+    await until(() => expect(ids()).toEqual(Array.from({ length: 9 }, (_, index) => `m${index}`)));
+    const search = find<HTMLInputElement>('[data-testid="provider-models-search"] input')!;
+    type(search, 'm99');
+    await until(() => expect(ids()).toEqual(['m99']));
+  });
+
+  it('keeps the focus on the next row after deleting a model', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    await mountPage(200);
+    await until(() => expect(ids()).toEqual(Array.from({ length: 9 }, (_, index) => `m${index}`)));
+    const component = fixture.componentInstance as unknown as {
+      deleteModel(index: number): Promise<void>;
+      confirmDeletion(id: string): Promise<boolean>;
+    };
+    vi.spyOn(component, 'confirmDeletion').mockResolvedValue(true);
+    await component.deleteModel(8);
+    await until(() => expect(document.activeElement).toBe(find('[data-delete="8"] button')));
+    expect(ids()).toContain('m9');
+    expect(ids()).not.toContain('m8');
   });
 
   it('C64 refuses what the window cannot save', async () => {

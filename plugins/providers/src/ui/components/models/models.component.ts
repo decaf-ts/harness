@@ -7,12 +7,13 @@
  * patch of the service. The models of an installed program (`state.program`) are only fetched
  * and switched, and show their reasoning levels.
  */
-import { NgTemplateOutlet, SlicePipe } from "@angular/common";
+import { NgTemplateOutlet } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
   EnvironmentInjector,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -34,6 +35,7 @@ import {
   DcfSearchbarComponent,
   DcfSpinnerComponent,
   DcfTranslatePipe,
+  DcfVirtualForDirective,
   Dynamic,
   generateRandomValue,
   mergeTheme,
@@ -46,7 +48,7 @@ import { DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsItemComponent, DcfH
 import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { providerAddress } from "../../../shared/address";
-import type { ProviderDefaultView } from "../../../shared/contracts";
+import type { ProviderDefaultView, ProviderModelTestResult } from "../../../shared/contracts";
 import {
   CustomProviderModel,
   mergeProviderModels,
@@ -74,6 +76,9 @@ const SEARCH_FROM = 8;
 
 /** Rows drawn at first and added on each scroll. */
 const PAGE_SIZE = 12;
+
+/** One model of the list and its place in the provider's models. */
+type ModelRow = { readonly model: ProviderModelRecord; readonly index: number };
 
 /** A context window as people read it: 1M, 500K. */
 function sizeOf(tokens: number): string {
@@ -106,7 +111,7 @@ function sizeOf(tokens: number): string {
     DcfSearchbarComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
-    SlicePipe,
+    DcfVirtualForDirective,
   ],
   templateUrl: "./models.component.html",
   styleUrl: "./models.component.scss",
@@ -150,13 +155,24 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
   protected readonly search = signal("");
   protected readonly searchable = computed(() => this.models().length > SEARCH_FROM);
   /** The rows on screen, each with its place in the list. */
-  protected readonly rows = computed(() => {
+  protected readonly rows = computed<ModelRow[]>(() => {
     const text = this.searchable() ? this.search().trim().toLowerCase() : "";
     return this.models()
       .map((model, index) => ({ model, index }))
       .filter(({ model }) => `${model.id} ${model.name ?? ""}`.toLowerCase().includes(text));
   });
+  /** Key of a row in the virtual list: its model id, so a filter keeps the view and height. */
+  protected readonly rowKey = (row: ModelRow): string => row.model.id;
   private readonly list = viewChild(DcfHarnessSettingsRowsComponent);
+  private readonly virtual = viewChild(DcfVirtualForDirective);
+  /** The rows the infinite list has loaded: the first pages the settings rows draw. */
+  protected readonly visibleRows = computed<ModelRow[]>(() => {
+    const rows = this.rows();
+    const count = this.list()?.count() ?? PAGE_SIZE;
+    return count === Number.POSITIVE_INFINITY ? rows : rows.slice(0, count);
+  });
+  /** Scroll element of the page `ION-CONTENT` around the list, for the virtual list. */
+  protected readonly pageScroller = signal<HTMLElement | null>(null);
   /** The provider and model new conversations start on. Not read for an installed program. */
   private readonly defaultModel = signal<ProviderDefaultView | undefined>(undefined);
   /** The last question about the default: an answer to an older one changes nothing. */
@@ -205,6 +221,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
 
   constructor() {
     followTheme(this.enableDarkMode);
+    afterNextRender(() => this.resolvePageScroller());
     effect(() => {
       this.state.selectedId();
       untracked(() => {
@@ -222,6 +239,11 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
 
   protected testKey(model: ProviderModelRecord): string {
     return `${this.state.selectedId()} ${model.id}`;
+  }
+
+  /** What is known of the last test of a model: `null` while it runs, `undefined` when never run. */
+  protected testOf(model: ProviderModelRecord): ProviderModelTestResult | null | undefined {
+    return this.state.modelTests()[this.testKey(model)];
   }
 
   protected toggle(index: number, checked: unknown): void {
@@ -285,7 +307,7 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     // Else the previous row, else the add button.
     const rows = this.rows();
     const next = rows.find((row) => row.index >= index) ?? rows.at(-1);
-    this.focus(next ? `[${button}="${next.index}"] button` : '[data-testid="provider-models-add"] button');
+    this.focusRow(next ? `[${button}="${next.index}"] button` : '[data-testid="provider-models-add"] button', next?.model.id);
   }
 
   /** Deletes the model of the window. */
@@ -445,16 +467,16 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       },
     ]);
     this.state.editingModel.set(null);
-    // A row just added is the last one, and takes the focus.
-    if (open.index < 0) {
-      this.list()?.showAll();
-      this.focus(`[data-edit="${this.models().length}"] button`);
-    }
     this.write(
       open.index < 0
         ? [...this.models(), record]
         : this.models().map((model, at) => (at === open.index ? record : model))
     );
+    // A row just added is the last one, and takes the focus.
+    if (open.index < 0) {
+      this.list()?.showAll();
+      this.focusRow(`[data-edit="${this.models().length}"] button`, record.id);
+    }
   }
 
   private write(models: ProviderModelRecord[]): void {
@@ -467,7 +489,39 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
     return JSON.stringify([provider?.id, provider?.baseUrl, provider?.protocol, provider?.apiKey]);
   }
 
-  private focus(selector: string): void {
-    setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
+  /**
+   * Resolves the scroll element of the page `ION-CONTENT` around the list, for the virtual list.
+   * The directive resolves its scroller itself, but the list draws projected content only after
+   * its first page arrives, so its anchor may be detached when the directive first resolves.
+   */
+  private resolvePageScroller(): void {
+    const content = this.host.nativeElement.closest<
+      HTMLElement & { getScrollElement?: () => Promise<HTMLElement> | HTMLElement }
+    >("ion-content");
+    if (!content) return;
+    const inner = (): HTMLElement => content.shadowRoot?.querySelector<HTMLElement>(".inner-scroll") ?? content;
+    const get = content.getScrollElement;
+    if (typeof get !== "function") {
+      this.pageScroller.set(inner());
+      return;
+    }
+    void Promise.resolve(get.call(content))
+      .then((element) => this.pageScroller.set(element ?? inner()))
+      .catch(() => this.pageScroller.set(inner()));
+  }
+
+  /**
+   * Moves the focus to a row's control once the list has rendered; a row outside the drawn window
+   * is scrolled into view first.
+   * @param {string} selector - Selector of the control to focus.
+   * @param {string} [key] - Key of the row that holds the control; absent for a control outside the list, such as the add button.
+   */
+  private focusRow(selector: string, key?: string): void {
+    setTimeout(() => {
+      const control = this.host.nativeElement.querySelector<HTMLElement>(selector);
+      if (control || !key) return control?.focus();
+      this.virtual()?.scrollTo(key);
+      setTimeout(() => this.host.nativeElement.querySelector<HTMLElement>(selector)?.focus());
+    });
   }
 }

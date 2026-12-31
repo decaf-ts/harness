@@ -14,7 +14,14 @@ default, "Fetch" asks the program, a help line says so and each row shows its re
   `aria-pressed`), test, edit and delete, then the switch. With more than 8 models there is a search.
 - The rows are in the infinite list of the settings (`ngx-decaf-harness-settings-rows`) with a page of 12: 12 rows
   are drawn at first and scrolling adds 12 more; on a window tall enough to fit a page, the rows component adds
-  pages itself until the list overflows the scroll host.
+  pages itself until the list overflows the scroll host. The loaded rows go through the library virtual list
+  (`*dcfVirtualFor`): only the window around the viewport of the page `ion-content` is drawn, with spacers above and
+  below, keyed by `row.model.id` so a filter keeps the measured height of a row; a row that grows with its test
+  result is measured again. Search still filters the full list.
+- Deleting a model moves the focus to the next row's delete button; when that row is outside the drawn window, the
+  list scrolls to it first (`scrollTo` of the directive). Adding one scrolls to the new row, which is the last.
+  The component passes the scroll element of the page `ion-content` to the directive (`scroller`), because the
+  projected list content is attached after the directive resolves its own scroller.
 - The default is the one of the whole application (`PUT /providers/default`), one provider and one model. Only a model that is
   on, of a provider that is on, can be it. The server clears it when that model is deleted or turned off, so it is read
   again after every save.
