@@ -804,6 +804,11 @@
         "default": "\"\"",
         "required": false
       },
+      "projectName": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
       "published": {
         "type": "boolean",
         "default": "false",
@@ -812,6 +817,11 @@
       "refreshing": {
         "type": "boolean",
         "default": "false",
+        "required": false
+      },
+      "result": {
+        "type": "WorkflowBlockResult | undefined",
+        "default": "undefined",
         "required": false
       },
       "sources": {
