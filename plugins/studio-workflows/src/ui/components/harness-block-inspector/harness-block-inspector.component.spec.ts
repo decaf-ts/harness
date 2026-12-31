@@ -1104,6 +1104,7 @@ describe('HarnessBlockInspector', () => {
       kind: 'llm',
       prompt: 'go',
       model: 'ghost-model',
+      config: { models: { fallbacks: ['ghost/fallback'] } },
     });
     await settleFixture(fixture);
     expect(normalizeText(byTestId(fixture, 'inspector-models-failed')?.textContent)).toBe(
@@ -1120,6 +1121,9 @@ describe('HarnessBlockInspector', () => {
       )
     ).toEqual(['ghost-model']);
     expect(normalizeText(byTestId(fixture, 'inspector-cheap-models-failed')?.textContent)).toBe(
+      'harness.workflow.inspector.modelsFailed'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-fallbacks-models-failed')?.textContent)).toBe(
       'harness.workflow.inspector.modelsFailed'
     );
   });

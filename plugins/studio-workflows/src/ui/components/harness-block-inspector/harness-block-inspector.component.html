@@ -524,6 +524,11 @@
               {{ 'harness.workflow.inspector.modelGone' | translate }}
             </p>
           }
+          @if (modelsFailed()) {
+            <p [class]="theme.hint" data-testid="inspector-fallbacks-models-failed">
+              {{ 'harness.workflow.inspector.modelsFailed' | translate }}
+            </p>
+          }
         </div>
       }
       <div [class]="theme.field">

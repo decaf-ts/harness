@@ -129,7 +129,7 @@ publishFirst, any}`.
 | `inspector-kind`, `inspector-id` | Kind token and block id. |
 | `inspector-label-input` | Label `ngx-decaf-input` host (every kind). |
 | `inspector-prompt-input`, `inspector-model-input` | Prompt `ngx-decaf-text-area`; model `ngx-decaf-select` host for an `llm` and `ngx-decaf-input` host for an `agent`. |
-| `inspector-models-failed`, `inspector-model-gone`, `inspector-cheap-input`, `inspector-cheap-help`, `inspector-cheap-gone`, `inspector-cheap-models-failed`, `inspector-fallbacks-input`, `inspector-fallbacks-gone` | Models not readable hint, value no provider has hint, cheap `ngx-decaf-select` and its help, fallback `ngx-decaf-multi-select` and the hints under them (`llm`). |
+| `inspector-models-failed`, `inspector-model-gone`, `inspector-cheap-input`, `inspector-cheap-help`, `inspector-cheap-gone`, `inspector-cheap-models-failed`, `inspector-fallbacks-input`, `inspector-fallbacks-gone`, `inspector-fallbacks-models-failed` | Models not readable hint, value no provider has hint, cheap `ngx-decaf-select` and its help, fallback `ngx-decaf-multi-select` and the hints under them (`llm`). |
 | `inspector-routes` | Routing `<dl>`. |
 | `inspector-route-block`, `inspector-route-cheap`, `inspector-route-fallback`, `inspector-route-agent`, `inspector-route-global`, `inspector-route-in-effect` | One row per non-empty route (global is the application default) and the badge marking the row in effect. |
 | `inspector-exec` | Execution & governance group (`role="group"`, labelled by its visible legend span) (`llm`/`agent`/`command`). |

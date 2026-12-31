@@ -63,7 +63,7 @@ import {
   DcfHarnessSettingsRowsComponent,
   HARNESS_SETTINGS_ROWS_PAGE,
 } from "@decaf-ts/harness-core/ui";
-import type { AgentProfileView, LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import { hasAnswerForm, type AgentProfileView, type LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import {
   browserTimeZone,
   defaultTrigger,
@@ -486,7 +486,7 @@ export class HarnessBlockInspector implements IDecafComponent {
       timeout: limit(config["timeoutMinutes"]),
       atOnce: limit(config["atOnce"], "4"),
       onCap: config["onCap"] === "main" ? "main" : "stop",
-      form: text(config["schema"]),
+      form: hasAnswerForm(this.block()) ? text(config["schema"]) : "",
     };
   });
 

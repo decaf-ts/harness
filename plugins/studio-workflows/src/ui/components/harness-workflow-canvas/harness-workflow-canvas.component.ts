@@ -52,7 +52,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom, forkJoin } from "rxjs";
-import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
+import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES, hasAnswerForm } from "@decaf-ts/harness/shared";
 import { DcfHarnessApprovalService, harnessErrorMessage, isPluginActive, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
@@ -1739,9 +1739,7 @@ export class HarnessWorkflowCanvas
    * @method
    */
   hasForm(block: WorkflowBlock): boolean {
-    if (block.kind !== "llm" && block.kind !== "agent") return false;
-    const schema = (block.config ?? {})["schema"];
-    return typeof schema === "string" && schema.trim().length > 0;
+    return hasAnswerForm(block);
   }
 
   /**

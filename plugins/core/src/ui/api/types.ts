@@ -2189,6 +2189,10 @@ export interface WorkflowBlockResult {
   kind: BlockKind;
   status: string;
   output?: string;
+  /** The value of an answer that has a form, or the data a branch or gate passed on. */
+  data?: unknown;
+  /** The model that answered the block; absent for blocks that call none. */
+  model?: string;
   branch?: 'true' | 'false' | 'failed';
   error?: string;
   /** Tries the block ran; absent for blocks that do not loop in tries. */
