@@ -1026,7 +1026,6 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
    * @param {BoardIntakeScope} [scope] - resolved bindings.
    * @returns {Promise<Array<{ link: string; item?: ExternalTaskInput; why?: string }>>} one answer per address.
    */
-
   async pick(
     links: readonly string[],
     scope?: BoardIntakeScope

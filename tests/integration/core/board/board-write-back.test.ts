@@ -307,6 +307,37 @@ describe("board write-back over a RAM adapter (integration)", () => {
     expect((await unit.tasks.get(card.id)).externalStatus).toBe("In Progress");
   });
 
+  it("a status with no step fails and leaves the card", async () => {
+    const why = 'Jira has no step to "Done" from "To Do"';
+    const calls = registerJira({
+      writeStatus: async () => ({ done: false, why }),
+    });
+    await save({
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "Done" }],
+    });
+    const card = await unit.tasks.create({
+      title: "No step",
+      source: "jira",
+      externalId: "J-2",
+      status: "in_progress",
+      columnId: "todo",
+    });
+    begin();
+    await unit.tasks.place(card.id, {
+      columnId: "in_progress",
+      status: "in_progress",
+    });
+    await waitFor(() => calls.writeStatus.length === 1, "the refused write");
+    const rows = await waitForRows((list) =>
+      list.some((row) => row.outcome === "failed")
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].outcome).toBe("failed");
+    expect(rows[0].text).toBe(why);
+    expect((await unit.tasks.get(card.id)).status).toBe("in_progress");
+  });
+
   it("the result is one comment, masked", async () => {
     const calls = registerJira();
     await save({ writeEvidence: true });
@@ -385,6 +416,31 @@ describe("board write-back over a RAM adapter (integration)", () => {
     expect(rows[0].text).toBe("result: in_review");
   });
 
+  it("done writes one comment and no later change writes another", async () => {
+    const calls = registerJira();
+    await save({ writeEvidence: true });
+    const card = await unit.tasks.create({
+      title: "Finished",
+      source: "jira",
+      externalId: "J-1",
+      status: "in_review",
+    });
+    begin();
+    await unit.tasks.update(card.id, { status: "done" });
+    await waitFor(() => calls.comment.length === 1, "the done comment");
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls.comment).toHaveLength(1);
+    expect(calls.comment[0].text.split("\n")[0]).toBe("Finished: done");
+    await unit.tasks.update(card.id, { title: "Finished again" });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls.comment).toHaveLength(1);
+    const rows = await waitForRows((list) =>
+      list.some((row) => row.outcome === "written")
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].text).toBe("result: done");
+  });
+
   it("what was written is not a change", async () => {
     const calls = registerJira({
       intake: () => [
@@ -415,6 +471,46 @@ describe("board write-back over a RAM adapter (integration)", () => {
     await waitFor(() => calls.writeStatus.length === 1, "the first write");
     await waitFor(
       async () => (await unit.tasks.get(card.id)).externalStatus === "In Progress",
+      "the stored external status"
+    );
+    await sync.sync("jira", {});
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(calls.writeStatus).toHaveLength(1);
+    const log = await sync.log("jira", { page: 1, limit: 100 });
+    expect(log.rows.filter((row) => row.outcome === "updated")).toEqual([]);
+    expect(log.rows.filter((row) => row.direction === "push")).toHaveLength(1);
+  });
+
+  it("a write with another case is not a change", async () => {
+    const calls = registerJira({
+      intake: () => [
+        { externalId: "J-1", title: "Card", externalStatus: "In Progress" },
+      ],
+    });
+    await save({
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: " in progress " }],
+    });
+    const card = await unit.tasks.create({
+      title: "Card",
+      source: "jira",
+      externalId: "J-1",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    begin();
+    await flow.move(card.id, "in_progress", {
+      by: "person",
+      column: {
+        id: "in_progress",
+        status: "in_progress",
+        title: "In Progress",
+        origin: "core",
+      },
+    });
+    await waitFor(() => calls.writeStatus.length === 1, "the first write");
+    await waitFor(
+      async () => (await unit.tasks.get(card.id)).externalStatus === "in progress",
       "the stored external status"
     );
     await sync.sync("jira", {});
@@ -474,19 +570,16 @@ describe("board write-back over a RAM adapter (integration)", () => {
       title: "Read only",
       source: "jira",
       externalId: "J-1",
-      status: "todo",
+      status: "in_progress",
       agentProfileId: agentId,
     });
     begin();
-    await flow.move(card.id, "in_progress", {
-      by: "person",
-      column: {
-        id: "in_progress",
+    for (let move = 0; move < 5; move += 1) {
+      await unit.tasks.place(card.id, {
+        columnId: move % 2 === 0 ? "todo" : "in_progress",
         status: "in_progress",
-        title: "In Progress",
-        origin: "core",
-      },
-    });
+      });
+    }
     await new Promise((resolve) => setTimeout(resolve, 30));
     expect(calls.writeStatus).toHaveLength(0);
     expect(calls.comment).toHaveLength(0);

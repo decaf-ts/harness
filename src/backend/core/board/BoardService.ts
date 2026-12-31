@@ -688,7 +688,9 @@ export class BoardService extends Service {
       typeof item.externalStatus === "string"
         ? item.externalStatus.trim()
         : "";
-    const changed = incoming.length > 0 && incoming !== storedStatus;
+    const changed =
+      incoming.length > 0 &&
+      incoming.toLowerCase() !== storedStatus.toLowerCase();
     const first = changed && storedStatus.length === 0;
     const attachProject =
       context.scopeProjectId && !current.projectId
