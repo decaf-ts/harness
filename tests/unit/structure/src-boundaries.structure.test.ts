@@ -257,8 +257,8 @@ describe("src-boundaries structure", () => {
     expect(source).not.toContain('"@decaf-ts/harness"');
   });
 
-  it("C27 package version is 0.5.4-8", () => {
-    expect(readJson("package.json").version).toBe("0.5.4-8");
+  it("C27 package version is 0.5.4-9", () => {
+    expect(readJson("package.json").version).toBe("0.5.4-9");
   });
 
   it("C28 @example imports from the package root name exported symbols only", async () => {

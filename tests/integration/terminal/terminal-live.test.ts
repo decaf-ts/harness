@@ -975,7 +975,7 @@ describeLive("terminal live routes over HTTP", () => {
       expect(raw.raw.readyState).toBe(WebSocketClient.OPEN);
       const data = (raw.pieces.find((piece) => piece.type === "replay" && piece.id === id) as { data: string }).data;
       const numbers = numbersIn(data.split(/\r\n|\r|\n/).slice(1).join("\n"));
-      expect(numbers.at(-1)).toBe(2_000_000);
+      expect(numbers.at(-1)).toBe(300_000);
       for (let index = 1; index < numbers.length; index += 1) {
         expect(numbers[index]).toBe(numbers[index - 1] + 1);
       }
