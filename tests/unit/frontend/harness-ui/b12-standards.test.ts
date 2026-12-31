@@ -191,7 +191,10 @@ describe("batch B12 standards", () => {
   it("keeps AA-safe dark contrast pairs and focus outlines on the B12 themes", () => {
     for (const file of scopedFiles().filter((candidate) => candidate.endsWith("theme.ts"))) {
       const source = read(file);
-      expect({ file, primary400: /primary-400/.test(source.replace(/dark:(?:fill|stroke)-primary-400/g, "")) }).toEqual({ file, primary400: false });
+      const allowed = source
+        .replace("plainNodeMarked: 'fill-primary-500 dark:fill-primary-400'", "")
+        .replace("frame: 'fill-primary-500/10 stroke-primary-500 stroke-2 dark:stroke-primary-400'", "");
+      expect({ file, primary400: /primary-400/.test(allowed) }).toEqual({ file, primary400: false });
       expect({ file, errorText400: /dark:[^\s'"]*text-error-400/.test(source) }).toEqual({
         file,
         errorText400: false,
