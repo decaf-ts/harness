@@ -5,7 +5,7 @@
  */
 import "reflect-metadata";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { InternalError } from "@decaf-ts/db-decorators";
+import { BadRequestError, InternalError } from "@decaf-ts/db-decorators";
 import {
   SlackNoticesService,
   type SlackNoticeSettings,
@@ -324,21 +324,6 @@ describe("slack notices", () => {
     expect(h.posted.length).toBe(2);
     h.dispose();
 
-    const cardRun = harness({
-      settings: { done: true, notify: true, waits: true },
-      workflows: { wf: { name: "Deploy" } },
-    });
-    cardRun.emitWorkflow({
-      type: "workflow/run-end",
-      runId: "run-card",
-      workflowId: "wf",
-      status: "succeeded",
-      taskId: "t-card",
-    });
-    await cardRun.service.whenIdle();
-    // The workflow reader says the run belongs to a card.
-    cardRun.dispose();
-
     const reader = harness({
       settings: { done: true, notify: true, waits: true },
       workflows: { wf: { name: "Deploy" }, "run-card": { run: { variables: { taskId: "t-card" } } } },
@@ -419,6 +404,49 @@ describe("slack notices", () => {
     await permanent.service.whenIdle();
     expect(permanent.calls).toBe(1);
     permanent.dispose();
+
+    const network = harness({
+      settings: { done: true },
+      failure: new InternalError(
+        "Slack API chat.postMessage failed: connect ECONNREFUSED 127.0.0.1:443"
+      ),
+    });
+    network.emitTask(cardEvent("t-network", "No socket", "done", { from: { status: "in_review" } }));
+    await network.service.whenIdle();
+    expect(network.calls).toBe(1);
+    expect(network.states.at(-1)).toContain("Slack could not be reached");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await network.service.whenIdle();
+    expect(network.calls).toBe(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await network.service.whenIdle();
+    expect(network.calls).toBe(3);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await network.service.whenIdle();
+    expect(network.calls).toBe(4);
+    expect(network.states.at(-1)).toContain("Slack could not be reached");
+    network.dispose();
+
+    const limited = harness({
+      settings: { done: true },
+      failure: new BadRequestError(
+        'Slack API chat.postMessage failed with HTTP 429: {"ok":false,"error":"ratelimited"}'
+      ),
+    });
+    limited.emitTask(cardEvent("t-429", "Slow down", "done", { from: { status: "in_review" } }));
+    await limited.service.whenIdle();
+    expect(limited.calls).toBe(1);
+    expect(limited.states.at(-1)).toContain("Slack is limiting requests");
+    await vi.advanceTimersByTimeAsync(10_000);
+    await limited.service.whenIdle();
+    expect(limited.calls).toBe(2);
+    await vi.advanceTimersByTimeAsync(60_000);
+    await limited.service.whenIdle();
+    expect(limited.calls).toBe(3);
+    await vi.advanceTimersByTimeAsync(300_000);
+    await limited.service.whenIdle();
+    expect(limited.calls).toBe(4);
+    limited.dispose();
   });
 
   it("too many are joined", async () => {

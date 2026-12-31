@@ -127,14 +127,12 @@ function statusOf(error: unknown): number | undefined {
   const value = error as {
     status?: unknown;
     statusCode?: unknown;
-    code?: unknown;
     response?: { status?: unknown };
   };
   const candidates = [
     value.status,
     value.statusCode,
     value.response?.status,
-    value.code,
   ];
   for (const candidate of candidates) {
     const number =
@@ -162,8 +160,8 @@ function bounded(text: string): string {
  */
 export function classifySlackFailure(error: unknown): SlackFailure {
   const message = messageOf(error);
-  const codeMatch = /Slack API\s+\S+\s+failed:\s*([a-z0-9_]+)\b/i.exec(message);
-  const code = codeMatch?.[1]?.toLowerCase();
+  const codeMatch = /Slack API\s+\S+\s+failed:\s*([a-z][a-z0-9_]*)\s*$/.exec(message);
+  const code = codeMatch?.[1];
   const status = statusOf(error);
   if (code === "ratelimited" || status === 429) {
     return {
