@@ -5,6 +5,43 @@ import { prop } from "@decaf-ts/decoration";
 import type { TaskStatus } from "../task/types";
 
 /**
+ * @description Persisted row of the log of a board source.
+ * @summary One row in `harness_board_syncs` for each thing a source talk did
+ * or refused, kept 30 days. `text` says what was done or why not, up to 300
+ * characters, masked.
+ * @class BoardSyncRow
+ * @extends Model
+ * @category Board
+ */
+@table("harness_board_syncs")
+@model()
+export class BoardSyncRow extends Model {
+  constructor(data?: ModelArg<BoardSyncRow>) {
+    super(data);
+  }
+
+  @pk() id!: string;
+
+  @prop() sourceId!: string;
+
+  /** Binding it was done with; `""` for the settings of the environment. */
+  @prop() bindingId!: string;
+
+  @prop() direction!: "pull" | "push";
+
+  @prop() outcome!: "created" | "updated" | "skipped" | "failed" | "pending" | "written";
+
+  @prop() externalId?: string;
+
+  @prop() taskId?: string;
+
+  /** What was done or why not, up to 300 characters, masked. */
+  @prop() text!: string;
+
+  @prop() createdAt!: number;
+}
+
+/**
  * @description Persisted column of a person.
  * @summary One row in `harness_board_columns` for each column and scope, with
  * the id `<projectId or "all">:<columnId>`. The row of `all` applies to every

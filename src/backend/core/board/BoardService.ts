@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { createHash } from "node:crypto";
 import { Service, service } from "@decaf-ts/core";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { ProjectService } from "../project/ProjectService";
@@ -8,6 +9,7 @@ import { localDay } from "../cost/days";
 import { BoardSourceError, TaskError, TaskNotFoundError } from "../task/errors";
 import type { Task } from "../task/models";
 import { TaskService } from "../task/TaskService";
+import type { TaskFlowService } from "../task/TaskFlowService";
 import { taskOfRow } from "../task/cost";
 import { TASK_KINDS } from "../task/types";
 import type {
@@ -29,8 +31,18 @@ import type {
 import "./BoardColumnService";
 import type { BoardColumnService } from "./BoardColumnService";
 import { BoardSourceRegistry } from "./BoardSourceRegistry";
+import type { BoardSyncService } from "./BoardSyncService";
 import { placeOf } from "./columns";
-import { LOCAL_BOARD_SOURCE, type BoardIntakeScope } from "./types";
+import {
+  sourceConfigOf,
+  type BoardSourceConfig,
+  type BoardSourceStatusAction,
+} from "./sources";
+import {
+  LOCAL_BOARD_SOURCE,
+  type BoardIntakeScope,
+  type BoardSourceProvider,
+} from "./types";
 
 /**
  * @description Scope selector accepted by scoped board intake.
@@ -105,6 +117,29 @@ function matchesFilter(task: TaskView, filter: BoardFilter): boolean {
     if (!haystack.includes(needle)) return false;
   }
   return true;
+}
+
+function statusMapRowOf(
+  config: BoardSourceConfig,
+  name: string | undefined
+): BoardSourceConfig["statusMap"][number] | undefined {
+  const needle = (name ?? "").trim().toLowerCase();
+  if (!needle) return undefined;
+  return config.statusMap.find(
+    (row) => row.from.trim().toLowerCase() === needle
+  );
+}
+
+function ticketIdOf(sourceId: string, externalId: string): string {
+  const digest = createHash("sha256")
+    .update(`${sourceId}:${externalId}`)
+    .digest("hex")
+    .slice(0, 32);
+  return `ticket-${digest}`;
+}
+
+function errorText(error: unknown): string {
+  return error instanceof Error ? error.message : String(error);
 }
 
 function columnOrder(status: TaskStatus) {
@@ -331,13 +366,20 @@ export class BoardService extends Service {
 
   /**
    * @description Import external items from one board source.
-   * @summary Pulls the provider rows and upserts them by `(source, externalId)`.
-   * New rows are created with the provider's source; existing rows have their
-   * description/assignee/link refreshed, and their title only when the item
-   * carries one, without clobbering their local workflow status or the fields
-   * the program owns. A GitHub card stored with only the issue number and the
-   * same `externalUrl` as the item is the same card: its `externalId` becomes
-   * the full `<owner>/<repo>#<number>` one.
+   * @summary Pulls the provider rows and processes them by `(source, externalId)`.
+   * Each item with no external id is left out with "The ticket has no id".
+   * An existing card has its title, description, assignee, branch and labels
+   * refreshed; when its ticket status differs from the stored one, the new
+   * status is stored, logged and told to `onTicket`, and the mapped action of
+   * `statusMap` runs: `run` starts an agent that the card has, `stop` moves an
+   * `in_progress` card to `blocked`, and `archive` puts a finished card away.
+   * A first status on a card that had none stored is stored with no action.
+   * A new card enters the column mapped for its status, with the status of
+   * that column and the deterministic id `ticket-<32 hex>`; with no mapping
+   * the status of the item is used, as before. The status of a card that
+   * exists is never written here. An item that a column of its mapping no
+   * longer holds is left out with the reason. `BoardIntakeResult.refused`
+   * lists each ticket left out with its reason.
    *
    * When a scoped call resolves an intake project, both upsert branches are
    * attributed: a newly imported row is stamped with that `projectId`, and an
@@ -359,7 +401,7 @@ export class BoardService extends Service {
    * scoped to the effective enabled integration binding; when empty the intake
    * stays unscoped and uses the provider's global settings.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<BoardIntakeResult>} imported rows and a skipped count.
+   * @returns {Promise<BoardIntakeResult>} imported rows, a skipped count and the reason of each ticket left out.
    * @throws {BoardSourceError} when the source is unknown, returns a non-array
    * payload, or the provider fails (including a provider-side disabled
    * integration guard).
@@ -376,9 +418,6 @@ export class BoardService extends Service {
       throw new BoardSourceError(`Unknown board source "${sourceId}"`);
     }
     const intakeScope = await this.intakeScope(provider.provider, options, ...args);
-    const scopeProjectId = intakeScope
-      ? await this.intakeProjectId(intakeScope, ...args)
-      : undefined;
     const items = (await this.sources().intake(
       sourceId,
       intakeScope
@@ -388,6 +427,90 @@ export class BoardService extends Service {
         `Board source "${sourceId}" returned a non-array intake payload`
       );
     }
+    return this.processItems(sourceId, provider, items, intakeScope, ...args);
+  }
+
+  /**
+   * @description Import items already brought from one board source
+   * @summary The item path of {@link intake}, used when a source returns
+   * tickets by address as well as by a reading.
+   * @param {string} sourceId - registered source id.
+   * @param {ExternalTaskInput[]} items - tickets to process.
+   * @param {BoardIntakeOptions} [options] - optional project/workspace scope.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<BoardIntakeResult>} imported rows, a skipped count and the reason of each ticket left out.
+   * @throws {BoardSourceError} when the source is unknown or the payload is not a list.
+   */
+  async intakeItems(
+    sourceId: string,
+    items: ExternalTaskInput[],
+    options: BoardIntakeOptions = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardIntakeResult> {
+    const provider = this.sources().get(sourceId);
+    if (!provider) {
+      throw new BoardSourceError(`Unknown board source "${sourceId}"`);
+    }
+    if (!Array.isArray(items)) {
+      throw new BoardSourceError(
+        `Board source "${sourceId}" returned a non-array intake payload`
+      );
+    }
+    const intakeScope = await this.intakeScope(provider.provider, options, ...args);
+    return this.processItems(sourceId, provider, items, intakeScope, ...args);
+  }
+
+  private syncService(): BoardSyncService | undefined {
+    try {
+      return Service.get("harness-board-sync") as unknown as BoardSyncService;
+    } catch {
+      return undefined;
+    }
+  }
+
+  private flowService(): TaskFlowService | undefined {
+    try {
+      return Service.get<TaskFlowService>("harness-task-flow");
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async processItems(
+    sourceId: string,
+    provider: BoardSourceProvider,
+    items: ExternalTaskInput[],
+    intakeScope: BoardIntakeScope | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardIntakeResult> {
+    const scopeProjectId = intakeScope
+      ? await this.intakeProjectId(intakeScope, ...args)
+      : undefined;
+    const binding = intakeScope?.integration?.binding;
+    const bindingId = binding?.id ?? "";
+    const config = binding ? sourceConfigOf(binding.config) : sourceConfigOf({});
+    const columnScope = scopeProjectId ? { projectId: scopeProjectId } : {};
+    const log = this.syncService();
+    const record = async (
+      outcome: "created" | "updated" | "skipped" | "failed",
+      text: string,
+      externalId?: string,
+      taskId?: string
+    ): Promise<void> => {
+      if (!log) return;
+      await log.record(
+        {
+          sourceId,
+          bindingId,
+          direction: "pull",
+          outcome,
+          ...(externalId !== undefined ? { externalId } : {}),
+          ...(taskId !== undefined ? { taskId } : {}),
+          text,
+        },
+        ...args
+      );
+    };
     const existing = (await this.tasks().list(
       { source: provider.source },
       ...args
@@ -397,13 +520,24 @@ export class BoardService extends Service {
         .filter((task) => task.externalId)
         .map((task) => [task.externalId as string, task])
     );
+    const byId = new Map(existing.map((task) => [task.id, task]));
     const imported: TaskView[] = [];
+    const refused: { externalId?: string; why: string }[] = [];
     let skipped = 0;
+    const leaveOut = async (
+      why: string,
+      externalId?: string,
+      taskId?: string
+    ): Promise<void> => {
+      skipped += 1;
+      refused.push({ ...(externalId !== undefined ? { externalId } : {}), why });
+      await record("skipped", why, externalId, taskId);
+    };
     for (const item of items) {
       const externalId =
         typeof item?.externalId === "string" ? item.externalId.trim() : "";
       if (!externalId) {
-        skipped += 1;
+        await leaveOut("The ticket has no id");
         continue;
       }
       let current = byExternal.get(externalId);
@@ -426,47 +560,268 @@ export class BoardService extends Service {
         }
       }
       if (current) {
-        const attachProject =
-          scopeProjectId && !current.projectId
-            ? { projectId: scopeProjectId }
-            : {};
-        const updated = await this.tasks().update(
-          current.id,
-          {
-            ...(item.title !== undefined && item.title !== null
-              ? { title: item.title }
-              : {}),
-            description: item.description,
-            assignee: item.assignee,
-            branch: item.branch,
-            ...(reconciled ? { externalId } : {}),
-            ...attachProject,
-          },
+        const updated = await this.refreshCard(
+          current,
+          externalId,
+          item,
+          reconciled,
+          { sourceId, bindingId, config, scopeProjectId, log },
           ...args
         );
         byExternal.set(externalId, updated);
+        byId.set(updated.id, updated);
         imported.push(updated);
         continue;
       }
-      imported.push(
-        await this.tasks().create(
-          {
-            title: item.title,
-            description: item.description,
-            priority: item.priority,
-            assignee: item.assignee,
-            status: item.status,
-            source: provider.source,
-            externalId,
-            externalUrl: item.externalUrl,
-            branch: item.branch,
-            projectId: scopeProjectId,
-          },
+      if (!config.createTasks) continue;
+      const incoming =
+        typeof item.externalStatus === "string"
+          ? item.externalStatus.trim()
+          : "";
+      let statusValue: TaskStatus | undefined = item.status;
+      let columnId: string | undefined;
+      let action: BoardSourceStatusAction | undefined;
+      if (config.statusMap.length > 0) {
+        const mapping = statusMapRowOf(config, incoming);
+        if (!mapping) {
+          await leaveOut(
+            `No column for the status "${incoming}"`,
+            externalId
+          );
+          continue;
+        }
+        let column: Awaited<ReturnType<BoardColumnService["find"]>>;
+        try {
+          column = await this.columns().find(
+            mapping.columnId,
+            columnScope,
+            ...args
+          );
+        } catch (error: unknown) {
+          if (!(error instanceof TaskNotFoundError)) throw error;
+          await leaveOut(
+            `The column of "${mapping.columnId}" does not exist`,
+            externalId
+          );
+          continue;
+        }
+        statusValue = column.status;
+        columnId = column.id;
+        action = mapping.action;
+      }
+      const id = ticketIdOf(sourceId, externalId);
+      const already = byId.get(id);
+      if (already) {
+        const updated = await this.refreshCard(
+          already,
+          externalId,
+          item,
+          false,
+          { sourceId, bindingId, config, scopeProjectId, log },
           ...args
-        )
+        );
+        byExternal.set(externalId, updated);
+        byId.set(updated.id, updated);
+        imported.push(updated);
+        continue;
+      }
+      const created = await this.tasks().create(
+        {
+          id,
+          title: item.title,
+          description: item.description,
+          priority: item.priority,
+          assignee: item.assignee,
+          status: statusValue,
+          source: provider.source,
+          externalId,
+          externalUrl: item.externalUrl,
+          branch: item.branch,
+          projectId: scopeProjectId,
+          ...(columnId !== undefined ? { columnId } : {}),
+          ...(item.labels !== undefined && item.labels !== null
+            ? { labels: item.labels }
+            : {}),
+          ...(incoming.length ? { externalStatus: incoming } : {}),
+        },
+        ...args
+      );
+      byExternal.set(externalId, created);
+      byId.set(created.id, created);
+      imported.push(created);
+      await record("created", item.title ?? externalId, externalId, created.id);
+      log?.notifyTicket({ task: created, sourceId, type: "new" });
+      if (action === "run") {
+        await record(
+          "skipped",
+          "The card has no agent",
+          externalId,
+          created.id
+        );
+      }
+    }
+    return { sourceId, imported, skipped, refused };
+  }
+
+  private async refreshCard(
+    current: TaskView,
+    externalId: string,
+    item: ExternalTaskInput,
+    reconciled: boolean,
+    context: {
+      sourceId: string;
+      bindingId: string;
+      config: BoardSourceConfig;
+      scopeProjectId?: string;
+      log?: BoardSyncService;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView> {
+    const storedStatus = (current.externalStatus ?? "").trim();
+    const incoming =
+      typeof item.externalStatus === "string"
+        ? item.externalStatus.trim()
+        : "";
+    const changed = incoming.length > 0 && incoming !== storedStatus;
+    const first = changed && storedStatus.length === 0;
+    const attachProject =
+      context.scopeProjectId && !current.projectId
+        ? { projectId: context.scopeProjectId }
+        : {};
+    const updated = await this.tasks().update(
+      current.id,
+      {
+        ...(item.title !== undefined && item.title !== null
+          ? { title: item.title }
+          : {}),
+        description: item.description,
+        assignee: item.assignee,
+        branch: item.branch,
+        ...(item.labels !== undefined && item.labels !== null
+          ? { labels: item.labels }
+          : {}),
+        ...(reconciled ? { externalId } : {}),
+        ...(changed ? { externalStatus: incoming } : {}),
+        ...attachProject,
+      },
+      ...args
+    );
+    if (!changed || first) return updated;
+    if (context.log) {
+      await context.log.record(
+        {
+          sourceId: context.sourceId,
+          bindingId: context.bindingId,
+          direction: "pull",
+          outcome: "updated",
+          externalId,
+          taskId: updated.id,
+          text: `${externalId}: ${storedStatus} → ${incoming}`,
+        },
+        ...args
+      );
+      context.log.notifyTicket({
+        task: updated,
+        sourceId: context.sourceId,
+        type: "moved",
+        from: storedStatus,
+        to: incoming,
+      });
+    }
+    const mapping = statusMapRowOf(context.config, incoming);
+    if (mapping) {
+      await this.applyStatusAction(
+        updated,
+        mapping.action,
+        externalId,
+        context,
+        ...args
       );
     }
-    return { sourceId, imported, skipped };
+    return updated;
+  }
+
+  private async applyStatusAction(
+    task: TaskView,
+    action: BoardSourceStatusAction,
+    externalId: string,
+    context: {
+      sourceId: string;
+      bindingId: string;
+      log?: BoardSyncService;
+    },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (action === "none") return;
+    const record = async (
+      outcome: "skipped" | "failed",
+      text: string
+    ): Promise<void> => {
+      if (!context.log) return;
+      await context.log.record(
+        {
+          sourceId: context.sourceId,
+          bindingId: context.bindingId,
+          direction: "pull",
+          outcome,
+          externalId,
+          taskId: task.id,
+          text,
+        },
+        ...args
+      );
+    };
+    if (action === "run") {
+      if (!task.agentProfileId) {
+        await record("skipped", "The card has no agent");
+        return;
+      }
+      const flow = this.flowService();
+      if (!flow) {
+        await record("failed", "The task flow is not available");
+        return;
+      }
+      try {
+        const answer = await flow.start(
+          task.id,
+          { by: "program" },
+          ...args
+        );
+        if (answer.status !== "in_progress") {
+          await record(
+            "failed",
+            answer.waiting?.why ?? "The card did not start: its project is stopped"
+          );
+        }
+      } catch (error: unknown) {
+        await record("failed", errorText(error));
+      }
+      return;
+    }
+    if (action === "stop") {
+      if (task.status !== "in_progress") return;
+      const flow = this.flowService();
+      if (!flow) {
+        await record("failed", "The task flow is not available");
+        return;
+      }
+      try {
+        await flow.move(task.id, "blocked", { by: "program" }, ...args);
+      } catch (error: unknown) {
+        await record("failed", errorText(error));
+      }
+      return;
+    }
+    if (action === "archive") {
+      try {
+        await this.tasks().archive([task.id], true, ...args);
+        if (task.status !== "done" && task.status !== "cancelled") {
+          await record("skipped", "The card is not finished");
+        }
+      } catch (error: unknown) {
+        await record("failed", errorText(error));
+      }
+    }
   }
 
   /**

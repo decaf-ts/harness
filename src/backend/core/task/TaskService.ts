@@ -1097,6 +1097,13 @@ export class TaskService extends Service {
         ? undefined
         : budgetTokens(request.budgetTokens);
     const statusValue = status(request.status, "todo");
+    const customId = optionalText(request.id, "id", 120);
+    const columnId = optionalText(request.columnId, "columnId", 120);
+    const externalStatus = optionalText(
+      request.externalStatus,
+      "externalStatus",
+      240
+    );
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
@@ -1107,7 +1114,7 @@ export class TaskService extends Service {
         row.source === (request.source ?? "local")
     ).length;
     const row = new Task({
-      id: randomUUID(),
+      id: customId ?? randomUUID(),
       title: text(request.title, "title", 240),
       description: optionalText(request.description, "description", 20000),
       status: statusValue,
@@ -1119,8 +1126,10 @@ export class TaskService extends Service {
       agentProfileId,
       source: request.source ?? "local",
       externalId: optionalText(request.externalId, "externalId", 240),
+      externalStatus,
       externalUrl: optionalText(request.externalUrl, "externalUrl", 2000),
       branch: optionalText(request.branch, "branch", 240),
+      ...(columnId !== undefined ? { columnId } : {}),
       order,
       kind: kindValue(request.kind),
       revision: 0,
@@ -2270,6 +2279,10 @@ export class TaskService extends Service {
         patch.externalId === undefined
           ? current.externalId
           : optionalText(patch.externalId, "externalId", 240),
+      externalStatus:
+        patch.externalStatus === undefined
+          ? current.externalStatus
+          : optionalText(patch.externalStatus, "externalStatus", 240),
       acceptance:
         patch.acceptance === undefined
           ? current.acceptance
@@ -3697,6 +3710,9 @@ export class TaskService extends Service {
       runId: row.runId ?? undefined,
       source: row.source,
       externalId: row.externalId,
+      ...(row.externalStatus !== undefined && row.externalStatus !== null
+        ? { externalStatus: row.externalStatus }
+        : {}),
       externalUrl: row.externalUrl,
       branch: row.branch,
       ...(row.columnId !== undefined && row.columnId !== null

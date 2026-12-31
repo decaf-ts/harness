@@ -39,6 +39,7 @@ import "../core/board/BoardColumnService";
 import type { BoardColumnService } from "../core/board/BoardColumnService";
 import "../core/board/BoardSourceRegistry";
 import "../core/board/BoardSyncService";
+import type { BoardSyncService } from "../core/board/BoardSyncService";
 import "../core/cost/CostService";
 import "../core/eval/EvalService";
 import "../core/project/ProjectService";
@@ -2873,6 +2874,10 @@ export async function bootstrapHarnessServer(
     { directory: asFsStore(adapter)?.getStoragePath() },
     context
   );
+  const boardSync = Service.get(
+    "harness-board-sync"
+  ) as unknown as BoardSyncService;
+  const stopBoardSync = boardSync.start(context);
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -3104,6 +3109,7 @@ export async function bootstrapHarnessServer(
       return server;
     },
     async close(): Promise<void> {
+      await stopBoardSync();
       recoveryStopped = true;
       if (recoveryTimer) {
         clearTimeout(recoveryTimer);

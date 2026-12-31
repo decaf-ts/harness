@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Service } from "@decaf-ts/core";
 export * from "./shared/index.js";
 import type {
   HarnessBundle,
@@ -96,6 +97,16 @@ export const boardBundle: HarnessBundle = {
     });
     for (const column of BOARD_COLUMN_CONTRIBUTIONS) {
       contribute(ctx, column);
+    }
+    try {
+      const sync = Service.get("harness-board-sync") as unknown as
+        | { useSurface?(): () => void }
+        | undefined;
+      if (sync && typeof sync.useSurface === "function") {
+        ctx.effect(sync.useSurface());
+      }
+    } catch {
+      // The board still loads when the core sync service is absent.
     }
   },
 };

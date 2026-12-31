@@ -1,24 +1,51 @@
 import "reflect-metadata";
-import { createHash } from "node:crypto";
-import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
+import { createHash, randomUUID } from "node:crypto";
+import {
+  Adapter,
+  ModelService,
+  Repository,
+  Service,
+  service,
+  type MaybeContextualArg,
+  type Repo,
+} from "@decaf-ts/core";
+import { Model } from "@decaf-ts/decorator-validation";
 import { HarnessSecretStore } from "../credentials/secretStore";
 import { scrubSensitivePatterns } from "../llm/redaction";
+import { AdapterBoundModelService } from "../persistence/AdapterBoundModelService";
+import { asFsStore } from "../persistence/fsStore";
+import type { ProjectService } from "../project/ProjectService";
+import { SchedulerLease } from "../schedule/schedulerLease";
 import { DEFAULT_ORGANIZATION_ID } from "../scoping/models";
 import type { CredentialBindingService } from "../scoping/CredentialBindingService";
+import type { EffectiveBindingResolver } from "../scoping/EffectiveBindingResolver";
 import type { IntegrationBindingService } from "../scoping/IntegrationBindingService";
 import type {
+  BindingScope,
   CredentialBindingView,
   EffectiveIntegrationBinding,
   IntegrationBindingView,
 } from "../scoping/models";
 import { BoardSourceError } from "../task/errors";
+import type { TaskService } from "../task/TaskService";
+import type {
+  BoardIntakeResult,
+  ExternalTaskInput,
+  TaskSource,
+  TaskView,
+} from "../task/types";
+import type { BoardService } from "./BoardService";
 import type { BoardSourceRegistry } from "./BoardSourceRegistry";
+import { BoardSyncRow } from "./models";
 import {
-  BOARD_SOURCE_CONFIG_KEYS,
   readSourceConfig,
+  sourceConfigOf,
   type BoardSourceConfig,
 } from "./sources";
-import type { BoardIntakeScope } from "./types";
+import type {
+  BoardIntakeScope,
+  BoardSourceProvider,
+} from "./types";
 
 const BUILTIN_SOURCES: ReadonlyArray<{ id: string; title: string }> = [
   { id: "jira", title: "Jira" },
@@ -63,6 +90,80 @@ export interface BoardSourceSaveInput {
   key?: string;
 }
 
+/**
+ * @description Event told when a reading creates or moves a card
+ * @interface BoardTicketEvent
+ * @memberOf module:harness
+ */
+export interface BoardTicketEvent {
+  task: TaskView;
+  sourceId: string;
+  type: "new" | "moved";
+  from?: string;
+  to?: string;
+}
+
+/**
+ * @description One row written to the log of a source
+ * @interface BoardSyncRecordInput
+ * @memberOf module:harness
+ */
+export interface BoardSyncRecordInput {
+  sourceId: string;
+  bindingId?: string;
+  direction: "pull" | "push";
+  outcome: "created" | "updated" | "skipped" | "failed" | "pending" | "written";
+  externalId?: string;
+  taskId?: string;
+  text: string;
+}
+
+/**
+ * @description Addresses to bring by hand
+ * @interface BoardLinksInput
+ * @memberOf module:harness
+ */
+export interface BoardLinksInput {
+  links: string[];
+  workspaceId?: string;
+  projectId?: string;
+}
+
+/**
+ * @description Page of the log of a source
+ * @interface BoardSyncLogQuery
+ * @memberOf module:harness
+ */
+export interface BoardSyncLogQuery {
+  projectId?: string;
+  page: number;
+  limit: number;
+}
+
+/** One binding the sync service arms for a reading. */
+interface ArmedBinding {
+  binding: IntegrationBindingView;
+  sourceId: string;
+  everyMinutes: number;
+  lease?: SchedulerLease;
+  timer?: ReturnType<typeof setTimeout>;
+  tick?: Promise<void>;
+  active: boolean;
+}
+
+const DAY_MS = 86_400_000;
+const KEEP_DAYS = 30;
+const DEFAULT_LOG_LIMIT = 50;
+const MAX_LOG_LIMIT = 200;
+const MAX_STATUSES = 60;
+const NO_COLUMN_STATUS = /^No column for the status "(.*)"$/;
+
+function armingScope(binding: IntegrationBindingView): BindingScope {
+  if (binding.scopeType === "project") return { projectId: binding.scopeId };
+  if (binding.scopeType === "workspace") return { workspaceId: binding.scopeId };
+  return { organizationId: binding.scopeId };
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === "object" && !Array.isArray(value);
 }
@@ -102,8 +203,64 @@ function optionalProjectId(value: unknown): string | undefined {
  */
 @service("harness-board-sync")
 export class BoardSyncService extends Service {
+  private readonly ticketListeners = new Set<(event: BoardTicketEvent) => void>();
+  private readonly queues = new Map<string, Promise<unknown>>();
+  private readonly armed = new Map<string, ArmedBinding>();
+  private readonly running = new Set<Promise<void>>();
+  private rowsRepo?: ModelService<BoardSyncRow>;
+  private rowsRepoAlias?: string;
+  private started = false;
+  private surfaceCount = 0;
+  private stopRegistry?: () => void;
+  private readonly timerArgs: MaybeContextualArg<any>[] = [];
+  private timerQueue: Promise<void> = Promise.resolve();
+
+  /**
+   * @description Read one page of the log of a source
+   * @summary Callable property that shadows the service logger of this owner;
+   * see {@link readLog}.
+   */
+  // @ts-expect-error the callable log replaces the logger accessor of the service base
+  declare log: (
+    sourceId: string,
+    query: BoardSyncLogQuery,
+    ...args: MaybeContextualArg<any>
+  ) => Promise<{ rows: BoardSyncRow[]; total: number }>;
+
   constructor() {
     super();
+    let proto: object | null = Object.getPrototypeOf(BoardSyncService.prototype);
+    let getter: (() => unknown) | undefined;
+    while (proto && !getter) {
+      const descriptor = Object.getOwnPropertyDescriptor(proto, "log");
+      if (descriptor?.get) getter = descriptor.get;
+      proto = Object.getPrototypeOf(proto);
+    }
+    const logger = getter?.call(this) as
+      | Record<PropertyKey, unknown>
+      | undefined;
+    const callable = new Proxy(
+      (
+        sourceId: string,
+        query: BoardSyncLogQuery,
+        ...args: MaybeContextualArg<any>
+      ) => this.readLog(sourceId, query, ...args),
+      {
+        get: (target, prop, receiver) => {
+          if (Reflect.has(target, prop)) {
+            return Reflect.get(target, prop, receiver);
+          }
+          if (!logger) return undefined;
+          const value = Reflect.get(logger, prop);
+          return typeof value === "function" ? value.bind(logger) : value;
+        },
+      }
+    );
+    Object.defineProperty(this, "log", {
+      value: callable,
+      writable: true,
+      configurable: true,
+    });
   }
 
   private sources(): BoardSourceRegistry {
@@ -164,21 +321,7 @@ export class BoardSyncService extends Service {
   }
 
   private configOf(raw: unknown): BoardSourceConfig {
-    try {
-      return readSourceConfig(raw);
-    } catch {
-      const source = isRecord(raw) ? raw : {};
-      const known = Object.fromEntries(
-        Object.entries(source).filter(([key]) =>
-          BOARD_SOURCE_CONFIG_KEYS.includes(key)
-        )
-      );
-      try {
-        return readSourceConfig(known);
-      } catch {
-        return readSourceConfig({});
-      }
-    }
+    return sourceConfigOf(raw);
   }
 
   private async rowsOf(
@@ -201,7 +344,8 @@ export class BoardSyncService extends Service {
   private async viewOf(
     sourceId: string,
     title: string,
-    binding: IntegrationBindingView | undefined
+    binding: IntegrationBindingView | undefined,
+    ...args: MaybeContextualArg<any>
   ): Promise<BoardSourceSettingsView> {
     const view: BoardSourceSettingsView = {
       sourceId,
@@ -209,21 +353,158 @@ export class BoardSyncService extends Service {
       on: Boolean(this.sources().get(sourceId)),
       statuses: [],
     };
-    if (!binding) return view;
-    const name = this.sourceName(sourceId, binding.id);
-    const keySaved = await this.vault()
-      .exists(name)
-      .catch(() => false);
-    view.binding = {
-      id: binding.id,
-      ...(binding.scopeType === "project"
-        ? { projectId: binding.scopeId }
-        : {}),
-      enabled: binding.enabled !== false,
-      config: this.configOf(binding.config),
-      keySaved,
-    };
+    if (binding) {
+      const name = this.sourceName(sourceId, binding.id);
+      const keySaved = await this.vault()
+        .exists(name)
+        .catch(() => false);
+      view.binding = {
+        id: binding.id,
+        ...(binding.scopeType === "project"
+          ? { projectId: binding.scopeId }
+          : {}),
+        enabled: binding.enabled !== false,
+        config: this.configOf(binding.config),
+        keySaved,
+      };
+    }
+    const rows = await this.loadRowsOf(sourceId, ...args).catch(
+      () => [] as BoardSyncRow[]
+    );
+    const newest = rows.reduce<BoardSyncRow | undefined>(
+      (last, row) =>
+        !last || row.createdAt > last.createdAt ? row : last,
+      undefined
+    );
+    if (newest) {
+      view.last = {
+        at: newest.createdAt,
+        ok: newest.outcome !== "failed",
+        ...(newest.outcome === "failed" ? { why: newest.text } : {}),
+      };
+    }
+    view.statuses = await this.statusNamesOf(sourceId, rows, ...args);
     return view;
+  }
+
+  /** Names of statuses read from the cards and from the skipped rows of a source, each once. */
+  private async statusNamesOf(
+    sourceId: string,
+    rows: readonly BoardSyncRow[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<string[]> {
+    const names: string[] = [];
+    const add = (value: string | undefined): void => {
+      const text = (value ?? "").trim();
+      if (!text.length || names.includes(text) || names.length >= MAX_STATUSES) {
+        return;
+      }
+      names.push(text);
+    };
+    let source: TaskSource = sourceId as TaskSource;
+    try {
+      source = this.sources().get(sourceId)?.source ?? source;
+    } catch {
+      // The registry is absent in a minimal boot; the source id stands.
+    }
+    try {
+      const cards = await Service.get<TaskService>("harness-tasks").list(
+        { source },
+        ...args
+      );
+      for (const card of cards) add(card.externalStatus);
+    } catch {
+      // No task store available; the rows alone answer the names.
+    }
+    for (const row of rows) {
+      if (row.outcome !== "skipped") continue;
+      const match = NO_COLUMN_STATUS.exec(row.text);
+      if (match) add(match[1]);
+    }
+    return names.slice(0, MAX_STATUSES);
+  }
+
+  private rows(): ModelService<BoardSyncRow> {
+    const alias = Adapter.current?.alias;
+    if (!alias) {
+      this.rowsRepo ??= ModelService.forModel<
+        BoardSyncRow,
+        ModelService<BoardSyncRow>
+      >(BoardSyncRow);
+      return this.rowsRepo;
+    }
+    if (!this.rowsRepo || this.rowsRepoAlias !== alias) {
+      this.rowsRepo = new AdapterBoundModelService(
+        BoardSyncRow,
+        Repository.forModel<BoardSyncRow, Repo<BoardSyncRow>>(
+          BoardSyncRow,
+          alias
+        )
+      );
+      this.rowsRepoAlias = alias;
+    }
+    return this.rowsRepo;
+  }
+
+  private async allRows(...args: MaybeContextualArg<any>): Promise<BoardSyncRow[]> {
+    await asFsStore(Adapter.current)?.hydrateTable(
+      Model.tableName(BoardSyncRow)
+    );
+    return (await this.rows().select().execute(...args)) as BoardSyncRow[];
+  }
+
+  private async loadRowsOf(
+    sourceId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardSyncRow[]> {
+    return (await this.allRows(...args)).filter(
+      (row) => row.sourceId === sourceId
+    );
+  }
+
+  private effective(): EffectiveBindingResolver {
+    return Service.get<EffectiveBindingResolver>("harness-effective-bindings");
+  }
+
+  private board(): BoardService {
+    return Service.get<BoardService>("harness-board");
+  }
+
+  private digestOf(bindingId: string): string {
+    return createHash("sha256")
+      .update(bindingId)
+      .digest("hex")
+      .slice(0, 8)
+      .toUpperCase();
+  }
+
+  private serial<T>(sourceId: string, run: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(sourceId) ?? Promise.resolve();
+    const result = previous.then(run, run);
+    this.queues.set(
+      sourceId,
+      result.then(
+        () => undefined,
+        () => undefined
+      )
+    );
+    return result;
+  }
+
+  private async secretOf(
+    sourceId: string,
+    bindingId: string
+  ): Promise<string | undefined> {
+    if (!bindingId) return undefined;
+    try {
+      const name = this.sourceName(sourceId, bindingId);
+      if (await this.vault().exists(name)) {
+        return await this.vault().retrieve(name);
+      }
+    } catch {
+      // A missing vault leaves the text masked by pattern only.
+    }
+    return undefined;
   }
 
   private masked(message: unknown, secret?: string): string {
@@ -268,7 +549,7 @@ export class BoardSyncService extends Service {
           (row) => row.provider.toLowerCase() === source.id.toLowerCase()
         );
       lines.push(
-        await this.viewOf(source.id, source.title, binding)
+        await this.viewOf(source.id, source.title, binding, ...args)
       );
     }
     return lines;
@@ -392,7 +673,8 @@ export class BoardSyncService extends Service {
               DEFAULT_ORGANIZATION_ID,
               ...args
             );
-      return await this.viewOf(id, this.titleOf(id), saved);
+      await this.reapply(...args).catch(() => undefined);
+      return await this.viewOf(id, this.titleOf(id), saved, ...args);
     } catch (error: unknown) {
       if (error instanceof BoardSourceError && error.code === 404 && !keyForMask) {
         throw new BoardSourceError(this.masked(error.message), 404);
@@ -496,6 +778,7 @@ export class BoardSyncService extends Service {
         }
       }
       await this.vault().delete(name);
+      await this.reapply(...args).catch(() => undefined);
       return { removed: true };
     } catch (error: unknown) {
       if (error instanceof BoardSourceError && error.code === 404) {
@@ -619,6 +902,710 @@ export class BoardSyncService extends Service {
       }
     } catch (error: unknown) {
       return { ok: false, why: this.masked(error, secret) };
+    }
+  }
+
+  /**
+   * @description Write one row of the log of a source
+   * @summary Masks and cuts `text` at 300 characters. A `skipped` or `failed`
+   * row is stored only when the last row of that source and external id has
+   * another text, so the same reason for the same ticket is stored once.
+   * @param {BoardSyncRecordInput} input - the row to write.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves when the row was written or skipped as a repeat.
+   */
+  async record(
+    input: BoardSyncRecordInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const text = this.masked(input.text);
+    const externalId = input.externalId;
+    if (input.outcome === "skipped" || input.outcome === "failed") {
+      const rows = await this.loadRowsOf(input.sourceId, ...args);
+      const key = externalId ?? "";
+      const last = rows
+        .filter((row) => (row.externalId ?? "") === key)
+        .sort((left, right) => right.createdAt - left.createdAt)[0];
+      if (last && last.text === text) return;
+    }
+    await this.rows().create(
+      new BoardSyncRow({
+        id: randomUUID(),
+        sourceId: input.sourceId,
+        bindingId: input.bindingId ?? "",
+        direction: input.direction,
+        outcome: input.outcome,
+        ...(externalId !== undefined ? { externalId } : {}),
+        ...(input.taskId !== undefined ? { taskId: input.taskId } : {}),
+        text,
+        createdAt: Date.now(),
+      }),
+      ...args
+    );
+  }
+
+  /**
+   * @description Listen when a reading creates or moves a card
+   * @param {function(BoardTicketEvent): void} listener - called after the card was stored.
+   * @returns {function(): void} stops listening.
+   */
+  onTicket(listener: (event: BoardTicketEvent) => void): () => void {
+    this.ticketListeners.add(listener);
+    return () => {
+      this.ticketListeners.delete(listener);
+    };
+  }
+
+  /**
+   * @description Tell the listeners of {@link onTicket} that a card was created or moved
+   * @param {BoardTicketEvent} event - the card and the ticket status it carries.
+   * @returns {void}
+   */
+  notifyTicket(event: BoardTicketEvent): void {
+    for (const listener of [...this.ticketListeners]) {
+      try {
+        listener(event);
+      } catch {
+        // A listener that throws never breaks the reading.
+      }
+    }
+  }
+
+  /**
+   * @description Read one source and import its tickets
+   * @summary One reading at a time for each source, by a queue in memory. A
+   * scoped call resolves the effective enabled binding of the scope; with the
+   * direction `push` it answers nothing imported and writes one `skipped` row
+   * "This source only writes". A failure of the source writes a `failed` row
+   * masked and cut at 300 characters and answers `502` with that reason; rows
+   * older than 30 days are deleted after each reading.
+   * @param {string} sourceId - registered source id.
+   * @param {BindingScope} [scope] - project, workspace or organization scope of the reading.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<BoardIntakeResult>} imported cards, skipped count and the reason of each ticket left out.
+   * @throws {BoardSourceError} `404` unknown source, `502` when the source fails.
+   * @throws {ScopeError} when a scoped call has no enabled binding.
+   */
+  async sync(
+    sourceId: string,
+    scope: BindingScope = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardIntakeResult> {
+    await this.logCtx(args, "sync", true);
+    const id = this.knownSource(sourceId);
+    const provider = this.sources().get(id);
+    if (!provider) {
+      throw new BoardSourceError(`Unknown board source "${id}"`, 404);
+    }
+    return this.serial(id, async () => {
+      const scoped = Boolean(
+        scope &&
+          (scope.projectId !== undefined ||
+            scope.workspaceId !== undefined ||
+            scope.organizationId !== undefined)
+      );
+      let options: BindingScope = scope;
+      let integration: EffectiveIntegrationBinding | undefined;
+      if (scoped) {
+        integration = await this.effective().resolveIntegration(
+          scope,
+          provider.provider,
+          ...args
+        );
+      } else {
+        integration = await this.effective()
+          .findIntegration(
+            { organizationId: DEFAULT_ORGANIZATION_ID },
+            provider.provider,
+            ...args
+          )
+          .catch(() => undefined);
+        options = integration
+          ? { organizationId: DEFAULT_ORGANIZATION_ID }
+          : {};
+      }
+      let bindingId = "";
+      let config = sourceConfigOf({});
+      if (integration) {
+        bindingId = integration.binding.id;
+        config = sourceConfigOf(integration.binding.config);
+      }
+      if (config.direction === "push") {
+        await this.record(
+          {
+            sourceId: id,
+            bindingId,
+            direction: "pull",
+            outcome: "skipped",
+            text: "This source only writes",
+          },
+          ...args
+        );
+        await this.prune(...args).catch(() => undefined);
+        return { sourceId: id, imported: [], skipped: 0, refused: [] };
+      }
+      const secret = await this.secretOf(id, bindingId);
+      try {
+        const result = await this.board().intake(id, options, ...args);
+        await this.prune(...args).catch(() => undefined);
+        return result;
+      } catch (error: unknown) {
+        if (!(error instanceof BoardSourceError)) {
+          await this.prune(...args).catch(() => undefined);
+          throw error;
+        }
+        const why = this.masked(error, secret);
+        await this.record(
+          {
+            sourceId: id,
+            bindingId,
+            direction: "pull",
+            outcome: "failed",
+            text: why,
+          },
+          ...args
+        );
+        await this.prune(...args).catch(() => undefined);
+        throw new BoardSourceError(why, 502);
+      }
+    });
+  }
+
+  /**
+   * @description Bring tickets named by addresses
+   * @summary 1 to 20 addresses; else `400`. Each address goes to the first
+   * registered source whose `knows` answers true; none answers "No connected
+   * source knows this address". The tickets brought by `pick` go through the
+   * same item path as {@link sync}, one source at a time. An address that the
+   * source does not find, or whose ticket is left out, answers with its reason.
+   * @param {BoardLinksInput} input - the addresses and the scope.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ imported: TaskView[]; refused: { link: string; why: string }[] }>} cards brought and each address refused with its reason.
+   * @throws {BoardSourceError} `400` when the addresses are not 1 to 20 texts.
+   */
+  async links(
+    input: BoardLinksInput,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{
+    imported: TaskView[];
+    refused: { link: string; why: string }[];
+  }> {
+    await this.logCtx(args, "links", true);
+    if (
+      !input ||
+      typeof input !== "object" ||
+      !Array.isArray(input.links) ||
+      input.links.length < 1 ||
+      input.links.length > 20
+    ) {
+      throw new BoardSourceError("links must be 1 to 20 addresses");
+    }
+    const links = input.links.map((link) => {
+      if (typeof link !== "string") {
+        throw new BoardSourceError("links must be 1 to 20 addresses");
+      }
+      const trimmed = link.trim();
+      if (!trimmed.length) {
+        throw new BoardSourceError("links must be 1 to 20 addresses");
+      }
+      return trimmed;
+    });
+    const options: BindingScope = {
+      ...(input.projectId !== undefined ? { projectId: input.projectId } : {}),
+      ...(input.workspaceId !== undefined
+        ? { workspaceId: input.workspaceId }
+        : {}),
+    };
+    const outcomes: Array<{ task?: TaskView; why?: string }> = links.map(
+      () => ({})
+    );
+    const providers = this.sources()
+      .list()
+      .map((entry) => this.sources().get(entry.id))
+      .filter((provider): provider is BoardSourceProvider => Boolean(provider));
+    const scopes = new Map<string, BoardIntakeScope | undefined>();
+    const groups = new Map<string, number[]>();
+    for (let index = 0; index < links.length; index += 1) {
+      let matched: string | undefined;
+      for (const provider of providers) {
+        if (typeof provider.knows !== "function") continue;
+        if (!scopes.has(provider.id)) {
+          scopes.set(
+            provider.id,
+            await this.intakeScopeFor(provider, options, ...args)
+          );
+        }
+        let knows = false;
+        try {
+          knows = Boolean(
+            provider.knows(links[index], scopes.get(provider.id))
+          );
+        } catch {
+          // A source that cannot tell leaves the address to the next one.
+        }
+        if (knows) {
+          matched = provider.id;
+          break;
+        }
+      }
+      if (!matched) {
+        outcomes[index].why = "No connected source knows this address";
+        continue;
+      }
+      const group = groups.get(matched) ?? [];
+      group.push(index);
+      groups.set(matched, group);
+    }
+    for (const [sourceId, indexes] of groups) {
+      await this.serial(sourceId, async () => {
+        const provider = this.sources().get(sourceId);
+        if (!provider) {
+          for (const index of indexes) {
+            outcomes[index].why = "No connected source knows this address";
+          }
+          return;
+        }
+        const scope = scopes.get(sourceId);
+        const secret = await this.secretOf(
+          sourceId,
+          scope?.integration?.binding.id ?? ""
+        );
+        const optionsForSource: BindingScope =
+          options.projectId === undefined &&
+          options.workspaceId === undefined &&
+          scope?.integration
+            ? { organizationId: scope.integration.binding.organizationId }
+            : options;
+        if (typeof provider.pick !== "function") {
+          for (const index of indexes) {
+            outcomes[index].why = "This source cannot bring tickets by address";
+          }
+          return;
+        }
+        let answers: Array<{ link: string; item?: ExternalTaskInput; why?: string }>;
+        try {
+          answers = await provider.pick(
+            indexes.map((index) => links[index]),
+            scope
+          );
+        } catch (error: unknown) {
+          const why = this.masked(error, secret);
+          for (const index of indexes) outcomes[index].why = why;
+          return;
+        }
+        const byLink = new Map<string, { item?: ExternalTaskInput; why?: string }>();
+        for (const answer of Array.isArray(answers) ? answers : []) {
+          if (answer && typeof answer.link === "string") {
+            byLink.set(answer.link.trim(), answer);
+          }
+        }
+        const entries: Array<{ index: number; item: ExternalTaskInput }> = [];
+        for (const index of indexes) {
+          const answer = byLink.get(links[index]);
+          if (answer?.item) entries.push({ index, item: answer.item });
+          else outcomes[index].why = answer?.why ?? "Not found";
+        }
+        if (!entries.length) return;
+        let result: BoardIntakeResult;
+        try {
+          result = await this.board().intakeItems(
+            sourceId,
+            entries.map((entry) => entry.item),
+            optionsForSource,
+            ...args
+          );
+        } catch (error: unknown) {
+          const why = this.masked(error, secret);
+          for (const entry of entries) outcomes[entry.index].why = why;
+          return;
+        }
+        const importedByExternal = new Map<string, TaskView>();
+        for (const task of result.imported) {
+          if (task.externalId) importedByExternal.set(task.externalId, task);
+        }
+        const refusedByExternal = new Map<string, string>();
+        for (const refusal of result.refused) {
+          if (refusal.externalId) {
+            refusedByExternal.set(refusal.externalId, refusal.why);
+          }
+        }
+        for (const entry of entries) {
+          const externalId = (entry.item.externalId ?? "").trim();
+          const refusedWhy = externalId
+            ? refusedByExternal.get(externalId)
+            : result.refused[0]?.why;
+          if (refusedWhy) {
+            outcomes[entry.index].why = refusedWhy;
+            continue;
+          }
+          const task = externalId
+            ? importedByExternal.get(externalId)
+            : undefined;
+          if (task) outcomes[entry.index].task = task;
+          else {
+            outcomes[entry.index].why =
+              result.refused[0]?.why ?? "The ticket did not enter";
+          }
+        }
+      });
+    }
+    const imported: TaskView[] = [];
+    const seen = new Set<string>();
+    const refused: { link: string; why: string }[] = [];
+    for (let index = 0; index < links.length; index += 1) {
+      const outcome = outcomes[index];
+      if (outcome.task) {
+        if (!seen.has(outcome.task.id)) {
+          seen.add(outcome.task.id);
+          imported.push(outcome.task);
+        }
+      } else {
+        refused.push({
+          link: links[index],
+          why: outcome.why ?? "The ticket did not enter",
+        });
+      }
+    }
+    return { imported, refused };
+  }
+
+  private async intakeScopeFor(
+    provider: BoardSourceProvider,
+    scope: BindingScope,
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardIntakeScope | undefined> {
+    let integration: EffectiveIntegrationBinding | undefined;
+    try {
+      integration = await this.effective().findIntegration(
+        scope,
+        provider.provider,
+        ...args
+      );
+    } catch {
+      integration = undefined;
+    }
+    if (!integration) return undefined;
+    const out: BoardIntakeScope = {
+      organizationId: integration.binding.organizationId,
+      ...(scope.projectId !== undefined ? { projectId: scope.projectId } : {}),
+      ...(scope.workspaceId !== undefined
+        ? { workspaceId: scope.workspaceId }
+        : {}),
+      integration,
+      config: sourceConfigOf(integration.binding.config),
+    };
+    if (integration.credential) {
+      out.credential = {
+        binding: integration.credential,
+        effectiveScope: integration.credential.scopeType,
+        sourceId: integration.credential.scopeId,
+      };
+    }
+    return out;
+  }
+
+  /**
+   * @description Read one page of the log of a source
+   * @summary Rows are the newest first. `page` is a whole number from 1 and
+   * `limit` from 1 to 200; else `400`. With `projectId`, the rows of the
+   * binding the scope resolves to are answered.
+   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {BoardSyncLogQuery} query - project, page and limit.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ rows: BoardSyncRow[]; total: number }>} the page of rows and the total before the cut.
+   * @throws {BoardSourceError} `404` unknown source, `400` invalid page or limit.
+   */
+  private async readLog(
+    sourceId: string,
+    query: BoardSyncLogQuery,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ rows: BoardSyncRow[]; total: number }> {
+    await this.logCtx(args, "log", true);
+    const id = this.knownSource(sourceId);
+    const page = query?.page;
+    const limit = query?.limit ?? DEFAULT_LOG_LIMIT;
+    if (
+      typeof page !== "number" ||
+      !Number.isInteger(page) ||
+      page < 1
+    ) {
+      throw new BoardSourceError("page must be a whole number from 1");
+    }
+    if (
+      typeof limit !== "number" ||
+      !Number.isInteger(limit) ||
+      limit < 1 ||
+      limit > MAX_LOG_LIMIT
+    ) {
+      throw new BoardSourceError(
+        `limit must be a whole number from 1 to ${MAX_LOG_LIMIT}`
+      );
+    }
+    let rows = await this.loadRowsOf(id, ...args);
+    const projectId = optionalProjectId(query?.projectId);
+    if (projectId !== undefined) {
+      const organization = await this.rowsOf(
+        "organization",
+        DEFAULT_ORGANIZATION_ID,
+        ...args
+      );
+      const project = await this.rowsOf("project", projectId, ...args);
+      const binding =
+        project.find(
+          (row) => row.provider.toLowerCase() === id.toLowerCase()
+        ) ??
+        organization.find(
+          (row) => row.provider.toLowerCase() === id.toLowerCase()
+        );
+      rows = rows.filter((row) => row.bindingId === (binding?.id ?? ""));
+    }
+    rows.sort(
+      (left, right) =>
+        right.createdAt - left.createdAt ||
+        left.id.localeCompare(right.id)
+    );
+    const total = rows.length;
+    const start = (page - 1) * limit;
+    return { rows: rows.slice(start, start + limit), total };
+  }
+
+  private async prune(...args: MaybeContextualArg<any>): Promise<void> {
+    const cutoff = Date.now() - KEEP_DAYS * DAY_MS;
+    const rows = await this.allRows(...args);
+    for (const row of rows) {
+      if (row.createdAt >= cutoff) continue;
+      try {
+        await this.rows().delete(row.id, ...args);
+      } catch {
+        // A row already gone answers nothing.
+      }
+    }
+  }
+
+  /**
+   * @description Hold the board surface the reading runs for
+   * @summary While no holder has the surface, the timers are disarmed and
+   * nothing is read by itself; held again, they are armed. A reading asked by
+   * a person's route goes on regardless.
+   * @returns {function(): void} releases the hold.
+   */
+  useSurface(): () => void {
+    this.surfaceCount += 1;
+    if (this.surfaceCount === 1 && this.started) {
+      void this.reapply(...this.timerArgs).catch(() => undefined);
+    }
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.surfaceCount = Math.max(0, this.surfaceCount - 1);
+      if (this.surfaceCount === 0) {
+        void this.disarmAll();
+      }
+    };
+  }
+
+  /**
+   * @description Start the readings of every armed binding
+   * @summary One timer for each enabled binding with `everyMinutes > 0` whose
+   * source is registered; armed and disarmed by {@link save}, {@link forget}
+   * and the registration of a source. Each armed binding keeps one lease of
+   * the data folder for as long as it is armed; before each reading it takes
+   * the lease, and reads nothing when another server owns it. With no file
+   * store there is no lease.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments used by each reading.
+   * @returns {function(): Promise<void>} stops the timers, waits for the reading that runs and releases each lease.
+   */
+  start(...args: MaybeContextualArg<any>): () => Promise<void> {
+    this.timerArgs.splice(0, this.timerArgs.length, ...args);
+    this.started = true;
+    if (!this.stopRegistry) {
+      try {
+        this.stopRegistry = this.sources().onChange(() => {
+          void this.reapply(...this.timerArgs).catch(() => undefined);
+        });
+      } catch {
+        this.stopRegistry = undefined;
+      }
+    }
+    void this.reapply(...args).catch(() => undefined);
+    let stopped = false;
+    return async () => {
+      if (stopped) return;
+      stopped = true;
+      await this.stop(...args);
+    };
+  }
+
+  private async stop(...args: MaybeContextualArg<any>): Promise<void> {
+    this.started = false;
+    this.stopRegistry?.();
+    this.stopRegistry = undefined;
+    await this.disarmAll();
+    await this.timerQueue.catch(() => undefined);
+    await Promise.allSettled([...this.running]);
+    void args;
+  }
+
+  private reapply(...args: MaybeContextualArg<any>): Promise<void> {
+    const run = this.timerQueue.then(
+      () => this.applyTimers(...args),
+      () => this.applyTimers(...args)
+    );
+    this.timerQueue = run.then(
+      () => undefined,
+      () => undefined
+    );
+    return run;
+  }
+
+  private async allBindings(
+    ...args: MaybeContextualArg<any>
+  ): Promise<IntegrationBindingView[]> {
+    const rows: IntegrationBindingView[] = [];
+    rows.push(
+      ...(await this.rowsOf(
+        "organization",
+        DEFAULT_ORGANIZATION_ID,
+        ...args
+      ))
+    );
+    try {
+      const projects = await Service.get<ProjectService>(
+        "harness-projects"
+      ).list(...args);
+      for (const project of projects) {
+        rows.push(...(await this.rowsOf("project", project.id, ...args)));
+      }
+    } catch {
+      // Without projects the organization rows still arm.
+    }
+    return rows;
+  }
+
+  private async applyTimers(
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!this.started || this.surfaceCount === 0) {
+      await this.disarmAll();
+      return;
+    }
+    const desired = new Map<
+      string,
+      { binding: IntegrationBindingView; sourceId: string; everyMinutes: number }
+    >();
+    for (const binding of await this.allBindings(...args)) {
+      if (binding.enabled === false) continue;
+      const sourceId = binding.provider.toLowerCase();
+      if (!this.sources().get(sourceId)) continue;
+      const config = this.configOf(binding.config);
+      if (!(config.everyMinutes > 0)) continue;
+      desired.set(binding.id, {
+        binding,
+        sourceId,
+        everyMinutes: config.everyMinutes,
+      });
+    }
+    for (const id of [...this.armed.keys()]) {
+      const armed = this.armed.get(id);
+      const want = desired.get(id);
+      if (
+        !armed ||
+        !want ||
+        want.everyMinutes !== armed.everyMinutes ||
+        want.sourceId !== armed.sourceId
+      ) {
+        await this.disarm(id);
+      }
+    }
+    for (const [id, want] of desired) {
+      if (!this.armed.has(id)) this.arm(want, ...args);
+    }
+  }
+
+  private arm(
+    want: {
+      binding: IntegrationBindingView;
+      sourceId: string;
+      everyMinutes: number;
+    },
+    ...args: MaybeContextualArg<any>
+  ): void {
+    const delayMs = want.everyMinutes * 60_000;
+    const directory = asFsStore(Adapter.current)?.getStoragePath();
+    const lease = directory
+      ? new SchedulerLease(
+          directory,
+          Math.max(30_000, 3 * delayMs),
+          `board-sync-lease-${this.digestOf(want.binding.id)}-`
+        )
+      : undefined;
+    const armed: ArmedBinding = {
+      binding: want.binding,
+      sourceId: want.sourceId,
+      everyMinutes: want.everyMinutes,
+      lease,
+      active: true,
+    };
+    this.armed.set(want.binding.id, armed);
+    this.schedule(armed, delayMs, ...args);
+  }
+
+  private schedule(
+    armed: ArmedBinding,
+    delayMs: number,
+    ...args: MaybeContextualArg<any>
+  ): void {
+    armed.timer = setTimeout(() => {
+      armed.timer = undefined;
+      if (!armed.active || !this.started || this.surfaceCount === 0) return;
+      const tick = this.readArmed(armed, ...args);
+      armed.tick = tick;
+      this.running.add(tick);
+      void tick.finally(() => {
+        this.running.delete(tick);
+        if (armed.tick === tick) armed.tick = undefined;
+        if (
+          armed.active &&
+          this.started &&
+          this.surfaceCount > 0 &&
+          this.armed.get(armed.binding.id) === armed
+        ) {
+          this.schedule(armed, delayMs, ...args);
+        }
+      });
+    }, delayMs);
+    armed.timer.unref?.();
+  }
+
+  private async readArmed(
+    armed: ArmedBinding,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      if (armed.lease && !(await armed.lease.acquire())) return;
+      if (!armed.active) return;
+      await this.sync(armed.sourceId, armingScope(armed.binding), ...args).catch(
+        () => undefined
+      );
+    } catch {
+      // A reading that fails leaves the next interval to try again.
+    }
+  }
+
+  private async disarm(id: string): Promise<void> {
+    const armed = this.armed.get(id);
+    if (!armed) return;
+    armed.active = false;
+    if (armed.timer) clearTimeout(armed.timer);
+    this.armed.delete(id);
+    await armed.lease?.release().catch(() => undefined);
+    if (armed.tick) await armed.tick.catch(() => undefined);
+  }
+
+  private async disarmAll(): Promise<void> {
+    for (const id of [...this.armed.keys()]) {
+      await this.disarm(id);
     }
   }
 }
