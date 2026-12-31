@@ -1024,9 +1024,13 @@ export async function executeWorkflow(
     emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind });
     const previous = results[nodeId];
     const resumingPending = previous?.status === "pending";
-    let cost =
-      resumingPending && previous?.cost ? { ...previous.cost } : emptyCost();
-    let carriedCost: WorkflowBlockCost | undefined;
+    const kept = resumingPending ? previous?.retry : undefined;
+    let cost = resumingPending
+      ? { ...(kept?.spent ?? previous?.cost ?? emptyCost()) }
+      : emptyCost();
+    let carriedCost: WorkflowBlockCost | undefined = kept?.carried
+      ? { ...kept.carried }
+      : undefined;
     const reportedCost = (): WorkflowBlockCost =>
       mergeBlockCost(carriedCost, cost);
     const hasCost = (): boolean => reportedCost().calls > 0;
@@ -1422,11 +1426,10 @@ export async function executeWorkflow(
 
     try {
       if (looped) {
-        const kept = resumingPending ? previous?.retry : undefined;
         let lastRefusal: string | undefined = kept?.refusal;
         let useCheapNext = Boolean(kept?.cheap);
         let escalated = Boolean(kept?.escalated);
-        let pendingMain: ModelRef | undefined = kept?.main;
+        let pendingMain: ModelRef | undefined;
         for (let attempt = attempts + 1; ; attempt++) {
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
@@ -1568,9 +1571,10 @@ export async function executeWorkflow(
             if (waited === "paused") {
               const retry: WorkflowRetryState = {
                 ...(escalated ? { escalated: true } : {}),
-                ...(pendingMain ? { main: pendingMain } : {}),
                 ...(useCheapNext ? { cheap: true } : {}),
                 ...(lastRefusal !== undefined ? { refusal: lastRefusal } : {}),
+                spent: cost,
+                ...(carriedCost ? { carried: carriedCost } : {}),
               };
               results[nodeId] = {
                 nodeId,

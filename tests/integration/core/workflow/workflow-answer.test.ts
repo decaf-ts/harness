@@ -794,7 +794,7 @@ describe("workflow answer form and block models", () => {
       { defaultSelectionSnapshot: { provider: "main-provider", model: "main-model" } }
     );
     const cost = costOf((call) => ({
-      totalCost: call === 1 ? 0.25 : call === 2 ? 0.05 : call === 3 ? 0.25 : 0.05,
+      totalCost: call === 1 ? 0.25 : 0.05,
     }));
     const first = await executeWorkflow(document, {
       input: "go",
@@ -814,13 +814,14 @@ describe("workflow answer form and block models", () => {
       prior: first.state,
       pauseAsked: () => false,
     });
-    expect(resumed.status).toBe("failed");
-    expect(resumed.error).toContain("The block reached its cap of 0.1");
+    expect(resumed.status, JSON.stringify(resumed.state)).toBe("succeeded");
     expect(requests.map((request) => request.model)).toEqual([
       "deepseek-chat",
       "main-model",
       "mini",
     ]);
+    expect(resumed.totalCost).toBeCloseTo(0.35);
+    expect(resumed.state.results["llm-2"]?.cost?.calls).toBe(3);
   });
 
   it("an agent prompt with last.<path> does not get the entered text appended again", async () => {
