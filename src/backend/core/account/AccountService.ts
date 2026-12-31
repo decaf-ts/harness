@@ -405,7 +405,15 @@ export class AccountService extends Service {
   }
 
   private async loadState(): Promise<AccountState> {
-    const store = asFsStore(Adapter.current);
+    let store: ReturnType<typeof asFsStore>;
+    try {
+      store = asFsStore(Adapter.current);
+    } catch {
+      // No adapter is registered under the process's current flavour (for
+      // example a RAM boot of the built module graph); the account
+      // repositories already resolve through the adapter the boot registered.
+      store = undefined;
+    }
     if (store) {
       let broken: boolean;
       try {
