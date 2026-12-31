@@ -15,7 +15,7 @@ export interface IHarnessGitCommentBoxTheme {
 }
 
 export const harnessGitCommentBoxTheme = {
-  box: "flex flex-col gap-3 rounded-md border border-[var(--dcf-harness-color-brand-primary)] px-4 py-3 text-xs text-[var(--dcf-harness-fg)]",
+  box: "flex flex-col gap-3 rounded-md border border-[var(--dcf-harness-color-border)] px-4 py-3 text-xs text-[var(--dcf-harness-fg)] transition-colors focus-within:border-[var(--dcf-harness-color-brand-primary)] motion-reduce:transition-none",
   label: "text-[length:calc(var(--dcf-font-size)*11/14)] leading-4 text-[var(--dcf-harness-fg-muted)]",
   row: "flex items-end gap-2",
   field:

@@ -105,7 +105,7 @@ export class DcfHarnessGitCommentBoxComponent {
   private grow(): void {
     const textarea = this.host.nativeElement.querySelector<HTMLTextAreaElement>("textarea");
     if (!textarea) return;
-    const maxHeight = 160;
+    const maxHeight = 168;
     textarea.style.height = "auto";
     const scrollHeight = textarea.scrollHeight;
     if (!scrollHeight) return;

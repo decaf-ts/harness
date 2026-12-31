@@ -112,6 +112,42 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     }
   });
 
+  it("[GP-F1] grows with scrollHeight, caps at 168px with a scrollbar and sizes a restored draft", async () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "scrollHeight");
+    let scroll = 48;
+    Object.defineProperty(HTMLTextAreaElement.prototype, "scrollHeight", {
+      configurable: true,
+      get: () => scroll,
+    });
+    try {
+      fixture = TestBed.createComponent(DcfHarnessGitCommentBoxComponent);
+      fixture.componentRef.setInput("line", 13);
+      fixture.componentRef.setInput("text", "restored draft");
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const field = () => one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
+      expect(field().style.height).toBe("48px");
+      expect(field().style.overflowY).toBe("hidden");
+      scroll = 72;
+      field().value = "two\nlines";
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(field().style.height).toBe("72px");
+      expect(field().style.overflowY).toBe("hidden");
+      scroll = 300;
+      field().value = "many\nlines";
+      field().dispatchEvent(new Event("input", { bubbles: true }));
+      await Promise.resolve();
+      fixture.detectChanges();
+      expect(field().style.height).toBe("168px");
+      expect(field().style.overflowY).toBe("auto");
+    } finally {
+      if (original) Object.defineProperty(HTMLTextAreaElement.prototype, "scrollHeight", original);
+    }
+  });
+
   it("[GP-F1] draws its field and buttons with the kit controls", () => {
     mount();
     expect(one("git-comment-text")?.tagName.toLowerCase()).toBe("ngx-decaf-text-area");

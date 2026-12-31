@@ -93,4 +93,22 @@ component.
 ## Tokens
 - implementer: not available (harness exposes no token count)
 
-STATUS: DONE
+## Fix round 1
+- Focus indicator restored (finding 1): `box` now rests on the neutral harness token
+  `border-[var(--dcf-harness-color-border)]` and turns to
+  `focus-within:border-[var(--dcf-harness-color-brand-primary)]` with `transition-colors` and
+  `motion-reduce:transition-none`, matching the composer's single card-level indicator. The field
+  keeps no inner border/ring/outline, so there is one indicator only.
+- Grow spec added (finding 2): `[GP-F1] grows with scrollHeight, caps at 168px with a scrollbar
+  and sizes a restored draft` stubs `HTMLTextAreaElement.prototype.scrollHeight`, asserts the
+  restored draft sizes to 48px (`overflow-y: hidden`), input grows to 72px, and a 300px content
+  caps at 168px with `overflow-y: auto`. Cap changed from 160 to 168 (7 × 24px lines) in
+  `comment-box.component.ts` and `README.md`.
+- Visual verification: focused box (textarea focused, `:focus-within` true) has border
+  `rgb(156, 103, 210)`; blurred box has border `oklch(1 0 0 / 0.07)` (neutral); box geometry
+  unchanged 783×78. Screenshots committed: `shot-focus-dark.png`, `shot-blur-dark.png`.
+- Gates: tsc frontend exit 0; git UI specs 28 files / 177 tests passed (comment-box 6/6);
+  `plugin-structure.test.ts` 96 passed; eslint clean; `harness-ui check` passed.
+- Tokens: implementer not available.
+
+STATUS: FIXED 1

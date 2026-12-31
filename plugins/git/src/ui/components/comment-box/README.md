@@ -16,7 +16,7 @@
 
 The box is one card with a single thin border: the label on top and one row below with the
 borderless textarea taking the width and the pencil and Send arrow at the right, aligned to the
-last line. The field starts one line high and grows with multi-line text (up to 160 px, then it
+last line. The field starts one line high and grows with multi-line text (up to 168 px, then it
 scrolls), like the chat composer. The pencil stays fully opaque while disabled; Send looks dimmed.
 The textarea takes focus when the box renders empty; a box brought back with a draft does not steal
 focus. Enter sends (when text exists and send is allowed),
