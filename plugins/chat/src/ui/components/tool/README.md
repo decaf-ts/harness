@@ -49,7 +49,10 @@ scroll inside a bounded height, chosen by `chatToolKind`: shell commands show th
 edit tools show the path and `+N -M` counts and then the removed and added lines, and every other tool (subagent
 calls included, whose line shows the agent name from the tool result when present, else the `agent` argument
 resolved by `HARNESS_CHAT_AGENTS`, else the input label, then the task and status) shows formatted `Arguments` and then `Result` JSON
-through `formatToolValue`. A `todo_write` or `todo_read` call that ended well shows its list as a table
+through `formatToolValue`. A `task_talk` or `task_code` call is a subagent row too: its line names the asked agent
+(of `task_code` without one, the `agent` of its answer) and shows what was asked (`prompt`, else `message`, else
+`title`); once it succeeds its status is the translated `harness.workspace.tools.status.asked` ("Asked"), a
+refused or failed call shows the translated failed label and the reason in the card. A `todo_write` or `todo_read` call that ended well shows its list as a table
 (`../plan-table`) in place of the title and the JSON; while it runs, when it fails or when the list cannot be read
 whole, the JSON stays. A failed call shows its error in the danger colour at the bottom of the card. Edit
 counts come from `chatToolDiff`. Running states show a spinner and the translated running label; failed states show the translated failed label in the danger colour instead of the running label or edit counts. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported

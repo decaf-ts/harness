@@ -365,6 +365,7 @@
           "search": "Searched"
         },
         "status": {
+          "asked": "Asked",
           "done": "Done",
           "failed": "Failed"
         }
