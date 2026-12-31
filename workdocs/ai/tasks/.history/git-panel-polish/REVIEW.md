@@ -183,3 +183,72 @@ the generator test cannot run; the specs are the only guard for the behaviour.
 CHANGES REQUESTED
 
 STATUS: DONE
+
+# Review round 2 — fixes
+
+Scope: `git diff b0ca4cf05..84ef9e3aa`, restricted to the fix commits. Reviewed `a631f37f7`
+("fix git panel review findings", code/specs/docs); read `338c5fb13` (REPORT.md "Review
+fixes" + this file) and `84ef9e3aa` (`FIX-STATUS.md`). Skipped the i18n commits
+`b8d654aed` and `9b64c7bd0` (evals/gen-ui/hooks texts + i18n report, unrelated to the
+findings). Head under review: `84ef9e3aa`.
+
+## Verification at the fix head
+
+| Command | Output |
+|:--|:--|
+| `npm run test:frontend --` harness-modal, artifact-diff, harness-file-preview, git diff, changes-large, files editor, files tab specs | 7 files, 239 tests passed |
+| `npx vitest run tests/unit/structure` | 45 files passed, 1 failed; 609/610 tests passed (only `ui-skill.test.ts` "generator is too old", environment/pre-existing) |
+| `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` | no output, exit 0 |
+| `npx eslint` on the changed TS/spec files | `ESLint: No issues found` |
+| Sensitive-data scan of the fix source diff | none found |
+
+## Findings from round 1
+
+1. **Major — missing spec coverage: fixed.** `harness-modal.component.spec.ts` adds
+   `[C32]` (`theme.heightCap[preset]` for every `size` with `maxHeight="inherit"`,
+   `theme.uncapped` with `maxHeight="auto"`, fullscreen and after a resize, and the cap
+   absent in each uncapped case) and two `[C33]` cases (`bodySize="blank"` puts
+   `theme.framedBlank`/`theme.bodyBlank`, drops the `gap-4 p-5` and
+   `-mx-5 -my-1 px-5 py-1` padding, keeps header/footer; the new theme slots render
+   through the DOM). `tab.component.spec.ts` adds the `hiddenControls` describe: `'tree'`
+   hides header, tree pane, search and toggle; `'path'` draws `theme.filePathSpacer` in
+   place of the path field; `'reload'` hides reload; `'save'` passes `hideSave` (save
+   button gone) while the tree toggle stays; empty list keeps reload and save.
+   `editor.component.spec.ts` proves `hideSave` removes the save button while Ctrl+S
+   still calls `transport.save("w1", "a.ts", "two", "v1")`. All pass at head. Deleting
+   `|| this.fullscreen() || this.activeSize()` from `heightClass` or
+   `!hiddenControls().includes("tree")` now fails `C32` / the `hiddenControls` cases.
+2. **Line marks lost across the virtual window: fixed.** `markAnchor`/`markEnd` are now
+   two-way `model()` signals (`artifact-diff.component.ts:268-271`) and no longer private;
+   `GitDiffState` holds both (`diff-state.ts:31-34`), created in `createDiffState` and
+   cleared in `resetDiffState`; `diff.component.ts` getters delegate to the stored state
+   and `diff.component.html:129-132` binds both only while embedded (`null` otherwise).
+   `artifact-diff.component.spec.ts` GP-C49 proves external set restores the selection and
+   a click writes the models back; `changes-large.component.spec.ts` GP-V5 marks
+   `previous:1..2`, scrolls the row out of the window (`block("src/file0.ts")` null) and
+   back, and asserts the two marked lines and `aria-pressed="true"` return. The other
+   consumers (`agents/versions`, `gen-ui/node`) pass neither `lineFooter` nor the new
+   models, so line numbers stay plain spans and their default local state is unchanged.
+3. **`aria-controls` on the preview toggle: fixed.** `harness-file-preview.component.html`
+   now uses `[ariaControls]="navUid()"` and drops the duplicate host `[attr.aria-haspopup]`
+   / `[attr.aria-expanded]`; the spec asserts the inner button carries `aria-controls`
+   ending in `-nav`, the kit host has no `aria-controls`, `aria-haspopup="menu"`,
+   `aria-expanded` flips `false` to `true`, and the opened menu box id exists.
+4. **Editor README: fixed** (`hideSave` listed); the `artifact-diff`, git `diff` and
+   `changes` READMEs, the `harness-git` skill and `harness-ui/api.json` (inputs
+   `markAnchor`/`markEnd`, outputs `markAnchorChange`/`markEndChange` on
+   `ngx-decaf-harness-git-artifact-diff`) match the code.
+5. **Stale `REPORT.md` gates: fixed.** The final-gate section now matches head (45/46
+   structure files, only `ui-skill.test.ts` failing; `modal-footer.test.ts` fixed in
+   `eccd71fce`) and a "Review fixes" section records each change with its proofs;
+   `FIX-STATUS.md` records the commit and gates.
+
+## Notes
+
+- No new defect found in the fix commit. The blank-body modal layout inside the 50.4rem
+  cap remains visually unverified (jsdom cannot prove it; no browser in this task), as
+  recorded in round 1 and in `REPORT.md` "Not verified (owner decision)".
+
+APPROVED
+
+STATUS2: DONE
