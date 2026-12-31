@@ -14,14 +14,12 @@ import type {
   PromptStudioDatasetSummary,
   PromptStudioMessage,
   PromptStudioModelInfo,
-  PromptStudioParams,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
 } from "../../shared/contracts.js";
 import {
   PromptStudioConflictError,
   PromptStudioNotFoundError,
-  PromptStudioUnprocessableError,
   PromptStudioValidationError,
 } from "../../shared/errors.js";
 import { validateParams } from "../../shared/params.js";
@@ -1043,7 +1041,7 @@ export class PromptStudioService extends Service {
       typeof contextValue === "number" && Number.isFinite(contextValue) && contextValue > 0
         ? contextValue
         : "unknown";
-    let efforts: string[] = [];
+    let efforts: string[];
     try {
       efforts = known ? llm?.effortsOf?.(provider, model) ?? [] : [];
     } catch {
