@@ -75,13 +75,13 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
 
 /**
  * @description Where a task was created or imported from.
- * @summary `local` tasks are authored in the harness; `jira`, `github` and
- * `gitlab` tasks arrive through a board source provider.
- * @typedef {('local'|'jira'|'github'|'gitlab')} TaskSource
+ * @summary `local` tasks are authored in the harness; `jira`, `github`,
+ * `gitlab`, `linear` and `zendesk` tasks arrive through a board source provider.
+ * @typedef {('local'|'jira'|'github'|'gitlab'|'linear'|'zendesk')} TaskSource
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
-export type TaskSource = 'local' | 'jira' | 'github' | 'gitlab';
+export type TaskSource = 'local' | 'jira' | 'github' | 'gitlab' | 'linear' | 'zendesk';
 
 /**
  * @description Kind of a relationship between two tasks in the dependency graph.
@@ -1092,9 +1092,9 @@ export interface BoardSourceStatusBack {
  * @category Harness UI
  */
 export interface BoardSourceConfig {
-  /** Base address of the Jira site, or of a GitHub or GitLab server of your own. */
+  /** Base address of the Jira site, of a GitHub or GitLab server of your own, or of the Zendesk site. */
   baseUrl?: string;
-  /** Account of the Jira site. */
+  /** Account of the Jira site or e-mail of the Zendesk account. */
   username?: string;
   /** Project keys read by the source. */
   projectKeys?: string[];
@@ -1110,6 +1110,10 @@ export interface BoardSourceConfig {
   labels?: string[];
   /** The person said the server is inside their own network. Default false. */
   network: boolean;
+  /** Team keys read by the Linear source (1 to 20 keys). */
+  teamKeys?: string[];
+  /** Words of the Zendesk search; empty is every ticket. */
+  query?: string;
   /** Issue states read; defaults to `"all"`. */
   state?: "open" | "all";
   /** 0 reads only by hand; else 1 to 1440. */

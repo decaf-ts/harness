@@ -314,7 +314,10 @@
           "none": "Do nothing",
           "open": "Open",
           "closed": "Closed",
-          "notPlanned": "Not planned"
+          "notPlanned": "Not planned",
+          "pending": "Pending",
+          "hold": "On hold",
+          "solved": "Solved"
         },
         "enabled": "Read and write this source",
         "notConnected": "Fill the address and the key, then save.",
@@ -332,6 +335,8 @@
         "keySaved": "A key is saved.",
         "projectKeys": "Project keys, separated by commas",
         "jql": "Your own filter (JQL)",
+        "teamKeys": "Teams, by their keys, separated by commas",
+        "zendeskQuery": "Only the tickets that match (search of Zendesk)",
         "direction": "Direction",
         "both": "Read and write",
         "pull": "Only read",
@@ -343,6 +348,7 @@
         "writeStatusHelp": "Others who follow the ticket see it.",
         "writeEvidence": "Write the result as a comment",
         "writeEvidenceHelp": "Checks, number of files, cost and the start of the report.",
+        "writeEvidenceZendesk": "A note of the team: the customer does not see it.",
         "writeChange": "With the change and the last lines of the checks",
         "writeChangeHelp": "All who see the ticket see this code. Keys that are recognised are hidden.",
         "writeOff": "Choose a direction that writes.",

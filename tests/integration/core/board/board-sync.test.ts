@@ -31,6 +31,14 @@ import {
   GitlabBoardSourceProvider,
   type GitlabListClient,
 } from "../../../../plugins/board-gitlab/src/provider";
+import {
+  LinearBoardSourceProvider,
+  type LinearClient,
+} from "../../../../plugins/board-linear/src/provider";
+import {
+  ZendeskBoardSourceProvider,
+  type ZendeskListClient,
+} from "../../../../plugins/board-zendesk/src/provider";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -972,6 +980,218 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
       }
       expect(rows.map((row) => row.outcome)).toEqual(["written"]);
       expect((await unit.tasks.get(card.id)).externalStatus).toBe("closed");
+    } finally {
+      release();
+      await stop();
+    }
+  });
+
+  it("Linear is read and written as the others", async () => {
+    const updates: Array<Record<string, unknown>> = [];
+    let currentState = "In Progress";
+    const client: LinearClient = {
+      async request<T = unknown>(input: {
+        query: string;
+        variables?: Record<string, unknown>;
+      }): Promise<{ data?: T; errors?: Array<{ message?: unknown }> }> {
+        if (input.query.includes("workflowStates")) {
+          return {
+            data: {
+              workflowStates: {
+                nodes: [
+                  { id: "s-todo", name: "Todo" },
+                  { id: "s-done", name: "Done" },
+                ],
+              },
+            } as T,
+          };
+        }
+        if (input.query.includes("issueUpdate")) {
+          updates.push(input.variables ?? {});
+          currentState = "Done";
+          return { data: { issueUpdate: { success: true } } as T };
+        }
+        if (input.query.includes("issue(id: $identifier) { identifier state")) {
+          return {
+            data: {
+              issue: { identifier: "ENG-7", state: { id: "x", name: currentState } },
+            } as T,
+          };
+        }
+        return {
+          data: {
+            issues: {
+              nodes: [
+                {
+                  id: "uuid-7",
+                  identifier: "ENG-7",
+                  title: "Linear issue",
+                  description: "from Linear",
+                  url: "https://linear.app/acme/issue/ENG-7",
+                  priority: 2,
+                  updatedAt: "2026-12-29T12:00:00.000Z",
+                  state: { name: "In Progress", type: "started" },
+                  labels: { nodes: [{ name: "bug" }] },
+                  cycle: { name: "Sprint 1", number: 1 },
+                },
+              ],
+              pageInfo: { hasNextPage: false, endCursor: null },
+            },
+          } as T,
+        };
+      },
+    };
+    const provider = new LinearBoardSourceProvider(client, {
+      secretResolver: { async resolve() { return "lin-key"; } },
+    });
+    stops.push(unit.sources.register(provider));
+    await save("linear", {
+      teamKeys: ["ENG"],
+      statusMap: [{ from: "In Progress", columnId: "todo", action: "none" }],
+      direction: "both",
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "Done" }],
+    });
+
+    const result = await sync.sync("linear", {});
+    expect(result.imported).toHaveLength(1);
+    const card = result.imported[0];
+    expect(card).toMatchObject({
+      source: "linear",
+      externalId: "ENG-7",
+      title: "Linear issue",
+      status: "todo",
+      externalStatus: "In Progress",
+      labels: ["bug", "sprint: Sprint 1"],
+    });
+
+    const agent = await profiles.create({
+      name: "Linear worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    await unit.tasks.setRoute(card.id, { agentProfileId: agent.id });
+    const release = sync.useSurface();
+    const stop = sync.start();
+    try {
+      await flow.move(card.id, "in_progress", {
+        by: "person",
+        column: {
+          id: "in_progress",
+          status: "in_progress",
+          title: "In progress",
+          origin: "core",
+        },
+      });
+      for (let turn = 0; turn < 1000 && updates.length === 0; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(updates).toEqual([{ identifier: "ENG-7", stateId: "s-done" }]);
+      let rows: Awaited<ReturnType<typeof sync.log>>["rows"] = [];
+      for (let turn = 0; turn < 1000; turn += 1) {
+        rows = (
+          await sync.log("linear", { page: 1, limit: 100 })
+        ).rows.filter((row) => row.direction === "push");
+        if (rows.some((row) => row.outcome === "written")) break;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(rows.map((row) => row.outcome)).toEqual(["written"]);
+      expect((await unit.tasks.get(card.id)).externalStatus).toBe("Done");
+    } finally {
+      release();
+      await stop();
+    }
+  });
+
+  it("Zendesk is read and written as the others", async () => {
+    const updates: Array<{ id: number; patch: Record<string, unknown> }> = [];
+    let currentStatus = "open";
+    const client: ZendeskListClient = {
+      async search() {
+        return {
+          nextPage: null,
+          tickets: [
+            {
+              id: 21,
+              subject: "Printer broken",
+              description: "from Zendesk",
+              status: "open",
+              priority: "high",
+              tags: ["office"],
+              updated_at: "2026-12-29T12:00:00.000Z",
+            },
+          ],
+        };
+      },
+      async ticket() {
+        return { id: 21, status: currentStatus };
+      },
+      async updateTicket(id, patch) {
+        updates.push({ id, patch });
+        if (patch.status) currentStatus = patch.status;
+      },
+    };
+    const provider = new ZendeskBoardSourceProvider(client, {
+      secretResolver: { async resolve() { return "zd-key"; } },
+    });
+    stops.push(unit.sources.register(provider));
+    await save("zendesk", {
+      baseUrl: "https://orbit.zendesk.com",
+      username: "mara@orbit.dev",
+      statusMap: [{ from: "open", columnId: "todo", action: "none" }],
+      direction: "both",
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "pending" }],
+    });
+
+    const result = await sync.sync("zendesk", {});
+    expect(result.imported).toHaveLength(1);
+    const card = result.imported[0];
+    expect(card).toMatchObject({
+      source: "zendesk",
+      externalId: "21",
+      title: "Printer broken",
+      status: "todo",
+      externalStatus: "open",
+      labels: ["office"],
+    });
+
+    const agent = await profiles.create({
+      name: "Zendesk worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    await unit.tasks.setRoute(card.id, { agentProfileId: agent.id });
+    const release = sync.useSurface();
+    const stop = sync.start();
+    try {
+      await flow.move(card.id, "in_progress", {
+        by: "person",
+        column: {
+          id: "in_progress",
+          status: "in_progress",
+          title: "In progress",
+          origin: "core",
+        },
+      });
+      for (let turn = 0; turn < 1000 && updates.length === 0; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(updates).toEqual([{ id: 21, patch: { status: "pending" } }]);
+      let rows: Awaited<ReturnType<typeof sync.log>>["rows"] = [];
+      for (let turn = 0; turn < 1000; turn += 1) {
+        rows = (
+          await sync.log("zendesk", { page: 1, limit: 100 })
+        ).rows.filter((row) => row.direction === "push");
+        if (rows.some((row) => row.outcome === "written")) break;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(rows.map((row) => row.outcome)).toEqual(["written"]);
+      expect((await unit.tasks.get(card.id)).externalStatus).toBe("pending");
     } finally {
       release();
       await stop();

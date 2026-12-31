@@ -61,9 +61,13 @@ import { BoardFieldMapForm } from "../../../shared/models/BoardFieldMapForm.js";
 import { BoardGithubConnectionForm } from "../../../shared/models/BoardGithubConnectionForm.js";
 import { BoardGitlabConnectionForm } from "../../../shared/models/BoardGitlabConnectionForm.js";
 import { BoardJiraConnectionForm } from "../../../shared/models/BoardJiraConnectionForm.js";
+import { BoardLinearConnectionForm } from "../../../shared/models/BoardLinearConnectionForm.js";
+import { BoardZendeskConnectionForm } from "../../../shared/models/BoardZendeskConnectionForm.js";
 import {
   BoardGithubRulesForm,
+  BoardLinearRulesForm,
   BoardSourceRulesForm,
+  BoardZendeskRulesForm,
   setDirectionOptions,
 } from "../../../shared/models/BoardSourceRulesForm.js";
 import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
@@ -205,6 +209,17 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
         network: draft.connection.network,
       });
     }
+    if (source.sourceId === "linear") {
+      return new BoardLinearConnectionForm({
+        teamKeys: draft.connection.teamKeys,
+      });
+    }
+    if (source.sourceId === "zendesk") {
+      return new BoardZendeskConnectionForm({
+        baseUrl: draft.connection.baseUrl,
+        username: draft.connection.username,
+      });
+    }
     return new BoardGithubConnectionForm({
       owner: draft.connection.owner,
       repo: draft.connection.repo,
@@ -236,22 +251,40 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
       everyMinutes: Number.isFinite(minutes) ? minutes : 0,
       createTasks: draft.rules.createTasks,
     };
-    return source.sourceId === "jira"
-      ? new BoardSourceRulesForm({
-          ...base,
-          projectKeys: draft.rules.projectKeys,
-          jql: draft.rules.jql,
-          writeStatus: draft.rules.writeStatus,
-          writeEvidence: draft.rules.writeEvidence,
-          writeChange: draft.rules.writeChange,
-        })
-      : new BoardGithubRulesForm({
-          ...base,
-          onlyLabels: draft.rules.onlyLabels,
-          writeStatus: draft.rules.writeStatus,
-          writeEvidence: draft.rules.writeEvidence,
-          writeChange: draft.rules.writeChange,
-        });
+    if (source.sourceId === "jira") {
+      return new BoardSourceRulesForm({
+        ...base,
+        projectKeys: draft.rules.projectKeys,
+        jql: draft.rules.jql,
+        writeStatus: draft.rules.writeStatus,
+        writeEvidence: draft.rules.writeEvidence,
+        writeChange: draft.rules.writeChange,
+      });
+    }
+    if (source.sourceId === "linear") {
+      return new BoardLinearRulesForm({
+        ...base,
+        writeStatus: draft.rules.writeStatus,
+        writeEvidence: draft.rules.writeEvidence,
+        writeChange: draft.rules.writeChange,
+      });
+    }
+    if (source.sourceId === "zendesk") {
+      return new BoardZendeskRulesForm({
+        ...base,
+        query: draft.rules.zendeskQuery,
+        writeStatus: draft.rules.writeStatus,
+        writeEvidence: draft.rules.writeEvidence,
+        writeChange: draft.rules.writeChange,
+      });
+    }
+    return new BoardGithubRulesForm({
+      ...base,
+      onlyLabels: draft.rules.onlyLabels,
+      writeStatus: draft.rules.writeStatus,
+      writeEvidence: draft.rules.writeEvidence,
+      writeChange: draft.rules.writeChange,
+    });
   });
 
   /** The field mapping form of the open source; only Jira has one. */
@@ -571,6 +604,21 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
             network,
           },
         });
+      } else if (source.sourceId === "linear") {
+        this.state.patchDraft({
+          connection: {
+            ...draft.connection,
+            teamKeys: textOf(values["teamKeys"]),
+          },
+        });
+      } else if (source.sourceId === "zendesk") {
+        this.state.patchDraft({
+          connection: {
+            ...draft.connection,
+            baseUrl: textOf(values["baseUrl"]),
+            username: textOf(values["username"]),
+          },
+        });
       } else {
         this.state.patchDraft({
           connection: {
@@ -591,6 +639,7 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
           ...draft.rules,
           ...(values["projectKeys"] !== undefined ? { projectKeys: textOf(values["projectKeys"]) } : {}),
           ...(values["jql"] !== undefined ? { jql: textOf(values["jql"]) } : {}),
+          ...(values["query"] !== undefined ? { zendeskQuery: textOf(values["query"]) } : {}),
           ...(values["onlyLabels"] !== undefined ? { onlyLabels: textOf(values["onlyLabels"]) } : {}),
           direction: direction === "both" || direction === "push" ? direction : "pull",
           everyMinutes: textOf(values["everyMinutes"]),

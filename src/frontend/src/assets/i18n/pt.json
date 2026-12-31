@@ -925,6 +925,8 @@
         "board": "Quadro de tarefas, origens de intake e encaminhamento para agentes/fluxos.",
         "board-github": "Importa issues do GitHub para o quadro e espelha o progresso.",
         "board-gitlab": "Importa issues do GitLab para o quadro e espelha o progresso.",
+        "board-linear": "Importa issues do Linear para o quadro e espelha o progresso.",
+        "board-zendesk": "Importa tickets do Zendesk para o quadro e espelha o progresso.",
         "board-jira": "Importa issues do Jira para o quadro e espelha o progresso.",
         "cost": "Atribuição de custos e medidores de orçamento por projeto, tarefa e agente.",
         "creator": "Pedir, planear, aprovar, aplicar e reverter alterações a plugins.",
@@ -1976,7 +1978,9 @@
         "local": "Local",
         "jira": "Jira",
         "github": "GitHub",
-        "gitlab": "GitLab"
+        "gitlab": "GitLab",
+        "linear": "Linear",
+        "zendesk": "Zendesk"
       },
       "card": {
         "running": "a executar",

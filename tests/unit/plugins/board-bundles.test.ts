@@ -8,11 +8,15 @@ import boardBundle from "../../../plugins/board/src/index";
 import boardJiraBundle from "../../../plugins/board-jira/src/index";
 import boardGithubBundle from "../../../plugins/board-github/src/index";
 import boardGitlabBundle from "../../../plugins/board-gitlab/src/index";
+import boardLinearBundle from "../../../plugins/board-linear/src/index";
+import boardZendeskBundle from "../../../plugins/board-zendesk/src/index";
 import projectsBundle from "../../../plugins/projects/src/index";
 import workspacesBundle from "../../../plugins/workspaces/src/index";
 import { JiraBoardSourceProvider } from "../../../plugins/board-jira/src/provider";
 import { GithubBoardSourceProvider } from "../../../plugins/board-github/src/provider";
 import { GitlabBoardSourceProvider } from "../../../plugins/board-gitlab/src/provider";
+import { LinearBoardSourceProvider } from "../../../plugins/board-linear/src/provider";
+import { ZendeskBoardSourceProvider } from "../../../plugins/board-zendesk/src/provider";
 import { describe, it, expect, beforeEach } from "vitest";
 
 interface Contribution {
@@ -205,6 +209,50 @@ describe("M2 plugin bundles (unit)", () => {
     });
 
     gitlab.dispose();
+    expect(contributions.contributions()).toEqual([]);
+    expect(sources.list()).toEqual([]);
+  });
+
+  it("the bundle of Linear registers its catalog entry and intake provider", () => {
+    const contributions = new ContributionRegistry();
+    const linear = activate(boardLinearBundle, "board.linear", contributions);
+
+    expect(ids(contributions.contributionsOfKind("boardSource"))).toEqual([
+      "linear",
+    ]);
+    expect(ids(sources.list())).toEqual(["linear"]);
+    expect(sources.get("linear")).toBeInstanceOf(LinearBoardSourceProvider);
+    expect(sources.get("linear")).toMatchObject({
+      id: "linear",
+      title: "Linear",
+      provider: "linear",
+      source: "linear",
+      pluginId: "board.linear",
+    });
+
+    linear.dispose();
+    expect(contributions.contributions()).toEqual([]);
+    expect(sources.list()).toEqual([]);
+  });
+
+  it("the bundle of Zendesk registers its catalog entry and intake provider", () => {
+    const contributions = new ContributionRegistry();
+    const zendesk = activate(boardZendeskBundle, "board.zendesk", contributions);
+
+    expect(ids(contributions.contributionsOfKind("boardSource"))).toEqual([
+      "zendesk",
+    ]);
+    expect(ids(sources.list())).toEqual(["zendesk"]);
+    expect(sources.get("zendesk")).toBeInstanceOf(ZendeskBoardSourceProvider);
+    expect(sources.get("zendesk")).toMatchObject({
+      id: "zendesk",
+      title: "Zendesk",
+      provider: "zendesk",
+      source: "zendesk",
+      pluginId: "board.zendesk",
+    });
+
+    zendesk.dispose();
     expect(contributions.contributions()).toEqual([]);
     expect(sources.list()).toEqual([]);
   });

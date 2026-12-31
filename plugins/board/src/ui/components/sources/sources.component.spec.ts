@@ -108,6 +108,52 @@ function gitlab(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSe
   });
 }
 
+function linear(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSettingsView {
+  return boardSourceSettingsView({
+    sourceId: "linear",
+    title: "Linear",
+    group: "tickets",
+    on: true,
+    binding: {
+      id: "b-linear",
+      enabled: true,
+      keySaved: true,
+      config: boardSourceConfig({
+        teamKeys: ["ENG", "OPS"],
+        direction: "both",
+        writeStatus: true,
+        statusBack: [],
+      }),
+    },
+    statuses: [],
+    ...overrides,
+  });
+}
+
+function zendesk(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSettingsView {
+  return boardSourceSettingsView({
+    sourceId: "zendesk",
+    title: "Zendesk",
+    group: "tickets",
+    on: true,
+    binding: {
+      id: "b-zd",
+      enabled: true,
+      keySaved: true,
+      config: boardSourceConfig({
+        baseUrl: "https://orbit.zendesk.com",
+        username: "mara@orbit.dev",
+        query: "bug",
+        direction: "both",
+        writeStatus: true,
+        statusBack: [],
+      }),
+    },
+    statuses: [],
+    ...overrides,
+  });
+}
+
 let fixture: ComponentFixture<DcfRendererComponent>;
 let api: FakeHarnessApi;
 let confirm: Mock;
@@ -185,7 +231,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     confirm = vi.fn(async () => true);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };
     api = createFakeHarnessApi();
-    sources = [jira(), github(), gitlab()];
+    sources = [jira(), github(), gitlab(), linear(), zendesk()];
     api.projects.mockReturnValue(of([projectView({ id: "p1", name: "Ops", key: "ops" })]));
     api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
     api.boardColumns.mockReturnValue(
@@ -255,6 +301,47 @@ describe("DcfHarnessBoardSourcesComponent", () => {
       "Open",
       "Closed",
     ]);
+
+    // Linear: teams by their keys, no address, no field mapping and the text field of the write-back.
+    await click(sourceRow("linear"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("linear"));
+    await settle();
+    expect(byId("board-source-field-map")).toBeNull();
+    const linearConnection = byId("board-source-connection")!;
+    expect(linearConnection.querySelector('input[name="teamKeys"]')).toBeTruthy();
+    expect(linearConnection.querySelector('input[name="baseUrl"]')).toBeNull();
+    expect(linearConnection.querySelector('input[name="network"]')).toBeNull();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="projectKeys"]')).toBeNull();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="onlyLabels"]')).toBeNull();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="query"]')).toBeNull();
+    const linearBack = byId("board-source-status-back-row")!;
+    expect(linearBack.querySelector('input[type="text"]')).toBeTruthy();
+    expect(linearBack.querySelector("ngx-decaf-select")).toBeNull();
+
+    // Zendesk: address, account, search filter, four states of the write-back and the note of the comment.
+    await click(sourceRow("zendesk"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("zendesk"));
+    await settle();
+    expect(byId("board-source-field-map")).toBeNull();
+    const zendeskConnection = byId("board-source-connection")!;
+    expect(zendeskConnection.querySelector('input[name="baseUrl"]')).toBeTruthy();
+    expect(zendeskConnection.querySelector('input[name="username"]')).toBeTruthy();
+    expect(zendeskConnection.querySelector('input[name="network"]')).toBeNull();
+    const zendeskRules = byId("board-source-rules-form")!;
+    expect(zendeskRules.querySelector('input[name="query"]')).toBeTruthy();
+    expect(zendeskRules.querySelector('input[name="projectKeys"]')).toBeNull();
+    expect(zendeskRules.querySelector('input[name="onlyLabels"]')).toBeNull();
+    expect(zendeskRules.textContent).toContain("A note of the team");
+    const zendeskBack = byId("board-source-status-back-row")!;
+    zendeskBack.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    expect(all('[role="option"]').map((option) => option.textContent!.trim())).toEqual([
+      "Do nothing",
+      "Open",
+      "Pending",
+      "On hold",
+      "Solved",
+    ]);
     expect(document.body.textContent).not.toContain("harness.board.");
   });
 
@@ -276,11 +363,11 @@ describe("DcfHarnessBoardSourcesComponent", () => {
         plugin: "@decaf-ts/harness-board-gitlab",
       }),
       boardSourceSettingsView({
-        sourceId: "linear",
-        title: "Linear",
+        sourceId: "custom",
+        title: "Custom",
         group: "other",
         on: true,
-        binding: { id: "b-linear", enabled: true, keySaved: true, config: boardSourceConfig() },
+        binding: { id: "b-custom", enabled: true, keySaved: true, config: boardSourceConfig() },
         last: { at: Date.now(), ok: false, why: "expired" },
       }),
     ];
@@ -296,7 +383,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(sourceRow("github")!.textContent).toContain("Connected");
     expect(sourceRow("github")!.textContent).toContain("decaf-ts/harness");
     expect(sourceRow("gitlab")!.textContent).toContain("not connected");
-    expect(sourceRow("linear")!.textContent).toContain("Failing");
+    expect(sourceRow("custom")!.textContent).toContain("Failing");
     expect(all('[data-testid="board-source-group"]').map((group) => group.getAttribute("data-group"))).toEqual([
       "tickets",
       "code",
@@ -315,7 +402,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(sourceRow("gitlab")).toBeTruthy();
     expect(sourceRow("github")).toBeNull();
     expect(sourceRow("jira")).toBeNull();
-    expect(sourceRow("linear")).toBeNull();
+    expect(sourceRow("custom")).toBeNull();
     expect(all('[data-testid="board-source-group"]').map((group) => group.getAttribute("data-group"))).toEqual([
       "code",
     ]);
@@ -833,26 +920,26 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     confirm = vi.fn(async () => true);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };
     api = createFakeHarnessApi();
-    const linear = boardSourceSettingsView({
-      sourceId: "linear",
-      title: "Linear",
+    const custom = boardSourceSettingsView({
+      sourceId: "custom",
+      title: "Custom",
       group: "other",
       on: true,
       binding: {
-        id: "b-linear",
+        id: "b-custom",
         enabled: true,
         keySaved: true,
-        config: boardSourceConfig({ baseUrl: "https://linear.example", jql: "saved filter" }),
+        config: boardSourceConfig({ baseUrl: "https://custom.example", jql: "saved filter" }),
       },
       statuses: [],
     });
-    sources = [linear];
+    sources = [custom];
     api.projects.mockReturnValue(of([]));
     api.boardColumns.mockReturnValue(of([]));
     api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
     api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
     api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
-      of({ ...linear, binding: { ...linear.binding!, config: body.config as never } })
+      of({ ...custom, binding: { ...custom.binding!, config: body.config as never } })
     );
     await mount();
     const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;

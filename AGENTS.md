@@ -359,6 +359,8 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
   board-github/ GitHub board source for the board page
   board-gitlab/ GitLab board source for the board page
   board-jira/  Jira board source for the board page
+  board-linear/ Linear board source for the board page
+  board-zendesk/ Zendesk board source for the board page
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section; the view and install progress are
                the updates items `BrowserView` (`[viewId, sessionId]`) and `BrowserInstall` (`all`), with a WebSocket connection of the plugin's own
   chat/        the chat plugin, on and locked: the chat component `ngx-decaf-harness-chat` with its parts, services and tokens (`plugins/chat/src/ui`, `@decaf-ts/harness-chat/ui`, `.../ui/shell`), the `shared` contracts (`@decaf-ts/harness-chat/shared`) and an empty server bundle

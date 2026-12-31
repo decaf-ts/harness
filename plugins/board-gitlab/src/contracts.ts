@@ -221,7 +221,7 @@ export interface BoardSourceProvider {
   readonly id: string;
   readonly title: string;
   readonly provider: string;
-  readonly source: "jira" | "github" | "gitlab" | "local";
+  readonly source: "jira" | "github" | "gitlab" | "linear" | "zendesk" | "local";
   readonly pluginId?: string;
   /**
    * @description Pull and normalize external items.
