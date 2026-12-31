@@ -287,7 +287,7 @@
         </p>
       }
 
-      @if (published()) {
+      @if (published() && trigger()) {
         <ngx-decaf-button
           type="button"
           fill="outline"

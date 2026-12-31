@@ -436,6 +436,34 @@ describe('HarnessBlockInspector', () => {
     expect(fixture.componentInstance.block()?.config).toEqual({ region: 'eu', retries: 2 });
   });
 
+  it('hides the publish-first hint when the draft matches the published trigger and the events button with no trigger', async () => {
+    const draft: WorkflowTrigger = {
+      kind: 'schedule',
+      timing: { kind: 'cron', expression: '0 9 * * *', timeZone: 'UTC' },
+    };
+    const trigger = workflowTriggerView({
+      workflowId: 'wf-1',
+      trigger: draft,
+      on: true,
+    });
+    const withTrigger = mount(
+      { id: 'trigger-1', kind: 'trigger', trigger: draft },
+      [],
+      { trigger, published: true }
+    );
+    await settleFixture(withTrigger);
+    expect(byTestId(withTrigger, 'inspector-trigger-publish-first')).toBeNull();
+    expect(byTestId(withTrigger, 'inspector-events-open')).not.toBeNull();
+
+    const withoutTrigger = mount(
+      { id: 'trigger-1', kind: 'trigger', trigger: draft },
+      [],
+      { published: true }
+    );
+    await settleFixture(withoutTrigger);
+    expect(byTestId(withoutTrigger, 'inspector-events-open')).toBeNull();
+  });
+
   it('saves the two limits when a field is left and says the next time', async () => {
     const nextAt = Date.now() + 3600_000;
     const trigger = workflowTriggerView({

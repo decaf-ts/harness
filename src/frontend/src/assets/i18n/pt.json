@@ -1303,7 +1303,7 @@
         "none": "Nenhum com este nome.",
         "title": "Fluxos"
       },
-      "trigger":       {
+      "trigger": {
         "atOnce": "Execuções ao mesmo tempo",
         "events": {
           "empty": "Ainda nada chegou.",
@@ -1367,7 +1367,8 @@
         },
         "any": "Qualquer",
         "zone": "Fuso horário: {zone}"
-      },      "versions": {
+      },
+      "versions": {
         "draft": "Rascunho sobre v{n}",
         "menu": "Versões",
         "never": "Não publicado",

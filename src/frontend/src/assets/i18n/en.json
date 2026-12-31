@@ -1367,7 +1367,8 @@
         },
         "any": "Any",
         "zone": "Time zone: {zone}"
-      },      "versions": {
+      },
+      "versions": {
         "draft": "Draft over v{n}",
         "menu": "Versions",
         "never": "Not published",

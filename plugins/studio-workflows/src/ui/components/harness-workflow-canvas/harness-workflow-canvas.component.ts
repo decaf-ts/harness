@@ -826,7 +826,9 @@ export class HarnessWorkflowCanvas
         next: (view) => {
           if (this.selected()?.id === id) this.triggerView.set(view);
         },
-        error: () => undefined,
+        error: (error: unknown) => {
+          if (this.selected()?.id === id) this.error.set(harnessErrorMessage(error));
+        },
       });
   }
 
@@ -874,6 +876,7 @@ export class HarnessWorkflowCanvas
         },
         error: () => {
           if (this.loadedListsKey !== key) return;
+          this.loadedListsKey = undefined;
           this.listsFailed.set(true);
           this.boardColumns.set([]);
           this.boardSources.set([]);

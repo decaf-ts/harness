@@ -148,8 +148,6 @@ export class HarnessBlockInspector implements IDecafComponent {
   private readonly api = inject(HarnessUiApi);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Whether the inspected block is the trigger block. */
-  readonly isTrigger = computed(() => this.block()?.kind === "trigger");
   /** Draft trigger of the trigger block, absent read as by hand. */
   readonly currentTrigger = computed<WorkflowTrigger>(() => normalizeTrigger(this.block()?.trigger));
   /** Kind of the draft trigger. */
@@ -515,14 +513,6 @@ export class HarnessBlockInspector implements IDecafComponent {
     this.eventsTotal.set(0);
     this.eventsMoreError.set(null);
     this.loadEvents(workflowId, 1);
-  }
-
-  /**
-   * @description Close the received-events window.
-   * @return {void}
-   */
-  closeEvents(): void {
-    this.eventsOpen.set(false);
   }
 
   /**
