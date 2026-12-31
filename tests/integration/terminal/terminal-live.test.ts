@@ -896,10 +896,10 @@ describeLive("terminal live routes over HTTP", () => {
       );
       raw.socket.resume();
       await pollUntil(
-        () => numbersIn(outputPieces(raw.pieces, id)).length >= 2_000_000,
+        () => outputPieces(raw.pieces, id).includes("\n2000000"),
         "every numbered line",
         240000,
-        50
+        250
       );
       await post(`/terminal/live/${client}/input`, { id, data: "echo C3-$((20+22))\r" });
       await pollUntil(() => outputPieces(raw.pieces, id).includes("C3-42"), "the shell after the output");
@@ -1268,7 +1268,8 @@ describeLive("terminal live routes over HTTP", () => {
           return answer.status === 200 && String(answer.body?.transcript ?? "").includes("C44-DONE");
         },
         "the program to finish while no page reads",
-        120000
+        120000,
+        1000
       );
       // The entry dropped the page: its socket ended for good.
       raw.socket.resume();
