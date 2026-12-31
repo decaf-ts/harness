@@ -297,17 +297,15 @@ export class BoardService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<BoardCostToday> {
     const today = localDay(Date.now());
-    let rows: CostRow[];
+    let service: CostService | undefined;
     try {
-      rows = await Service.get<CostService>("harness-cost").saved(
-        today,
-        today,
-        undefined,
-        ...args
-      );
+      service = Service.get<CostService>("harness-cost");
     } catch {
-      rows = [];
+      service = undefined;
     }
+    const rows: CostRow[] = service
+      ? await service.saved(today, today, undefined, ...args)
+      : [];
     const all = await this.tasks().list({ kinds: TASK_KINDS }, ...args);
     const scopeIds = new Set(scopeTasks.map((task) => task.id));
     const included = rows.filter((row) => {

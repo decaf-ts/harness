@@ -815,6 +815,22 @@ describe("board columns over a RAM adapter (integration)", () => {
     }
   });
 
+  it("a failure of the cost store is not hidden as zero", async () => {
+    const cost = Service.get<CostService>("harness-cost");
+    const bus = new EventBus();
+    bus.clear();
+    const dispose = cost.initialize({ alias: unit.alias, bus });
+    const saved = vi.spyOn(cost, "saved").mockRejectedValueOnce(new Error("cost store down"));
+    try {
+      await unit.tasks.create({ title: "Card", status: "todo" });
+      await expect(unit.board.view({})).rejects.toThrow("cost store down");
+      expect(saved).toHaveBeenCalledTimes(1);
+    } finally {
+      saved.mockRestore();
+      await dispose();
+    }
+  });
+
   it("the card has its subtasks and its start", async () => {
     const parent = await unit.tasks.create({ title: "Parent", status: "todo" });
     await unit.tasks.create({ title: "Child done", status: "done", parentId: parent.id });

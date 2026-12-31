@@ -34,8 +34,8 @@ no agent, no workflow and no subtask: Divide opens the new-task window with `par
 shows its `total`, offers Show more (`board-column-more-<column id>`,
 `harness.board.column.more`) while it has more than the cards on screen and its menu carries "Put
 the finished away" before Hide for columns holding done or cancelled (asks with
-`harness.board.putAway.question` and the column total, then `boardArchive` with the column and the
-scope). With Put away shown the kanban is disabled and the drawer offers Bring back
+`harness.board.putAway.question` and the column total, read unfiltered when filters are active, then
+`boardArchive` with the column and the scope). With Put away shown the kanban is disabled and the drawer offers Bring back
 (`board-action-bringBack`, `boardArchive` with `archived: false`) in place of its actions. A board
 update reads again with the filters and, for each column, as many cards as are on screen (`limit`
 is the largest, up to 200; columns with more ask `boardColumnTasks` again). The bar, filters, card
@@ -287,7 +287,7 @@ a `404` sets `harness.board.taskGone` in the alert and removes `task` from the a
 agent profiles and `parent: null`; `divide` opens it with `parent: task` (stops the card click);
 `onCreated` keeps the window open while a subtask is being added and reads the board again. The
 column menu's `putAway` asks with `confirmBoard` (`harness.board.putAway.question` with the column
-total) and calls `boardArchive` with `archived: true` and the column and scope; with `putAway`
+total, read unfiltered when filters are active) and calls `boardArchive` with `archived: true` and the column and scope; with `putAway`
 shown the kanban is disabled and the drawer offers `bringBack` (`action.bringBack`) instead of its
 actions. `chatAboutTask` routes the task to `chat` and, like `openSession`, navigates to
 `/workspace/<workspace>?sessionId=<id>` where the workspace is `task.workspaceId ?? workspaceId()`;

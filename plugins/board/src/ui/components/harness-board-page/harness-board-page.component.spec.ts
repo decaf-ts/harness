@@ -4028,6 +4028,179 @@ describe('HarnessBoardPage', () => {
     expect(fixture.componentInstance.creating()).toBe(true);
   });
 
+  it('types a two-word text filter with a space and reads once after the debounce', async () => {
+    const routeParams = new Subject<ParamMap>();
+    const emptyParams = convertToParamMap({});
+    const current = new Map<string, string>();
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          params: {},
+          queryParams: {},
+          paramMap: emptyParams,
+          queryParamMap: emptyParams,
+        },
+        paramMap: of(emptyParams),
+        queryParamMap: routeParams.asObservable(),
+      },
+    });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockImplementation(((...args: unknown[]) => {
+      const extras = args[1] as { queryParams?: Record<string, string | null> } | undefined;
+      for (const [key, value] of Object.entries(extras?.queryParams ?? {})) {
+        if (value === null || value === undefined || value === '') current.delete(key);
+        else current.set(key, String(value));
+      }
+      routeParams.next(convertToParamMap(Object.fromEntries(current)));
+      return Promise.resolve(true);
+    }) as never);
+    api.board.mockReturnValue(of(boardView([])));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+    expect(api.board).toHaveBeenCalledTimes(1);
+
+    const input = root.querySelector<HTMLInputElement>('[data-testid="board-text-filter"] input')!;
+    input.value = 'login ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.textFilter()).toBe('login ');
+    expect(current.get('q')).toBe('login');
+    expect(api.board).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { q: 'login' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+
+    input.value = 'login crash';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.textFilter()).toBe('login crash');
+    expect(current.get('q')).toBe('login crash');
+    expect(api.board).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(api.board).toHaveBeenCalledTimes(2), { timeout: 1500 });
+    expect(api.board).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceId: 'workspace-1', text: 'login crash' })
+    );
+    fixture.destroy();
+  });
+
+  it('a running card shows its elapsed time', () => {
+    const task = taskView({
+      id: 't-elapsed',
+      title: 'Running card',
+      status: 'in_progress',
+      startedAt: Date.now() - 14 * 60_000,
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const meta = harnessRoot(fixture).querySelector('[data-testid="board-card-t-elapsed"] [data-slot="card-meta"]');
+    expect(meta).not.toBeNull();
+    const text = normalizeText(meta?.textContent);
+    expect(text).toContain('harness.board.card.elapsed');
+    expect(text).toContain('14harness.board.time.minutes');
+    fixture.destroy();
+  });
+
+  it('a card brought from a source with no run shows when it came', () => {
+    const task = taskView({
+      id: 't-imported',
+      title: 'Imported card',
+      status: 'todo',
+      source: 'jira',
+      createdAt: Date.now() - 8 * 60_000,
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const meta = harnessRoot(fixture).querySelector('[data-testid="board-card-t-imported"] [data-slot="card-meta"]');
+    expect(meta).not.toBeNull();
+    const text = normalizeText(meta?.textContent);
+    expect(text).toContain('harness.board.card.imported');
+    expect(text).toContain('8harness.board.time.minutes');
+    fixture.destroy();
+  });
+
+  it('the put-away question counts the whole column, not the filtered cards', async () => {
+    confirmBoard.mockResolvedValue(true);
+    const doneA = taskView({ id: 'done-a', title: 'Done A', status: 'done' });
+    const doneB = taskView({ id: 'done-b', title: 'Done B', status: 'done' });
+    api.board.mockImplementation((query: BoardQuery = {}) =>
+      of(
+        boardView([
+          boardColumn(
+            'done',
+            ['done'],
+            query.agentId === 'none' ? [doneA] : [doneA, doneB]
+          ),
+        ])
+      )
+    );
+    api.boardColumnTasks.mockReturnValue(of({ tasks: [], total: 5 }));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+    pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
+    await flushBoard(fixture);
+    expect(fixture.componentInstance.agentFilter()).toBe('none');
+    const menuButton = root
+      .querySelector<HTMLElement>('[data-testid="board-column-menu-done"]')!
+      .querySelector<HTMLButtonElement>('button')!;
+    menuButton.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const putAwayRow = root.querySelector<HTMLButtonElement>('[data-testid="board-column-menu-putAway"]');
+    expect(putAwayRow).not.toBeNull();
+    putAwayRow!.click();
+    await flushBoard(fixture);
+
+    expect(api.boardColumnTasks).toHaveBeenCalledWith(
+      'done',
+      expect.objectContaining({ workspaceId: 'workspace-1', page: 1, limit: 1 })
+    );
+    expect(confirmBoard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        messageKey: 'harness.board.putAway.question',
+        params: { n: 5 },
+      })
+    );
+  });
+
+  it('reads again a selected off-screen card after a transient failure', async () => {
+    const params = convertToParamMap({ task: 'flaky' });
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { params: {}, queryParams: { task: 'flaky' }, paramMap: convertToParamMap({}), queryParamMap: params },
+        paramMap: of(convertToParamMap({})),
+        queryParamMap: of(params),
+      },
+    });
+    api.board.mockImplementation(() => of(boardView([])));
+    api.task
+      .mockReturnValueOnce(throwError(() => ({ status: 500, error: 'temporary' })))
+      .mockReturnValueOnce(of(taskView({ id: 'flaky', title: 'Fetched card', status: 'todo' })));
+
+    const fixture = mount();
+    await flushBoard(fixture);
+    expect(api.task).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.selectedTask()).toBeNull();
+
+    boardChanged();
+    await flushBoard(fixture);
+    expect(api.task).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.selectedTask()?.id).toBe('flaky');
+    expect(normalizeText(harnessRoot(fixture).querySelector('[data-testid="board-drawer-title"]')?.textContent)).toBe(
+      'Fetched card'
+    );
+  });
+
   it('with the plugin of the workflows off there is no link', async () => {
     setActivePlugins([]);
     const { fixture, root } = mountRoutedTask({

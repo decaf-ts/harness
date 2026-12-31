@@ -1783,17 +1783,18 @@ export class HarnessBoardPage implements IDecafComponent {
     const q = params.get("q") ?? "";
     const shown = params.get("shown") === "putAway" ? "putAway" : "onBoard";
     const task = params.get("task");
+    const qChanged = q !== this.textFilter().trim();
     const changed =
       agent !== this.agentFilter() ||
       source !== this.sourceFilter() ||
       label !== this.labelFilter() ||
-      q !== this.textFilter() ||
+      qChanged ||
       shown !== this.shown();
     if (changed) {
       this.agentFilter.set(agent);
       this.sourceFilter.set(source);
       this.labelFilter.set(label);
-      this.textFilter.set(q);
+      if (qChanged) this.textFilter.set(q);
       this.shown.set(shown);
     }
     if (task) this.selectedId.set(task);
@@ -1979,7 +1980,10 @@ export class HarnessBoardPage implements IDecafComponent {
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (task) => {
-          if (this.selectedId() === id) this.fetchedTask.set(task);
+          if (this.selectedId() === id) {
+            this.fetchedTask.set(task);
+            this.actionError.set(null);
+          }
         },
         error: (error: unknown) => {
           const status = (error as { status?: number } | null)?.status;
@@ -1990,6 +1994,7 @@ export class HarnessBoardPage implements IDecafComponent {
             this.navigateQuery({ task: null });
             return;
           }
+          this.requestedTaskIds.delete(id);
           this.actionError.set(harnessErrorMessage(error));
         },
       });
@@ -2695,10 +2700,26 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Asks before putting the finished cards of a column away, with the number of the column. */
   private async askPutAway(column: BoardColumnView): Promise<void> {
     if (this.busy()) return;
+    let count = column.total;
+    if (this.filtersActive()) {
+      try {
+        const answer = await firstValueFrom(
+          this.api.boardColumnTasks(column.id, {
+            ...this.scopeParams(),
+            page: 1,
+            limit: 1,
+          })
+        );
+        count = answer.total;
+      } catch (error: unknown) {
+        this.actionError.set(harnessErrorMessage(error));
+        return;
+      }
+    }
     const confirmed = await this.confirmBoard(this.translate, this.injector, {
       titleKey: "harness.board.columnMenu.putAway",
       messageKey: "harness.board.putAway.question",
-      params: { n: column.total },
+      params: { n: count },
     });
     if (!confirmed) return;
     this.archive({ archived: true, columnId: column.id, ...this.scopeParams() });
