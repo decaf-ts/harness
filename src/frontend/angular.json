@@ -34,11 +34,6 @@
                 "output": "assets"
               },
               {
-                "glob": "icons-sprites.svg",
-                "input": "node_modules/@decaf-ts/for-angular/assets",
-                "output": "assets"
-              },
-              {
                 "glob": "*.svg",
                 "input": "node_modules/@decaf-ts/for-angular/assets/images",
                 "output": "assets/images"
@@ -184,11 +179,6 @@
               {
                 "glob": "**/*",
                 "input": "src/assets",
-                "output": "assets"
-              },
-              {
-                "glob": "icons-sprites.svg",
-                "input": "node_modules/@decaf-ts/for-angular/assets",
                 "output": "assets"
               },
               {

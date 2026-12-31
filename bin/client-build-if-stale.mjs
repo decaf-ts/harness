@@ -27,6 +27,7 @@ const plugins = readdirSync(join(ROOT, "plugins"), { withFileTypes: true })
 const sources = [
   ...files(join(ROOT, "src/frontend/src")),
   ...files(join(ROOT, "src/frontend/angular.json")),
+  ...files(join(ROOT, "src/frontend/icons-sprites.keep.txt")),
   ...files(join(ROOT, "src/frontend/tsconfig.app.json")),
   ...files(join(ROOT, "src/shared")),
   ...plugins.flatMap(files),

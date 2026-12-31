@@ -1,0 +1,63 @@
+# Icon names selected at run time by mappings or data, so a text scan of the source cannot see
+# every value directly. '#' starts a comment.
+
+# Open-in-app application kinds (OPEN_IN_APP_KIND_ICONS)
+folder-open
+terminal
+code
+
+# Right-panel and workspace fallbacks
+app-window
+puzzle
+folders
+
+# Provider mark fallback (resolveProviderMark)
+cloud-code
+
+# File tree icon names (fileIconName)
+folder
+folder-open
+file
+file-text
+file-code
+photo
+json
+file-type-pdf
+file-spreadsheet
+file-zip
+
+# Plugin icons (PLUGIN_ICONS and DEFAULT_PLUGIN_ICON)
+robot
+shield-check
+layout-kanban
+world
+terminal-2
+settings
+brand-github
+brand-jira
+coin
+wand
+flask
+checklist
+building-store
+file-search
+layout-dashboard
+git-branch
+webhook
+inbox
+brain
+eye
+file-spreadsheet
+plug-connected
+device-mobile
+history
+player-play
+lock
+restore
+layout-sidebar-right
+tools
+route
+chart-bar
+microphone
+hierarchy-2
+briefcase

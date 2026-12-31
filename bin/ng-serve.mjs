@@ -55,6 +55,7 @@ import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 import devHome from "./dev-home.cjs";
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
 import { main as writePluginList } from "./plugin-list.mjs";
+import { generateSprite } from "./icons-sprite.mjs";
 import { buildParts, isStale } from "./stale-builds.mjs";
 
 const { devHarnessHome } = devHome;
@@ -522,6 +523,10 @@ async function main() {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
   writePluginList();
+  if (existsSync(join(root, "bin", "icons-sprite.mjs"))) {
+    const sprite = generateSprite({ root });
+    console.log(`harness: icons sprite ${sprite.kept} of ${sprite.total} icons`);
+  }
 
   if (!keepCache) {
     clearAngularCache([
