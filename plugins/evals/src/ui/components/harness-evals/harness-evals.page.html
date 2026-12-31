@@ -134,7 +134,9 @@
             <article [class]="theme.tile" data-testid="evals-tile-score">
               <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.avgScore' | translate }}</p>
               <p [class]="theme.tileV" data-slot="tile-value">{{ (latest()?.weightedScore ?? 0).toFixed(2) }}</p>
-              <p [class]="theme.tileS" data-slot="tile-sub">{{ suite.graders.length }} graders</p>
+              <p [class]="theme.tileS" data-slot="tile-sub">
+                {{ 'harness.evals.gradersCount' | translate: { count: suite.graders.length } }}
+              </p>
             </article>
             <article [class]="theme.tile" data-testid="evals-tile-gate">
               <p [class]="theme.tileK" data-slot="tile-label">{{ 'harness.evals.regressionGate' | translate }}</p>

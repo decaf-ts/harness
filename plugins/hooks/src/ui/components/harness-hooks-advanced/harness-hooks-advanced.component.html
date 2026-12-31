@@ -288,7 +288,10 @@
           }
         </ngx-decaf-harness-settings-item>
 
-        <section [class]="theme.sources" aria-label="Hook sources">
+        <section
+          [class]="theme.sources"
+          [attr.aria-label]="'settings.hooks.sourcesTitle' | translate"
+        >
           <div [class]="theme.section">
             <div [class]="theme.actions">
               <h4 [class]="theme.sectionTitle">

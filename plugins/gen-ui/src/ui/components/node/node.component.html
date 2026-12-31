@@ -535,7 +535,7 @@
         }
 
         @case ("breadcrumb") {
-          <nav aria-label="breadcrumb">
+          <nav [attr.aria-label]="t('breadcrumb.label')">
             @for (item of n().items; track $index) {
               <span>{{ item }}</span>
               @if ($index < n().items.length - 1) { <span aria-hidden="true">/</span> }
