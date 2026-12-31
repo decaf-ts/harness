@@ -459,8 +459,7 @@ export class SessionsController {
       const profiles = CoreService.get<AgentProfileService>(
         "harness-agent-profiles"
       );
-      const view = await profiles.getStored(agentProfileId);
-      return view?.name || agentProfileId;
+      return await profiles.displayName(agentProfileId);
     } catch {
       return agentProfileId;
     }

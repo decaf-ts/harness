@@ -403,6 +403,7 @@ export interface TaskFlowDependencies {
   profiles: Pick<
     AgentProfileService,
     | "getStored"
+    | "displayName"
     | "runtimeForRun"
     | "list"
     | "useOpenWork"
@@ -1109,18 +1110,10 @@ export class TaskFlowService extends Service {
     if (existing) return { taskId: existing.id, existing: true };
     let parentId = callerTask?.id;
     if (!parentId && session.orchestration) {
-      const all = await this.deps.tasks.list(
-        { kinds: ["work", "code", "talk"], sessionId },
-        ...args
-      );
-      const main = all.find(
-        (task) =>
-          !task.parentId &&
-          task.sessionId === sessionId &&
-          task.status !== "done" &&
-          task.status !== "cancelled"
-      );
-      parentId = main?.id;
+      const main = await this.deps.tasks.mainTaskOf(sessionId, ...args);
+      if (main && main.status !== "done" && main.status !== "cancelled") {
+        parentId = main.id;
+      }
     }
     const label =
       typeof request?.label === "string" && request.label.trim().length
@@ -6216,12 +6209,7 @@ export class TaskFlowService extends Service {
     agentId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
-    try {
-      const view = await this.deps.profiles.getStored(agentId, ...args);
-      return view?.name || agentId;
-    } catch {
-      return agentId;
-    }
+    return this.deps.profiles.displayName(agentId, ...args);
   }
 
   /**
@@ -9842,8 +9830,8 @@ export class TaskFlowService extends Service {
 
   /**
    * The tasks a wake reads: the ones this conversation asked for, read by
-   * `requesterSessionId`; plus the main task of a lead (of its `sessionId`) and
-   * the task of this conversation (`Session.taskId`), read by id.
+   * `requesterSessionId`; plus the main task of a lead, read by its `sessionId`,
+   * and the task of this conversation (`Session.taskId`), read by id.
    */
   private async wakeTasksOf(
     session: Session,
@@ -9857,19 +9845,10 @@ export class TaskFlowService extends Service {
     const seen = new Set(asked.map((task) => task.id));
     const extra: TaskView[] = [];
     if (session.orchestration) {
-      const scoped = await this.deps.tasks.list(
-        { kinds: TASK_KINDS, sessionId: requester },
-        ...args
-      );
-      for (const task of scoped) {
-        if (
-          !task.parentId &&
-          task.sessionId === requester &&
-          !seen.has(task.id)
-        ) {
-          seen.add(task.id);
-          extra.push(task);
-        }
+      const main = await this.deps.tasks.mainTaskOf(requester, ...args);
+      if (main && !seen.has(main.id)) {
+        seen.add(main.id);
+        extra.push(main);
       }
     }
     if (session.taskId && !seen.has(session.taskId)) {
@@ -10011,14 +9990,17 @@ export class TaskFlowService extends Service {
     }
     if (due.every((task) => task.status === "cancelled")) return;
     if (this.deps.sessions.isTurnRunning?.(requester)) return;
-    const graph = await this.deps.tasks.graph({}, ...args);
     const byId = new Map(tasks.map((task) => [task.id, task]));
+    const dependencies = await this.deps.tasks.dependenciesOfIds(
+      tasks.map((task) => task.id),
+      ...args
+    );
     const needs = new Map<string, string[]>();
-    for (const edge of graph.edges) {
-      if (edge.kind !== "depends") continue;
-      const list = needs.get(edge.from) ?? [];
-      list.push(edge.to);
-      needs.set(edge.from, list);
+    for (const dependency of dependencies) {
+      if (!byId.has(dependency.dependsOnTaskId)) continue;
+      const list = needs.get(dependency.taskId) ?? [];
+      list.push(dependency.dependsOnTaskId);
+      needs.set(dependency.taskId, list);
     }
     const needsOf = (taskId: string): readonly string[] =>
       needs.get(taskId) ?? [];
@@ -10154,14 +10136,17 @@ export class TaskFlowService extends Service {
     } else if (above.runId && (await this.runActive(above, ...args))) {
       return;
     }
-    const graph = await this.deps.tasks.graph({}, ...args);
     const byId = new Map(tasks.map((task) => [task.id, task]));
+    const dependencies = await this.deps.tasks.dependenciesOfIds(
+      tasks.map((task) => task.id),
+      ...args
+    );
     const needs = new Map<string, string[]>();
-    for (const edge of graph.edges) {
-      if (edge.kind !== "depends") continue;
-      const list = needs.get(edge.from) ?? [];
-      list.push(edge.to);
-      needs.set(edge.from, list);
+    for (const dependency of dependencies) {
+      if (!byId.has(dependency.dependsOnTaskId)) continue;
+      const list = needs.get(dependency.taskId) ?? [];
+      list.push(dependency.dependsOnTaskId);
+      needs.set(dependency.taskId, list);
     }
     const needsOf = (taskId: string): readonly string[] =>
       needs.get(taskId) ?? [];

@@ -20,6 +20,7 @@ import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import { runWithRemoteVisitor } from "../../../src/backend/core/context/device-origin";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import { DEVICE_APPROVAL_WAIT_MESSAGE } from "../../../src/backend/core/interaction/PermissionPresetService";
+import { DEVICE_FULL_SESSION_WRITE_MESSAGE } from "../../../src/backend/core/interaction/device-session-write";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import {
   MockLlmClient,
@@ -30,6 +31,7 @@ import {
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../../../src/backend/core/session/liveState";
+import type { AgentHierarchyService } from "../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../../src/backend/core/studio/AgentProfileService";
 import type { TaskFlowService } from "../../../src/backend/core/task/TaskFlowService";
 import type { TaskService } from "../../../src/backend/core/task/TaskService";
@@ -63,6 +65,7 @@ const root = mkdtempSync(join(tmpdir(), "harness-agent-talk-"));
 const workspaceRoot = join(root, "workspace-root");
 const workspacesRoot = join(root, "workspaces");
 const mainWorkspaceDir = join(workspacesRoot, "project");
+const fullWorkspaceDir = join(workspacesRoot, "full");
 const restartWorkspaceDir = join(workspacesRoot, "restart");
 const harnessHome = join(root, "home");
 const restartDataRoot = join(root, "restart-data");
@@ -70,6 +73,7 @@ for (const dir of [
   workspaceRoot,
   workspacesRoot,
   mainWorkspaceDir,
+  fullWorkspaceDir,
   restartWorkspaceDir,
   harnessHome,
   restartDataRoot,
@@ -236,6 +240,53 @@ function consultNotices(
     (event) =>
       event.type === "user/message" && event.payload?.source?.kind === "consult"
   );
+}
+
+interface StoreSelectRecord {
+  filtered: boolean;
+  stack: string;
+}
+
+function watchSelects(
+  service: TaskService,
+  store: "tasks" | "dependencies" | "messages"
+): { records: StoreSelectRecord[]; restore: () => void } {
+  const records: StoreSelectRecord[] = [];
+  const holder = service as unknown as Record<
+    typeof store,
+    () => { select: () => unknown }
+  >;
+  const repo = holder[store]();
+  const originalSelect = repo.select.bind(repo);
+  const spy = vi.spyOn(repo, "select").mockImplementation(() => {
+    const statement = originalSelect() as {
+      whereCondition?: unknown;
+      execute: (...args: unknown[]) => unknown;
+    };
+    const proxy: unknown = new Proxy(statement, {
+      get(target, prop, receiver) {
+        if (prop === "execute") {
+          return (...args: unknown[]) => {
+            records.push({
+              filtered: Boolean(target.whereCondition),
+              stack: new Error("select").stack ?? "",
+            });
+            return Reflect.apply(target.execute, target, args);
+          };
+        }
+        const value = Reflect.get(target, prop, receiver);
+        if (typeof value === "function") {
+          return (...args: unknown[]) => {
+            const result = Reflect.apply(value, target, args);
+            return result === target ? proxy : result;
+          };
+        }
+        return value;
+      },
+    });
+    return proxy;
+  });
+  return { records, restore: () => spy.mockRestore() };
 }
 
 describe("agent talk on the real server", () => {
@@ -1003,6 +1054,10 @@ describe("agent talk on the real server", () => {
       }
     );
     const threadSpy = vi.spyOn(tasks, "wholeThread");
+    const graphSpy = vi.spyOn(tasks, "graph");
+    const taskStore = watchSelects(tasks, "tasks");
+    const dependencyStore = watchSelects(tasks, "dependencies");
+    const messageStore = watchSelects(tasks, "messages");
     await flow.wake(long);
     await waitFor(
       async () => consultNotices(await history(long)).length,
@@ -1014,8 +1069,20 @@ describe("agent talk on the real server", () => {
     await waitTurnEnds(long, 1);
     await waitIdle(long);
     const threadCalls = threadSpy.mock.calls.map((args) => String(args[0]));
+    const graphCalls = graphSpy.mock.calls.map(
+      ([filter]) => filter as Record<string, unknown> | undefined
+    );
+    const storeSelects = [
+      ...taskStore.records,
+      ...dependencyStore.records,
+      ...messageStore.records,
+    ];
     listSpy.mockRestore();
     threadSpy.mockRestore();
+    graphSpy.mockRestore();
+    taskStore.restore();
+    dependencyStore.restore();
+    messageStore.restore();
 
     const wakeCalls = listRecords.filter((record) =>
       (record.stack ?? "").includes("TaskFlowService.wake")
@@ -1024,6 +1091,16 @@ describe("agent talk on the real server", () => {
     for (const record of wakeCalls) {
       const filter = record.filter as { requesterSessionId?: string } | undefined;
       expect(filter?.requesterSessionId, record.stack).toBe(long);
+    }
+    expect(
+      graphCalls.filter((filter) => !filter || !Object.keys(filter).length)
+    ).toHaveLength(0);
+    const wakeSelects = storeSelects.filter((record) =>
+      (record.stack ?? "").includes("TaskFlowService.wake")
+    );
+    expect(wakeSelects.length).toBeGreaterThan(0);
+    for (const record of wakeSelects) {
+      expect(record.filtered, record.stack).toBe(true);
     }
     expect(threadCalls.length).toBeGreaterThan(0);
     for (const id of threadCalls) expect(id).toBe(due.id);
@@ -1036,7 +1113,158 @@ describe("agent talk on the real server", () => {
     expect((await tasks.get(otherTalk.id)).notice).toBe("due");
   });
 
-  it("a limited device answers no approval of a talk", async () => {
+  it("a long lead conversation reads only its own rows", async () => {
+    const lead = await newProfile("Lead Asker");
+    const worker = await newProfile("Lead Worker");
+    const hierarchies = Service.get<AgentHierarchyService>(
+      "harness-agent-hierarchies"
+    );
+    const team = await hierarchies.create({
+      name: "Long lead team",
+      rootAgentId: lead.id,
+      nodes: [{ agentProfileId: worker.id, parentAgentProfileId: lead.id }],
+    });
+    const opened = await call("POST", "/orchestrations", {
+      workspaceId,
+      teamId: team.id,
+      title: "Long lead chat",
+    });
+    expect(opened.status, opened.text).toBe(201);
+    const leadSession = String(opened.body.sessionId);
+    const mainTask = await tasks.create({
+      title: "Long lead main task",
+      description: "The main task of the lead",
+      status: "in_progress",
+      kind: "work",
+      workspaceId,
+      agentProfileId: lead.id,
+    });
+    await tasks.settle(mainTask.id, {
+      sessionId: leadSession,
+      teamId: team.id,
+    });
+    for (let index = 0; index < 200; index += 1) {
+      const talk = await tasks.createTalk({
+        title: `Ended lead talk ${index}`,
+        description: `Old lead request ${index}`,
+        agentProfileId: worker.id,
+        requesterSessionId: leadSession,
+        workspaceId,
+      });
+      await tasks.settle(talk.id, { status: "done", notice: "sent" });
+    }
+    const due = await tasks.createTalk({
+      title: "The lead answer due",
+      description: "The lead question that waits",
+      agentProfileId: worker.id,
+      requesterSessionId: leadSession,
+      workspaceId,
+    });
+    await tasks.say({
+      taskId: due.id,
+      kind: "report",
+      author: worker.id,
+      text: "LEAD_LONG_ANSWER",
+    });
+    await tasks.settle(due.id, { status: "done", notice: "due" });
+    const otherAsker = await newProfile("Lead Other");
+    const other = await openMain(otherAsker.id);
+    const otherTalk = await tasks.createTalk({
+      title: "Other lead answer due",
+      description: "Other lead question",
+      agentProfileId: worker.id,
+      requesterSessionId: other.sessionId,
+      workspaceId,
+    });
+    await tasks.say({
+      taskId: otherTalk.id,
+      kind: "report",
+      author: worker.id,
+      text: "LEAD_OTHER_ANSWER",
+    });
+    await tasks.settle(otherTalk.id, { status: "done", notice: "due" });
+    for (let index = 0; index < 5_000; index += 1) {
+      await sessions.append(leadSession, "request/context", { index });
+    }
+    expect((await history(leadSession)).length).toBeGreaterThanOrEqual(5_000);
+
+    const listRecords: Array<{ filter: unknown; stack?: string }> = [];
+    const realList = tasks.list.bind(tasks);
+    const listSpy = vi.spyOn(tasks, "list").mockImplementation(
+      async (filter, ...rest) => {
+        listRecords.push({ filter, stack: new Error("list").stack ?? "" });
+        return realList(filter, ...rest);
+      }
+    );
+    const graphSpy = vi.spyOn(tasks, "graph");
+    const taskStore = watchSelects(tasks, "tasks");
+    const dependencyStore = watchSelects(tasks, "dependencies");
+    const messageStore = watchSelects(tasks, "messages");
+    await flow.wake(leadSession);
+    const wakeMessage = async (): Promise<Record<string, any> | undefined> =>
+      (await history(leadSession)).find(
+        (event) =>
+          event.type === "user/message" &&
+          String(event.payload?.content ?? "").includes("LEAD_LONG_ANSWER")
+      );
+    await waitFor(
+      wakeMessage,
+      (event) => Boolean(event),
+      60_000,
+      50
+    );
+    await waitRequests(leadSession, 1);
+    await waitTurnEnds(leadSession, 1);
+    await waitIdle(leadSession);
+    const graphCalls = graphSpy.mock.calls.map(
+      ([filter]) => filter as Record<string, unknown> | undefined
+    );
+    const storeSelects = [
+      ...taskStore.records,
+      ...dependencyStore.records,
+      ...messageStore.records,
+    ];
+    listSpy.mockRestore();
+    graphSpy.mockRestore();
+    taskStore.restore();
+    dependencyStore.restore();
+    messageStore.restore();
+
+    const wakeCalls = listRecords.filter((record) =>
+      (record.stack ?? "").includes("TaskFlowService.wake")
+    );
+    expect(wakeCalls.length).toBeGreaterThan(0);
+    for (const record of wakeCalls) {
+      const filter = record.filter as
+        | { requesterSessionId?: string; sessionId?: string }
+        | undefined;
+      expect(
+        filter?.requesterSessionId === leadSession ||
+          filter?.sessionId === leadSession,
+        record.stack
+      ).toBe(true);
+    }
+    expect(
+      graphCalls.filter((filter) => !filter || !Object.keys(filter).length)
+    ).toHaveLength(0);
+    for (const filter of graphCalls) {
+      expect(filter?.sessionId, JSON.stringify(filter)).toBe(leadSession);
+    }
+    const wakeSelects = storeSelects.filter((record) =>
+      (record.stack ?? "").includes("TaskFlowService.wake")
+    );
+    expect(wakeSelects.length).toBeGreaterThan(0);
+    for (const record of wakeSelects) {
+      expect(record.filtered, record.stack).toBe(true);
+    }
+    const content = String((await wakeMessage())?.payload?.content ?? "");
+    expect(content).toContain(`- ${worker.name} [${due.id}]:`);
+    expect(content).toContain("LEAD_LONG_ANSWER");
+    expect(content).not.toContain("LEAD_OTHER_ANSWER");
+    expect((await tasks.get(otherTalk.id)).notice).toBe("due");
+  });
+
+  it("a limited device waits for a widening approval of a talk", async () => {
     const asker = await newProfile("Device Asker");
     const target = await newProfile("Device Agent", {
       toolsMode: "only",
@@ -1136,6 +1364,322 @@ describe("agent talk on the real server", () => {
     expect(String(notice?.payload?.content)).toContain(
       "WIDENED_AFTER_APPROVAL"
     );
+  });
+});
+
+describe("a talk on a server in full mode", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+  let mock: MockLlmService;
+  let profiles: AgentProfileService;
+  let sessions: SessionLogService;
+  let tasks: TaskService;
+  let flow: TaskFlowService;
+  let registry: WorkspaceRegistry;
+  let workspaceId = "";
+  let counter = 0;
+
+  async function call(
+    method: string,
+    path: string,
+    body?: unknown
+  ): Promise<{ status: number; body: any; text: string }> {
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${TOKEN}`,
+    };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    return request(`${baseUrl}${path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+
+  async function callWithApproval(
+    method: string,
+    path: string,
+    body?: unknown
+  ): Promise<{ status: number; body: any; text: string }> {
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${TOKEN}`,
+      ...APPROVAL_HEADERS,
+    };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    return request(`${baseUrl}${path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+
+  async function newProfile(
+    prefix: string,
+    extra: Record<string, unknown> = {}
+  ): Promise<any> {
+    counter += 1;
+    const name = `${prefix} ${counter}`;
+    return profiles.create({
+      name,
+      description: `${prefix} description`,
+      persona: `${prefix.toUpperCase().replace(/[^A-Z0-9]+/g, "_")}_${counter}_PERSONA`,
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+      ...extra,
+    });
+  }
+
+  async function callNameOf(profileId: string): Promise<string> {
+    const list = await profiles.list();
+    const names = agentCallNames(list);
+    return names.get(profileId) ?? profileId;
+  }
+
+  const history = async (sessionId: string): Promise<any[]> =>
+    sessions.history(sessionId);
+
+  const waitIdle = async (sessionId: string): Promise<void> => {
+    const api = await sessionsApi(server);
+    await api.whenIdle(sessionId);
+  };
+
+  const waitTurnEnds = async (
+    sessionId: string,
+    count: number
+  ): Promise<void> => {
+    await waitFor(
+      async () =>
+        (await history(sessionId)).filter(
+          (event) => event.type === "turn/end"
+        ).length,
+      (value: number) => value >= count,
+      30_000,
+      25
+    );
+  };
+
+  const waitToolResults = async (
+    sessionId: string,
+    count: number
+  ): Promise<ToolResult[]> =>
+    waitFor(
+      async () =>
+        (await history(sessionId))
+          .filter((event) => event.type === "tool/result")
+          .map((event) => event.payload.result as ToolResult),
+      (list) => list.length >= count,
+      30_000,
+      25
+    );
+
+  beforeAll(async () => {
+    clearServices();
+    process.env.HARNESS__SANDBOX__MODE = "danger-full-access";
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: "agent-talk-full" },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "web",
+      patchPath: false,
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [...DEFAULT_ENABLED_PLUGINS],
+    });
+    baseUrl = serverUrl(server);
+    const selector = Service.get<LlmSelector>("harness-llm");
+    await selector.ensureReady();
+    mock = selector.providerService as unknown as MockLlmService;
+    profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    sessions = Service.get<SessionLogService>("harness-sessions");
+    tasks = Service.get<TaskService>("harness-tasks");
+    flow = Service.get<TaskFlowService>("harness-task-flow");
+    registry = Service.get<WorkspaceRegistry>("harness-workspace-registry");
+    const created = await call("POST", "/workspaces", {
+      path: fullWorkspaceDir,
+      title: "Agent talk full",
+    });
+    expect(created.status, created.text).toBe(201);
+    workspaceId =
+      created.body.workspace?.workspaceId ?? created.body.workspaceId ?? "";
+    expect(workspaceId.length).toBeGreaterThan(0);
+  });
+
+  afterEach(async () => {
+    releaseHolds();
+    personaScripts.clear();
+    clearMockQueue(mock);
+    if (tasks && flow) {
+      const open = (await tasks.list({ kinds: ["talk"] }).catch(() => []))
+        .filter(
+          (task) => task.status !== "done" && task.status !== "cancelled"
+        );
+      for (const talk of open) {
+        await flow
+          .cancel(talk.id, { by: "test", reason: "cleanup" })
+          .catch(() => undefined);
+      }
+      if (open.length) {
+        await waitFor(
+          async () =>
+            (await tasks.list({ kinds: ["talk"] }).catch(() => [])).filter(
+              (task) =>
+                task.status !== "done" && task.status !== "cancelled"
+            ).length,
+          (count: number) => count === 0,
+          15_000,
+          25
+        ).catch(() => undefined);
+      }
+    }
+    await sleep(60);
+  });
+
+  afterAll(async () => {
+    await server?.close();
+    clearServices();
+    process.env.HARNESS__SANDBOX__MODE = "workspace-write";
+  });
+
+  it("a limited device answers no approval of a talk", async () => {
+    const asker = await newProfile("Full Device Asker");
+    const target = await newProfile("Full Device Agent", {
+      toolsMode: "only",
+      tools: ["fs_write"],
+    });
+    scriptPersona(
+      String(target.persona),
+      {
+        toolCalls: [
+          {
+            id: "call-device-write",
+            name: "fs_write",
+            arguments: JSON.stringify({
+              path: "device-talk.txt",
+              content: "WRITTEN_AFTER_APPROVAL",
+            }),
+          },
+        ],
+        finishReason: "tool-calls",
+      },
+      { text: "WRITTEN_AFTER_APPROVAL", finishReason: "stop" }
+    );
+    const targetCall = await callNameOf(target.id);
+    const opened = await call("POST", "/agent-conversations", {
+      agentId: asker.id,
+      workspaceId,
+    });
+    expect(opened.status, opened.text).toBe(201);
+    const mainSessionId = String(opened.body.sessionId);
+    expect(mock.pendingResponses).toBe(0);
+    mock.enqueue({
+      toolCalls: [
+        {
+          id: "call-device-talk",
+          name: "task_talk",
+          arguments: JSON.stringify({
+            agent: targetCall,
+            message: "write the file",
+          }),
+        },
+      ],
+      finishReason: "tool-calls",
+    });
+    const sent = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(mainSessionId)}/messages`,
+      { content: `@agent:${targetCall} write the file` }
+    );
+    expect(sent.status, sent.text).toBe(201);
+    const results = await waitToolResults(mainSessionId, 1);
+    expect(results[0].isError).toBe(false);
+    const talkId = String(parseResult(results[0])?.taskId ?? "");
+    expect(talkId).toBeTruthy();
+    const talk = await waitFor(
+      () => tasks.get(talkId),
+      (task) => Boolean(task?.sessionId),
+      30_000,
+      25
+    );
+    const workSessionId = String(talk.sessionId);
+    const pending = await waitFor(
+      async () =>
+        (
+          await call(
+            "GET",
+            `/sessions/${encodeURIComponent(mainSessionId)}/approvals`
+          )
+        ).body as Array<Record<string, any>>,
+      (list) => Array.isArray(list) && list.length > 0,
+      30_000,
+      25
+    );
+    const request = pending[0];
+    expect(request.sessionId).toBe(workSessionId);
+    expect(request.tool).toBe("fs_write");
+    expect((await registry.liveState(mainSessionId)).waiting).toBe(true);
+
+    const limited: RemoteVisitor = {
+      id: "device-1",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const headers = {
+      ...APPROVAL_HEADERS,
+      [REMOTE_VISITOR]: limited,
+    } as unknown as ApprovalAccessHeaders;
+    let refusal: unknown;
+    try {
+      await runWithRemoteVisitor(limited, () =>
+        new ApprovalsController().respond(
+          String(request.id),
+          { approved: true },
+          headers
+        )
+      );
+    } catch (error: unknown) {
+      refusal = error;
+    }
+    expect(refusal).toBeInstanceOf(ComputerOnlyError);
+    expect((refusal as ComputerOnlyError).code).toBe(403);
+    expect((refusal as ComputerOnlyError).message).toContain(
+      DEVICE_FULL_SESSION_WRITE_MESSAGE
+    );
+    const still = (
+      await call(
+        "GET",
+        `/sessions/${encodeURIComponent(mainSessionId)}/approvals`
+      )
+    ).body as Array<Record<string, any>>;
+    expect(still.some((row) => row.id === request.id)).toBe(true);
+    expect((await tasks.get(talkId)).status).toBe("in_progress");
+    expect((await registry.liveState(mainSessionId)).waiting).toBe(true);
+
+    const answer = await callWithApproval(
+      "POST",
+      `/approvals/${encodeURIComponent(String(request.id))}`,
+      { approved: true }
+    );
+    expect(answer.status, answer.text).toBeLessThan(400);
+    await waitFor(
+      () => tasks.get(talkId),
+      (task) => task.status === "done",
+      30_000,
+      25
+    );
+    await waitTurnEnds(mainSessionId, 2);
+    await waitIdle(mainSessionId);
+    const notice = consultNotices(await history(mainSessionId))[0];
+    expect(String(notice?.payload?.content)).toContain(
+      "WRITTEN_AFTER_APPROVAL"
+    );
+    const written = join(fullWorkspaceDir, "device-talk.txt");
+    await waitFor(
+      () => existsSync(written),
+      (present) => present === true,
+      15_000,
+      25
+    );
+    expect(readFileSync(written, "utf8")).toBe("WRITTEN_AFTER_APPROVAL");
   });
 });
 

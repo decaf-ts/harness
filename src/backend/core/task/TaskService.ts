@@ -942,6 +942,57 @@ export class TaskService extends Service {
   }
 
   /**
+   * @description Read the main task of one conversation
+   * @summary Queries the rows of the conversation by its `sessionId`; the main task is the
+   * work, code or talk row without a parent. No other task is read.
+   * @param {string} sessionId - the conversation id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView | undefined>} the main task, or undefined when the conversation has none.
+   * @category Tasks
+   */
+  async mainTaskOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const id = optionalText(sessionId, "sessionId", 120);
+    if (!id) return undefined;
+    const rows = (await this.tasks()
+      .select()
+      .where(Condition.attr<Task>("sessionId").eq(id))
+      .execute(...args)) as Task[];
+    const main = rows.find((row) => {
+      if (row.parentId) return false;
+      const kind = row.kind ?? "work";
+      return kind === "work" || kind === "code" || kind === "talk";
+    });
+    return main ? this.view(main, undefined, { finished: false }) : undefined;
+  }
+
+  /**
+   * @description Read the dependencies of some tasks by their task ids
+   * @summary Queries only the dependency rows whose `taskId` is one of the given ids; no task row is read.
+   * @param {readonly string[]} taskIds - the task ids whose dependencies are read.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskDependency[]>} the dependency rows of those tasks.
+   * @category Tasks
+   */
+  async dependenciesOfIds(
+    taskIds: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskDependency[]> {
+    const ids = [
+      ...new Set(
+        taskIds.filter((id) => typeof id === "string" && id.length > 0)
+      ),
+    ];
+    if (!ids.length) return [];
+    return (await this.dependencies()
+      .select()
+      .where(Condition.attr<TaskDependency>("taskId").in(ids))
+      .execute(...args)) as TaskDependency[];
+  }
+
+  /**
    * @description Read one page of tasks of the given statuses, the last changed first
    * @summary Ordered by `updatedAt` descending, then `id` ascending, so a page
    * never repeats or skips a task; the rows of the kinds of {@link OFF_BOARD_KINDS} are left out.

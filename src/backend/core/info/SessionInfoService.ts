@@ -236,8 +236,7 @@ export class SessionInfoService extends Service {
       const profiles = Service.get<AgentProfileService>(
         "harness-agent-profiles"
       );
-      const view = await profiles.getStored(agentProfileId, ...args);
-      return view?.name || agentProfileId;
+      return await profiles.displayName(agentProfileId, ...args);
     } catch {
       return agentProfileId;
     }
