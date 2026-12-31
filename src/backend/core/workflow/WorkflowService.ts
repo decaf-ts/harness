@@ -151,7 +151,9 @@ interface AgenticRunsLike {
 
 /** The part of the cost service a workflow block reads. */
 interface WorkflowCostRowsLike {
-  rows(): Array<WorkflowCostRowLike & { runId?: string; blockId?: string }>;
+  rows(): Array<
+    WorkflowCostRowLike & { id: string; runId?: string; blockId?: string }
+  >;
 }
 
 const TERMINAL_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
@@ -2320,6 +2322,7 @@ export class WorkflowService extends Service {
           ? undefined
           : tryService<AgenticRunsLike>("harness-agentic-runs");
       let workflowName: string | undefined;
+      const countedCosts = new Set<string>();
       const runAgent: WorkflowExecutorOptions["runAgent"] = agentic
         ? async (blockRequest) => {
             const agentId = optionalText(blockRequest.agent.id, "agentId", 200);
@@ -2434,8 +2437,11 @@ export class WorkflowService extends Service {
               const costRows = tryService<WorkflowCostRowsLike>("harness-cost");
               const costs = (costRows?.rows() ?? []).filter(
                 (row) =>
-                  row.runId === run.id && row.blockId === blockRequest.blockId
+                  row.runId === run.id &&
+                  row.blockId === blockRequest.blockId &&
+                  !countedCosts.has(row.id)
               );
+              for (const row of costs) countedCosts.add(row.id);
               const usage: LlmUsage = {
                 inputTokens: started.usage.inputTokens,
                 outputTokens: started.usage.outputTokens,

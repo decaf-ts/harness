@@ -8,7 +8,11 @@ import {
 import type { SubprocessService } from "../tools/SubprocessService";
 import { WorkflowRunError } from "./errors";
 import { readPath } from "./executor";
-import { parseLimitNumber } from "./limits";
+import {
+  DEFAULT_COMMAND_MINUTES,
+  WORKFLOW_LIMIT_RANGES,
+  parseLimitNumber,
+} from "./limits";
 import type { WorkflowBlock, WorkflowDocument } from "./types";
 
 /** Longest text of one value of the run placed in the environment, in characters. */
@@ -19,12 +23,6 @@ const OUTPUT_MAX_CHARS = 20_000;
 const TAIL_LINES = 20;
 /** Longest one line of the failure text, in characters. */
 const LINE_MAX_CHARS = 500;
-/** Minutes of a command when `config.timeoutMinutes` is absent or not a number. */
-const DEFAULT_MINUTES = 10;
-/** Fewest minutes a command may run. */
-const MIN_MINUTES = 1;
-/** Most minutes a command may run. */
-const MAX_MINUTES = 600;
 
 const VALUE_PATTERN = /\{\{\s*([\w.]+)\s*\}\}/g;
 
@@ -145,10 +143,11 @@ export function commandMinutes(
   block: Pick<WorkflowBlock, "config"> | undefined
 ): number {
   const parsed = parseLimitNumber((block?.config ?? {})["timeoutMinutes"]);
-  if (parsed === undefined) return DEFAULT_MINUTES;
+  if (parsed === undefined) return DEFAULT_COMMAND_MINUTES;
   const whole = Math.trunc(parsed);
-  if (whole < MIN_MINUTES) return MIN_MINUTES;
-  if (whole > MAX_MINUTES) return MAX_MINUTES;
+  const { min, max } = WORKFLOW_LIMIT_RANGES.timeoutMinutes;
+  if (whole < min) return min;
+  if (whole > max) return max;
   return whole;
 }
 

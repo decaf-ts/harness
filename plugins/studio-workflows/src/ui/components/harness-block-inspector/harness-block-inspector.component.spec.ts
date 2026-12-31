@@ -247,6 +247,9 @@ describe('HarnessBlockInspector', () => {
     expect(
       normalizeText(root.querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent)
     ).toContain('harness.workflow.inspector.exec.onFailure');
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent)
+    ).toContain('name=Review');
 
     const maxOut = root.querySelector('[data-testid="inspector-exec-max-out"] input') as HTMLInputElement;
     const cap = root.querySelector('[data-testid="inspector-exec-cap"] input') as HTMLInputElement;

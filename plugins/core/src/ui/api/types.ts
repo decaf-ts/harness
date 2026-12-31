@@ -2165,7 +2165,7 @@ export interface WorkflowBlockResult {
   output?: string;
   branch?: 'true' | 'false' | 'failed';
   error?: string;
-  /** Tries the block ran when it retries; absent is one try. */
+  /** Tries the block ran; absent for blocks that do not loop in tries. */
   attempts?: number;
   /** A failed block that took the route `failed` and let the run go on. */
   routed?: boolean;

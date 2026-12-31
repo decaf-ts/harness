@@ -479,6 +479,13 @@ describe('HarnessWorkflowCanvas', () => {
               attempts: 2,
               error: 'provider exploded',
             },
+            {
+              nodeId: 'agent',
+              kind: 'agent',
+              status: 'succeeded',
+              attempts: 1,
+              output: 'once',
+            },
           ],
           capUnknown: true,
         })
@@ -491,6 +498,7 @@ describe('HarnessWorkflowCanvas', () => {
     expect(badge).not.toBeNull();
     expect(normalizeText(badge?.textContent)).toContain('harness.workflow.run.attempts');
     expect(normalizeText(badge?.textContent)).toContain('n=2');
+    expect(byTestId(fixture, 'workflow-block-attempts-agent')).toBeNull();
 
     const alert = byTestId(fixture, 'workflow-run-cap-unknown');
     expect(alert).not.toBeNull();

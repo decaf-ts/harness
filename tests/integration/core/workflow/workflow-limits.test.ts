@@ -10,6 +10,7 @@ import type {
   WorkflowCostSink,
 } from "../../../../src/backend/core/workflow/executor";
 import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
+import { Injectables } from "@decaf-ts/injectable-decorators";
 import { bootStudioWorkflowUnit, type StudioWorkflowUnit } from "./support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Mock } from "vitest";
@@ -357,5 +358,82 @@ describe("Workflow block limits", () => {
     expect(cancelled.cancelled).toBe(true);
     expect(run.status).toBe("cancelled");
     expect(stream).toHaveBeenCalledTimes(1);
+  });
+
+  it("an agent block that retries counts each try once, also for the cap", async () => {
+    const agent = await unit.agents.create({
+      name: "Limits agent",
+      persona: "You answer briefly.",
+      provider: "deepseek",
+      model: "deepseek-chat",
+    });
+    const document = (config: Record<string, unknown>): WorkflowDocument => ({
+      nodes: [
+        { id: "trigger", kind: "trigger" },
+        { id: "agent", kind: "agent", agentId: agent.id, prompt: "Work", config },
+        { id: "notify", kind: "notify", message: "{{last}}" },
+      ],
+      edges: [
+        { from: "trigger", to: "agent" },
+        { from: "agent", to: "notify" },
+      ],
+      entry: "trigger",
+    });
+    const agenticKey = Symbol.for("harness-agentic-runs");
+    const cache = (
+      Injectables.getRegistry() as unknown as {
+        cache: Record<symbol, { instance?: unknown }>;
+      }
+    ).cache;
+    let tries = 0;
+    const start = vi.fn(async (request: any) => {
+      tries += 1;
+      unit.cost.record({
+        provider: "deepseek",
+        model: "deepseek-chat",
+        usage: { inputTokens: 1000, outputTokens: 0 },
+        pricing: { inputPerMillion: 100, outputPerMillion: 0, currency: "USD" },
+        runId: request.block.runId,
+        blockId: request.block.blockId,
+        agentId: request.rootAgentId,
+      });
+      return {
+        status: "succeeded",
+        content: tries === 1 ? "no" : "ok",
+        usage: { inputTokens: 1000, outputTokens: 0, totalTokens: 1000 },
+      };
+    });
+    delete cache[agenticKey];
+    Injectables.register({ start }, agenticKey, { singleton: true }, true);
+    try {
+      const retried = await unit.workflows.create({
+        name: "Agent retry flow",
+        document: document({ retries: 1, retrySeconds: 0, exit: 'last == "ok"' }),
+      });
+      const run = await unit.workflows.run(retried.id, { input: "go" });
+      expect(run.status).toBe("succeeded");
+      expect(start).toHaveBeenCalledTimes(2);
+      expect(run.totalCost).toBeCloseTo(0.2);
+      expect(run.costByBlock.agent.calls).toBe(2);
+      expect(run.costByBlock.agent.totalCost).toBeCloseTo(0.2);
+
+      tries = 0;
+      const capped = await unit.workflows.create({
+        name: "Agent cap flow",
+        document: document({
+          retries: 1,
+          retrySeconds: 0,
+          exit: 'last == "ok"',
+          cap: 0.15,
+        }),
+      });
+      const cappedRun = await unit.workflows.run(capped.id, { input: "go" });
+      expect(cappedRun.status).toBe("failed");
+      expect(cappedRun.error).toContain("The block reached its cap of 0.15");
+      expect(cappedRun.totalCost).toBeCloseTo(0.2);
+      expect(cappedRun.costByBlock.agent.calls).toBe(2);
+    } finally {
+      delete cache[agenticKey];
+    }
   });
 });
