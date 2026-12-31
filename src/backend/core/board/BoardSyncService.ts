@@ -106,6 +106,8 @@ export interface BoardTicketEvent {
   task: TaskView;
   sourceId: string;
   type: "new" | "moved";
+  /** True for every ticket of the first reading of a binding. */
+  first: boolean;
   from?: string;
   to?: string;
 }
@@ -1557,6 +1559,33 @@ export class BoardSyncService extends Service {
         }
       })
       .catch(() => undefined);
+  }
+
+  /**
+   * @description Whether a reading is the first one of a binding
+   * @summary True when the log of the source holds no row of the binding yet,
+   * so no row of its log is older than the reading about to start. The rows a
+   * reading writes are not counted for that reading: this is asked before the
+   * first one is written.
+   * @param {string} sourceId - registered source id.
+   * @param {string} bindingId - binding of the reading; `""` for the environment.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} `true` for the first reading of the binding.
+   */
+  async isFirstReading(
+    sourceId: string,
+    bindingId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    await this.logCtx(args, "isFirstReading", true);
+    const cached = this.rowCaches.get(sourceId);
+    const rows =
+      cached ??
+      (await this.loadRowsOf(sourceId, ...args).catch(
+        () => [] as BoardSyncRow[]
+      ));
+    const id = bindingId ?? "";
+    return !rows.some((row) => (row.bindingId ?? "") === id);
   }
 
   /**

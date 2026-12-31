@@ -502,7 +502,14 @@ export class BoardService extends Service {
         `Board source "${sourceId}" returned a non-array intake payload`
       );
     }
-    return this.processItems(sourceId, provider, items, intakeScope, ...args);
+    return this.processItems(
+      sourceId,
+      provider,
+      items,
+      intakeScope,
+      undefined,
+      ...args
+    );
   }
 
   /**
@@ -532,7 +539,7 @@ export class BoardService extends Service {
       );
     }
     const intakeScope = await this.intakeScope(provider.provider, options, ...args);
-    return this.processItems(sourceId, provider, items, intakeScope, ...args);
+    return this.processItems(sourceId, provider, items, intakeScope, false, ...args);
   }
 
   private syncService(): BoardSyncService | undefined {
@@ -556,6 +563,7 @@ export class BoardService extends Service {
     provider: BoardSourceProvider,
     items: ExternalTaskInput[],
     intakeScope: BoardIntakeScope | undefined,
+    firstReading: boolean | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<BoardIntakeResult> {
     const scopeProjectId = intakeScope
@@ -566,6 +574,12 @@ export class BoardService extends Service {
     const config = binding ? sourceConfigOf(binding.config) : sourceConfigOf({});
     const columnScope = scopeProjectId ? { projectId: scopeProjectId } : {};
     const log = this.syncService();
+    const first =
+      typeof firstReading === "boolean"
+        ? firstReading
+        : log
+          ? await log.isFirstReading(sourceId, bindingId, ...args)
+          : false;
     const record = async (
       outcome: "created" | "updated" | "skipped" | "failed",
       text: string,
@@ -640,7 +654,7 @@ export class BoardService extends Service {
           externalId,
           item,
           reconciled,
-          { sourceId, bindingId, config, scopeProjectId, log },
+          { sourceId, bindingId, config, scopeProjectId, log, first },
           ...args
         );
         byExternal.set(externalId, updated);
@@ -692,7 +706,7 @@ export class BoardService extends Service {
           externalId,
           item,
           false,
-          { sourceId, bindingId, config, scopeProjectId, log },
+          { sourceId, bindingId, config, scopeProjectId, log, first },
           ...args
         );
         byExternal.set(externalId, updated);
@@ -732,7 +746,7 @@ export class BoardService extends Service {
       byId.set(created.id, created);
       imported.push(created);
       await record("created", item.title ?? externalId, externalId, created.id);
-      log?.notifyTicket({ task: created, sourceId, type: "new" });
+      log?.notifyTicket({ task: created, sourceId, type: "new", first });
       if (action === "run") {
         await record(
           "skipped",
@@ -756,6 +770,7 @@ export class BoardService extends Service {
       config: BoardSourceConfig;
       scopeProjectId?: string;
       log?: BoardSyncService;
+      first: boolean;
     },
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView> {
@@ -815,6 +830,7 @@ export class BoardService extends Service {
         task: updated,
         sourceId: context.sourceId,
         type: "moved",
+        first: context.first,
         from: storedStatus,
         to: incoming,
       });
