@@ -413,6 +413,25 @@ describe("AI plugin bundles (unit)", () => {
       }
     });
 
+    it("keeps the built-in price behind a price typed before the bundle started", () => {
+      delete process.env.HARNESS__AI__COST;
+      resetService("harness-ai-routing");
+      resetService("harness-cost");
+      const cost = Service.get<CostService>("harness-cost");
+      const typed = { inputPerMillion: 2, outputPerMillion: 8, currency: "USD" };
+      cost.setModelPrices("typed", "openai", { "gpt-5-mini": typed });
+      const { effects } = mount(new LlmSelector());
+      try {
+        expect(cost.priceFor("openai", "gpt-5-mini")).toEqual(typed);
+        cost.setModelPrices("typed", "openai");
+        expect(cost.priceFor("openai", "gpt-5-mini")).toEqual(
+          BUILTIN_MODEL_PRICING[priceKey("openai", "gpt-5-mini")]
+        );
+      } finally {
+        unmount(effects);
+      }
+    });
+
     it("records a priced cost row for every current catalog model", async () => {
       delete process.env.HARNESS__AI__COST;
       resetService("harness-ai-routing");

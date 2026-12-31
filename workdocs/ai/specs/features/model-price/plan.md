@@ -24,6 +24,15 @@ models.dev catalog for a provider whose address it knows, and calls are priced f
 - `harness-ui-components`, `harness-ui` - the model window and its README
 - `rules/frontend.md` - UI change in an existing codebase
 
+## Evidence
+
+- Address matching: the catalog of 2026-12-31 has 330 providers; 25 name no `api` (openai, anthropic, google, groq, mistral, xai among them) and 10 hosts are shared by two entries. Those without `api` use `OFFICIAL_ADDRESSES` in `plugins/providers/src/backend/services/price-catalog.ts`, taken from the default `baseURL` of each AI SDK package; shared addresses must agree (criterion 13); no address, no price.
+- Run-time prices did not reach core: `ProvidersService.register` (`ProvidersService.ts:1617`, contribution at `:1644`) sends no pricing, and `ai.bundle.ts:70` reads the providers once. They now go by `applyPrices` (`ProvidersService.ts:1664`).
+- Reasoning is inside the output tokens: `LlmService.ts:1010-1041` keeps `completion_tokens` as output and reads `reasoning_tokens` from its details; `sdk-client.ts:193-203` does the same from the SDK totals; `pricing.ts:75` would add a reasoning rate on top.
+- Size: the egress helper (`EgressFetchOptions` of `@decaf-ts/integrations/web`) has no cap, `boundedText` (`connection-test.ts:576`) stopped at 1 MiB (`:43`) and now takes a maximum; the file is 7,576,767 bytes.
+- Zero and missing: 519 rows have input and output 0 and are unknown; a missing cache rate would cost 0, so it takes the input rate, as `CostReportService.nextCall` does.
+- Budget and estimate readers of `priceFor`: `BudgetGate.ts:378,385`, `CostReportService.ts:622`.
+
 ## Shape
 
 Reuses `LlmTokenPrice`, `computeCost`, the model window and the plugin's egress helpers; the rules

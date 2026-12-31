@@ -5,7 +5,7 @@ Run node: `npx vitest run tests/unit/core/cost/price-layers.test.ts plugins/prov
 Run screen: `npm run test:frontend -- "../../../plugins/providers/src/ui/components/models/models.component.spec.ts"`
 Plan: `workdocs/ai/specs/features/model-price/plan.md`
 
-13 checks in 2 slices · 3 one-way doors · 0 open
+14 checks in 2 slices · 3 one-way doors · 0 open
 
 ## Checks
 
@@ -52,6 +52,9 @@ Proof: run node | ✓ PriceCatalog asks once, only for an address it could know,
 **C13** - A limited device is refused `POST /providers` and `PUT /providers/:id` (403): neither is in the list of its routes (Surface)
 Proof: run node | ✓ prices of the registered models is not saved by a limited device
 
+**C14** - A price typed before the `ai` bundle starts wins, and the built-in one is still there when it is cleared (AC 9)
+Proof: run node | ✓ keeps the built-in price behind a price typed before the bundle started
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -79,6 +82,6 @@ Proof: run node | ✓ prices of the registered models is not saved by a limited 
 
 - **Settled mid-build:** none
 - **Dispatched:** none - the Verifier is run by the caller
-- **Boundary:** C1-C13 closed by the commit of this file
+- **Boundary:** C1-C14 closed by the commit of this file
 - **Abandoned:** none
 - **Walked:** opened `/settings/providers` of the built server with a scratch home, opened the pencil of a model, saw the three price fields with the stored values, emptied the output price and saved (refusal on that field), saved 0.15/0.6 (stored), opened a 0/0 model (shows 0)
