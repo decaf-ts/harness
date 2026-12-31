@@ -160,6 +160,9 @@ describe("general settings rules", () => {
     ["closeToTray", null],
     ["startWithComputer", "true"],
     ["startWithComputer", 0],
+    ["sessionDays", "abc"],
+    ["sessionDays", "4000"],
+    ["sessionDays", "-1"],
   ])("refuses %s = %s and names the field", (field, value) => {
     let error: any;
     try {

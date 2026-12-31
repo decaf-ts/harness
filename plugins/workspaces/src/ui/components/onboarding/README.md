@@ -2,19 +2,20 @@
 
 `ngx-decaf-harness-workspaces-onboarding`: content of the first-workspace step of the onboarding
 window (slot `onboarding.step`, panel `workspaces.onboarding`, order 30, skippable). The window
-draws the title, the description, the buttons (Create and start, Skip) and the status line; this
-component draws only the fields.
+draws the title, the description, the buttons ("Next"/"Próximo" on this step, Skip) and the status
+line; this component draws only the fields.
 
 - The required folder field is the core `ngx-decaf-harness-folder-field`: "Choose" opens the shared
   `ngx-decaf-harness-folder-browser` below the row and closes it when pressed again; "Use this
   folder" fills the field and moves focus to the input. Escape closes the browser alone and returns
   focus to "Choose"; typing an existing folder moves the list.
-- With an empty folder "Create and start" marks the field (`onboarding.workspace.folder.empty`) and
+- With an empty folder Next marks the field (`onboarding.workspace.folder.empty`) and
   stays. A refused folder keeps the values and says why under the field. The helper under the field
   says a workspace can be created later on the home screen.
 - Name follows the last part of the folder until the person types one of their own.
-- "Create and start" creates the workspace and refreshes the page list; Skip is the window's, creates
-  nothing, stores `done` and opens Home.
+- Next creates the workspace and refreshes the page list; the window's last step (Finish/"Concluir",
+  or Skip on the last step) stores `done` and opens the workspace; Skip on this middle step shows
+  the next one without creating anything.
 - The general settings step (work folder, global folder row, approval mode) lives in the core
   plugin: `plugins/core/src/ui/components/onboarding-settings/` (`core.onboarding-settings`, order
   25).

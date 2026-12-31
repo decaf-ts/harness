@@ -38,7 +38,7 @@ export function onboardingFolderName(path: string): string {
 /**
  * @description Rules and state of the first-workspace onboarding step
  * @summary Held by `OnboardingStepScope` of the workspaces plugin injector, so it lives and dies with
- * the plugin. "Create and start" creates the workspace (or takes the one an already-registered
+ * the plugin. Next creates the workspace (or takes the one an already-registered
  * folder gives back), refreshes the workspace list of the page and leaves for `/workspace/<id>`.
  * The folder is required: an empty one marks the field and creates nothing. A refused folder keeps
  * the typed values and says why under the field. Skip is handled by the window: it creates nothing
@@ -111,7 +111,7 @@ export class DcfHarnessWorkspacesOnboardingService extends OnboardingStepState {
   }
 
   /**
-   * @description Create and start: create the workspace and remember it
+   * @description Create the workspace and remember it
    * @summary A missing folder calls nothing and marks the folder field. A refused folder keeps
    * what was typed and sets {@link error}: 403 protected, 400 not found or not a folder, anything
    * else the reason of the server. A folder that already is a workspace gives that one.

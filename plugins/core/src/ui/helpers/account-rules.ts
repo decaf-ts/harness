@@ -39,7 +39,7 @@ export function checkAccountUsername(username: string): AccountUsernameProblem |
 /**
  * @description Check a password and its confirmation
  * @param {string} password - typed password.
- * @param {string} confirm - typed confirmation; checked when given or always for new passwords.
+ * @param {string} confirm - typed confirmation, always compared with `password`.
  * @return {AccountPasswordProblems} the problems found; empty when both are valid and equal.
  * @function checkAccountPassword
  */

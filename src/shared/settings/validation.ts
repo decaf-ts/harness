@@ -34,6 +34,7 @@ const VALIDATION_FIELD_PREFIXES: ReadonlyArray<readonly [string, string]> = [
   ["closeToTray", "closeToTray"],
   ["startWithComputer", "startWithComputer"],
   ["videoAcceleration", "videoAcceleration"],
+  ["sessionDays", "sessionDays"],
 ];
 
 /**

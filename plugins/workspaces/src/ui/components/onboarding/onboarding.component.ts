@@ -4,7 +4,7 @@
  * @summary Draws the required shared folder field (typed or chosen in its folder browser below)
  * and the name that follows the folder until typed. The rules live in
  * {@link DcfHarnessWorkspacesOnboardingService}; the window draws the title, the text, the buttons
- * (Create and start, Skip), the status line and the destination.
+ * ("Next"/"Próximo" on this step, Skip), the status line and the destination.
  */
 import {
   ChangeDetectionStrategy,

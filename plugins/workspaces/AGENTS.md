@@ -30,9 +30,10 @@
   the window is closed, ignores answers of an earlier opening, and asks the window to focus the folder field with an
   error; the name takes the last part of a Windows or POSIX path. The name follows the folder until typed; the folder
   field is the core `ngx-decaf-harness-folder-field` (shared browser, which lists the nearest existing folder when a
-  chosen path does not exist), the folder is required, "Create and start" creates the workspace and refreshes the page
-  list, a refused folder keeps the values and says why under the field, and Skip (the window's) creates nothing, stores
-  `done` and opens Home. The service extends `OnboardingStepState` exported by `@decaf-ts/harness-core/ui/shell`
+  chosen path does not exist), the folder is required, Next creates the workspace and refreshes the page
+  list, a refused folder keeps the values and says why under the field, and Skip on the last step (or Finish/"Concluir")
+  stores `done` and opens the workspace; Skip on this middle step shows the next page without creating anything. The
+  service extends `OnboardingStepState` exported by `@decaf-ts/harness-core/ui/shell`
   (`plugins/core/src/ui/onboarding/step-state.ts`). The general-settings step (`work folder`, global folder row,
   approval mode) is the core plugin's `core.onboarding-settings` (order 25).
 - `src/ui/components/info/`: `ngx-decaf-harness-workspaces-info`, the icon of the `actions` region and its floating box;
