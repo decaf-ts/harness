@@ -137,7 +137,7 @@ import {
   type HarnessPreferencesDocument,
   type HarnessWorkspaceValues,
 } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessNoticesService, generalSettingsValues, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
+import { DcfHarnessNoticesService, generalSettingsValues, provideHarnessPageTransition, provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
 import { provideHarnessProviders, ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
 import { workspaceSettingsValues } from "@decaf-ts/harness-workspaces/ui/shell";
 import { AppRoutes } from "./AppRoutes";
@@ -203,6 +203,7 @@ class HarnessPreferencesClient implements HarnessPreferencesApi {
 export const appConfig: ApplicationConfig = {
   providers: [
     { provide: CPTKN, useValue: provideDecafDynamicComponents() },
+    provideHarnessPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(DEFAULT_THEME_MODE),
     provideDecafRoutes(AppRoutes),

@@ -135,6 +135,8 @@
   of its rows (`harnessInfoRowTheme`), used by the plugins that give a group.
 - `plugins/core/src/ui/slots/`: the slot contract every screen uses (`HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, `SlotRegistry`, `SLOT_REGISTRY`, theme helpers), with the outlet `ngx-decaf-harness-slot-outlet` in `plugins/core/src/ui/components/slot-outlet/`. One entry, `@decaf-ts/harness-core/ui/slots`: the application reads it at start, so it reaches no settings component, and `shared/` of a plugin may not import it.
 
+- `plugins/core/src/ui/provide.ts`: `provideHarnessPageTransition()` is the one owner of the Ionic page transition of the harness (`provideIonicAngular({ navAnimation: harnessPageTransition })`, imported from `@decaf-ts/harness-core/ui/shell` and used by `app.config.ts` in place of the library `provideDecafPageTransition()`): the entering page fades in with opacity only over `HARNESS_PAGE_TRANSITION_MS` (110 ms, no transform), the leaving page is held hidden for that time, and `prefers-reduced-motion: reduce` returns an empty animation with no visible change. `spec` beside it.
+
 ## What stays outside
 
 - The logo and favicon images, their versions and `/branding/:target`: `src/backend/server`.

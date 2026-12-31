@@ -6,7 +6,6 @@ import {
   provideDecafDarkMode,
   provideDecafDynamicComponents,
   provideDecafI18nConfig,
-  provideDecafPageTransition,
   provideDecafRoutes,
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
@@ -29,7 +28,7 @@ import { WorkspaceService } from '@decaf-ts/harness-workspaces/ui/shell';
 import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
-import { provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
+import { provideHarnessPageTransition, provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
@@ -93,7 +92,7 @@ export const appConfig: ApplicationConfig = {
       inject(HarnessShortcutsService);
       inject(DcfHarnessStartService).start();
     }),
-    provideDecafPageTransition(),
+    provideHarnessPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),
     provideDecafDarkMode(DEFAULT_THEME_MODE),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),

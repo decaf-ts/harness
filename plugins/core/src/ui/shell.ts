@@ -31,6 +31,8 @@ export { HARNESS_SHORTCUTS, shortcutDefaults } from "./shortcuts";
 export { registerPanelSlots, registerPluginPanels } from "./plugin/panels";
 export type { PanelSlots, PluginPanel, PluginPanelClass } from "./plugin/panels";
 export { provideHarnessPlugins } from "./plugin/provide";
+export { HARNESS_PAGE_TRANSITION_MS, harnessPageTransition, provideHarnessPageTransition } from "./provide";
+export type { HarnessPageTransitionOptions } from "./provide";
 export { activePluginWarmers, clearPluginWarmer, setPluginWarmer } from "./plugin/warm";
 export { activePluginsKnown } from "./plugin/plugin-activity";
 export { DcfHarnessConnectionService, HARNESS_READS, HARNESS_UPDATES } from "./connection/connection.service";

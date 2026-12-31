@@ -48,6 +48,12 @@ The Markdown reader is `ngx-decaf-harness-markdown` (`plugins/core/src/ui/compon
 
 The token stylesheets are `plugins/core/src/ui/styles/variables.css` and `plugins/core/src/ui/styles/tokens.css`; `angular.json` registers `variables.css` as the single harness stylesheet.
 
+The harness page transition is `provideHarnessPageTransition()` (`plugins/core/src/ui/provide.ts`, exported by
+`@decaf-ts/harness-core/ui/shell`): it registers `harnessPageTransition` as Ionic's `navAnimation` (in place of the
+library `provideDecafPageTransition()`). The entering page fades in with opacity only for `HARNESS_PAGE_TRANSITION_MS`
+(110 ms) with no transform, the leaving page is held hidden for that time, and `prefers-reduced-motion: reduce`
+returns an empty animation with no visible change.
+
 - `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
   keeps the others. An invalid field answers 400 with a message that starts with it.
 - The values are one row, `harness_general_settings`, with no generated route. Until it exists, the
