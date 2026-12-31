@@ -46,7 +46,7 @@ export const harnessLoginTheme = {
     "flex flex-col gap-2 rounded-lg border border-[var(--dcf-harness-alias-border-default)] bg-[var(--dcf-harness-card-background)] p-4 text-sm",
   noticeText: "m-0 text-[var(--dcf-harness-fg)]",
   code: "rounded bg-[var(--dcf-harness-bg-2)] px-1.5 py-0.5 font-mono text-[var(--dcf-harness-fg)]",
-  error: "m-0 rounded-lg border border-[var(--dcf-harness-color-danger)]/30 bg-[var(--dcf-harness-color-danger)]/10 px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]",
+  error: "m-0 rounded-lg border border-[var(--dcf-harness-color-danger)]/30 px-3 py-2 text-sm text-[var(--dcf-harness-color-text-danger)]",
   tokenButton: "w-full",
   modalBody: "flex flex-col gap-3",
 } as const satisfies IHarnessLoginTheme;
