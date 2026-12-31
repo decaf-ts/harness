@@ -1,7 +1,7 @@
 import "reflect-metadata";
 import { createHash } from "node:crypto";
 import { readFile, realpath, stat } from "node:fs/promises";
-import { extname, join, resolve } from "node:path";
+import { basename, extname, join, relative, resolve } from "node:path";
 import { isPathInside } from "../../core/tools/FileSystemService";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { resolveHostConfig } from "./config";
@@ -88,6 +88,32 @@ export function staticEtag(bytes: Buffer): string {
   return `W/"${createHash("sha1").update(bytes).digest("base64url")}"`;
 }
 
+/**
+ * @description Cache-Control for one static file of the client shell
+ * @summary The index file is never stored; a content-hashed bundle name
+ * (`<name>-<8 chars A-Z0-9>.<ext>`) outside `assets/` and `desktop/` is
+ * immutable; everything else is revalidated with `no-cache`.
+ * @param {string} relativePath - the file path relative to the shell root.
+ * @param {string} [indexFile="index.html"] - the name of the index file.
+ * @return {string} the Cache-Control header value.
+ * @function staticCacheControl
+ * @category Server
+ */
+export function staticCacheControl(
+  relativePath: string,
+  indexFile = "index.html"
+): string {
+  const normalized = relativePath.replace(/\\/g, "/").replace(/^\/+/, "");
+  const index = indexFile.replace(/\\/g, "/").replace(/^\/+/, "");
+  if (normalized === index) return "no-cache, no-store, must-revalidate";
+  if (/^(assets|desktop)\//.test(normalized)) return "no-cache";
+  const stem = basename(normalized, extname(normalized));
+  if (/-[A-Z0-9]{8}$/.test(stem)) {
+    return "public, max-age=31536000, immutable";
+  }
+  return "no-cache";
+}
+
 function response(
   status: number,
   headers: Record<string, string>,
@@ -127,7 +153,8 @@ async function confineToRoot(
 async function fileResponse(
   target: string,
   request: StaticShellRequest,
-  realRoot: string
+  realRoot: string,
+  indexFile: string
 ): Promise<StaticShellResponse | undefined> {
   const real = await confineToRoot(realRoot, target, request.requestPath);
   if (real === undefined) return undefined;
@@ -149,7 +176,7 @@ async function fileResponse(
     "content-type":
       STATIC_SHELL_MIME[extname(real).toLowerCase()] ??
       "application/octet-stream",
-    "cache-control": "no-cache",
+    "cache-control": staticCacheControl(relative(realRoot, real), indexFile),
     "x-content-type-options": "nosniff",
     etag,
     "content-length": String(body.byteLength),
@@ -173,8 +200,9 @@ function hasExtension(target: string): boolean {
  * with `realpath` so symlinks and `..` segments cannot escape the shell root;
  * an escaping target is `HOST_FORBIDDEN`, and a missing target falls back to
  * `index.html` only for extensionless paths. Files are served with
- * `X-Content-Type-Options: nosniff`, no-cache, an ETag, and a length, and only
- * `GET`/`HEAD` are allowed.
+ * `X-Content-Type-Options: nosniff`, the `Cache-Control` of
+ * {@link staticCacheControl}, an ETag, and a length, and only `GET`/`HEAD` are
+ * allowed.
  * @param {StaticShellRequest} request - the static request (path, method, if-none-match).
  * @param {StaticShellOptions} options - the shell root and optional index file.
  * @return {Promise<StaticShellResponse>} the status, headers, and optional body.
@@ -211,13 +239,14 @@ export async function serveStaticShell(
     const served = await fileResponse(
       join(resolvedTarget, indexFile),
       request,
-      realRoot
+      realRoot,
+      indexFile
     );
     if (served) return served;
     return response(404, { "cache-control": "no-store" });
   }
   if (resolvedTarget !== undefined && info?.isFile()) {
-    const served = await fileResponse(resolvedTarget, request, realRoot);
+    const served = await fileResponse(resolvedTarget, request, realRoot, indexFile);
     if (served) return served;
     return response(404, { "cache-control": "no-store" });
   }
@@ -225,7 +254,8 @@ export async function serveStaticShell(
     const fallback = await fileResponse(
       join(realRoot, indexFile),
       request,
-      realRoot
+      realRoot,
+      indexFile
     );
     if (fallback) return fallback;
   }
