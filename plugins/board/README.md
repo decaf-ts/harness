@@ -43,6 +43,10 @@ work, with canonical columns and a local board source.
   the read-only conversation the drawer window opens, given by the agents plugin with
   `DcfHarnessAgentsRunConversationComponent` (`plugins/agents/src/ui/panels.ts`). A plugin that is off
   gives no injector and then the Open conversation button for a run is not shown.
+- Declares the slot `board.toolbar` (`src/ui/slots.ts`, registry `components/harness-board-page/toolbar.registry.ts`):
+  a plugin gives a button of the board bar by `@panel`; its component declares the inputs `projectId`, `workspaceId` and
+  `sessionId` (listed in `props.hostInputs`). The first three by `order` are drawn between Sync and New task; the others go in
+  the `...` menu (`props.menu.title` is their text) and open under the bar when chosen. Example: `plugins/dummy/src/ui/panels.ts`.
 
 The plugin is on by default (`DEFAULT_ENABLED_PLUGINS`, not locked): turning it off removes the
 Orchestration item from the side menu, leads `/orchestration` to Home and leaves an open

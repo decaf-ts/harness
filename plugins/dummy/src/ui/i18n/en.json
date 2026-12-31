@@ -6,6 +6,10 @@
       "click": "Click me",
       "failed": "The server did not answer."
     },
+    "boardButton": {
+      "label": "Board button",
+      "menu": "Dummy board button"
+    },
     "settings": {
       "title": "Dummy plugin",
       "description": "What the example plugin answers.",

@@ -6,6 +6,10 @@
       "click": "Clique aqui",
       "failed": "O servidor não respondeu."
     },
+    "boardButton": {
+      "label": "Botão do quadro",
+      "menu": "Botão do quadro do exemplo"
+    },
     "settings": {
       "title": "Plugin de exemplo",
       "description": "O que o plugin de exemplo responde.",

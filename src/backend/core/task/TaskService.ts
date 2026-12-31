@@ -41,6 +41,7 @@ import type {
   TaskMessageKind,
   TaskMessageView,
   TaskPriority,
+  TaskStanding,
   TaskStatus,
   TaskView,
   TaskWaiting,
@@ -1270,6 +1271,10 @@ export class TaskService extends Service {
       "externalStatus",
       240
     );
+    const comments =
+      request.comments === undefined
+        ? undefined
+        : countValue(request.comments, "comments");
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
@@ -1293,6 +1298,7 @@ export class TaskService extends Service {
       source: request.source ?? "local",
       externalId: optionalText(request.externalId, "externalId", 240),
       externalStatus,
+      ...(comments !== undefined ? { comments } : {}),
       externalUrl: optionalText(request.externalUrl, "externalUrl", 2000),
       branch: optionalText(request.branch, "branch", 240),
       ...(columnId !== undefined ? { columnId } : {}),
@@ -2382,9 +2388,9 @@ export class TaskService extends Service {
    * @summary Every supplied field replaces the stored value; an omitted field
    * keeps the current value. A supplied `projectId` is normalized and persisted,
    * which lets board intake attribute an existing row to a project. A supplied
-   * `budgetUsd` or `budgetTokens` with `null` clears that cap. A change
-   * whose `expectedRevision` is not the present one is refused with 409. A
-   * supplied `status` goes through the transition gate.
+   * `comments`, `budgetUsd` or `budgetTokens` with `null` clears that field. A
+   * change whose `expectedRevision` is not the present one is refused with 409.
+   * A supplied `status` goes through the transition gate.
    * @param {string} id - task id.
    * @param {UpdateTaskRequest} patch - fields to change; a supplied `projectId`
    * is persisted, an omitted one is left unchanged.
@@ -2464,6 +2470,14 @@ export class TaskService extends Service {
           : stringList(patch.acceptance, "acceptance"),
       labels:
         patch.labels === undefined ? current.labels : labelsValue(patch.labels),
+      comments: clearedValue(
+        current.comments,
+        patch.comments === undefined
+          ? current.comments
+          : patch.comments === null
+            ? undefined
+            : countValue(patch.comments, "comments")
+      ),
       budgetUsd: clearedValue(
         current.budgetUsd,
         patch.budgetUsd === undefined
@@ -2798,11 +2812,23 @@ export class TaskService extends Service {
         : nextStatus === "in_progress"
           ? now
           : undefined;
+    const workedMs =
+      current.status === "in_progress" &&
+      nextStatus !== "in_progress" &&
+      current.startedAt !== undefined
+        ? (current.workedMs ?? 0) + Math.max(0, now - current.startedAt)
+        : current.workedMs;
+    const standing =
+      nextStatus === "in_progress" && current.status !== "in_progress"
+        ? undefined
+        : current.standing;
     const next = new Task({
       ...current,
       status: nextStatus,
       columnId: keptColumn(current, nextStatus),
       startedAt: clearedValue(current.startedAt, startedAt),
+      workedMs: clearedValue(current.workedMs, workedMs),
+      standing: clearedValue(current.standing, standing),
       waiting: clearedValue(current.waiting, waiting),
       holder: clearedValue(current.holder, holder),
       ...(nextStatus === "done"
@@ -3187,11 +3213,24 @@ export class TaskService extends Service {
           : nextStatus === "in_progress"
             ? now
             : undefined;
+      const workedMs =
+        current.status === "in_progress" &&
+        nextStatus !== "in_progress" &&
+        current.startedAt !== undefined
+          ? (current.workedMs ?? 0) + Math.max(0, now - current.startedAt)
+          : current.workedMs;
+      const freshStart =
+        nextStatus === "in_progress" && current.status !== "in_progress";
+      const standing = freshStart
+        ? undefined
+        : await this.standingOf(current, current.startedAt, ...args);
       const next = new Task({
         ...current,
         status: nextStatus,
         columnId: keptColumn(current, nextStatus),
         startedAt: clearedValue(current.startedAt, startedAt),
+        workedMs: clearedValue(current.workedMs, workedMs),
+        standing: clearedValue(current.standing, standing),
         waiting: clearedValue(current.waiting, waiting),
         holder: clearedValue(current.holder, holder),
         runId: clearedValue(current.runId, runId),
@@ -3860,6 +3899,69 @@ export class TaskService extends Service {
     }
   }
 
+  /**
+   * @description How the checks and reviews of a card stand, read from its thread
+   * @summary `checks` counts the last `check` row of each name written since
+   * `startedAt`; when it is absent the stored checks are kept. A row passes
+   * when its result is `pass`. `reviews` counts the `approve` and `changes`
+   * verdicts of the last round with rows written since `startedAt` (every row
+   * when it is absent). When neither has a count the standing is absent.
+   * @param {Task} current - the stored task.
+   * @param {number | undefined} startedAt - when the work in progress began, when known.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskStanding | undefined>} the standing, or `undefined`.
+   */
+  private async standingOf(
+    current: Task,
+    startedAt: number | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskStanding | undefined> {
+    const thread = await this.wholeThread(current.id, ...args);
+    let checks: TaskStanding["checks"];
+    if (startedAt !== undefined) {
+      const last = new Map<string, string>();
+      for (const row of thread) {
+        if (row.kind !== "check" || row.createdAt < startedAt) continue;
+        const name = row.facts?.name;
+        const result = row.facts?.result;
+        if (typeof name !== "string" || typeof result !== "string") continue;
+        last.set(name, result);
+      }
+      if (last.size) {
+        checks = {
+          passed: [...last.values()].filter((result) => result === "pass")
+            .length,
+          total: last.size,
+        };
+      }
+    } else {
+      checks = current.standing?.checks;
+    }
+    let reviews: TaskStanding["reviews"];
+    const verdicts = thread.filter(
+      (row) =>
+        row.kind === "verdict" &&
+        (startedAt === undefined || row.createdAt >= startedAt)
+    );
+    if (verdicts.length) {
+      const rounds = verdicts.map((row) => Number(row.facts?.round ?? 0));
+      const lastRound = Math.max(...rounds);
+      const rows = verdicts.filter((_, index) => rounds[index] === lastRound);
+      const approved = rows.filter(
+        (row) => row.facts?.verdict === "approve"
+      ).length;
+      const changes = rows.filter(
+        (row) => row.facts?.verdict === "changes"
+      ).length;
+      if (approved + changes > 0) reviews = { approved, changes };
+    }
+    if (!checks && !reviews) return undefined;
+    return {
+      ...(checks ? { checks } : {}),
+      ...(reviews ? { reviews } : {}),
+    };
+  }
+
   private view(
     row: Task,
     openNeeds?: number,
@@ -3897,6 +3999,15 @@ export class TaskService extends Service {
       labels: row.labels ?? [],
       ...(row.startedAt !== undefined && row.startedAt !== null
         ? { startedAt: row.startedAt }
+        : {}),
+      ...(row.workedMs !== undefined && row.workedMs !== null
+        ? { workedMs: row.workedMs }
+        : {}),
+      ...(row.standing !== undefined && row.standing !== null
+        ? { standing: row.standing }
+        : {}),
+      ...(row.comments !== undefined && row.comments !== null
+        ? { comments: row.comments }
         : {}),
       ...(row.archivedAt !== undefined && row.archivedAt !== null
         ? { archivedAt: row.archivedAt }

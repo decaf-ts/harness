@@ -112,6 +112,22 @@ describe("Jira board source provider intake (unit)", () => {
     ]);
   });
 
+  it("takes the comment total of the issue and leaves it out when absent", async () => {
+    const { client, calls } = searchClient([
+      { key: "JIRA-C1", fields: { summary: "Talks", comment: { total: 4 } } },
+      { key: "JIRA-C2", fields: { summary: "None" } },
+      { key: "JIRA-C3", fields: { summary: "Odd", comment: { total: -1 } } },
+    ]);
+    const provider = new JiraBoardSourceProvider(client);
+
+    const rows = await provider.intake();
+
+    expect(calls[0].fields).toContain("comment");
+    expect(rows[0].comments).toBe(4);
+    expect("comments" in rows[1]).toBe(false);
+    expect("comments" in rows[2]).toBe(false);
+  });
+
   it("flattens an ADF description object and preserves a plain string description", async () => {
     const { client } = searchClient([
       {

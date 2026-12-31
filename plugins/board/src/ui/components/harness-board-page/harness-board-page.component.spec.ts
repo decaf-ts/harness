@@ -7,6 +7,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { Logging } from '@decaf-ts/logging';
 import { panel } from '@decaf-ts/ui-decorators/plugin';
 import { registerPanelSlots, registerPluginPanels } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PAGE_UPDATES, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
@@ -49,6 +50,147 @@ class TestTaskConversationComponent {
 })
 class TestTaskConversationPanel {
   static readonly components = { TestTaskConversationComponent: async () => TestTaskConversationComponent };
+}
+
+@Component({
+  selector: 'test-toolbar-button',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-button">{{ projectId() ?? '' }}|{{ workspaceId() ?? '' }}|{{ sessionId() ?? '' }}</span>`,
+})
+class TestToolbarButtonComponent {
+  readonly projectId = input<string | null | undefined>(undefined);
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  readonly sessionId = input<string | null | undefined>(undefined);
+}
+
+@Component({
+  selector: 'test-toolbar-second',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-second">second</span>`,
+})
+class TestToolbarSecondComponent {
+  readonly projectId = input<string | null | undefined>(undefined);
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  readonly sessionId = input<string | null | undefined>(undefined);
+}
+
+@Component({
+  selector: 'test-toolbar-third',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-third">third</span>`,
+})
+class TestToolbarThirdComponent {
+  readonly projectId = input<string | null | undefined>(undefined);
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  readonly sessionId = input<string | null | undefined>(undefined);
+}
+
+@Component({
+  selector: 'test-toolbar-fourth',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-fourth">fourth {{ sessionId() ?? '' }}</span>`,
+})
+class TestToolbarFourthComponent {
+  readonly projectId = input<string | null | undefined>(undefined);
+  readonly workspaceId = input<string | null | undefined>(undefined);
+  readonly sessionId = input<string | null | undefined>(undefined);
+}
+
+@Component({
+  selector: 'test-toolbar-partial',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-partial">{{ projectId() ?? '' }}</span>`,
+})
+class TestToolbarPartialComponent {
+  readonly projectId = input<string | null | undefined>(undefined);
+}
+
+@Component({
+  selector: 'test-toolbar-throw',
+  standalone: true,
+  template: `<span data-testid="test-toolbar-throw">broken</span>`,
+})
+class TestToolbarThrowComponent {
+  constructor() {
+    throw new Error('The button cannot be made');
+  }
+}
+
+@panel({
+  id: 'test.toolbar',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar',
+  order: 1,
+  component: 'TestToolbarButtonComponent',
+  props: {
+    hostInputs: ['projectId', 'workspaceId', 'sessionId'],
+    menu: { title: 'test.toolbar.menu' },
+  },
+})
+class TestToolbarPanel {
+  static readonly components = { TestToolbarButtonComponent: async () => TestToolbarButtonComponent };
+}
+
+@panel({
+  id: 'test.toolbar.2',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar.2',
+  order: 2,
+  component: 'TestToolbarSecondComponent',
+})
+class TestToolbarSecondPanel {
+  static readonly components = { TestToolbarSecondComponent: async () => TestToolbarSecondComponent };
+}
+
+@panel({
+  id: 'test.toolbar.3',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar.3',
+  order: 3,
+  component: 'TestToolbarThirdComponent',
+})
+class TestToolbarThirdPanel {
+  static readonly components = { TestToolbarThirdComponent: async () => TestToolbarThirdComponent };
+}
+
+@panel({
+  id: 'test.toolbar.4',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar.4',
+  order: 4,
+  component: 'TestToolbarFourthComponent',
+  props: { menu: { title: 'test.toolbar.4.menu' } },
+})
+class TestToolbarFourthPanel {
+  static readonly components = { TestToolbarFourthComponent: async () => TestToolbarFourthComponent };
+}
+
+@panel({
+  id: 'test.toolbar.bad',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar.bad',
+  order: 9,
+  component: 'TestToolbarThrowComponent',
+})
+class TestToolbarThrowPanel {
+  static readonly components = { TestToolbarThrowComponent: async () => TestToolbarThrowComponent };
+}
+
+@panel({
+  id: 'test.toolbar.partial',
+  pluginId: 'test',
+  slot: 'board.toolbar',
+  title: 'test.toolbar.partial',
+  order: 8,
+  component: 'TestToolbarPartialComponent',
+})
+class TestToolbarPartialPanel {
+  static readonly components = { TestToolbarPartialComponent: async () => TestToolbarPartialComponent };
 }
 
 function runTask(status: TaskView['status']): TaskView {
@@ -4792,5 +4934,451 @@ describe('HarnessBoardPage', () => {
     const plain = root.querySelector('[data-testid="board-card-plain"]');
     expect(plain?.querySelector('[data-testid="board-card-pull-request"]')).toBeNull();
     fixture.destroy();
+  });
+  it('the card says its estimate, time, checks, reviews and comments', async () => {
+    const now = Date.now();
+    const standing = { checks: { passed: 1, total: 2 }, reviews: { approved: 0, changes: 2 } };
+    const waiting = taskView({
+      id: 't-estimate',
+      title: 'Waits with an estimate',
+      status: 'todo',
+      agentProfileId: 'agent-1',
+      costEstimate: { amount: 12.5, currency: 'USD' },
+      comments: 4,
+      standing,
+    });
+    const priced = taskView({
+      id: 't-priced',
+      title: 'Has its cost',
+      status: 'todo',
+      agentProfileId: 'agent-1',
+      costEstimate: { amount: 9, currency: 'USD' },
+    });
+    const finished = taskView({
+      id: 't-finished',
+      title: 'Finished',
+      status: 'done',
+      workedMs: 95 * 60_000,
+      standing: { checks: { passed: 2, total: 2 }, reviews: { approved: 1, changes: 0 } },
+    });
+    const review = taskView({
+      id: 't-review',
+      title: 'In review',
+      status: 'in_review',
+      workedMs: 6 * 60_000,
+      standing,
+    });
+    const plain = taskView({ id: 't-plain', title: 'Plain', status: 'todo' });
+    const restarted = taskView({
+      id: 't-restarted',
+      title: 'Restarted',
+      status: 'in_progress',
+      startedAt: now - 5 * 60_000,
+      workedMs: 95 * 60_000,
+      agentProfileId: 'agent-1',
+    });
+    api.aiCostRows.mockReturnValue(
+      of([
+        {
+          provider: 'mock',
+          model: 'm',
+          inputTokens: 1,
+          outputTokens: 1,
+          totalCost: 3,
+          currency: 'USD',
+          taskId: 't-priced',
+          createdAt: now,
+        } as HarnessCostRow,
+      ])
+    );
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('done', ['done'], [finished]),
+          boardColumn('in_review', ['in_review'], [review]),
+          boardColumn('in_progress', ['in_progress'], [restarted]),
+          boardColumn('todo', ['todo'], [waiting, priced, plain]),
+        ])
+      )
+    );
+    const fixture = mount();
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+
+    const waitingCard = root.querySelector('[data-testid="board-card-t-estimate"]')!;
+    const estimate = waitingCard.querySelector('[data-testid="board-card-estimate"]')!;
+    expect(estimate).not.toBeNull();
+    expect(estimate.tagName).toBe('NGX-DECAF-BADGE');
+    const money = new Intl.NumberFormat([], { style: 'currency', currency: 'USD' }).format(12.5);
+    expect(estimate.getAttribute('title')).toBe('harness.board.card.estimateFrom');
+    expect(normalizeText(estimate.textContent)).toBe(`harness.board.card.estimate amount=${money}`);
+    expect(waitingCard.querySelector('[data-testid="board-card-checks"]')).toBeNull();
+    expect(waitingCard.querySelector('[data-testid="board-card-reviews"]')).toBeNull();
+    expect(normalizeText(waitingCard.querySelector('[data-slot="card-meta"]')?.textContent)).toContain(
+      'harness.board.card.comments n=4'
+    );
+
+    const pricedCard = root.querySelector('[data-testid="board-card-t-priced"]')!;
+    expect(pricedCard.querySelector('[data-testid="board-card-estimate"]')).toBeNull();
+    expect(pricedCard.querySelector('[data-testid="board-card-cost"]')).not.toBeNull();
+    expect(normalizeText(pricedCard.querySelector('[data-slot="card-meta"]')?.textContent)).not.toContain(
+      'harness.board.card.comments'
+    );
+
+    const finishedCard = root.querySelector('[data-testid="board-card-t-finished"]')!;
+    expect(normalizeText(finishedCard.querySelector('[data-slot="card-meta"]')?.textContent)).toContain(
+      'harness.board.card.took'
+    );
+    const checks = finishedCard.querySelector('[data-testid="board-card-checks"]')!;
+    expect(checks).not.toBeNull();
+    expect(checks.tagName).toBe('NGX-DECAF-BADGE');
+    expect(normalizeText(checks.textContent)).toBe('harness.board.card.checks passed=2 total=2');
+    expect(checks.querySelector('span')!.className).toContain('text-success-700');
+    const reviews = finishedCard.querySelector('[data-testid="board-card-reviews"]')!;
+    expect(reviews).not.toBeNull();
+    expect(normalizeText(reviews.textContent)).toBe('harness.board.card.reviewsDone n=1');
+    expect(reviews.querySelector('span')!.className).toContain('text-success-700');
+
+    const reviewCard = root.querySelector('[data-testid="board-card-t-review"]')!;
+    expect(normalizeText(reviewCard.querySelector('[data-slot="card-meta"]')?.textContent)).toContain(
+      'harness.board.card.took'
+    );
+    const reviewChecks = reviewCard.querySelector('[data-testid="board-card-checks"]')!;
+    expect(normalizeText(reviewChecks.textContent)).toBe('harness.board.card.checks passed=1 total=2');
+    expect(reviewChecks.querySelector('span')!.className).toContain('text-error-600');
+    const reviewVotes = reviewCard.querySelector('[data-testid="board-card-reviews"]')!;
+    expect(normalizeText(reviewVotes.textContent)).toBe('harness.board.card.reviewsOpen n=2');
+    expect(reviewVotes.querySelector('span')!.className).toContain('text-warning-700');
+
+    const plainCard = root.querySelector('[data-testid="board-card-t-plain"]')!;
+    expect(plainCard.querySelector('[data-testid="board-card-estimate"]')).toBeNull();
+    expect(plainCard.querySelector('[data-testid="board-card-checks"]')).toBeNull();
+    expect(plainCard.querySelector('[data-testid="board-card-reviews"]')).toBeNull();
+    expect(normalizeText(plainCard.querySelector('[data-slot="card-meta"]')?.textContent)).not.toContain(
+      'harness.board.card.comments'
+    );
+
+    const restartedCard = root.querySelector('[data-testid="board-card-t-restarted"]')!;
+    const restartedMeta = normalizeText(restartedCard.querySelector('[data-slot="card-meta"]')?.textContent);
+    expect(restartedMeta).toContain('harness.board.card.elapsed');
+    expect(restartedMeta).not.toContain('harness.board.card.took');
+    fixture.destroy();
+  });
+
+  it('only a running card has the mark of work', () => {
+    const running = taskView({ id: 'r1', title: 'Running', status: 'in_progress', agentProfileId: 'agent-1' });
+    const workflow = taskView({ id: 'r2', title: 'Workflow', status: 'in_progress', workflowId: 'wf-1' });
+    const idle = taskView({ id: 'r3', title: 'Started by hand', status: 'in_progress' });
+    const todo = taskView({ id: 'r4', title: 'Todo with an agent', status: 'todo', agentProfileId: 'agent-1' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('in_progress', ['in_progress'], [running, workflow, idle]),
+          boardColumn('todo', ['todo'], [todo]),
+        ])
+      )
+    );
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const mark = (id: string) =>
+      root.querySelector(`[data-testid="board-card-${id}"] [data-testid="board-card-running"]`);
+    expect(mark('r1')).not.toBeNull();
+    expect(mark('r1')!.tagName).toBe('NGX-DECAF-SPINNER');
+    expect(mark('r1')!.getAttribute('aria-hidden')).toBe('true');
+    expect(mark('r2')).not.toBeNull();
+    expect(mark('r3')).toBeNull();
+    expect(mark('r4')).toBeNull();
+    const card = root.querySelector('[data-testid="board-card-r1"]')!;
+    const spinner = card.querySelector('[data-testid="board-card-running"]')!;
+    const state = card.querySelector('[data-slot="status-pill"]')!;
+    expect(spinner.compareDocumentPosition(state) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    fixture.destroy();
+  });
+
+  it('a plugin puts its button in the bar, and turned off it is gone', async () => {
+    const removeSlots = registerPanelSlots(BOARD_SLOTS);
+    let removePanels = registerPluginPanels(
+      [TestToolbarPanel, TestToolbarSecondPanel, TestToolbarThirdPanel, TestToolbarFourthPanel],
+      TestBed.inject(EnvironmentInjector)
+    );
+    try {
+      api.board.mockReturnValue(
+        of(
+          boardView(
+            [boardColumn('todo', ['todo'], [taskView({ id: 't1', title: 'Card', status: 'todo' })])],
+            [{ id: 'jira-1', title: 'Jira', provider: 'jira' }]
+          )
+        )
+      );
+      api.boardSourceSettings.mockReturnValue(
+        of([
+          boardSourceSettingsView({
+            sourceId: 'jira',
+            title: 'Jira',
+            on: true,
+            binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+          }),
+        ])
+      );
+      const fixture = mount({ projectId: 'p1', workspaceId: 'w1', sessionId: 's1' });
+      const root = harnessRoot(fixture);
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="test-toolbar-button"]')).not.toBeNull();
+        expect(root.querySelector('[data-testid="test-toolbar-third"]')).not.toBeNull();
+      });
+      expect(
+        normalizeText(root.querySelector('[data-testid="test-toolbar-button"]')?.textContent)
+      ).toBe('p1|w1|s1');
+      const sync = root.querySelector('[data-testid="board-sync"]')!;
+      const first = root.querySelector('[data-testid="test-toolbar-button"]')!;
+      const second = root.querySelector('[data-testid="test-toolbar-second"]')!;
+      const third = root.querySelector('[data-testid="test-toolbar-third"]')!;
+      const newTask = root.querySelector('[data-testid="board-new-task"]')!;
+      for (const [before, after] of [
+        [sync, first],
+        [first, second],
+        [second, third],
+        [third, newTask],
+      ]) {
+        expect(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      }
+      const bar = root.querySelector('[data-testid="test-toolbar-fourth"]');
+      expect(bar).toBeNull();
+      const more = root.querySelector('[data-testid="board-toolbar-more"]')!;
+      expect(more).not.toBeNull();
+      (more.querySelector('button') as HTMLButtonElement).click();
+      fixture.detectChanges();
+      const row = root.querySelector('[data-testid="board-toolbar-test.toolbar.4"]') as HTMLButtonElement;
+      expect(row).not.toBeNull();
+      expect(normalizeText(row.textContent)).toBe('test.toolbar.4.menu');
+      row.click();
+      fixture.detectChanges();
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+          normalizeText(
+            root.querySelector(
+              '[data-testid="board-toolbar-panel"] [data-testid="test-toolbar-fourth"]'
+            )?.textContent
+          )
+        ).toBe('fourth s1');
+      });
+
+      fixture.componentRef.setInput('sessionId', 's2');
+      fixture.detectChanges();
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(
+          normalizeText(root.querySelector('[data-testid="test-toolbar-button"]')?.textContent)
+        ).toBe('p1|w1|s2');
+        expect(
+          normalizeText(
+            root.querySelector(
+              '[data-testid="board-toolbar-panel"] [data-testid="test-toolbar-fourth"]'
+            )?.textContent
+          )
+        ).toBe('fourth s2');
+      });
+
+      removePanels();
+      removePanels = registerPluginPanels(
+        [TestToolbarPanel, TestToolbarSecondPanel, TestToolbarThirdPanel, TestToolbarFourthPanel],
+        null
+      );
+      fixture.detectChanges();
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="test-toolbar-button"]')).toBeNull();
+        expect(root.querySelector('[data-testid="test-toolbar-third"]')).toBeNull();
+        expect(root.querySelector('[data-testid="board-toolbar-more"]')).toBeNull();
+        expect(root.querySelector('[data-testid="test-toolbar-fourth"]')).toBeNull();
+      });
+      fixture.destroy();
+    } finally {
+      removePanels();
+      removeSlots();
+    }
+  });
+
+  it('a button that fails leaves the bar whole', async () => {
+    const original = Logging.for.bind(Logging);
+    const warn = vi.fn();
+    const spy = vi.spyOn(Logging, 'for').mockImplementation(((...args: Parameters<typeof Logging.for>) => {
+      const logger = original(...args);
+      return new Proxy(logger, {
+        get(target, prop) {
+          if (prop === 'warn') return warn;
+          const value = Reflect.get(target, prop, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+    }) as typeof Logging.for);
+    const removeSlots = registerPanelSlots(BOARD_SLOTS);
+    const removePanels = registerPluginPanels(
+      [TestToolbarPanel, TestToolbarThrowPanel, TestToolbarPartialPanel],
+      TestBed.inject(EnvironmentInjector)
+    );
+    try {
+      api.board.mockReturnValue(
+        of(
+          boardView([
+            boardColumn('todo', ['todo'], [taskView({ id: 't1', title: 'Card', status: 'todo' })]),
+          ])
+        )
+      );
+      const fixture = mount({ projectId: 'p1' });
+      const root = harnessRoot(fixture);
+      await vi.waitFor(async () => {
+        await fixture.whenStable();
+        fixture.detectChanges();
+        expect(root.querySelector('[data-testid="test-toolbar-button"]')).not.toBeNull();
+        expect(warn).toHaveBeenCalledTimes(1);
+      });
+      expect(root.querySelector('[data-testid="test-toolbar-throw"]')).toBeNull();
+      const partial = root.querySelector('[data-testid="test-toolbar-partial"]');
+      expect(partial).not.toBeNull();
+      expect(normalizeText(partial?.textContent)).toBe('p1');
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('test.toolbar.bad');
+      expect(String(warn.mock.calls[0][0])).toContain('could not be made');
+      expect(root.querySelector('[data-testid="board-new-task"]')).not.toBeNull();
+      expect(root.querySelector('[data-testid="board-card-t1"]')).not.toBeNull();
+      fixture.destroy();
+    } finally {
+      removePanels();
+      removeSlots();
+      spy.mockRestore();
+    }
+  });
+
+  it('moves the card that has the focus with Cmd or Ctrl and the arrows', async () => {
+    const first = taskView({ id: 'a', title: 'First', status: 'todo' });
+    const second = taskView({ id: 'b', title: 'Second', status: 'in_progress' });
+    const last = taskView({ id: 'c', title: 'Last', status: 'cancelled' });
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          boardColumn('todo', ['todo'], [first]),
+          boardColumn('in_progress', ['in_progress'], [second]),
+          boardColumn('cancelled', ['cancelled'], [last]),
+        ])
+      )
+    );
+    api.moveTaskToColumn.mockReturnValue(
+      of(taskView({ id: 'a', title: 'First', status: 'in_progress', columnId: 'in_progress' }))
+    );
+    const originalPlatform = Object.getOwnPropertyDescriptor(Navigator.prototype, 'platform');
+    const setPlatform = (value: string) =>
+      Object.defineProperty(navigator, 'platform', { configurable: true, get: () => value });
+    const press = (card: HTMLElement, init: KeyboardEventInit): KeyboardEvent => {
+      const event = new KeyboardEvent('keydown', { bubbles: true, cancelable: true, ...init });
+      card.dispatchEvent(event);
+      return event;
+    };
+    try {
+      setPlatform('Linux x86_64');
+      const fixture = mount();
+      const root = harnessRoot(fixture);
+      const cardOf = (column: string, id: string) =>
+        root.querySelector(`[data-column-id="${column}"] [data-testid="board-card-${id}"]`) as HTMLElement;
+      const handleOf = (id: string) =>
+        root.querySelector(`[data-kanban-task-id="${id}"]`) as HTMLElement;
+      const live = () => normalizeText(root.querySelector('[data-testid="board-live"]')?.textContent);
+
+      // library keys continue: Space grabs, ArrowRight previews the next column, Enter commits.
+      handleOf('a').focus();
+      press(handleOf('a'), { key: ' ', code: 'Space' });
+      press(handleOf('a'), { key: 'ArrowRight' });
+      press(handleOf('a'), { key: 'Enter' });
+      fixture.detectChanges();
+      expect(api.moveTaskToColumn).toHaveBeenCalledWith('a', 'in_progress', undefined);
+      api.moveTaskToColumn.mockClear();
+      fixture.componentInstance.movedMessage.set('');
+
+      // At the first column nothing happens.
+      handleOf('a').focus();
+      press(handleOf('a'), { key: 'ArrowUp', ctrlKey: true });
+      fixture.detectChanges();
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+      expect(live()).toBe('');
+
+      // A key outside a card is left alone.
+      const outside = root.querySelector('[data-testid="board-new-task"]') as HTMLElement;
+      const outsideKey = press(outside, { key: 'ArrowDown', ctrlKey: true });
+      fixture.detectChanges();
+      expect(outsideKey.defaultPrevented).toBe(false);
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+
+      // Ctrl and the arrow down moves the card to the next column; the focus stays on it.
+      handleOf('a').focus();
+      const down = press(handleOf('a'), { key: 'ArrowDown', ctrlKey: true });
+      fixture.detectChanges();
+      expect(down.defaultPrevented).toBe(true);
+      expect(api.moveTaskToColumn).toHaveBeenCalledTimes(1);
+      expect(api.moveTaskToColumn).toHaveBeenCalledWith('a', 'in_progress', undefined);
+      expect(document.activeElement).toBe(handleOf('a'));
+      expect(live()).toContain('harness.board.card.movedTo');
+      expect(live()).toContain('title=First');
+      expect(live()).toContain('column=in_progress');
+      api.moveTaskToColumn.mockClear();
+
+      // Outside a Mac Cmd alone does nothing.
+      handleOf('b').focus();
+      press(handleOf('b'), { key: 'ArrowDown', metaKey: true });
+      fixture.detectChanges();
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+      expect(confirmBoard).not.toHaveBeenCalled();
+
+      // At the last column nothing happens.
+      handleOf('c').focus();
+      press(handleOf('c'), { key: 'ArrowDown', ctrlKey: true });
+      fixture.detectChanges();
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+
+      // A column that cancels asks first; No sends nothing and says nothing.
+      fixture.componentInstance.movedMessage.set('');
+      confirmBoard.mockResolvedValue(false);
+      handleOf('b').focus();
+      press(handleOf('b'), { key: 'ArrowDown', ctrlKey: true });
+      await flushBoard(fixture);
+      expect(confirmBoard).toHaveBeenCalledTimes(1);
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+      expect(live()).toBe('');
+
+      // Yes sends the column; a refusal shows in the alert, says nothing and the card stays.
+      confirmBoard.mockResolvedValue(true);
+      api.moveTaskToColumn.mockReturnValueOnce(
+        throwError(() => ({ status: 409, error: { message: 'Choose an agent first' } }))
+      );
+      handleOf('b').focus();
+      press(handleOf('b'), { key: 'ArrowDown', ctrlKey: true });
+      await flushBoard(fixture);
+      expect(api.moveTaskToColumn).toHaveBeenCalledWith('b', 'cancelled', undefined);
+      const alert = harnessRoot(fixture).querySelector('ngx-decaf-alert[data-testid="board-alert"]');
+      expect(normalizeText(alert?.textContent)).toContain('Choose an agent first');
+      expect(cardOf('in_progress', 'b')).not.toBeNull();
+      expect(live()).toBe('');
+      api.moveTaskToColumn.mockClear();
+
+      // On a Mac it is Cmd, not Ctrl.
+      setPlatform('MacIntel');
+      handleOf('a').focus();
+      press(handleOf('a'), { key: 'ArrowDown', ctrlKey: true });
+      fixture.detectChanges();
+      expect(api.moveTaskToColumn).not.toHaveBeenCalled();
+      const macDown = press(handleOf('a'), { key: 'ArrowDown', metaKey: true });
+      fixture.detectChanges();
+      expect(macDown.defaultPrevented).toBe(true);
+      expect(api.moveTaskToColumn).toHaveBeenCalledWith('a', 'in_progress', undefined);
+      fixture.destroy();
+    } finally {
+      delete (navigator as unknown as Record<string, unknown>)['platform'];
+      if (!originalPlatform) delete (Navigator.prototype as unknown as Record<string, unknown>)['platform'];
+    }
   });
 });

@@ -490,6 +490,17 @@ export interface TaskView {
   labels?: string[];
   /** When the card entered `in_progress`, while it is there. */
   startedAt?: number;
+  /** Whole time the task worked, from its starts until it left `in_progress`. */
+  workedMs?: number;
+  /** Checks and reviews of the task, written when it settles. */
+  standing?: {
+    checks?: { passed: number; total: number };
+    reviews?: { approved: number; changes: number };
+  };
+  /** Comments of the ticket of the task, when the server read a count. */
+  comments?: number;
+  /** What the graph of costs says is left to spend on the card; only a card that waits, with an agent and no cost of its own. */
+  costEstimate?: { amount: number; currency: string };
   /** When the card was put away from the board; absent while on the board. */
   archivedAt?: number;
   /** Subtasks of the card counted by the server, done of total; absent when it has none. */

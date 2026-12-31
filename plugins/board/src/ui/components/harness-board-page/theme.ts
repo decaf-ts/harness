@@ -27,6 +27,8 @@
  * @property {string} header - Header row holding the title and the toolbar.
  * @property {string} title - Page title typography.
  * @property {string} toolbar - Toolbar row aligned to the end of the header.
+ * @property {string} toolbarPanel - Row under the bar holding the extra button of another plugin when it is opened.
+ * @property {string} srOnly - Visually hidden line that still speaks to screen readers.
  * @property {string} workarea - Board plus drawer row, stacking under 900 px.
  * @property {string} board - Scrollable board host; forces the kanban column widths above 641 px.
  * @property {string} filterScope - Width of the scope select of the bar.
@@ -103,6 +105,8 @@ export interface IHarnessBoardPageTheme {
   readonly header: string;
   readonly title: string;
   readonly toolbar: string;
+  readonly toolbarPanel: string;
+  readonly srOnly: string;
   readonly workarea: string;
   readonly board: string;
   readonly filterScope: string;
@@ -177,6 +181,8 @@ export const harnessBoardPageTheme = {
   header: 'flex flex-wrap items-center gap-2',
   title: 'm-0 text-[length:calc(var(--dcf-font-size)*17.6/14)] font-bold text-gray-900 dark:text-white',
   toolbar: 'ms-auto flex flex-wrap items-center gap-1.5',
+  toolbarPanel: 'flex flex-wrap items-center justify-end gap-1.5',
+  srOnly: 'sr-only',
   workarea:
     'flex min-h-0 flex-1 gap-3 max-[900px]:flex-col',
   board:

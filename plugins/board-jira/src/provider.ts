@@ -98,6 +98,7 @@ const JIRA_FIELDS = [
   "status",
   "priority",
   "assignee",
+  "comment",
 ];
 
 function asText(value: unknown): string | undefined {
@@ -748,6 +749,16 @@ function sprintOf(value: unknown): string | undefined {
   return asText(chosen?.name);
 }
 
+function commentsOf(value: unknown): number | undefined {
+  const total =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>).total
+      : value;
+  return typeof total === "number" && Number.isFinite(total) && total >= 0
+    ? Math.floor(total)
+    : undefined;
+}
+
 function timestampOf(value: unknown): number | undefined {
   if (typeof value === "number" && Number.isFinite(value)) return value;
   if (typeof value !== "string" || !value.trim().length) return undefined;
@@ -901,6 +912,7 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
       }
     }
     const updated = timestampOf(fields.updated);
+    const comments = commentsOf(fields.comment);
     const effectiveBase = baseUrl ?? this.lastBaseUrl;
     const url = effectiveBase
       ? `${effectiveBase.replace(/\/+$/, "")}/browse/${encodeURIComponent(key)}`
@@ -919,6 +931,7 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
       ...(url ? { externalUrl: url } : {}),
       ...(statusName ? { externalStatus: statusName } : {}),
       ...(labels.length ? { labels } : {}),
+      ...(comments !== undefined ? { comments } : {}),
       ...(updated !== undefined ? { updatedAt: updated } : {}),
     };
   }

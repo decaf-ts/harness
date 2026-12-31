@@ -10,7 +10,7 @@ import { BoardSourceError, TaskError, TaskNotFoundError } from "../task/errors";
 import type { Task } from "../task/models";
 import { TaskService } from "../task/TaskService";
 import type { TaskFlowService } from "../task/TaskFlowService";
-import { taskOfRow } from "../task/cost";
+import { projectCost, taskOfRow } from "../task/cost";
 import { TASK_KINDS } from "../task/types";
 import type {
   BoardColumnTasks,
@@ -262,6 +262,18 @@ export class BoardService extends Service {
       // ponytail: cut after the place is known, in memory; a store query when a project has many thousands of cards
       column.tasks = column.tasks.slice(0, limit);
     }
+    const estimates = await this.estimatesOf(
+      views.flatMap((column) => column.tasks),
+      ...args
+    );
+    if (estimates.size) {
+      for (const column of views) {
+        column.tasks = column.tasks.map((task) => {
+          const estimate = estimates.get(task.id);
+          return estimate ? { ...task, costEstimate: estimate } : task;
+        });
+      }
+    }
     return {
       columns: views,
       sources: [LOCAL_BOARD_SOURCE, ...this.sources().list()],
@@ -309,7 +321,70 @@ export class BoardService extends Service {
       .sort(columnOrder(column.status));
     const total = cards.length;
     const start = (number - 1) * limit;
-    return { tasks: cards.slice(start, start + limit), total };
+    const pageTasks = cards.slice(start, start + limit);
+    const estimates = await this.estimatesOf(pageTasks, ...args);
+    return {
+      tasks: estimates.size
+        ? pageTasks.map((task) => {
+            const estimate = estimates.get(task.id);
+            return estimate ? { ...task, costEstimate: estimate } : task;
+          })
+        : pageTasks,
+      total,
+    };
+  }
+
+  /**
+   * @description About what the cards that wait are left to spend
+   * @summary A card in `backlog` or `todo`, with an agent and no cost row of
+   * its own, asks {@link projectCost} for its branch; `known` with `counted`
+   * above 0 and a currency gives the `left` amount and that currency. Every
+   * task and every cost row are read once for the answer.
+   * @param {readonly TaskView[]} cards - the cards in the answer.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Map<string, { amount: number; currency: string }>>} the estimate of each card that has one, by task id.
+   */
+  private async estimatesOf(
+    cards: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<Map<string, { amount: number; currency: string }>> {
+    const estimates = new Map<string, { amount: number; currency: string }>();
+    const candidates = cards.filter(
+      (task) =>
+        (task.status === "backlog" || task.status === "todo") &&
+        Boolean(task.agentProfileId)
+    );
+    if (!candidates.length) return estimates;
+    let service: CostService | undefined;
+    try {
+      service = Service.get<CostService>("harness-cost");
+    } catch {
+      service = undefined;
+    }
+    const rows: readonly CostRow[] = service ? await service.all(...args) : [];
+    const tasks = await this.tasks().list({ kinds: TASK_KINDS }, ...args);
+    const own = new Set<string>();
+    for (const row of rows) {
+      const id = taskOfRow(row, tasks);
+      if (id !== undefined) own.add(id);
+    }
+    const now = Date.now();
+    // ponytail: one pass over the rows for each such card; keep the means of the agents in one map when a board has thousands
+    for (const card of candidates) {
+      if (own.has(card.id)) continue;
+      const projection = projectCost(card.id, tasks, rows, now);
+      if (
+        projection.known &&
+        projection.counted > 0 &&
+        projection.currency !== undefined
+      ) {
+        estimates.set(card.id, {
+          amount: projection.left ?? 0,
+          currency: projection.currency,
+        });
+      }
+    }
+    return estimates;
   }
 
   private async projectOf(
@@ -645,6 +720,7 @@ export class BoardService extends Service {
             ...(item.labels !== undefined && item.labels !== null
               ? { labels: item.labels }
               : {}),
+            ...(item.comments !== undefined ? { comments: item.comments } : {}),
             ...(incoming.length ? { externalStatus: incoming } : {}),
           },
           ...args
@@ -711,6 +787,7 @@ export class BoardService extends Service {
           ...(item.labels !== undefined && item.labels !== null
             ? { labels: item.labels }
             : {}),
+          ...(item.comments !== undefined ? { comments: item.comments } : {}),
           ...(reconciled ? { externalId } : {}),
           ...(changed ? { externalStatus: incoming } : {}),
           ...attachProject,

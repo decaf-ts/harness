@@ -41,6 +41,8 @@ and a settings page. What to delete in a copy: JSDoc of `DummyPlugin` (`src/ui/p
 - `src/ui/handlers/`: one `HarnessSettingsHandler` for each thing that is read and saved, with `load` and `save` only. No other file
   uses the save queue, the toast or a transport to save.
 - Cards of other plugins: `src/ui/slots.ts` and `src/ui/components/guest/` are the place, `src/ui/components/ping-card/` one card.
+- A button in the bar of the board: `src/ui/components/board-button/` and `DummyBoardButtonPanel` in `panels.ts` fill the slot
+  `board.toolbar`; the component declares the three inputs of the slot (`projectId`, `workspaceId`, `sessionId`).
 - A list of records: `src/ui/components/notes/`, `src/shared/models/DummyNote.ts` with one row for each note, `src/shared/notes.ts` and
   `src/backend/notes.*`.
 

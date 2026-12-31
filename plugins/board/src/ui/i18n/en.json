@@ -57,7 +57,15 @@
         "model": "On {model}",
         "elapsed": "running for {time}",
         "imported": "brought {time} ago",
-        "divide": "Divide"
+        "divide": "Divide",
+        "estimate": "about {amount}",
+        "estimateFrom": "What the finished tasks of the same agents cost, on average",
+        "took": "took {time}",
+        "checks": "{passed} of {total} checks",
+        "reviewsOpen": "{n} asked for changes",
+        "reviewsDone": "reviewed",
+        "comments": "{n} comments",
+        "movedTo": "\"{title}\" is in {column}."
       },
       "pr": {
         "title": "Pull request",
@@ -382,7 +390,8 @@
         "syncMany": "Sync",
         "syncNow": "Sync now",
         "lastSync": "Last sync {time} ago",
-        "connect": "Connect a source"
+        "connect": "Connect a source",
+        "more": "More actions"
       }
     }
   }

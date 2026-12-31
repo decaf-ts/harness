@@ -3,6 +3,7 @@
  * @description Client entry of the dummy plugin (`@decaf-ts/harness-dummy/ui`).
  */
 export { DummyLayoutModel } from "./layout/DummyLayoutModel";
+export { DcfHarnessDummyBoardButtonComponent } from "./components/board-button/board-button.component";
 export { DcfHarnessDummyGuestComponent } from "./components/guest/guest.component";
 export { DcfHarnessDummyNotesComponent } from "./components/notes/notes.component";
 export { DcfHarnessDummyPingComponent } from "./components/ping/ping.component";
