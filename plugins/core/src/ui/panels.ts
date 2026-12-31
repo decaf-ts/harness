@@ -10,6 +10,7 @@ import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
 import { OnboardingStepScope } from "./onboarding/step-scope";
 import type { DcfHarnessOnboardingPluginsService } from "./onboarding/onboarding-plugins.service";
 import type { DcfHarnessOnboardingSettingsService } from "./onboarding/onboarding-settings.service";
+import type { DcfHarnessOnboardingAccountService } from "./onboarding/onboarding-account.service";
 import type { OnboardingStepHooks, OnboardingStepStatus } from "./onboarding/types";
 
 /** Service of the plugins step loaded with its component, per plugin injector. */
@@ -52,6 +53,40 @@ function loadSettingsStep(): Promise<DcfHarnessOnboardingSettingsService> {
 
 function closeSettingsStep(): void {
   settingsStepHolder(inject(Injector)).loaded()?.closed();
+}
+
+/** Service of the account step loaded with its component, per plugin injector. */
+interface AccountStepHolder {
+  readonly loaded: ReturnType<typeof signal<DcfHarnessOnboardingAccountService | null>>;
+  loading: Promise<DcfHarnessOnboardingAccountService> | null;
+}
+
+const accountStepHolders = new WeakMap<Injector, AccountStepHolder>();
+
+function accountStepHolder(injector: Injector): AccountStepHolder {
+  let holder = accountStepHolders.get(injector);
+  if (!holder) {
+    holder = { loaded: signal<DcfHarnessOnboardingAccountService | null>(null), loading: null };
+    accountStepHolders.set(injector, holder);
+  }
+  return holder;
+}
+
+function loadAccountStep(): Promise<DcfHarnessOnboardingAccountService> {
+  const scope = inject(OnboardingStepScope);
+  const holder = accountStepHolder(inject(Injector));
+  const current = holder.loaded();
+  if (current) return Promise.resolve(current);
+  holder.loading ??= import("./onboarding/onboarding-account.service").then((module) => {
+    const service = scope.get(module.DcfHarnessOnboardingAccountService);
+    holder.loaded.set(service);
+    return service;
+  });
+  return holder.loading;
+}
+
+function closeAccountStep(): void {
+  accountStepHolder(inject(Injector)).loaded()?.closed();
 }
 
 function pluginsStepHolder(injector: Injector): PluginsStepHolder {
@@ -103,6 +138,31 @@ export class OnboardingSettingsPanel {
   static readonly hooks: OnboardingStepHooks = {
     complete: () => loadSettingsStep().then((service) => service.complete()),
     closed: () => closeSettingsStep(),
+  };
+}
+
+/** Last, optional step of the onboarding window: the account of the harness. */
+@panel({
+  id: "core.account",
+  pluginId: "core",
+  slot: ONBOARDING_STEP_SLOT,
+  title: "onboarding.account.title",
+  description: "onboarding.account.description",
+  order: 40,
+  component: "OnboardingAccountComponent",
+  props: { skippable: true },
+})
+export class OnboardingAccountPanel {
+  static readonly components = {
+    OnboardingAccountComponent: () =>
+      import("./components/onboarding-account/onboarding-account.component").then(
+        (m) => m.DcfHarnessOnboardingAccountComponent
+      ),
+  };
+
+  static readonly hooks: OnboardingStepHooks = {
+    complete: () => loadAccountStep().then((service) => service.complete()),
+    closed: () => closeAccountStep(),
   };
 }
 

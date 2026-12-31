@@ -8,7 +8,7 @@
     "wizard": {
       "previous": "Back",
       "next": "Next",
-      "submit": "Create and start",
+      "submit": "Finish",
       "saving": "Saving…"
     },
     "plugins": {
@@ -52,6 +52,22 @@
       },
       "mode": {
         "label": "Approval mode"
+      }
+    },
+    "account": {
+      "title": "Your account",
+      "description": "Set a user name and password to sign in from any browser. You can skip this step.",
+      "intro": "Without an account, other computers only get in with a token; with an account, they sign in with it or with a token.",
+      "exists": "An account already exists ({username}). Nothing to create; finish or skip.",
+      "username": "User name",
+      "password": "Password",
+      "confirm": "Confirm password",
+      "errors": {
+        "username": "Enter a user name of 1 to 64 characters.",
+        "password": "Use 8 to 200 characters.",
+        "mismatch": "The passwords do not match.",
+        "managed": "The account is managed on the computer that runs the harness.",
+        "limited": "Too many attempts. Wait a few minutes and try again."
       }
     }
   },

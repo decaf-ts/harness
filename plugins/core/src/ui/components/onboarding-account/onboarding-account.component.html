@@ -1,0 +1,92 @@
+<div [class]="theme.content" data-testid="onboarding-account">
+  @if (service.existing()) {
+    <p [class]="theme.exists" data-testid="onboarding-account-exists">
+      {{ "onboarding.account.exists" | translate: { username: service.existingUsername() } }}
+    </p>
+  } @else {
+    <p [class]="theme.intro" data-testid="onboarding-account-intro">
+      {{ "onboarding.account.intro" | translate }}
+    </p>
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="usernameId"
+        [label]="'onboarding.account.username'"
+        [required]="true"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
+        [for]="usernameId"
+        [name]="usernameId"
+        type="text"
+        autocomplete="username"
+        data-testid="onboarding-account-username"
+        [value]="service.username()"
+        [required]="true"
+        [error]="!!service.usernameError()"
+        [ariaDescribedBy]="service.usernameError() ? usernameErrorId : undefined"
+        (inputEvent)="handleUsernameInput($event.value)"
+      ></ngx-decaf-input>
+      @if (service.usernameError(); as error) {
+        <ngx-decaf-field-error
+          [error]="error.key | translate: (error.params ?? {})"
+          [errorId]="usernameErrorId"
+          data-testid="onboarding-account-username-error"
+        ></ngx-decaf-field-error>
+      }
+    </div>
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="passwordId"
+        [label]="'onboarding.account.password'"
+        [required]="true"
+      ></ngx-decaf-label>
+      <ngx-decaf-password-field
+        [for]="passwordId"
+        [name]="passwordId"
+        autocomplete="new-password"
+        data-testid="onboarding-account-password"
+        [value]="service.password()"
+        [required]="true"
+        [error]="!!service.passwordError()"
+        [ariaDescribedBy]="service.passwordError() ? passwordErrorId : undefined"
+        (inputEvent)="handlePasswordInput($event.value)"
+      ></ngx-decaf-password-field>
+      @if (service.passwordError(); as error) {
+        <ngx-decaf-field-error
+          [error]="error.key | translate: (error.params ?? {})"
+          [errorId]="passwordErrorId"
+          data-testid="onboarding-account-password-error"
+        ></ngx-decaf-field-error>
+      }
+    </div>
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="confirmId"
+        [label]="'onboarding.account.confirm'"
+        [required]="true"
+      ></ngx-decaf-label>
+      <ngx-decaf-password-field
+        [for]="confirmId"
+        [name]="confirmId"
+        autocomplete="new-password"
+        data-testid="onboarding-account-confirm"
+        [value]="service.confirm()"
+        [required]="true"
+        [error]="!!service.confirmError()"
+        [ariaDescribedBy]="service.confirmError() ? confirmErrorId : undefined"
+        (inputEvent)="handleConfirmInput($event.value)"
+      ></ngx-decaf-password-field>
+      @if (service.confirmError(); as error) {
+        <ngx-decaf-field-error
+          [error]="error.key | translate: (error.params ?? {})"
+          [errorId]="confirmErrorId"
+          data-testid="onboarding-account-confirm-error"
+        ></ngx-decaf-field-error>
+      }
+    </div>
+    @if (service.formError(); as error) {
+      <p [class]="theme.error" role="alert" data-testid="onboarding-account-error">
+        {{ error.key | translate: (error.params ?? {}) }}
+      </p>
+    }
+  }
+</div>

@@ -4,8 +4,12 @@ import { provideRouter, Router } from "@angular/router";
 import type { Routes } from "@angular/router";
 import { createEnvironmentInjector } from "@angular/core";
 import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { getPluginContributions } from "@decaf-ts/ui-decorators/plugin";
 import { provideTranslateParser, provideTranslateService, TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import enCatalogue from "../../i18n/en.json";
+import ptCatalogue from "../../i18n/pt.json";
+import { OnboardingAccountPanel } from "../../panels";
 import { HarnessPreferencesService } from "../../preferences/harness-preferences.service";
 import { HARNESS_PROVIDERS_API } from "../../preferences/harness-providers-api";
 import { DcfHarnessNoticesService } from "../../services/notices.service";
@@ -26,7 +30,7 @@ const EN = {
     language: { label: "Language", error: "The language could not be saved. Try again." },
     reopened: { back: "Back to Settings" },
     end: { error: "It could not be saved. Try again." },
-    wizard: { previous: "Back", next: "Next", submit: "Create and start", saving: "Saving…" },
+    wizard: { previous: "Back", next: "Next", submit: "Finish", saving: "Saving…" },
   },
   harness: {
     theme: { system: "Theme: system", light: "Theme: light", dark: "Theme: dark", toggle: "Toggle theme" },
@@ -46,7 +50,7 @@ const PT = {
     language: { label: "Idioma", error: "Não foi possível salvar o idioma. Tente de novo." },
     reopened: { back: "Voltar às Configurações" },
     end: { error: "Não foi possível salvar. Tente de novo." },
-    wizard: { previous: "Voltar", next: "Próximo", submit: "Criar e começar", saving: "Salvando…" },
+    wizard: { previous: "Voltar", next: "Próximo", submit: "Concluir", saving: "Salvando…" },
   },
   harness: {
     theme: { system: "Tema: sistema", light: "Tema: claro", dark: "Tema: escuro", toggle: "Alternar esquema de cores" },
@@ -345,7 +349,7 @@ describe("DcfHarnessOnboardingComponent", () => {
     await settle(fixture);
     expect(root.querySelector("h2")?.textContent?.trim()).toBe("Título um");
     expect(root.querySelector('[data-testid="step-body"]')?.textContent?.trim()).toBe("Texto do corpo");
-    expect(nextButton(root).textContent).toContain("Criar e começar");
+    expect(nextButton(root).textContent).toContain("Concluir");
     const typed = root.querySelector<HTMLInputElement>('[data-testid="typed"]')!;
     typed.value = "typed";
     root.querySelector<HTMLButtonElement>('[data-testid="onboarding-language"] button')!.click();
@@ -355,7 +359,7 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(saveGeneral).toHaveBeenCalledWith({ language: "en" });
     expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
     expect(root.querySelector('[data-testid="step-body"]')?.textContent?.trim()).toBe("Body text");
-    expect(nextButton(root).textContent).toContain("Create and start");
+    expect(nextButton(root).textContent).toContain("Finish");
     expect(root.querySelector<HTMLInputElement>('[data-testid="typed"]')?.value).toBe("typed");
   });
 
@@ -550,7 +554,7 @@ describe("DcfHarnessOnboardingComponent", () => {
     expect(navigateAt).toBeGreaterThan(leaveAt);
   });
 
-  it("C55 done is stored before leaving: skipping stores done too, creates nothing and opens Home", async () => {
+  it("C55/C31 done is stored before leaving: skipping stores done too, creates nothing and opens the workspace of the step", async () => {
     const trace: string[] = [];
     let refuseDone = true;
     const completeSecond = vi.fn(async () => true);
@@ -584,10 +588,11 @@ describe("DcfHarnessOnboardingComponent", () => {
     skip.click();
     await settle(fixture);
     expect(completeSecond).not.toHaveBeenCalled();
-    expect(leave).not.toHaveBeenCalled();
+    expect(leave).toHaveBeenCalledTimes(1);
     expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
-    expect(navigate).toHaveBeenCalledWith("/home", { replaceUrl: true });
-    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("navigate:/home"));
+    expect(navigate).toHaveBeenCalledWith("/workspace/active", { replaceUrl: true });
+    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("leave"));
+    expect(trace.lastIndexOf("leave")).toBeLessThan(trace.lastIndexOf("navigate:/workspace/active"));
   });
 
   it("C56 the reopened window leaves by Back to Settings, calling closed of each step and storing nothing", async () => {
@@ -771,5 +776,141 @@ describe("DcfHarnessOnboardingComponent", () => {
     });
     expect(root.querySelector('[data-testid="onboarding-back-to-settings"]')).not.toBeNull();
     expect(saveGeneral).not.toHaveBeenCalled();
+  });
+
+  it("C30 the window lists core.account after the workspace step, always skippable and never required", () => {
+    const panel = getPluginContributions(OnboardingAccountPanel, "panel")[0];
+    expect(panel).toMatchObject({
+      id: "core.account",
+      pluginId: "core",
+      slot: ONBOARDING_STEP_SLOT,
+      order: 40,
+      title: "onboarding.account.title",
+      description: "onboarding.account.description",
+      props: { skippable: true },
+    });
+    expect(panel?.props?.["required"]).toBeUndefined();
+    expect(enCatalogue.onboarding.wizard.submit).toBe("Finish");
+    expect(ptCatalogue.onboarding.wizard.submit).toBe("Concluir");
+  });
+
+  it("C30 a stored step id from before continues there and reaches the account step at the end", async () => {
+    addStep("providers.onboarding", 10, "test.titles.three", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    addStep("workspaces.onboarding", 30, "test.titles.one", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    addStep("core.account", 40, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    const { fixture, root } = await create({ onboarding: "workspaces.onboarding" });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+  });
+
+  it("C30 Skip on a middle step shows the next one without complete() and stores progress as Next does", async () => {
+    const completeWorkspace = vi.fn(async () => true);
+    const completeAccount = vi.fn(async () => true);
+    addStep("workspaces.onboarding", 30, "test.titles.one", {
+      props: { skippable: true },
+      hooks: { complete: completeWorkspace },
+    });
+    addStep("core.account", 40, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: completeAccount },
+    });
+    const { fixture, root, saveGeneral } = await create({
+      onboarding: "",
+      trace: [],
+    });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step one title");
+    const skip = root.querySelector<HTMLButtonElement>('[data-testid="onboarding-skip"] button')!;
+    skip.click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(completeWorkspace).not.toHaveBeenCalled();
+    expect(completeAccount).not.toHaveBeenCalled();
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "core.account" });
+  });
+
+  it("C31 Finish on the last step stores done and opens the workspace of the workspace step", async () => {
+    const trace: string[] = [];
+    const leave = vi.fn(async () => {
+      trace.push("leave");
+      return "/workspace/w1";
+    });
+    addStep("workspaces.onboarding", 30, "test.titles.one", {
+      props: { skippable: true },
+      hooks: { complete: async () => true, leave },
+    });
+    addStep("core.account", 40, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    const { fixture, root, navigate, saveGeneral } = await create({ onboarding: "", trace });
+    await settle(fixture);
+    nextButton(root).click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    expect(nextButton(root).textContent).toContain("Finish");
+    nextButton(root).click();
+    await settle(fixture);
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
+    expect(navigate).toHaveBeenCalledWith("/workspace/w1", { replaceUrl: true });
+    expect(trace.lastIndexOf("save:done")).toBeLessThan(trace.lastIndexOf("leave"));
+    expect(trace.lastIndexOf("leave")).toBeLessThan(trace.lastIndexOf("navigate:/workspace/w1"));
+  });
+
+  it("C31 Skip on the last step stores done and opens the workspace of the step before it", async () => {
+    const leave = vi.fn(async () => "/workspace/w1");
+    addStep("workspaces.onboarding", 30, "test.titles.one", {
+      props: { skippable: true },
+      hooks: { complete: async () => true, leave },
+    });
+    addStep("core.account", 40, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    const { fixture, root, navigate, saveGeneral } = await create({ onboarding: "core.account" });
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    const skip = root.querySelector<HTMLButtonElement>('[data-testid="onboarding-skip"] button')!;
+    skip.click();
+    await settle(fixture);
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
+    expect(leave).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith("/workspace/w1", { replaceUrl: true });
+  });
+
+  it("C31 with the workspace step skipped, Skip on the last step stores done and opens Home", async () => {
+    const leave = vi.fn(async () => "/workspace/w1");
+    addStep("workspaces.onboarding", 30, "test.titles.one", {
+      props: { skippable: true },
+      hooks: { complete: async () => true, leave },
+    });
+    addStep("core.account", 40, "test.titles.two", {
+      props: { skippable: true },
+      hooks: { complete: async () => true },
+    });
+    const { fixture, root, navigate, saveGeneral } = await create({ onboarding: "" });
+    await settle(fixture);
+    const skip = (): HTMLButtonElement =>
+      root.querySelector<HTMLButtonElement>('[data-testid="onboarding-skip"] button')!;
+    skip().click();
+    await settle(fixture);
+    expect(root.querySelector("h2")?.textContent?.trim()).toBe("Step two title");
+    skip().click();
+    await settle(fixture);
+    expect(saveGeneral).toHaveBeenLastCalledWith({ onboarding: "done" });
+    expect(leave).not.toHaveBeenCalled();
+    expect(navigate).toHaveBeenCalledWith("/home", { replaceUrl: true });
   });
 });

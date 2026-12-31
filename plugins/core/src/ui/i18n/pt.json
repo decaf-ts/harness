@@ -8,7 +8,7 @@
     "wizard": {
       "previous": "Voltar",
       "next": "Próximo",
-      "submit": "Criar e começar",
+      "submit": "Concluir",
       "saving": "Salvando…"
     },
     "plugins": {
@@ -52,6 +52,22 @@
       },
       "mode": {
         "label": "Modo de aprovação"
+      }
+    },
+    "account": {
+      "title": "Sua conta",
+      "description": "Defina um usuário e uma senha para entrar em qualquer navegador. Você pode pular esta etapa.",
+      "intro": "Sem uma conta, outros computadores só entram com um token; com uma conta, eles entram com ela ou com um token.",
+      "exists": "Já existe uma conta ({username}). Nada a criar; conclua ou pule.",
+      "username": "Usuário",
+      "password": "Senha",
+      "confirm": "Confirmar senha",
+      "errors": {
+        "username": "Informe um usuário de 1 a 64 caracteres.",
+        "password": "Use de 8 a 200 caracteres.",
+        "mismatch": "As senhas não coincidem.",
+        "managed": "A conta é gerenciada no computador que executa o harness.",
+        "limited": "Muitas tentativas. Espere alguns minutos e tente de novo."
       }
     }
   },

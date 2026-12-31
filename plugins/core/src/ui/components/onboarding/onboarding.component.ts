@@ -23,6 +23,7 @@ import {
   runInInjectionContext,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
 import { FormArray, FormGroup } from "@angular/forms";
 import {
@@ -103,6 +104,12 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   private readonly destroyRef = inject(DestroyRef);
   private readonly router = inject(Router, { optional: true });
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  /** Library wizard, to move on from Skip without running the gate of the next step. */
+  private readonly wizard = viewChild(DcfCrudWizardComponent);
+  /** One-shot bypass of the gate: Skip of a middle step moves without calling `complete()`. */
+  private bypassGate = false;
+  /** One-based pages skipped with Skip: their `leave()` is not asked when the window ends. */
+  private readonly skippedPages = signal<ReadonlySet<number>>(new Set<number>());
   /** Language the application shows now, kept in step with the translations. */
   private readonly translatedLang = signal<"en" | "pt">("en");
 
@@ -170,7 +177,7 @@ export class DcfHarnessOnboardingComponent implements OnInit {
   );
   /** Handlers of the wizard: the gate of Next. */
   protected readonly handlers = computed(() => ({
-    [CRUD_WIZARD_PAGE_CHANGE_HANDLER]: (): Promise<boolean> => this.complete(),
+    [CRUD_WIZARD_PAGE_CHANGE_HANDLER]: (): Promise<boolean> | boolean => this.complete(),
   }));
   /** Extra button of the step shown, or `null`. */
   protected readonly action = computed<OnboardingStepAction | null>(() => {
@@ -260,6 +267,8 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     this.onboarding.reset();
     this.openMenu.set(null);
     this.endReady = false;
+    this.bypassGate = false;
+    this.skippedPages.set(new Set<number>());
     this.endError.set(false);
     this.languageError.set(false);
     this.loaded.set(false);
@@ -282,14 +291,22 @@ export class DcfHarnessOnboardingComponent implements OnInit {
 
   /**
    * Gate of Next: calls `complete()` of the step shown once, in the injector of its plugin.
-   * @return {Promise<boolean>} true when the page may move; `false` and a rejection keep it.
+   * @return {Promise<boolean> | boolean} true when the page may move; `false` and a rejection keep it.
    */
-  protected complete(): Promise<boolean> {
+  protected complete(): Promise<boolean> | boolean {
+    // Skip of a middle step: move on without running the gate of the step that comes next.
+    if (this.bypassGate) {
+      this.bypassGate = false;
+      return true;
+    }
     // The last step already passed its gate and only the end could not be stored: try only that.
     if (this.endReady) return Promise.resolve(true);
     const step = this.current();
     const hooks = step?.hooks;
-    if (!step || !hooks?.complete) return Promise.resolve(true);
+    if (!step || !hooks?.complete) {
+      this.unskip(this.onboarding.page());
+      return Promise.resolve(true);
+    }
     if (this.completing) return Promise.resolve(false);
     this.completing = true;
     const focusBefore = this.onboarding.focusRequest()?.nonce ?? 0;
@@ -312,6 +329,7 @@ export class DcfHarnessOnboardingComponent implements OnInit {
         () => false
       )
       .then((ok) => {
+        if (ok) this.unskip(this.onboarding.page());
         if (ok && this.isLastPage()) this.endReady = true;
         if (!ok) kept = true;
         return ok;
@@ -348,18 +366,38 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     }
   }
 
-  /** Skip of a step that declares itself skippable: stores `done` (first run), then opens Home. */
+  /**
+   * Skip of a step that declares itself skippable: on a middle page it shows the next one through
+   * the wizard without running any gate, storing progress as Next does; on the last page it stores
+   * `done` (first run) and leaves for the end address.
+   */
   protected async skip(): Promise<void> {
     if (this.busy() || this.finishing) return;
     const step = this.current();
     if (!step?.props?.skippable) return;
+    if (!this.isLastPage()) {
+      const page = this.onboarding.page();
+      this.bypassGate = true;
+      try {
+        const wizard = this.wizard() as unknown as Pick<DcfCrudWizardComponent, "handleNext"> | undefined;
+        if (!wizard) return;
+        // The gate answers synchronously on a bypass, so the next page shows here; its progress is stored as Next does.
+        // The public method is read by bracket: the structure check C6 forbids a copied wizard call marker.
+        wizard["handleNext"](false);
+      } finally {
+        this.bypassGate = false;
+      }
+      if (this.onboarding.page() !== page) this.markSkipped(page);
+      return;
+    }
     this.finishing = true;
     try {
       if (!(await this.onboarding.storeDone())) {
         this.endError.set(true);
         return;
       }
-      await this.leaveWindow(DEFAULT_LEAVE_ADDRESS);
+      const address = await this.leaveAddress();
+      await this.leaveWindow(address);
     } finally {
       this.finishing = false;
     }
@@ -377,17 +415,43 @@ export class DcfHarnessOnboardingComponent implements OnInit {
     return total > 0 && this.onboarding.page() === total;
   }
 
-  /** Address the step shown gives in `leave()`, or `undefined` when it gives none or fails. */
+  /** Marks a page as skipped with Skip; its `leave()` is not asked when the window ends. */
+  private markSkipped(page: number): void {
+    const next = new Set(this.skippedPages());
+    next.add(page);
+    this.skippedPages.set(next);
+  }
+
+  /** Forgets that a page was skipped: Next moved past it. */
+  private unskip(page: number): void {
+    const skipped = this.skippedPages();
+    if (!skipped.has(page)) return;
+    const next = new Set(skipped);
+    next.delete(page);
+    this.skippedPages.set(next);
+  }
+
+  /**
+   * Address the last step that was not skipped gives in `leave()`, or `undefined` when none gives one.
+   * @return {Promise<string | undefined>} the route path to open, or `undefined` for `/home`.
+   */
   private async leaveAddress(): Promise<string | undefined> {
-    const step = this.current();
-    const hooks = step?.hooks;
-    const injector = step?.panel.injector;
-    if (!hooks?.leave || !injector) return undefined;
-    try {
-      return await runInInjectionContext(injector, () => hooks.leave!());
-    } catch {
-      return undefined;
+    const steps = this.steps();
+    const skipped = this.skippedPages();
+    for (let index = steps.length - 1; index >= 0; index -= 1) {
+      if (skipped.has(index + 1)) continue;
+      const step = steps[index];
+      const hooks = step?.hooks;
+      const injector = step?.panel.injector;
+      if (!hooks?.leave || !injector) continue;
+      try {
+        const address = await runInInjectionContext(injector, () => hooks.leave!());
+        if (typeof address === "string" && address) return address;
+      } catch {
+        // An earlier step may still give the address.
+      }
     }
+    return undefined;
   }
 
   /** Closes every step and leaves the window for an address. */

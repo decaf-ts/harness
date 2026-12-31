@@ -149,12 +149,17 @@ design; update it with every token or menu change.
     changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` and the projected
     `[wizardActions]`. One page per panel of the slot `onboarding.step`, ordered by the panel's
     `order`: providers 10, `core.onboarding` (the plugins step) 20, `core.onboarding-settings`
-    (the general settings) 25, `workspaces.onboarding` (the first workspace, skippable) 30; `core` is
+    (the general settings) 25, `workspaces.onboarding` (the first workspace, skippable) 30,
+    `core.account` (the account step, always skippable and never required, creating the account
+    unless one exists) 40; `core` is
     the only plugin that names a slot (it owns the window). A step's `hooks` (`OnboardingStepHooks`)
     run in the injector of its plugin: `complete()` is the gate of Next, `action()` and `status()`
     draw the extra button and the status line, `leave()` gives the address after finishing the last
     step, `closed()` runs when the window is left without finishing. Skip (a step with
-    `props.skippable`) stores `done`, creates nothing and opens Home. A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
+    `props.skippable`) on a middle step shows the next one without running the step's `complete()`
+    and stores progress as Next does; on the last step it stores `done` like Finish and leaves.
+    Finishing and Skip on the last step leave for the address of `leave()` of the last non-skipped
+    step, else Home; the wizard's submit button reads "Finish"/"Concluir". A plugin says how the plugin step lists it in `decaf.plugin.onboarding` of its
     manifest (`{ order, optional, selected, title, description }`, both languages): no `optional` is
     information only, no `selected` is not ticked, absent is not listed; an invalid block is ignored
     with one warning. Progress is `GeneralSettings.onboarding`: `""` never opened, `"done"` finished,
@@ -170,8 +175,8 @@ design; update it with every token or menu change.
     id when Next shows its page; Back stores nothing; a refused write gives Home, marks the service
     blocked so it does not lead back, and a 403 never holds the person), and a reopened window (opened
     after the end, or from the row "First-run setup" of Settings > General) starts at step 1, keeps
-    `done` and stores nothing. Finishing stores `done` before leaving for the address of `leave()` (Skip
-    opens Home); a refused `done` (not 403) keeps the page with its text and the next press tries only what
+    `done` and stores nothing. Finishing stores `done` before leaving for the address of `leave()` of
+    the last non-skipped step (else Home); a refused `done` (not 403) keeps the page with its text and the next press tries only what
     is missing. Each opening has a number that closes the last one and drops its late answers; leaving
     replaces the window in history and the route coming back starts it anew. The window is always dark,
     with no theme selector; the application default theme is dark (`DEFAULT_THEME_MODE` of

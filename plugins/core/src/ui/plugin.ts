@@ -10,7 +10,7 @@ import { OnboardingStepScope } from "./onboarding/step-scope";
 import { registerPanelSlots } from "./plugin/panels";
 import { ONBOARDING_STEP_SLOT } from "./onboarding/slot";
 import { registerOnboardingStep } from "./onboarding/registry";
-import { OnboardingPluginsPanel, OnboardingSettingsPanel } from "./panels";
+import { OnboardingAccountPanel, OnboardingPluginsPanel, OnboardingSettingsPanel } from "./panels";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 
@@ -34,7 +34,7 @@ export class CorePlugin extends HarnessPlugin {
       layout: () => import("./layout/ShortcutsLayoutModel").then((m) => m.ShortcutsLayoutModel),
     },
   ];
-  override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel];
+  override readonly panels = [OnboardingPluginsPanel, OnboardingSettingsPanel, OnboardingAccountPanel];
   override readonly providers = [OnboardingStepScope];
   override readonly texts = { en, pt };
 

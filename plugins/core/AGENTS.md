@@ -90,10 +90,13 @@
 - `plugins/core/src/ui/components/onboarding/`: the onboarding window (`ngx-decaf-harness-onboarding`): the library wizard
   (`ngx-decaf-crud-wizard`) changed only by `theme`, `locale` (`onboarding.wizard`), `handlers.pageChange` (the gate of
   `complete()`) and the projected `[wizardActions]`; `DcfHarnessOnboardingStepHostComponent` mounts each step with the
-  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own steps, `core.onboarding-settings` (order 25) and `core.onboarding` (order 20). The
+  injector of its plugin. `plugins/core/src/ui/panels.ts` declares the core's own steps, `core.onboarding-settings` (order 25),
+  `core.onboarding` (order 20) and `core.account` (order 40, `props: { skippable: true }`, never required). The
   window is always dark (the root carries `dcf-palette-dark`; there is no theme selector), keeps only the language menu below
-  the card, and a reopened window adds "Back to Settings"; a step with `props.skippable` gets Skip, which stores `done` and
-  opens Home; the end stores `done` (first run) before leaving and keeps the page with its alert when it cannot.
+  the card, and a reopened window adds "Back to Settings"; a step with `props.skippable` gets Skip: on a middle step
+  Skip shows the next page without running the step's `complete()` and stores progress as Next does; on the last step it
+  stores `done` like Finish and leaves for the `leave()` of the last non-skipped step, else `/home`; the wizard's submit
+  button reads "Finish"/"Concluir"; the end stores `done` (first run) before leaving and keeps the page with its alert when it cannot.
 - `plugins/core/src/ui/components/onboarding-plugins/`: the content of the plugins step, drawn from
   `DcfHarnessOnboardingPluginsService`; the switch is named by the name of the plugin and described by its text.
 - `plugins/core/src/ui/components/onboarding-settings/`: the content of the general-settings step (`core.onboarding-settings`,
@@ -102,6 +105,13 @@
   `HarnessPreferencesService.saveWorkspace`), the global folder row and the approval mode select (`sessionPermission`).
   `plugins/core/src/ui/onboarding/step-state.ts` holds `OnboardingStepState` and `onboardingFailedError`, shared by every
   step service (`@decaf-ts/harness-core/ui/shell`).
+- `plugins/core/src/ui/components/onboarding-account/`: `ngx-decaf-harness-onboarding-account` (`DcfHarnessOnboardingAccountComponent`),
+  content of the account step (`core.account`, order 40, skippable): with no account it states in one line that without an
+  account other computers only get in with a token and with an account they sign in with it or a token, then user name,
+  password and confirmation; Finish creates the account (`PUT /auth/account`), leaves the browser signed in (no login
+  screen) and with all fields empty creates nothing; an existing account is told, creates nothing and lets the person
+  finish. Rules and state live in `DcfHarnessOnboardingAccountService` (`plugins/core/src/ui/onboarding/onboarding-account.service.ts`),
+  held by `OnboardingStepScope`. Its README.
 - `plugins/core/src/ui/components/folder-browser/`: `ngx-decaf-harness-folder-browser`, the shared server-side folder
   browser (`GET /workspaces/picker/list`, `POST /workspaces/picker/create`), texts under `folder.*` in core i18n.
 - `plugins/core/src/ui/components/folder-field/`: `ngx-decaf-harness-folder-field`, the shared form field for a folder of
