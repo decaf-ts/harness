@@ -959,26 +959,32 @@ export class TaskFlowService extends Service {
     return this.canStillMove(requester, ...args);
   }
 
-  /** Whether any talk or card of the requester can still move by itself. */
+  /** Whether any talk or card of the requester can still move by itself; reads only the rows of that conversation. */
   private async canStillMove(
     requester: string,
     ...args: MaybeContextualArg<any>
   ): Promise<boolean> {
-    const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const tasks = await this.deps.tasks.list(
+      { kinds: TASK_KINDS, requesterSessionId: requester },
+      ...args
+    );
     const mine = tasks.filter(
       (task) =>
         task.requesterSessionId === requester &&
         (task.kind === "talk" || task.kind === "work" || task.kind === "code")
     );
     if (!mine.length) return false;
-    const graph = await this.deps.tasks.graph({}, ...args);
     const byId = new Map(tasks.map((task) => [task.id, task]));
+    const dependencies = await this.deps.tasks.dependenciesOfIds(
+      tasks.map((task) => task.id),
+      ...args
+    );
     const needs = new Map<string, string[]>();
-    for (const edge of graph.edges) {
-      if (edge.kind !== "depends") continue;
-      const list = needs.get(edge.from) ?? [];
-      list.push(edge.to);
-      needs.set(edge.from, list);
+    for (const dependency of dependencies) {
+      if (!byId.has(dependency.dependsOnTaskId)) continue;
+      const list = needs.get(dependency.taskId) ?? [];
+      list.push(dependency.dependsOnTaskId);
+      needs.set(dependency.taskId, list);
     }
     const needsOf = (taskId: string): readonly string[] =>
       needs.get(taskId) ?? [];
