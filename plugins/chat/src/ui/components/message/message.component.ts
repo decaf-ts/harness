@@ -537,7 +537,6 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   handleOpenTalk(): void {
     const taskId = this.author()?.taskId;
     if (taskId && this.canOpenTalk()) this.openTalk.emit(taskId);
-
   }
 
   /**
