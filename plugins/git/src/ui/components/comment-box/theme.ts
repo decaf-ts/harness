@@ -13,7 +13,7 @@ export interface IHarnessGitCommentBoxTheme {
 }
 
 export const harnessGitCommentBoxTheme = {
-  box: "flex flex-col gap-1.5 rounded-md border border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-bg-elevated)] p-2 text-xs text-[var(--dcf-harness-fg)] focus-within:border-[var(--dcf-harness-color-brand-primary)]",
+  box: "flex flex-col gap-1.5 rounded-md border border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-color-bg-elevated)] p-2 text-xs text-[var(--dcf-harness-fg)] focus-within:border-[var(--dcf-harness-color-brand-primary)]",
   label: "text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   field:
     "min-h-12! w-full! resize-y! border-0! bg-transparent! p-0! text-xs! leading-5! text-[var(--dcf-harness-fg)]! outline-hidden! placeholder:text-[var(--dcf-harness-fg-muted)]!",

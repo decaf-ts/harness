@@ -564,7 +564,11 @@ describe("desktop pack", () => {
         expect(/(^|\/)(lib\/cjs|lib\/types|dist)\//.test(rel), rel).toBe(false);
       }
     }
-    expect(files.filter((rel) => rel.startsWith("server/carried/") && /(^|\/)rg$/.test(rel))).toHaveLength(1);
+    // @decaf-ts/integrations resolves and verifies the pinned ripgrep binary on
+    // demand (ensureRipgrepBinary); no rg executable travels in the pack.
+    expect(
+      files.filter((rel) => rel.startsWith("server/") && /(^|\/)rg(\.exe)?$/.test(rel))
+    ).toHaveLength(0);
     const serverFiles = files.filter((rel) => rel.startsWith("server/"));
     for (const rel of serverFiles) {
       if (!rel.endsWith(".js")) continue;

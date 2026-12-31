@@ -1383,7 +1383,14 @@ describe.each(["sse", "websocket"] as const)("session follower on %s", (transpor
     expect((interrupted.payload as Record<string, unknown>)["message"]).toBe(
       "harness.workspace.chat.error.interrupted"
     );
-    expect(JSON.stringify(seen.events), "what the log has: the user message").toContain("go");
+    const history = await request<{ records: HarnessSessionEvent[] }>(
+      `${baseUrl}/sessions/${sessionId}/history`,
+      { headers: auth() }
+    );
+    expect(
+      JSON.stringify(history.body.records),
+      "what the log has: the user message"
+    ).toContain("go");
 
     // The next message is answered.
     scriptStep({ parts: [{ text: "answered again" }], finishReason: "stop" });

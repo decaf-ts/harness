@@ -189,7 +189,7 @@ interface SearchModuleLike {
     stderr: string;
     stdoutTruncated: boolean;
   }>;
-  resolveRipgrepBinary?: (options?: Record<string, unknown>) => string;
+  ensureRipgrepBinary?: (options?: Record<string, unknown>) => Promise<string>;
   buildGlobCommand?: (input: any, options: any) => string[];
   buildGrepCommand?: (input: any, options: any) => string[];
   readIgnoreGlobs?: (files: string[]) => string[];
@@ -292,7 +292,7 @@ function envBoundSearchBackend(module: SearchModuleLike): FileSearchBackend {
     options: SearchBackendRunOptions = {}
   ) => {
     const env = isolatedEnvironment();
-    const binary = module.resolveRipgrepBinary!({
+    const binary = await module.ensureRipgrepBinary!({
       cwd,
       env: childEnvironment(),
     });
@@ -448,7 +448,7 @@ export async function loadPackagedFileSearchBackend(): Promise<FileSearchBackend
   }
   const required = [
     "runManagedProcess",
-    "resolveRipgrepBinary",
+    "ensureRipgrepBinary",
     "buildGlobCommand",
     "buildGrepCommand",
     "parseGrepJson",

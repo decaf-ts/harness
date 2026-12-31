@@ -59,8 +59,20 @@ export function tempDir(prefix: string): Promise<string> {
 }
 
 /** Removes a temp directory tree created by {@link tempDir}. */
-export function removeDir(directory: string): Promise<void> {
-  return rm(directory, { recursive: true, force: true });
+export async function removeDir(directory: string): Promise<void> {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      await rm(directory, { recursive: true, force: true });
+      return;
+    } catch (error) {
+      const code = (error as NodeJS.ErrnoException).code;
+      if ((code === "ENOTEMPTY" || code === "EBUSY") && attempt < 20) {
+        await new Promise((resolve) => setTimeout(resolve, 25));
+        continue;
+      }
+      throw error;
+    }
+  }
 }
 
 /** Builds a well-formed tool call for a batch. */

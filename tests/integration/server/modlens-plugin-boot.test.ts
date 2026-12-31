@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
@@ -26,6 +26,11 @@ import { ModlensSkillProvider } from "../../../plugins/modlens/src/skill/Modlens
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-modlens-boot-"));
+const MODLENS_PLUGIN_VERSION = (
+  JSON.parse(readFileSync(join(__dirname, "../../../plugins/modlens/package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
 
 process.env.HARNESS__LLM__PROVIDER = "mock";
 process.env.HARNESS__GUARD = "auto";
@@ -63,7 +68,7 @@ describe("harness server integration: modlens plugin discovery and registration"
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === MODLENS_PLUGIN);
       report.assertToBeDefined(plugin, "modlens plugin discovered");
-      report.assertToBe("0.2.0", plugin?.version, "modlens version");
+      report.assertToBe(MODLENS_PLUGIN_VERSION, plugin?.version, "modlens version");
       report.assertToBe(
         modlensPluginDirectory(),
         plugin?.directory,

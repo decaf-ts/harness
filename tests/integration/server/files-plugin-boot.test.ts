@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -30,6 +30,11 @@ import {
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const SECRET_BODY = "HIDDEN_FILE_BODY_DO_NOT_LEAK";
+const FILES_PLUGIN_VERSION = (
+  JSON.parse(readFileSync(join(__dirname, "../../../plugins/files/package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-files-boot-"));
 const homeRoot = mkdtempSync(join(tmpdir(), "harness-files-boot-home-"));
 const previousHome = process.env.HOME;
@@ -98,7 +103,7 @@ describe("harness server integration: files plugin activation, search, settings 
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === FILES_PLUGIN);
       report.assertToBeDefined(plugin, "files plugin discovered");
-      report.assertToBe("0.2.0", plugin?.version, "files plugin version");
+      report.assertToBe(FILES_PLUGIN_VERSION, plugin?.version, "files plugin version");
       report.assertToBe(
         filesPluginDirectory(),
         plugin?.directory,

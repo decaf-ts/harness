@@ -16,6 +16,8 @@ import { AGENT_RULES_TABLE } from "../../shared/constants/tables.js";
 @table(AGENT_RULES_TABLE)
 @model()
 export class AgentRule extends Model {
+  static readonly description = "One stored rule of an agent conversation.";
+
   constructor(data?: ModelArg<AgentRule>) {
     super(data);
   }

@@ -13,7 +13,7 @@ export interface IHarnessGitFindBarTheme {
 }
 
 export const harnessGitFindBarTheme = {
-  root: "absolute right-2 top-2 z-20 flex min-w-[16rem] max-w-[calc(100%-1rem)] flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-elevated)] p-1.5 text-xs text-[var(--dcf-harness-fg)] shadow-lg",
+  root: "absolute right-2 top-2 z-20 flex min-w-[16rem] max-w-[calc(100%-1rem)] flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-xs text-[var(--dcf-harness-fg)] shadow-lg",
   field:
     "h-7! min-w-0! flex-1! rounded-md! border-0! bg-[var(--dcf-harness-interactive-hover)]! px-2! text-xs! text-[var(--dcf-harness-fg)]! outline-hidden! placeholder:text-[var(--dcf-harness-fg-muted)]! focus:ring-2! focus:ring-[var(--dcf-harness-alias-border-focus)]!",
   count: "shrink-0 whitespace-nowrap font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",

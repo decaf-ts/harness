@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import { mkdtempSync, realpathSync } from "node:fs";
+import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { request as httpRequest } from "node:http";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -19,6 +19,11 @@ import {
 import { afterAll, beforeAll, describe, vi } from "vitest";
 
 const TERMINAL_PLUGIN = "@decaf-ts/harness-terminal";
+const TERMINAL_PLUGIN_VERSION = (
+  JSON.parse(readFileSync(join(__dirname, "../../../plugins/terminal/package.json"), "utf8")) as {
+    version: string;
+  }
+).version;
 const workspaceRoot = mkdtempSync(join(tmpdir(), "harness-terminal-boot-"));
 
 delete process.env.TERMINAL__APPROVAL__TIMEOUT_MS;
@@ -99,7 +104,7 @@ describe("harness server integration: terminal plugin discovery, activation and 
       const plugin = discovered.find((entry) => entry.name === TERMINAL_PLUGIN);
       report.assertToBeDefined(plugin, "terminal plugin discovered");
       report.assertToBe(
-        "0.2.0",
+        TERMINAL_PLUGIN_VERSION,
         plugin?.version,
         "terminal plugin manifest version"
       );

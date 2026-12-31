@@ -338,6 +338,7 @@ export class SkillCatalogPublisher extends Service {
   private readonly digests = new Map<string, string>();
   private disposers: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
+  private disposed = false;
 
   constructor() {
     super();
@@ -357,6 +358,7 @@ export class SkillCatalogPublisher extends Service {
   initialize(...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.dispose();
+    this.disposed = false;
     this.disposers = [
       this.bus.register(
         SKILLS_CHANGE_EVENT,
@@ -410,6 +412,7 @@ export class SkillCatalogPublisher extends Service {
    * @category Skills
    */
   async refreshAll(...args: MaybeContextualArg<any>): Promise<void> {
+    if (this.disposed) return;
     const { log } = (await this.logCtx(args, "refreshAll", true)).for(
       this.refreshAll
     );
@@ -462,6 +465,7 @@ export class SkillCatalogPublisher extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    if (this.disposed) return;
     const snapshot = await this.buildSnapshot(sessionId, ...args);
     const last = await this.lastCatalogEvent(sessionId, ...args);
     const normalizedLast = last
@@ -498,7 +502,7 @@ export class SkillCatalogPublisher extends Service {
     sessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
-    if (this.digests.has(sessionId)) return;
+    if (this.disposed || this.digests.has(sessionId)) return;
     const snapshot = await this.buildSnapshot(sessionId, ...args);
     this.digests.set(sessionId, snapshot.digest);
   }
@@ -580,6 +584,7 @@ export class SkillCatalogPublisher extends Service {
     initial: boolean,
     ...args: MaybeContextualArg<any>[]
   ): Promise<void> {
+    if (this.disposed) return;
     const { log } = (await this.logCtx(args, "publish", true)).for(
       this.publish
     );
@@ -632,6 +637,7 @@ export class SkillCatalogPublisher extends Service {
   }
 
   private dispose(): void {
+    this.disposed = true;
     for (const dispose of this.disposers.splice(0)) dispose();
     this.digests.clear();
   }

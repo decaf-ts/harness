@@ -5,7 +5,8 @@
     "node_modules/jsdoc-mermaid",
     "node_modules/better-docs/typescript",
     "node_modules/better-docs/category",
-    "./workdocs/jsdoc-plugins/ts-decorators.cjs"
+    "./workdocs/jsdoc-plugins/ts-decorators.cjs",
+    "./workdocs/jsdoc-plugins/ts-types.cjs"
   ],
   "typescript": {
     "moduleRoot": "src"
@@ -17,7 +18,7 @@
       "./src",
       "./plugins/terminal/src",
       "./plugins/workflow/src",
-      "./plugins/studio-agents/src",
+      "./plugins/agents/src",
       "./plugins/studio-workflows/src",
       "./plugins/files/src",
       "./plugins/providers/src",
@@ -51,7 +52,7 @@
     },
     "better-docs": {
       "name": "harness",
-      "title": "Decaf TS — AI Harness",
+      "title": "Decaf TS \u2014 AI Harness",
       "hideGenerator": true,
       "useLongnameInNav": false,
       "navLinks": [

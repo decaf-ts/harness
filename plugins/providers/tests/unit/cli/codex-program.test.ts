@@ -10,6 +10,34 @@ import { FAKE_CODEX_ACCOUNT } from "../../../../../tests/integration/server/fixt
 
 const CODEX = join(__dirname, "../../../src/cli/backend/codex");
 
+vi.mock("../../../src/cli/backend/executable", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("../../../src/cli/backend/executable")>();
+  const { delimiter, isAbsolute, join } = await import("node:path");
+  return {
+    ...actual,
+    findExecutable: (
+      command: string,
+      env: NodeJS.ProcessEnv,
+      os?: NodeJS.Platform
+    ) => {
+      const platform = os ?? process.platform;
+      const name = command.trim();
+      if (!name) return undefined;
+      if (/[\\/]/.test(name)) return actual.findExecutable(name, env, platform);
+      const folders = (env.PATH ?? "")
+        .split(delimiter)
+        .map((folder) => folder.trim().replace(/^"+|"+$/g, ""))
+        .filter((folder) => isAbsolute(folder));
+      for (const folder of folders) {
+        const found = actual.findExecutable(join(folder, name), env, platform);
+        if (found) return found;
+      }
+      return undefined;
+    },
+  };
+});
+
 function sources(folder: string): string[] {
   return readdirSync(folder, { withFileTypes: true }).flatMap((entry) =>
     entry.isDirectory() ? sources(join(folder, entry.name)) : [join(folder, entry.name)]
