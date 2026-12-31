@@ -477,14 +477,22 @@
                         <span>{{ entry.node.agentId }}</span>
                       } @else if (entry.node.kind === 'command' && entry.node.command) {
                         <span [class]="theme.nodeCommand" data-slot="node-command">{{ entry.node.command }}</span>
+                      } @else if (entry.node.kind === 'llm' && entry.node.model) {
+                        <span data-slot="node-model">{{ entry.node.model }}</span>
                       } @else {
                         <span></span>
+                      }
+                      @if (!entry.cost && (entry.node.kind === 'llm' || entry.node.kind === 'agent') && maxOutText(entry.node); as maxOut) {
+                        <span data-slot="node-max-out">{{ 'harness.workflow.stage.maxOut' | translate: { n: maxOut } }}</span>
                       }
                       @if (entry.node.kind === 'human') {
                         <span>{{ 'harness.workflow.stage.gate' | translate }} ▸</span>
                       }
                       @if (entry.node.kind === 'agent' && entry.node.config?.['makesCards'] === true) {
                         <span data-slot="node-makes-cards">{{ 'harness.workflow.stage.makesCards' | translate }}</span>
+                      }
+                      @if (hasForm(entry.node)) {
+                        <span data-slot="node-form">{{ 'harness.workflow.stage.form' | translate }}</span>
                       }
                     </span>
                   </li>
@@ -916,6 +924,7 @@
         [result]="selectedBlockResult()"
         [projectName]="selectedProjectName()"
         [failureTarget]="selectedFailureTarget()"
+        [formProblem]="selectedFormProblem()"
         (change)="patchBlock($event)"
         (remove)="removeBlock($event)"
         (limits)="saveTriggerLimits($event)"

@@ -33,6 +33,7 @@ import {
   DcfCheckboxComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
+  DcfMultiSelectComponent,
   DcfSelectComponent,
   DcfTextAreaComponent,
   DcfTranslatePipe,
@@ -44,6 +45,7 @@ import { DcfCronBuilderComponent } from "@decaf-ts/for-angular/cron";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessModalComponent,
+  HARNESS_PROVIDERS_API,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -61,7 +63,7 @@ import {
   DcfHarnessSettingsRowsComponent,
   HARNESS_SETTINGS_ROWS_PAGE,
 } from "@decaf-ts/harness-core/ui";
-import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import type { AgentProfileView, LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import {
   browserTimeZone,
   defaultTrigger,
@@ -111,6 +113,7 @@ function parseLimit(value: unknown): number | undefined {
     DcfHarnessSettingsRowsComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
+    DcfMultiSelectComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
@@ -155,6 +158,8 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly projectName = input("");
   /** Name of the block an edge `failed` of this block leads to, when it has one. */
   readonly failureTarget = input<string | undefined>(undefined);
+  /** Problem the server validation found in the answer form of this block, when one exists. */
+  readonly formProblem = input<string | undefined>(undefined);
   // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
@@ -164,7 +169,26 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly openRun = output<string>();
 
   private readonly api = inject(HarnessUiApi);
+  private readonly providersApi = inject(HARNESS_PROVIDERS_API, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
+  private destroyed = false;
+
+  /** Example shown in the help of the answer form. */
+  readonly formExample =
+    '{"type":"object","properties":{"size":{"type":"string","enum":["S","M","L"]},"confidence":{"type":"number"}}}';
+
+  /** Options of the "on cap" select: stop and try once with the main model. */
+  readonly onCapOptions: { value: string; text: string }[] = [
+    { value: "stop", text: "harness.workflow.inspector.exec.onCapStop" },
+    { value: "main", text: "harness.workflow.inspector.exec.onCapMain" },
+  ];
+
+  /** Provider model catalogue read for the model selects. */
+  private readonly providers = signal<LlmProviderDescriptor[]>([]);
+  /** Whether the models could not be read. */
+  readonly modelsFailed = signal(false);
+  /** Default provider/model of the application, when it could be read. */
+  private readonly appDefault = signal<{ provider: string; model: string } | undefined>(undefined);
 
   /** Draft trigger of the trigger block, absent read as by hand. */
   readonly currentTrigger = computed<WorkflowTrigger>(() => normalizeTrigger(this.block()?.trigger));
@@ -269,18 +293,178 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly eventsLoading = signal(false);
   private eventsPage = 1;
 
+  /** Provider/model pairs offered by the active providers. */
+  private readonly offeredModels = computed<string[]>(() =>
+    this.providers().flatMap((provider) =>
+      (provider.models ?? []).map((model) => `${provider.id}/${model}`)
+    )
+  );
+
+  /** Reference of the block model, found under its provider or a provider that has it. */
+  private readonly blockModelRef = computed<string>(() => {
+    const current = this.block();
+    const model = current?.model?.trim();
+    if (!current || !model) return "";
+    if (current.provider) return `${current.provider}/${model}`;
+    if (model.includes("/")) return model;
+    const host = this.providers().find((provider) =>
+      (provider.models ?? []).includes(model)
+    );
+    return host ? `${host.id}/${model}` : model;
+  });
+
+  /** Normalized reference of a model text of the document, for the selects. */
+  private normalizeModel(text: string): string {
+    const trimmed = text.trim();
+    if (!trimmed || trimmed.includes("/")) return trimmed;
+    const host = this.providers().find((provider) =>
+      (provider.models ?? []).includes(trimmed)
+    );
+    return host ? `${host.id}/${trimmed}` : trimmed;
+  }
+
+  /** Value shown by the model select of an llm block. */
+  readonly modelValue = computed(() => this.blockModelRef());
+
+  /** Options of the model select of an llm block. */
+  readonly modelOptions = computed<{ value: string; text: string }[]>(() => {
+    const current = this.modelValue();
+    const options: { value: string; text: string }[] = [
+      { value: "", text: "harness.workflow.inspector.modelDefault" },
+    ];
+    if (this.modelsFailed()) {
+      return current ? [{ value: current, text: current }] : [options[0]];
+    }
+    for (const value of this.offeredModels()) {
+      options.push({ value, text: value });
+    }
+    if (current && !options.some((option) => option.value === current)) {
+      options.push({ value: current, text: current });
+    }
+    return options;
+  });
+
+  /** Whether no active provider offers the model the block names. */
+  readonly modelGone = computed<boolean>(() => {
+    const current = this.blockModelRef();
+    if (!current || !this.providers().length) return false;
+    return !this.offeredModels().includes(current);
+  });
+
+  /** Current cheap model of an llm block, from `config.models.cheap` or the older field. */
+  readonly cheapValue = computed(() => {
+    const current = this.block();
+    if (!current) return "";
+    const config = (current.config ?? {}) as Record<string, unknown>;
+    const models = config["models"] as Record<string, unknown> | undefined;
+    const configured =
+      typeof models?.["cheap"] === "string" ? (models["cheap"] as string) : "";
+    const legacy =
+      typeof current.cheapModel === "string" ? current.cheapModel : "";
+    return this.normalizeModel(configured || legacy);
+  });
+
+  /** Whether no active provider offers the cheap model of the block. */
+  readonly cheapGone = computed<boolean>(() => {
+    const current = this.cheapValue();
+    if (!current || !this.providers().length) return false;
+    return !this.offeredModels().includes(current);
+  });
+
+  /** Options of the cheap model select, with None first. */
+  readonly cheapOptions = computed<{ value: string; text: string }[]>(() => {
+    const none = { value: "", text: "harness.workflow.inspector.none" };
+    const current = this.cheapValue();
+    if (this.modelsFailed()) {
+      return current ? [{ value: current, text: current }] : [none];
+    }
+    const options = [
+      none,
+      ...this.offeredModels().map((value) => ({ value, text: value })),
+    ];
+    if (current && !options.some((option) => option.value === current)) {
+      options.push({ value: current, text: current });
+    }
+    return options;
+  });
+
+  /** Fallback models chosen for an llm block, in the order chosen. */
+  readonly fallbackValues = computed<string[]>(() => {
+    const current = this.block();
+    if (!current) return [];
+    const config = (current.config ?? {}) as Record<string, unknown>;
+    const models = config["models"] as Record<string, unknown> | undefined;
+    const configured = Array.isArray(models?.["fallbacks"])
+      ? (models["fallbacks"] as unknown[])
+          .filter((entry): entry is string => typeof entry === "string")
+          .slice(0, 3)
+      : [];
+    if (configured.length) return configured.map((entry) => this.normalizeModel(entry));
+    return current.fallbackModel
+      ? [this.normalizeModel(current.fallbackModel)]
+      : [];
+  });
+
+  /** Whether none of the chosen fallbacks is offered by an active provider. */
+  readonly fallbacksGone = computed<boolean>(() => {
+    const values = this.fallbackValues();
+    if (!values.length || !this.providers().length) return false;
+    return values.some((value) => !this.offeredModels().includes(value));
+  });
+
+  /** Options of the fallback multi-select. */
+  readonly fallbackOptions = computed<{ value: string; text: string }[]>(() => {
+    const current = this.fallbackValues();
+    if (this.modelsFailed()) {
+      return current.map((value) => ({ value, text: value }));
+    }
+    const options = this.offeredModels().map((value) => ({
+      value,
+      text: value,
+    }));
+    for (const value of current) {
+      if (!options.some((option) => option.value === value)) {
+        options.push({ value, text: value });
+      }
+    }
+    return options;
+  });
+
   readonly routing = computed(() => {
     const current = this.block();
-    if (!current) return { block: "", cheap: "", fallback: "", agent: "" };
+    if (!current) {
+      return {
+        block: "",
+        cheap: "",
+        fallback: "",
+        agent: "",
+        global: "",
+        inEffect: "global" as const,
+      };
+    }
+    const agentEntry = current.agentId
+      ? this.agents().find((entry) => entry.id === current.agentId)
+      : undefined;
     const agent = current.agentId
-      ? (this.agents().find((entry) => entry.id === current.agentId)?.name ??
-        current.agentId)
+      ? (agentEntry?.name ?? current.agentId)
       : "";
+    const app = this.appDefault();
+    const global = app ? `${app.provider}/${app.model}` : "";
+    const block = current.model
+      ? current.provider
+        ? `${current.provider}/${current.model}`
+        : current.model
+      : "";
+    let inEffect: "block" | "agent" | "global" = "global";
+    if (current.model) inEffect = "block";
+    else if (current.kind === "agent" && agentEntry?.model) inEffect = "agent";
     return {
-      block: current.model ?? "",
-      cheap: current.cheapModel ?? "",
-      fallback: current.fallbackModel ?? "",
+      block,
+      cheap: this.cheapValue(),
+      fallback: this.fallbackValues().join(" → "),
       agent,
+      global,
+      inEffect,
     };
   });
 
@@ -301,6 +485,8 @@ export class HarnessBlockInspector implements IDecafComponent {
       retrySeconds: limit(config["retrySeconds"], "30"),
       timeout: limit(config["timeoutMinutes"]),
       atOnce: limit(config["atOnce"], "4"),
+      onCap: config["onCap"] === "main" ? "main" : "stop",
+      form: text(config["schema"]),
     };
   });
 
@@ -344,6 +530,34 @@ export class HarnessBlockInspector implements IDecafComponent {
         )
       );
     });
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+    });
+    void this.loadModels();
+  }
+
+  private async loadModels(): Promise<void> {
+    if (!this.providersApi) {
+      this.modelsFailed.set(true);
+      return;
+    }
+    try {
+      const [providers, appDefault] = await Promise.all([
+        this.providersApi.aiProviders(),
+        this.providersApi.providerDefault().catch(() => null),
+      ]);
+      if (this.destroyed) return;
+      this.providers.set(Array.isArray(providers) ? providers : []);
+      this.appDefault.set(
+        appDefault?.provider && appDefault?.model
+          ? { provider: appDefault.provider, model: appDefault.model }
+          : undefined
+      );
+      this.modelsFailed.set(false);
+    } catch {
+      if (this.destroyed) return;
+      this.modelsFailed.set(true);
+    }
   }
 
   /**
@@ -386,6 +600,93 @@ export class HarnessBlockInspector implements IDecafComponent {
       else next[key] = value;
     }
     this.patch({ config: next });
+  }
+
+  /**
+   * @description Write or clear `config.models.cheap` from the cheap select.
+   * @summary Clears the older `cheapModel` field of the block when it is set.
+   * @param {unknown} value - the select event detail or bare value.
+   * @return {void}
+   */
+  setCheap(value: unknown): void {
+    const current = this.block();
+    if (!current) return;
+    const raw = this.valueOf(value).trim();
+    const config: Record<string, unknown> = { ...(current.config ?? {}) };
+    const models: Record<string, unknown> = {
+      ...((config["models"] as Record<string, unknown> | undefined) ?? {}),
+    };
+    if (raw) models["cheap"] = raw;
+    else delete models["cheap"];
+    if (Object.keys(models).length) config["models"] = models;
+    else delete config["models"];
+    this.patch({
+      config,
+      ...(current.cheapModel !== undefined ? { cheapModel: undefined } : {}),
+    });
+  }
+
+  /**
+   * @description Write the fallback models in the order chosen (at most three).
+   * @summary Clears the older `fallbackModel` field of the block when it is set.
+   * @param {unknown} values - the multi-select selection.
+   * @return {void}
+   */
+  setFallbacks(values: unknown): void {
+    const current = this.block();
+    if (!current) return;
+    const list = Array.isArray(values)
+      ? values
+          .map((entry) => String(entry).trim())
+          .filter(Boolean)
+          .slice(0, 3)
+      : [];
+    const config: Record<string, unknown> = { ...(current.config ?? {}) };
+    const models: Record<string, unknown> = {
+      ...((config["models"] as Record<string, unknown> | undefined) ?? {}),
+    };
+    if (list.length) models["fallbacks"] = list;
+    else delete models["fallbacks"];
+    if (Object.keys(models).length) config["models"] = models;
+    else delete config["models"];
+    this.patch({
+      config,
+      ...(current.fallbackModel !== undefined ? { fallbackModel: undefined } : {}),
+    });
+  }
+
+  /**
+   * @description Write the model chosen in the model select of an llm block.
+   * @summary A provider/model pair is split at the first slash; the application default clears both fields.
+   * @param {unknown} value - the select event detail or bare value.
+   * @return {void}
+   */
+  setModel(value: unknown): void {
+    const raw = this.valueOf(value).trim();
+    if (!raw) {
+      this.patch({ provider: undefined, model: undefined });
+      return;
+    }
+    const slash = raw.indexOf("/");
+    if (slash < 0) {
+      this.patch({ model: raw, provider: undefined });
+      return;
+    }
+    this.patch({
+      provider: raw.slice(0, slash),
+      model: raw.slice(slash + 1),
+    });
+  }
+
+  /**
+   * @description Write what happens when the block reaches its cap.
+   * @param {unknown} value - `stop` or `main`.
+   * @return {void}
+   */
+  setOnCap(value: unknown): void {
+    const raw = this.valueOf(value);
+    if (raw !== "stop" && raw !== "main") return;
+    this.patchConfig({ onCap: raw });
   }
 
   /**

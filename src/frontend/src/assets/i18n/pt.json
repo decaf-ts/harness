@@ -1141,19 +1141,23 @@
           "block": "Bloco",
           "cheap": "Económico",
           "fallback": "Alternativo",
-          "agent": "Agente"
+          "agent": "Agente",
+          "inEffect": "em uso",
+          "global": "Aplicação"
         },
         "exec": {
           "label": "Execução e governação",
           "maxOut": "Máximo de tokens de saída",
           "exit": "Condição de saída",
           "cap": "Máximo que este bloco pode custar",
-          "onCap": "No máximo, para e avisa.",
-          "exitHelp": "Por exemplo: last != \"\"",
+          "onCap": "No máximo",
+          "exitHelp": "Por exemplo: last.confidence >= 0.8. Se for falsa, o bloco conta como falhado.",
           "retries": "Novas tentativas",
           "retrySeconds": "Segundos entre tentativas",
           "onFailure": "Se falhar, segue para \"{name}\".",
-          "onFailureEnds": "Se falhar, a execução termina. Ligue com \"Falhou\" para mudar isso."
+          "onFailureEnds": "Se falhar, a execução termina. Ligue com \"Falhou\" para mudar isso.",
+          "onCapStop": "Parar e avisar",
+          "onCapMain": "Tentar uma vez com o modelo principal"
         },
         "agent": "Agente",
         "command": "Comando",
@@ -1176,7 +1180,16 @@
         "makesCards": "Pode criar cartões no quadro",
         "makesCardsHelp": "Esperam na primeira coluna até você os mover.",
         "atOnce": "Blocos ao mesmo tempo",
-        "atOnceHelp": "Os caminhos correm juntos. Uma Junção espera por todos."
+        "atOnceHelp": "Os caminhos correm juntos. Uma Junção espera por todos.",
+        "modelDefault": "O modelo da aplicação",
+        "none": "Nenhum",
+        "cheap": "Modelo das novas tentativas",
+        "cheapHelp": "Usado quando uma resposta foi recusada.",
+        "fallbacks": "Quando um provedor falha, nesta ordem",
+        "modelsFailed": "Não foi possível ler os modelos.",
+        "modelGone": "Nenhum provedor ativo tem este modelo.",
+        "form": "Forma da resposta (JSON)",
+        "formHelp": "Uma decisão lê os campos como last.nome. Exemplo: {example}"
       },
       "stage": {
         "tone": {
@@ -1193,7 +1206,9 @@
         "scrollHint": "Desloque a tela na horizontal e na vertical para alcançar todos os blocos.",
         "selectNode": "selecionar este bloco",
         "selected": "selecionado",
-        "makesCards": "escreve no quadro"
+        "makesCards": "escreve no quadro",
+        "form": "JSON",
+        "maxOut": "até {n}"
       },
       "meta": {
         "nodes": "nós",
