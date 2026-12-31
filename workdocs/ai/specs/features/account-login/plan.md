@@ -28,7 +28,7 @@ integration tests reach them over real HTTP.
 3. the existing guards (exists: REST, stream, plugin routes, `/updates`, `RemoteMethodGuard`, `HostAccessGuard`) read the mark and, when an account exists, stop accepting "it is on this computer" as enough
 4. `verifyApprovalAccess` (exists) reads the same mark for approvals (door 4)
 5. `POST /auth/login` -> `AccountService` checks the attempt limit and the hash, writes `AccountSession`, answers a cookie
-6. the page asks `GET /auth/session` (door 1); not admitted -> the login screen (core plugin UI), then back where the person was going
+6. the page asks `GET /auth/session` (door 1); not admitted -> the login screen (application, `src/frontend`), then back where the person was going
 
 ```mermaid
 sequenceDiagram
@@ -94,7 +94,7 @@ stateDiagram-v2
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
-| `GET /auth/session` | cookie or bearer | `admitted`, `account`, `session`, `username` when admitted | `200`, `503` | anyone who passes the Host guard |
+| `GET /auth/session` | cookie or bearer | `admitted`, `account`, `token` (the server has a token configured; added in S2), `session`, `username` when admitted | `200`, `503` | anyone who passes the Host guard |
 | `POST /auth/login` | `username`, `password` | cookie | `200`, `400`, `401`, `403`, `409`, `429`, `503` | anyone who passes Host and Origin; `403` bad Origin, `409` no account |
 | `POST /auth/logout` | cookie | cleared cookie | `200`, `403`, `503` | anyone who passes Host and Origin; `403` bad Origin |
 | `PUT /auth/account` | `username`, `password` | cookie | `201`, `400`, `401`, `403`, `409`, `503` | a caller the door already admits; `401` otherwise, `403` limited device or forwarded from another computer without the token |
@@ -161,11 +161,12 @@ A person signs in, goes where they were going, and signs out.
 22. WHEN any route but `/login` is opened and `GET /auth/session` says `admitted: false` THEN the page SHALL show the login screen and, after a successful login, load the address the person asked for
     - `returnTo` accepts only a path that starts with one `/` and holds no `\`; anything else gives Home
 23. WHEN a request is answered `401` and `GET /auth/session` then says not admitted THEN the page SHALL go to the login screen; a `401` for a PIN or approval on an admitted page SHALL stay where it is
-24. WHEN the login is wrong or limited THEN the login screen SHALL say so on itself and keep the user name; no token field SHALL exist on it
-25. WHILE no account exists and the server refuses the page THEN the login screen SHALL show, instead of the form, that the account is created on the computer that runs the harness with `harness account set`
+24. WHEN the login is wrong or limited THEN the login screen SHALL say so on itself and keep the user name
+    - the screen accepts both ways: user name and password, and, WHERE `token` is true, "Sign in with a token"; a typed token is checked with `GET /auth/session` before it is kept, and a wrong one is told on the screen and not kept
+25. WHILE no account exists and the server refuses the page THEN the login screen SHALL offer the token when `token` is true, and SHALL show, instead of the password form, that the account is created on the computer that runs the harness with `harness account set`
 26. The system SHALL never show the login screen to a person with no account on a server that admits them
 27. WHEN the page and the API are on different origins THEN fetch, HttpClient, event streams and WebSocket SHALL carry the cookie, and a loopback API address SHALL use the loopback name of the page (`localhost` or `127.0.0.1`)
-28. WHILE a token saved by the old form is in local storage the page SHALL keep sending it, and SHALL delete it after a successful login, account creation or sign-out
+28. WHILE a token typed at the login screen (now or in the old form) is in local storage the page SHALL keep sending it, and SHALL delete it after a successful login by password, account creation or sign-out
 29. WHEN the person signs out THEN the page SHALL call `POST /auth/logout`, delete the saved token and show the login screen; the footer button SHALL be drawn only when there is a session or a saved token
 30. The system SHALL keep the server token out of the page build: `bin/patch-env.mjs` SHALL write `apiToken: ''` whatever the environment holds, and the versioned `environment.ts` SHALL hold an empty `apiToken`
 31. WHEN the desktop app saves the close-to-tray choice while an account exists THEN it SHALL send the session cookie of its own window, and no new secret SHALL open a route
@@ -231,9 +232,9 @@ Every folder belongs to a project.
 | --- | --- | --- | --- |
 | days counted from | the login, not the last use | "how long the session lasts" | n |
 | setting against environment | the stored setting wins | same order as the approval mode against `HARNESS__SANDBOX__MODE` | n |
-| a browser that got the token from the built `environment.ts` or typed none | locked out until `harness account set` once `apiToken` is emptied | the owner decided the page never holds the token; this includes development setups | n |
+| a browser that got the token from the built `environment.ts` or typed none | types the token once at the login screen, or creates an account, once `apiToken` is emptied | the build never holds the token; this includes development setups | n |
 | approval from a session on a non-loopback server with no other credential | allowed, PIN asked when on | the password is that server's human credential | n |
-| a browser with no saved token on a token-only server with no account | cannot get in until an account is made with the command | the owner decided the token is no longer typed at login; today it can be typed at `/login` | n |
+| a browser with no saved token on a token-only server with no account | types the token at the login screen, as today | owner, 2026-12-31: the login accepts both | y |
 | first account on a non-loopback bind with no token | command only | the owner asked not to loosen the door | n |
 | forgotten password on the packaged desktop app | a command shipped in the package (criterion 53) | the package carries the compiled backend; no launcher for the command line was found in it | n |
 | Default pause and archive | refused | keeps any new workspace able to start work | n |
