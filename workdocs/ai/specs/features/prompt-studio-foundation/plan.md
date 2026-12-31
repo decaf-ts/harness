@@ -102,8 +102,8 @@ The picker only selects what is registered in the providers plugin; its one addi
 ## Surface
 
 All routes are new. "Signed in" means the caller passes the server's REST guard
-(`createRestAuthGuard`, `src/backend/server/bootstrap.ts:1257`); a limited remote device gets `403`
-because the device route list is default-deny (`src/shared/remote/device-routes.ts:473`).
+(`createRestAuthGuard`, `src/backend/server/bootstrap.ts:1284`); a limited remote device gets `403`
+because the device route list is default-deny (`src/shared/remote/device-routes.ts:30`).
 
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
@@ -117,17 +117,22 @@ because the device route list is default-deny (`src/shared/remote/device-routes.
 | `GET /prompt-studio/prompts/:id/completions` | `page`, `limit` | rows, total | `200`, `400`, `401`, `403`, `404` | signed in; else `401`, `403` |
 | `POST /prompt-studio/completions/:id/cancel` | - | completion | `200`, `401`, `403`, `404`, `409` | signed in; else `401`, `403` |
 | `GET /prompt-studio/models/info` | `provider`, `model` | price, context window, efforts, supported parameters | `200`, `400`, `401`, `403` | signed in; else `401`, `403` |
+| `GET /prompt-studio/projects/:projectId/datasets` | - | dataset list with item count | `200`, `401`, `403`, `404` | signed in; else `401`, `403` |
 
 Update source `PromptStudio`, item = prompt id: `changed()` with no piece; `check` refuses an unknown id.
+
+The dataset list read is the minimal read the side menu needs to list a project's datasets with
+their item counts (criterion 4). Creating and editing datasets belongs to spec 3; this spec adds no
+other dataset route.
 
 ## Landing
 
 | One-way door | Literal shape | Alternative rejected |
 | --- | --- | --- |
-| 1. Plugin and page | `plugins/prompt-studio` (`@decaf-ts/harness-prompt-studio`, `shared/`, `backend/`, `ui/`), services `harness-prompt-studio` and `harness-prompt-studio-runs`, controller `@Controller("prompt-studio")`; page model `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.ts` (like `pages/workflows/WorkflowsPage.ts`), routes `studio/prompts` and `studio/prompts/:promptId`, guard `guards/prompt-studio.guard.ts`; the page model places the plugin components with `@uislot(Component)` and `static ngxProviders`, as `WorkflowsPage.ts` does, and `plugins/prompt-studio/src/ui/plugin.ts` lists their selectors in `HarnessPlugin.components` (`plugins/core/src/ui/plugin/plugin.ts:107-112`) | growing `plugins/evals`: the owner rejected it (analysis, decision 1) |
+| 1. Plugin and page | `plugins/prompt-studio` (`@decaf-ts/harness-prompt-studio`, `shared/`, `backend/`, `ui/`), services `harness-prompt-studio` and `harness-prompt-studio-runs`, controller `@Controller("prompt-studio")`; page model `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.ts` (like `pages/workflows/WorkflowsPage.ts`), routes `studio/prompts` and `studio/prompts/:promptId`, guard `guards/prompt-studio.guard.ts`; the page model places the plugin components with `@uislot(Component)` and `static ngxProviders`, as `WorkflowsPage.ts` does, and `plugins/prompt-studio/src/ui/plugin.ts` lists their selectors in `HarnessPlugin.components` (`plugins/core/src/ui/plugin/plugin.ts:112`) | growing `plugins/evals`: the owner rejected it (analysis, decision 1) |
 | 2. Stored shape | tables `harness_prompt_studio_{projects,prompts,datasets,items,versions,completions,evaluators}`, each model in `shared/models/` with the bundle applying `expose("never")`; full field list under "Stored shape" below | one table per kind of version: three copies of the same immutability rule; variant text inside the prompt row: a version used by a completion could be overwritten by an autosave |
 | 3. Request parameters | `LlmRequest.responseFormat?: "json"`, `webSearch?: { contextSize?: "low" \| "medium" \| "high" }`, `seed?: number`, `frequencyPenalty?: number`, `presencePenalty?: number`; `BaseLlmService.supportedParameters(model): string[]`, answered by each adapter (table below) and read by `GET /prompt-studio/models/info` from `clientFor` (`LlmProviderDescriptor`, `src/shared/llm/decorators.ts:67`, names no protocol) | `LlmRequest.extra`: it is spread only in `buildOpenAiRequestBody` (`LlmService.ts:947`), and `sdk-client.ts` does not read it, so it would be dropped without a message |
-| 4. Admission of a call with no conversation | core `LlmCallGate` service `harness-llm-call-gate`: `use(check)` and `check({ projectId, provider, runId })`; `bootstrap.ts` registers there the paused-project and budget checks | relying on `agent/provider-call`: `BudgetGate` and `projectAdmission` read a session (`src/backend/server/services/BudgetGate.ts:106`), and a completion has none |
+| 4. Admission of a call with no conversation | core `LlmCallGate` service `harness-llm-call-gate`: `use(check)` and `check({ projectId, provider, runId })`; `bootstrap.ts` registers there the paused-project and budget checks | relying on `agent/provider-call`: `BudgetGate` and `projectAdmission` read a session (`src/backend/server/services/BudgetGate.ts:111`), and a completion has none |
 
 **Stored shape** (every row also has `createdAt`; `updatedAt` where it can change)
 
@@ -184,7 +189,7 @@ The person only selects; registration stays in the providers plugin.
 13. WHEN the picker is open in Prompt Studio THEN the system SHALL show each model's context window size
     - a size the harness does not know -> "unknown", never 0
     - the chat composer -> unchanged, the column is an optional input
-37. The system SHALL leave out of the picker every provider that runs tools of its own (`providerOwnTools`: the CLI providers). This is not decided: it depends on the open question on CLI providers
+37. The system SHALL leave out of the picker every provider that runs tools of its own (`providerOwnTools`: the CLI providers), as approved with the plan
 38. WHEN JSON mode is on with a model of `anthropic-messages` THEN the system SHALL offer the JSON chip and the request SHALL ask the model for JSON output
     - to prove first: the mechanism, since this adapter ignores a JSON format without a schema (table under Landing)
 14. WHEN a model is chosen THEN the system SHALL store `provider` and `model` on the prompt and show the input and output price per 1M tokens, or "price unknown"
@@ -193,7 +198,7 @@ The person only selects; registration stays in the providers plugin.
 17. IF a `PATCH` sets a parameter the chosen model does not take, or a value outside its range THEN the system SHALL answer `422` naming the parameter
 18. WHEN the model changes and a stored parameter is not taken by the new one THEN the system SHALL keep the stored value, mark it as not sent, and omit it from the request
 19. WHILE JSON mode is on the system SHALL show the notice that some APIs require the word "json" in the prompt
-20. The system SHALL show the estimated cost per completion as a range: input estimate (`estimateContent`, 4 characters per token) plus 1 output token, to input estimate plus the token limit; with no known price it shows nothing and with no token limit only the lower bound
+20. The system SHALL show the estimated cost per completion as a range: input estimate (`estimateContent`, `src/shared/session/projections.ts:262`, 4 characters per token) plus 1 output token, to input estimate plus the token limit; with no known price it shows nothing and with no token limit only the lower bound
 
 ### S3: one completion end to end (P1)
 
@@ -205,7 +210,7 @@ Generate stores what was sent, what came back and what it cost.
 22. IF the prompt has no provider, no model, or every block is empty or muted THEN the system SHALL answer `422` and create no completion
 23. IF at the POST the project is paused or archived (`ProjectService.stopped`) or a budget limit stops THEN the system SHALL answer `409` with the reason and store no completion; a limit that asks also stops
     - refused only when a queued call is about to start -> that completion becomes `failed` with the reason, no model call
-    - the check itself throws -> a warning is logged and the call goes on, as the workflow gate does (`bootstrap.ts`, `useCallGate`)
+    - the check itself throws -> a warning is logged and the call goes on, as the workflow gate does (`bootstrap.ts:2357`, `useCallGate`)
 24. WHEN a run starts THEN the system SHALL call exactly the chosen provider and model through `clientFor`, with no fallback or reserve
     - a prompt on the non-default provider -> that provider receives the call; `clientFor` returns the shared client -> it is not shut down
 25. The system SHALL send the system message as the request's system text and the user message as one user message, with no harness system prompt, no tools and no project instructions
@@ -235,7 +240,7 @@ Generate stores what was sent, what came back and what it cost.
 | deleting or creating-and-configuring projects beyond name and key | the Projects page owns projects; it has no delete for good |
 | in the model picker: type and price columns, sort by price, release date, model info link, a shortcut to registration | cut by the owner: the picker only selects what is registered; a shortcut or info may come later |
 | blocks, variants, variables, preview | spec 2 |
-| datasets and execute for all variants | spec 3 |
+| dataset creation and editing, and execute for all variants | spec 3; this spec adds only the dataset list read the side menu needs (criterion 4) |
 
 ## Assumptions
 
@@ -271,7 +276,7 @@ None - the captures are functional reference only (AD-206); what is not offered 
 | `decaf-code-smells` | review of templates |
 | `typescript` | shared contracts |
 
-Also part of done: `npm run plugin-list`, the plugin in `build:plugins`, `PLUGIN_PATHS` (`src/frontend/src/app/app.config.ts:59`), en and pt texts, `PARITY.md`, the plugin `README.md` and `AGENTS.md`, `DESIGN.md` for the menu entry, and the structure test.
+Also part of done: `npm run plugin-list`, the plugin in `build:plugins`, `PLUGIN_PATHS` (`src/frontend/src/app/app.config.ts:63`), en and pt texts, `PARITY.md`, the plugin `README.md` and `AGENTS.md`, `DESIGN.md` for the menu entry, and the structure test.
 
 ## Sources
 
