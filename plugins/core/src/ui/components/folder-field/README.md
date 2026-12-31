@@ -64,7 +64,8 @@ It is a form field like the other inputs of the library, extending `DcfFormField
   `pickFolder` handler is registered; the hidden-theme rule above is what keeps it out of the
   screen. Remove it only when the library gains an input to hide the chooser.
 - The library folder input names its chooser button and panel with folder words
-  (`component.folder_input.pick`/`browse`) also for a `kind="file"` field.
+  (`component.folder_input.pick`/`browse`) and draws `folder-open` also for a `kind="file"` field; the library lacks
+  a kind, icon or label input (`workdocs/ai/artifacts/TICKET-31-12-2026-05-folder-input-offers-no-file-icon-or-labe.md`).
 - The library exports no type for its theme map, so the wrapper's hiding override is an object
   literal, not a typed constant.
 
