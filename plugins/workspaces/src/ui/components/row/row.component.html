@@ -19,10 +19,11 @@
         <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
         <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+        <ng-container [ngTemplateOutlet]="roomMark" [ngTemplateOutletContext]="{ $implicit: row }" />
         <span
           [class]="row.unread ? theme.searchResultTitleUnread : theme.searchResultTitle"
           [attr.title]="row.agent?.on ?? null"
-        >{{ row.title }}</span>
+        >{{ row.room && row.title === defaultRoomTitle ? ('harness.sessionsList.room.untitled' | translate) : row.title }}</span>
       </span>
       @if (row.workspaceTitle) {
         <span [class]="theme.searchResultMeta">{{ row.workspaceTitle }}</span>
@@ -54,10 +55,11 @@
       <ng-container [ngTemplateOutlet]="statusSlot" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="forkMark" [ngTemplateOutletContext]="{ $implicit: row }" />
       <ng-container [ngTemplateOutlet]="orchestrationMark" [ngTemplateOutletContext]="{ $implicit: row }" />
+      <ng-container [ngTemplateOutlet]="roomMark" [ngTemplateOutletContext]="{ $implicit: row }" />
       <span
         [class]="row.unread ? theme.sessionTitleUnread : theme.sessionTitle"
         [attr.title]="row.agent?.on ?? null"
-      >{{ row.blank ? ('harness.sessionsList.session.new' | translate) : row.title }}</span>
+      >{{ row.blank ? ('harness.sessionsList.session.new' | translate) : row.room && row.title === defaultRoomTitle ? ('harness.sessionsList.room.untitled' | translate) : row.title }}</span>
       @if (!row.blank) {
         <span [class]="theme.sessionTime" [attr.data-testid]="'sessions-list-session-time-' + row.sessionId">{{
           store.relativeLabel(row.updatedAt)
@@ -105,6 +107,7 @@
           [panelTestId]="'sessions-list-session-menu-panel-' + row.sessionId"
           [items]="store.conversationMenu(row)"
           (selectEvent)="store.handleMenuItem($event)"
+          (actionEvent)="store.handleMenuItem($event)"
           (closeEvent)="store.closeRowMenu()"
         />
       </span>
@@ -172,6 +175,19 @@
     >
       <ngx-decaf-icon name="sitemap" [size]="14" aria-hidden="true" />
       <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.session.orchestration' | translate }}</span>
+    </span>
+  }
+</ng-template>
+
+<ng-template #roomMark let-row>
+  @if (row.room) {
+    <span
+      [class]="theme.forkIcon"
+      [attr.title]="'harness.sessionsList.room.mark' | translate"
+      data-testid="sessions-list-room-icon"
+    >
+      <ngx-decaf-icon name="users" [size]="14" aria-hidden="true" />
+      <span [class]="theme.visuallyHidden">{{ 'harness.sessionsList.room.mark' | translate }}</span>
     </span>
   }
 </ng-template>

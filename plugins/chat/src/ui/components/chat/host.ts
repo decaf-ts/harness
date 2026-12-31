@@ -36,8 +36,10 @@ export interface HarnessChatHost {
   /** Models offered by the provider catalogue. */
   readonly models: Signal<AgentChatModel[]>;
   readonly selectedModel: Signal<AgentChatModel | null>;
-  /** Whether the model may be chosen: `agent` shows the one of the agent and lets no other be picked. Absent is `choose`. */
-  readonly modelSeat?: Signal<"choose" | "agent">;
+  /** Whether the model may be chosen: `agent` shows the one of the agent and lets no other be picked, `none` draws no selector. Absent is `choose`. */
+  readonly modelSeat?: Signal<"choose" | "agent" | "none">;
+  /** Text key of an empty conversation; absent is the greeting. */
+  readonly emptyText?: Signal<string | null>;
   /** Reasoning effort id, or `null` for the provider default. */
   readonly selectedEffort: Signal<string | null>;
   readonly fastMode: Signal<boolean>;

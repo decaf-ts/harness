@@ -519,6 +519,42 @@ describe('AgentChatService', () => {
       expect(service.running()).toBe(false);
     });
 
+    it('the author of an answer, live and read again, is the same', async () => {
+      const author = { id: 'agent-1', name: 'Browser QA', taskId: 'task-1' };
+      const stub = sdkTransportStub();
+      const service = mount(stub);
+      await service.replay({ runId: RUN_ID, eventsUrl: EVENTS_URL });
+      await flush();
+      const producer = new AgentChatEnvelopeChunkProducer({ runId: RUN_ID, replay: true });
+      const chunks = producer.push({
+        runId: RUN_ID,
+        workflowId: 'wf-1',
+        sequence: 1,
+        type: GraphExecutionEventType.NODE_OUTPUT,
+        timestamp: TS,
+        payload: { response: 'Looks good', streaming: false, durableMessageId: 'room-1:9', author },
+      } as GraphRunEventEnvelope);
+      stub.runs[0].push(...producer.start(), ...chunks);
+      await flush();
+      const live = service.messages().find((message) => message.role === 'assistant');
+      expect(live?.author).toEqual(author);
+      expect(live?.durableId).toBe('room-1:9');
+
+      const readAgain = agentChatMessagesFromUI([
+        {
+          id: 'room-1:9',
+          role: 'assistant',
+          parts: [{ type: 'text', text: 'Looks good', state: 'done' }],
+          metadata: { createdAt: TS, durableId: 'room-1:9', author },
+        } as never,
+      ]);
+      expect(readAgain[0].author).toEqual(author);
+      const plain = agentChatMessagesFromUI([
+        { id: 'plain', role: 'assistant', parts: [{ type: 'text', text: 'Hi', state: 'done' }], metadata: {} } as never,
+      ]);
+      expect(plain[0].author).toBeUndefined();
+    });
+
     it('projects reasoning, tool and code chunks into nested message parts', async () => {
       const stub = sdkTransportStub();
       const service = mount(stub);

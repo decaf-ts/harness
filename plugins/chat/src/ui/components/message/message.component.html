@@ -36,8 +36,20 @@
     @if (showMeta()) {
     <header [ngClass]="[t.meta, role() === 'user' ? t.metaUser : '']" data-slot="meta">
       <span [ngClass]="pending() ? t.rolePending : t.role" data-slot="role">
-        {{ roleLabel() || (("component.agent.message.role." + role()) | translate) }}
+        {{ roleLabel() || author()?.name || (("component.agent.message.role." + role()) | translate) }}
       </span>
+      @if (author()?.taskId && canOpenTalk()) {
+        <span [class]="t.metaAction">
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            size="small"
+            data-testid="chat-message-open-talk"
+            (clickEvent)="handleOpenTalk()"
+            >{{ "harness.workspace.tools.openTalk" | translate }}</ngx-decaf-button
+          >
+        </span>
+      }
       @if (createdAt()) {
         <time [ngClass]="[t.time, timestampModeClass()]" data-slot="time" [attr.datetime]="createdAt()">{{ createdAt() }}</time>
       }

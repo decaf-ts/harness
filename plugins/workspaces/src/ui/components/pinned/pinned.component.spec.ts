@@ -446,6 +446,22 @@ describe("DcfHarnessWorkspacesPinnedComponent agents section", () => {
     expect(fixture.componentInstance.selected).toEqual([{ sessionId: "agent-main-a1", workspaceId: "ws-1" }]);
   });
 
+  it("makes an empty room", async () => {
+    const fixture = await mount();
+    find(fixture, "sessions-list-agents-add")!.querySelector("button")!.click();
+    fixture.detectChanges();
+    const newRoom = find(fixture, "sessions-list-agents-menu-new-room");
+    expect(newRoom, "missing new room row").not.toBeNull();
+    expect(newRoom!.textContent).toContain("harness.sessionsList.room.new");
+    expect(find(fixture, "sessions-list-agents-menu-a1")).not.toBeNull();
+    expect(newRoom!.parentElement!.nextElementSibling?.getAttribute("role")).toBe("separator");
+    newRoom!.click();
+    fixture.detectChanges();
+
+    expect(api.createRoom).toHaveBeenCalledWith({ workspaceId: "ws-1" });
+    expect(fixture.componentInstance.selected).toEqual([{ sessionId: "room-1", workspaceId: "ws-1" }]);
+  });
+
   it("shows five and then the rest", async () => {
     const many = Array.from({ length: 7 }, (_, index) =>
       sessionSummary({

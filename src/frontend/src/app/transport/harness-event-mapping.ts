@@ -366,11 +366,13 @@ export class HarnessTurnFolder {
     };
     const durableMessageId = this.durableMessageId;
     this.durableMessageId = undefined;
+    const author = this.authorOf(data);
     return this.single(
       GraphExecutionEventType.NODE_OUTPUT,
       {
         messageId: this.messageId(),
         ...(durableMessageId ? { durableMessageId } : {}),
+        ...(author ? { author } : {}),
         ...(data["interrupted"] === true ? { interrupted: true } : {}),
         response: this.state.text,
         streaming: false,
@@ -378,6 +380,19 @@ export class HarnessTurnFolder {
       },
       data,
     );
+  }
+
+  /** Agent that wrote the message, when the event names one: its `source.kind` is `agent`. */
+  private authorOf(data: Record<string, unknown>): { id: string; name: string; taskId?: string } | undefined {
+    const source = data["source"];
+    if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
+    const record = source as Record<string, unknown>;
+    if (record["kind"] !== "agent") return undefined;
+    const id = record["agentProfileId"];
+    const name = record["name"];
+    if (typeof id !== "string" || !id.length || typeof name !== "string" || !name.length) return undefined;
+    const taskId = record["taskId"];
+    return { id, name, ...(typeof taskId === "string" && taskId.length ? { taskId } : {}) };
   }
 
   private parts(

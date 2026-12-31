@@ -19,7 +19,7 @@
         <div chatConversationEmpty class="mx-auto w-full max-w-2xl">
           <ngx-decaf-harness-chat-greeting
             [theme]="greetingTheme"
-            [title]="greetingTitle() || ('harness.workspace.greeting.title' | translate)"
+            [title]="emptyGreetingTitle() || ('harness.workspace.greeting.title' | translate)"
             [badge]="greetingBadge()"
             [showMessage]="false"
           />
@@ -132,8 +132,10 @@
               [streaming]="isStreamingMessage(message)"
               [pending]="message.pending ?? false"
               [interrupted]="message.interrupted ?? false"
-              [avatar]="'none'"
-              [showMeta]="false"
+              [avatar]="message.author ? 'default' : 'none'"
+              [showMeta]="!!message.author"
+              [roleLabel]="message.author?.name ?? null"
+              [author]="message.author ?? null"
               [hideReasoning]="true"
               [renderMarkdown]="true"
               [markdownTheme]="markdownTheme"
@@ -443,23 +445,25 @@
         @if (contextReading(); as reading) {
           <ngx-decaf-harness-chat-context-meter [used]="reading.used" [window]="selectedModel()?.contextWindow ?? reading.window" />
         }
-        <ngx-decaf-harness-chat-model-selector
-          [variant]="'panel'"
-          [models]="models()"
-          [model]="selectedModel()"
-          [effort]="selectedEffort()"
-          [fastMode]="host().fastMode()"
-          [autoCompact]="host().autoCompact()"
-          [favorites]="host().favorites()"
-          [disabled]="running() || host().modelSeat?.() === 'agent'"
-          (modelChange)="handleModelChange($event)"
-          (providerPickEvent)="host().selectProvider($event)"
-          (effortChange)="handleEffortChange($event)"
-          (fastModeChange)="host().selectFastMode($event)"
-          (autoCompactChange)="host().selectAutoCompact($event)"
-          (favoriteToggleEvent)="host().toggleFavorite($event)"
-          (manageProvidersEvent)="handleManageProviders()"
-        />
+        @if (host().modelSeat?.() !== 'none') {
+          <ngx-decaf-harness-chat-model-selector
+            [variant]="'panel'"
+            [models]="models()"
+            [model]="selectedModel()"
+            [effort]="selectedEffort()"
+            [fastMode]="host().fastMode()"
+            [autoCompact]="host().autoCompact()"
+            [favorites]="host().favorites()"
+            [disabled]="running() || host().modelSeat?.() === 'agent'"
+            (modelChange)="handleModelChange($event)"
+            (providerPickEvent)="host().selectProvider($event)"
+            (effortChange)="handleEffortChange($event)"
+            (fastModeChange)="host().selectFastMode($event)"
+            (autoCompactChange)="host().selectAutoCompact($event)"
+            (favoriteToggleEvent)="host().toggleFavorite($event)"
+            (manageProvidersEvent)="handleManageProviders()"
+          />
+        }
       </div>
       <div chatComposerEnd [class]="theme.endSelectors" [class.flex-1]="host().composerEndExpanded()">
         <ng-content select="[chatComposerEnd]" />

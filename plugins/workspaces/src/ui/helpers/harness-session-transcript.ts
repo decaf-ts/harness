@@ -45,6 +45,21 @@ function commandTranscriptMessage(
   };
 }
 
+/** Agent that wrote an assistant message, when the durable event names one (`source.kind` is `agent`). */
+function transcriptAuthorOf(
+  payload: Record<string, any>
+): { id: string; name: string; taskId?: string } | undefined {
+  const source = payload?.["source"];
+  if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
+  const record = source as Record<string, unknown>;
+  if (record["kind"] !== "agent") return undefined;
+  const id = record["agentProfileId"];
+  const name = record["name"];
+  if (typeof id !== "string" || !id.length || typeof name !== "string" || !name.length) return undefined;
+  const taskId = record["taskId"];
+  return { id, name, ...(typeof taskId === "string" && taskId.length ? { taskId } : {}) };
+}
+
 /** Recorded non-human producer of a user message, shown as a turn-trigger notice. */
 function transcriptTriggerOf(
   payload: Record<string, any>
@@ -262,6 +277,7 @@ export function sessionTranscript(
           ? payload["id"]
           : event.id;
       const trigger = role === "user" ? transcriptTriggerOf(payload) : undefined;
+      const author = role === "assistant" ? transcriptAuthorOf(payload) : undefined;
       // Logs from before `inputId`: the first user message of the turn opened it.
       const present = open.at(-1);
       if (role === "user" && present) present.inputId ||= messageId;
@@ -274,6 +290,7 @@ export function sessionTranscript(
           ...(role === "assistant" && payload["interrupted"] === true
             ? { interrupted: true }
             : {}),
+          ...(author ? { author } : {}),
           // A message stopped while it waited has no turn in the log that says so.
           ...(role === "user" && payload["stopped"] === true ? { cancelled: true } : {}),
           ...(trigger ? { trigger } : {}),

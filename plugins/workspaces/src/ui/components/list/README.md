@@ -30,8 +30,10 @@ in all of them.
 ## How it reads
 
 The first 10 conversations of the workspace, the pinned, orchestration and agent main ones apart, and never an archived one:
-`GET /sessions/page`. Orchestrations, pinned and the main conversations of agents (`agents`) come apart with page 1 only and with no search, never in `rows` nor in `total`; a
-search gives them in `rows`. The agents of the workspace are read with `GET /agent-conversations` and followed through
+`GET /sessions/page`. Orchestrations, pinned and the main conversations of agents and rooms (`agents`) come apart with page 1 only and with no search, never in `rows` nor in `total`; a
+search gives them in `rows`. A new row with `room` put by a notice goes to `agents` too (`SessionPages.put`). Rooms are
+in `group.agentRows`, after the agent main conversations (pinned rooms stay in `pinnedRows`, never in `unpinnedRows`; a
+fork of a room is ordinary). The agents of the workspace are read with `GET /agent-conversations` and followed through
 the `AgentConversations` updates item of the workspace; a failure keeps the rows and shows `agentsError` with Retry. With more than
 10, "Show more" reads the next ones and from there the scroll asks, 60 at a time. That lasts while the page is open and is not
 stored. A conversation created, renamed, archived or deleted, here or in another tab, changes the rows at once, and 300 ms later
@@ -56,8 +58,12 @@ what is on screen is read again in one request: without it the next page skips o
 - `ngx-decaf-harness-workspaces-pinned` (bound again): the Agents section of one workspace, between the pinned and
   the orchestrations, from `group.agentRows`, folded by `store.foldedAgents()`, drawn only when there is an agent
   row, an answer or an error (`testId="sessions-list-agents"`, `agents` on). It holds the talk menu
-  (`sessions-list-agents-add`, `sessions-list-agents-menu`), the approval question, the failure alert and the
-  five-row cut; each row's title is the agent name and its mark says what the agent does.
+  (`sessions-list-agents-add`, `sessions-list-agents-menu`; its first row `new-room` calls `store.newRoom()`, then
+  the agents with a divider after it), the approval question, the failure alert and the
+  five-row cut; each row's title is the agent name (or the room title, `harness.sessionsList.room.untitled` when it is
+  the default) and its mark says what the agent does. The store also exposes `updateRoom(row, patch)` (a failure
+  shows a toast) and the room rows and actions of `conversation-menu` (`roomAgents`, `roomAgentsError`, `takeOut`,
+  `chooseLead`).
 - `ngx-decaf-harness-workspaces-pinned` (bound again): the Orchestrations section of one workspace, between the
   agents and the ordinary ones, from `group.orchestrationRows`, folded by `store.foldedOrchestrations()`, absent
   when there is none (`testId="sessions-list-orchestrations"`, `hideEmpty` on).

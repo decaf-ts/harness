@@ -839,6 +839,15 @@ The tool schema lists the reachable agents as an enum and in its description (`A
 - The switch "May ask for code" (`askCode` in Settings > Agents and `PATCH /agents/:id`) is stored, published and restored with the agent; absent, it is on for an agent that leads others in a team and off otherwise. A refused ask is `409` "You may not ask for code. Tell who asked you what has to change."; `task_plan` with a `code` item is refused as "You may not ask for code: the person turned it off for this agent.".
 - A talk that asked for code rests `in_progress` until the card ends and is woken once with the card line (`DONE`, `CANCELLED`, `BLOCKED - …`, `QUESTION - …` or `FAILED - …`); a card from a main conversation wakes it with `source: { kind: "consult", taskId }`. A Stop of the person quiets the open cards of that conversation until the person writes again, and a deleted or archived asker is told nothing.
 
+#### Rooms
+
+A room is a conversation of the person with several agents, in the section "Agents" of the side menu. Open it from the talk button of the section (`New room` is the first row of its menu); it opens with nobody in it and the composer says `Name an agent with @ to bring it into the room.`.
+
+- The `...` menu of a room lists `Agents in the room` (each agent with an action that takes it out) and `Who answers when nobody is named` (one checked agent, the lead, else the first). With no agent both rows are disabled; an agent deleted from the library is shown as `Agent deleted` and can still be taken out.
+- The composer of a room has no model selector; its approval selector is the ceiling of every agent. Name one or more agents with `@` in a message; with none named, the lead (else the first agent) answers. Answers of an agent show its name and hour over the message, with `Open the conversation` when the agent worked in a task; a plain conversation keeps no name over its answers.
+- A message refused by a room (`400` empty room, `403` a limited device named an agent that is not in the room, `404` missing agent, `409` paused agent) returns to the composer with the server reason on the error line of the chat.
+- `POST /rooms` and `PATCH /rooms/:id` are refused with `403` to a limited remote device. A room with nobody answers nobody, never a model.
+
 ## Skills
 
 Skills are Markdown instruction files the agent can consult mid-turn. A skill is a directory with a `SKILL.md` whose optional frontmatter carries `name` and `description`; the first body paragraph backs the description when frontmatter is missing. Names must be kebab-case.

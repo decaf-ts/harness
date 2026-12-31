@@ -1262,6 +1262,57 @@ describe('DcfHarnessChatComponent with any host', () => {
       .componentInstance as DcfHarnessChatModelSelectorComponent;
     expect(selector.disabled()).toBe(false);
   });
+
+  it('a room has no model to choose', async () => {
+    chat.host.models.set([{ id: 'm1', name: 'Model 1', providerId: 'p1' }]);
+    chat.host.selectedModel.set({ id: 'm1', name: 'Model 1', providerId: 'p1' });
+    chat.host.modelSeat.set('none');
+    await chat.flush();
+    expect(chat.fixture.debugElement.query(By.directive(DcfHarnessChatModelSelectorComponent))).toBeNull();
+
+    chat.host.modelSeat.set('choose');
+    await chat.flush();
+    expect(chat.fixture.debugElement.query(By.directive(DcfHarnessChatModelSelectorComponent))).not.toBeNull();
+  });
+
+  it('an empty room says how to bring an agent', async () => {
+    await chat.flush();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain(
+      'What do you want to work on?'
+    );
+
+    chat.host.emptyText.set('harness.workspace.room.empty');
+    await chat.flush();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain(
+      'Name an agent with @ to bring it into the room.'
+    );
+
+    chat.host.emptyText.set(null);
+    await chat.flush();
+    expect(root().querySelector('ngx-decaf-harness-chat-greeting')?.textContent).toContain(
+      'What do you want to work on?'
+    );
+  });
+
+  it('a plain answer keeps no name over it, and an answer of a room says who wrote it', async () => {
+    chat.sdkMessages.set([
+      { id: 'u1', role: 'user', parts: [{ type: 'text', text: 'hello' }] },
+      { id: 'a1', role: 'assistant', parts: [{ type: 'text', text: 'plain answer' }] },
+      {
+        id: 'a2',
+        role: 'assistant',
+        parts: [{ type: 'text', text: 'room answer' }],
+        metadata: { author: { id: 'agent-1', name: 'Browser QA', taskId: 'task-1' } },
+      },
+    ]);
+    await chat.flush();
+    const rendered = root().querySelectorAll('ngx-decaf-harness-chat-message');
+    expect(rendered).toHaveLength(3);
+    expect(rendered[1].querySelector('[data-slot="meta"]')).toBeNull();
+    expect(rendered[1].querySelector('[data-slot="avatar"]')).toBeNull();
+    expect(rendered[2].querySelector('[data-slot="meta"]')?.textContent).toContain('Browser QA');
+    expect(rendered[2].querySelector('[data-slot="avatar"]')).not.toBeNull();
+  });
 });
 
 describe('DcfHarnessChatComponent composer reference', () => {

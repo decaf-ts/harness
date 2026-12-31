@@ -190,6 +190,29 @@ describe('DcfHarnessChatMessageComponent', () => {
     expect(element(fixture).querySelector('[data-slot="role"]')?.textContent?.trim()).toBe('Assistant agent');
   });
 
+  it('says who answers only when there is an author', () => {
+    const fixture = mount({ role: 'assistant', canOpenTalk: true });
+    const opened: string[] = [];
+    fixture.componentInstance.openTalk.subscribe((taskId) => opened.push(taskId));
+    expect(element(fixture).querySelector('[data-slot="role"]')?.textContent?.trim()).toBe('assistant');
+    expect(element(fixture).querySelector('[data-testid="chat-message-open-talk"]')).toBeNull();
+
+    fixture.componentRef.setInput('author', { id: 'agent-1', name: 'Browser QA', taskId: 'task-1' });
+    fixture.componentRef.setInput('roleLabel', 'Browser QA');
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('[data-slot="role"]')?.textContent?.trim()).toBe('Browser QA');
+    const button = element(fixture).querySelector('[data-testid="chat-message-open-talk"] button') as HTMLButtonElement | null;
+    expect(button).not.toBeNull();
+    button!.click();
+    fixture.detectChanges();
+    expect(opened).toEqual(['task-1']);
+
+    fixture.componentRef.setInput('author', { id: 'agent-1', name: 'Browser QA' });
+    fixture.detectChanges();
+    expect(element(fixture).querySelector('[data-slot="role"]')?.textContent?.trim()).toBe('Browser QA');
+    expect(element(fixture).querySelector('[data-testid="chat-message-open-talk"]')).toBeNull();
+  });
+
   it('renders createdAt as a time element', () => {
     const fixture = mount({
       createdAt: '2026-10-25T10:00:04.000Z',

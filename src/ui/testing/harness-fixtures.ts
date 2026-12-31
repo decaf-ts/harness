@@ -206,6 +206,8 @@ export type HarnessApiMethod =
   | 'agentsSettings'
   | 'agentConversations'
   | 'openAgentConversation'
+  | 'createRoom'
+  | 'updateRoom'
   | 'createOrchestration'
   | 'workflows'
   | 'workflow'
@@ -1577,6 +1579,28 @@ export function createHarnessApi<S = HarnessApiStub>(
           ...(body?.workspaceId ? { workspaceId: body.workspaceId } : {}),
           agentMain: true,
           ...(body?.agentId ? { agentProfileId: body.agentId } : {}),
+        })
+      )
+    ),
+    createRoom: spy((body: { workspaceId?: string; title?: string }) =>
+      of(
+        sessionSummary({
+          sessionId: 'room-1',
+          title: body?.title ?? 'New room',
+          ...(body?.workspaceId ? { workspaceId: body.workspaceId } : {}),
+          room: { members: [] },
+        })
+      )
+    ),
+    updateRoom: spy((id: string, patch: { add?: string[]; remove?: string[]; lead?: string | null }) =>
+      of(
+        sessionSummary({
+          sessionId: id,
+          title: 'New room',
+          room: {
+            members: [...(patch?.add ?? [])].filter((member) => !(patch?.remove ?? []).includes(member)),
+            ...(typeof patch?.lead === 'string' ? { lead: patch.lead } : {}),
+          },
         })
       )
     ),

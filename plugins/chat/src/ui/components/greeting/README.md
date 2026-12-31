@@ -21,7 +21,7 @@ import { DcfHarnessChatGreetingComponent } from '@decaf-ts/harness-chat/ui';
 | Name | Default | Contract |
 | --- | --- | --- |
 | `variant` | `'greeting'` | `'greeting'` hero or `'info'` panel; invalid values fall back to greeting. |
-| `title` | `null` | Overrides the translated heading and section accessible name. |
+| `title` | `null` | Overrides the translated heading and section accessible name. The chat passes the `emptyText` text key of its host here for an empty room (`harness.workspace.room.empty`), else the hero headline, else the greeting title. |
 | `badge` | `null` | Optional badge rendered beside the heading when its trimmed value is non-empty (`data-slot="badge"`). |
 | `message` | `null` | Overrides the translated body copy. |
 | `icon` | `'sparkles'` | Tabler icon name shown in the info variant. |

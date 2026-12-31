@@ -213,6 +213,10 @@ export class AgentChatEnvelopeChunkProducer {
     if (durableId !== undefined) {
       chunks.push({ type: 'message-metadata', messageMetadata: { durableId } });
     }
+    const author = authorOf(envelope.payload);
+    if (author !== undefined) {
+      chunks.push({ type: 'message-metadata', messageMetadata: { author } });
+    }
     if (payload?.['interrupted'] === true) {
       chunks.push({ type: 'message-metadata', messageMetadata: { interrupted: true } });
     }
@@ -511,4 +515,15 @@ function stringMemberOf(value: unknown, member: string): string | undefined {
   if (!record) return undefined;
   const memberValue = record[member];
   return typeof memberValue === 'string' && memberValue.length > 0 ? memberValue : undefined;
+}
+
+/** Reads the agent that wrote the answer from an envelope payload, when it names one. */
+function authorOf(value: unknown): { id: string; name: string; taskId?: string } | undefined {
+  const record = recordOf(recordOf(value)?.['author']);
+  if (!record) return undefined;
+  const id = stringMemberOf(record, 'id');
+  const name = stringMemberOf(record, 'name');
+  if (id === undefined || name === undefined) return undefined;
+  const taskId = stringMemberOf(record, 'taskId');
+  return { id, name, ...(taskId !== undefined ? { taskId } : {}) };
 }

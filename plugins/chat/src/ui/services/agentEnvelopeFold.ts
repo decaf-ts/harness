@@ -181,6 +181,7 @@ function foldNodeOutput(
   const parts = messagePartsOf(payload);
   if (response === undefined && !parts.length) return;
   const actions = actionNamesOf(envelope.payload);
+  const author = authorOf(envelope.payload);
   const streaming = payload?.['streaming'] === true;
   const explicitId = stringMemberOf(envelope.payload, 'messageId');
   const pendingIndex = messages.findIndex((message) => message.pending && message.runId === envelope.runId);
@@ -197,6 +198,7 @@ function foldNodeOutput(
     ...(parts.length ? { parts } : {}),
     ...(streaming ? { streaming: true } : {}),
     ...(payload?.['interrupted'] === true ? { interrupted: true } : {}),
+    ...(author ? { author } : {}),
     ...(actions.length ? { actions } : {}),
   };
   const replaceIndex =
@@ -360,6 +362,17 @@ function stringMemberOf(value: unknown, member: string): string | undefined {
   if (!record) return undefined;
   const memberValue = record[member];
   return typeof memberValue === 'string' && memberValue.length > 0 ? memberValue : undefined;
+}
+
+/** Reads the agent that wrote the answer from an envelope payload, when it names one. */
+function authorOf(value: unknown): { id: string; name: string; taskId?: string } | undefined {
+  const record = recordOf(recordOf(value)?.['author']);
+  if (!record) return undefined;
+  const id = stringMemberOf(record, 'id');
+  const name = stringMemberOf(record, 'name');
+  if (id === undefined || name === undefined) return undefined;
+  const taskId = stringMemberOf(record, 'taskId');
+  return { id, name, ...(taskId !== undefined ? { taskId } : {}) };
 }
 
 /** Normalizes an `actions` payload (string or `{ name }` entries) to a list of action names. */

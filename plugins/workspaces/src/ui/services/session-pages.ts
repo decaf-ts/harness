@@ -129,7 +129,7 @@ export class SessionPages<Row = SessionSummary> {
     return true;
   }
 
-  /** Changes a row that is here, or puts a new one first; an orchestration or an agent main one goes to its own list. */
+  /** Changes a row that is here, or puts a new one first; an orchestration, an agent main one or a room goes to its own list. */
   put(row: Row): void {
     const key = this.keyOf(row);
     if (!this.has(key)) {
@@ -138,7 +138,7 @@ export class SessionPages<Row = SessionSummary> {
         this.orchestrations.update((rows) => [session, ...rows]);
         return;
       }
-      if (session.agentMain) {
+      if (session.agentMain || session.room) {
         this.agents.update((rows) => [session, ...rows]);
         return;
       }

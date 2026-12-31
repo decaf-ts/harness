@@ -250,6 +250,16 @@ export interface AgentChatMessageTrigger {
   readonly kind: string;
 }
 
+/** Agent that wrote an assistant message of a room (`assistant/message` whose `source.kind` is `agent`). */
+export interface AgentChatMessageAuthor {
+  /** Agent profile id that wrote the answer. */
+  readonly id: string;
+  /** Display name of the agent. */
+  readonly name: string;
+  /** Task whose conversation holds the asked agent's work, when any. */
+  readonly taskId?: string;
+}
+
 /** Knowledge-base entry the composer can attach to outgoing messages. */
 export interface AgentChatKnowledgeSource {
   /** Backend identifier passed through as `knowledgeBaseIds` on the run inputs. */
@@ -293,6 +303,8 @@ export interface AgentChatMessageView {
   parts?: AgentChatMessagePart[];
   /** Recorded non-human producer; present when the message is a turn-trigger notice. */
   trigger?: AgentChatMessageTrigger;
+  /** Agent that wrote the answer in a room; absent for every other answer. */
+  author?: AgentChatMessageAuthor;
   /** While `true` the message text is still streaming in. */
   streaming?: boolean;
   /** User feedback recorded for the message. */
@@ -546,6 +558,8 @@ export interface AgentChatUIMessageMetadata {
   editedAt?: string;
   /** Recorded non-human producer; present when the message is a turn-trigger notice. */
   trigger?: AgentChatMessageTrigger;
+  /** Agent that wrote the answer in a room; absent for every other answer. */
+  author?: AgentChatMessageAuthor;
 }
 
 /**
