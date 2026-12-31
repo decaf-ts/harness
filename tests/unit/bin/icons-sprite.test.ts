@@ -1,23 +1,40 @@
+import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
-import { KEEP_FILE, SCAN_DIRS, generateSprite } from "../../../bin/icons-sprite.mjs";
 
 const require = createRequire(import.meta.url);
 const ROOT = resolve(__dirname, "..", "..", "..");
+const DECAF = join(ROOT, "node_modules", ".bin", "decaf");
+const SCAN_DIRS = ["src/frontend", "plugins", "src/ui", "src/shared", "src/backend"];
+const KEEP_FILE = "src/frontend/icons-sprites.keep.txt";
 const libraryRoot = dirname(require.resolve("@decaf-ts/for-angular/package.json", { paths: [ROOT] }));
 const icons = require(join(libraryRoot, "tools", "src", "cli", "icons.js"));
-const fullSprite = readFileSync(join(libraryRoot, "assets", "icons-sprites.svg"), "utf8");
+const fullSprite = readFileSync(
+  require.resolve("@tabler/icons-sprite/dist/tabler-sprite.svg", { paths: [ROOT] }),
+  "utf8",
+);
 const known = new Set(icons.parseSprite(fullSprite).symbols.keys());
+
+/** Run the official `decaf angular icons` command from the repository root. */
+function runIcons(out: string, scan: string[], keep?: string) {
+  const args = ["angular", "icons", "--scan", ...scan, "--out", out];
+  if (keep) args.push("--keep", keep);
+  return spawnSync(DECAF, args, { cwd: ROOT, encoding: "utf8" });
+}
 
 describe("trimmed icon sprite", () => {
   it("ships every icon name the source and the keep file use", () => {
     const outDir = mkdtempSync(join(tmpdir(), "icons-sprite-test-"));
     try {
       const out = join(outDir, "icons-sprites.svg");
-      const result = generateSprite({ out });
+      const result = runIcons(out, SCAN_DIRS, KEEP_FILE);
+      expect(result.stderr).not.toContain("Error");
+      expect(result.status, result.stderr).toBe(0);
+      const written = /icons-sprites\.svg written to (.+) \((\d+) of (\d+) icons\)/.exec(result.stdout);
+      expect(written).not.toBeNull();
       const generated = readFileSync(out, "utf8");
       const scanned = icons.scanDirectories(SCAN_DIRS.map((dir) => join(ROOT, dir)), known);
       const kept = icons.readKeepFile(join(ROOT, KEEP_FILE), known);
@@ -26,8 +43,8 @@ describe("trimmed icon sprite", () => {
       const expected = new Set([...scanned.kept, ...kept.kept, ...icons.scanLibrary(libraryRoot, known)]);
       const missing = [...expected].filter((id) => !generated.includes(`id="${id}"`));
       expect(missing).toEqual([]);
-      expect(result.kept).toBe(expected.size);
-      expect(result.kept).toBeLessThan(result.total);
+      expect(Number(written?.[2])).toBe(expected.size);
+      expect(Number(written?.[2])).toBeLessThan(Number(written?.[3]));
       expect(Buffer.byteLength(generated)).toBeLessThan(Buffer.byteLength(fullSprite) / 2);
     } finally {
       rmSync(outDir, { recursive: true, force: true });
@@ -38,9 +55,9 @@ describe("trimmed icon sprite", () => {
     const dir = mkdtempSync(join(tmpdir(), "icons-sprite-bad-"));
     try {
       writeFileSync(join(dir, "page.html"), '<ngx-decaf-icon name="not-a-real-tabler-icon" />', "utf8");
-      expect(() => generateSprite({ scan: [dir], out: join(dir, "icons-sprites.svg") })).toThrow(
-        /not-a-real-tabler-icon/
-      );
+      const result = runIcons(join(dir, "icons-sprites.svg"), [dir]);
+      expect(result.status).not.toBe(0);
+      expect(`${result.stdout}${result.stderr}`).toContain("not-a-real-tabler-icon");
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

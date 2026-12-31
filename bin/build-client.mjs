@@ -11,12 +11,9 @@ import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { clientSourceHash, writeClientStamp } from "./client-source-stamp.mjs";
-import { generateSprite } from "./icons-sprite.mjs";
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
-const sprite = generateSprite();
-process.stdout.write(`icons sprite: ${sprite.kept} of ${sprite.total} icons\n`);
 const hashBeforeBuild = clientSourceHash(ROOT);
 const result = spawnSync(
   "ng",

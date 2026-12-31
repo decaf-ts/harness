@@ -22,8 +22,10 @@
  *    terminated and reused; a foreign holder moves the service to the next
  *    free port within 20. Every decision is logged, and no free port exits 3.
  * 4. Apply the frontend environment patch from the selected file, with the
- *    resolved API port (skipped with `--no-patch`), and write the list of the
- *    client plugins (`bin/plugin-list.mjs`).
+ *    resolved API port (skipped with `--no-patch`), write the list of the
+ *    client plugins (`bin/plugin-list.mjs`), and write the trimmed icon sprite
+ *    through `npm run icons:sprite` when the installed decaf CLI is present;
+ *    a failed sprite exits 1 and starts nothing.
  * 5. Remove the Angular build cache (`src/frontend/.angular`, and a root
  *    `.angular` when present) so a library re-synced under an unchanged
  *    version is never served from a stale cache; skipped with `--keep-cache`.
@@ -55,7 +57,6 @@ import { delimiter, isAbsolute, join, resolve, sep } from "node:path";
 import devHome from "./dev-home.cjs";
 import { main as patchEnv, parseEnvFile } from "./patch-env.mjs";
 import { main as writePluginList } from "./plugin-list.mjs";
-import { generateSprite } from "./icons-sprite.mjs";
 import { buildParts, isStale } from "./stale-builds.mjs";
 
 const { devHarnessHome } = devHome;
@@ -523,9 +524,14 @@ async function main() {
     patchEnv(envFile, { HARNESS__PORT: String(apiPort) });
   }
   writePluginList();
-  if (existsSync(join(root, "bin", "icons-sprite.mjs"))) {
-    const sprite = generateSprite({ root });
-    console.log(`harness: icons sprite ${sprite.kept} of ${sprite.total} icons`);
+  if (existsSync(join(root, "node_modules", ".bin", "decaf"))) {
+    const sprite = spawnSync("npm", ["run", "icons:sprite"], { cwd: root, stdio: "inherit" });
+    if (sprite.error || sprite.status !== 0) {
+      console.error(
+        `harness: icons sprite failed${sprite.error ? `: ${sprite.error.message}` : ""}`,
+      );
+      process.exit(sprite.status || 1);
+    }
   }
 
   if (!keepCache) {
