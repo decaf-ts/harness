@@ -1409,6 +1409,62 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description List one folder through the host directory routes.
+   * @summary Calls `GET /host/directory/list` with an optional absolute `path`;
+   * omitting it lets the server choose its configured root.
+   * @param {string} [path] - absolute directory to list.
+   * @return {Observable<WorkspacePickerListing>} the directory entries and caps.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryList(path?: string): Observable<WorkspacePickerListing> {
+    const params = withParam(new HttpParams(), 'path', path);
+    return this.http.get<WorkspacePickerListing>(this.url('/host/directory/list'), { params });
+  }
+
+  /**
+   * @description Create a folder inside an allowed host directory.
+   * @summary POSTs `{ path, name }` to `/host/directory/create` and reads
+   * the created absolute path as plain text.
+   * @param {string} path - parent directory chosen in the folder field.
+   * @param {string} name - new folder name within `path`.
+   * @return {Observable<string>} the absolute path of the created folder.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryCreate(path: string, name: string): Observable<string> {
+    return this.http.post(this.url('/host/directory/create'), { path, name }, { responseType: 'text' });
+  }
+
+  /**
+   * @description Whether the computer can open its own folder chooser.
+   * @summary Calls `GET /host/directory/pick`; a remote device or a caller that
+   * is not at the computer receives `{ available: false }`.
+   * @return {Observable<{ available: boolean }>} availability of the chooser.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryPickAvailable(): Observable<{ available: boolean }> {
+    return this.http.get<{ available: boolean }>(this.url('/host/directory/pick'));
+  }
+
+  /**
+   * @description Open the folder chooser of the computer and wait for its answer.
+   * @summary POSTs `{ path }` (optional existing absolute start folder) to
+   * `/host/directory/pick`; `path` answers `null` when the person cancels.
+   * @param {string} [path] - existing absolute folder to open at.
+   * @return {Observable<{ path: string | null }>} chosen folder, or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryPick(path?: string): Observable<{ path: string | null }> {
+    return this.http.post<{ path: string | null }>(
+      this.url('/host/directory/pick'),
+      path === undefined ? {} : { path }
+    );
+  }
+
+  /**
    * @description Read metadata for one workspace path.
    * @summary Calls `GET /workspaces/:workspaceId/files/meta` with the
    * workspace-relative `path`.

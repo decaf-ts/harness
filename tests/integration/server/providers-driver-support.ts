@@ -99,6 +99,7 @@ export function cleanEnvironment(
     PERSISTENCE__ADAPTER: "fs",
     PERSISTENCE__ROOT: join(root, "data"),
     PERSISTENCE__ALIAS: "providers",
+    HARNESS__PROVIDERS__PRICE_CATALOG: "false",
     ...overrides,
   };
 }

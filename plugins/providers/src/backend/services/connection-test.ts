@@ -572,8 +572,11 @@ function accountUrl(baseUrl: string, path: unknown): string | undefined {
   }
 }
 
-/** The text of a body, or nothing when it has more than {@link ACCOUNT_MAX_BYTES}. */
-async function boundedText(response: Response): Promise<string | undefined> {
+/** The text of a body, or nothing when it has more than `maxBytes`. */
+export async function boundedText(
+  response: Response,
+  maxBytes: number = ACCOUNT_MAX_BYTES
+): Promise<string | undefined> {
   const reader = response.body?.getReader();
   if (!reader) return "";
   const chunks: Uint8Array[] = [];
@@ -582,7 +585,7 @@ async function boundedText(response: Response): Promise<string | undefined> {
     const { done, value } = await reader.read();
     if (done) return Buffer.concat(chunks).toString("utf8");
     size += value.byteLength;
-    if (size > ACCOUNT_MAX_BYTES) {
+    if (size > maxBytes) {
       void reader.cancel().catch(() => undefined);
       return undefined;
     }

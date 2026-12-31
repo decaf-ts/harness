@@ -4304,35 +4304,6 @@
     },
     "internal": true
   },
-  "ngx-decaf-harness-folder-browser": {
-    "class": "DcfHarnessFolderBrowserComponent",
-    "entry": "core",
-    "file": "plugins/core/src/ui/components/folder-browser/folder-browser.component.ts",
-    "inputs": {
-      "newFolderName": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "path": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      }
-    },
-    "outputs": {
-      "closeEvent": {
-        "type": "void"
-      },
-      "newFolderNameChange": {
-        "type": "string"
-      },
-      "useEvent": {
-        "type": "string"
-      }
-    },
-    "internal": true
-  },
   "ngx-decaf-harness-folder-field": {
     "class": "DcfHarnessFolderFieldComponent",
     "entry": "core",
@@ -4381,11 +4352,6 @@
       "browse": {
         "type": "boolean",
         "default": "true",
-        "required": false
-      },
-      "browserOpen": {
-        "type": "boolean",
-        "default": "false",
         "required": false
       },
       "checked": {
@@ -4787,9 +4753,6 @@
     "outputs": {
       "blurEvent": {
         "type": "FocusEvent"
-      },
-      "browserOpenChange": {
-        "type": "boolean"
       },
       "changeEvent": {
         "type": "InputChangeEventDetail | { value: (string | number)[]; }"

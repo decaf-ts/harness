@@ -78,6 +78,38 @@ export class CustomProviderModel extends Model {
   @hideOn(OperationKeys.UPDATE)
   maxTokens?: number;
 
+  /**
+   * Price of 1M input tokens. Optional, and only together with {@link outputPerMillion}: absent
+   * means unknown, `0` is a free model.
+   */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelInputPrice",
+    type: "number",
+  })
+  @hideOn(OperationKeys.UPDATE)
+  inputPerMillion?: number;
+
+  /** Price of 1M output tokens; see {@link inputPerMillion}. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelOutputPrice",
+    type: "number",
+  })
+  @hideOn(OperationKeys.UPDATE)
+  outputPerMillion?: number;
+
+  /** ISO 4217 code of the two prices; `USD` when none is given. */
+  @prop()
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.ai.providers.modelCurrency",
+    placeholder: "USD",
+    type: "text",
+    translatable: false,
+  })
+  @hideOn(OperationKeys.UPDATE)
+  currency?: string;
+
   /** Whether the model is offered. */
   @required()
   @prop()
@@ -125,6 +157,9 @@ export type ProviderModelRecord = Pick<
   | "name"
   | "contextWindow"
   | "maxTokens"
+  | "inputPerMillion"
+  | "outputPerMillion"
+  | "currency"
   | "vision"
   | "reasoningEfforts"
   | "reasoningParameters"
@@ -150,6 +185,9 @@ export function providerModelRecords(value: unknown): ProviderModelRecord[] {
       name,
       contextWindow,
       maxTokens,
+      inputPerMillion,
+      outputPerMillion,
+      currency,
       enabled,
       vision,
       reasoningEfforts,
@@ -164,6 +202,10 @@ export function providerModelRecords(value: unknown): ProviderModelRecord[] {
         ...(name ? { name } : {}),
         ...(contextWindow ? { contextWindow } : {}),
         ...(maxTokens ? { maxTokens } : {}),
+        // `0` is a price: only an absent one is left out.
+        ...(typeof inputPerMillion === "number" ? { inputPerMillion } : {}),
+        ...(typeof outputPerMillion === "number" ? { outputPerMillion } : {}),
+        ...(currency ? { currency } : {}),
         ...(enabled === false ? { enabled } : {}),
         ...(typeof vision === "boolean" ? { vision } : {}),
         ...(reasoningEfforts?.length

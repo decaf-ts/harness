@@ -34,12 +34,19 @@ describe("DcfHarnessHomeRowComponent", () => {
   const root = (): HTMLElement => fixture.nativeElement as HTMLElement;
   const find = <T extends Element = HTMLElement>(selector: string): T | null =>
     root().querySelector<T>(selector);
+  const flushHostDirectory = (): void => {
+    for (const request of http.match((candidate) => candidate.url.endsWith("/host/directory/pick"))) {
+      request.flush({ available: false });
+    }
+  };
   const click = (testId: string): void => {
     find<HTMLElement>(`[data-testid="${testId}"] button`)?.click();
     fixture.detectChanges();
+    flushHostDirectory();
+    fixture.detectChanges();
   };
   const input = (): HTMLInputElement =>
-    find<HTMLInputElement>('ngx-decaf-input[data-testid="home-path-input"] input')!;
+    find<HTMLInputElement>('ngx-decaf-folder-input[data-testid="home-path-input"] input')!;
   const type = (value: string): void => {
     input().value = value;
     input().dispatchEvent(new Event("input", { bubbles: true }));
@@ -67,6 +74,7 @@ describe("DcfHarnessHomeRowComponent", () => {
     http.expectOne("/api/harness-home").flush(current);
     await fixture.whenStable();
     fixture.detectChanges();
+    flushHostDirectory();
   }
 
   beforeEach(() => {
@@ -110,7 +118,7 @@ describe("DcfHarnessHomeRowComponent", () => {
 
       click("home-change");
       expect(find('[data-testid="home-path-input"]')).toBeTruthy();
-      expect(find('[data-testid="home-path-input-helper"]')?.textContent).toContain("restarts");
+      expect(find('[data-testid="home-path-input"]')?.textContent).toContain("restarts");
       expect(input().value).toBe(DEFAULT_HOME);
       rendered.push(...Array.from(root().querySelectorAll<HTMLElement>("*")));
       for (const [name, slot] of Object.entries(harnessHomeRowTheme)) {
@@ -187,7 +195,8 @@ describe("DcfHarnessHomeRowComponent", () => {
     );
     await fixture.whenStable();
     fixture.detectChanges();
-    expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("inside a workspace");
+    fixture.detectChanges();
+    expect(find('[data-testid="home-path-input"] [role="alert"]')?.textContent).toContain("inside a workspace");
     expect(find('[data-testid="home-path-input"]')).toBeTruthy();
 
     fixture.destroy();
@@ -246,8 +255,9 @@ describe("DcfHarnessHomeRowComponent", () => {
     click("home-change");
     type("   ");
     click("home-save");
+    fixture.detectChanges();
     http.expectNone("/api/harness-home");
-    expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("Type the folder path");
+    expect(find('[data-testid="home-path-input"] [role="alert"]')?.textContent).toContain("Type the folder path");
   });
 
   it("focus: returns to Change after Save and after Cancel", async () => {
@@ -326,7 +336,8 @@ describe("DcfHarnessHomeRowComponent", () => {
     try {
       outside.click();
       fixture.detectChanges();
-      expect(find('[data-testid="home-path-input-error"]')?.textContent).toContain("not saved");
+      fixture.detectChanges();
+      expect(find('[data-testid="home-path-input"] [role="alert"]')?.textContent).toContain("not saved");
       expect(find('[data-testid="home-path-input"]')).toBeTruthy();
     } finally {
       outside.remove();

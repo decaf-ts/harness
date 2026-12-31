@@ -3,19 +3,37 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Post,
   Query,
+  Req,
+  Res,
   UseGuards,
 } from "@nestjs/common";
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
 import { WorkspaceDirectoryPicker } from "../../core/workspace/WorkspaceDirectoryPicker";
 import { HostAccessGuard } from "./access";
+import {
+  DirectoryPickerService,
+  isLocalPersonRequest,
+  type PickCallerRequest,
+} from "./DirectoryPickService";
 import { HostError } from "./errors";
 import {
   OpenInAppService,
   type OpenInAppRequest,
 } from "./open-in-app/OpenInAppService";
 import { HostPluginInventoryService } from "./PluginInventoryService";
+interface HostCallbackRequest extends PickCallerRequest {
+  once?(event: string, listener: () => void): void;
+  off?(event: string, listener: () => void): void;
+}
+
+interface HostCallbackResponse {
+  once?(event: string, listener: () => void): void;
+  off?(event: string, listener: () => void): void;
+}
+
 function requireString(value: unknown, field: string): string {
   if (typeof value !== "string" || value.length === 0) {
     throw new HostError(
@@ -34,6 +52,8 @@ export class HostController {
     private readonly picker: WorkspaceDirectoryPicker,
     @Service("harness-host-open-in-app")
     private readonly openInApp: OpenInAppService,
+    @Service("harness-host-directory-pick")
+    private readonly directoryPick: DirectoryPickerService,
     @Service("harness-host-plugin-inventory")
     private readonly inventory: HostPluginInventoryService
   ) {}
@@ -50,6 +70,49 @@ export class HostController {
       requireString(body?.name, "name"),
       this.context
     );
+  }
+
+  @Get("directory/pick")
+  async directoryPickAvailable(
+    @Req() request: HostCallbackRequest
+  ): Promise<{ available: boolean }> {
+    if (!isLocalPersonRequest(request)) return { available: false };
+    return {
+      available: await this.directoryPick.available(this.context),
+    };
+  }
+
+  @Post("directory/pick")
+  @HttpCode(200)
+  async directoryPickAt(
+    @Body() body: { path?: string } = {},
+    @Req() request: HostCallbackRequest,
+    @Res({ passthrough: true }) response: HostCallbackResponse
+  ): Promise<{ path: string | null }> {
+    if (!isLocalPersonRequest(request)) {
+      throw new HostError(
+        "HOST_FORBIDDEN",
+        "Only the person at this computer may open the folder chooser"
+      );
+    }
+    const start =
+      typeof body?.path === "string" && body.path.trim().length > 0
+        ? body.path.trim()
+        : undefined;
+    const abort = new AbortController();
+    const cancel = (): void => abort.abort();
+    request?.once?.("aborted", cancel);
+    response?.once?.("close", cancel);
+    try {
+      return await this.directoryPick.pick(
+        start,
+        abort.signal,
+        this.context
+      );
+    } finally {
+      request?.off?.("aborted", cancel);
+      response?.off?.("close", cancel);
+    }
   }
 
   @Get("apps")

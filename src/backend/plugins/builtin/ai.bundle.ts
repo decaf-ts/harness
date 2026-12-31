@@ -96,7 +96,8 @@ export const aiBundle: HarnessBundle = {
     // and workflows that name them still have a cost.
     for (const [key, price] of Object.entries(BUILTIN_MODEL_PRICING)) {
       const [provider, model] = key.split("::");
-      if (!cost.priceFor(provider, model)) {
+      // A typed or catalog price must not keep the built-in one out: clearing it falls back here.
+      if (!cost.registeredPrice(provider, model)) {
         cost.registerPrice(provider, model, price);
       }
     }

@@ -7,7 +7,8 @@ export type HostErrorReason =
   | "HOST_NOT_FOUND"
   | "HOST_METHOD_NOT_ALLOWED"
   | "HOST_UNAVAILABLE"
-  | "HOST_OPEN_FAILED";
+  | "HOST_OPEN_FAILED"
+  | "HOST_CONFLICT";
 
 const STATUS: Record<HostErrorReason, number> = {
   HOST_UNAUTHORIZED: 401,
@@ -17,6 +18,7 @@ const STATUS: Record<HostErrorReason, number> = {
   HOST_METHOD_NOT_ALLOWED: 405,
   HOST_UNAVAILABLE: 503,
   HOST_OPEN_FAILED: 502,
+  HOST_CONFLICT: 409,
 };
 
 export class HostError extends HarnessError {

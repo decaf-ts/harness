@@ -1,9 +1,10 @@
 /**
  * @module harness-workspaces/ui/components/harness-new-workspace-dialog/harness-new-workspace-dialog.component.spec
  * @summary Unit and contract coverage for {@link DcfHarnessNewWorkspaceDialogComponent}: open/close
- * through the `open` model, form reset, project catalog, create (with and without a project),
- * create failure, cancel/Escape/backdrop, the folder browser, every `theme.ts` slot through the
- * DOM, focus, the `IDecafComponent` surface, and the dark palette reaction.
+ * through the `open` model and the shared modal (close button, Escape, backdrop), form reset,
+ * project catalog, create (with and without a project), create failure, Cancel/Escape, the folder
+ * field tree over the host directory routes, every `theme.ts` slot through the DOM, focus, the
+ * `IDecafComponent` surface, and the dark palette reaction.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
@@ -45,6 +46,12 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
 
   beforeEach(() => {
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation));
+    api.hostDirectoryList.mockReturnValue(
+      of({ path: '/home', entries: [{ name: 'docs', type: 'directory' }], truncated: false })
+    );
+    api.hostDirectoryCreate.mockReturnValue(of('/home/fresh'));
+    api.hostDirectoryPickAvailable.mockReturnValue(of({ available: false }));
+    api.hostDirectoryPick.mockReturnValue(of({ path: null }));
     TestBed.configureTestingModule({
       imports: [DcfHarnessNewWorkspaceDialogComponent],
       providers: [{ provide: HarnessUiApi, useValue: api }, provideRouter([]), provideTranslateService(), mediaProvider()],
@@ -65,6 +72,14 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.detectChanges();
     fixture.detectChanges();
     return fixture;
+  }
+
+  async function settle(fixture: ComponentFixture<DcfHarnessNewWorkspaceDialogComponent>): Promise<void> {
+    for (let turn = 0; turn < 6; turn += 1) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
+    fixture.detectChanges();
   }
 
   function byTestId<T extends HTMLElement = HTMLElement>(
@@ -89,18 +104,21 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(rendered, `theme slot classes: ${classes}`).toBeTruthy();
   }
 
-  it('renders nothing while closed and the labelled modal dialog when opened', () => {
+  it('renders nothing while closed and the shared modal with title and description when opened', () => {
     const fixture = mount({ open: false });
     expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
     expect(api.projects).not.toHaveBeenCalled();
 
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
-    const dialog = byTestId(fixture, 'new-workspace-form');
+    fixture.detectChanges();
+    const dialog = byTestId(fixture, 'modal-dialog');
     expect(dialog?.getAttribute('role')).toBe('dialog');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
-    const labelledBy = dialog?.getAttribute('aria-labelledby') ?? '';
-    expect(harnessRoot(fixture).querySelector(`[id="${labelledBy}"]`)?.textContent?.trim()).toBeTruthy();
+    expect(dialog?.getAttribute('aria-label')).toBeTruthy();
+    expect(byTestId(fixture, 'modal-description')?.textContent?.trim()).toBeTruthy();
+    expect(byTestId(fixture, 'modal-close')).not.toBeNull();
+    expect(byTestId(fixture, 'new-workspace-form')).not.toBeNull();
     expect(api.projects).toHaveBeenCalledTimes(1);
   });
 
@@ -109,7 +127,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     await fixture.whenStable();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(document.activeElement).toBe(byTestId(fixture, 'new-workspace-form'));
+      expect(document.activeElement).toBe(byTestId(fixture, 'modal-dialog'));
     });
   });
 
@@ -120,7 +138,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.projectOptions()[1].text).toBe('Alpha (ALP)');
   });
 
-  it('creates a workspace, emits createdEvent and closes', () => {
+  it('creates a workspace, emits createdEvent and closes', async () => {
     const created = workspaceView({ workspaceId: 'ws-9', title: 'New one' });
     api.createWorkspace.mockReturnValue(of({ workspace: created, created: true }));
     const fixture = mount();
@@ -131,6 +149,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.componentInstance.newTitle.set('New one');
     fixture.detectChanges();
     clickTestId(fixture, 'new-workspace-submit');
+    await settle(fixture);
 
     expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', title: 'New one' });
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
@@ -139,36 +158,44 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
   });
 
-  it('shows an inline error tied to the path input when submitted without a path', () => {
+  it('shows an inline error tied to the path input when submitted without a path', async () => {
     const fixture = mount();
     clickTestId(fixture, 'new-workspace-submit');
+    await settle(fixture);
     expect(api.createWorkspace).not.toHaveBeenCalled();
-    const error = byTestId(fixture, 'new-workspace-path-error');
-    const alert = error?.querySelector('[role="alert"]');
+    const field = byTestId(fixture, 'new-workspace-path');
+    const alert = field?.querySelector('[role="alert"]');
     expect(alert).toBeTruthy();
-    expect(byTestId(fixture, 'new-workspace-path')?.querySelector('input')?.getAttribute('aria-describedby')).toBe(
-      alert?.id
-    );
+    expect(field?.querySelector('input')?.getAttribute('aria-invalid')).toBe('true');
+    expect(field?.querySelector('input')?.getAttribute('aria-describedby')).toBe(alert?.id);
     expect(fixture.componentInstance.open()).toBe(true);
 
     fixture.componentInstance.handlePathInput('/work/new');
     fixture.detectChanges();
-    expect(byTestId(fixture, 'new-workspace-path-error')).toBeNull();
+    await settle(fixture);
+    expect(byTestId(fixture, 'new-workspace-path')?.querySelector('[role="alert"]')).toBeNull();
+  });
+
+  it('aligns the footer actions to the end with Cancel first and Create Workspace second', () => {
+    const fixture = mount();
+    const footer = byTestId(fixture, 'modal-footer');
+    const order = Array.from(footer?.children ?? []).map((node) => node.getAttribute('data-testid'));
+    expect(order).toEqual(['new-workspace-cancel', 'new-workspace-submit']);
+    expect(byTestId(fixture, 'new-workspace-submit')?.querySelector('button')?.textContent?.trim().length).toBeGreaterThan(0);
   });
 
   it('keeps both footer actions enabled and ignores them while a creation is in flight', () => {
     const fixture = mount();
-    const actions = byTestId(fixture, 'new-workspace-submit')?.parentElement;
-    const order = Array.from(actions?.children ?? []).map((node) => node.getAttribute('data-testid'));
-    expect(order).toEqual(['new-workspace-submit', 'new-workspace-cancel']);
-
     fixture.componentInstance.newPath.set('/work/new');
     fixture.componentInstance.creating.set(true);
     fixture.detectChanges();
     expect(byTestId(fixture, 'new-workspace-submit')?.querySelector('button')?.disabled).toBe(false);
     expect(byTestId(fixture, 'new-workspace-submit')?.getAttribute('aria-busy')).toBe('true');
+    expect(byTestId(fixture, 'modal-close')?.querySelector('button')?.disabled).toBe(true);
     fixture.componentInstance.handleSubmit();
+    fixture.componentInstance.handleCancel();
     expect(api.createWorkspace).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.open()).toBe(true);
   });
 
   it('assigns the selected project after creating', () => {
@@ -181,14 +208,14 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.open()).toBe(false);
   });
 
-  it('keeps the dialog open with an alert when creation fails', () => {
+  it('keeps the dialog open with an alert when creation fails', async () => {
     api.createWorkspace.mockReturnValue(throwError(() => new Error('bad path')));
     const fixture = mount();
     const emitted: WorkspaceView[] = [];
     fixture.componentInstance.createdEvent.subscribe((workspace) => emitted.push(workspace));
     fixture.componentInstance.newPath.set('/nope');
     fixture.componentInstance.handleSubmit();
-    fixture.detectChanges();
+    await settle(fixture);
 
     const error = byTestId(fixture, 'new-workspace-error');
     expect(error?.getAttribute('role')).toBe('alert');
@@ -208,28 +235,50 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(api.createWorkspace).not.toHaveBeenCalled();
   });
 
-  it('closes on Escape, closing the folder browser first when it is open', () => {
-    api.workspacePickerList.mockReturnValue(
-      of({ path: '/home', entries: [{ name: 'docs', type: 'directory' }], truncated: false, home: '/home' })
-    );
+  it('closes with the modal close button, emitting closeEvent', () => {
     const fixture = mount();
-    const dialog = byTestId(fixture, 'new-workspace-form')!;
-    clickTestId(fixture, 'new-workspace-path-choose');
-    expect(byTestId(fixture, 'folder-browser')).not.toBeNull();
+    let closed = 0;
+    fixture.componentInstance.closeEvent.subscribe(() => closed++);
+    clickTestId(fixture, 'modal-close');
+    expect(closed).toBe(1);
+    expect(fixture.componentInstance.open()).toBe(false);
+  });
 
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.browseOpen()).toBe(false);
+  it('closes on Escape, closing the folder tree first when it is open', async () => {
+    const fixture = mount();
+    const toggle = buttonOf(fixture, '[data-folder-toggle] button');
+    toggle.click();
+    await settle(fixture);
+    expect(byTestId(fixture, 'modal-dialog')?.querySelector('[data-folder-panel]')).not.toBeNull();
+
+    toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await settle(fixture);
+    expect(byTestId(fixture, 'modal-dialog')?.querySelector('[data-folder-panel]')).toBeNull();
     expect(fixture.componentInstance.open()).toBe(true);
 
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    byTestId(fixture, 'modal-dialog')!.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
+    );
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(false);
   });
 
+  it('closes the open project list alone on Escape', async () => {
+    const fixture = mount();
+    const combobox = byTestId(fixture, 'new-workspace-project')!.querySelector<HTMLElement>('[role="combobox"]')!;
+    combobox.click();
+    fixture.detectChanges();
+    expect(harnessRoot(fixture).querySelector('[role="listbox"]')).not.toBeNull();
+
+    combobox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    fixture.detectChanges();
+    expect(harnessRoot(fixture).querySelector('[role="listbox"]')).toBeNull();
+    expect(fixture.componentInstance.open()).toBe(true);
+  });
+
   it('closes on a backdrop click but not on a click inside the dialog', () => {
     const fixture = mount();
-    byTestId(fixture, 'new-workspace-form')!.click();
+    byTestId(fixture, 'modal-dialog')!.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(true);
 
@@ -259,8 +308,8 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.createError()).toBeNull();
   });
 
-  it('browses folders through the shared folder field: opens, goes in and up, creates one and uses one', () => {
-    api.workspacePickerList.mockImplementation((path?: string) =>
+  it('uses the shared folder field: browses the host directory tree, goes in and up, creates one and uses one', async () => {
+    api.hostDirectoryList.mockImplementation((path?: string) =>
       of({
         path: path ?? '/home',
         entries: [
@@ -268,75 +317,62 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
           { name: 'notes.txt', type: 'file' },
         ],
         truncated: false,
-        home: '/home',
       })
     );
-    api.workspacePickerCreate.mockReturnValue(of('/home/fresh'));
     const fixture = mount();
+    const field = () => byTestId(fixture, 'new-workspace-path')!;
+    const panel = () => field().querySelector('[data-folder-panel]');
 
-    clickTestId(fixture, 'new-workspace-path-choose');
-    expect(api.workspacePickerList).toHaveBeenLastCalledWith(undefined);
-    expect(byTestId(fixture, 'folder-browser-entry-docs')).not.toBeNull();
-    expect(byTestId(fixture, 'folder-browser-entry-notes.txt')).toBeNull();
-    const crumbs = Array.from(
-      harnessRoot(fixture).querySelectorAll('[data-testid^="folder-browser-crumb-"] button')
-    );
-    expect(crumbs.map((crumb) => crumb.textContent?.trim())).toEqual(['~']);
-    expect(byTestId(fixture, 'new-workspace-path-choose')?.querySelector('button')?.getAttribute('aria-expanded')).toBe(
-      'true'
-    );
+    buttonOf(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith(undefined);
+    expect(panel()?.querySelector('[data-folder-row="/home/docs"]')).not.toBeNull();
+    expect(panel()?.textContent).not.toContain('notes.txt');
 
-    clickTestId(fixture, 'new-workspace-path-choose');
-    expect(byTestId(fixture, 'folder-browser')).toBeNull();
-    clickTestId(fixture, 'new-workspace-path-choose');
+    buttonOf(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(panel()).toBeNull();
+    buttonOf(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
 
-    clickTestId(fixture, 'folder-browser-entry-docs');
-    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/docs');
+    buttonOf(fixture, '[data-folder-row="/home/docs"] [data-folder-enter] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home/docs');
 
-    clickTestId(fixture, 'folder-browser-up');
-    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home');
+    buttonOf(fixture, '[data-folder-up] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home');
 
-    clickTestId(fixture, 'folder-browser-new');
-    const nameInput = byTestId(fixture, 'folder-browser-folder-name')?.querySelector('input');
-    nameInput!.value = 'fresh';
-    nameInput!.dispatchEvent(new Event('input', { bubbles: true }));
+    buttonOf(fixture, '[data-folder-new] button').click();
+    await settle(fixture);
+    const nameInput = field().querySelector<HTMLInputElement>('[data-folder-new-name] input')!;
+    nameInput.value = 'fresh';
+    nameInput.dispatchEvent(new Event('input', { bubbles: true }));
     fixture.detectChanges();
-    clickTestId(fixture, 'folder-browser-create');
-    expect(api.workspacePickerCreate).toHaveBeenCalledWith('/home', 'fresh');
-    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/fresh');
+    buttonOf(fixture, '[data-folder-create] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryCreate).toHaveBeenCalledWith('/home', 'fresh');
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home');
 
-    clickTestId(fixture, 'folder-browser-use');
-    expect(fixture.componentInstance.newPath()).toBe('/home/fresh');
-    expect(byTestId(fixture, 'folder-browser')).toBeNull();
+    buttonOf(fixture, '[data-folder-use] button').click();
+    await settle(fixture);
+    expect(fixture.componentInstance.newPath()).toBe('/home');
+    expect(panel()).toBeNull();
   });
 
-  it('escape closes the folder picker and gives the focus back to Choose', () => {
-    api.workspacePickerList.mockReturnValue(
-      of({ path: '/home', entries: [{ name: 'docs', type: 'directory' }], truncated: false, home: '/home' })
+  it('shows the host failure as an alert under the folder field', async () => {
+    api.hostDirectoryList.mockReturnValue(throwError(() => new Error('denied')));
+    const fixture = mount();
+    buttonOf(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    const alerts = Array.from(
+      byTestId(fixture, 'new-workspace-path')?.querySelectorAll('[role="alert"]') ?? []
     );
-    const fixture = mount();
-    clickTestId(fixture, 'new-workspace-path-choose');
-    const dialog = byTestId(fixture, 'new-workspace-form')!;
-    dialog.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
-    fixture.detectChanges();
-    expect(fixture.componentInstance.browseOpen()).toBe(false);
-    expect(fixture.componentInstance.open()).toBe(true);
-    expect(document.activeElement).toBe(byTestId(fixture, 'new-workspace-path-choose')?.querySelector('button'));
-  });
-
-  it('shows a browser alert when listing fails', () => {
-    api.workspacePickerList.mockReturnValue(throwError(() => new Error('denied')));
-    const fixture = mount();
-    clickTestId(fixture, 'new-workspace-path-choose');
-    const alert = byTestId(fixture, 'folder-browser')?.querySelector('[role="alert"]');
-    expect(alert?.textContent).toContain('denied');
+    expect(alerts.some((alert) => alert.textContent?.includes('denied'))).toBe(true);
   });
 
   it('renders every theme slot through the DOM', () => {
     const theme = harnessNewWorkspaceDialogTheme;
-    api.workspacePickerList.mockReturnValue(
-      of({ path: '/work', entries: [{ name: 'docs', type: 'directory' }], truncated: false })
-    );
     const fixture = mount();
     fixture.componentInstance.createError.set('bad path');
     fixture.detectChanges();
@@ -365,4 +401,10 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
   });
+
+  function buttonOf(fixture: ComponentFixture<DcfHarnessNewWorkspaceDialogComponent>, selector: string): HTMLButtonElement {
+    const found = harnessRoot(fixture).querySelector<HTMLButtonElement>(selector);
+    expect(found, selector).toBeTruthy();
+    return found!;
+  }
 });

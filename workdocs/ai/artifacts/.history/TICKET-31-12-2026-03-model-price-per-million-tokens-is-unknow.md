@@ -2,6 +2,10 @@
 author: claude/sonnet-5.6
 session: 77ffd7db-7a3d-4ea5-a79a-179e57ecc6d4
 date: 2026-12-31
+resolved_by: "claude/sonnet-5.6"
+resolved_at: "2026-12-31"
+resolution: "fixed"
+resolution_note: "models.dev plus typed prices, commit f2b999854"
 ---
 
 # TICKET-31-12-2026-03: the price per million tokens is unknown for registered models
@@ -26,12 +30,14 @@ Asked by the owner on 2026-12-31, while reviewing the Prompt Studio specs.
 - `CostService.priceFor` answers the typed price for that provider and model.
 - A price typed by the person wins over any automatic source.
 
-## Possible default source
+## Default source (decided 2026-12-31)
 
-DSH lists models with `@earendil-works/pi-ai` (MIT), which bundles USD prices per 1M tokens and the context
-window. It does not know custom or router models, and DSH itself ignores its prices. The harness does not
-depend on it. Adopting it as a default is not decided.
-Findings: `workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md`.
+`https://models.dev/api.json` (MIT, plain JSON, no new dependency), matched by the provider address.
+`@earendil-works/pi-ai` was not adopted (`workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md`).
+
+## Resolution
+
+Built in commit f2b999854, spec `workdocs/ai/specs/features/model-price/`.
 
 ## Related
 
