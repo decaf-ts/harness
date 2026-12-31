@@ -167,6 +167,10 @@ export interface TaskTalkInput {
   projectId?: string;
   teamId?: string;
   parentId?: string;
+  /** Request of the person this row comes from. */
+  chain?: string;
+  /** How many agents were asked, one by the other, up to this one. */
+  chainDepth?: number;
 }
 
 /**
@@ -191,6 +195,10 @@ export interface TaskCodeInput {
   parentId?: string;
   teamId?: string;
   worktrees?: boolean;
+  /** Request of the person this row comes from. */
+  chain?: string;
+  /** How many agents were asked, one by the other, up to this one. */
+  chainDepth?: number;
 }
 
 /**
@@ -225,6 +233,10 @@ export interface TaskPlanItemInput {
   writeScopes?: string[];
   priority?: TaskPriority;
   estimateMinutes?: number;
+  /** Request of the person this row comes from. */
+  chain?: string;
+  /** How many agents were asked, one by the other, up to this one. */
+  chainDepth?: number;
 }
 
 /**
@@ -567,6 +579,8 @@ export class TaskService extends Service {
   private messageRepo?: ModelService<TaskMessage>;
   private queue: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
+  /** Last creation time given to a message, so rows of one thread keep their order. */
+  private readonly lastMessageAt = new Map<string, number>();
 
   constructor() {
     super();
@@ -838,6 +852,7 @@ export class TaskService extends Service {
    * @param {string} [filter.parentId] - restrict to one parent task.
    * @param {string} [filter.source] - restrict to one task source.
    * @param {readonly TaskKind[]} [filter.kinds] - restrict to these task kinds; absent leaves out the kinds of {@link OFF_BOARD_KINDS}.
+   * @param {string} [filter.chain] - restrict to the tasks of one chain of requests.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -851,6 +866,7 @@ export class TaskService extends Service {
       parentId?: string;
       source?: string;
       kinds?: readonly TaskKind[];
+      chain?: string;
       sessionId?: string;
       sessionIds?: readonly string[];
     } = {},
@@ -908,6 +924,7 @@ export class TaskService extends Service {
           return false;
         if (filter.parentId && row.parentId !== filter.parentId) return false;
         if (filter.source && row.source !== filter.source) return false;
+        if (filter.chain && row.chain !== filter.chain) return false;
         const kind = row.kind ?? "work";
         if (filter.kinds) {
           if (!filter.kinds.includes(kind)) return false;
@@ -1228,6 +1245,11 @@ export class TaskService extends Service {
     }
     const agentProfileId = text(input.agentProfileId, "agentProfileId", 120);
     await this.assertAgentProfile(agentProfileId, ...args);
+    const chain = optionalText(input.chain, "chain", 500);
+    const chainDepth =
+      input.chainDepth === undefined
+        ? undefined
+        : countValue(input.chainDepth, "chainDepth");
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
@@ -1249,6 +1271,8 @@ export class TaskService extends Service {
       ).length,
       kind: "talk",
       answerOnly: input.answerOnly === true ? true : undefined,
+      ...(chain ? { chain } : {}),
+      ...(chainDepth !== undefined ? { chainDepth } : {}),
       revision: 0,
       acceptance: [],
       requesterSessionId: text(
@@ -1322,6 +1346,11 @@ export class TaskService extends Service {
     }
     const agentProfileId = text(input.agentProfileId, "agentProfileId", 120);
     await this.assertAgentProfile(agentProfileId, ...args);
+    const chain = optionalText(input.chain, "chain", 500);
+    const chainDepth =
+      input.chainDepth === undefined
+        ? undefined
+        : countValue(input.chainDepth, "chainDepth");
     const existing = (await this.tasks()
       .select()
       .execute(...args)) as Task[];
@@ -1371,6 +1400,8 @@ export class TaskService extends Service {
         ).length,
         kind: "code",
         acceptance,
+        ...(chain ? { chain } : {}),
+        ...(chainDepth !== undefined ? { chainDepth } : {}),
         requesterSessionId: text(
           input.requesterSessionId,
           "requesterSessionId",
@@ -1497,6 +1528,11 @@ export class TaskService extends Service {
           raw.estimateMinutes,
           `items[${index}].estimateMinutes`
         ),
+        chain: optionalText(raw.chain, `items[${index}].chain`, 500),
+        chainDepth:
+          raw.chainDepth === undefined
+            ? undefined
+            : countValue(raw.chainDepth, `items[${index}].chainDepth`),
       };
     });
     const keys = new Set<string>();
@@ -1748,6 +1784,10 @@ export class TaskService extends Service {
           requesterSessionId,
           teamId,
           worktrees: owner.worktrees,
+          ...(item.chain ? { chain: item.chain } : {}),
+          ...(item.chainDepth !== undefined
+            ? { chainDepth: item.chainDepth }
+            : {}),
           ...(item.estimateMinutes !== undefined
             ? { estimateMinutes: item.estimateMinutes }
             : {}),
@@ -2526,6 +2566,9 @@ export class TaskService extends Service {
       columnId: keptColumn(current, nextStatus),
       waiting: clearedValue(current.waiting, waiting),
       holder: clearedValue(current.holder, holder),
+      ...(nextStatus === "done"
+        ? { doneAt: current.doneAt ?? Date.now() }
+        : {}),
       revision: this.nextRevision(current),
       updatedAt: Date.now(),
     });
@@ -2845,6 +2888,9 @@ export class TaskService extends Service {
         attempts: clearedValue(current.attempts, attempts),
         rounds: clearedValue(current.rounds, rounds),
         kind: clearedValue(current.kind, nextKind),
+        ...(nextStatus === "done"
+          ? { doneAt: current.doneAt ?? Date.now() }
+          : {}),
         revision: this.nextRevision(current),
         updatedAt: Date.now(),
       });
@@ -2891,6 +2937,10 @@ export class TaskService extends Service {
       if (stored.length > limit) {
         throw new TaskError(`text must be at most ${limit} characters`);
       }
+      const at = Date.now();
+      const previous = this.lastMessageAt.get(taskId) ?? 0;
+      const createdAt = at > previous ? at : previous + 1;
+      this.lastMessageAt.set(taskId, createdAt);
       const row = new TaskMessage({
         id: id ?? randomUUID(),
         taskId,
@@ -2899,7 +2949,7 @@ export class TaskService extends Service {
         text: stored,
         question: message.question,
         facts: message.facts,
-        createdAt: Date.now(),
+        createdAt,
       });
       const created = await this.messages().create(row, ...args);
       return this.messageView(created);
@@ -3089,6 +3139,47 @@ export class TaskService extends Service {
       }
     }
     return counts;
+  }
+
+  /**
+   * @description Read the rows `report` of the given tasks
+   * @summary One reading by the ids of the tasks, never the whole table, ordered by
+   * when each row was stored.
+   * @param {readonly string[]} taskIds - the tasks whose reports are read.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskMessageView[]>} the report rows of those tasks.
+   */
+  async reportsOf(
+    taskIds: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskMessageView[]> {
+    const ids = [
+      ...new Set(
+        (taskIds ?? []).filter(
+          (id): id is string => typeof id === "string" && id.length > 0
+        )
+      ),
+    ];
+    if (!ids.length) return [];
+    const rows = (await this.messages()
+      .select()
+      .where(
+        Condition.attr<TaskMessage>("taskId").in(ids).and(
+          Condition.attr<TaskMessage>("kind").eq("report")
+        )
+      )
+      .execute(...args)) as TaskMessage[];
+    return rows
+      .sort((left, right) =>
+        left.createdAt !== right.createdAt
+          ? left.createdAt - right.createdAt
+          : left.id < right.id
+            ? -1
+            : left.id > right.id
+              ? 1
+              : 0
+      )
+      .map((row) => this.messageView(row));
   }
 
   private async findMessage(
@@ -3505,6 +3596,15 @@ export class TaskService extends Service {
         : {}),
       ...(row.quiet !== undefined && row.quiet !== null
         ? { quiet: row.quiet }
+        : {}),
+      ...(row.chain !== undefined && row.chain !== null
+        ? { chain: row.chain }
+        : {}),
+      ...(row.chainDepth !== undefined && row.chainDepth !== null
+        ? { chainDepth: row.chainDepth }
+        : {}),
+      ...(row.doneAt !== undefined && row.doneAt !== null
+        ? { doneAt: row.doneAt }
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }

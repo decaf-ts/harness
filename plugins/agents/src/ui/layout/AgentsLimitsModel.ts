@@ -1,8 +1,9 @@
 /**
  * @module harness-agents/ui/layout/AgentsLimitsModel
  * @description Layout of the Limits tab of the agents settings.
- * @summary `top` the title of the tab; `main` the three cards of `AgentsSettings`: the limits of
- * a team run, the limits of the test bench and the defaults of a team's tasks. Each card reads and
+ * @summary `top` the title of the tab; `main` the cards of `AgentsSettings`: the limits of
+ * a team run, the limits of the test bench, the defaults of a team's tasks and the limits
+ * of a chain of conversations between agents. Each card reads and
  * saves through a settings handler, so every change is saved by itself.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
@@ -31,6 +32,14 @@ const TASKS_FIELDS = [
   "followPullRequests",
   "pullRequestSeconds",
 ] as const;
+/** Fields of the card "Conversations between agents". */
+const CHAIN_FIELDS = [
+  "chainDepth",
+  "chainRequests",
+  "chainTurns",
+  "chainTotal",
+  "chainFailures",
+] as const;
 
 /**
  * @description Title of the Limits tab
@@ -49,11 +58,11 @@ export class AgentsLimitsHeadingModel extends Model {
 }
 
 /**
- * @description The three cards: one row for each, with the space of the settings cards
+ * @description The four cards: one row for each, with the space of the settings cards
  * @class AgentsLimitsCardsModel
  * @extends Model
  */
-@uilayout("ngx-decaf-section", 1, 3, { gap: "medium" })
+@uilayout("ngx-decaf-section", 1, 4, { gap: "medium" })
 @model()
 export class AgentsLimitsCardsModel extends Model {
   constructor(args: ModelArg<AgentsLimitsCardsModel> = {}) {
@@ -86,6 +95,15 @@ export class AgentsLimitsCardsModel extends Model {
     row: 3,
   })
   bottom!: string;
+
+  @uislot(DcfHarnessSettingsGroupComponent, {
+    title: "agents.limits.chain",
+    settings: AgentsSettings,
+    fields: [...CHAIN_FIELDS],
+    handler: AgentsSettingsHandler,
+    row: 4,
+  })
+  left!: string;
 }
 
 /**

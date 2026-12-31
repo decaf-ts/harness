@@ -151,7 +151,8 @@
     "limits": {
       "teamRun": "Execução de time",
       "test": "Teste",
-      "tasks": "Tarefas de uma equipe"
+      "tasks": "Tarefas de uma equipe",
+      "chain": "Conversas entre agentes"
     },
     "settings": {
       "maxDepth": {
@@ -219,6 +220,26 @@
       "stallMinutes": {
         "label": "Minutos sem atividade",
         "help": "Depois deste tempo, uma tarefa sem atividade é parada e tentada de novo."
+      },
+      "chainDepth": {
+        "label": "Agentes em sequência",
+        "help": "Quantos agentes podem ser chamados, um pelo outro, a partir de uma mensagem sua."
+      },
+      "chainRequests": {
+        "label": "Pedidos sem tarefa terminada",
+        "help": "Depois desse número, os agentes param e perguntam se devem continuar."
+      },
+      "chainTurns": {
+        "label": "Turnos sem tarefa terminada",
+        "help": "Um turno é uma vez que um agente trabalha."
+      },
+      "chainTotal": {
+        "label": "Turnos no total",
+        "help": "O máximo que uma mensagem sua pode causar, mesmo com tarefas terminadas."
+      },
+      "chainFailures": {
+        "label": "Falhas seguidas",
+        "help": "Depois desse número de pedidos que falharam em seguida, nenhum outro começa."
       },
       "protectedBranches": {
         "label": "Branches protegidas",

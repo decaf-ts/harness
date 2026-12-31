@@ -71,6 +71,8 @@ conventions.
 
 - Task delivery (slice 1 of spec `pull-request-follow`, door 2): `src/backend/core/task/delivery.ts` declares `TaskPullRequest`, `PullRequestCheck`, `PullRequestComment`, `PullRequestReview`, `PullRequestState` and `PullRequestProblem`, and `TaskDelivery` gains `pullRequestState?`, `pullRequestLog?`, `updatePullRequest?` and `bring?`; `close` takes `options?: { keepBranch?: true; pushed?: string }`. The core names no program: the git plugin answers them (`GitPullRequestService.state`/`jobLog`/`update` and `GitTaskDeliveryService.bring`).
 
+- Task chains (spec `agents-talk`, door 6): `Task`/`TaskView` carry `chain`, `chainDepth` and `doneAt`; `chainOf` reads the chain from `Session.taskId` or the last person message (`source.kind` absent, `user`, `schedule` or `webhook`), and `talk`, `askCode` and `plan` store it. `task/chain.ts` holds the pure `countChain` and `chainStop`; `TaskService.list({ chain })` and `reportsOf(ids)` feed them; one queue per chain refuses a new request or plan at the limit with the literal text. `GoalRoundDriverService` asks `waitsForAgents` after each `turnRunning` test (wired in `base.bundle.ts`), and a settle that takes a talk or card's power to move with no wake turn publishes `session/live` through `notifySessionLive`.
+
 ## Service keys
 
 | Capability | Service key |

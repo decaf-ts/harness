@@ -40,6 +40,11 @@ const DEFAULTS = {
   reviewRounds: 2,
   checkMinutes: 5,
   stallMinutes: 20,
+  chainDepth: 4,
+  chainRequests: 24,
+  chainTurns: 48,
+  chainTotal: 300,
+  chainFailures: 5,
   testCalls: 30,
   testSpend: 5,
   worktrees: true,
@@ -681,6 +686,71 @@ describe("harness server integration: the agents plugin", () => {
         const refused = await call(base, "PUT", "/agents/settings", { checkMinutes: value });
         expect(refused.status, `${value}: ${refused.text}`).toBe(400);
         expect(refused.text).toContain("checkMinutes");
+      }
+    } finally {
+      await close(server);
+    }
+  });
+
+  it("the limits of a chain", async () => {
+    const { server, base } = await boot();
+    try {
+      const read = await call(base, "GET", "/agents/settings");
+      expect(read.status, read.text).toBe(200);
+      expect(read.body).toMatchObject({
+        chainDepth: 4,
+        chainRequests: 24,
+        chainTurns: 48,
+        chainTotal: 300,
+        chainFailures: 5,
+      });
+      const saved = await call(base, "PUT", "/agents/settings", {
+        chainDepth: 7,
+        chainRequests: 40,
+        chainTurns: 80,
+        chainTotal: 900,
+        chainFailures: 9,
+      });
+      expect(saved.status, saved.text).toBe(200);
+      expect(saved.body).toMatchObject({
+        chainDepth: 7,
+        chainRequests: 40,
+        chainTurns: 80,
+        chainTotal: 900,
+        chainFailures: 9,
+      });
+      const answered = await call(base, "GET", "/agents/settings");
+      expect(answered.status, answered.text).toBe(200);
+      expect(answered.body).toMatchObject({
+        chainDepth: 7,
+        chainRequests: 40,
+        chainTurns: 80,
+        chainTotal: 900,
+        chainFailures: 9,
+      });
+      const bounds: Record<string, [number, number]> = {
+        chainDepth: [1, 10],
+        chainRequests: [1, 200],
+        chainTurns: [1, 500],
+        chainTotal: [10, 5_000],
+        chainFailures: [1, 50],
+      };
+      for (const [field, [min, max]] of Object.entries(bounds)) {
+        for (const value of [min - 1, max + 1]) {
+          const refused = await call(base, "PUT", "/agents/settings", {
+            [field]: value,
+          });
+          expect(refused.status, `${field}=${value}: ${refused.text}`).toBe(400);
+          expect(refused.text).toContain(field);
+        }
+        const atMin = await call(base, "PUT", "/agents/settings", {
+          [field]: min,
+        });
+        expect(atMin.status, `${field}=${min}: ${atMin.text}`).toBe(200);
+        const atMax = await call(base, "PUT", "/agents/settings", {
+          [field]: max,
+        });
+        expect(atMax.status, `${field}=${max}: ${atMax.text}`).toBe(200);
       }
     } finally {
       await close(server);

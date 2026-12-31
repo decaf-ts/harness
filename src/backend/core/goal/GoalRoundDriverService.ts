@@ -31,6 +31,8 @@ export interface GoalRoundDriverDependencies {
   bus?: EventBus;
   /** Whether the Workspace registry lists a session as archived. */
   isArchived?: (sessionId: string) => boolean | Promise<boolean>;
+  /** Whether some talk or card the conversation asked can still move by itself. */
+  waitsForAgents?: (sessionId: string) => Promise<boolean>;
 }
 
 export interface GoalRoundRunOptions {
@@ -96,6 +98,7 @@ export class GoalRoundDriverService extends Service {
   private sessionsRef?: GoalRoundDriverDependencies["sessions"];
   private busRef?: EventBus;
   private isArchivedRef?: (sessionId: string) => boolean | Promise<boolean>;
+  private waitsForAgentsRef?: (sessionId: string) => Promise<boolean>;
   private readonly drivers = new Map<string, DriverState>();
   private readonly queues = new Map<string, Promise<void>>();
   private readonly disposers: Array<() => void> = [];
@@ -118,6 +121,7 @@ export class GoalRoundDriverService extends Service {
     if (deps.sessions) this.sessionsRef = deps.sessions;
     if (deps.bus) this.busRef = deps.bus;
     if (deps.isArchived) this.isArchivedRef = deps.isArchived;
+    if (deps.waitsForAgents) this.waitsForAgentsRef = deps.waitsForAgents;
     this.auto = Boolean(
       this.goalsRef && this.agentsRef && this.sessionsRef && this.busRef
     );
@@ -174,6 +178,7 @@ export class GoalRoundDriverService extends Service {
       this.sessionsRef = undefined;
       this.busRef = undefined;
       this.isArchivedRef = undefined;
+      this.waitsForAgentsRef = undefined;
       this.auto = false;
     };
   }
@@ -349,6 +354,7 @@ export class GoalRoundDriverService extends Service {
     while (!this.stopping) {
       if (await this.archived(sessionId)) return;
       if (this.turnRunning(sessionId)) return;
+      if (await this.waitsForAgents(sessionId)) return;
       const goal = await goals.get(sessionId);
       if (
         goal === undefined ||
@@ -370,6 +376,7 @@ export class GoalRoundDriverService extends Service {
       // Let the settled turn, queued human work and goal events settle first.
       await new Promise<void>((resolve) => setImmediate(resolve));
       if (this.turnRunning(sessionId)) return;
+      if (await this.waitsForAgents(sessionId)) return;
     }
   }
 
@@ -497,6 +504,14 @@ export class GoalRoundDriverService extends Service {
   private async archived(sessionId: string): Promise<boolean> {
     try {
       return Boolean(await this.isArchivedRef?.(sessionId));
+    } catch {
+      return false;
+    }
+  }
+
+  private async waitsForAgents(sessionId: string): Promise<boolean> {
+    try {
+      return Boolean(await this.waitsForAgentsRef?.(sessionId));
     } catch {
       return false;
     }

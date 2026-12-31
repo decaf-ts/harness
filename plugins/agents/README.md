@@ -25,6 +25,8 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   `maxChildren`, `maxSteps`, `maxTokens`, `maxOutputTokens`), the defaults of
   every team (`worktrees` on, `afterMerge` `remove`, `tasksAtOnce` 3,
   `reviewRounds` 2, `talk` `under`, `checkMinutes` 5, `stallMinutes` 20,
+  `chainDepth` 4 (1 to 10), `chainRequests` 24 (1 to 200), `chainTurns` 48
+  (1 to 500), `chainTotal` 300 (10 to 5000), `chainFailures` 5 (1 to 50),
   `protectedBranches` `main, master`, `taskNotices` off,
   `followPullRequests` `fix` (`fix`, `ask` or `off`), `pullRequestSeconds` 30
   (15 to 3600)), the
@@ -49,8 +51,9 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   (`HARNESS__STUDIO__TESTBENCH__MAX_CALLS`, `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`)
   now starts with the defaults of 30 calls and 5 of cost; the person may raise
   them in the settings up to the values of those variables. The effective values are handed to
-  `AgenticRunService.initialize` and `AgentProfileService.configureTestBenchLimits`
-  at the start and after every save. The bounds, defaults and ceilings have one
+  `AgenticRunService.initialize`, `AgentProfileService.configureTestBenchLimits`
+  and `TaskFlowService.configure` (the five limits of a chain of conversations
+  between agents go with the rest) at the start and after every save. The bounds, defaults and ceilings have one
   home in `@decaf-ts/harness-plugin-sdk/shared`, given out by `src/shared/agents`.
   The option "Who an agent may talk to" (`talk`, `under` by default) decides whom
   an agent may ask with `task_talk`: `under` the agents strictly under it in its
