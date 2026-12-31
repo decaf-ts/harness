@@ -86,8 +86,13 @@
   check with its last result and run time, the setup row, the `.harness/checks.json` row (write, approve, changed
   meanwhile), the suggest/edit windows through modals, Run all, Stop, the log preview and the approval question on a
   `401`. With file rules the rows are read-only and Suggest and Add are off; the board drawer keeps the approval of a
-  file a task changed. It reads the workspace checks routes of `HarnessUiApi` (`plugins/core/src/ui/api`) and follows
-  the item `WorkspaceChecks` of the updates entry.
+  file a task changed. The same component is the Checks tab of the right panel (`workspaces.checks`, slot
+  `sidebar.right.pane.tab`, `src/ui/panels.ts`, `place` `"panel"` by default with only the `workspaceId` host input):
+  the checks card with only Run and See the log, the hint of a file that waits or is wrong, the link to
+  `/settings/checks?workspace=<ownerWorkspaceId>`, and the runs of before through `SessionPages<CheckRunView>` (10,
+  "Show more", then the scroll; reloaded at each `changed`; task titles once through `HarnessUiApi.tasks({ workspaceId })`
+  while plugin `board` is on). It reads the workspace checks routes of `HarnessUiApi` (`plugins/core/src/ui/api`) and
+  follows the item `WorkspaceChecks` of the updates entry.
 - Settings > Archived conversations: `services/archived.store.ts` extends the store of the side menu and changes only what is read
   (the first read is in `connect()`); `services/session-pages.ts` is the one way a list of conversations is read by page here: 10,
   "Show more", then the scroll (`[harnessInView]` of the core). `deleteConversations` is drawn there and not in the

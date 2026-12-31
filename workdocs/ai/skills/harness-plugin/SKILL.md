@@ -90,6 +90,30 @@ export class TerminalPlugin extends HarnessPlugin {
 - `hostInputs` names the inputs the host gives to the component; each must exist in it.
 - Functions (one tab per item, limit, close, menu, badge, restore) go in one static `hooks` of the class: `TerminalPanel`, same file.
 
+Example: a tab of the right panel. `plugins/workspaces/src/ui/panels.ts` (shortened):
+
+```ts
+@panel({
+  id: "workspaces.checks",
+  pluginId: "workspaces",
+  slot: "sidebar.right.pane.tab",
+  title: "settings.menu.checks",
+  description: "harness.workspaces.checks.panel",
+  order: 120,
+  component: "ChecksComponent",
+  props: { icon: "checklist", hostInputs: ["workspaceId"] },
+})
+export class ChecksPanel {
+  static readonly components = {
+    ChecksComponent: () => import("./components/checks/checks.component").then((m) => m.DcfHarnessWorkspacesChecksComponent),
+  };
+}
+```
+
+The host gives the component only the inputs of `hostInputs` (`workspaceId` here, the workspace of the conversation on screen): an
+input that says the place, drawn by one component in two places, keeps its default for the tab (`"panel"`), and the settings layout
+gives the other (`@uislot(Component, { place: "settings" })`).
+
 ### What joins them
 
 | File | Does |
@@ -109,7 +133,7 @@ The core knows no page and names one slot only, `onboarding.step`, since it owns
 | Slot | Place | `props` | While the plugin of the panel is off |
 |:--|:--|:--|:--|
 | `workspace.topbar.action` | action of the top bar of the Workspace page, after the new conversation button, by `order`; one component | `hostInputs` | nothing |
-| `sidebar.right.pane.tab` | card and tab of the right panel | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
+| `sidebar.right.pane.tab` | card and tab of the right panel. Example: `plugins/workspaces/src/ui/panels.ts` (`workspaces.checks`) | `icon`, `hostInputs`, `showInLauncher`, `settingsKey`, `shortcut` | the card stays, dimmed |
 | `sidebar.right.pane.tab.title` | after the title of that tab | `tab`: id of the tab | nothing |
 | `chat-region.footer.branch` | branch seat of the new-conversation row above the composer (slot name kept from the old footer); one component | `hostInputs` | nothing |
 | `chat-region.composer.microphone` | microphone seat of the composer, in place of the disabled mic button; one component | `hostInputs` | the disabled button |

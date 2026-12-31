@@ -144,6 +144,11 @@ and observes the `Board` item `all`.
 | `checksApproving` | `false` | Signal; the approval of the checks is in flight (approve button disabled). |
 | `checksError` | `null` | Signal; failure of the last checks read or approval (alert over the commands, with Retry). |
 | `checksView` | `null` | Signal; the `ChecksView` of the folder of the task. |
+| `checkLogOpen` | `false` | Signal; whether the window with the whole log of a check run is open. |
+| `checkLogHeading` | `""` | Signal; heading of the log window (`harness.board.checks.log`). |
+| `checkLogPath` | `undefined` | Signal; path line of the log window: `logCut` or `logGone`. |
+| `checkLogContent` | `""` | Signal; text of the log window. |
+| `checkLogBusy` | `null` | Signal; run whose log is being read (its button is disabled). |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
 | `actionError` | `null` | Signal; intake/new-task/transition/move failure (renders the action alert). |
@@ -231,7 +236,13 @@ drawer pickers through an effect guarded by `lastRoutedSelectionId`. The drawer 
 50 rows of the thread (`taskThread(id, { limit: 50 })`) and the evidence (`taskEvidence(id)`) when a
 task opens and again when its `revision` or `noteAt` changes, keeping the older pages already read;
 `earlier()` reads the page before (`before` = first loaded row id) and prepends it; `retry()` reads
-again; an answer for a task that is no longer open is thrown away. Each open reads `taskCostLeft(id)`
+again; an answer for a task that is no longer open is thrown away. `checkLog(run)` reads the whole log
+of one kept run of a check (`workspaceCheckLog` of the open task's workspace) for the button
+`board-check-log` after the badge of a check of the evidence that has its `run`: the window
+(`ngx-decaf-harness-settings-preview`, `board-check-log-text`) opens with the log or `logEmpty`, `[path]`
+says `logCut` when the beginning was cut; a `404` opens it with the last lines of the thread row and
+`logGone`, another failure goes to `board-alert`; another task opens closes the window and drops a late
+answer. Each open reads `taskCostLeft(id)`
 into the `left` signal (the same `projectCost` projection the graph shows; a failed read sets `null`
 and draws no line). The actions are `stopTask`,
 `reviewTask` and `requestTaskChanges` (both asking the shared approval question on `401`),
@@ -274,6 +285,7 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-drawer-live`, `board-drawer-route-kind`, `board-drawer-description`,
 `board-drawer-acceptance`, `board-drawer-graph`, `board-drawer-change`, `board-drawer-patch`,
 `board-summary`, `board-summary-files`, `board-summary-none`, `board-drawer-evidence`,
+`board-check-log`, `board-check-log-text`,
 `board-drawer-activity`, `board-thread-earlier`, `board-drawer-cost`, `board-cost-tokens`,
 `board-cost-spent`, `board-cost-cap`, `board-cost-bar`, `board-price-unknown`,
 `board-budget-usd`, `board-budget-tokens`, `board-budget-save`, `board-drawer-rounds`,

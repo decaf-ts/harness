@@ -178,7 +178,13 @@
         "close": "Close",
         "changedMeanwhile": "The checks changed in another place. Look at them and save again.",
         "approvalTitle": "Approval",
-        "failed": "It was not done: {reason}"
+        "failed": "It was not done: {reason}",
+        "panel": "Run the checks of this folder and read their logs",
+        "editLink": "Change the checks",
+        "history": "Runs of before",
+        "ofTask": "Task: {title}",
+        "ofPerson": "Run by you",
+        "showMore": "Show more"
       },
       "projects": {
         "new": "New workspace",

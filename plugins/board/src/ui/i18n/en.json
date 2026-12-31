@@ -134,7 +134,12 @@
         "approve": "Approve and run",
         "setup": "Before the work ({n} min at most)",
         "check": "{name} ({n} min at most)",
-        "failed": "The checks could not be read: {reason}"
+        "failed": "The checks could not be read: {reason}",
+        "log": "Log of {name}",
+        "logClose": "Close",
+        "logCut": "The beginning was cut: only the last part is kept.",
+        "logEmpty": "It printed nothing.",
+        "logGone": "The whole log is no longer kept. These are its last lines."
       },
       "drawer": {
         "acceptance": "How to know that it is done",

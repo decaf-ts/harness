@@ -1,10 +1,24 @@
 # checks
 
 `DcfHarnessWorkspacesChecksComponent` (`ngx-decaf-harness-workspaces-checks`): the rows of the Checks section of the
-settings (key `checks`, group `agents`, order 55), drawn by the settings standard: one settings card for the checks
-(`ngx-decaf-harness-settings-card`, rows of `ngx-decaf-harness-settings-item` with the whole command as help text and
-the minutes, last result and last run time under it), then the setup card and the `.harness/checks.json` card while a
-workspace is chosen.
+settings (key `checks`, group `agents`, order 55), and the Checks tab of the right panel (`panels.ts`,
+`workspaces.checks`, order 120, `props.icon` `checklist`, `props.hostInputs` `workspaceId`).
+
+**Settings (`place: "settings"`, given by the layout):** one settings card for the checks (`ngx-decaf-harness-settings-card`,
+rows of `ngx-decaf-harness-settings-item` with the whole command as help text and the minutes, last result and last run
+time under it), then the setup card and the `.harness/checks.json` card while a workspace is chosen.
+
+**Right panel (`place: "panel"`, the default):** one scroll of the tab (`theme.panel`), the checks card titled
+`settings.menu.checks`, the hint `checks-blocked` (`role="status"`) when the file waits or is wrong, the link
+`checks-edit-link` to `/settings/checks?workspace=<ownerWorkspaceId>`, and the second card `checks-history` with the runs
+of the workspace (`GET /workspaces/:id/checks/runs`, 10 first, then "Show more" and the scroll through
+`SessionPages<CheckRunView>` with `keyOf` `id`; reloaded at each `changed` of `WorkspaceChecks`): each row the check name,
+`ran` with the date and seconds, the task title (`HarnessUiApi.tasks({ workspaceId })`, once for each unknown task id,
+only while the plugin `board` is active; the first 8 characters of the id when none answers) or `ofPerson`, the result
+badge and the log button. The menu of a row offers only Run and See the log. The setup card, the file card, the edit and
+suggest windows, Suggest and Add and the about/from-main/full hints are not drawn. With no `workspaceId` it draws the
+`noWorkspace` empty state and no link. The tab follows the input: another workspace replaces the checks and the history,
+closes the log window and drops answers still on their way.
 
 The title, the Suggest and Add buttons and the filter line (workspace select and count, tied by `bindSettingsFilter`)
 are in `../../layout/ChecksLayoutModel.ts` through `../../handlers/checks-section.handler.ts`. The handler holds the
@@ -12,11 +26,12 @@ list static (`ChecksSectionHandler.list`) so the layout buttons can reach `openS
 names the Refresh button after every render in the language of the page and turns the Suggest and Add buttons on and
 off.
 
-- Inputs: `workspaceId` (optional; the chosen workspace wins over the address `?workspace=` and the active one) and
-  `place` (`"panel"` default or `"settings"`). Outputs: none.
-- Reads `GET /workspaces/baseline` for the workspace list, `GET /workspaces/:id/checks` and
-  `GET /workspaces/:id/checks/last` together (`forkJoin`), and follows the item `WorkspaceChecks` of the updates entry
-  for the chosen workspace (`HARNESS_UPDATES.observe`).
+- Inputs: `workspaceId` (optional in the settings: the chosen workspace wins over the address `?workspace=` and the
+  active one; in the panel it is the workspace of the conversation on screen) and `place` (`"panel"` default or
+  `"settings"`). Outputs: none.
+- Reads `GET /workspaces/baseline` for the workspace list (settings only), `GET /workspaces/:id/checks` and
+  `GET /workspaces/:id/checks/last` together (`forkJoin`), the history in the panel (`GET /workspaces/:id/checks/runs`),
+  and follows the item `WorkspaceChecks` of the updates entry for the chosen workspace (`HARNESS_UPDATES.observe`).
 - A view with a file rule (`view.file`) is read-only: the rows are those of the file, Edit and Remove are hidden, the
   menu cannot run an unapproved (or changed) file, and the Suggest and Add buttons are off. The file card offers:
   Write `.harness/checks.json` (`POST /workspaces/:id/checks/file`) when there is no file, Approve
@@ -47,7 +62,10 @@ off.
 
 Test ids: `checks-list`, `checks-card`, `checks-row`, `checks-minutes`, `checks-ran`, `checks-never`, `checks-result`,
 `checks-menu-button-<name>`, `checks-menu-<name>`, `checks-empty`, `checks-actions`, `checks-run-all`, `checks-stop`,
-`checks-action-error`, `checks-setup`, `checks-setup-command`, `checks-setup-minutes`, `checks-setup-edit`,
+`checks-action-error`, `checks-blocked`, `checks-edit-link`, `checks-history`, `checks-history-row`,
+`checks-history-ran`, `checks-history-owner`, `checks-history-result`, `checks-history-log`, `checks-more`,
+`checks-more-loading`, `checks-more-error`, `checks-more-retry`,
+`checks-setup`, `checks-setup-command`, `checks-setup-minutes`, `checks-setup-edit`,
 `checks-file`, `checks-file-wrong`, `checks-file-commands`, `checks-file-write`, `checks-file-approve`, `checks-edit`,
 `checks-edit-name`, `checks-name-help`, `checks-edit-name-error`, `checks-edit-command`,
 `checks-edit-command-error`, `checks-edit-time`, `checks-edit-time-error`, `checks-edit-error`,

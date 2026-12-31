@@ -153,6 +153,22 @@ describe("WorkspacesPlugin", () => {
     expect(rightPanelPage()).toBeUndefined();
   });
 
+  it("the tab of the checks is of the workspaces plugin", () => {
+    start();
+    const entry = rightPanelEntries().find(({ id }) => id === "workspaces.checks");
+    expect(entry).toMatchObject({
+      id: "workspaces.checks",
+      pluginId: "workspaces",
+      labelKey: "settings.menu.checks",
+      descriptionKey: "harness.workspaces.checks.panel",
+      icon: "checklist",
+      order: 120,
+      hostInputs: ["workspaceId"],
+    });
+    expect(typeof entry?.loadComponent).toBe("function");
+    expect(entry?.settingsKey).toBeUndefined();
+  });
+
   it("adds no settings section: its settings are a group of the general ones", () => {
     const plugin = new WorkspacesPlugin();
     expect([plugin.settings, plugin.layout]).toEqual([undefined, undefined]);

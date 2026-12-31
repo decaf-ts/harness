@@ -1,7 +1,7 @@
 /**
  * @module harness-workspaces/ui/panels
- * @description The groups the workspaces plugin gives to its own session info box and its step of the
- * onboarding window, declared with `@panel`.
+ * @description The groups the workspaces plugin gives to its own session info box, its step of the
+ * onboarding window and the Checks tab of the right panel, declared with `@panel`.
  * @summary Nothing here may import a component.
  */
 import { Injector, computed, inject, signal } from "@angular/core";
@@ -75,6 +75,23 @@ export class ConversationPanel {
   static readonly components = {
     ConversationComponent: () =>
       import("./components/conversation/conversation.component").then((m) => m.DcfHarnessWorkspacesConversationComponent),
+  };
+}
+
+/** The checks of the folder of the conversation. */
+@panel({
+  id: "workspaces.checks",
+  pluginId: "workspaces",
+  slot: "sidebar.right.pane.tab",
+  title: "settings.menu.checks",
+  description: "harness.workspaces.checks.panel",
+  order: 120,
+  component: "ChecksComponent",
+  props: { icon: "checklist", hostInputs: ["workspaceId"] },
+})
+export class ChecksPanel {
+  static readonly components = {
+    ChecksComponent: () => import("./components/checks/checks.component").then((m) => m.DcfHarnessWorkspacesChecksComponent),
   };
 }
 

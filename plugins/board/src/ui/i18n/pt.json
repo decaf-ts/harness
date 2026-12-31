@@ -134,7 +134,12 @@
         "approve": "Aprovar e rodar",
         "setup": "Antes do trabalho (até {n} min)",
         "check": "{name} (até {n} min)",
-        "failed": "Não foi possível ler as verificações: {reason}"
+        "failed": "Não foi possível ler as verificações: {reason}",
+        "log": "Log de {name}",
+        "logClose": "Fechar",
+        "logCut": "O início foi cortado: só a última parte fica guardada.",
+        "logEmpty": "Não imprimiu nada.",
+        "logGone": "O log inteiro não está mais guardado. Estas são as últimas linhas."
       },
       "drawer": {
         "acceptance": "Como saber que está feito",

@@ -26,10 +26,13 @@ and branch coordination live outside it.
   The **Default editor** list comes from the open-in-app plugin's `/open-in-app/apps` through its client
   (`@decaf-ts/harness-open-in-app/ui/shell`); it is empty, with no error, while that plugin is off.
 
-- **Checks section of the settings** — `/settings/checks` (key `checks`, group `agents`, order 55): the stored checks
-  of each workspace with their last result, the setup row, the `.harness/checks.json` row (write it, approve its hash),
-  the suggestion window, the edit/add window, Run all, Stop and the log preview; one list component
-  (`plugins/workspaces/src/ui/components/checks/`, read its README) and the section layout
+- **Checks section of the settings and Checks tab of the right panel** — `/settings/checks` (key `checks`, group
+  `agents`, order 55): the stored checks of each workspace with their last result, the setup row, the
+  `.harness/checks.json` row (write it, approve its hash), the suggestion window, the edit/add window, Run all, Stop and
+  the log preview; the right panel tab `workspaces.checks` (`sidebar.right.pane.tab`, order 120, `hostInputs`
+  `workspaceId`) draws the same checks of the folder of the conversation with only Run and See the log, why nothing may
+  run, the link to Settings > Checks and the runs of before (10, "Show more", then the scroll, with the title of their
+  task); one list component (`plugins/workspaces/src/ui/components/checks/`, read its README) and the section layout
   `src/ui/layout/ChecksLayoutModel.ts` with `src/ui/handlers/checks-section.handler.ts`. The approval of a checks
   file changed by a task stays in the board drawer (`plugins/board`).
 

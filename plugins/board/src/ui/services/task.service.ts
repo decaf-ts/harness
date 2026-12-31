@@ -1,6 +1,6 @@
 /**
  * @module harness-board/ui/services/task.service
- * @description What the drawer reads of the open task: its thread by page, its evidence and what is left to spend.
+ * @description What the drawer reads of the open task: its thread by page, its evidence, its pull request and what is left to spend.
  * @summary Created with the board page. It reads the newest page of the thread, the evidence and
  * the cost projection (`taskCostLeft`) when a task opens and again when the `revision` (or, from
  * slice 13B, the `noteAt`) of the open task changes, keeping the older pages already read;
@@ -9,15 +9,18 @@
  * (`taskPullRequest`) through `pullRequest`/`pullRequestReading`/`pullRequestFailed` when a task
  * with one opens and again when its `revision` or `pullRequestNow` changes; `retryPullRequest`
  * reads it again and `setPullRequest`/`failPullRequest` take the answer of an order for the open
- * task. An answer that comes for a task that is no longer the open one is thrown away.
+ * task. `checkLog(run)` reads the whole log of one kept check run of the open task's workspace.
+ * An answer that comes for a task that is no longer the open one is thrown away.
  */
 import { DestroyRef, Injectable, inject, signal } from "@angular/core";
 import { firstValueFrom } from "rxjs";
+import { HarnessError } from "@decaf-ts/harness/shared";
 import {
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  CheckRunLog,
   CostProjection,
   TaskEvidence,
   TaskMessageView,
@@ -209,6 +212,18 @@ export class DcfHarnessBoardTaskService {
     if (this.openId !== taskId) return;
     this.pullRequestReading.set(false);
     this.pullRequestFailed.set(message);
+  }
+
+  /**
+   * @description Reads the whole log of one kept run of a check of the open task
+   * @summary The run belongs to the workspace of the task open in the drawer.
+   * @param {string} run - id of the kept run.
+   * @return {Promise<CheckRunLog>} the log and whether its beginning was cut.
+   */
+  async checkLog(run: string): Promise<CheckRunLog> {
+    const task = this.current;
+    if (!task?.workspaceId) throw new HarnessError("The task has no workspace", "TaskWorkspaceMissingError", 404);
+    return firstValueFrom(this.api.workspaceCheckLog(task.workspaceId, run));
   }
 
   private resetPullRequest(): void {

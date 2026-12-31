@@ -1,22 +1,25 @@
-<div [class]="cardsClass + ' ' + className()" data-testid="checks-list">
-  <p [class]="theme.hint" data-testid="checks-about">{{ "harness.workspaces.checks.about" | translate }}</p>
-  @if (mainCopyName(); as name) {
-    <p [class]="theme.hint" role="status" data-testid="checks-from-main">
-      {{ "harness.workspaces.checks.fromMain" | translate: { name } }}
-    </p>
-  }
-  @if (checks().length >= 10) {
-    <p [class]="theme.hint" data-testid="checks-full">{{ "harness.workspaces.checks.full" | translate }}</p>
+<div [class]="panelMode() ? theme.panel : cardsClass + ' ' + className()" data-testid="checks-list">
+  @if (!panelMode()) {
+    <p [class]="theme.hint" data-testid="checks-about">{{ "harness.workspaces.checks.about" | translate }}</p>
+    @if (mainCopyName(); as name) {
+      <p [class]="theme.hint" role="status" data-testid="checks-from-main">
+        {{ "harness.workspaces.checks.fromMain" | translate: { name } }}
+      </p>
+    }
+    @if (checks().length >= 10) {
+      <p [class]="theme.hint" data-testid="checks-full">{{ "harness.workspaces.checks.full" | translate }}</p>
+    }
   }
   <ngx-decaf-harness-settings-card
     data-testid="checks-card"
+    [title]="panelMode() ? 'settings.menu.checks' : undefined"
     [loading]="loading() && !view()"
     [error]="error() ?? ''"
     errorTitle="harness.workspaces.checks.loadError"
     (retryEvent)="retry()"
   >
     @if (!error()) {
-      @if (fileState() === "approved") {
+      @if (!panelMode() && fileState() === "approved") {
         <p [class]="theme.hint" data-testid="checks-from-file">
           {{ "harness.workspaces.checks.fromFile" | translate }}
         </p>
@@ -88,8 +91,8 @@
         <ngx-decaf-harness-settings-empty
           icon="checklist"
           data-testid="checks-empty"
-          [title]="workspaces().length ? 'harness.workspaces.checks.empty' : 'harness.workspaces.checks.noWorkspace'"
-          [subtitle]="workspaces().length ? 'harness.workspaces.checks.emptyHelp' : ''"
+          [title]="emptyTitle()"
+          [subtitle]="emptySubtitle()"
         />
       }
       @if (checks().length) {
@@ -130,7 +133,115 @@
     }
   </ngx-decaf-harness-settings-card>
 
-  @if (selectedWorkspaceId()) {
+  @if (panelMode()) {
+    @if (panelBlocked(); as blocked) {
+      <p [class]="theme.hint" role="status" data-testid="checks-blocked">
+        @if (blocked === "wrong") {
+          {{ "harness.workspaces.checks.fileWrong" | translate: { reason: fileErrorReason() } }}
+        } @else {
+          {{ "harness.workspaces.checks.filePending" | translate }}
+        }
+      </p>
+    }
+    @if (selectedWorkspaceId()) {
+      <a
+        [class]="theme.link"
+        routerLink="/settings/checks"
+        [queryParams]="{ workspace: view()?.ownerWorkspaceId }"
+        data-testid="checks-edit-link"
+      >
+        {{ "harness.workspaces.checks.editLink" | translate }}
+      </a>
+    }
+    @if (history(); as pages) {
+      @if (pages.rows().length || pages.error() || !pages.loaded()) {
+        <ngx-decaf-harness-settings-card title="harness.workspaces.checks.history" data-testid="checks-history">
+          <ul [class]="rowsClass">
+            @for (run of pages.rows(); track run.id) {
+              <li role="listitem" data-testid="checks-history-row" [attr.data-run-id]="run.id">
+                <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="run.name">
+                  <p itemText [class]="theme.meta">
+                    <span data-testid="checks-history-ran">
+                      {{ "harness.workspaces.checks.ran" | translate: { date: dateOf(run.startedAt), n: run.seconds ?? 0 } }}
+                    </span>
+                    <span data-testid="checks-history-owner">{{ ownerText(run) }}</span>
+                  </p>
+                  <ngx-decaf-badge
+                    size="small"
+                    shape="rounded"
+                    fill="light"
+                    role="status"
+                    data-testid="checks-history-result"
+                    [color]="resultColor(run.result)"
+                  >
+                    {{ ("harness.workspaces.checks.result." + run.result) | translate }}
+                  </ngx-decaf-badge>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    [className]="rowButtonClass"
+                    [ariaLabel]="logLabel(run)"
+                    data-testid="checks-history-log"
+                    (clickEvent)="openLog(run)"
+                  >
+                    <ngx-decaf-icon name="file-text" size="small" aria-hidden="true" />
+                  </ngx-decaf-button>
+                </ngx-decaf-harness-settings-item>
+              </li>
+            }
+          </ul>
+          @if (pages.error(); as message) {
+            <div [class]="theme.state">
+              <ngx-decaf-alert
+                data-testid="checks-more-error"
+                color="danger"
+                [header]="'settings.rows.moreError' | translate"
+                [message]="message | translate"
+                [translatable]="false"
+                [closable]="false"
+                [animated]="false"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="checks-more-retry"
+                  (clickEvent)="pages.retry()"
+                >
+                  {{ "settings.retry" | translate }}
+                </ngx-decaf-button>
+              </ngx-decaf-alert>
+            </div>
+          } @else if (!pages.loaded() || (pages.endless() && pages.left())) {
+            <div
+              [class]="theme.state"
+              data-testid="checks-more-loading"
+              [harnessInView]="!pages.loading()"
+              (inViewEvent)="pages.more()"
+            >
+              <ngx-decaf-spinner name="crescent" color="primary" [label]="'main.loading' | translate" />
+            </div>
+          } @else if (pages.left()) {
+            <div [class]="theme.state">
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="checks-more"
+                (clickEvent)="pages.showMore()"
+              >
+                {{ "harness.workspaces.checks.showMore" | translate }}
+              </ngx-decaf-button>
+            </div>
+          }
+        </ngx-decaf-harness-settings-card>
+      }
+    }
+  }
+
+  @if (!panelMode() && selectedWorkspaceId()) {
     <ngx-decaf-harness-settings-card title="harness.workspaces.checks.setup" data-testid="checks-setup">
       <ngx-decaf-harness-settings-item
         [theme]="rowTheme"
@@ -203,7 +314,7 @@
   }
 </div>
 
-@if (editOpen()) {
+@if (!panelMode() && editOpen()) {
   <ngx-decaf-harness-modal
     [(open)]="editOpen"
     [title]="editTitle()"
@@ -331,7 +442,7 @@
   </ngx-decaf-harness-modal>
 }
 
-@if (suggestOpen()) {
+@if (!panelMode() && suggestOpen()) {
   <ngx-decaf-harness-modal
     [(open)]="suggestOpen"
     [title]="'harness.workspaces.checks.suggestTitle' | translate"

@@ -299,11 +299,12 @@ export class HarnessUiApi {
   }
 
   tasks(
-    query: { status?: string; projectId?: string; parentId?: string; source?: string } = {}
+    query: { status?: string; projectId?: string; workspaceId?: string; parentId?: string; source?: string } = {}
   ): Observable<TaskView[]> {
     let params = new HttpParams();
     params = withParam(params, 'status', query.status);
     params = withParam(params, 'projectId', query.projectId);
+    params = withParam(params, 'workspaceId', query.workspaceId);
     params = withParam(params, 'parentId', query.parentId);
     params = withParam(params, 'source', query.source);
     return this.http.get<TaskView[]>(this.url('/tasks'), { params });

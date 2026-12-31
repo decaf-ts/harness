@@ -1,6 +1,6 @@
 /**
  * @module harness-workspaces/ui/components/checks
- * @description The Checks section of the settings: the checks of a workspace.
+ * @description The Checks section of the settings and the Checks tab of the right panel: the checks of a workspace.
  * @summary Lists the checks of the workspace chosen in a settings card, each row a settings item with its command,
  * its time limit and its last result, and a menu with Run, See the log, Edit and Remove. Suggest proposes the checks of
  * the project, Add check and Edit open the window of one check (or of the setup), and a row or Run all runs them with
@@ -10,6 +10,10 @@
  * `updatedAt` it was read at; a `409` reads again, keeps the window and what was typed, and a second Save puts the
  * change over the new list. Orders that need the human check ask for the PIN or the configured credential on a `401`
  * and repeat themselves. The checks change in another place by the `WorkspaceChecks` update item.
+ * Drawn as the right panel tab (`place` `"panel"`, the default), it shows only the checks card with the menu of Run and
+ * See the log, why nothing may run, the link to Settings > Checks and a second card with the runs of before (10,
+ * "Show more", then the scroll), the title of their task when the board plugin is on; the workspace is the `workspaceId`
+ * input and the tab follows its changes.
  */
 import {
   ChangeDetectionStrategy,
@@ -26,9 +30,10 @@ import {
   input,
   model,
   signal,
+  untracked,
 } from "@angular/core";
 import { takeUntilDestroyed, toSignal } from "@angular/core/rxjs-interop";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, RouterLink } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfAlertComponent,
@@ -37,6 +42,7 @@ import {
   DcfIconComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -48,8 +54,10 @@ import {
   DcfHarnessApprovalService,
   DcfHarnessModalComponent,
   DcfHarnessModalSectionComponent,
+  HarnessInViewDirective,
   HarnessUiApi,
   harnessErrorMessage,
+  isPluginActive,
   type CheckRunResult,
   type CheckRunView,
   type ChecksSuggestion,
@@ -76,6 +84,7 @@ import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { WORKSPACE_CHECKS_UPDATES } from "@decaf-ts/harness/shared";
 import { firstValueFrom, forkJoin, type Observable } from "rxjs";
 import { ChecksSectionHandler } from "../../handlers/checks-section.handler";
+import { SessionPages } from "../../services/session-pages";
 import {
   workspacesChecksTheme,
   type IHarnessWorkspacesChecksTheme,
@@ -182,7 +191,9 @@ export const HARNESS_WORKSPACES_CHECKS_CONFIRM = new InjectionToken<
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
+    DcfSpinnerComponent,
     DcfTranslatePipe,
+    RouterLink,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,
@@ -191,6 +202,7 @@ export const HARNESS_WORKSPACES_CHECKS_CONFIRM = new InjectionToken<
     DcfHarnessModalSectionComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessMenuComponent,
+    HarnessInViewDirective,
   ],
   templateUrl: "./checks.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -208,10 +220,12 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   readonly refreshing = model(false);
   /** Whether the component follows the dark palette. */
   readonly enableDarkMode = input(true);
-  /** Place that draws the component: both draw the same page today. */
+  /** Place that draws the component: the settings page or the right panel tab. */
   readonly place = input<ChecksPlace>("panel");
   /** Workspace whose checks are shown; wins over every other choice of a workspace. */
   readonly workspaceId = input<string | undefined>(undefined);
+  /** Whether the component draws the right panel tab. */
+  protected readonly panelMode = computed(() => this.place() === "panel");
 
   /** Registered workspaces, from the baseline. */
   protected readonly workspaces = signal<WorkspaceView[]>([]);
@@ -249,6 +263,10 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   protected readonly logHeading = signal("");
   protected readonly logPath = signal("");
   protected readonly logContent = signal("");
+  /** Titles of the tasks of the runs of the history, by task id. */
+  protected readonly taskTitles = signal<ReadonlyMap<string, string>>(new Map());
+  /** History pages of the runs of the workspace, in the panel. */
+  protected readonly history = signal<SessionPages<CheckRunView> | null>(null);
   /** Theme of a row of the list: text on the left, controls on the right. */
   protected readonly rowTheme = harnessSettingsRowTheme;
   protected readonly rowButtonClass = harnessSettingsRowButtonClass;
@@ -269,6 +287,10 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   protected readonly setupMinutes = computed(() => this.view()?.setupMinutes ?? 30);
   /** Whether the file of the repository rules the page. */
   protected readonly fileRules = computed(() => this.view()?.source === "file");
+  /** Why the file of the repository is wrong, as the view answered it. */
+  protected readonly fileErrorReason = computed(
+    () => (this.view()?.source === "file" ? this.view()?.file?.error : undefined) ?? ""
+  );
   /** State of the checks file of the folder. */
   protected readonly fileState = computed<"none" | "approved" | "pending" | "wrong">(() => {
     const view = this.view();
@@ -297,6 +319,12 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   protected readonly canWriteFile = computed(
     () => this.view()?.source === "stored" && (this.view()?.checks?.length ?? 0) > 0
   );
+  /** What says why nothing may run in the panel: the file waits for approval or is wrong. */
+  protected readonly panelBlocked = computed<"pending" | "wrong" | null>(() => {
+    if (!this.panelMode()) return null;
+    const state = this.fileState();
+    return state === "pending" || state === "wrong" ? state : null;
+  });
   /** Title of the workspace whose stored row answers, when it is the main copy of the repository. */
   protected readonly mainCopyName = computed<string | null>(() => {
     const view = this.view();
@@ -315,7 +343,9 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
   private stopObserve: (() => void) | undefined;
   private readSeq = 0;
   private loadSeq = 0;
+  private logSeq = 0;
   private destroyed = false;
+  private readonly taskAsked = new Set<string>();
 
   constructor() {
     ChecksSectionHandler.list.set(this);
@@ -329,10 +359,29 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
       ChecksSectionHandler.suggestButton()?.disabled.set(!this.canSuggest());
       ChecksSectionHandler.addButton()?.disabled.set(!this.canAdd());
     });
+    // The panel follows the workspace of the conversation on screen.
+    effect(() => {
+      if (!this.panelMode()) return;
+      const id = this.workspaceId();
+      untracked(() => this.openPanelWorkspace(id));
+    });
+    // Reads once the title of each task the history names, while the board plugin is on.
+    effect(() => {
+      if (!this.panelMode()) return;
+      const workspace = this.selectedWorkspaceId();
+      const rows = this.history()?.rows() ?? [];
+      if (!workspace || !rows.length) return;
+      const unknown = [
+        ...new Set(rows.map((row) => row.taskId).filter((id): id is string => Boolean(id))),
+      ].filter((id) => !this.taskTitles().has(id) && !this.taskAsked.has(id));
+      if (!unknown.length) return;
+      untracked(() => void this.readTaskTitles(workspace, unknown));
+    });
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
       this.stopObserve?.();
       this.stopObserve = undefined;
+      this.history()?.stop();
       this.approval.release();
       if (ChecksSectionHandler.list() === this) ChecksSectionHandler.list.set(undefined);
       if (ChecksSectionHandler.suggestButton()) ChecksSectionHandler.suggestButton.set(undefined);
@@ -340,9 +389,9 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
     });
   }
 
-  /** Reads the workspaces and the checks of the workspace chosen when the section opens. */
+  /** Reads the workspaces and the checks of the workspace chosen when the section opens; the panel follows its input. */
   ngOnInit(): void {
-    void this.load();
+    if (!this.panelMode()) void this.load();
   }
 
   /** Reads the registered workspaces and the checks of the workspace chosen again. */
@@ -381,7 +430,76 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
 
   /** Reads the workspaces and the checks again; called by Retry of the card. */
   protected retry(): void {
+    if (this.panelMode()) {
+      const id = this.selectedWorkspaceId();
+      if (id) void this.read(id, true);
+      return;
+    }
     void this.load();
+  }
+
+  /** Follows the workspace of the conversation on screen in the panel: another one replaces the checks and closes the log. */
+  private openPanelWorkspace(id: string | undefined): void {
+    if (this.destroyed) return;
+    if (!id) {
+      this.closeLog();
+      this.stopObserve?.();
+      this.stopObserve = undefined;
+      this.selectedWorkspaceId.set(null);
+      this.view.set(null);
+      this.last.set([]);
+      this.loading.set(false);
+      this.error.set(null);
+      this.actionError.set(null);
+      this.menuFor.set(null);
+      this.resetHistory();
+      return;
+    }
+    if (id === this.selectedWorkspaceId()) return;
+    this.closeLog();
+    this.selectWorkspace(id);
+    this.openHistory(id);
+  }
+
+  /** Reads the first page of the runs of a workspace in the panel. */
+  private openHistory(id: string): void {
+    this.resetHistory();
+    const pages = new SessionPages<CheckRunView>(
+      (query) => this.api.workspaceCheckRuns(id, query),
+      this.destroyRef,
+      (row) => row.id
+    );
+    this.history.set(pages);
+    pages.more();
+  }
+
+  /** Drops the history on screen and what was read of its task titles. */
+  private resetHistory(): void {
+    this.history()?.stop();
+    this.history.set(null);
+    this.taskAsked.clear();
+    this.taskTitles.set(new Map());
+  }
+
+  /** Reads the titles of the tasks of the history once, for the ids not known yet; the first 8 characters when none answers. */
+  private async readTaskTitles(workspaceId: string, ids: readonly string[]): Promise<void> {
+    if (!isPluginActive("board")) return;
+    for (const id of ids) this.taskAsked.add(id);
+    try {
+      const listed = await firstValueFrom(this.api.tasks({ workspaceId }));
+      if (this.destroyed) return;
+      this.taskTitles.update((current) => {
+        const next = new Map(current);
+        for (const id of ids) next.set(id, listed.find((task) => task.id === id)?.title ?? id.slice(0, 8));
+        return next;
+      });
+    } catch {
+      this.taskTitles.update((current) => {
+        const next = new Map(current);
+        for (const id of ids) if (!next.has(id)) next.set(id, id.slice(0, 8));
+        return next;
+      });
+    }
   }
 
   /**
@@ -399,7 +517,9 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
     const previous = this.stopObserve;
     // The new item is observed before the old one is left.
     this.stopObserve = this.updates.observe(WORKSPACE_CHECKS_UPDATES, id, () => {
-      if (!this.destroyed && this.selectedWorkspaceId() === id) void this.read(id, false);
+      if (this.destroyed || this.selectedWorkspaceId() !== id) return;
+      void this.read(id, false);
+      if (this.panelMode()) this.history()?.reload();
     });
     previous?.();
     void this.read(id, true);
@@ -480,7 +600,7 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
     this.menuFor.update((current) => (current === name ? null : name));
   }
 
-  /** Rows of the menu of one check. */
+  /** Rows of the menu of one check: only Run and See the log in the panel. */
   protected menuItems(check: WorkspaceCheck): readonly IHarnessMenuItem[] {
     const last = this.lastOf(check.name);
     const rules = this.fileRules();
@@ -494,7 +614,7 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
       });
     }
     if (last) items.push({ id: "log", icon: "file-text", label: "harness.workspaces.checks.log" });
-    if (!rules) {
+    if (!this.panelMode() && !rules) {
       items.push({ id: "edit", icon: "pencil", label: "harness.workspaces.checks.edit" });
       items.push({
         id: "remove",
@@ -505,6 +625,30 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
       });
     }
     return items;
+  }
+
+  /** Title of the empty state of the checks card. */
+  protected emptyTitle(): string {
+    const hasWorkspace = this.panelMode() ? Boolean(this.selectedWorkspaceId()) : this.workspaces().length > 0;
+    return hasWorkspace ? "harness.workspaces.checks.empty" : "harness.workspaces.checks.noWorkspace";
+  }
+
+  /** Help of the empty state of the checks card; none in the panel, which offers no Suggest. */
+  protected emptySubtitle(): string {
+    if (this.panelMode()) return "";
+    return this.workspaces().length ? "harness.workspaces.checks.emptyHelp" : "";
+  }
+
+  /** Who ran a row of the history: the title of its task, or that the person ran it. */
+  protected ownerText(run: CheckRunView): string {
+    if (!run.taskId) return this.translate.instant("harness.workspaces.checks.ofPerson");
+    const title = this.taskTitles().get(run.taskId) ?? run.taskId.slice(0, 8);
+    return this.translate.instant("harness.workspaces.checks.ofTask", { title });
+  }
+
+  /** Accessible name of the log button of a row of the history. */
+  protected logLabel(run: CheckRunView): string {
+    return `${this.translate.instant("harness.workspaces.checks.log")} ${run.name}`;
   }
 
   /** Whether the file exists and is approved. */
@@ -945,9 +1089,10 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
     const id = this.selectedWorkspaceId();
     if (!id) return;
     this.actionError.set(null);
+    const seq = ++this.logSeq;
     firstValueFrom(this.api.workspaceCheckLog(id, run.id))
       .then((answer) => {
-        if (this.destroyed) return;
+        if (this.destroyed || seq !== this.logSeq || this.selectedWorkspaceId() !== id) return;
         this.logHeading.set(this.translate.instant("harness.workspaces.checks.logTitle", { name: run.name }));
         const cut = answer?.cut ? ` ${this.translate.instant("harness.workspaces.checks.logCut")}` : "";
         this.logPath.set(`${run.command}${cut}`);
@@ -957,12 +1102,14 @@ export class DcfHarnessWorkspacesChecksComponent implements IDecafComponent, OnI
         this.logOpen.set(true);
       })
       .catch((error: unknown) => {
-        if (!this.destroyed) this.failOrder(error);
+        if (this.destroyed || seq !== this.logSeq || this.selectedWorkspaceId() !== id) return;
+        this.failOrder(error);
       });
   }
 
-  /** Closes the log window. */
+  /** Closes the log window, dropping an answer still on its way. */
   protected closeLog(): void {
+    this.logSeq += 1;
     this.logOpen.set(false);
   }
 }
