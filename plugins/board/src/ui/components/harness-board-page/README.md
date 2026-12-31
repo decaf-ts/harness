@@ -7,7 +7,7 @@ touching the component internals.
 
 Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
 `@decaf-ts/harness-board/ui`). It renders a page bar (title, scope chip, label, agent, source and text filters, the shown
-select, the cost of today, one Sync button for each source and New task), the workspace- or
+select, the cost of today, the Sync menu or Connect a source and New task), the workspace- or
 project-scoped kanban columns and a right-hand task drawer with, in the order of its map: head
 (identifier, priority, state, close), title, meta, why it waits or was stopped, description,
 criteria, assigned agent (with who is above and a live badge while it runs), the agent/workflow
@@ -116,6 +116,22 @@ branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
 `DELETE /tasks/:id/folder` (`HarnessUiApi.removeTaskFolder`); a refusal (`409`
 with its reason, `403` of a limited device) is the page alert.
 
+The bar reads `boardSourceSettings` once and again after each `Board` update that follows a sync
+of its own. With no source connected (on, binding enabled and key saved) it draws
+`board-sync-connect` ("Connect a source", to `/settings/board-sources`); otherwise
+`board-sync`, whose label is `harness.board.toolbar.syncOne` with the source title or
+`harness.board.toolbar.syncMany` and whose tooltip is the last sync (`toolbar.lastSync`, else
+`sources.never`). The button opens `ngx-decaf-harness-menu` (`board-sync-menu`): one row per
+connected source (`board-sync-sync:<sourceId>`, or `board-sync-sync` with one source, "Sync now")
+then "Bring by address" (`board-sync-links`). A sync calls `boardIntake` with the source and the
+project of the page; a result with refused tickets sets `board-alert` to
+`harness.board.sources.refused` with the count. "Bring by address" opens `ngx-decaf-harness-modal`
+(`board-links`, small): one address per line in `ngx-decaf-text-area` (`board-links-text`), Cancel
+and Bring (`board-links-bring`, disabled while busy or blank). `boardLinks` carries the links with
+the project, else the workspace; when all enter the window closes and the board reads again; else
+it stays, lists `<address>: <reason>` (`board-links-refused-row`) and leaves only the refused
+addresses in the text. A refused save or action shows in `board-alert`.
+
 Each column head is the template `ngx-decaf-kanban-column-header`: its name in an `h2` (slot
 `columnName`), the total in an `ngx-decaf-badge`, Show more for a column with more cards than the
 ones on screen and, at the right, the button `...`
@@ -175,7 +191,7 @@ and observes the `Board` item `all`.
 | `checkLogBusy` | `null` | Signal; run whose log is being read (its button is disabled). |
 | `loading` | `false` | Signal; board request in flight. |
 | `error` | `null` | Signal; board load failure (renders the error state with retry). |
-| `actionError` | `null` | Signal; intake/new-task/transition/move failure (renders the action alert). |
+| `actionError` | `null` | Signal; sync/new-task/transition/move failure or refused sync count (renders the action alert). |
 | `busy` | `false` | Signal; a board write is in flight (disables the write controls). |
 | `view` | `null` | Signal; the fetched `BoardView`. |
 | `selectedId` | `null` | Signal; id of the task whose drawer is open. |
@@ -188,6 +204,12 @@ and observes the `Board` item `all`.
 | `routeStatus` | `null` | Signal; success feedback of the last route action. |
 | `routeError` | `null` | Signal; failure feedback of the last route action. |
 | `sources` | Computed | Source descriptors of the board. |
+| `sourceSettings` | `[]` | Signal; settings of the board sources of the project (`BoardSourceSettingsView[]`). |
+| `linksOpen` | `false` | Signal; whether the Bring by address window is open. |
+| `linksText` | `""` | Signal; addresses typed in the Bring by address window, one per line. |
+| `linksRefused` | `[]` | Signal; addresses refused by the last Bring and why. |
+| `linksBusy`, `linksError` | `false`, `""` | Signal; a Bring in flight and failure of the last Bring. |
+| `connectedSources` | Computed | Sources on, binding enabled and key saved, offered by the Sync menu. |
 | `columns` | Computed | Board columns. |
 | `tasks` | Computed | Every task of every column; the kanban takes it in `[items]`. |
 | `agentFilterOptions` | Computed | All, No agent, and every profile of `agentProfiles()`. |

@@ -1,0 +1,442 @@
+/**
+ * @module harness-board/ui/components/sources/spec
+ * @summary The board sources settings drawn for real from their layout over the real API fake.
+ */
+import { EnvironmentInjector } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import type { BoardSourceSettingsView } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
+import { en as appEn } from "@harness/testing/catalogs";
+import {
+  boardColumnRow,
+  boardSourceConfig,
+  boardSourceLogRow,
+  boardSourceSettingsView,
+  createFakeHarnessApi,
+  projectView,
+} from "@harness/testing/harness-ui-testing";
+import type { FakeHarnessApi } from "@harness/testing/harness-ui-testing";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { Mock } from "vitest";
+import { of, throwError } from "rxjs";
+import pluginEn from "../../i18n/en.json";
+import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
+import { BoardSourcesLayoutModel } from "../../layout/BoardSourcesLayoutModel";
+import { DcfHarnessBoardSourcesService } from "../../services/sources.service";
+
+const app = appEn as Record<string, any>;
+const pluginBoard = pluginEn.harness.board as Record<string, any>;
+const en = {
+  ...app,
+  harness: {
+    ...app["harness"],
+    board: {
+      ...(app["harness"]?.board ?? {}),
+      ...pluginBoard,
+      column: { ...(app["harness"]?.board?.column ?? {}) },
+    },
+  },
+};
+
+function jira(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSettingsView {
+  return boardSourceSettingsView({
+    sourceId: "jira",
+    title: "Jira",
+    on: true,
+    binding: {
+      id: "b-jira",
+      enabled: true,
+      keySaved: true,
+      config: boardSourceConfig({
+        baseUrl: "https://orbit.atlassian.net",
+        username: "mara@orbit.dev",
+        projectKeys: ["SAA", "OPS"],
+        jql: "project in (SAA, OPS)",
+        writeStatus: true,
+        statusBack: [{ columnId: "done", to: "Done" }],
+        writeEvidence: false,
+      }),
+    },
+    last: { at: Date.now() - 120_000, ok: true },
+    statuses: ["To Do", "In Progress", "Done"],
+    ...overrides,
+  });
+}
+
+function github(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSettingsView {
+  return boardSourceSettingsView({
+    sourceId: "github",
+    title: "GitHub",
+    on: true,
+    binding: {
+      id: "b-gh",
+      enabled: true,
+      keySaved: true,
+      config: boardSourceConfig({ owner: "decaf-ts", repo: "harness" }),
+    },
+    statuses: [],
+    ...overrides,
+  });
+}
+
+let fixture: ComponentFixture<DcfRendererComponent>;
+let api: FakeHarnessApi;
+let confirm: Mock;
+let notices: { setPluginEnabled: Mock };
+let sources: BoardSourceSettingsView[];
+
+const all = <T extends HTMLElement = HTMLElement>(selector: string): T[] => [
+  ...document.querySelectorAll<T>(selector),
+];
+const find = <T extends HTMLElement = HTMLElement>(selector: string): T | null =>
+  document.querySelector<T>(selector);
+const byId = (id: string): HTMLElement | null => find(`[data-testid="${id}"]`);
+const until = (check: () => void): Promise<void> =>
+  vi.waitFor(() => {
+    fixture.detectChanges();
+    check();
+  }, 4000);
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 8; turn += 1) {
+    fixture.detectChanges();
+    await new Promise((resolve) => setTimeout(resolve));
+  }
+  fixture.detectChanges();
+};
+const click = async (target: HTMLElement | null | undefined): Promise<void> => {
+  expect(target, "element to click").toBeTruthy();
+  (target!.querySelector<HTMLElement>("button, input") ?? target!).click();
+  await settle();
+};
+const type = async (field: HTMLInputElement | HTMLTextAreaElement, value: string): Promise<void> => {
+  field.value = value;
+  field.dispatchEvent(new Event("input", { bubbles: true }));
+  field.dispatchEvent(new Event("change", { bubbles: true }));
+  await settle();
+};
+const buttonByText = (text: string): HTMLElement | undefined =>
+  all("button").find((button) => button.textContent!.trim() === text);
+const tabButton = (text: string): HTMLElement | undefined =>
+  all<HTMLElement>('[role="tab"]').find((tab) => tab.textContent!.trim() === text);
+
+async function mount(): Promise<void> {
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      provideRouter([]),
+      { provide: HarnessUiApi, useValue: api },
+      { provide: HARNESS_BOARD_CONFIRM, useValue: confirm },
+      { provide: DcfHarnessNoticesService, useValue: notices },
+    ],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("en", en);
+  translate.use("en");
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  fixture = TestBed.createComponent(DcfRendererComponent);
+  fixture.componentRef.setInput("model", new BoardSourcesLayoutModel());
+  document.body.appendChild(fixture.nativeElement);
+  fixture.detectChanges();
+  for (let i = 0; i < 8; i += 1) {
+    await Promise.resolve();
+    fixture.detectChanges();
+  }
+  await until(() => expect(byId("board-source-panel")).not.toBeNull());
+  await settle();
+}
+
+afterEach(() => {
+  fixture?.destroy();
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+describe("DcfHarnessBoardSourcesComponent", () => {
+  it("draws the parts of the map for each source", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira(), github()];
+    api.projects.mockReturnValue(of([projectView({ id: "p1", name: "Ops", key: "ops" })]));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.boardColumns.mockReturnValue(
+      of([boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" })])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    await mount();
+
+    // First line over the cards: title, last sync, Test, Save; second line: the project.
+    expect(find('[role="heading"][aria-level="1"]')!.textContent).toContain("Board sources");
+    expect(all("ngx-decaf-card-description").some((text) => text.textContent!.includes("Last sync"))).toBe(true);
+    expect(buttonByText("Test connection")).toBeTruthy();
+    expect(buttonByText("Save changes")).toBeTruthy();
+    expect(find("ngx-decaf-select")!.textContent).toContain("All projects");
+
+    // Tabs, one for each source, and the cards of Jira.
+    expect(all('[role="tab"]').map((tab) => tab.textContent!.trim())).toEqual(["Jira", "GitHub"]);
+    expect(byId("board-sources-first")).toBeTruthy();
+    expect(byId("board-source-state")!.textContent!.trim()).toBe("Connected");
+    expect(byId("board-source-key-saved")!.textContent).toContain("A key is saved.");
+    expect(byId("board-source-connection")!.querySelector('input[name="baseUrl"]')).toBeTruthy();
+    expect(byId("board-source-connection")!.querySelector('input[name="username"]')).toBeTruthy();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="projectKeys"]')).toBeTruthy();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="jql"]')).toBeTruthy();
+    expect(byId("board-source-status-map")).toBeTruthy();
+    expect(byId("board-source-status-help")!.textContent).toContain("column is guessed");
+    expect(byId("board-source-field-map")).toBeTruthy();
+    expect(byId("board-source-log-empty")).toBeTruthy();
+
+    // GitHub: no field mapping and no Jira-only rules.
+    await click(tabButton("GitHub"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github"));
+    await settle();
+    expect(byId("board-source-field-map")).toBeNull();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="projectKeys"]')).toBeNull();
+    expect(byId("board-source-connection")!.querySelector('input[name="owner"]')).toBeTruthy();
+    expect(document.body.textContent).not.toContain("harness.board.");
+  });
+
+  it("never shows the key", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { key?: string }) =>
+      of(jira({ binding: { ...jira().binding!, config: { ...jira().binding!.config, ...body } } }))
+    );
+    await mount();
+    expect(byId("board-source-key")).toBeNull();
+    expect(find('input[type="password"]')).toBeNull();
+    expect(byId("board-source-key-saved")).toBeTruthy();
+
+    await click(byId("board-source-key-replace"));
+    await until(() => expect(byId("board-source-key")).not.toBeNull());
+    const secret = "super-secret-key-1234";
+    await type(byId("board-source-key")!.querySelector("input")!, secret);
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    expect(api.saveBoardSource.mock.calls[0][1].key).toBe(secret);
+    await settle();
+    // After the answer the key is gone from the screen and from the draft.
+    expect(document.body.textContent).not.toContain(secret);
+    expect(byId("board-source-key")).toBeNull();
+    expect(TestBed.inject(DcfHarnessBoardSourcesService).draft()?.key).toBe("");
+  });
+
+  it("a source whose plugin is off can be turned on", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => ({ name: "@decaf-ts/harness-board-jira", enabled: true })) };
+    api = createFakeHarnessApi();
+    sources = [jira({ on: false, binding: undefined })];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    expect(byId("board-source-state")!.textContent!.trim()).toBe("Off");
+    expect(byId("board-source-plugin-off")!.textContent).toContain("This source is turned off.");
+    expect(byId("board-source-rules")).toBeNull();
+    expect(byId("board-source-status-map")).toBeNull();
+    expect(byId("board-source-log")).toBeNull();
+    const toggle = byId("board-source-enabled")!.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    toggle.checked = true;
+    toggle.dispatchEvent(new Event("change", { bubbles: true }));
+    await settle();
+    expect(notices.setPluginEnabled).toHaveBeenCalledExactlyOnceWith("@decaf-ts/harness-board-jira", true);
+  });
+
+  it("one save sends the whole config and keeps the fields it does not draw", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(
+      of([
+        boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" }),
+        boardColumnRow({ id: "done", title: "Done", status: "done", order: 20, origin: "core" }),
+      ])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of(jira({ binding: { ...jira().binding!, config: body.config as never } }))
+    );
+    await mount();
+    const save = buttonByText("Save changes")! as HTMLButtonElement;
+    expect(save.disabled).toBe(true);
+
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://orbit.example.com");
+    await until(() => expect((buttonByText("Save changes")! as HTMLButtonElement).disabled).toBe(false));
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const [sourceId, body] = api.saveBoardSource.mock.calls[0];
+    expect(sourceId).toBe("jira");
+    expect(body.enabled).toBe(true);
+    expect(body.projectId).toBeUndefined();
+    expect(body.config).toMatchObject({
+      baseUrl: "https://orbit.example.com",
+      username: "mara@orbit.dev",
+      projectKeys: ["SAA", "OPS"],
+      jql: "project in (SAA, OPS)",
+      direction: "pull",
+      everyMinutes: 0,
+      createTasks: true,
+      statusMap: [],
+      fieldMap: {},
+      // Fields this screen does not draw are kept.
+      writeStatus: true,
+      statusBack: [{ columnId: "done", to: "Done" }],
+      writeEvidence: false,
+    });
+    expect(byId("board-sources-notice")!.textContent).toContain("Saved.");
+  });
+
+  it("a refused save keeps what was typed", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockReturnValueOnce(
+      throwError(() => ({ status: 400, message: 'config field "baseUrl" must use https' }))
+    );
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "http://orbit.example.com");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(byId("board-sources-alert")).not.toBeNull());
+    expect(byId("board-sources-alert")!.textContent).toContain('config field "baseUrl" must use https');
+    const kept = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    expect(kept.value).toBe("http://orbit.example.com");
+    expect((buttonByText("Save changes")! as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("a mapped status can be added, changed and removed", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(
+      of([
+        boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" }),
+        boardColumnRow({ id: "done", title: "Done", status: "done", order: 20, origin: "core" }),
+      ])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of(jira({ binding: { ...jira().binding!, config: body.config as never } }))
+    );
+    await mount();
+    const state = TestBed.inject(DcfHarnessBoardSourcesService);
+    await type(byId("board-source-status-input")!.querySelector("input")!, "Blocked");
+    await click(byId("board-source-status-add"));
+    await until(() => expect(all('[data-testid="board-source-status-row"]')).toHaveLength(1));
+    expect(state.draft()!.statusMap).toEqual([{ from: "Blocked", columnId: "backlog", action: "none" }]);
+
+    // The column and the action change through their selects.
+    const row = byId("board-source-status-row")!;
+    const [columnSelect, actionSelect] = [...row.querySelectorAll<HTMLElement>("ngx-decaf-select")];
+    columnSelect.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    all('[role="option"]').find((option) => option.textContent!.trim() === "Done")!.click();
+    await settle();
+    expect(state.draft()!.statusMap[0].columnId).toBe("done");
+    actionSelect.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    all('[role="option"]').find((option) => option.textContent!.trim() === "Start")!.click();
+    await settle();
+    expect(state.draft()!.statusMap[0].action).toBe("run");
+
+    // The row menu removes the line.
+    await click(byId("board-source-status-more"));
+    await until(() => expect(byId("board-source-status-menu-remove")).not.toBeNull());
+    await click(byId("board-source-status-menu-remove"));
+    await until(() => expect(all('[data-testid="board-source-status-row"]')).toHaveLength(0));
+    expect(state.draft()!.statusMap).toEqual([]);
+
+    // Save sends the empty mapping.
+    await click(byId("board-source-status-add"));
+    await until(() => expect(all('[data-testid="board-source-status-row"]')).toHaveLength(0));
+    await type(byId("board-source-status-input")!.querySelector("input")!, "In Progress");
+    await click(byId("board-source-status-add"));
+    await until(() => expect(all('[data-testid="board-source-status-row"]')).toHaveLength(1));
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    expect(api.saveBoardSource.mock.calls[0][1].config.statusMap).toEqual([
+      { from: "In Progress", columnId: "backlog", action: "none" },
+    ]);
+  });
+
+  it("the log asks its next page", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.boardSourceLog
+      .mockReturnValueOnce(
+        of({
+          rows: [boardSourceLogRow({ id: "r1", outcome: "created", text: "SAA-1 imported" })],
+          total: 2,
+        })
+      )
+      .mockReturnValueOnce(
+        of({
+          rows: [boardSourceLogRow({ id: "r2", outcome: "skipped", text: "SAA-2 left out" })],
+          total: 2,
+        })
+      );
+    await mount();
+    await until(() => expect(all('[data-testid="board-source-log-row"]').length).toBeGreaterThan(0));
+    expect(api.boardSourceLog).toHaveBeenCalledWith("jira", { projectId: undefined, page: 1, limit: 60 });
+    const state = TestBed.inject(DcfHarnessBoardSourcesService);
+    await state.moreLog();
+    await settle();
+    await until(() => expect(api.boardSourceLog).toHaveBeenCalledTimes(2));
+    expect(api.boardSourceLog).toHaveBeenLastCalledWith("jira", { projectId: undefined, page: 2, limit: 60 });
+    expect(state.logRows().map((row) => row.id)).toEqual(["r1", "r2"]);
+    expect(state.logRows()[1].outcome).toBe("skipped");
+  });
+
+  it("removing asks first", async () => {
+    confirm = vi.fn(async () => false);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    await click(byId("board-source-forget"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0][2]).toMatchObject({
+      titleKey: "harness.board.sources.forget",
+      messageKey: "harness.board.sources.forgetQuestion",
+      params: { name: "Jira" },
+    });
+    expect(api.forgetBoardSource).not.toHaveBeenCalled();
+
+    confirm.mockResolvedValue(true);
+    await click(byId("board-source-forget"));
+    await until(() => expect(api.forgetBoardSource).toHaveBeenCalledWith("jira", undefined));
+  });
+});

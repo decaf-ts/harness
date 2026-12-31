@@ -15,7 +15,7 @@ import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
 import type { BoardQuery, BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskPullRequestView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
-import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowRunView, workflowView } from '@harness/testing/harness-fixtures';
+import { agentProfileView, boardColumn, boardSourceConfig, boardSourceSettingsView, boardView, taskRouteView, taskView, workflowRunView, workflowView } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,
   createFakeHarnessApi,
@@ -279,42 +279,158 @@ describe('HarnessBoardPage', () => {
     expect(api.board).toHaveBeenCalledTimes(2);
   });
 
-  it('shows board sources and runs intake before reloading the board', () => {
-    api.board.mockReturnValue(of(boardView([], [{ id: 'jira-1', title: 'Jira', provider: 'jira' }])));
-
-    const fixture = mount();
-    const chip = buttonByText(fixture, 'harness.board.toolbar.sync Jira');
-
-    expect(chip).not.toBeNull();
-    chip?.click();
-    fixture.detectChanges();
-
-    expect(api.boardIntake).toHaveBeenCalledWith('jira-1', undefined);
-    expect(api.board).toHaveBeenCalledTimes(2);
-  });
-
-  it('forwards the board project scope to intake', () => {
-    api.board.mockReturnValue(of(boardView([], [{ id: 'jira-1', title: 'Jira', provider: 'jira' }])));
+  it('the bar offers the connected sources', () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+        boardSourceSettingsView({
+          sourceId: 'github',
+          title: 'GitHub',
+          on: true,
+          binding: { id: 'b-github', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
 
     const fixture = mount({ projectId: 'proj-42' });
-    const chip = buttonByText(fixture, 'harness.board.toolbar.sync Jira');
+    const root = harnessRoot(fixture);
+    const sync = buttonByText(fixture, 'harness.board.toolbar.syncMany');
+    expect(sync).not.toBeNull();
+    expect(buttonByText(fixture, 'harness.board.toolbar.connect')).toBeNull();
 
-    expect(chip).not.toBeNull();
-    chip?.click();
+    sync?.click();
+    fixture.detectChanges();
+    expect(menuRow(root, 'board-sync-sync:jira')).not.toBeNull();
+    expect(menuRow(root, 'board-sync-sync:github')).not.toBeNull();
+    expect(menuRow(root, 'board-sync-links')).not.toBeNull();
+
+    menuRow(root, 'board-sync-sync:jira')?.click();
+    fixture.detectChanges();
+    expect(api.boardIntake).toHaveBeenCalledWith('jira', 'proj-42');
+    expect(api.board).toHaveBeenCalledTimes(2);
+    fixture.destroy();
+
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
+    api.board.mockReturnValue(of(boardView([])));
+    const single = mount();
+    const singleRoot = harnessRoot(single);
+    const one = buttonByText(single, 'harness.board.toolbar.syncOne name=Jira');
+    expect(one).not.toBeNull();
+    one?.click();
+    single.detectChanges();
+    menuRow(singleRoot, 'board-sync-sync')?.click();
+    single.detectChanges();
+    expect(api.boardIntake).toHaveBeenLastCalledWith('jira', undefined);
+  });
+
+  it('brings tickets by address', () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
+    api.boardLinks.mockReturnValue(of({ imported: [taskView({ id: 't1', title: 'SAA-1', status: 'todo' })], refused: [] }));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    buttonByText(fixture, 'harness.board.toolbar.syncOne name=Jira')?.click();
+    fixture.detectChanges();
+    menuRow(root, 'board-sync-links')?.click();
     fixture.detectChanges();
 
-    expect(api.boardIntake).toHaveBeenCalledWith('jira-1', 'proj-42');
+    expect(root.querySelector('[data-testid="board-links"]')).not.toBeNull();
+    fixture.componentInstance.linksText.set('https://orbit.atlassian.net/browse/SAA-1');
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="board-links-bring"] button') as HTMLButtonElement | null)?.click();
+    fixture.detectChanges();
+
+    expect(api.boardLinks).toHaveBeenCalledWith({
+      links: ['https://orbit.atlassian.net/browse/SAA-1'],
+    });
+    expect(fixture.componentInstance.linksOpen()).toBe(false);
     expect(api.board).toHaveBeenCalledTimes(2);
   });
 
-  it('disables intake and transition actions while busy', () => {
+  it('says how many were left out', () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
+    api.boardIntake.mockReturnValue(of({ sourceId: 'jira', imported: 1, skipped: 0, refused: [{ why: 'no key' }, { why: 'no project' }] }));
+
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    buttonByText(fixture, 'harness.board.toolbar.syncOne name=Jira')?.click();
+    fixture.detectChanges();
+    menuRow(root, 'board-sync-sync')?.click();
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.actionError()).toContain('n=2');
+    const alert = root.querySelector('[data-testid="board-alert"]');
+    expect(alert?.textContent).toContain('harness.board.sources.refused n=2');
+    fixture.destroy();
+
+    api.boardLinks.mockReturnValue(
+      of({ imported: [], refused: [{ link: 'https://bad.example/x', why: 'not a ticket' }] })
+    );
+    api.boardIntake.mockReturnValue(of({ sourceId: 'jira', imported: 1, skipped: 0 }));
+    const second = mount();
+    const secondRoot = harnessRoot(second);
+    buttonByText(second, 'harness.board.toolbar.syncOne name=Jira')?.click();
+    second.detectChanges();
+    menuRow(secondRoot, 'board-sync-links')?.click();
+    second.detectChanges();
+    second.componentInstance.linksText.set('https://bad.example/x\nhttps://orbit.atlassian.net/browse/SAA-2');
+    second.detectChanges();
+    (secondRoot.querySelector('[data-testid="board-links-bring"] button') as HTMLButtonElement | null)?.click();
+    second.detectChanges();
+
+    expect(second.componentInstance.linksOpen()).toBe(true);
+    expect(secondRoot.querySelector('[data-testid="board-links-refused-row"]')?.textContent).toContain('not a ticket');
+    expect(second.componentInstance.linksText()).toBe('https://bad.example/x');
+  });
+
+  it('disables sync and transition actions while busy', () => {
     api.board.mockReturnValue(
-      of(
-        boardView(
-          [boardColumn('in_progress', ['in_progress'], [runTask('in_progress')])],
-          [{ id: 'jira-1', title: 'Jira', provider: 'jira' }]
-        )
-      )
+      of(boardView([boardColumn('in_progress', ['in_progress'], [runTask('in_progress')])]))
+    );
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
     );
     const pending = new Subject<TaskView>();
     api.transitionTask.mockReturnValue(pending.asObservable());
@@ -329,7 +445,7 @@ describe('HarnessBoardPage', () => {
 
     expect(fixture.componentInstance.busy()).toBe(true);
     expect(review?.disabled).toBe(true);
-    expect(buttonByText(fixture, 'harness.board.toolbar.sync Jira')?.disabled).toBe(true);
+    expect(buttonByText(fixture, 'harness.board.toolbar.syncOne name=Jira')?.disabled).toBe(true);
   });
 
   it('runs review -> done through transitionTask and approveTask and reloads the board between steps', () => {
@@ -1993,7 +2109,7 @@ describe('HarnessBoardPage', () => {
       'board-text-filter',
       'board-shown',
       'board-cost-today',
-      'board-intake-jira-1',
+      'board-sync-connect',
       'board-new-task',
     ];
     const els = order.map((id) => root.querySelector(`[data-testid="${id}"]`));
@@ -2010,11 +2126,11 @@ describe('HarnessBoardPage', () => {
     }
     expect(root.querySelector('[data-testid="board-text-filter"]')!.tagName).toBe('NGX-DECAF-INPUT');
     expect(root.querySelector('[data-testid="board-cost-today"]')!.tagName).toBe('NGX-DECAF-BADGE');
-    expect(root.querySelector('[data-testid="board-intake-jira-1"]')!.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(root.querySelector('[data-testid="board-sync-connect"]')!.tagName).toBe('NGX-DECAF-BUTTON');
     expect(root.querySelector('[data-testid="board-new-task"]')!.tagName).toBe('NGX-DECAF-BUTTON');
     expect(normalizeText(root.querySelector('[data-testid="board-title"]')!.textContent)).toBe('harness.board.title');
-    expect(normalizeText(root.querySelector('[data-testid="board-intake-jira-1"]')!.textContent)).toBe(
-      'harness.board.toolbar.sync Jira'
+    expect(normalizeText(root.querySelector('[data-testid="board-sync-connect"]')!.textContent)).toBe(
+      'harness.board.toolbar.connect'
     );
     expect(drawerOptionLabels(fixture, root, 'board-label-filter')).toEqual([
       'harness.board.filter.allLabels',

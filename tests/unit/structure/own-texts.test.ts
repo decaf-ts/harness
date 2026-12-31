@@ -61,7 +61,7 @@ const NO_TEXT: readonly string[] = [
 
 /** Quoted keys that are the start of other keys, not a text: a layout, a translate service or a model completes them. */
 const GROUPS: readonly string[] = [
-  "goal.phase", "harness.ai.cli", "harness.ai.providers", "harness.board.settings", "harness.workspaces.list.table", "settings.commands", "settings.fields",
+  "goal.phase", "harness.ai.cli", "harness.ai.providers", "harness.board.settings", "harness.board.sources", "harness.workspaces.list.table", "settings.commands", "settings.fields",
   "settings.genui.fenceSections", "settings.preferences.busySend.options", "settings.preferences.connection.options",
   "settings.preferences.language.options", "settings.preferences.sideMenu.options", "settings.preferences.workDetail.options",
   "settings.workspace.archiveRetention.options", "settings.workspace.sidebarActions.options", "settings.workspace.sidebarCollapse.options",

@@ -27,7 +27,10 @@ import type {
   BoardColumn,
   BoardColumnView,
   BoardIntakeResult,
+  BoardSourceConfig,
   BoardSourceDescriptor,
+  BoardSourceLogRow,
+  BoardSourceSettingsView,
   BoardView,
   BudgetView,
   BudgetsView,
@@ -89,6 +92,12 @@ export type HarnessApiMethod =
   | 'boardUsage'
   | 'orchestrations'
   | 'boardSources'
+  | 'boardSourceSettings'
+  | 'saveBoardSource'
+  | 'forgetBoardSource'
+  | 'testBoardSource'
+  | 'boardSourceLog'
+  | 'boardLinks'
   | 'boardColumns'
   | 'createBoardColumn'
   | 'changeBoardColumn'
@@ -329,6 +338,58 @@ export function boardColumn(id: string, statuses: TaskStatus[], tasks: TaskView[
  */
 export function boardView(columns: BoardColumnView[] = [], sources: BoardSourceDescriptor[] = []): BoardView {
   return { columns, sources, labels: [], costToday: { amounts: [], priceKnown: true } };
+}
+
+/**
+ * @description a fake {@link BoardSourceConfig} for tests and stories.
+ * @summary Returns the defaults the server fills for a source.
+ * @param {Partial<BoardSourceConfig>} [overrides] The fields to replace.
+ * @return {BoardSourceConfig} The assembled config.
+ * @function boardSourceConfig
+ */
+export function boardSourceConfig(overrides: Partial<BoardSourceConfig> = {}): BoardSourceConfig {
+  return {
+    everyMinutes: 0,
+    direction: 'pull',
+    createTasks: true,
+    statusMap: [],
+    fieldMap: {},
+    writeStatus: false,
+    statusBack: [],
+    writeEvidence: false,
+    ...overrides,
+  };
+}
+
+/**
+ * @description a fake {@link BoardSourceSettingsView} for the board sources settings screen.
+ * @summary Returns a source with no binding; any field may be overridden.
+ * @param {Partial<BoardSourceSettingsView>} [overrides] The fields to replace.
+ * @return {BoardSourceSettingsView} The assembled line.
+ * @function boardSourceSettingsView
+ */
+export function boardSourceSettingsView(
+  overrides: Partial<BoardSourceSettingsView> = {}
+): BoardSourceSettingsView {
+  return { sourceId: 'jira', title: 'Jira', on: true, statuses: [], ...overrides };
+}
+
+/**
+ * @description a fake {@link BoardSourceLogRow} for the log of a board source.
+ * @param {Partial<BoardSourceLogRow>} [overrides] The fields to replace.
+ * @return {BoardSourceLogRow} The assembled row.
+ * @function boardSourceLogRow
+ */
+export function boardSourceLogRow(overrides: Partial<BoardSourceLogRow> = {}): BoardSourceLogRow {
+  return {
+    id: 'row-1',
+    sourceId: 'jira',
+    direction: 'pull',
+    outcome: 'created',
+    text: 'SAA-1 imported',
+    createdAt: NOW,
+    ...overrides,
+  };
 }
 
 /**
@@ -1216,6 +1277,12 @@ export function createHarnessApi<S = HarnessApiStub>(
     boardUsage: spy(() => of({ rows: [], tasks: [], finished: 0 })),
     orchestrations: spy(() => of({ rows: [], total: 0 })),
     boardSources: spy(() => of([])),
+    boardSourceSettings: spy(() => of([])),
+    saveBoardSource: spy(() => of(boardSourceSettingsView())),
+    forgetBoardSource: spy(() => of({ removed: true })),
+    testBoardSource: spy(() => of({ ok: true })),
+    boardSourceLog: spy(() => of({ rows: [], total: 0 })),
+    boardLinks: spy(() => of({ imported: [], refused: [] })),
     boardColumns: spy(() => of([])),
     createBoardColumn: spy(() =>
       of(boardColumnRow({ id: 'own:new', title: 'New column', status: 'backlog', order: 70, origin: 'person', revision: 1 }))

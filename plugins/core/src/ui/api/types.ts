@@ -1028,6 +1028,180 @@ export interface BoardSourceDescriptor {
 }
 
 /**
+ * @description What a card does when the ticket of a source changes status.
+ * @typedef {("none"|"run"|"stop"|"archive")} BoardSourceStatusAction
+ * @category Harness UI
+ */
+export type BoardSourceStatusAction = "none" | "run" | "stop" | "archive";
+
+/**
+ * @description One mapped status of a source.
+ * @interface BoardSourceStatusMapRow
+ * @category Harness UI
+ */
+export interface BoardSourceStatusMapRow {
+  /** Name of the status in the source. */
+  from: string;
+  /** Column of the board it maps to. */
+  columnId: string;
+  /** What the server does when the status changes to this one. */
+  action: BoardSourceStatusAction;
+}
+
+/**
+ * @description Paths of the ticket fields a source reads.
+ * @interface BoardSourceFieldMap
+ * @category Harness UI
+ */
+export interface BoardSourceFieldMap {
+  title?: string;
+  description?: string;
+  priority?: string;
+  labels?: string;
+  sprint?: string;
+}
+
+/**
+ * @description Mapping of a board column back to a status of the ticket.
+ * @interface BoardSourceStatusBack
+ * @category Harness UI
+ */
+export interface BoardSourceStatusBack {
+  /** Column of the board. */
+  columnId: string;
+  /** Status written to the ticket. */
+  to: string;
+}
+
+/**
+ * @description Settings of one board source, held in its integration binding.
+ * @interface BoardSourceConfig
+ * @category Harness UI
+ */
+export interface BoardSourceConfig {
+  /** Base address of the Jira site, or of a GitHub server of your own. */
+  baseUrl?: string;
+  /** Account of the Jira site. */
+  username?: string;
+  /** Project keys read by the source. */
+  projectKeys?: string[];
+  /** Explicit JQL query. */
+  jql?: string;
+  /** Repository owner. */
+  owner?: string;
+  /** Repository name. */
+  repo?: string;
+  /** Issue states read; defaults to `"all"`. */
+  state?: "open" | "all";
+  /** 0 reads only by hand; else 1 to 1440. */
+  everyMinutes: number;
+  /** Default "pull". "push" reads nothing. */
+  direction: "pull" | "both" | "push";
+  /** Default true. */
+  createTasks: boolean;
+  /** At most 40 rows, `from` once. */
+  statusMap: BoardSourceStatusMapRow[];
+  /** Names of the fields of the ticket. */
+  fieldMap: BoardSourceFieldMap;
+  writeStatus: boolean;
+  statusBack: BoardSourceStatusBack[];
+  writeEvidence: boolean;
+}
+
+/**
+ * @description One source with its binding, as the settings routes answer it.
+ * @summary Never carries the key: `keySaved` says whether the vault holds one.
+ * @interface BoardSourceSettingsView
+ * @category Harness UI
+ */
+export interface BoardSourceSettingsView {
+  sourceId: string;
+  title: string;
+  /** The plugin of the source is on. */
+  on: boolean;
+  binding?: {
+    id: string;
+    projectId?: string;
+    enabled: boolean;
+    config: BoardSourceConfig;
+    keySaved: boolean;
+  };
+  last?: { at: number; ok: boolean; why?: string };
+  /** Names of the statuses seen in the tickets of this source. */
+  statuses: string[];
+}
+
+/**
+ * @description Input of one source settings save.
+ * @interface BoardSourceSaveRequest
+ * @category Harness UI
+ */
+export interface BoardSourceSaveRequest {
+  projectId?: string;
+  enabled: boolean;
+  config: BoardSourceConfig;
+  key?: string;
+}
+
+/**
+ * @description Answer of the connection test of one source.
+ * @interface BoardSourceTestResult
+ * @category Harness UI
+ */
+export interface BoardSourceTestResult {
+  ok: boolean;
+  why?: string;
+}
+
+/**
+ * @description One row of the log of a source.
+ * @interface BoardSourceLogRow
+ * @category Harness UI
+ */
+export interface BoardSourceLogRow {
+  id: string;
+  sourceId: string;
+  bindingId?: string;
+  direction: "pull" | "push";
+  outcome: "created" | "updated" | "skipped" | "failed" | "pending" | "written";
+  externalId?: string;
+  taskId?: string;
+  text: string;
+  createdAt: number;
+}
+
+/**
+ * @description One page of the log of a source, newest first.
+ * @interface BoardSourceLogPage
+ * @category Harness UI
+ */
+export interface BoardSourceLogPage {
+  rows: BoardSourceLogRow[];
+  total: number;
+}
+
+/**
+ * @description Addresses to bring as cards, and the scope they enter.
+ * @interface BoardLinksRequest
+ * @category Harness UI
+ */
+export interface BoardLinksRequest {
+  links: string[];
+  workspaceId?: string;
+  projectId?: string;
+}
+
+/**
+ * @description Cards brought by address and each address refused with its reason.
+ * @interface BoardLinksResult
+ * @category Harness UI
+ */
+export interface BoardLinksResult {
+  imported: TaskView[];
+  refused: { link: string; why: string }[];
+}
+
+/**
  * @description The full board state: columns plus their configured sources.
  * @summary Rendered as the kanban shell of the harness board page.
  * @interface BoardView
@@ -1135,6 +1309,8 @@ export interface BoardIntakeResult {
   sourceId: string;
   imported: TaskView[];
   skipped: number;
+  /** Reason of each ticket left out, by its external id when it had one. */
+  refused?: { externalId?: string; why: string }[];
 }
 
 /**
