@@ -1,0 +1,1111 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  ModelService,
+  Service,
+  service,
+  type MaybeContextualArg,
+} from "@decaf-ts/core";
+import { NotFoundError } from "@decaf-ts/db-decorators";
+import { PROMPT_STUDIO_LIMITS } from "../../shared/constants.js";
+import type {
+  PromptStudioCompletionPage,
+  PromptStudioCompletionView,
+  PromptStudioDatasetSummary,
+  PromptStudioMessage,
+  PromptStudioModelInfo,
+  PromptStudioParams,
+  PromptStudioPromptSummary,
+  PromptStudioPromptView,
+} from "../../shared/contracts.js";
+import {
+  PromptStudioConflictError,
+  PromptStudioNotFoundError,
+  PromptStudioUnprocessableError,
+  PromptStudioValidationError,
+} from "../../shared/errors.js";
+import { validateParams } from "../../shared/params.js";
+import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
+import { PromptStudioDataset } from "../../shared/models/PromptStudioDataset.js";
+import { PromptStudioEvaluator } from "../../shared/models/PromptStudioEvaluator.js";
+import { PromptStudioItem } from "../../shared/models/PromptStudioItem.js";
+import { PromptStudioProject } from "../../shared/models/PromptStudioProject.js";
+import { PromptStudioPrompt } from "../../shared/models/PromptStudioPrompt.js";
+import { PromptStudioVersion } from "../../shared/models/PromptStudioVersion.js";
+import { composePrompt, type ComposedPrompt } from "./compose.js";
+
+interface ProjectLookup {
+  get(id: string, ...args: any[]): Promise<unknown>;
+}
+
+interface LlmLike {
+  providerDescriptor?(id: string): any;
+  contextWindow?(provider: string, model: string): number | undefined;
+  effortsOf?(provider: string, model: string): string[];
+  clientFor?(provider: string, model: string, ...args: any[]): Promise<any>;
+  client?: unknown;
+}
+
+interface CostLike {
+  priceFor?(provider: string, model: string, tier?: string): any;
+}
+
+interface ModelInfoContext {
+  supported?: string[];
+  maxTemperature?: number;
+  protocol?: string;
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value)) as T;
+}
+
+function identifier(): string {
+  return randomUUID();
+}
+
+function messageVariantIds(messages: PromptStudioMessage[]): string[] {
+  const ids: string[] = [];
+  for (const message of messages ?? []) {
+    for (const block of message.blocks ?? []) {
+      for (const variant of block.variants ?? []) ids.push(variant.id);
+    }
+  }
+  return ids;
+}
+
+function variantExists(messages: PromptStudioMessage[], id: string): boolean {
+  return messageVariantIds(messages).includes(id);
+}
+
+function validateName(value: unknown, required: boolean): string | undefined {
+  if (value === undefined) {
+    if (required) throw new PromptStudioValidationError("name is required");
+    return undefined;
+  }
+  if (typeof value !== "string") {
+    throw new PromptStudioValidationError("name must be a string");
+  }
+  if (value.length > PROMPT_STUDIO_LIMITS.nameMax) {
+    throw new PromptStudioValidationError(
+      `name must be at most ${PROMPT_STUDIO_LIMITS.nameMax} characters`
+    );
+  }
+  return value.trim();
+}
+
+function validateMessages(value: unknown): PromptStudioMessage[] {
+  if (!Array.isArray(value)) {
+    throw new PromptStudioValidationError("messages must be an array");
+  }
+  for (const message of value) {
+    if (!isPlainObject(message)) {
+      throw new PromptStudioValidationError("each message must be an object");
+    }
+    if (message.role !== "system" && message.role !== "user") {
+      throw new PromptStudioValidationError(
+        'message role must be "system" or "user"'
+      );
+    }
+    if (!Array.isArray(message.blocks)) {
+      throw new PromptStudioValidationError("message blocks must be an array");
+    }
+    for (const block of message.blocks) {
+      if (!isPlainObject(block)) {
+        throw new PromptStudioValidationError("each block must be an object");
+      }
+      if (block.kind !== "text" && block.kind !== "data") {
+        throw new PromptStudioValidationError(
+          'block kind must be "text" or "data"'
+        );
+      }
+      if (!Array.isArray(block.variants)) {
+        throw new PromptStudioValidationError("block variants must be an array");
+      }
+    }
+  }
+  return cloneJson(value as PromptStudioMessage[]);
+}
+
+function validateTexts(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) {
+    throw new PromptStudioValidationError("texts must be an object");
+  }
+  const out: Record<string, string> = {};
+  for (const [key, body] of Object.entries(value)) {
+    if (typeof body !== "string") {
+      throw new PromptStudioValidationError(
+        `texts["${key}"] must be a string`
+      );
+    }
+    out[key] = body;
+  }
+  return out;
+}
+
+function defaultMessages(): PromptStudioMessage[] {
+  const variantId = `var-${identifier()}`;
+  return [
+    { role: "system", blocks: [] },
+    {
+      role: "user",
+      blocks: [
+        {
+          id: `block-${identifier()}`,
+          kind: "text",
+          muted: false,
+          activeId: variantId,
+          variants: [{ id: variantId }],
+        },
+      ],
+    },
+  ];
+}
+
+/**
+ * @description Prompt Studio records: prompts, versions, datasets and model metadata
+ * @summary Registered as `harness-prompt-studio`. Owns every read and write of
+ * the seven Prompt Studio tables, the per-project queue that serializes saves
+ * and version markings, and the model info answer.
+ * @class PromptStudioService
+ * @extends Service
+ * @category Plugins
+ */
+@service("harness-prompt-studio")
+export class PromptStudioService extends Service {
+  private persistence?: ModelService<PromptStudioPrompt>;
+  private readonly queues = new Map<string, Promise<void>>();
+
+  constructor() {
+    super();
+  }
+
+  /** Serialize work on one project: saves and version markings never interleave. */
+  withProjectQueue<T>(projectId: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.queues.get(projectId) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(work);
+    this.queues.set(
+      projectId,
+      run.then(
+        () => undefined,
+        () => undefined
+      )
+    );
+    return run;
+  }
+
+  private repo(model: any): ModelService<any> {
+    return ModelService.forModel<any, ModelService<any>>(model);
+  }
+
+  private async select<M>(model: any, ...args: any[]): Promise<M[]> {
+    return (await this.repo(model).select().execute(...(args as []))) as M[];
+  }
+
+  private async readRow<M>(model: any, id: string, ...args: any[]): Promise<M | undefined> {
+    try {
+      return (await this.repo(model).read(id, ...(args as []))) as M;
+    } catch (error: unknown) {
+      if (
+        error instanceof NotFoundError ||
+        (error as any)?.code === 404
+      ) {
+        return undefined;
+      }
+      throw error;
+    }
+  }
+
+  private async deleteRow(model: any, id: string, ...args: any[]): Promise<void> {
+    try {
+      await this.repo(model).delete(id, ...(args as []));
+    } catch (error: unknown) {
+      if (
+        error instanceof NotFoundError ||
+        (error as any)?.code === 404
+      ) {
+        return;
+      }
+      throw error;
+    }
+  }
+
+  /** Fail with 404 when the core project does not exist. */
+  async ensureProject(projectId: string, ...args: MaybeContextualArg<any>[]): Promise<void> {
+    try {
+      const projects = Service.get<any>("harness-projects") as ProjectLookup;
+      await projects.get(projectId, ...args);
+    } catch (error: unknown) {
+      if (
+        error instanceof NotFoundError ||
+        (error as any)?.code === 404
+      ) {
+        throw new PromptStudioNotFoundError(`Unknown project "${projectId}"`);
+      }
+      throw error;
+    }
+  }
+
+  // ---------------------------------------------------------------- prompts
+
+  async listPrompts(
+    projectId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptSummary[]> {
+    await this.logCtx(args, "listPrompts", true);
+    await this.ensureProject(projectId, ...args);
+    const prompts = (await this.select<PromptStudioPrompt>(PromptStudioPrompt, ...args))
+      .filter((prompt) => prompt.projectId === projectId)
+      .sort((left, right) => right.createdAt - left.createdAt || left.id.localeCompare(right.id));
+    const completions = await this.select<PromptStudioCompletion>(PromptStudioCompletion, ...args);
+    return prompts.map((prompt) => ({
+      ...this.summary(prompt),
+      completionCount: completions.filter((row) => row.promptId === prompt.id).length,
+    }));
+  }
+
+  private summary(prompt: PromptStudioPrompt): Omit<PromptStudioPromptSummary, "completionCount"> {
+    return {
+      id: prompt.id,
+      projectId: prompt.projectId,
+      name: prompt.name,
+      ...(prompt.notes !== undefined ? { notes: prompt.notes } : {}),
+      revision: prompt.revision,
+      ...(prompt.provider !== undefined ? { provider: prompt.provider } : {}),
+      ...(prompt.model !== undefined ? { model: prompt.model } : {}),
+      params: cloneJson(prompt.params ?? {}),
+      variables: cloneJson(prompt.variables ?? {}),
+      messages: cloneJson(prompt.messages ?? []),
+      createdAt: prompt.createdAt,
+      updatedAt: prompt.updatedAt,
+    };
+  }
+
+  async requirePromptRow(id: string, ...args: any[]): Promise<PromptStudioPrompt> {
+    const row = await this.readRow<PromptStudioPrompt>(PromptStudioPrompt, id, ...args);
+    if (!row) throw new PromptStudioNotFoundError(`Unknown prompt "${id}"`);
+    return row;
+  }
+
+  private async view(prompt: PromptStudioPrompt, ...args: any[]): Promise<PromptStudioPromptView> {
+    const variantIds = messageVariantIds(prompt.messages ?? []);
+    const versions = await this.latestVersions(variantIds, ...args);
+    const texts: Record<string, string> = {};
+    for (const id of variantIds) texts[id] = versions.get(id)?.body ?? "";
+    return { ...this.summary(prompt), texts };
+  }
+
+  private async uniqueName(
+    projectId: string,
+    wanted: string,
+    exceptId?: string,
+    ...args: any[]
+  ): Promise<boolean> {
+    const rows = (await this.select<PromptStudioPrompt>(PromptStudioPrompt, ...args)).filter(
+      (row) =>
+        row.projectId === projectId &&
+        row.id !== exceptId &&
+        row.name.trim().toLowerCase() === wanted.trim().toLowerCase()
+    );
+    return rows.length === 0;
+  }
+
+  private async generatedName(projectId: string, ...args: any[]): Promise<string> {
+    const rows = (await this.select<PromptStudioPrompt>(PromptStudioPrompt, ...args)).filter(
+      (row) => row.projectId === projectId
+    );
+    const taken = new Set(rows.map((row) => row.name.trim().toLowerCase()));
+    for (let n = 1; ; n += 1) {
+      const candidate = `Prompt ${n}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+  }
+
+  async createPrompt(
+    projectId: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptView> {
+    const { log, ctxArgs } = (await this.logCtx(args, "createPrompt", true)).for(
+      this.createPrompt
+    );
+    await this.ensureProject(projectId, ...args);
+    const body = input === undefined || input === null ? {} : input;
+    if (!isPlainObject(body)) {
+      throw new PromptStudioValidationError("The request body must be an object");
+    }
+    const requested = validateName(body.name, false);
+    return this.withProjectQueue(projectId, async () => {
+      const name = requested && requested.length
+        ? requested
+        : await this.generatedName(projectId, ...ctxArgs);
+      if (!(await this.uniqueName(projectId, name, undefined, ...ctxArgs))) {
+        throw new PromptStudioConflictError(
+          `A prompt named "${name}" already exists in this project`
+        );
+      }
+      const now = Date.now();
+      const messages = defaultMessages();
+      const variantIds = messageVariantIds(messages);
+      const row = new PromptStudioPrompt({
+        id: `prompt-${identifier()}`,
+        projectId,
+        name,
+        revision: 1,
+        params: {},
+        variables: {},
+        messages,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const created = await this.repo(PromptStudioPrompt).create(row, ...ctxArgs);
+      for (const variantId of variantIds) {
+        await this.saveVersionRow(variantId, "", ...ctxArgs);
+      }
+      log.info(`Created prompt "${created.name}"`, { promptId: created.id });
+      return this.view(created, ...ctxArgs);
+    });
+  }
+
+  async getPrompt(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptView> {
+    await this.logCtx(args, "getPrompt", true);
+    const row = await this.requirePromptRow(id, ...args);
+    return this.view(row, ...args);
+  }
+
+  private async capabilitiesFor(
+    provider: string | undefined,
+    model: string | undefined
+  ): Promise<ModelInfoContext> {
+    if (!provider || !model) return { supported: undefined, maxTemperature: 2 };
+    let llm: LlmLike;
+    try {
+      llm = Service.get<any>("harness-llm") as LlmLike;
+    } catch {
+      return { supported: undefined, maxTemperature: 2 };
+    }
+    const descriptor = llm.providerDescriptor?.(provider);
+    const known =
+      !!descriptor &&
+      Array.isArray(descriptor.models) &&
+      descriptor.models.includes(model);
+    if (!known || typeof llm.clientFor !== "function") {
+      return { supported: undefined, maxTemperature: 2 };
+    }
+    let client: any;
+    try {
+      client = await llm.clientFor(provider, model);
+    } catch {
+      return { supported: undefined, maxTemperature: 2 };
+    }
+    let supported: string[] | undefined;
+    let protocol: string | undefined;
+    try {
+      supported =
+        typeof client?.supportedParameters === "function"
+          ? client.supportedParameters(model)
+          : [];
+      protocol = (client as any)?.providerId;
+    } finally {
+      if (client && client !== llm.client && typeof client.shutdown === "function") {
+        await client.shutdown().catch(() => undefined);
+      }
+    }
+    return {
+      ...(supported !== undefined ? { supported: [...supported] } : {}),
+      ...(protocol ? { protocol } : {}),
+      maxTemperature: protocol === "anthropic-messages" ? 1 : 2,
+    };
+  }
+
+  async patchPrompt(
+    id: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptView> {
+    const { log, ctxArgs } = (await this.logCtx(args, "patchPrompt", true)).for(
+      this.patchPrompt
+    );
+    const found = await this.requirePromptRow(id, ...args);
+    if (!isPlainObject(input)) {
+      throw new PromptStudioValidationError("The request body must be an object");
+    }
+    const requested = input as Record<string, unknown>;
+    const revision = requested.revision;
+    if (typeof revision !== "number" || !Number.isInteger(revision)) {
+      throw new PromptStudioValidationError("revision must be an integer");
+    }
+    return this.withProjectQueue(found.projectId, async () => {
+      const row = await this.requirePromptRow(id, ...ctxArgs);
+      if (revision !== row.revision) {
+        throw new PromptStudioConflictError(
+          `Revision ${revision} is older than the stored revision ${row.revision}`
+        );
+      }
+      const next = new PromptStudioPrompt({ ...row });
+      let changed = false;
+
+      if (requested.name !== undefined) {
+        const name = validateName(requested.name, true)!;
+        if (!(await this.uniqueName(row.projectId, name, row.id, ...ctxArgs))) {
+          throw new PromptStudioConflictError(
+            `A prompt named "${name}" already exists in this project`
+          );
+        }
+        next.name = name;
+        changed = true;
+      }
+      if (requested.notes !== undefined) {
+        if (typeof requested.notes !== "string") {
+          throw new PromptStudioValidationError("notes must be a string");
+        }
+        next.notes = requested.notes;
+        changed = true;
+      }
+      if (requested.provider !== undefined) {
+        if (typeof requested.provider !== "string" || !requested.provider.trim().length) {
+          throw new PromptStudioValidationError("provider must be a non-empty string");
+        }
+        next.provider = requested.provider.trim();
+        changed = true;
+      }
+      if (requested.model !== undefined) {
+        if (typeof requested.model !== "string" || !requested.model.trim().length) {
+          throw new PromptStudioValidationError("model must be a non-empty string");
+        }
+        next.model = requested.model.trim();
+        changed = true;
+      }
+      if (requested.messages !== undefined) {
+        next.messages = validateMessages(requested.messages);
+        changed = true;
+      }
+      if (requested.params !== undefined) {
+        const capabilities = await this.capabilitiesFor(
+          next.provider,
+          next.model
+        );
+        next.params = validateParams(requested.params, {
+          ...(capabilities.supported !== undefined
+            ? { supported: capabilities.supported }
+            : {}),
+          maxTemperature: capabilities.maxTemperature ?? 2,
+        });
+        changed = true;
+      }
+      let texts: Record<string, string> | undefined;
+      if (requested.texts !== undefined) {
+        texts = validateTexts(requested.texts);
+        for (const variantId of Object.keys(texts)) {
+          if (!variantExists(next.messages ?? [], variantId)) {
+            throw new PromptStudioValidationError(
+              `Unknown variant "${variantId}" in texts`
+            );
+          }
+        }
+        changed = true;
+      }
+
+      if (texts) {
+        for (const [variantId, body] of Object.entries(texts)) {
+          await this.saveVersionRow(variantId, body, ...ctxArgs);
+        }
+      }
+      if (!changed) {
+        return this.view(row, ...ctxArgs);
+      }
+      next.revision = row.revision + 1;
+      next.updatedAt = Date.now();
+      const updated = await this.repo(PromptStudioPrompt).update(
+        next,
+        ...ctxArgs
+      );
+      log.info("Updated prompt", { promptId: updated.id, revision: updated.revision });
+      return this.view(updated, ...ctxArgs);
+    });
+  }
+
+  async duplicatePrompt(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptView> {
+    const { log, ctxArgs } = (await this.logCtx(args, "duplicatePrompt", true)).for(
+      this.duplicatePrompt
+    );
+    const found = await this.requirePromptRow(id, ...args);
+    return this.withProjectQueue(found.projectId, async () => {
+      const original = await this.requirePromptRow(id, ...ctxArgs);
+      const now = Date.now();
+      const mapping = new Map<string, string>();
+      const messages: PromptStudioMessage[] = cloneJson(original.messages ?? []).map(
+        (message) => ({
+          role: message.role,
+          blocks: (message.blocks ?? []).map((block) => {
+            const newBlockId = `block-${identifier()}`;
+            const variants = (block.variants ?? []).map((variant) => {
+              const newVariantId = `var-${identifier()}`;
+              mapping.set(variant.id, newVariantId);
+              return {
+                id: newVariantId,
+                ...(variant.name !== undefined ? { name: variant.name } : {}),
+              };
+            });
+            return {
+              ...block,
+              id: newBlockId,
+              variants,
+              activeId: mapping.get(block.activeId) ?? block.activeId,
+            };
+          }),
+        })
+      );
+      const name = await this.copyName(original.projectId, original.name, ...ctxArgs);
+      const copy = new PromptStudioPrompt({
+        id: `prompt-${identifier()}`,
+        projectId: original.projectId,
+        name,
+        ...(original.notes !== undefined ? { notes: original.notes } : {}),
+        revision: 1,
+        ...(original.provider !== undefined ? { provider: original.provider } : {}),
+        ...(original.model !== undefined ? { model: original.model } : {}),
+        params: cloneJson(original.params ?? {}),
+        variables: cloneJson(original.variables ?? {}),
+        messages,
+        createdAt: now,
+        updatedAt: now,
+      });
+      const created = await this.repo(PromptStudioPrompt).create(copy, ...ctxArgs);
+      const oldVersions = await this.versionsForOwners(
+        messageVariantIds(original.messages ?? []),
+        ...ctxArgs
+      );
+      for (const [oldId, newId] of mapping) {
+        const body = oldVersions.get(oldId)?.body ?? "";
+        await this.saveVersionRow(newId, body, ...ctxArgs);
+      }
+      const evaluators = (await this.select<PromptStudioEvaluator>(PromptStudioEvaluator, ...ctxArgs)).filter(
+        (row) => row.promptId === original.id
+      );
+      for (const evaluator of evaluators) {
+        const newId = `evaluator-${identifier()}`;
+        await this.repo(PromptStudioEvaluator).create(
+          new PromptStudioEvaluator({
+            id: newId,
+            promptId: created.id,
+            name: evaluator.name,
+            description: evaluator.description,
+            kind: evaluator.kind,
+            enabled: evaluator.enabled,
+            order: evaluator.order,
+            createdAt: now,
+            updatedAt: now,
+          }),
+          ...ctxArgs
+        );
+        const version = await this.latestVersion(evaluator.id, ...ctxArgs);
+        if (version) await this.saveVersionRow(newId, version.body, ...ctxArgs);
+      }
+      log.info("Duplicated prompt", { from: original.id, to: created.id });
+      return this.view(created, ...ctxArgs);
+    });
+  }
+
+  private async copyName(projectId: string, base: string, ...args: any[]): Promise<string> {
+    const rows = (await this.select<PromptStudioPrompt>(PromptStudioPrompt, ...args)).filter(
+      (row) => row.projectId === projectId
+    );
+    const taken = new Set(rows.map((row) => row.name.trim().toLowerCase()));
+    for (let n = 1; ; n += 1) {
+      const candidate = `${base} copy${n === 1 ? "" : ` ${n}`}`;
+      if (!taken.has(candidate.toLowerCase())) return candidate;
+    }
+  }
+
+  async deletePrompt(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    const { log, ctxArgs } = (await this.logCtx(args, "deletePrompt", true)).for(
+      this.deletePrompt
+    );
+    const found = await this.requirePromptRow(id, ...args);
+    await this.withProjectQueue(found.projectId, async () => {
+      const row = await this.requirePromptRow(id, ...ctxArgs);
+      const completions = (
+        await this.select<PromptStudioCompletion>(PromptStudioCompletion, ...ctxArgs)
+      ).filter((completion) => completion.promptId === row.id);
+      if (completions.some((c) => c.status === "queued" || c.status === "running")) {
+        throw new PromptStudioConflictError(
+          "The prompt has a queued or running completion"
+        );
+      }
+      const evaluators = (
+        await this.select<PromptStudioEvaluator>(PromptStudioEvaluator, ...ctxArgs)
+      ).filter((evaluator) => evaluator.promptId === row.id);
+      const owners = new Set<string>([
+        ...messageVariantIds(row.messages ?? []),
+        ...evaluators.map((evaluator) => evaluator.id),
+      ]);
+      const versions = (
+        await this.select<PromptStudioVersion>(PromptStudioVersion, ...ctxArgs)
+      ).filter((version) => owners.has(version.ownerId));
+      for (const version of versions) {
+        await this.deleteRow(PromptStudioVersion, version.id, ...ctxArgs);
+      }
+      for (const completion of completions) {
+        await this.deleteRow(PromptStudioCompletion, completion.id, ...ctxArgs);
+      }
+      for (const evaluator of evaluators) {
+        await this.deleteRow(PromptStudioEvaluator, evaluator.id, ...ctxArgs);
+      }
+      await this.deleteRow(PromptStudioPrompt, row.id, ...ctxArgs);
+      log.info("Deleted prompt", { promptId: row.id });
+    });
+  }
+
+  // --------------------------------------------------------------- versions
+
+  async versionsForOwners(
+    ownerIds: string[],
+    ...args: any[]
+  ): Promise<Map<string, PromptStudioVersion>> {
+    const wanted = new Set(ownerIds);
+    const rows = (await this.select<PromptStudioVersion>(PromptStudioVersion, ...args)).filter(
+      (version) => wanted.has(version.ownerId)
+    );
+    const latest = new Map<string, PromptStudioVersion>();
+    for (const version of rows) {
+      const current = latest.get(version.ownerId);
+      if (!current || version.number > current.number) {
+        latest.set(version.ownerId, version);
+      }
+    }
+    return latest;
+  }
+
+  async latestVersions(
+    ownerIds: string[],
+    ...args: any[]
+  ): Promise<Map<string, PromptStudioVersion>> {
+    return this.versionsForOwners(ownerIds, ...args);
+  }
+
+  async latestVersion(ownerId: string, ...args: any[]): Promise<PromptStudioVersion | undefined> {
+    return (await this.versionsForOwners([ownerId], ...args)).get(ownerId);
+  }
+
+  private async saveVersionRow(
+    ownerId: string,
+    body: string,
+    ...args: any[]
+  ): Promise<PromptStudioVersion> {
+    if (typeof ownerId !== "string" || !ownerId.length) {
+      throw new PromptStudioValidationError("version ownerId is required");
+    }
+    if (typeof body !== "string") {
+      throw new PromptStudioValidationError("version body must be a string");
+    }
+    const head = await this.latestVersion(ownerId, ...args);
+    const now = Date.now();
+    if (!head) {
+      return this.repo(PromptStudioVersion).create(
+        new PromptStudioVersion({
+          id: `version-${identifier()}`,
+          ownerId,
+          number: 1,
+          body,
+          createdAt: now,
+          updatedAt: now,
+        }),
+        ...(args as [])
+      );
+    }
+    const used = head.usedAt !== undefined && head.usedAt !== null;
+    if (used) {
+      return this.repo(PromptStudioVersion).create(
+        new PromptStudioVersion({
+          id: `version-${identifier()}`,
+          ownerId,
+          number: head.number + 1,
+          body,
+          createdAt: now,
+          updatedAt: now,
+        }),
+        ...(args as [])
+      );
+    }
+    const updated = new PromptStudioVersion({
+      ...head,
+      body,
+      updatedAt: now,
+    });
+    return this.repo(PromptStudioVersion).update(
+      updated,
+      ...(args as [])
+    );
+  }
+
+  /** Save text for a variant, item or evaluator (head in place unless it was used). */
+  async saveVersion(
+    ownerId: string,
+    body: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioVersion> {
+    await this.logCtx(args, "saveVersion", true);
+    return this.saveVersionRow(ownerId, body, ...args);
+  }
+
+  /** Save text for an owner of a project through that project's queue. */
+  async saveOwnerVersion(
+    projectId: string,
+    ownerId: string,
+    body: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioVersion> {
+    await this.logCtx(args, "saveOwnerVersion", true);
+    return this.withProjectQueue(projectId, () =>
+      this.saveVersionRow(ownerId, body, ...args)
+    );
+  }
+
+  async markVersionsUsed(
+    versionIds: string[],
+    ...args: any[]
+  ): Promise<void> {
+    const wanted = new Set(versionIds);
+    const versions = (await this.select<PromptStudioVersion>(PromptStudioVersion, ...args)).filter(
+      (version) => wanted.has(version.id) && version.usedAt === undefined
+    );
+    const now = Date.now();
+    for (const version of versions) {
+      await this.repo(PromptStudioVersion).update(
+        new PromptStudioVersion({ ...version, usedAt: now, updatedAt: now }),
+        ...(args as [])
+      );
+    }
+  }
+
+  // --------------------------------------------------------------- datasets
+
+  async listDatasets(
+    projectId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDatasetSummary[]> {
+    await this.logCtx(args, "listDatasets", true);
+    await this.ensureProject(projectId, ...args);
+    const datasets = (
+      await this.select<PromptStudioDataset>(PromptStudioDataset, ...args)
+    )
+      .filter((dataset) => dataset.projectId === projectId)
+      .sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
+    const items = await this.select<PromptStudioItem>(PromptStudioItem, ...args);
+    return datasets.map((dataset) => ({
+      id: dataset.id,
+      projectId: dataset.projectId,
+      name: dataset.name,
+      prefix: dataset.prefix ?? "",
+      suffix: dataset.suffix ?? "",
+      createdAt: dataset.createdAt,
+      updatedAt: dataset.updatedAt,
+      itemCount: items.filter((item) => item.datasetId === dataset.id).length,
+    }));
+  }
+
+  /** Create a dataset (used by spec 3 and by tests). */
+  async createDataset(
+    projectId: string,
+    input: { name: string; prefix?: string; suffix?: string },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDataset> {
+    await this.logCtx(args, "createDataset", true);
+    await this.ensureProject(projectId, ...args);
+    const now = Date.now();
+    return this.repo(PromptStudioDataset).create(
+      new PromptStudioDataset({
+        id: `dataset-${identifier()}`,
+        projectId,
+        name: input.name,
+        prefix: input.prefix ?? "",
+        suffix: input.suffix ?? "",
+        createdAt: now,
+        updatedAt: now,
+      }),
+      ...(args as [])
+    );
+  }
+
+  /** Create an item of a dataset and its first empty version. */
+  async createItem(
+    datasetId: string,
+    input: { name?: string; order?: number },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioItem> {
+    await this.logCtx(args, "createItem", true);
+    const dataset = await this.readRow<PromptStudioDataset>(
+      PromptStudioDataset,
+      datasetId,
+      ...args
+    );
+    if (!dataset) {
+      throw new PromptStudioNotFoundError(`Unknown dataset "${datasetId}"`);
+    }
+    const id = `item-${identifier()}`;
+    const now = Date.now();
+    const item = await this.repo(PromptStudioItem).create(
+      new PromptStudioItem({
+        id,
+        datasetId,
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        order: input.order ?? 0,
+        createdAt: now,
+        updatedAt: now,
+      }),
+      ...(args as [])
+    );
+    await this.saveVersionRow(item.id, "", ...(args as []));
+    return item;
+  }
+
+  async itemNames(ids: string[], ...args: any[]): Promise<Map<string, string>> {
+    const wanted = new Set(ids);
+    const items = (await this.select<PromptStudioItem>(PromptStudioItem, ...args)).filter(
+      (item) => wanted.has(item.id)
+    );
+    const names = new Map<string, string>();
+    for (const item of items) {
+      if (item.name !== undefined) names.set(item.id, item.name);
+    }
+    return names;
+  }
+
+  async versionsFor(ownerIds: string[], ...args: any[]): Promise<Map<string, PromptStudioVersion>> {
+    return this.versionsForOwners(ownerIds, ...args);
+  }
+
+  async projectVariables(projectId: string, ...args: any[]): Promise<Record<string, string>> {
+    const row = await this.readRow<PromptStudioProject>(
+      PromptStudioProject,
+      projectId,
+      ...args
+    );
+    return row?.variables ? cloneJson(row.variables) : {};
+  }
+
+  // ------------------------------------------------------------- completions
+
+  async createCompletion(
+    row: PromptStudioCompletion,
+    ...args: any[]
+  ): Promise<PromptStudioCompletion> {
+    return this.repo(PromptStudioCompletion).create(row, ...(args as []));
+  }
+
+  async readCompletion(id: string, ...args: any[]): Promise<PromptStudioCompletion | undefined> {
+    return this.readRow<PromptStudioCompletion>(PromptStudioCompletion, id, ...args);
+  }
+
+  async updateCompletion(
+    row: PromptStudioCompletion,
+    ...args: any[]
+  ): Promise<PromptStudioCompletion> {
+    return this.repo(PromptStudioCompletion).update(row, ...(args as []));
+  }
+
+  async completionsForPrompt(promptId: string, ...args: any[]): Promise<PromptStudioCompletion[]> {
+    return (await this.select<PromptStudioCompletion>(PromptStudioCompletion, ...args)).filter(
+      (row) => row.promptId === promptId
+    );
+  }
+
+  async allCompletions(...args: any[]): Promise<PromptStudioCompletion[]> {
+    return this.select<PromptStudioCompletion>(PromptStudioCompletion, ...args);
+  }
+
+  completionView(row: PromptStudioCompletion): PromptStudioCompletionView {
+    return {
+      id: row.id,
+      projectId: row.projectId,
+      promptId: row.promptId,
+      ...(row.batchId !== undefined ? { batchId: row.batchId } : {}),
+      status: row.status,
+      provider: row.provider,
+      model: row.model,
+      ...(row.answeredModel !== undefined ? { answeredModel: row.answeredModel } : {}),
+      params: cloneJson(row.params ?? {}),
+      sent: cloneJson(row.sent ?? []),
+      hash: row.hash,
+      fragments: cloneJson(row.fragments ?? []),
+      variables: cloneJson(row.variables ?? []),
+      refs: row.refs ?? "",
+      ...(row.output !== undefined ? { output: row.output } : {}),
+      ...(row.error !== undefined ? { error: row.error } : {}),
+      ...(row.usage !== undefined ? { usage: cloneJson(row.usage) } : {}),
+      ...(row.cost !== undefined ? { cost: row.cost } : {}),
+      ...(row.currency !== undefined ? { currency: row.currency } : {}),
+      priceKnown: row.priceKnown === true,
+      ...(row.startedAt !== undefined ? { startedAt: row.startedAt } : {}),
+      ...(row.durationMs !== undefined ? { durationMs: row.durationMs } : {}),
+      ...(row.rating !== undefined ? { rating: row.rating } : {}),
+      ...(row.archivedAt !== undefined ? { archivedAt: row.archivedAt } : {}),
+      evaluations: cloneJson(row.evaluations ?? []),
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+    };
+  }
+
+  async listCompletions(
+    promptId: string,
+    pageQuery: unknown,
+    limitQuery: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioCompletionPage> {
+    await this.logCtx(args, "listCompletions", true);
+    await this.requirePromptRow(promptId, ...args);
+    const parse = (value: unknown, name: string, fallback: number, max?: number): number => {
+      if (value === undefined || value === null || value === "") return fallback;
+      if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
+        throw new PromptStudioValidationError(`${name} must be a positive integer`);
+      }
+      const parsed = Number(value);
+      if (!Number.isSafeInteger(parsed) || parsed < 1 || (max !== undefined && parsed > max)) {
+        throw new PromptStudioValidationError(
+          max !== undefined
+            ? `${name} must be a positive integer up to ${max}`
+            : `${name} must be a positive integer`
+        );
+      }
+      return parsed;
+    };
+    const page = parse(pageQuery, "page", 1);
+    const limit = parse(
+      limitQuery,
+      "limit",
+      PROMPT_STUDIO_LIMITS.completionsPage,
+      PROMPT_STUDIO_LIMITS.completionsPageMax
+    );
+    const rows = (await this.completionsForPrompt(promptId, ...args)).sort(
+      (left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+    );
+    const start = (page - 1) * limit;
+    return {
+      rows: rows.slice(start, start + limit).map((row) => this.completionView(row)),
+      total: rows.length,
+    };
+  }
+
+  // ------------------------------------------------------------- model info
+
+  async modelInfo(
+    providerValue: unknown,
+    modelValue: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioModelInfo> {
+    await this.logCtx(args, "modelInfo", true);
+    if (
+      typeof providerValue !== "string" ||
+      !providerValue.trim().length ||
+      typeof modelValue !== "string" ||
+      !modelValue.trim().length
+    ) {
+      throw new PromptStudioValidationError("provider and model are required");
+    }
+    const provider = providerValue.trim();
+    const model = modelValue.trim();
+    let llm: LlmLike | undefined;
+    try {
+      llm = Service.get<any>("harness-llm") as LlmLike;
+    } catch {
+      llm = undefined;
+    }
+    let cost: CostLike | undefined;
+    try {
+      cost = Service.get<any>("harness-cost") as CostLike;
+    } catch {
+      cost = undefined;
+    }
+    const descriptor = llm?.providerDescriptor?.(provider);
+    const known =
+      !!descriptor &&
+      Array.isArray(descriptor.models) &&
+      descriptor.models.includes(model);
+    const price = cost?.priceFor?.(provider, model);
+    const contextValue =
+      descriptor?.modelCapabilities?.[model]?.contextWindow ??
+      llm?.contextWindow?.(provider, model);
+    const contextWindow =
+      typeof contextValue === "number" && Number.isFinite(contextValue) && contextValue > 0
+        ? contextValue
+        : "unknown";
+    let efforts: string[] = [];
+    try {
+      efforts = known ? llm?.effortsOf?.(provider, model) ?? [] : [];
+    } catch {
+      efforts = [];
+    }
+    let supportedParameters: string[] = [];
+    if (known) {
+      const capabilities = await this.capabilitiesFor(provider, model);
+      supportedParameters = capabilities.supported ?? [];
+    }
+    return {
+      provider,
+      model,
+      priceKnown: !!price,
+      ...(price
+        ? {
+            inputPerMillion: price.inputPerMillion,
+            outputPerMillion: price.outputPerMillion,
+            currency: price.currency,
+          }
+        : {}),
+      contextWindow,
+      efforts: [...efforts],
+      supportedParameters,
+    };
+  }
+
+  /** Compose a prompt inside the project queue and freeze the completion fields. */
+  async composeAndCreate(
+    promptId: string,
+    build: (
+      prompt: PromptStudioPrompt,
+      composed: ComposedPrompt
+    ) => Promise<PromptStudioCompletion>
+  ): Promise<PromptStudioCompletion> {
+    const prompt = await this.requirePromptRow(promptId);
+    return this.withProjectQueue(prompt.projectId, async () => {
+      const current = await this.requirePromptRow(promptId);
+      const activeIds = [
+        ...new Set(
+          (current.messages ?? []).flatMap((message) =>
+            (message.blocks ?? []).map((block) => block.activeId)
+          )
+        ),
+      ];
+      const dataIds = [
+        ...new Set(
+          (current.messages ?? []).flatMap((message) =>
+            (message.blocks ?? [])
+              .filter((block) => block.kind === "data")
+              .map((block) => block.activeId)
+          )
+        ),
+      ];
+      const versions = await this.versionsForOwners(activeIds);
+      const projectVariables = await this.projectVariables(current.projectId);
+      const itemNames = await this.itemNames(dataIds);
+      const composed = composePrompt(current, versions, projectVariables, itemNames);
+      return build(current, composed);
+    });
+  }
+
+}
+
+export { cloneJson, identifier, isPlainObject };

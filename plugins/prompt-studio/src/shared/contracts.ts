@@ -1,0 +1,178 @@
+/** Parameters stored on a prompt and frozen on a completion. */
+export interface PromptStudioParams {
+  maxTokens?: number;
+  temperature?: number;
+  topP?: number;
+  frequencyPenalty?: number;
+  presencePenalty?: number;
+  seed?: number;
+  reasoningEffort?: string;
+  webSearch?: { contextSize?: "low" | "medium" | "high" };
+  jsonMode?: boolean;
+  stop?: string[];
+}
+
+export interface PromptStudioVariant {
+  id: string;
+  name?: string;
+}
+
+export interface PromptStudioBlock {
+  id: string;
+  name?: string;
+  kind: "text" | "data";
+  datasetId?: string;
+  muted: boolean;
+  activeId: string;
+  variants: PromptStudioVariant[];
+}
+
+export interface PromptStudioMessage {
+  role: "system" | "user";
+  blocks: PromptStudioBlock[];
+}
+
+export type PromptStudioVariables = Record<string, string>;
+
+export interface PromptStudioSentMessage {
+  role: "system" | "user";
+  text: string;
+}
+
+export interface PromptStudioFragment {
+  role: "system" | "user";
+  blockId: string;
+  blockName?: string;
+  refId: string;
+  refName?: string;
+  versionId: string;
+  versionNumber: number;
+  text: string;
+}
+
+export interface PromptStudioVariableValue {
+  name: string;
+  scope: "project" | "prompt";
+  value: string;
+}
+
+export interface PromptStudioEvaluationState {
+  evaluatorId: string;
+  versionId: string;
+  status: "running" | "passed" | "failed" | "error";
+  reason?: string;
+}
+
+export type PromptStudioCompletionStatus =
+  | "queued"
+  | "running"
+  | "done"
+  | "failed"
+  | "cancelled"
+  | "interrupted";
+
+export type PromptStudioRating = "great" | "good" | "neutral" | "bad";
+
+export interface PromptStudioUsage {
+  inputTokens: number;
+  outputTokens: number;
+  totalTokens?: number;
+  cacheReadTokens?: number;
+  cacheWriteTokens?: number;
+  reasoningTokens?: number;
+  serviceTier?: string;
+}
+
+/** One prompt summary of the project list, with its count of completions. */
+export interface PromptStudioPromptSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  notes?: string;
+  revision: number;
+  provider?: string;
+  model?: string;
+  params: PromptStudioParams;
+  variables: PromptStudioVariables;
+  messages: PromptStudioMessage[];
+  createdAt: number;
+  updatedAt: number;
+  completionCount: number;
+}
+
+/** One prompt with the latest text of every variant. */
+export interface PromptStudioPromptView extends Omit<PromptStudioPromptSummary, "completionCount"> {
+  texts: Record<string, string>;
+}
+
+/** One dataset summary, with its count of items. */
+export interface PromptStudioDatasetSummary {
+  id: string;
+  projectId: string;
+  name: string;
+  prefix: string;
+  suffix: string;
+  createdAt: number;
+  updatedAt: number;
+  itemCount: number;
+}
+
+export interface PromptStudioCompletionView {
+  id: string;
+  projectId: string;
+  promptId: string;
+  batchId?: string;
+  status: PromptStudioCompletionStatus;
+  provider: string;
+  model: string;
+  answeredModel?: string;
+  params: PromptStudioParams;
+  sent: PromptStudioSentMessage[];
+  hash: string;
+  fragments: PromptStudioFragment[];
+  variables: PromptStudioVariableValue[];
+  refs: string;
+  output?: string;
+  error?: string;
+  usage?: PromptStudioUsage;
+  cost?: number;
+  currency?: string;
+  priceKnown: boolean;
+  startedAt?: number;
+  durationMs?: number;
+  rating?: PromptStudioRating;
+  archivedAt?: number;
+  evaluations: PromptStudioEvaluationState[];
+  createdAt: number;
+  updatedAt: number;
+}
+
+export interface PromptStudioCompletionPage {
+  rows: PromptStudioCompletionView[];
+  total: number;
+}
+
+/** Answer of `GET /prompt-studio/models/info`. */
+export interface PromptStudioModelInfo {
+  provider: string;
+  model: string;
+  priceKnown: boolean;
+  inputPerMillion?: number;
+  outputPerMillion?: number;
+  currency?: string;
+  contextWindow: number | "unknown";
+  efforts: string[];
+  supportedParameters: string[];
+}
+
+/** Request body accepted by `PATCH /prompt-studio/prompts/:id`. */
+export interface PromptStudioPromptPatch {
+  name?: string;
+  notes?: string;
+  provider?: string;
+  model?: string;
+  params?: PromptStudioParams;
+  messages?: PromptStudioMessage[];
+  texts?: Record<string, string>;
+  revision: number;
+}
