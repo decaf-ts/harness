@@ -222,6 +222,8 @@ function opsTasks(): TaskView[] {
       status: 'todo',
       priority: 'high',
       projectId: 'project-ops',
+      workspaceId: 'ws-ops',
+      workspaceId: 'ws-ops',
       assignee: 'ops-triage',
       branch: 'feat/ticket-classify',
       order: 0,
@@ -235,6 +237,7 @@ function opsTasks(): TaskView[] {
       status: 'in_progress',
       priority: 'medium',
       projectId: 'project-ops',
+      workspaceId: 'ws-ops',
       assignee: 'ops-orchestrator',
       workflowId: 'wf-ops-digest',
       runId: 'run-wf-1',
@@ -249,6 +252,7 @@ function opsTasks(): TaskView[] {
       status: 'in_review',
       priority: 'critical',
       projectId: 'project-ops',
+      workspaceId: 'ws-ops',
       assignee: 'ops-lead',
       order: 2,
       createdAt: STORY_NOW - 8 * HOUR,
@@ -261,6 +265,7 @@ function opsTasks(): TaskView[] {
       status: 'done',
       priority: 'low',
       projectId: 'project-ops',
+      workspaceId: 'ws-ops',
       assignee: 'ops-analyst',
       source: 'jira',
       externalId: 'OPS-412',
@@ -274,6 +279,7 @@ function opsTasks(): TaskView[] {
       status: 'backlog',
       priority: 'low',
       projectId: 'project-ops',
+      workspaceId: 'ws-ops',
       order: 4,
       createdAt: STORY_NOW - 4 * DAY,
       updatedAt: STORY_NOW - 4 * DAY,
@@ -290,6 +296,7 @@ function hrTasks(): TaskView[] {
       status: 'todo',
       priority: 'medium',
       projectId: 'project-hr',
+      workspaceId: 'ws-hr',
       assignee: 'hr-recruiter',
       order: 0,
       createdAt: STORY_NOW - DAY,
@@ -302,6 +309,7 @@ function hrTasks(): TaskView[] {
       status: 'in_progress',
       priority: 'high',
       projectId: 'project-hr',
+      workspaceId: 'ws-hr',
       assignee: 'hr-orchestrator',
       workflowId: 'wf-hr-onboarding',
       runId: 'run-wf-2',
@@ -316,6 +324,7 @@ function hrTasks(): TaskView[] {
       status: 'blocked',
       priority: 'high',
       projectId: 'project-hr',
+      workspaceId: 'ws-hr',
       assignee: 'hr-benefits',
       order: 2,
       createdAt: STORY_NOW - 2 * DAY,
@@ -328,6 +337,7 @@ function hrTasks(): TaskView[] {
       status: 'done',
       priority: 'medium',
       projectId: 'project-hr',
+      workspaceId: 'ws-hr',
       assignee: 'hr-benefits',
       source: 'jira',
       externalId: 'HR-88',
@@ -341,6 +351,7 @@ function hrTasks(): TaskView[] {
       status: 'backlog',
       priority: 'low',
       projectId: 'project-hr',
+      workspaceId: 'ws-hr',
       assignee: 'hr-recruiter',
       order: 4,
       createdAt: STORY_NOW - 5 * DAY,
@@ -2003,12 +2014,13 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
         ],
         skipped: 1,
       }),
-    tasks: (query: { status?: string; projectId?: string; parentId?: string; source?: string } = {}) =>
+    tasks: (query: { status?: string; projectId?: string; workspaceId?: string; parentId?: string; source?: string } = {}) =>
       of(
         allTasks.filter(
           (task) =>
             (!query.status || task.status === query.status) &&
             (!query.projectId || task.projectId === query.projectId) &&
+            (!query.workspaceId || task.workspaceId === query.workspaceId) &&
             (!query.parentId || task.parentId === query.parentId) &&
             (!query.source || task.source === query.source)
         )
