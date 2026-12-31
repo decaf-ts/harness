@@ -47,7 +47,8 @@ export const harnessGitChangesTheme = {
   fileListStacked: "@max-[640px]:max-h-[40%] @max-[640px]:w-full",
   diffList: "relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   diffScroll: "min-h-0 flex-1 overflow-auto overscroll-contain",
-  fileBlock: "min-w-0",
+  fileBlock:
+    "min-w-0 data-[expanded=true]:my-1 data-[expanded=true]:border-y data-[expanded=true]:border-[var(--dcf-harness-color-border)]",
   empty: "m-0 p-3 text-[var(--dcf-harness-fg-muted)]",
   links: "inline-flex items-center gap-2",
   sessionHead: "flex min-h-9 shrink-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1",

@@ -29,7 +29,9 @@ Layout and behavior:
 - Diff list: one scroll, each file row (`ngx-decaf-harness-git-file-row`) with viewed mark (viewed
   files collapse and dim; marks are keyed by repo/worktree/filter/path and drop when counts or
   status change, at most 500), open file (in the file modal, see below), file menu and inline embedded diff
-  (`ngx-decaf-harness-git-diff`). The row carries the status word (Added/Deleted/Renamed), the
+  (`ngx-decaf-harness-git-diff`). Rows of the diff list have no divider borders; a row highlights on
+  hover and focus-within, and an expanded block is separated from the rows around it by its top and
+  bottom border and a small vertical margin (`data-expanded="true"`). The row carries the status word (Added/Deleted/Renamed), the
   +N/−N totals (the embedded diff fills them in for untracked files, whose status has none) and
   the rename origin (`← old path`); the embedded diff has no header of its own. A diff is read
   only when its file is expanded; source files start open, more than 100 files or 5000 changed

@@ -29,7 +29,7 @@ export interface IHarnessGitFileRowTheme {
 }
 
 export const harnessGitFileRowTheme = {
-  root: "flex h-8 min-w-0 shrink-0 items-center gap-1 border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg)] px-1.5 text-xs text-[var(--dcf-harness-fg)]",
+  root: "flex h-8 min-w-0 shrink-0 items-center gap-1 bg-[var(--dcf-harness-bg)] px-1.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-within:bg-[var(--dcf-harness-interactive-hover)]",
   rootViewed: "opacity-60",
   rootActive: "bg-[var(--dcf-harness-interactive-hover)]",
   chevron:

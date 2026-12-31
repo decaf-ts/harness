@@ -20,7 +20,9 @@ The row shows chevron, type icon, middle-truncated name with the folder beside i
 `Deleted`, `Renamed`; a plain letter for any other non-modified status; hidden for modified),
 locale counts (`+n −m`) or "binary", then Add comment, viewed, Open (when `canOpen`, disabled for
 a deleted file) and more. Added and untracked names are green, deleted and conflicts red, others
-foreground. Every icon-only control (chevron, comment, viewed, open, menu) and the name button show the
+foreground. The row has no divider border (a flat list, like Claude Code's): it highlights with the
+interactive-hover token on hover and while any control of the row has focus, and the focus outline
+of the controls stays visible. Every icon-only control (chevron, comment, viewed, open, menu) and the name button show the
 kit tooltip `[ngx-decaf-tooltip]` with the full path (or `old → new` for a rename), so a narrow panel
 with the folder hidden still identifies each row; no element of the row carries a native `title`, so
 no native tooltip shows over the kit one. Theme classes live in `theme.ts`.
