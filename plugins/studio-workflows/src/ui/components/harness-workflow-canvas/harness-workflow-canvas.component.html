@@ -717,16 +717,16 @@
                 }
               </div>
 
-              @if (live.pendingNodeId && live.status === 'awaiting_human') {
-                <div [class]="theme.gate" role="group" data-testid="workflow-run-pending">
-                  <span>{{ 'harness.workflow.run.gate' | translate }}: {{ live.pendingNodeId }}</span>
-                  @for (option of live.pendingOptions ?? []; track option) {
+              @for (gateId of pendingGateIds(live); track gateId) {
+                <div [class]="theme.gate" role="group" [attr.data-testid]="'workflow-run-pending-' + gateId">
+                  <span>{{ 'harness.workflow.run.gate' | translate }}: {{ gateLabel(gateId) }}</span>
+                  @for (option of gateOptions(live, gateId); track option) {
                     <ngx-decaf-button
                       type="button"
-                      [unstyled]="true"
-                      [className]="theme.button"
-                      [attr.data-testid]="'workflow-run-resume-' + option"
-                      (clickEvent)="resume(option)"
+                      fill="outline"
+                      size="small"
+                      [attr.data-testid]="'workflow-run-resume-' + gateId + '-' + option"
+                      (clickEvent)="resume(option, gateId)"
                     >
                       {{ option }}
                     </ngx-decaf-button>

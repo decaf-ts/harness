@@ -55,7 +55,7 @@ store and the run to open. Styling comes from
 | `agentOptions` | Computed | Select options: the `pickAgent` placeholder entry plus one entry per `agents` profile. |
 | `fieldId(key)` | - | Builds a uid-derived control id (`<uid>-<key>`), unique per instance. |
 | `valueOf(value)` | - | Reads the string from a library field event detail (`{ value }`) or bare value. |
-| `exec` | Computed | `{ maxOut, exit, cap, retries, retrySeconds, timeout }` display strings from `config` (numeric fields read as text too, `"2,000"`, `"$0.05"`; defaults `retries` `0`, `retrySeconds` `30`). Tools, runner and persona are not offered; a document's existing `config` values stay and are kept by `patchConfig`. |
+| `exec` | Computed | `{ maxOut, exit, cap, retries, retrySeconds, timeout, atOnce }` display strings from `config` (numeric fields read as text too, `"2,000"`, `"$0.05"`; defaults `retries` `0`, `retrySeconds` `30`, `atOnce` `4`). Tools, runner and persona are not offered; a document's existing `config` values stay and are kept by `patchConfig`. |
 | `failureTarget` | `undefined` | Input; label or id of the block the edge `failed` from this block leads to; absent shows `exec.onFailureEnds`. |
 | `patch(patch)` | - | Emits `{ id, patch }` for the bound block. |
 | `patchConfig(patch)` | - | Merges into the current config and drops empty keys (see below). |
@@ -78,6 +78,7 @@ store and the run to open. Styling comes from
 | `command` | Command textarea (`ngx-decaf-text-area [rows]="4"`), help under it (`commandHelp` with `{ example: "{{last}}" }`, in the `empty` theme slot), shared execution & governance group (`inspector-exec`) with time limit (`config.timeoutMinutes`, facts `inspector-command-facts`), tries, seconds between tries, failure route text, facts line (`commandFacts`, in the `empty` theme slot), folder line (`folder` with `{ name }`, or `noFolder` when `projectName` is empty), and the block's result in the open run (`lastResult`: status, and its output or error) when `result` is set. |
 | `branch` | Condition input. |
 | `human` | Options input (`block.options.join(', ')`). |
+| `parallel` | Blocks at the same time (`ngx-decaf-input type="number"`, `inspector-parallel-at-once`) writing `config.atOnce` (whole number 1 to 8, 4 when absent), with its help (`inspector-parallel-at-once-help`). |
 | `notify` | Message input. |
 
 ## Config merge and comma parsing
@@ -87,7 +88,7 @@ store and the run to open. Styling comes from
   string. Siblings keep their values until the parent applies the emitted patch.
 - `patchOptions` splits on `,`, trims each entry and filters empties, so `"approve, reject, "`
   emits `['approve', 'reject']`.
-- `setLimit(field, value)` writes a finite number when the text parses (also `"2,000"` and `"$0.05"`), keeps the raw string otherwise and deletes the key when empty; `setTimeoutMinutes` delegates to it.
+- `setLimit(field, value)` writes a finite number when the text parses (also `"2,000"` and `"$0.05"`), keeps the raw string otherwise and deletes the key when empty; it serves `maxOutputTokens`, `cap`, `timeoutMinutes`, `retries`, `retrySeconds` and `atOnce`; `setTimeoutMinutes` delegates to it.
 - `setMakesCards` reads `{ value }` (`'true'` / `'false'`) or a boolean, sets
   `config.makesCards: true` when on and deletes the key when off, emitting
   `{ config }` with the sibling keys preserved.
@@ -101,7 +102,7 @@ Every string renders through `DcfTranslatePipe`; the keys live in both
 makesCardsHelp, command, commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder,
 condition, options, message, remove, routing.label, routing.block, routing.cheap,
 routing.fallback, routing.agent, exec.label, exec.maxOut, exec.exit, exec.cap, exec.onCap,
-exec.exitHelp, exec.retries, exec.retrySeconds, exec.onFailure, exec.onFailureEnds}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
+exec.exitHelp, exec.retries, exec.retrySeconds, exec.onFailure, exec.onFailureEnds, atOnce, atOnceHelp}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
 task.*, ticket.*, github.*, says.*, next, listsFailed, events.*, atOnce, perHour, perHourHelp,
 publishFirst, any}`.
 
@@ -133,6 +134,7 @@ publishFirst, any}`.
 | `inspector-trigger-says`, `-next`, `-stop`, `-lists-failed`, `-publish-first` | Sentence, next time, stop note alert, lists failure hint, publish-first hint. |
 | `inspector-events-open`, `inspector-events-modal`, `inspector-events-list`, `inspector-events-empty`, `inspector-events-retry` | Events button, modal, rows list, empty state and first-page retry. |
 | `inspector-trigger-at-once`, `inspector-trigger-per-hour`, `inspector-trigger-per-hour-help` | Limits inputs and helper text (shown when `trigger` is set). |
+| `inspector-parallel-at-once`, `inspector-parallel-at-once-help` | Parallel `ngx-decaf-input` host writing `config.atOnce` and its helper text (`parallel`). |
 | `inspector-event-<id>`, `inspector-event-run-<id>` | One received-event row and its run button when `runId` exists. |
 | `inspector-trigger-badge` | Not on the inspector; the bar badge on the canvas shares the trigger keys. |
 

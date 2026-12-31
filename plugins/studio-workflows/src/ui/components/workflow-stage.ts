@@ -39,6 +39,8 @@ export interface WorkflowStageView {
 export interface WorkflowStageInputs {
   selectedNodeId?: string;
   pendingNodeId?: string;
+  /** Every gate that waits; `pendingNodeId` is still read when it is absent. */
+  pendingNodeIds?: string[];
   blocks?: WorkflowLiveBlock[];
   costByBlock?: Record<string, WorkflowBlockCost>;
 }
@@ -123,6 +125,13 @@ export function buildWorkflowStage(document: WorkflowDocument, inputs: WorkflowS
   for (const block of inputs.blocks ?? []) {
     if (block.nodeId) statusByNode.set(block.nodeId, block.status);
   }
+  const pendingIds = new Set<string>(
+    inputs.pendingNodeIds?.length
+      ? inputs.pendingNodeIds
+      : inputs.pendingNodeId
+        ? [inputs.pendingNodeId]
+        : []
+  );
 
   const perColumn = new Map<number, number>();
   const positions = new Map<string, { x: number; y: number }>();
@@ -156,7 +165,7 @@ export function buildWorkflowStage(document: WorkflowDocument, inputs: WorkflowS
       hasIncoming: incoming.has(node.id),
       hasOutgoing: outgoing.has(node.id),
       selected: node.id === inputs.selectedNodeId,
-      held: node.id === inputs.pendingNodeId,
+      held: pendingIds.has(node.id),
       status: statusByNode.get(node.id),
       cost: inputs.costByBlock?.[node.id],
     };

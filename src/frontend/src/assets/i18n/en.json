@@ -1172,7 +1172,9 @@
         "folder": "Folder of {name}",
         "noFolder": "No project: a command has no folder to run in.",
         "makesCards": "It may make cards on the board",
-        "makesCardsHelp": "They wait in the first column until you move them."
+        "makesCardsHelp": "They wait in the first column until you move them.",
+        "atOnce": "Blocks at the same time",
+        "atOnceHelp": "Its paths run together. A Merge waits for all of them."
       },
       "stage": {
         "tone": {

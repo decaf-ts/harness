@@ -640,6 +640,28 @@
       </div>
     }
 
+    @if (block()!.kind === 'parallel') {
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('parallel-at-once')"
+          [label]="'harness.workflow.inspector.atOnce'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          [for]="fieldId('parallel-at-once')"
+          [name]="'parallel-at-once'"
+          [className]="theme.input"
+          data-testid="inspector-parallel-at-once"
+          [value]="exec().atOnce"
+          (inputEvent)="setLimit('atOnce', $event)"
+        ></ngx-decaf-input>
+        <p [class]="theme.hint" data-testid="inspector-parallel-at-once-help">
+          {{ 'harness.workflow.inspector.atOnceHelp' | translate }}
+        </p>
+      </div>
+    }
+
     @if (block()!.kind === 'command') {
       <div [class]="theme.field">
         <ngx-decaf-label

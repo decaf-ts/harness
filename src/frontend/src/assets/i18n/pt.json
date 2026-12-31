@@ -1172,7 +1172,9 @@
         "folder": "Pasta de {name}",
         "noFolder": "Sem projeto: o comando não tem pasta onde correr.",
         "makesCards": "Pode criar cartões no quadro",
-        "makesCardsHelp": "Esperam na primeira coluna até você os mover."
+        "makesCardsHelp": "Esperam na primeira coluna até você os mover.",
+        "atOnce": "Blocos ao mesmo tempo",
+        "atOnceHelp": "Os caminhos correm juntos. Uma Junção espera por todos."
       },
       "stage": {
         "tone": {

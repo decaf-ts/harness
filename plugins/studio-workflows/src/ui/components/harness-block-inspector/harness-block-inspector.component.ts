@@ -300,6 +300,7 @@ export class HarnessBlockInspector implements IDecafComponent {
       retries: limit(config["retries"], "0"),
       retrySeconds: limit(config["retrySeconds"], "30"),
       timeout: limit(config["timeoutMinutes"]),
+      atOnce: limit(config["atOnce"], "4"),
     };
   });
 
@@ -413,12 +414,18 @@ export class HarnessBlockInspector implements IDecafComponent {
    * @description Write one numeric limit of the block, dropping an empty value.
    * @summary A readable number is stored as a number; other text is stored as
    * written so the validation can name the problem.
-   * @param {"maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds"} field - the config field to write.
+   * @param {"maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds" | "atOnce"} field - the config field to write.
    * @param {unknown} value - the number field event detail or bare value.
    * @return {void}
    */
   setLimit(
-    field: "maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds",
+    field:
+      | "maxOutputTokens"
+      | "cap"
+      | "timeoutMinutes"
+      | "retries"
+      | "retrySeconds"
+      | "atOnce",
     value: unknown
   ): void {
     const raw = this.valueOf(value).trim();
