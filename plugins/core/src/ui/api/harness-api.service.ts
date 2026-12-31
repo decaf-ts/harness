@@ -349,6 +349,13 @@ export class HarnessUiApi {
     return this.http.get<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}`));
   }
 
+  /**
+   * @description Read the tasks, filtered server-side by the fields given.
+   * @param {{ status?: string; projectId?: string; workspaceId?: string; parentId?: string; source?: string }} [query] - filters; `workspaceId` keeps only the tasks of that workspace.
+   * @return {Observable<TaskView[]>} the tasks that match the filters.
+   * @method
+   * @memberOf HarnessUiApi
+   */
   tasks(
     query: { status?: string; projectId?: string; workspaceId?: string; parentId?: string; source?: string } = {}
   ): Observable<TaskView[]> {
