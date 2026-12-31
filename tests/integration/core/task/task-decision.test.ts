@@ -890,4 +890,32 @@ describe("TaskFlowService with the person deciding (fakes)", () => {
       expect((await unit.tasks.get(task.id)).status).toBe("in_review");
     }
   });
+
+  it("the evidence of a check has its run", async () => {
+    const task = await createTask({
+      title: "Evidence run",
+      status: "in_review",
+      kind: "code",
+      workspaceId,
+    });
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "check",
+      author: "program",
+      text: "tail",
+      facts: { name: "types", result: "fail", seconds: 2, run: "run-1" },
+    });
+    await unit.tasks.say({
+      taskId: task.id,
+      kind: "check",
+      author: "program",
+      text: "old",
+      facts: { name: "lint", result: "pass", seconds: 1 },
+    });
+    const evidence = await flow.evidence(task.id);
+    expect(evidence.checks).toEqual([
+      { name: "types", result: "fail", seconds: 2, tail: "tail", run: "run-1" },
+      { name: "lint", result: "pass", seconds: 1, tail: "old" },
+    ]);
+  });
 });
