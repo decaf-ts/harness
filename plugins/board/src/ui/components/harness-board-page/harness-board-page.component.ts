@@ -85,7 +85,6 @@ import {
 import type {
   CostProjection,
   HarnessCostRow,
-  HarnessCostTotals,
   TaskEvidenceCheck,
   TaskFinished,
   TaskMessageView,
