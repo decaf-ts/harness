@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import type { IncomingMessage, ServerResponse } from "node:http";
+import { isIP } from "node:net";
 import { Service } from "@decaf-ts/core";
 import {
   isRemoteEntryRequest,
@@ -121,23 +122,92 @@ export function hasBearerToken(request: IncomingMessage): boolean {
 }
 
 /**
- * @description Peer address of a request, for attempt limits and logs
- * @summary Uses the first `x-forwarded-for` entry when a proxy wrote one, so a
- * forwarded request counts as the computer it was forwarded for; else the socket
- * address.
+ * @description The peer address of a request, with whether it is this computer
+ * @summary Attempt limits and logs read this one answer. The socket peer is
+ * the source of truth; an `x-forwarded-for` address is honoured only when the
+ * socket peer is loopback and the request came through the remote entry (the
+ * one trusted forwarder), the entry validates as an IP, and a header-supplied
+ * loopback value is never used: a direct client cannot make itself this
+ * computer.
+ * @interface PeerAddress
+ * @category Server
+ */
+export interface PeerAddress {
+  /** Normalized IP address of the peer, or `"unknown"`. */
+  readonly address: string;
+  /** True only when the socket peer is this computer and no forward was trusted. */
+  readonly loopback: boolean;
+}
+
+function normalizeIp(raw: string | undefined): string | undefined {
+  const value = (raw ?? "").trim();
+  if (!value) return undefined;
+  if (value.toLowerCase().startsWith("::ffff:")) {
+    const v4 = value.slice(7);
+    if (isIP(v4) === 4) return v4;
+  }
+  return value;
+}
+
+/**
+ * @description Whether an address is a loopback IP of this computer
+ * @param {string | undefined} raw - address text.
+ * @return {boolean} true for a valid loopback IPv4/IPv6 address.
+ * @function isLoopbackIpAddress
+ * @category Server
+ */
+export function isLoopbackIpAddress(raw: string | undefined): boolean {
+  const address = normalizeIp(raw);
+  if (!address) return false;
+  const family = isIP(address);
+  if (family === 4) return /^127\./.test(address);
+  if (family === 6) {
+    const lower = address.toLowerCase();
+    return lower === "::1" || lower === "0:0:0:0:0:0:0:1";
+  }
+  return false;
+}
+
+function firstForwardedIp(request: IncomingMessage): string | undefined {
+  const raw = request.headers?.["x-forwarded-for"];
+  const header = Array.isArray(raw) ? raw.join(",") : raw;
+  if (typeof header !== "string") return undefined;
+  const first = header.split(",")[0]?.trim();
+  if (!first) return undefined;
+  const address = normalizeIp(first);
+  return address && isIP(address) !== 0 ? address : undefined;
+}
+
+/**
+ * @description The peer address and whether it is this computer
  * @param {IncomingMessage} request - the request.
- * @return {string | undefined} the peer address.
+ * @return {PeerAddress} normalized address and loopback flag.
+ * @function peerOf
+ * @category Server
+ */
+export function peerOf(request: IncomingMessage): PeerAddress {
+  const socketAddress = normalizeIp(request.socket?.remoteAddress);
+  if (!socketAddress) return { address: "unknown", loopback: false };
+  const socketLoopback = isLoopbackIpAddress(socketAddress);
+  if (socketLoopback && isRemoteEntryRequest(request)) {
+    const forwarded = firstForwardedIp(request);
+    if (forwarded && !isLoopbackIpAddress(forwarded)) {
+      return { address: forwarded, loopback: false };
+    }
+  }
+  return { address: socketAddress, loopback: socketLoopback };
+}
+
+/**
+ * @description Peer address of a request, for attempt limits and logs
+ * @param {IncomingMessage} request - the request.
+ * @return {string | undefined} the normalized peer address.
  * @function peerAddressOf
  * @category Server
  */
 export function peerAddressOf(request: IncomingMessage): string | undefined {
-  const raw = request.headers?.["x-forwarded-for"];
-  const header = Array.isArray(raw) ? raw.join(",") : raw;
-  if (typeof header === "string" && header.trim().length > 0) {
-    const first = header.split(",")[0]?.trim();
-    if (first) return first;
-  }
-  return request.socket?.remoteAddress;
+  const peer = peerOf(request);
+  return peer.address === "unknown" ? undefined : peer.address;
 }
 
 /**

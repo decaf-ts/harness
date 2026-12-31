@@ -14,6 +14,7 @@ import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import WebSocket from "ws";
 import { markRemoteEntry, withRemoteVisitor, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
+import { UPDATES_CODE } from "../../../src/shared/updates";
 import {
   bootHarness,
   PLUGIN_FIXTURES_ROOT,
@@ -682,7 +683,7 @@ describe("account door [C12]", () => {
     expect((await request(`${base}/sessions`, { headers: cookieHeader(first) })).status).toBe(401);
     expect(await waitEnded(stream.ended)).toBe(true);
     expect(await waitEnded(updates.ended)).toBe(true);
-    expect(await waitClosed(socket)).toBeDefined();
+    expect(await waitClosed(socket)).toBe(UPDATES_CODE.session);
     expect((await request(`${base}/sessions`, { headers: cookieHeader(second) })).status).toBe(200);
     expect(await waitEnded(otherStream.ended, 300)).toBe(false);
     otherStream.close();

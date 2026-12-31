@@ -179,7 +179,7 @@ export class WebSocketUpdates {
       tokenAdmitted: false,
       close: () => {
         try {
-          socket.close(UPDATES_CODE.token, "token");
+          socket.close(UPDATES_CODE.session, "session ended");
         } catch {
           socket.terminate();
         }

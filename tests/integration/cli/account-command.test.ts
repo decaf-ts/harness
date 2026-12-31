@@ -5,7 +5,7 @@
  */
 import "reflect-metadata";
 import { spawn } from "node:child_process";
-import { mkdtempSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
@@ -201,5 +201,17 @@ describe("[C14] harness account set applies to a running server without a restar
       body: JSON.stringify({ username: USERNAME, password: NEW_PASSWORD }),
     });
     expect(newLogin.status).toBe(200);
+  });
+
+  test("[C14] account set does not rename the existing account", async () => {
+    const renamed = await runAccountSet(dir, home, "renamed-horse-9", "renamed");
+    expect(renamed.code).not.toBe(0);
+    expect(`${renamed.stdout}${renamed.stderr}`).not.toContain("renamed-horse-9");
+    const owner = JSON.parse(readFileSync(join(dir, "fs", "harness_accounts", "owner.json"), "utf8")) as {
+      record: { username: string };
+    };
+    expect(owner.record.username).toBe(USERNAME);
+    const sameName = await runAccountSet(dir, home, "renamed-horse-9", USERNAME);
+    expect(sameName.code).toBe(0);
   });
 });

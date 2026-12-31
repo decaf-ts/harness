@@ -329,7 +329,10 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
  * `TerminalInteraction`, `WorkflowRoleConfiguration`, `WorkflowPreferences`,
  * `WorkflowPotetoMode`, `BrowserSettings`) stay off as well: their bundle services own
  * validation, event append, and merge-on-update behavior, and each has a
- * hand-written HTTP or tool surface. Caller `overrides` are merged on top of
+ * hand-written HTTP or tool surface. `Account`/`AccountSession` stay off: the
+ * account is managed only through the `/auth/*` routes and the command line,
+ * and a session row is keyed by a hash of the cookie value with no CRUD or
+ * tool surface. Caller `overrides` are merged on top of
  * the defaults except `Attachment`, which is always forced off.
  * @param {Record<string, boolean | string[]>} [overrides] - optional per-model exposure overrides.
  * @return {Record<string, boolean | string[]>} the resolved controller exposure map.

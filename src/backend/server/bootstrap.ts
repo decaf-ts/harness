@@ -1268,7 +1268,8 @@ function isAuthPath(rawUrl: string | undefined): boolean {
  * non-loopback bind fails closed instead of exposing REST routes. Requests
  * that belong to the other surfaces are delegated untouched: live event
  * streams (see {@link isStreamPath}) are handled by the stream guard, the
- * `/host` surface keeps its own host auth, and the public image reads
+ * `/host` surface keeps its own host auth, the `/auth/*` account routes apply
+ * their own door rules (see {@link isAuthPath}), and the public image reads
  * `GET /branding/logo` / `GET /branding/favicon` are exempt because `<img>`
  * and `<link rel="icon">` cannot present the bearer token (see
  * {@link isBrandingAssetReadPath}); every other branding request stays

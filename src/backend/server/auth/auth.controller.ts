@@ -17,7 +17,7 @@ import {
   forwardedFromAnotherComputer,
   hasBearerToken,
   isLoopbackBind,
-  peerAddressOf,
+  peerOf,
 } from "./account-gate";
 import {
   clearSessionCookie,
@@ -203,11 +203,13 @@ export class AuthController {
       return;
     }
     try {
+      const peer = peerOf(request as never);
       const issue = await accounts.login(
         {
           username: body.username,
           password: body.password,
-          address: peerAddressOf(request as never),
+          address: peer.address,
+          loopback: peer.loopback,
         },
         this.context
       );
@@ -232,7 +234,7 @@ export class AuthController {
       const result = accounts
         ? await accounts.logout(
             cookie?.token,
-            { address: peerAddressOf(request as never) },
+            { address: peerOf(request as never).address },
             this.context
           )
         : {};
@@ -314,7 +316,7 @@ export class AuthController {
         {
           username: body.username,
           password: body.password,
-          address: peerAddressOf(request as never),
+          address: peerOf(request as never).address,
         },
         this.context
       );
@@ -365,11 +367,13 @@ export class AuthController {
       return;
     }
     try {
+      const peer = peerOf(request as never);
       const issue = await accounts.changePassword(
         {
           current: body.current,
           password: body.password,
-          address: peerAddressOf(request as never),
+          address: peer.address,
+          loopback: peer.loopback,
         },
         this.context
       );

@@ -565,7 +565,7 @@ export class AccountService extends Service {
 
   /**
    * @description Create the account once
-   * @param {{ username: unknown; password: unknown; address?: string }} input - credentials.
+   * @param {{ username: unknown; password: unknown; address?: string; loopback?: boolean }} input - credentials.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<SessionIssue>} the new account and the caller's session.
    * @throws {HarnessError} 400 invalid credentials, 409 the account exists, 503 unreadable.
@@ -617,26 +617,32 @@ export class AccountService extends Service {
    * @description Reserve one credential attempt for an address
    * @summary Counted before the hash is computed. Five failures in fifteen
    * minutes lock the address, answering `Retry-After` for fifteen minutes;
-   * addresses outside this computer also share a limit of fifty.
+   * addresses outside this computer also share a limit of fifty. Whether the
+   * address is this computer is decided by the caller from the socket peer
+   * (`peerOf`), never from a forwarded header alone; without an explicit answer
+   * the address text is classified. Stale buckets are dropped on every write.
    * @param {string | undefined} address - peer address of the request.
+   * @param {boolean} [loopback] - whether the peer is this computer.
    * @return {AttemptTicket} whether the attempt may run and how to settle it.
    * @method
    */
-  reserveAttempt(address: string | undefined): AttemptTicket {
+  reserveAttempt(address: string | undefined, loopback?: boolean): AttemptTicket {
     const now = Date.now();
     const peer = address && address.length > 0 ? address : "unknown";
-    const loopback = isLoopbackPeer(address);
+    const isLocal = loopback ?? isLoopbackPeer(address);
+    for (const [entryKey, entry] of [...this.attempts]) {
+      const stale =
+        entry.lockedUntil !== 0
+          ? entry.lockedUntil <= now
+          : now - entry.firstAt >= ATTEMPT_WINDOW_MS;
+      if (stale) this.attempts.delete(entryKey);
+    }
     const key = `addr:${peer}`;
     const existing = this.attempts.get(key);
-    if (existing) {
-      if (existing.lockedUntil > now) {
-        return this.denied(existing.lockedUntil - now);
-      }
-      if (existing.lockedUntil !== 0 || now - existing.firstAt >= ATTEMPT_WINDOW_MS) {
-        this.attempts.delete(key);
-      }
+    if (existing?.lockedUntil && existing.lockedUntil > now) {
+      return this.denied(existing.lockedUntil - now);
     }
-    let shared = loopback ? undefined : this.sharedOutside;
+    let shared = isLocal ? undefined : this.sharedOutside;
     if (shared) {
       if (shared.lockedUntil > now) return this.denied(shared.lockedUntil - now);
       if (shared.lockedUntil !== 0 || now - shared.firstAt >= ATTEMPT_WINDOW_MS) {
@@ -657,8 +663,9 @@ export class AccountService extends Service {
     bucket.count += 1;
     if (bucket.count >= ADDRESS_LIMIT) bucket.lockedUntil = now + ATTEMPT_WINDOW_MS;
     this.attempts.set(key, bucket);
-    if (!loopback) {
-      const sharedBucket: AttemptBucket = shared ?? { count: 0, firstAt: now, lockedUntil: 0 };
+    let sharedBucket: AttemptBucket | undefined;
+    if (!isLocal) {
+      sharedBucket = shared ?? { count: 0, firstAt: now, lockedUntil: 0 };
       sharedBucket.count += 1;
       if (sharedBucket.count >= SHARED_LIMIT) {
         sharedBucket.lockedUntil = now + ATTEMPT_WINDOW_MS;
@@ -666,17 +673,23 @@ export class AccountService extends Service {
       this.sharedOutside = sharedBucket;
     }
     let settled = false;
-    const releaseFromShared = (): void => {
-      if (loopback || !this.sharedOutside) return;
-      this.sharedOutside.count = Math.max(0, this.sharedOutside.count - bucket.count);
+    const adjustShared = (amount: number): void => {
+      if (isLocal || !sharedBucket || this.sharedOutside !== sharedBucket) return;
+      sharedBucket.count = Math.max(0, sharedBucket.count - amount);
+      if (sharedBucket.count === 0) {
+        if (this.sharedOutside === sharedBucket) this.sharedOutside = undefined;
+      } else if (sharedBucket.lockedUntil !== 0 && sharedBucket.count < SHARED_LIMIT) {
+        sharedBucket.lockedUntil = 0;
+      }
     };
     return {
       allowed: true,
       commitSuccess: () => {
         if (settled) return;
         settled = true;
+        const cleared = bucket.count;
         if (this.attempts.get(key) === bucket) this.attempts.delete(key);
-        releaseFromShared();
+        adjustShared(cleared);
       },
       release: () => {
         if (settled) return;
@@ -687,7 +700,7 @@ export class AccountService extends Service {
         } else if (bucket.lockedUntil !== 0 && bucket.count < ADDRESS_LIMIT) {
           bucket.lockedUntil = 0;
         }
-        releaseFromShared();
+        adjustShared(1);
       },
     };
   }
@@ -703,21 +716,21 @@ export class AccountService extends Service {
 
   /**
    * @description Verify credentials and sign in
-   * @param {{ username: unknown; password: unknown; address?: string }} input - credentials.
+   * @param {{ username: unknown; password: unknown; address?: string; loopback?: boolean }} input - credentials.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<SessionIssue>} the new session of the caller.
    * @throws {HarnessError} 401 wrong credentials, 409 no account, 429 locked out, 503 unreadable.
    * @method
    */
   async login(
-    input: { username: unknown; password: unknown; address?: string },
+    input: { username: unknown; password: unknown; address?: string; loopback?: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<SessionIssue> {
     if (typeof input.username !== "string" || typeof input.password !== "string") {
       throw new HarnessError("A user name and a password are required", "ValidationError", 400);
     }
     const { log } = await this.logCtx(args, "login", true);
-    const ticket = this.reserveAttempt(input.address);
+    const ticket = this.reserveAttempt(input.address, input.loopback);
     if (!ticket.allowed) {
       log.warn("Sign-in refused", { address: input.address ?? "unknown", locked: true });
       throw new AccountAttemptLimitError(ticket.retryAfter ?? 900);
@@ -780,14 +793,14 @@ export class AccountService extends Service {
    * @description Change the password of the signed-in account
    * @summary Needs the current password; ends every other session and its
    * connections, and issues a new cookie to the caller.
-   * @param {{ current: unknown; password: unknown; address?: string }} input - passwords.
+   * @param {{ current: unknown; password: unknown; address?: string; loopback?: boolean }} input - passwords.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @return {Promise<SessionIssue>} the new session of the caller.
    * @throws {HarnessError} 400 invalid, 401 wrong current password, 404 no account, 429 limited, 503 unreadable.
    * @method
    */
   async changePassword(
-    input: { current: unknown; password: unknown; address?: string },
+    input: { current: unknown; password: unknown; address?: string; loopback?: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<SessionIssue> {
     if (typeof input.current !== "string") {
@@ -795,7 +808,7 @@ export class AccountService extends Service {
     }
     const password = normalizePassword(input.password);
     const { log } = await this.logCtx(args, "changePassword", true);
-    const ticket = this.reserveAttempt(input.address);
+    const ticket = this.reserveAttempt(input.address, input.loopback);
     if (!ticket.allowed) {
       log.warn("Password change refused", {
         address: input.address ?? "unknown",
@@ -877,6 +890,17 @@ export class AccountService extends Service {
     return this.exclusive(async () => {
       const state = await this.state(true);
       if (state.kind === "error") throw new AccountReadError();
+      if (
+        state.kind === "account" &&
+        requested !== undefined &&
+        requested !== state.account.username
+      ) {
+        throw new HarnessError(
+          "The user name of the existing account cannot be changed; account set replaces only its password",
+          "ValidationError",
+          400
+        );
+      }
       const now = Date.now();
       const salt = newSalt();
       const passwordHash = await hashPassword(password, salt);
@@ -913,7 +937,6 @@ export class AccountService extends Service {
       const current = state.account;
       const next = new Account({
         ...current,
-        username: requested ?? current.username,
         salt,
         passwordHash,
         cookieKey: randomBytes(18).toString("base64url"),

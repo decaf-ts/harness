@@ -102,6 +102,7 @@ export const UPDATES_CODE = {
   stopping: 1001,
   badMessage: 1008,
   token: 4401,
+  session: 4402,
 } as const;
 
 /**

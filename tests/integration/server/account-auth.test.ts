@@ -8,13 +8,13 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer as createHttpServer, request as httpRequest, type IncomingMessage, type ServerResponse } from "node:http";
 import type { AddressInfo } from "node:net";
-import { tmpdir } from "node:os";
+import { networkInterfaces, tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, describe, expect, test, vi } from "vitest";
 import { Service } from "@decaf-ts/core";
 import { markRemoteEntry, withRemoteVisitor, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
-import type { AccountService } from "../../../src/backend/core/account/AccountService";
+import { AccountService } from "../../../src/backend/core/account/AccountService";
 import {
   bootHarness,
   request,
@@ -221,6 +221,55 @@ function wrapperPut(port: number, path: string, headers: Record<string, string>,
   });
 }
 
+function wrapperRequest(port: number, method: string, path: string, headers: Record<string, string>, body?: unknown): Promise<Response> {
+  return new Promise((resolve, reject) => {
+    const payload = body === undefined ? undefined : JSON.stringify(body);
+    const req = httpRequest(
+      {
+        host: "127.0.0.1",
+        port,
+        method,
+        path,
+        headers: {
+          host: `127.0.0.1:${port}`,
+          ...(payload !== undefined ? { "content-type": "application/json", "content-length": String(Buffer.byteLength(payload)) } : {}),
+          ...headers,
+        },
+      },
+      (res) => {
+        const chunks: Buffer[] = [];
+        res.on("data", (chunk) => chunks.push(chunk));
+        res.on("end", () => {
+          const text = Buffer.concat(chunks).toString("utf8");
+          resolve(new Response(text, { status: res.statusCode ?? 0, headers: res.headers as any }));
+        });
+      }
+    );
+    req.on("error", reject);
+    if (payload !== undefined) req.write(payload);
+    req.end();
+  });
+}
+
+function lanAddress(): string | undefined {
+  for (const entries of Object.values(networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family === "IPv4" && !entry.internal) return entry.address;
+    }
+  }
+  return undefined;
+}
+
+function entryLogin(port: number, forwarded: string, password: string): Promise<Response> {
+  return wrapperRequest(
+    port,
+    "POST",
+    "/auth/login",
+    { "x-test-device": "entry", "x-forwarded-for": forwarded },
+    { username: USERNAME, password }
+  );
+}
+
 describe("account creation", () => {
   test("[C7] PUT /auth/account creates once with 201 and a cookie, and two at once give one 201 and one 409", async () => {
     const loopback = await boot();
@@ -364,49 +413,119 @@ describe("login", () => {
   });
 
   test("[C11] five wrong then right is 429, parallel wrong hashes at most five, outside addresses share fifty and success clears", async () => {
-    const server = await boot();
-    const base = server.base;
-    await createAccount(base, {}, USERNAME, PASSWORD);
-
+    const locked = await boot();
+    await createAccount(locked.base, {}, USERNAME, PASSWORD);
     for (let attempt = 0; attempt < 5; attempt += 1) {
-      expect((await login(base, { username: USERNAME, password: `wrong-${attempt}-xx` })).status).toBe(401);
+      expect((await login(locked.base, { username: USERNAME, password: `wrong-${attempt}-xx` })).status).toBe(401);
     }
-    const locked = await login(base, { username: USERNAME, password: PASSWORD });
-    expect(locked.status).toBe(429);
-    const retryAfter = Number(locked.headers.get("retry-after"));
+    const refused = await login(locked.base, { username: USERNAME, password: PASSWORD });
+    expect(refused.status).toBe(429);
+    const retryAfter = Number(refused.headers.get("retry-after"));
     expect(Number.isInteger(retryAfter)).toBe(true);
     expect(retryAfter).toBeGreaterThan(800);
+    await close(locked);
 
-    const clearing = { "x-forwarded-for": "127.0.0.77" };
-    for (let attempt = 0; attempt < 2; attempt += 1) {
-      expect((await login(base, { username: USERNAME, password: "wrong-pass-xx" }, clearing)).status).toBe(401);
-    }
-    expect((await login(base, { username: USERNAME, password: PASSWORD }, clearing)).status).toBe(200);
-    for (let attempt = 0; attempt < 4; attempt += 1) {
-      expect((await login(base, { username: USERNAME, password: "wrong-pass-xx" }, clearing)).status).toBe(401);
-    }
-
-    const parallel = { "x-forwarded-for": "127.0.0.88" };
-    const answers = await Promise.all(
-      Array.from({ length: 20 }, () => login(base, { username: USERNAME, password: "wrong-pass-xx" }, parallel))
-    );
-    const statuses = answers.map((answer) => answer.status);
-    expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(5);
-    expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(15);
-
-    const shared = await Promise.all(
-      Array.from({ length: 51 }, (_, index) =>
+    // A loopback-looking X-Forwarded-For from a direct client is not this computer.
+    const spoof = await boot();
+    await createAccount(spoof.base, {}, USERNAME, PASSWORD);
+    const spoofed = await Promise.all(
+      Array.from({ length: 60 }, (_, index) =>
         login(
-          base,
+          spoof.base,
           { username: USERNAME, password: "wrong-pass-xx" },
-          { "x-forwarded-for": `203.0.113.${index + 1}` }
+          { "x-forwarded-for": `127.1.${index}.1` }
         )
       )
     );
-    const sharedStatuses = shared.map((answer) => answer.status);
-    expect(sharedStatuses.filter((status) => status === 401).length).toBe(50);
-    expect(sharedStatuses.filter((status) => status === 429).length).toBe(1);
+    const spoofStatuses = spoofed.map((answer) => answer.status);
+    expect(spoofStatuses.filter((status) => status === 401).length).toBe(5);
+    expect(spoofStatuses.filter((status) => status === 429).length).toBe(55);
+    expect(
+      (
+        await login(
+          spoof.base,
+          { username: USERNAME, password: PASSWORD },
+          { "x-forwarded-for": "127.1.200.1" }
+        )
+      ).status
+    ).toBe(429);
+    await close(spoof);
+
+    const lan = lanAddress();
+    if (lan) {
+      const token = "tok-account-auth-c11";
+      const remote = await boot({ host: "0.0.0.0", token });
+      await createAccount(remote.base, bearerHeader(token), USERNAME, PASSWORD);
+      const computer = `http://${lan}:${new URL(remote.base).port}`;
+      const outside = await Promise.all(
+        Array.from({ length: 60 }, (_, index) =>
+          login(
+            computer,
+            { username: USERNAME, password: "wrong-pass-xx" },
+            { "x-forwarded-for": `127.2.${index}.1` }
+          )
+        )
+      );
+      const outsideStatuses = outside.map((answer) => answer.status);
+      expect(outsideStatuses.filter((status) => status === 401).length).toBe(5);
+      expect(outsideStatuses.filter((status) => status === 429).length).toBe(55);
+      await close(remote);
+    }
+
+    const server = await boot();
+    await createAccount(server.base, {}, USERNAME, PASSWORD);
+    const wrapper = await startEntryWrapper(server.server);
+    try {
+      const clearing = "198.51.100.77";
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        expect((await entryLogin(wrapper.port, clearing, "wrong-pass-xx")).status).toBe(401);
+      }
+      expect((await entryLogin(wrapper.port, clearing, PASSWORD)).status).toBe(200);
+      for (let attempt = 0; attempt < 4; attempt += 1) {
+        expect((await entryLogin(wrapper.port, clearing, "wrong-pass-xx")).status).toBe(401);
+      }
+
+      const parallel = await Promise.all(
+        Array.from({ length: 20 }, () => entryLogin(wrapper.port, "198.51.100.88", "wrong-pass-xx"))
+      );
+      const statuses = parallel.map((answer) => answer.status);
+      expect(statuses.filter((status) => status === 401).length).toBeLessThanOrEqual(5);
+      expect(statuses.filter((status) => status === 429).length).toBeGreaterThanOrEqual(15);
+
+      const limited = await boot();
+      await createAccount(limited.base, {}, USERNAME, PASSWORD);
+      const sharedWrapper = await startEntryWrapper(limited.server);
+      try {
+        const shared = await Promise.all(
+          Array.from({ length: 51 }, (_, index) =>
+            entryLogin(sharedWrapper.port, `203.0.113.${index + 1}`, "wrong-pass-xx")
+          )
+        );
+        const sharedStatuses = shared.map((answer) => answer.status);
+        expect(sharedStatuses.filter((status) => status === 401).length).toBe(50);
+        expect(sharedStatuses.filter((status) => status === 429).length).toBe(1);
+      } finally {
+        await sharedWrapper.close();
+      }
+      await close(limited);
+    } finally {
+      await wrapper.close();
+    }
     await close(server);
+  });
+
+  test("[C11] releasing an attempt returns only its own shared slot", () => {
+    const service = new AccountService();
+    const address = "203.0.113.5";
+    expect(service.reserveAttempt(address, false).allowed).toBe(true);
+    expect(service.reserveAttempt(address, false).allowed).toBe(true);
+    const third = service.reserveAttempt(address, false);
+    expect(third.allowed).toBe(true);
+    third.release();
+    for (let index = 0; index < 48; index += 1) {
+      expect(service.reserveAttempt(`198.51.100.${index + 1}`, false).allowed).toBe(true);
+    }
+    expect(service.reserveAttempt("192.0.2.200", false).allowed).toBe(false);
   });
 
   test("[C21] the log of failed and successful login, lockout and password change holds no secret", async () => {
@@ -426,23 +545,22 @@ describe("login", () => {
       })
     );
     try {
-      await login(base, { username: typed, password: "wrong-pass-xx" });
-      await login(base, { username: typed, password: "wrong-pass-xx" });
-      await login(base, { username: typed, password: "wrong-pass-xx" });
-      await login(base, { username: typed, password: "wrong-pass-xx" });
-      await login(base, { username: typed, password: "wrong-pass-xx" });
-      await login(base, { username: USERNAME, password: PASSWORD }, { "x-forwarded-for": "127.0.0.55" });
-      const refusedLocked = await login(base, { username: USERNAME, password: PASSWORD });
-      expect(refusedLocked.status).toBe(429);
+      expect((await login(base, { username: USERNAME, password: PASSWORD })).status).toBe(200);
+      expect((await login(base, { username: typed, password: "wrong-pass-xx" })).status).toBe(401);
       const changed = await fetch(`${base}/auth/account/password`, {
         method: "POST",
-        headers: { "content-type": "application/json", "x-forwarded-for": "127.0.0.57", ...cookieHeader(own) },
+        headers: { "content-type": "application/json", ...cookieHeader(own) },
         body: JSON.stringify({ current: PASSWORD, password: newPassword }),
       });
       expect(changed.status).toBe(200);
       const changedCookie = cookieOf(changed);
-      await login(base, { username: USERNAME, password: newPassword }, { "x-forwarded-for": "127.0.0.56" });
+      expect((await login(base, { username: USERNAME, password: newPassword })).status).toBe(200);
       void changedCookie;
+      for (let attempt = 0; attempt < 5; attempt += 1) {
+        expect((await login(base, { username: typed, password: "wrong-pass-xx" })).status).toBe(401);
+      }
+      const refusedLocked = await login(base, { username: USERNAME, password: newPassword });
+      expect(refusedLocked.status).toBe(429);
     } finally {
       for (const spy of spies) spy.mockRestore();
     }
