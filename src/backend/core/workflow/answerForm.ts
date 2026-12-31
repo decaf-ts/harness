@@ -1,4 +1,5 @@
 import { WorkflowRunError } from "./errors";
+export { hasAnswerForm } from "../../../shared/workflowForm";
 
 /**
  * @description The form an answer of a model block must have
@@ -276,7 +277,7 @@ function parseAnswerText(answer: string): ParsedAnswer {
 type CheckOutcome = { value: unknown } | { why: string };
 
 function fieldPath(path: string, name: string): string {
-  return path === "$" ? `${path}.${name}` : `${path}.${name}`;
+  return `${path}.${name}`;
 }
 
 function expected(form: AnswerForm): string {

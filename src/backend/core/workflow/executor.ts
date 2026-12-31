@@ -16,6 +16,7 @@ import {
   type WorkflowBlockResult,
   type WorkflowDocument,
   type WorkflowEdge,
+  type WorkflowRetryState,
   type WorkflowRunState,
   type WorkflowRunStatus,
   edgeKey,
@@ -28,7 +29,12 @@ import {
   limitsOf,
 } from "./limits";
 import { pathsOf } from "./paths";
-import { checkAnswer, readForm, type AnswerForm } from "./answerForm";
+import {
+  checkAnswer,
+  hasAnswerForm,
+  readForm,
+  type AnswerForm,
+} from "./answerForm";
 import { WorkflowRunError, WorkflowValidationError } from "./errors";
 import {
   WORKFLOW_BLOCK_END_EVENT,
@@ -108,7 +114,7 @@ export interface WorkflowAgentSelection {
 }
 
 /**
- * @description Minimal selector surface used by an agent block
+ * @description Minimal selector surface used by an `llm` or `agent` block
  * @summary A workflow block asks the selector's `clientFor` for each selection
  * and never switches the active provider.
  * @interface WorkflowSelectorLike
@@ -123,6 +129,7 @@ export interface WorkflowSelectorLike extends LlmServiceLike {
   replacedSelection?<T extends { provider?: string; model?: string }>(
     selection: T
   ): T;
+  models?(provider?: string): string[];
 }
 
 /**
@@ -1046,13 +1053,9 @@ export async function executeWorkflow(
       kind === "agent" && node.agentId
         ? options.resolveAgent?.(node.agentId)
         : undefined;
-    const schemaText = (node.config ?? {})["schema"];
-    const form =
-      (kind === "llm" || kind === "agent") &&
-      typeof schemaText === "string" &&
-      schemaText.trim().length
-        ? readForm(schemaText)
-        : undefined;
+    const form = hasAnswerForm(node)
+      ? readForm((node.config ?? {})["schema"] as string)
+      : undefined;
     const app = appModelOf(options);
     const rawModels = (node.config ?? {})["models"] as
       | Record<string, unknown>
@@ -1163,9 +1166,10 @@ export async function executeWorkflow(
             : interpolate(node.prompt, variables, input, entered, enteredData);
       if (kind === "agent" && agent && !node.model && options.runAgent) {
         const template = node.prompt ?? "";
-        const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
-          template
-        );
+        const hasReference =
+          /\{\{\s*(?:input|last|lastOutput|last\.[\w.-]+)\s*\}\}/.test(
+            template
+          );
         const interpolated = interpolate(
           template,
           variables,
@@ -1263,7 +1267,9 @@ export async function executeWorkflow(
           kind === "llm" &&
           Boolean(routing) &&
           typeof selector.clientFor === "function" &&
-          (Boolean(node.model) || fallbackRefs.length > 0);
+          (Boolean(node.model) ||
+            fallbackRefs.length > 0 ||
+            Boolean(cheapRef));
         const canRoute = canRouteAgent || canRouteLlm;
         if (canRoute) {
           const replaced =
@@ -1310,20 +1316,21 @@ export async function executeWorkflow(
             selection: primary,
             reserves,
             execute: async (selection) => {
-              const modelsOf = (
-                selector as unknown as {
-                  models?: (provider?: string) => string[];
-                }
-              ).models;
+              const modelsOf = selector.models;
               if (typeof modelsOf === "function") {
-                const known = modelsOf.call(selector, selection.provider);
+                const ref =
+                  selector.replacedSelection?.({
+                    provider: selection.provider,
+                    model: selection.model,
+                  }) ?? selection;
+                const known = modelsOf.call(selector, ref.provider);
                 if (
                   !Array.isArray(known) ||
                   !known.length ||
-                  !known.includes(selection.model)
+                  !known.includes(ref.model!)
                 ) {
                   throw new WorkflowRunError(
-                    `No active provider has the model "${selection.model}"`
+                    `No active provider has the model "${ref.model}"`
                   );
                 }
               }
@@ -1415,10 +1422,11 @@ export async function executeWorkflow(
 
     try {
       if (looped) {
-        let lastRefusal: string | undefined;
-        let useCheapNext = false;
-        let escalated = false;
-        let pendingMain: ModelRef | undefined;
+        const kept = resumingPending ? previous?.retry : undefined;
+        let lastRefusal: string | undefined = kept?.refusal;
+        let useCheapNext = Boolean(kept?.cheap);
+        let escalated = Boolean(kept?.escalated);
+        let pendingMain: ModelRef | undefined = kept?.main;
         for (let attempt = attempts + 1; ; attempt++) {
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
@@ -1558,6 +1566,12 @@ export async function executeWorkflow(
               throw new WorkflowRunError("Workflow cancelled");
             }
             if (waited === "paused") {
+              const retry: WorkflowRetryState = {
+                ...(escalated ? { escalated: true } : {}),
+                ...(pendingMain ? { main: pendingMain } : {}),
+                ...(useCheapNext ? { cheap: true } : {}),
+                ...(lastRefusal !== undefined ? { refusal: lastRefusal } : {}),
+              };
               results[nodeId] = {
                 nodeId,
                 kind: node.kind as BlockKind,
@@ -1565,6 +1579,7 @@ export async function executeWorkflow(
                 startedAt,
                 attempts,
                 ...(hasCost() ? { cost: reportedCost() } : {}),
+                ...(Object.keys(retry).length ? { retry } : {}),
               };
               if (hasCost()) costByBlock[nodeId] = reportedCost();
               emit(WORKFLOW_BLOCK_END_EVENT, {

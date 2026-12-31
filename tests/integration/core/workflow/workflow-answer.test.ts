@@ -647,4 +647,228 @@ describe("workflow answer form and block models", () => {
     expect(run.state.results["llm-2"]?.model).toBe("alt");
     expect(run.state.results["llm-2"]?.data).toEqual({ size: "S", confidence: 0.9 });
   });
+
+  it("uses the cheap model on its own provider when the block has no model of its own", async () => {
+    const { selector, calls } = fakeSelector({
+      "deepseek/deepseek-chat": async () =>
+        reply('{"size":"XL","confidence":0.5}'),
+      "cheap/mini": async () => reply('{"size":"M","confidence":0.8}'),
+    });
+    const run = await executeWorkflow(
+      {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          {
+            id: "llm-2",
+            kind: "llm",
+            prompt: "Classify",
+            config: {
+              schema: FORM,
+              retries: 1,
+              retrySeconds: 0,
+              models: { cheap: "cheap/mini" },
+            },
+          },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "llm-2" },
+          { from: "llm-2", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+      {
+        input: "go",
+        llm: selector,
+        routing: fakeRouting(),
+        cost: costOf(),
+      }
+    );
+    expect(run.status, JSON.stringify(run.state)).toBe("succeeded");
+    expect(calls).toEqual([
+      { provider: "deepseek", model: "deepseek-chat" },
+      { provider: "cheap", model: "mini" },
+    ]);
+    expect(run.state.results["llm-2"]?.model).toBe("mini");
+  });
+
+  it("checks a reserve on the provider that replaces its own after replacement", async () => {
+    const calls: Array<{ provider: string; model: string }> = [];
+    const selector = {
+      provider: "deepseek",
+      modelName: "deepseek-chat",
+      models(provider?: string): string[] {
+        if (provider === "env") return [];
+        if (provider === "stored") return ["alt"];
+        if (provider === "deepseek") return ["deepseek-chat"];
+        return [];
+      },
+      replacedSelection<T extends { provider?: string; model?: string }>(selection: T): T {
+        if (selection.provider === "env") {
+          return { ...selection, provider: "stored" };
+        }
+        return selection;
+      },
+      async clientFor(provider: string, model: string): Promise<LlmServiceLike> {
+        const ref = this.replacedSelection({ provider, model });
+        return {
+          provider: ref.provider,
+          modelName: ref.model,
+          async stream(request: LlmRequest) {
+            calls.push({ provider: ref.provider!, model: ref.model! });
+            if (ref.provider === "deepseek") throw new Error("primary down");
+            expect(request.model).toBe("alt");
+            return reply('{"size":"L","confidence":0.9}');
+          },
+        } as unknown as LlmServiceLike;
+      },
+    };
+    const run = await executeWorkflow(
+      {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          {
+            id: "llm-2",
+            kind: "llm",
+            prompt: "Classify",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            config: { schema: FORM, models: { fallbacks: ["env/alt"] } },
+          },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "llm-2" },
+          { from: "llm-2", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+      {
+        input: "go",
+        llm: selector as unknown as WorkflowSelectorLike,
+        routing: fakeRouting(),
+        cost: costOf(),
+      }
+    );
+    expect(run.status, JSON.stringify(run.state)).toBe("succeeded");
+    expect(calls).toEqual([
+      { provider: "deepseek", model: "deepseek-chat" },
+      { provider: "stored", model: "alt" },
+    ]);
+  });
+
+  it("carries the cap escalation and refused attempt across a pause in the retry wait", async () => {
+    const document: WorkflowDocument = {
+      nodes: [
+        { id: "trigger", kind: "trigger" },
+        {
+          id: "llm-2",
+          kind: "llm",
+          prompt: "Classify",
+          provider: "deepseek",
+          model: "deepseek-chat",
+          config: {
+            schema: FORM,
+            cap: 0.1,
+            onCap: "main",
+            retries: 2,
+            retrySeconds: 30,
+            models: { cheap: "deepseek/mini" },
+          },
+        },
+        { id: "notify", kind: "notify", message: "{{last}}" },
+      ],
+      edges: [
+        { from: "trigger", to: "llm-2" },
+        { from: "llm-2", to: "notify" },
+      ],
+      entry: "trigger",
+    };
+    const { llm, requests } = fakeLlm(
+      async (_request, call) =>
+        reply(
+          call < 3
+            ? '{"size":"XL","confidence":0.5}'
+            : '{"size":"M","confidence":0.8}'
+        ),
+      { defaultSelectionSnapshot: { provider: "main-provider", model: "main-model" } }
+    );
+    const cost = costOf((call) => ({
+      totalCost: call === 1 ? 0.25 : call === 2 ? 0.05 : call === 3 ? 0.25 : 0.05,
+    }));
+    const first = await executeWorkflow(document, {
+      input: "go",
+      llm,
+      cost,
+      pauseAsked: () => requests.length >= 2,
+    });
+    expect(first.status, JSON.stringify(first.state)).toBe("paused");
+    expect(requests.map((request) => request.model)).toEqual([
+      "deepseek-chat",
+      "main-model",
+    ]);
+    const resumed = await executeWorkflow(document, {
+      input: "go",
+      llm,
+      cost,
+      prior: first.state,
+      pauseAsked: () => false,
+    });
+    expect(resumed.status).toBe("failed");
+    expect(resumed.error).toContain("The block reached its cap of 0.1");
+    expect(requests.map((request) => request.model)).toEqual([
+      "deepseek-chat",
+      "main-model",
+      "mini",
+    ]);
+  });
+
+  it("an agent prompt with last.<path> does not get the entered text appended again", async () => {
+    const { llm } = fakeLlm(async () => reply('{"size":"M","confidence":0.8}'));
+    const prompts: string[] = [];
+    const run = await executeWorkflow(
+      {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          {
+            id: "llm-2",
+            kind: "llm",
+            prompt: "Classify",
+            provider: "deepseek",
+            model: "deepseek-chat",
+            config: { schema: FORM },
+          },
+          { id: "agent-1", kind: "agent", agentId: "a1", prompt: "Size {{last.size}}" },
+          { id: "notify", kind: "notify", message: "{{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "llm-2" },
+          { from: "llm-2", to: "agent-1" },
+          { from: "agent-1", to: "notify" },
+        ],
+        entry: "trigger",
+      },
+      {
+        input: "go",
+        llm,
+        cost: costOf(),
+        resolveAgent: () => ({
+          id: "a1",
+          persona: "careful",
+          provider: "agent-provider",
+          model: "agent-main",
+        }),
+        runAgent: async (request) => {
+          prompts.push(request.prompt);
+          return {
+            output: "done",
+            usage: { inputTokens: 1, outputTokens: 1, totalTokens: 2 },
+            costs: [],
+          };
+        },
+      }
+    );
+    expect(run.status, JSON.stringify(run.state)).toBe("succeeded");
+    expect(prompts).toEqual(["Size M"]);
+  });
 });

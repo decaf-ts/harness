@@ -160,7 +160,7 @@ export function commandMinutes(
  * `{{input}}` is `WF_INPUT` and `{{last}}` is `WF_LAST`, always present. No
  * value ever enters the command text.
  * @param {string} text - the command text.
- * @param {object} source - input, last output and variables of the run.
+ * @param {object} source - input, last output, `last` answer data and variables of the run.
  * @return {{ command: string; env: Record<string, string> }} the command with `${WF_*}` references and the environment entries.
  * @function commandLiteral
  * @memberOf module:harness/core/workflow
