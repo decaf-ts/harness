@@ -2067,6 +2067,22 @@ export class TaskService extends Service {
         written.push({ kind: "dependency", id });
       }
       const existingCount = siblings.length;
+      const standaloneOrder = (item: TaskPlanItemInput): number => {
+        if (!standalone || !item.madeBy) return existingCount;
+        let highest = -1;
+        for (const row of rows) {
+          const made = row.madeBy;
+          if (
+            made?.workflowId === item.madeBy.workflowId &&
+            made.runId === item.madeBy.runId &&
+            made.blockId === item.madeBy.blockId &&
+            row.order > highest
+          ) {
+            highest = row.order;
+          }
+        }
+        return highest + 1;
+      };
       let index = 0;
       for (const item of parsed) {
         if (storedByKey.has(item.key)) continue;
@@ -2082,7 +2098,7 @@ export class TaskService extends Service {
           ...(parentRow ? { parentId: parentRow.id } : {}),
           agentProfileId: item.agentProfileId,
           source: parentRow?.source ?? "local",
-          order: existingCount + index,
+          order: standaloneOrder(item) + index,
           kind: item.kind,
           revision: 0,
           acceptance: item.acceptance,

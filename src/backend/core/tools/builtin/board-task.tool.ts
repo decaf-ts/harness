@@ -88,23 +88,17 @@ async function publishedAgent(
   value: string,
   ...args: MaybeContextualArg<any>[]
 ): Promise<string | undefined> {
-  try {
-    const profiles = Service.get<AgentProfileService>(
-      "harness-agent-profiles"
-    );
-    const list = await profiles.list(...args);
-    const wanted = value.trim().toLowerCase();
-    const match = list.find(
-      (profile) =>
-        profile.publishedRevision !== undefined &&
-        profile.publishedRevision !== null &&
-        (profile.id === value.trim() ||
-          profile.name.trim().toLowerCase() === wanted)
-    );
-    return match?.id;
-  } catch {
-    return undefined;
-  }
+  const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+  const list = await profiles.list(...args);
+  const wanted = value.trim().toLowerCase();
+  const match = list.find(
+    (profile) =>
+      profile.publishedRevision !== undefined &&
+      profile.publishedRevision !== null &&
+      (profile.id === value.trim() ||
+        profile.name.trim().toLowerCase() === wanted)
+  );
+  return match?.id;
 }
 
 function makerOf(sessionId: string): AgenticCardMaker | undefined {

@@ -517,6 +517,8 @@ export interface TaskView {
   agentProfileId?: string;
   /** Workflow the task is routed to, when assigned to a workflow. */
   workflowId?: string;
+  /** Workflow, run and block that made the card, when a workflow did. */
+  madeBy?: { workflowId: string; runId: string; blockId: string };
   /** Conversation linked to the task, when routed to chat. */
   sessionId?: string;
   /** Run id started by the last agent/workflow route, when known. */
