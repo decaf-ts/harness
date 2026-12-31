@@ -14,22 +14,18 @@ import {
   signal,
   untracked,
   viewChild,
-  type OnDestroy,
 } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfVirtualForDirective, Dynamic } from "@decaf-ts/for-angular";
 import type { IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { GitLogEntry } from "../../../shared/index";
 import { numericCounts, type GitPanelFile } from "../../helpers/git-panel";
 import { gitAge } from "../../helpers/time";
-import { VirtualRowObserver, windowRange } from "../../helpers/virtual-list";
 import { harnessGitFileListTheme, type IHarnessGitFileListTheme } from "./theme";
 
 const FILE_ROW_HEIGHT = 28;
 const COMMIT_ROW_HEIGHT = 40;
-const FALLBACK_VIEWPORT = 1200;
-const OVERSCAN = 160;
 /** Distance from the bottom of the Commits scroll that asks for the next page (px). */
 const LOAD_MORE_THRESHOLD = 80;
 
@@ -54,12 +50,12 @@ interface ListRow {
 @Component({
   selector: "ngx-decaf-harness-git-file-list",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfVirtualForDirective],
   templateUrl: "./file-list.component.html",
   styleUrl: "./file-list.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class DcfHarnessGitFileListComponent implements OnDestroy {
+export class DcfHarnessGitFileListComponent {
   /** Class slots. */
   readonly theme: IHarnessGitFileListTheme = harnessGitFileListTheme;
   readonly files = input<readonly GitPanelFile[]>([]);
@@ -92,51 +88,25 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
   readonly emptyLinkClick = output<void>();
 
   private readonly folded = signal<ReadonlySet<string>>(new Set());
-  protected readonly filesScrollTop = signal(0);
-  private readonly filesViewport = signal(0);
-  private readonly rowHeights = signal<ReadonlyMap<string, number>>(new Map());
-  protected readonly commitsScrollTop = signal(0);
-  private readonly commitsViewport = signal(0);
-  private readonly commitHeights = signal<ReadonlyMap<string, number>>(new Map());
   private readonly filesSection = viewChild<ElementRef<HTMLElement>>("filesSection");
   private readonly commitsSection = viewChild<ElementRef<HTMLElement>>("commitsSection");
-  private readonly filesObserver = new VirtualRowObserver({
-    height: (key, height) => {
-      const current = this.rowHeights();
-      if (current.get(key) === height) return;
-      this.rowHeights.set(new Map(current).set(key, height));
-    },
-    viewport: (height) => {
-      if (height && height !== this.filesViewport()) this.filesViewport.set(height);
-    },
-  });
+  /** The two scroll containers, given to the virtual lists explicitly. */
+  protected readonly filesScroller = computed(() => this.filesSection()?.nativeElement ?? null);
+  protected readonly commitsScroller = computed(() => this.commitsSection()?.nativeElement ?? null);
   private loadRequested = false;
   private lastCommitFill = "";
-  private readonly commitsObserver = new VirtualRowObserver({
-    height: (key, height) => {
-      const current = this.commitHeights();
-      if (current.get(key) === height) return;
-      this.commitHeights.set(new Map(current).set(key, height));
-    },
-    viewport: (height) => {
-      if (height && height !== this.commitsViewport()) this.commitsViewport.set(height);
-    },
-  });
+  /** Key of a list row in the virtual list: its path, or its folder key. */
+  protected readonly fileKey = (row: ListRow): string => row.key;
+  /** Key of a commit row in the virtual list: its full hash. */
+  protected readonly commitKey = (row: { readonly entry: GitLogEntry }): string => `commit:${row.entry.hashFull}`;
+  protected readonly fileRowHeight = FILE_ROW_HEIGHT;
+  protected readonly commitRowHeight = COMMIT_ROW_HEIGHT;
 
   constructor() {
-    afterEveryRender(() => {
-      this.filesObserver.sync(this.filesSection()?.nativeElement);
-      this.commitsObserver.sync(this.commitsSection()?.nativeElement);
-      this.checkCommitsFill();
-    });
+    afterEveryRender(() => this.checkCommitsFill());
     effect(() => {
       if (!this.loadingMore()) untracked(() => (this.loadRequested = false));
     });
-  }
-
-  ngOnDestroy(): void {
-    this.filesObserver.disconnect();
-    this.commitsObserver.disconnect();
   }
 
   protected readonly rows = computed<ListRow[]>(() => {
@@ -195,45 +165,8 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
     }))
   );
 
-  protected readonly filesWindow = computed(() =>
-    windowRange(
-      this.rows().map((row) => row.key),
-      this.rowHeights(),
-      FILE_ROW_HEIGHT,
-      this.filesScrollTop(),
-      this.filesViewport() || FALLBACK_VIEWPORT,
-      OVERSCAN
-    )
-  );
-  protected readonly visibleRows = computed(() => {
-    const window = this.filesWindow();
-    return this.rows().slice(window.start, window.end);
-  });
-  protected readonly commitsWindow = computed(() =>
-    windowRange(
-      this.commitRows().map((row) => `commit:${row.entry.hashFull}`),
-      this.commitHeights(),
-      COMMIT_ROW_HEIGHT,
-      this.commitsScrollTop(),
-      this.commitsViewport() || FALLBACK_VIEWPORT,
-      OVERSCAN
-    )
-  );
-  protected readonly visibleCommits = computed(() => {
-    const window = this.commitsWindow();
-    return this.commitRows().slice(window.start, window.end);
-  });
-
-  protected onFilesScroll(event: Event): void {
-    const target = event.target as HTMLElement;
-    this.filesScrollTop.set(target.scrollTop);
-    if (target.clientHeight) this.filesViewport.set(target.clientHeight);
-  }
-
   protected onCommitsScroll(event: Event): void {
     const target = event.target as HTMLElement;
-    this.commitsScrollTop.set(target.scrollTop);
-    if (target.clientHeight) this.commitsViewport.set(target.clientHeight);
     if (target.scrollTop + target.clientHeight >= target.scrollHeight - LOAD_MORE_THRESHOLD) {
       this.requestLoadMore();
     }

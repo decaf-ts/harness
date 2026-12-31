@@ -102,7 +102,7 @@ its top and bottom border and a small vertical margin (`data-expanded="true"` on
 
 ### Lists, state and tests
 
-- Diff rows and file-list rows are windowed (`helpers/virtual-list.ts`); keep per-row
+- Diff rows and file-list rows are windowed with the library `*dcfVirtualFor` directive; keep per-row
   state in the panel's store (`helpers/diff-state.ts`), not in a component that
   unmounts when scrolled out.
 - All texts live in `src/ui/i18n/{en,pt}.json`, the same keys in both.

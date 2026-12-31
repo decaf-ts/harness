@@ -36,19 +36,20 @@ Layout and behavior:
   the rename origin (`← old path`); the embedded diff has no header of its own. A diff is read
   only when its file is expanded; source files start open, more than 100 files or 5000 changed
   lines show Large diff and collapse all rows.
-- Windowed rows (`helpers/virtual-list.ts`): only the file blocks around the scroll viewport are
-  drawn, with spacer divs for the rest; measured row heights replace the estimates (33 px collapsed,
-  400 px expanded) as rows render and are dropped when a row's expanded state changes, even off
-  screen. An expanded diff is created and read only while its row is in the window, but its loaded
-  patch, folds, show-all-rows, open comment range, marked lines and typed drafts live in the panel's
-  `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a row that scrolls back keeps them
-  and reads no diff again while its reload key is unchanged. The kept state of a path is dropped
-  when the path leaves the file list, and every kept state is dropped when the checked-out branch
-  or HEAD changes (the reload key also carries that identity); the open file comment box and its
-  typed text are kept by the panel the same way and closed with them. When the focused row leaves the window, focus goes
-  to the diff scroll container instead of the page body. Expansion, viewed marks, find counts,
-  selection, Go to file and Find work over the full file list: `scrollToPath` moves the window to
-  the target row before focusing it.
+- Windowed rows (`*dcfVirtualFor` of the library): only the file blocks around the scroll viewport
+  are drawn, keyed by path, with spacer divs for the rest; the directive measures row heights as
+  they render and replaces the estimates (33 px collapsed, 400 px expanded). The diff scroll
+  container is given to the directive explicitly (`scroller`). A focused row stays rendered while
+  the window scrolls away and keeps the focus. An expanded diff is created and read only while its
+  row is in the window, but its loaded patch, folds, show-all-rows, open comment range, marked lines
+  and typed drafts live in the panel's `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a
+  row that scrolls back keeps them and reads no diff again while its reload key is unchanged. The
+  kept state of a path is dropped when the path leaves the file list, and every kept state is
+  dropped when the checked-out branch or HEAD changes (the reload key also carries that identity);
+  the open file comment box and its typed text are kept by the panel the same way and closed with
+  them. Expansion, viewed marks, find counts, selection, Go to file and Find work over the full
+  file list: `scrollToPath` expands the target and calls `scrollTo` of the directive to move the
+  window to it before focusing it.
 - View options (side-by-side, wrap, hide whitespace, file list open/position, folder tree) apply at
   once and persist through `POST /view-options`; a failed save keeps the choice on screen.
 - Panel menu: Go to file (`Ctrl+P`), Show file list (`Ctrl+Shift+Y`), File position submenu, Find

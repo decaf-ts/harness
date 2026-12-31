@@ -187,7 +187,10 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     scroll.dispatchEvent(new Event("scroll"));
     fixture!.detectChanges();
     await until(() => expect(block("src/file0.ts")).toBeTruthy());
-    expect(block("src/file1999.ts")).toBeNull();
+    // The focused row stays rendered outside the window (directive contract), and keeps the focus.
+    expect(block("src/file1999.ts")).toBeTruthy();
+    expect(document.activeElement).toBe(block("src/file1999.ts")?.querySelector('[data-testid="git-file-name"] button'));
+    expect(block("src/file1000.ts")).toBeNull();
 
     press("git-more-button");
     await until(() => expect(one("git-panel-menu")).toBeTruthy());
@@ -293,9 +296,10 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     scroll.dispatchEvent(new Event("scroll"));
     fixture!.detectChanges();
     await settle();
-    expect(block("src/file0.ts")).toBeNull();
+    // The focused row stays rendered outside the window (directive contract), and keeps the focus.
+    expect(block("src/file0.ts")).toBeTruthy();
     expect(block("src/file1.ts")).toBeNull();
-    expect(document.activeElement).toBe(scroll);
+    expect(document.activeElement).toBe(focusTarget);
 
     scroll.scrollTop = 0;
     scroll.dispatchEvent(new Event("scroll"));
@@ -315,7 +319,7 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     expect(foldOf("38")).toBeUndefined();
     expect(block1().querySelector('[data-testid="git-diff-expand"]')).toBeNull();
     expect(block1().querySelectorAll('[data-slot="line"]').length).toBe(rowsBefore);
-    expect(document.activeElement).toBe(scroll);
+    expect(document.activeElement).toBe(focusTarget);
   });
 
   it("[GP-V5] keeps marked lines across scrolling a row out", async () => {

@@ -23,9 +23,11 @@ Commits section under it.
 
 Rows show type icon, name, status letter and counts; commit rows show subject, then `hash · author · age`
 with ref chips (`HEAD` highlighted). Context menus and the outline/focus rings follow the theme.
-Both scroll sections are windowed (`helpers/virtual-list.ts`): only the rows around the viewport
-are drawn with spacer divs, row heights are measured as they render, and the estimates are 28 px
-(file/folder row) and 40 px (commit row).
+Both scroll sections are windowed with the library virtual list (`*dcfVirtualFor`): only the rows
+around the viewport are drawn, with spacer divs; row heights are measured as they render, and the
+estimates are 28 px (file/folder row) and 40 px (commit row). Each list is given its scroll section
+explicitly (`scroller`), keys are the row path/folder key and the commit full hash, and a focused
+row stays drawn while the window scrolls away.
 
 The Commits list is infinite: there is no Load more button. `loadMore` is emitted when its scroll
 section comes within 80 px of the bottom, when the first page does not fill it (once per commits

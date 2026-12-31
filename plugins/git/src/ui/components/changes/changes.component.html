@@ -157,72 +157,67 @@
         } @else if (!files().length) {
           <p [class]="t.empty" data-testid="git-diff-empty">{{ emptyText() }}</p>
         } @else {
-          <div #diffScroll [class]="t.diffScroll" data-testid="git-diff-scroll" tabindex="-1" (scroll)="onDiffScroll($event)">
-            @let scrollWindow = diffWindow();
-            <div [style.height.px]="scrollWindow.top" aria-hidden="true" data-testid="git-diff-spacer-top"></div>
-            @for (file of visibleFiles(); track file.path) {
-              <div
-                [class]="t.fileBlock"
-                data-testid="git-diff-file"
-                [attr.data-path]="file.path"
-                [attr.data-expanded]="isExpanded(file.path) ? 'true' : null"
-                [attr.data-virtual-key]="file.path"
-              >
-                <ngx-decaf-harness-git-file-row
-                  [file]="fileView(file)"
-                  [open]="isExpanded(file.path)"
-                  [viewed]="isViewed(file)"
-                  [active]="activePath() === file.path"
-                  [canOpen]="canOpenFile(file)"
-                  (toggle)="toggleFile(file)"
-                  (commentRequest)="toggleFileComment(file)"
-                  (viewedChange)="setViewed(file, $event)"
-                  (openFile)="openFile(file)"
-                  (menuRequest)="openFileMenuAt(file, $event)"
-                />
-                @if (fileComment() === file.path) {
-                  <div class="p-2" data-testid="git-file-comment-box">
-                    <ngx-decaf-harness-git-comment-box
-                      [file]="file.path"
-                      [sendDisabled]="!canSubmitComment()"
-                      [text]="fileCommentDraft()"
-                      (textChange)="fileCommentDraft.set($event)"
-                      (sendEvent)="sendFileComment(file, $event)"
-                      (addEvent)="addFileComment(file, $event)"
-                      (closeEvent)="closeFileComment()"
-                    />
-                  </div>
-                }
-                @if (isExpanded(file.path)) {
-                  @if (filter() === 'lastTurn') {
-                    @if (opFor(file); as target) {
-                      <ngx-decaf-harness-git-diff
-                        [workspaceId]="workspaceId()"
-                        [workspacePath]="workspacePath()"
-                        [transport]="transport()"
-                        [apiBaseUrl]="apiBaseUrl()"
-                        [apiToken]="apiToken()"
-                        [target]="target"
-                        [bare]="true"
-                        [find]="findQuery()"
-                      />
-                    }
-                  } @else {
+          <div #diffScroll [class]="t.diffScroll" data-testid="git-diff-scroll" tabindex="-1">
+            <div
+              *dcfVirtualFor="let file of files(); key: diffKey; estimate: diffEstimate; scroller: diffScroller()"
+              [class]="t.fileBlock"
+              data-testid="git-diff-file"
+              [attr.data-path]="file.path"
+              [attr.data-expanded]="isExpanded(file.path) ? 'true' : null"
+            >
+              <ngx-decaf-harness-git-file-row
+                [file]="fileView(file)"
+                [open]="isExpanded(file.path)"
+                [viewed]="isViewed(file)"
+                [active]="activePath() === file.path"
+                [canOpen]="canOpenFile(file)"
+                (toggle)="toggleFile(file)"
+                (commentRequest)="toggleFileComment(file)"
+                (viewedChange)="setViewed(file, $event)"
+                (openFile)="openFile(file)"
+                (menuRequest)="openFileMenuAt(file, $event)"
+              />
+              @if (fileComment() === file.path) {
+                <div class="p-2" data-testid="git-file-comment-box">
+                  <ngx-decaf-harness-git-comment-box
+                    [file]="file.path"
+                    [sendDisabled]="!canSubmitComment()"
+                    [text]="fileCommentDraft()"
+                    (textChange)="fileCommentDraft.set($event)"
+                    (sendEvent)="sendFileComment(file, $event)"
+                    (addEvent)="addFileComment(file, $event)"
+                    (closeEvent)="closeFileComment()"
+                  />
+                </div>
+              }
+              @if (isExpanded(file.path)) {
+                @if (filter() === 'lastTurn') {
+                  @if (opFor(file); as target) {
                     <ngx-decaf-harness-git-diff
                       [workspaceId]="workspaceId()"
                       [workspacePath]="workspacePath()"
                       [transport]="transport()"
                       [apiBaseUrl]="apiBaseUrl()"
                       [apiToken]="apiToken()"
-                      [embedded]="embeddedFor(file)"
+                      [target]="target"
+                      [bare]="true"
                       [find]="findQuery()"
-                      (statsEvent)="recordDiffCounts(file.path, $event)"
                     />
                   }
+                } @else {
+                  <ngx-decaf-harness-git-diff
+                    [workspaceId]="workspaceId()"
+                    [workspacePath]="workspacePath()"
+                    [transport]="transport()"
+                    [apiBaseUrl]="apiBaseUrl()"
+                    [apiToken]="apiToken()"
+                    [embedded]="embeddedFor(file)"
+                    [find]="findQuery()"
+                    (statsEvent)="recordDiffCounts(file.path, $event)"
+                  />
                 }
-              </div>
-            }
-            <div [style.height.px]="scrollWindow.bottom" aria-hidden="true" data-testid="git-diff-spacer-bottom"></div>
+              }
+            </div>
           </div>
         }
       </div>

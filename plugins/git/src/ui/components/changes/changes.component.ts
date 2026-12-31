@@ -24,7 +24,7 @@ import {
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfSelectComponent, Dynamic, presentModalConfirm } from "@decaf-ts/for-angular";
+import { DcfSelectComponent, DcfVirtualForDirective, Dynamic, presentModalConfirm } from "@decaf-ts/for-angular";
 import {
   DcfHarnessComposerInsertService,
   DcfHarnessModalComponent,
@@ -70,7 +70,6 @@ import { contentBefore, fileOperations, type GitFileOp } from "../../helpers/ses
 import { gitSessionBadge } from "../../helpers/session-count";
 import { gitFailureText } from "../../helpers/error-copy";
 import { startsOpenPath } from "../../helpers/diff-view";
-import { rowOffset, VirtualRowObserver, windowRange } from "../../helpers/virtual-list";
 import { DcfHarnessGitDiffStateStore } from "../../helpers/diff-state";
 import { launchOpenInApp, loadOpenInApps, openInAppIcon } from "../../helpers/open-in-app";
 import { GitClient } from "../../transport/git.client";
@@ -97,8 +96,6 @@ const EVENTS_CAP = 4000;
 const PANE_HEIGHT = 300;
 const COLLAPSED_ROW_HEIGHT = 33;
 const EXPANDED_ROW_HEIGHT = 400;
-const FALLBACK_VIEWPORT = 1200;
-const DIFF_OVERSCAN = 160;
 
 interface MenuItem extends IHarnessMenuItem {
   readonly run?: () => void;
@@ -117,6 +114,7 @@ type ViewOption = keyof GitViewOptions;
   imports: [
     TranslatePipe,
     DcfSelectComponent,
+    DcfVirtualForDirective,
     DcfHarnessMenuComponent,
     DcfHarnessModalComponent,
     ShellResizeHandleComponent,
@@ -179,20 +177,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly drawerOpen = signal(false);
   protected readonly narrow640 = signal(false);
   protected readonly narrow480 = signal(false);
-  protected readonly diffScrollTop = signal(0);
-  private readonly diffViewport = signal(0);
-  private readonly rowHeights = signal<ReadonlyMap<string, number>>(new Map());
+  private readonly diffList = viewChild(DcfVirtualForDirective);
   private readonly diffScrollEl = viewChild<ElementRef<HTMLElement>>("diffScroll");
-  private readonly rowObserver = new VirtualRowObserver({
-    height: (key, height) => {
-      const current = this.rowHeights();
-      if (current.get(key) === height) return;
-      this.rowHeights.set(new Map(current).set(key, height));
-    },
-    viewport: (height) => {
-      if (height && height !== this.diffViewport()) this.diffViewport.set(height);
-    },
-  });
+  /** The diff scroll container, given to the virtual list explicitly. */
+  protected readonly diffScroller = computed(() => this.diffScrollEl()?.nativeElement ?? null);
   private pendingReveal: { path: string; focus: boolean } | undefined;
   /** Modal showing one changed file with the Files viewer; open while true. */
   protected readonly fileModalOpen = signal(false);
@@ -203,8 +191,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private fileModalSequence = 0;
   private closingFileModal = false;
   private readonly fileTab = viewChild<HarnessWorkspaceFilesTab>("fileTab");
-  private lastExpanded: ReadonlySet<string> = new Set();
-  private rowFocused = false;
   private checkoutKey = "";
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
@@ -320,23 +306,11 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     }
   });
 
-  private readonly estimateDiffRow = (path: string): number =>
+  /** Key of a file block in the virtual list: its path. */
+  protected readonly diffKey = (file: GitPanelFile): string => file.path;
+  /** Estimated height of a file block: collapsed unless it is expanded. */
+  protected readonly diffEstimate = (path: string): number =>
     this.expanded().has(path) ? EXPANDED_ROW_HEIGHT : COLLAPSED_ROW_HEIGHT;
-
-  protected readonly diffWindow = computed(() =>
-    windowRange(
-      this.files().map((file) => file.path),
-      this.rowHeights(),
-      this.estimateDiffRow,
-      this.diffScrollTop(),
-      this.diffViewport() || FALLBACK_VIEWPORT,
-      DIFF_OVERSCAN
-    )
-  );
-  protected readonly visibleFiles = computed(() => {
-    const window = this.diffWindow();
-    return this.files().slice(window.start, window.end);
-  });
   protected readonly largeDiff = computed(() => isLargeDiff(this.files()));
   protected readonly allOpen = computed(() => {
     const files = this.files();
@@ -630,27 +604,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.savedFileListOpen()) untracked(() => this.drawerOpen.set(true));
     });
-    // A row whose open state changed lost its measured height, even while it is off screen.
-    effect(() => {
-      const next = this.expanded();
-      const heights = untracked(() => this.rowHeights());
-      const previous = this.lastExpanded;
-      let map: Map<string, number> | undefined;
-      const drop = (path: string): void => {
-        if (!heights.has(path)) return;
-        map ??= new Map(heights);
-        map.delete(path);
-      };
-      for (const path of next) if (!previous.has(path)) drop(path);
-      for (const path of previous) if (!next.has(path)) drop(path);
-      this.lastExpanded = new Set(next);
-      if (map) this.rowHeights.set(map);
-    });
-    afterEveryRender(() => {
-      this.rowObserver.sync(this.diffScrollEl()?.nativeElement);
-      this.revealPending();
-      this.keepFocus();
-    });
+    afterEveryRender(() => this.revealPending());
   }
 
   ngOnInit(): void {
@@ -677,7 +631,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void {
     this.timers.forEach(clearInterval);
     this.observer?.disconnect();
-    this.rowObserver.disconnect();
     this.element.nativeElement.ownerDocument.defaultView?.removeEventListener("keydown", this.onKeydown, true);
   }
 
@@ -956,22 +909,9 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     paths.add(path);
     this.expanded.set(paths);
     this.activePath.set(path);
-    const keys = this.files().map((file) => file.path);
-    const index = keys.indexOf(path);
-    if (index >= 0) {
-      const top = rowOffset(keys, this.rowHeights(), this.estimateDiffRow, index);
-      const container = this.diffScrollEl()?.nativeElement;
-      if (container) container.scrollTop = top;
-      this.diffScrollTop.set(top);
-    }
     this.pendingReveal = { path, focus };
+    this.diffList()?.scrollTo(path);
     queueMicrotask(() => this.revealPending());
-  }
-
-  protected onDiffScroll(event: Event): void {
-    const target = event.target as HTMLElement;
-    this.diffScrollTop.set(target.scrollTop);
-    if (target.clientHeight) this.diffViewport.set(target.clientHeight);
   }
 
   private revealPending(): void {
@@ -980,7 +920,11 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     const block = this.element.nativeElement.querySelector<HTMLElement>(
       `[data-testid="git-diff-file"][data-path="${cssEscape(pending.path)}"]`
     );
-    if (!block) return;
+    if (!block) {
+      // The target row is outside the drawn window: scroll the virtual list to it.
+      this.diffList()?.scrollTo(pending.path);
+      return;
+    }
     this.pendingReveal = undefined;
     block.scrollIntoView?.({ block: "start" });
     if (pending.focus) {
@@ -989,33 +933,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     }
   }
 
-  /** Keeps the focus in the panel when the focused row leaves the window. */
-  private keepFocus(): void {
-    const root = this.element.nativeElement;
-    const doc = root.ownerDocument;
-    const active = doc.activeElement as HTMLElement | null;
-    const inRow = active !== null && root.contains(active) && active.closest('[data-testid="git-diff-file"]') !== null;
-    if (inRow) {
-      this.rowFocused = true;
-      return;
-    }
-    if (!this.rowFocused) return;
-    this.rowFocused = false;
-    if (!active || active === doc.body || !active.isConnected) {
-      this.diffScrollEl()?.nativeElement.focus({ preventScroll: true });
-    }
-  }
-
   /** Forgets everything kept for a file that left the list, so its return starts fresh. */
   private dropFileState(path: string): void {
     this.diffStates.drop(path);
     this.embeddedCache.delete(path);
-    const heights = this.rowHeights();
-    if (heights.has(path)) {
-      const next = new Map(heights);
-      next.delete(path);
-      this.rowHeights.set(next);
-    }
     if (this.fileComment() === path) this.closeFileComment();
   }
 
@@ -1034,7 +955,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private dropCheckout(): void {
     this.diffStates.clear();
     this.embeddedCache.clear();
-    this.rowHeights.set(new Map());
     this.closeFileComment();
   }
 
@@ -1151,7 +1071,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
         this.reloadVersion += 1;
         this.embeddedCache.clear();
         this.diffStates.clear();
-        this.rowHeights.set(new Map());
         void this.refresh();
         break;
     }
@@ -1837,9 +1756,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.embeddedCache.clear();
     this.diffCounts.set(new Map());
     this.diffStates.clear();
-    this.rowHeights.set(new Map());
-    this.diffScrollTop.set(0);
-    this.lastExpanded = new Set();
     this.checkoutKey = "";
     this.events.set([]);
     this.cursor = -1;
@@ -1896,9 +1812,6 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     this.commitMessage.set("");
     this.closeFileComment();
     this.diffStates.clear();
-    this.rowHeights.set(new Map());
-    this.diffScrollTop.set(0);
-    this.lastExpanded = new Set();
     this.checkoutKey = "";
   }
 
