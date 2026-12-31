@@ -223,7 +223,6 @@ function opsTasks(): TaskView[] {
       priority: 'high',
       projectId: 'project-ops',
       workspaceId: 'ws-ops',
-      workspaceId: 'ws-ops',
       assignee: 'ops-triage',
       branch: 'feat/ticket-classify',
       order: 0,
