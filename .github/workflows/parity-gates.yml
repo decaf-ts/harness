@@ -58,14 +58,6 @@ jobs:
           cache: npm
           cache-dependency-path: "${{ env.HARNESS_DIR }}/package-lock.json"
 
-      - name: Prepare sibling for-angular (standalone checkout only)
-        run: |
-          HARNESS="${{ env.HARNESS_DIR }}"
-          if [ ! -d "$HARNESS/../for-angular/dist/lib" ]; then
-            git clone --depth 1 https://github.com/decaf-ts/for-angular.git "$HARNESS/../for-angular"
-            (cd "$HARNESS/../for-angular" && npm ci && npm run build)
-          fi
-
       - name: Install harness dependencies
         working-directory: ${{ env.HARNESS_DIR }}
         run: npm ci
@@ -108,12 +100,7 @@ jobs:
           set +e
           set -u
 
-          if [ -x ../../../for-angular/node_modules/.bin/ng ]; then
-            export NODE_PATH=../../../for-angular/node_modules
-            NG=(../../../for-angular/node_modules/.bin/ng)
-          else
-            NG=(npx ng)
-          fi
+          NG=(npx ng)
 
           LOG="$(mktemp)"
           "${NG[@]}" build --configuration development >"$LOG" 2>&1 &

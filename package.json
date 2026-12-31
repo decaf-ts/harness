@@ -153,8 +153,6 @@
     "docker:publish": "npm run docker:publish-base",
     "docker:publish-base": "docker push ghcr.io/decaf-ts/harness:base-$(cat package.json | jq -r '.version') && docker push ghcr.io/decaf-ts/harness:base-${VERSION:-latest}",
     "hooks:install": "git config core.hooksPath .githooks",
-    "lib:sync": "bash bin/lib-sync.sh",
-    "integrations:sync": "bash bin/integrations-sync.sh",
     "ui-skill": "node bin/ui-skill.mjs",
     "pretest:frontend": "npm run icons:sprite",
     "test:frontend": "node bin/vite-runner.mjs",

@@ -65,7 +65,7 @@ describe("harness-ui skill", () => {
     const { errors, skipped } = await validateGenerated();
     if (skipped === "missing") {
       process.stderr.write(
-        "harness-ui: ui-skill generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR or run npm run lib:sync)\n",
+        "harness-ui: ui-skill generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR)\n",
       );
     }
     expect(errors).toEqual([]);

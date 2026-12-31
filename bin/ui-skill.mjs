@@ -6,9 +6,9 @@
  * generated API table inside the README of each shared harness component.
  *
  * The generator path comes from `config.generator`; `$VAR` placeholders (such as
- * `$DECAF_FOR_ANGULAR_DIR`) are read from the environment and then from `.env.local`, the same
- * convention as `bin/lib-sync.sh`. Until the package ships the generator under `tools/`, the path
- * points at the library checkout; the fallback is `node_modules/@decaf-ts/for-angular/tools/ui-skill/build-ui-skill.mjs`.
+ * `$DECAF_FOR_ANGULAR_DIR`) are read from the environment and then from `.env.local`. Until the
+ * package ships the generator under `tools/`, the path points at the library checkout; the
+ * fallback is `node_modules/@decaf-ts/for-angular/tools/ui-skill/build-ui-skill.mjs`.
  * @summary `npm run ui-skill [-- --config <path>]`; exits 0 without writing when no generator is available, and refuses a generator without `loadConfig`.
  */
 
@@ -80,14 +80,14 @@ async function main(argv) {
   const generator = resolveGenerator(config);
   if (!generator) {
     console.log(
-      'ui-skill: generator not found; nothing written (set DECAF_FOR_ANGULAR_DIR to the @decaf-ts/for-angular checkout or run npm run lib:sync)',
+      'ui-skill: generator not found; nothing written (set DECAF_FOR_ANGULAR_DIR to the @decaf-ts/for-angular checkout)',
     );
     return null;
   }
   const module = await import(pathToFileURL(generator).href);
   if (typeof module.loadConfig !== 'function') {
     throw new Error(
-      `ui-skill: generator ${generator} is too old (it exports no loadConfig); nothing written. Update the @decaf-ts/for-angular checkout to a version that ships the configurable generator (branch DECAF-26-ui-skill-generator or a newer lib:sync), then run npm run ui-skill.`,
+      `ui-skill: generator ${generator} is too old (it exports no loadConfig); nothing written. Update the @decaf-ts/for-angular checkout to a version that ships the configurable generator (branch DECAF-26-ui-skill-generator), then run npm run ui-skill.`,
     );
   }
   return module.buildSkill({ configPath: absoluteConfig });
