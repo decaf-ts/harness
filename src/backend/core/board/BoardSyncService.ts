@@ -27,16 +27,23 @@ import type {
   IntegrationBindingView,
 } from "../scoping/models";
 import { BoardSourceError } from "../task/errors";
-import type { TaskService } from "../task/TaskService";
+import type { TaskEvent, TaskService } from "../task/TaskService";
 import type {
   BoardIntakeResult,
   ExternalTaskInput,
   TaskSource,
   TaskView,
 } from "../task/types";
+import { TASK_KINDS } from "../task/types";
+import { beganToWaitForPerson } from "../../../shared/task-events";
+import type { BoardColumnService } from "./BoardColumnService";
 import type { BoardService } from "./BoardService";
 import type { BoardSourceRegistry } from "./BoardSourceRegistry";
+import { placeOf } from "./columns";
 import { BoardSyncRow } from "./models";
+import type { CostService } from "../cost/CostService";
+import { rowsOfTree, sumCost } from "../task/cost";
+import type { TaskFlowService } from "../task/TaskFlowService";
 import {
   readSourceConfig,
   sourceConfigOf,
@@ -157,6 +164,27 @@ const DEFAULT_LOG_LIMIT = 50;
 const MAX_LOG_LIMIT = 200;
 const MAX_STATUSES = 60;
 const NO_COLUMN_STATUS = /^No column for the status "(.*)"$/;
+const RETRY_DELAYS = [60_000, 300_000, 900_000] as const;
+const MAX_COMMENT_CHARS = 4000;
+const MAX_REPORT_CHARS = 1500;
+const MOVED_AGAIN = "The card moved again";
+
+type PushKind = "status" | "result";
+
+interface SourceWriteContext {
+  provider: BoardSourceProvider;
+  integration: EffectiveIntegrationBinding;
+  config: BoardSourceConfig;
+  scope: BoardIntakeScope;
+}
+
+function pushKindOf(row: BoardSyncRow): PushKind | undefined {
+  if (row.direction !== "push") return undefined;
+  const text = row.text ?? "";
+  if (text.startsWith("status: ")) return "status";
+  if (text.startsWith("result: ")) return "result";
+  return undefined;
+}
 
 function armingScope(binding: IntegrationBindingView): BindingScope {
   if (binding.scopeType === "project") return { projectId: binding.scopeId };
@@ -208,6 +236,11 @@ export class BoardSyncService extends Service {
   private readonly armed = new Map<string, ArmedBinding>();
   private readonly running = new Set<Promise<void>>();
   private readonly rowCaches = new Map<string, BoardSyncRow[]>();
+  private readonly ownWrites = new Set<string>();
+  private readonly pushTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly retryTimers = new Map<string, ReturnType<typeof setTimeout>>();
+  private readonly retryAttempts = new Map<string, number>();
+  private stopTasks?: () => void;
   private rowsRepo?: ModelService<BoardSyncRow>;
   private rowsRepoAlias?: string;
   private started = false;
@@ -972,6 +1005,560 @@ export class BoardSyncService extends Service {
     cache?.push(row);
   }
 
+  private tasks(): TaskService {
+    return Service.get<TaskService>("harness-tasks");
+  }
+
+  private columns(): BoardColumnService {
+    return Service.get<BoardColumnService>("harness-board-columns");
+  }
+
+  private flow(): TaskFlowService | undefined {
+    try {
+      return Service.get<TaskFlowService>("harness-task-flow");
+    } catch {
+      return undefined;
+    }
+  }
+
+  private cost(): CostService | undefined {
+    try {
+      return Service.get<CostService>("harness-cost");
+    } catch {
+      return undefined;
+    }
+  }
+
+  private async createSyncRow(
+    row: BoardSyncRow,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    await this.rows().create(row, ...args);
+    this.rowCaches.get(row.sourceId)?.push(row);
+  }
+
+  private async updateRow(
+    row: BoardSyncRow,
+    patch: { outcome?: BoardSyncRow["outcome"]; text?: string },
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardSyncRow> {
+    const next = new BoardSyncRow({
+      ...row,
+      ...(patch.outcome !== undefined ? { outcome: patch.outcome } : {}),
+      ...(patch.text !== undefined ? { text: this.masked(patch.text) } : {}),
+    });
+    await this.rows().update(next, ...args);
+    const cache = this.rowCaches.get(row.sourceId);
+    if (cache) {
+      const at = cache.findIndex((entry) => entry.id === row.id);
+      if (at >= 0) cache[at] = next;
+    }
+    return next;
+  }
+
+  /**
+   * @description Mark a card as being written by a reading of its source
+   * @summary The task listener passes over the events of the ids marked until
+   * {@link unmarkSyncing}, so an imported card and a change made by the
+   * reading itself write nothing back to the ticket.
+   * @param {string} taskId - the card being written.
+   * @returns {void}
+   */
+  markSyncing(taskId: string): void {
+    if (taskId) this.ownWrites.add(taskId);
+  }
+
+  /**
+   * @description Stop passing over the events of a card written by a reading
+   * @param {string} taskId - the card that was being written.
+   * @returns {void}
+   */
+  unmarkSyncing(taskId: string): void {
+    if (taskId) this.ownWrites.delete(taskId);
+  }
+
+  private async sourceContextFor(
+    task: TaskView,
+    sourceId: string
+  ): Promise<SourceWriteContext | undefined> {
+    let provider: BoardSourceProvider | undefined;
+    try {
+      provider = this.sources().get(sourceId);
+    } catch {
+      provider = undefined;
+    }
+    if (!provider) return undefined;
+    const selector = task.projectId
+      ? { projectId: task.projectId }
+      : { organizationId: DEFAULT_ORGANIZATION_ID };
+    let integration: EffectiveIntegrationBinding | undefined;
+    try {
+      integration = await this.effective().findIntegration(
+        selector,
+        provider.provider
+      );
+    } catch {
+      integration = undefined;
+    }
+    if (!integration || integration.binding.enabled === false) return undefined;
+    const config = sourceConfigOf(integration.binding.config);
+    const scope: BoardIntakeScope = {
+      organizationId: integration.binding.organizationId,
+      ...(task.projectId ? { projectId: task.projectId } : {}),
+      ...(task.workspaceId ? { workspaceId: task.workspaceId } : {}),
+      integration,
+      config,
+      ...(integration.credential
+        ? {
+            credential: {
+              binding: integration.credential,
+              effectiveScope: integration.credential.scopeType,
+              sourceId: integration.credential.scopeId,
+            },
+          }
+        : {}),
+    };
+    return { provider, integration, config, scope };
+  }
+
+  private onTaskEvent(event: TaskEvent): void {
+    if (!this.started || this.surfaceCount === 0) return;
+    const task = event.task;
+    if (!task || this.ownWrites.has(task.id)) return;
+    if (event.type === "created") return;
+    const sourceId = (task.source ?? "").trim();
+    if (!sourceId || sourceId === "local") return;
+    const evidence =
+      task.status === "in_review"
+        ? beganToWaitForPerson(event)
+        : task.status === "done" &&
+          event.from !== undefined &&
+          event.from.status !== "done";
+    if (event.type !== "moved" && !evidence) return;
+    try {
+      if (!this.sources().get(sourceId)) return;
+    } catch {
+      return;
+    }
+    void this.handleTaskEvent(sourceId, event, evidence).catch(() => undefined);
+  }
+
+  private handleTaskEvent(
+    sourceId: string,
+    event: TaskEvent,
+    evidence: boolean
+  ): Promise<void> {
+    return this.serial(sourceId, async () => {
+      if (!this.started || this.surfaceCount === 0) return;
+      const task = event.task;
+      if (this.ownWrites.has(task.id)) return;
+      if (!task.externalId) return;
+      const ctx = await this.sourceContextFor(task, sourceId);
+      if (!ctx) return;
+      if (ctx.config.direction !== "both" && ctx.config.direction !== "push") {
+        return;
+      }
+      let queued = false;
+      if (ctx.config.writeStatus && event.type === "moved") {
+        queued = (await this.queueStatusPush(task, sourceId, ctx)) || queued;
+      }
+      if (ctx.config.writeEvidence && evidence) {
+        queued = (await this.queueEvidencePush(task, sourceId, ctx)) || queued;
+      }
+      if (queued) this.schedulePushFlush(sourceId);
+    });
+  }
+
+  private async queueStatusPush(
+    task: TaskView,
+    sourceId: string,
+    ctx: SourceWriteContext
+  ): Promise<boolean> {
+    const flow = this.flow();
+    if (flow) {
+      try {
+        await flow.settled(task.id);
+      } catch {
+        // Reading the card below still uses its stored place.
+      }
+    }
+    let fresh: TaskView;
+    try {
+      fresh = await this.tasks().get(task.id);
+    } catch {
+      return false;
+    }
+    const externalId = (fresh.externalId ?? "").trim();
+    if (!externalId) return false;
+    let definitions;
+    try {
+      definitions = await this.columns().list(
+        fresh.projectId ? { projectId: fresh.projectId } : {}
+      );
+    } catch {
+      return false;
+    }
+    const columnId = placeOf(fresh, definitions);
+    if (!columnId) return false;
+    const mapping = ctx.config.statusBack.find(
+      (row) => row.columnId === columnId
+    );
+    const to = (mapping?.to ?? "").trim();
+    if (!to) return false;
+    const text = `status: ${to}`;
+    const rows = await this.loadRowsOf(sourceId);
+    const already = rows.some(
+      (row) =>
+        row.direction === "push" &&
+        row.outcome === "pending" &&
+        row.taskId === fresh.id &&
+        row.text === text
+    );
+    if (already) return false;
+    await this.createSyncRow(
+      new BoardSyncRow({
+        id: randomUUID(),
+        sourceId,
+        bindingId: ctx.integration.binding.id,
+        direction: "push",
+        outcome: "pending",
+        externalId,
+        taskId: fresh.id,
+        text,
+        createdAt: Date.now(),
+      })
+    );
+    return true;
+  }
+
+  private async queueEvidencePush(
+    task: TaskView,
+    sourceId: string,
+    ctx: SourceWriteContext
+  ): Promise<boolean> {
+    const externalId = (task.externalId ?? "").trim();
+    if (!externalId) return false;
+    const status = task.status;
+    const runId = task.runId ?? "";
+    const id = createHash("sha256")
+      .update(`${sourceId}:${externalId}:${runId}:${status}`)
+      .digest("hex");
+    const rows = await this.loadRowsOf(sourceId);
+    if (rows.some((row) => row.id === id)) return false;
+    await this.createSyncRow(
+      new BoardSyncRow({
+        id,
+        sourceId,
+        bindingId: ctx.integration.binding.id,
+        direction: "push",
+        outcome: "pending",
+        externalId,
+        taskId: task.id,
+        text: `result: ${status}`,
+        createdAt: Date.now(),
+      })
+    );
+    return true;
+  }
+
+  private schedulePushFlush(sourceId: string): void {
+    if (this.pushTimers.has(sourceId)) return;
+    const timer = setTimeout(() => {
+      this.pushTimers.delete(sourceId);
+      if (!this.started) return;
+      void this.serial(sourceId, () => this.flushPending(sourceId)).catch(
+        () => undefined
+      );
+    }, 0);
+    this.pushTimers.set(sourceId, timer);
+  }
+
+  private async flushPending(sourceId: string): Promise<void> {
+    if (!this.started || this.surfaceCount === 0) return;
+    const rows = (await this.loadRowsOf(sourceId))
+      .filter((row) => row.outcome === "pending" && row.direction === "push")
+      .sort(
+        (left, right) =>
+          left.createdAt - right.createdAt ||
+          (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+      );
+    if (!rows.length) return;
+    const groups = new Map<string, BoardSyncRow[]>();
+    for (const row of rows) {
+      const kind = pushKindOf(row);
+      if (!kind) continue;
+      const key = `${row.taskId ?? row.externalId ?? ""}:${kind}`;
+      const list = groups.get(key) ?? [];
+      list.push(row);
+      groups.set(key, list);
+    }
+    const candidates: Array<{ row: BoardSyncRow; oldest: number }> = [];
+    for (const list of groups.values()) {
+      const newest = list[list.length - 1];
+      for (const older of list.slice(0, -1)) {
+        const timer = this.retryTimers.get(older.id);
+        if (timer) {
+          clearTimeout(timer);
+          this.retryTimers.delete(older.id);
+        }
+        this.retryAttempts.delete(older.id);
+        await this.updateRow(older, {
+          outcome: "skipped",
+          text: MOVED_AGAIN,
+        });
+      }
+      candidates.push({ row: newest, oldest: list[0].createdAt });
+    }
+    candidates.sort(
+      (left, right) =>
+        left.oldest - right.oldest ||
+        left.row.createdAt - right.row.createdAt
+    );
+    for (const { row } of candidates) {
+      if (!this.started || this.surfaceCount === 0) break;
+      if (this.retryTimers.has(row.id)) continue;
+      await this.sendPushRow(row, sourceId);
+    }
+  }
+
+  private async sendPushRow(
+    row: BoardSyncRow,
+    sourceId: string
+  ): Promise<void> {
+    const kind = pushKindOf(row);
+    if (!kind) {
+      await this.updateRow(row, {
+        outcome: "failed",
+        text: "Unknown write",
+      });
+      return;
+    }
+    let task: TaskView | undefined;
+    if (row.taskId) {
+      try {
+        task = await this.tasks().get(row.taskId);
+      } catch {
+        task = undefined;
+      }
+    }
+    if (!task) {
+      await this.updateRow(row, {
+        outcome: "failed",
+        text: "The card is gone",
+      });
+      return;
+    }
+    const ctx = await this.sourceContextFor(task, sourceId);
+    if (!ctx) {
+      await this.updateRow(row, {
+        outcome: "failed",
+        text: "The source is off",
+      });
+      return;
+    }
+    if (ctx.config.direction !== "both" && ctx.config.direction !== "push") {
+      await this.updateRow(row, {
+        outcome: "skipped",
+        text: "This source only reads",
+      });
+      return;
+    }
+    const externalId = (row.externalId ?? task.externalId ?? "").trim();
+    if (!externalId) {
+      await this.updateRow(row, {
+        outcome: "failed",
+        text: "The card has no ticket",
+      });
+      return;
+    }
+    const secret = await this.secretOf(
+      sourceId,
+      row.bindingId || ctx.integration.binding.id
+    ).catch(() => undefined);
+    try {
+      if (kind === "status") {
+        if (typeof ctx.provider.writeStatus !== "function") {
+          await this.updateRow(row, {
+            outcome: "failed",
+            text: "This source cannot write the status",
+          });
+          return;
+        }
+        const to = row.text.slice("status: ".length).trim();
+        if (!to) {
+          await this.updateRow(row, {
+            outcome: "failed",
+            text: "No status to write",
+          });
+          return;
+        }
+        const result = await ctx.provider.writeStatus(
+          externalId,
+          to,
+          ctx.scope
+        );
+        if (!result?.done) {
+          await this.updateRow(row, {
+            outcome: "failed",
+            text: result?.why ?? "The source refused the status",
+          });
+          return;
+        }
+        await this.markExternalStatus(task.id, to);
+        this.retryAttempts.delete(row.id);
+        await this.updateRow(row, { outcome: "written" });
+        return;
+      }
+      if (typeof ctx.provider.comment !== "function") {
+        await this.updateRow(row, {
+          outcome: "failed",
+          text: "This source cannot comment",
+        });
+        return;
+      }
+      const status = row.text.slice("result: ".length).trim();
+      const text = await this.commentFor(task, status);
+      await ctx.provider.comment(externalId, text, ctx.scope);
+      this.retryAttempts.delete(row.id);
+      await this.updateRow(row, { outcome: "written" });
+    } catch (error: unknown) {
+      await this.failedAttempt(row, sourceId, this.masked(error, secret));
+    }
+  }
+
+  private async failedAttempt(
+    row: BoardSyncRow,
+    sourceId: string,
+    why: string
+  ): Promise<void> {
+    const attempts = (this.retryAttempts.get(row.id) ?? 0) + 1;
+    this.retryAttempts.set(row.id, attempts);
+    if (attempts <= RETRY_DELAYS.length) {
+      this.scheduleRetry(row.id, sourceId, RETRY_DELAYS[attempts - 1]);
+      return;
+    }
+    this.retryAttempts.delete(row.id);
+    await this.updateRow(row, { outcome: "failed", text: why });
+  }
+
+  private scheduleRetry(
+    rowId: string,
+    sourceId: string,
+    delay: number
+  ): void {
+    const existing = this.retryTimers.get(rowId);
+    if (existing) clearTimeout(existing);
+    const timer = setTimeout(() => {
+      this.retryTimers.delete(rowId);
+      if (!this.started) return;
+      void this.serial(sourceId, () => this.flushPending(sourceId)).catch(
+        () => undefined
+      );
+    }, delay);
+    timer.unref?.();
+    this.retryTimers.set(rowId, timer);
+  }
+
+  private async markExternalStatus(taskId: string, to: string): Promise<void> {
+    this.ownWrites.add(taskId);
+    try {
+      const current = await this.tasks().get(taskId);
+      if (
+        (current.externalStatus ?? "").trim().toLowerCase() !==
+        to.trim().toLowerCase()
+      ) {
+        await this.tasks().update(taskId, { externalStatus: to });
+      }
+    } finally {
+      this.ownWrites.delete(taskId);
+    }
+  }
+
+  private async commentFor(task: TaskView, status: string): Promise<string> {
+    const lines: string[] = [
+      `${task.title}: ${status === "done" ? "done" : "ready for review"}`,
+    ];
+    let evidence: Awaited<ReturnType<TaskFlowService["evidence"]>> | undefined;
+    const flow = this.flow();
+    if (flow) {
+      try {
+        evidence = await flow.evidence(task.id);
+      } catch {
+        evidence = undefined;
+      }
+    }
+    const checks = evidence?.checks ?? [];
+    if (checks.length) {
+      const parts = checks.map(
+        (check) =>
+          `${check.name} ${check.result === "pass" ? "passed" : "failed"}`
+      );
+      lines.push(`Checks: ${parts.join(", ")}`);
+    }
+    const files = evidence?.change?.files?.length
+      ? evidence.change.files
+      : (evidence?.finished?.files ?? []).map((file) => file.path);
+    if (files.length) lines.push(`Files changed: ${files.length}`);
+    const cost = await this.costLine(task.id);
+    if (cost) lines.push(`Cost: ${cost}`);
+    let report: string;
+    try {
+      const thread = await this.tasks().wholeThread(task.id);
+      const last = [...thread]
+        .reverse()
+        .find((row) => row.kind === "report" && row.text.trim().length);
+      report = (last?.text ?? "").slice(0, MAX_REPORT_CHARS);
+    } catch {
+      report = "";
+    }
+    const text = report.length
+      ? `${lines.join("\n")}\n${report}`
+      : lines.join("\n");
+    return scrubSensitivePatterns(text).slice(0, MAX_COMMENT_CHARS);
+  }
+
+  private async costLine(taskId: string): Promise<string | undefined> {
+    const service = this.cost();
+    if (!service) return undefined;
+    let rows;
+    let tasks;
+    try {
+      rows = await service.all();
+      tasks = await this.tasks().list({ kinds: TASK_KINDS });
+    } catch {
+      return undefined;
+    }
+    const line = sumCost(rowsOfTree(taskId, rows, tasks));
+    if (!line.calls) return undefined;
+    const amount = Number.isFinite(line.cost)
+      ? Number(line.cost.toFixed(4)).toString()
+      : "0";
+    return `${amount} ${line.currency || "USD"}`;
+  }
+
+  private flushPendingOnStart(...args: MaybeContextualArg<any>): void {
+    if (!this.started || this.surfaceCount === 0) return;
+    void this.allRows(...args)
+      .then((rows) => {
+        if (!this.started || this.surfaceCount === 0) return;
+        const sources = new Set(
+          rows
+            .filter(
+              (row) => row.outcome === "pending" && row.direction === "push"
+            )
+            .map((row) => row.sourceId)
+        );
+        for (const sourceId of sources) {
+          void this.serial(
+            sourceId,
+            () => this.flushPending(sourceId),
+            ...args
+          ).catch(() => undefined);
+        }
+      })
+      .catch(() => undefined);
+  }
+
   /**
    * @description Listen when a reading creates or moves a card
    * @param {function(BoardTicketEvent): void} listener - called after the card was stored.
@@ -1421,6 +2008,7 @@ export class BoardSyncService extends Service {
     this.surfaceCount += 1;
     if (this.surfaceCount === 1 && this.started) {
       void this.reapply(...this.timerArgs).catch(() => undefined);
+      this.flushPendingOnStart(...this.timerArgs);
     }
     let released = false;
     return () => {
@@ -1456,7 +2044,15 @@ export class BoardSyncService extends Service {
         this.stopRegistry = undefined;
       }
     }
+    if (!this.stopTasks) {
+      try {
+        this.stopTasks = this.tasks().onTask((event) => this.onTaskEvent(event));
+      } catch {
+        this.stopTasks = undefined;
+      }
+    }
     void this.reapply(...args).catch(() => undefined);
+    this.flushPendingOnStart(...args);
     let stopped = false;
     return async () => {
       if (stopped) return;
@@ -1469,6 +2065,13 @@ export class BoardSyncService extends Service {
     this.started = false;
     this.stopRegistry?.();
     this.stopRegistry = undefined;
+    this.stopTasks?.();
+    this.stopTasks = undefined;
+    for (const timer of this.pushTimers.values()) clearTimeout(timer);
+    this.pushTimers.clear();
+    for (const timer of this.retryTimers.values()) clearTimeout(timer);
+    this.retryTimers.clear();
+    this.retryAttempts.clear();
     await this.reapply(...args).catch(() => undefined);
     await this.timerQueue.catch(() => undefined);
     await Promise.allSettled([...this.running]);

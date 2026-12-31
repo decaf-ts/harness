@@ -226,8 +226,13 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
           ...base,
           projectKeys: draft.rules.projectKeys,
           jql: draft.rules.jql,
+          writeStatus: draft.rules.writeStatus,
+          writeEvidence: draft.rules.writeEvidence,
         })
-      : new BoardGithubRulesForm(base);
+      : new BoardGithubRulesForm({
+          ...base,
+          writeEvidence: draft.rules.writeEvidence,
+        });
   });
 
   /** The field mapping form of the open source; only Jira has one. */
@@ -359,6 +364,11 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
     this.state.changeStatusRow(index, { action });
   }
 
+  /** Keeps the name in the source typed for one board column of the write-back. */
+  protected typeStatusBack(columnId: string, event: unknown): void {
+    this.state.typeStatusBack(columnId, textOf(event));
+  }
+
   /** Keeps the status typed for the next line of the mapping. */
   protected typeNewStatus(event: unknown): void {
     this.state.patchDraft({ newStatus: textOf(event) });
@@ -443,10 +453,28 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
     const current = this.bound.get(kind);
     if (current?.group === group) return;
     current?.subscription.unsubscribe();
+    this.applyWriteDisabled(kind, group, textOf(group.get("direction")?.value));
     const subscription = group.valueChanges.subscribe(() => {
       this.syncDraft(kind, group.getRawValue() as Record<string, unknown>);
+      if (kind === "rules") {
+        this.applyWriteDisabled(kind, group, textOf(group.get("direction")?.value));
+      }
     });
     this.bound.set(kind, { group, subscription });
+  }
+
+  /** Disables the two write switches while the direction only reads. */
+  private applyWriteDisabled(kind: SourceFormKind, group: FormGroup, direction: string): void {
+    if (kind !== "rules") return;
+    const onlyRead = direction === "pull";
+    for (const name of ["writeStatus", "writeEvidence"]) {
+      const control = group.get(name) as unknown as
+        | { disable(options?: { emitEvent?: boolean }): void; enable(options?: { emitEvent?: boolean }): void }
+        | null;
+      if (!control) continue;
+      if (onlyRead) control.disable({ emitEvent: false });
+      else control.enable({ emitEvent: false });
+    }
   }
 
   private syncDraft(kind: SourceFormKind, values: Record<string, unknown>): void {
@@ -481,6 +509,8 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
           direction: direction === "both" || direction === "push" ? direction : "pull",
           everyMinutes: textOf(values["everyMinutes"]),
           createTasks: checkedOf(values["createTasks"]),
+          writeStatus: values["writeStatus"] !== undefined ? checkedOf(values["writeStatus"]) : draft.rules.writeStatus,
+          writeEvidence: checkedOf(values["writeEvidence"]),
         },
       });
       return;

@@ -625,27 +625,33 @@ export class BoardService extends Service {
         imported.push(updated);
         continue;
       }
-      const created = await this.tasks().create(
-        {
-          id,
-          title: item.title,
-          description: item.description,
-          priority: item.priority,
-          assignee: item.assignee,
-          status: statusValue,
-          source: provider.source,
-          externalId,
-          externalUrl: item.externalUrl,
-          branch: item.branch,
-          projectId: scopeProjectId,
-          ...(columnId !== undefined ? { columnId } : {}),
-          ...(item.labels !== undefined && item.labels !== null
-            ? { labels: item.labels }
-            : {}),
-          ...(incoming.length ? { externalStatus: incoming } : {}),
-        },
-        ...args
-      );
+      log?.markSyncing(id);
+      let created: TaskView;
+      try {
+        created = await this.tasks().create(
+          {
+            id,
+            title: item.title,
+            description: item.description,
+            priority: item.priority,
+            assignee: item.assignee,
+            status: statusValue,
+            source: provider.source,
+            externalId,
+            externalUrl: item.externalUrl,
+            branch: item.branch,
+            projectId: scopeProjectId,
+            ...(columnId !== undefined ? { columnId } : {}),
+            ...(item.labels !== undefined && item.labels !== null
+              ? { labels: item.labels }
+              : {}),
+            ...(incoming.length ? { externalStatus: incoming } : {}),
+          },
+          ...args
+        );
+      } finally {
+        log?.unmarkSyncing(id);
+      }
       byExternal.set(externalId, created);
       byId.set(created.id, created);
       imported.push(created);
@@ -682,30 +688,38 @@ export class BoardService extends Service {
       typeof item.externalStatus === "string"
         ? item.externalStatus.trim()
         : "";
-    const changed = incoming.length > 0 && incoming !== storedStatus;
+    const changed =
+      incoming.length > 0 &&
+      incoming.toLowerCase() !== storedStatus.toLowerCase();
     const first = changed && storedStatus.length === 0;
     const attachProject =
       context.scopeProjectId && !current.projectId
         ? { projectId: context.scopeProjectId }
         : {};
-    const updated = await this.tasks().update(
-      current.id,
-      {
-        ...(item.title !== undefined && item.title !== null
-          ? { title: item.title }
-          : {}),
-        description: item.description,
-        assignee: item.assignee,
-        branch: item.branch,
-        ...(item.labels !== undefined && item.labels !== null
-          ? { labels: item.labels }
-          : {}),
-        ...(reconciled ? { externalId } : {}),
-        ...(changed ? { externalStatus: incoming } : {}),
-        ...attachProject,
-      },
-      ...args
-    );
+    context.log?.markSyncing(current.id);
+    let updated: TaskView;
+    try {
+      updated = await this.tasks().update(
+        current.id,
+        {
+          ...(item.title !== undefined && item.title !== null
+            ? { title: item.title }
+            : {}),
+          description: item.description,
+          assignee: item.assignee,
+          branch: item.branch,
+          ...(item.labels !== undefined && item.labels !== null
+            ? { labels: item.labels }
+            : {}),
+          ...(reconciled ? { externalId } : {}),
+          ...(changed ? { externalStatus: incoming } : {}),
+          ...attachProject,
+        },
+        ...args
+      );
+    } finally {
+      context.log?.unmarkSyncing(current.id);
+    }
     if (!changed || first) return updated;
     if (context.log) {
       await context.log.record(
@@ -730,13 +744,18 @@ export class BoardService extends Service {
     }
     const mapping = statusMapRowOf(context.config, incoming);
     if (mapping && mapping.action !== "none") {
-      await this.applyStatusAction(
-        updated,
-        mapping.action,
-        externalId,
-        context,
-        ...args
-      );
+      context.log?.markSyncing(updated.id);
+      try {
+        await this.applyStatusAction(
+          updated,
+          mapping.action,
+          externalId,
+          context,
+          ...args
+        );
+      } finally {
+        context.log?.unmarkSyncing(updated.id);
+      }
       return this.tasks().get(updated.id, ...args);
     }
     return updated;

@@ -13,6 +13,7 @@ import {
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../shared/errors";
+import { withHarnessContext } from "../context";
 import {
   TaskCycleError,
   TaskError,
@@ -102,6 +103,26 @@ const PROGRAM_TRANSITIONS: Record<TaskStatus, readonly TaskStatus[]> = {
 };
 
 const TERMINAL: ReadonlySet<TaskStatus> = new Set(["done", "cancelled"]);
+
+/**
+ * @description One stored change of a task announced to the listeners of
+ * {@link TaskService.onTask}.
+ * @summary `created` comes from a new row; `moved` when the status or the
+ * chosen column differs from before; `changed` for any other write. `from`
+ * carries the status, the chosen column and who the card waited for before the
+ * write.
+ * @interface TaskEvent
+ * @category Tasks
+ */
+export interface TaskEvent {
+  type: "created" | "moved" | "changed";
+  task: TaskView;
+  from?: {
+    status: TaskStatus;
+    columnId?: string;
+    waitingWho?: string;
+  };
+}
 
 /**
  * @description Fields the program owns when it settles a task.
@@ -605,6 +626,8 @@ export class TaskService extends Service {
   private messageRepo?: ModelService<TaskMessage>;
   private queue: Promise<void> = Promise.resolve();
   private readonly listeners = new Set<() => void>();
+  private readonly taskListeners = new Set<(event: TaskEvent) => void>();
+  private eventBuffer: TaskEvent[] = [];
   /** Last creation time given to a message, so rows of one thread keep their order. */
   private readonly lastMessageAt = new Map<string, number>();
 
@@ -684,6 +707,7 @@ export class TaskService extends Service {
       }
       if (exists) return this.write(row, ...args);
       const created = await this.tasks().create(row, ...args);
+      this.recordTaskEvent({ type: "created", task: this.view(created) });
       this.notify();
       return created;
     });
@@ -707,6 +731,41 @@ export class TaskService extends Service {
         listener();
       } catch {
         // A listener that throws never breaks the write.
+      }
+    }
+  }
+
+  /**
+   * @description Listen to every stored change of a task
+   * @summary One event for each stored write, announced after the write left
+   * the queue, in the order of the writes: `created` for a new row, `moved`
+   * when the status or the chosen column differs from before, `changed`
+   * otherwise. Both `moved` and `changed` carry `from` with the status, the
+   * column and who the card waited for before the write. A listener that throws
+   * is logged and breaks nothing.
+   * @param {function(TaskEvent): void} listener - called after each stored change.
+   * @returns {function(): void} stops listening.
+   */
+  onTask(listener: (event: TaskEvent) => void): () => void {
+    this.taskListeners.add(listener);
+    return () => {
+      this.taskListeners.delete(listener);
+    };
+  }
+
+  private recordTaskEvent(event: TaskEvent): void {
+    this.eventBuffer.push(event);
+  }
+
+  private emitTaskEvents(events: readonly TaskEvent[]): void {
+    for (const event of events) {
+      for (const listener of [...this.taskListeners]) {
+        try {
+          listener(event);
+        } catch (error: unknown) {
+          const { log } = this.logCtx(withHarnessContext([]), this.emitTaskEvents);
+          log.error("A task listener failed", error);
+        }
       }
     }
   }
@@ -771,12 +830,48 @@ export class TaskService extends Service {
    */
   private enqueue<T>(run: () => Promise<T>): Promise<T> {
     const previous = this.queue;
-    const result = previous.then(run, run);
+    const wrapped = async (): Promise<T> => {
+      const mark = this.eventBuffer.length;
+      let value: T;
+      try {
+        value = await run();
+      } catch (error: unknown) {
+        this.eventBuffer.splice(mark);
+        throw error;
+      }
+      const events = this.eventBuffer.splice(mark);
+      this.emitTaskEvents(events);
+      return value;
+    };
+    const result = previous.then(wrapped, wrapped);
     this.queue = result.then(
       () => undefined,
       () => undefined
     );
     return result;
+  }
+
+  private fromOf(previous: Task): NonNullable<TaskEvent["from"]> {
+    return {
+      status: previous.status,
+      ...(previous.columnId !== undefined && previous.columnId !== null
+        ? { columnId: previous.columnId }
+        : {}),
+      ...(previous.waiting?.who !== undefined
+        ? { waitingWho: previous.waiting.who }
+        : {}),
+    };
+  }
+
+  private recordWrite(previous: Task, next: Task): void {
+    const moved =
+      previous.status !== next.status ||
+      (previous.columnId ?? undefined) !== (next.columnId ?? undefined);
+    this.recordTaskEvent({
+      type: moved ? "moved" : "changed",
+      task: this.view(next),
+      from: this.fromOf(previous),
+    });
   }
 
   /**
@@ -790,7 +885,9 @@ export class TaskService extends Service {
     next: Task,
     ...args: MaybeContextualArg<any>
   ): Promise<Task> {
+    const previous = await this.row(next.id, ...args);
     const updated = await this.tasks().update(next, ...args);
+    this.recordWrite(previous, updated);
     this.notify();
     return updated;
   }
@@ -1213,6 +1310,7 @@ export class TaskService extends Service {
       updatedAt: now,
     });
     const created = await this.tasks().create(row, ...args);
+    this.recordTaskEvent({ type: "created", task: this.view(created) });
     this.notify();
     return this.view(created);
   }
@@ -1317,6 +1415,7 @@ export class TaskService extends Service {
       updatedAt: now,
     });
     const created = await this.tasks().create(row, ...args);
+    this.recordTaskEvent({ type: "created", task: this.view(created) });
     this.notify();
     return this.view(created);
   }
@@ -1404,6 +1503,7 @@ export class TaskService extends Service {
       updatedAt: now,
     });
     const created = await this.tasks().create(row, ...args);
+    this.recordTaskEvent({ type: "created", task: this.view(created) });
     this.notify();
     return this.view(created);
   }
@@ -1488,15 +1588,14 @@ export class TaskService extends Service {
         ) {
           seen.add(cursor.id);
           upgraded.push({ row: cursor, previous: cursor.kind });
-          await this.tasks().update(
-            new Task({
-              ...cursor,
-              kind: "code",
-              revision: this.nextRevision(cursor),
-              updatedAt: now,
-            }),
-            ...args
-          );
+          const upgradedRow = new Task({
+            ...cursor,
+            kind: "code",
+            revision: this.nextRevision(cursor),
+            updatedAt: now,
+          });
+          await this.tasks().update(upgradedRow, ...args);
+          this.recordWrite(cursor, upgradedRow);
           const parentIdOfCursor: string | undefined = cursor.parentId;
           cursor = parentIdOfCursor
             ? existing.find((entry) => entry.id === parentIdOfCursor)
@@ -1533,6 +1632,7 @@ export class TaskService extends Service {
         updatedAt: now,
       });
       const created = await this.tasks().create(row, ...args);
+      this.recordTaskEvent({ type: "created", task: this.view(created) });
       written.push(created.id);
       this.notify();
       return this.view(created);
@@ -1829,6 +1929,7 @@ export class TaskService extends Service {
     try {
       if (mainDraft) {
         const stored = await this.tasks().create(mainDraft, ...args);
+        this.recordTaskEvent({ type: "created", task: this.view(stored) });
         written.push({ kind: "task", id: stored.id });
         parent = stored;
       }
@@ -1844,15 +1945,14 @@ export class TaskService extends Service {
         ) {
           seen.add(cursor.id);
           upgraded.push({ row: cursor, previous: cursor.kind });
-          await this.tasks().update(
-            new Task({
-              ...cursor,
-              kind: "code",
-              revision: this.nextRevision(cursor),
-              updatedAt: now,
-            }),
-            ...args
-          );
+          const upgradedRow = new Task({
+            ...cursor,
+            kind: "code",
+            revision: this.nextRevision(cursor),
+            updatedAt: now,
+          });
+          await this.tasks().update(upgradedRow, ...args);
+          this.recordWrite(cursor, upgradedRow);
           const parentIdOfCursor: string | undefined = cursor.parentId;
           cursor = parentIdOfCursor
             ? rows.find((row) => row.id === parentIdOfCursor)
@@ -1915,6 +2015,7 @@ export class TaskService extends Service {
           updatedAt: now,
         });
         const stored = await this.tasks().create(row, ...args);
+        this.recordTaskEvent({ type: "created", task: this.view(stored) });
         written.push({ kind: "task", id: stored.id });
         storedByKey.set(item.key, stored);
         index += 1;
@@ -2101,6 +2202,7 @@ export class TaskService extends Service {
               updatedAt: now,
             });
             await this.tasks().update(next, ...args);
+            this.recordWrite(cursor, next);
             restored.push({ previous: cursor, row: next });
             const above: string | undefined = cursor.parentId;
             cursor = above ? byId.get(above) : undefined;
@@ -2137,6 +2239,7 @@ export class TaskService extends Service {
             updatedAt: now,
           });
           const stored = await this.tasks().create(row, ...args);
+          this.recordTaskEvent({ type: "created", task: this.view(stored) });
           written.push({ kind: "task", id: stored.id });
           order += 1;
         }
@@ -2208,6 +2311,7 @@ export class TaskService extends Service {
             updatedAt: now,
           });
           await this.tasks().update(next, ...args);
+          this.recordWrite(before, next);
           restored.push({ previous: before, row: next });
         }
         for (const entry of diff.cancel) {
@@ -2224,6 +2328,7 @@ export class TaskService extends Service {
             updatedAt: now,
           });
           await this.tasks().update(next, ...args);
+          this.recordWrite(before, next);
           restored.push({ previous: before, row: next });
         }
         this.notify();

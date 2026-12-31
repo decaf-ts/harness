@@ -39,6 +39,8 @@ export interface SourceRulesValues {
   direction: "pull" | "both" | "push";
   everyMinutes: string;
   createTasks: boolean;
+  writeStatus: boolean;
+  writeEvidence: boolean;
 }
 
 /** Fields of the field mapping card. */
@@ -57,6 +59,8 @@ export interface SourceDraft {
   readonly rules: SourceRulesValues;
   readonly fields: SourceFieldValues;
   readonly statusMap: readonly BoardSourceStatusMapRow[];
+  /** Name in the source for each board column of the write-back. */
+  readonly statusBack: Readonly<Record<string, string>>;
   readonly newStatus: string;
   /** Key typed for a replace; leaves the page after the answer. */
   readonly key: string;
@@ -133,6 +137,8 @@ function draftOf(view: BoardSourceSettingsView): SourceDraft {
       direction: config.direction ?? "pull",
       everyMinutes: text(config.everyMinutes ?? 0),
       createTasks: config.createTasks !== false,
+      writeStatus: config.writeStatus === true,
+      writeEvidence: config.writeEvidence === true,
     },
     fields: {
       title: text(map.title),
@@ -142,6 +148,9 @@ function draftOf(view: BoardSourceSettingsView): SourceDraft {
       sprint: text(map.sprint),
     },
     statusMap: (config.statusMap ?? []).map((row) => ({ ...row })),
+    statusBack: Object.fromEntries(
+      (config.statusBack ?? []).map((row) => [row.columnId, row.to])
+    ),
     newStatus: "",
     key: "",
     replaceKey: false,
@@ -191,6 +200,13 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
   const minutes = Number(draft.rules.everyMinutes);
   config["everyMinutes"] = Number.isFinite(minutes) ? Math.trunc(minutes) : 0;
   config["createTasks"] = draft.rules.createTasks;
+  config["writeEvidence"] = draft.rules.writeEvidence;
+  if (isJira) {
+    config["writeStatus"] = draft.rules.writeStatus;
+    config["statusBack"] = Object.entries(draft.statusBack)
+      .map(([columnId, to]) => ({ columnId, to: to.trim() }))
+      .filter((row) => row.to.length > 0);
+  }
   config["statusMap"] = draft.statusMap.map((row) => ({ ...row }));
   return config as unknown as BoardSourceConfig;
 }
@@ -273,16 +289,24 @@ export class DcfHarnessBoardSourcesService {
     ...this.projects().map(({ id, name }) => ({ value: id, text: name })),
   ]);
 
+  /** Columns of the scope that are drawn on the board. */
+  readonly visibleColumns = computed(() =>
+    this.columns().filter((column) => (column as { hidden?: boolean }).hidden !== true)
+  );
+
+  /** Title of a column, translated for a base column. */
+  columnLabel(column: BoardColumn): string {
+    if (column.origin !== "core") return column.title;
+    const key = `harness.board.column.${column.id}`;
+    const translated = this.translate.instant(key);
+    return translated === key ? column.title : translated;
+  }
+
   /** Options of the column select of a status map: the columns of the scope. */
   readonly columnOptions = computed(() =>
     this.columns().map((column) => ({
       value: column.id,
-      text:
-        column.origin === "core"
-          ? this.translate.instant(`harness.board.column.${column.id}`) === `harness.board.column.${column.id}`
-            ? column.title
-            : this.translate.instant(`harness.board.column.${column.id}`)
-          : column.title,
+      text: this.columnLabel(column),
     }))
   );
 
@@ -516,6 +540,18 @@ export class DcfHarnessBoardSourcesService {
     const draft = this.draft();
     if (!draft) return;
     this.patchDraft({ statusMap: draft.statusMap.filter((_row, at) => at !== index) });
+  }
+
+  /**
+   * @description Keeps the name in the source typed for one board column of the write-back.
+   * @param {string} columnId - board column id.
+   * @param {string} to - status name in the source; empty writes nothing.
+   * @return {void}
+   */
+  typeStatusBack(columnId: string, to: string): void {
+    const draft = this.draft();
+    if (!draft) return;
+    this.patchDraft({ statusBack: { ...draft.statusBack, [columnId]: to } });
   }
 
   /**

@@ -326,6 +326,13 @@
         "everyMinutes": "Read every (minutes)",
         "everyMinutesHelp": "0 reads only when you ask.",
         "createTasks": "Make a card of each new ticket",
+        "writeStatus": "Move the ticket with the card",
+        "writeStatusHelp": "Others who follow the ticket see it.",
+        "writeEvidence": "Write the result as a comment",
+        "writeEvidenceHelp": "Checks, number of files, cost and the start of the report.",
+        "writeOff": "Choose a direction that writes.",
+        "statusBack": "Name in the source for each column",
+        "statusBackHelp": "An empty one writes nothing.",
         "statusMap": "Status",
         "column": "Column",
         "action": {

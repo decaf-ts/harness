@@ -564,6 +564,121 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(labels).toEqual(expect.arrayContaining(["Ler e escrever", "Só ler", "Só escrever"]));
   });
 
+  it("offers the writing only with a direction that writes", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const base = jira();
+    sources = [
+      jira({
+        binding: {
+          ...base.binding!,
+          config: boardSourceConfig({
+            ...base.binding!.config,
+            direction: "pull",
+            writeStatus: true,
+            writeEvidence: true,
+            statusBack: [],
+          }),
+        },
+      }),
+    ];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(
+      of([boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" })])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    const rules = byId("board-source-rules-form")!;
+    const writeStatus = rules.querySelector<HTMLInputElement>('input[name="writeStatus"]')!;
+    const writeEvidence = rules.querySelector<HTMLInputElement>('input[name="writeEvidence"]')!;
+    expect(writeStatus).toBeTruthy();
+    expect(writeEvidence).toBeTruthy();
+    expect(writeStatus.disabled).toBe(true);
+    expect(writeEvidence.disabled).toBe(true);
+    expect(byId("board-source-write-off")!.textContent).toContain("Choose a direction that writes.");
+
+    rules.querySelector<HTMLElement>("ngx-decaf-select [role=combobox]")!.click();
+    await settle();
+    all('[role="option"]').find((option) => option.textContent!.trim() === "Read and write")!.click();
+    await settle();
+    await settle();
+    expect(writeStatus.disabled).toBe(false);
+    expect(writeEvidence.disabled).toBe(false);
+    expect(byId("board-source-write-off")).toBeNull();
+  });
+
+  it("sends the names of the columns", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const base = jira();
+    sources = [
+      jira({
+        binding: {
+          ...base.binding!,
+          config: boardSourceConfig({
+            ...base.binding!.config,
+            direction: "both",
+            writeStatus: true,
+            writeEvidence: false,
+            statusBack: [{ columnId: "done", to: "Done" }],
+          }),
+        },
+      }),
+    ];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(
+      of([
+        boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" }),
+        boardColumnRow({ id: "done", title: "Done", status: "done", order: 20, origin: "core" }),
+        boardColumnRow({
+          id: "plugin:review",
+          title: "Review",
+          status: "in_review",
+          order: 30,
+          origin: "plugin",
+          pluginId: "acme",
+        }),
+        boardColumnRow({ id: "hidden", title: "Hidden", status: "blocked", order: 40, origin: "core", hidden: true }),
+      ])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of(jira({ binding: { ...jira().binding!, config: body.config as never } }))
+    );
+    await mount();
+    await until(() => expect(all('[data-testid="board-source-status-back-row"]').length).toBe(3));
+    const rows = all('[data-testid="board-source-status-back-row"]');
+    expect(rows.map((row) => row.getAttribute("data-column"))).toEqual(["backlog", "done", "plugin:review"]);
+    expect(rows.map((row) => row.textContent!.trim())).toEqual(["Intake", "Done", "Review"]);
+    expect(byId("board-source-status-back-help")!.textContent).toContain("An empty one writes nothing.");
+    const inputs = rows.map((row) => row.querySelector<HTMLInputElement>('[data-testid="board-source-status-back"] input')!);
+    expect(inputs.map((input) => input.name)).toEqual([
+      "statusBack-backlog",
+      "statusBack-done",
+      "statusBack-plugin:review",
+    ]);
+    expect(inputs[1].value).toBe("Done");
+    expect(inputs[0].placeholder).toBe("Name in the source for each column");
+
+    await type(inputs[0], " To Do ");
+    await type(inputs[1], "");
+    await type(inputs[2], "In Review");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const config = api.saveBoardSource.mock.calls[0][1].config;
+    expect(config.writeStatus).toBe(true);
+    expect([...config.statusBack].sort((left: { columnId: string }, right: { columnId: string }) =>
+      left.columnId.localeCompare(right.columnId)
+    )).toEqual([
+      { columnId: "backlog", to: "To Do" },
+      { columnId: "plugin:review", to: "In Review" },
+    ]);
+  });
+
   it("removing asks first", async () => {
     confirm = vi.fn(async () => false);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };
