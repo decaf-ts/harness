@@ -8,6 +8,7 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { CostService } from "../../../../src/backend/core/cost/CostService";
 import "../../../../src/backend/core/cost/CostService";
 import { TASK_STATUSES } from "../../../../src/backend/core/task/types";
+import { projectCost } from "../../../../src/backend/core/task/cost";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -847,6 +848,172 @@ describe("board columns over a RAM adapter (integration)", () => {
     expect(typeof settled.startedAt).toBe("number");
     const cleared = await unit.tasks.settle(parent.id, { status: "todo" });
     expect(cleared.startedAt).toBeUndefined();
+  });
+
+  it("a card that waits has the estimate of the graph, and one with a cost has none", async () => {
+    const cost = Service.get<CostService>("harness-cost");
+    const bus = new EventBus();
+    bus.clear();
+    const dispose = cost.initialize({ alias: unit.alias, bus });
+    try {
+      const price = { inputPerMillion: 1_000_000, outputPerMillion: 0, currency: "USD" };
+      const finished = await unit.tasks.create({
+        title: "Done",
+        status: "done",
+        agentProfileId: agentId,
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 10, outputTokens: 0 },
+        taskId: finished.id,
+        pricing: price,
+        createdAt: Date.now(),
+      });
+      const waiting = await unit.tasks.create({
+        title: "Waiting",
+        status: "todo",
+        agentProfileId: agentId,
+      });
+      const spending = await unit.tasks.create({
+        title: "Spending",
+        status: "todo",
+        agentProfileId: agentId,
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 4, outputTokens: 0 },
+        taskId: spending.id,
+        pricing: price,
+        createdAt: Date.now(),
+      });
+      const profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+      const other = await profiles.create({
+        name: "Other",
+        persona: "Has no finished task.",
+        provider: "mock",
+        model: "mock-model",
+        tools: [],
+      });
+      const unknown = await unit.tasks.create({
+        title: "No mean",
+        status: "todo",
+        agentProfileId: other.id,
+      });
+      const tasks = await unit.tasks.list({});
+      const rows = await cost.all();
+      const expected = projectCost(waiting.id, tasks, rows, Date.now());
+      expect(expected.known).toBe(true);
+      expect(expected.left).toBeGreaterThan(0);
+      const view = await unit.board.view({});
+      const cards = view.columns.flatMap((column) => column.tasks);
+      expect(cards.find((task) => task.id === waiting.id)?.costEstimate).toEqual({
+        amount: expected.left,
+        currency: "USD",
+      });
+      expect(cards.find((task) => task.id === spending.id)?.costEstimate).toBeUndefined();
+      expect(cards.find((task) => task.id === unknown.id)?.costEstimate).toBeUndefined();
+      const column = view.columns.find((entry) =>
+        entry.tasks.some((task) => task.id === waiting.id)
+      );
+      const page = await unit.board.columnTasks(column!.id, {});
+      expect(page.tasks.find((task) => task.id === waiting.id)?.costEstimate).toEqual({
+        amount: expected.left,
+        currency: "USD",
+      });
+      const second = await unit.tasks.create({
+        title: "Done in euro",
+        status: "done",
+        agentProfileId: agentId,
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 5, outputTokens: 0 },
+        taskId: second.id,
+        pricing: { inputPerMillion: 1_000_000, outputPerMillion: 0, currency: "EUR" },
+        createdAt: Date.now(),
+      });
+      const mixed = await unit.board.view({});
+      const mixedCards = mixed.columns.flatMap((entry) => entry.tasks);
+      expect(mixedCards.find((task) => task.id === waiting.id)?.costEstimate).toBeUndefined();
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("the card has its time, its checks, its reviews and the comments of its ticket", async () => {
+    const clock = vi.spyOn(Date, "now");
+    try {
+      const start = 1_700_000_000_000;
+      clock.mockReturnValue(start);
+      const task = await unit.tasks.create({
+        title: "Tracked",
+        status: "todo",
+        agentProfileId: agentId,
+        comments: 7,
+      });
+      expect(task.comments).toBe(7);
+      const threadBefore = await unit.tasks.wholeThread(task.id);
+      const updated = await unit.tasks.update(task.id, { comments: 9 });
+      expect(updated.comments).toBe(9);
+      expect((await unit.tasks.wholeThread(task.id)).length).toBe(
+        threadBefore.length
+      );
+      await unit.tasks.transition(task.id, "in_progress");
+      await unit.tasks.say({
+        taskId: task.id,
+        kind: "check",
+        author: "program",
+        text: "unit",
+        facts: { name: "unit", result: "pass" },
+      });
+      await unit.tasks.say({
+        taskId: task.id,
+        kind: "check",
+        author: "program",
+        text: "lint",
+        facts: { name: "lint", result: "fail" },
+      });
+      await unit.tasks.say({
+        taskId: task.id,
+        kind: "verdict",
+        author: "agent-a",
+        text: "changes",
+        facts: { verdict: "changes", round: 1 },
+      });
+      await unit.tasks.say({
+        taskId: task.id,
+        kind: "verdict",
+        author: "agent-a",
+        text: "approve",
+        facts: { verdict: "approve", round: 2 },
+      });
+      clock.mockReturnValue(start + 42 * 60_000);
+      const reviewed = await unit.tasks.settle(task.id, { status: "in_review" });
+      expect(reviewed.status).toBe("in_review");
+      expect(reviewed.startedAt).toBeUndefined();
+      expect(reviewed.workedMs).toBe(42 * 60_000);
+      expect(reviewed.standing).toEqual({
+        checks: { passed: 1, total: 2 },
+        reviews: { approved: 1, changes: 0 },
+      });
+      expect(reviewed.comments).toBe(9);
+      const view = await unit.board.view({});
+      const card = view.columns
+        .flatMap((column) => column.tasks)
+        .find((entry) => entry.id === task.id);
+      expect(card?.workedMs).toBe(42 * 60_000);
+      expect(card?.standing).toEqual(reviewed.standing);
+      expect(card?.comments).toBe(9);
+      const restarted = await unit.tasks.settle(task.id, { status: "in_progress" });
+      expect(restarted.startedAt).toBe(start + 42 * 60_000);
+      expect(restarted.standing).toBeUndefined();
+      expect(restarted.workedMs).toBe(42 * 60_000);
+    } finally {
+      clock.mockRestore();
+    }
   });
 
   it("labels are limited and kept", async () => {

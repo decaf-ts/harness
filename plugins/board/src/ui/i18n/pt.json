@@ -57,7 +57,15 @@
         "model": "Em {model}",
         "elapsed": "em curso há {time}",
         "imported": "trazido há {time}",
-        "divide": "Dividir"
+        "divide": "Dividir",
+        "estimate": "cerca de {amount}",
+        "estimateFrom": "O que custaram, em média, as tarefas concluídas dos mesmos agentes",
+        "took": "levou {time}",
+        "checks": "{passed} de {total} verificações",
+        "reviewsOpen": "{n} pediram alterações",
+        "reviewsDone": "revisto",
+        "comments": "{n} comentários",
+        "movedTo": "\"{title}\" está em {column}."
       },
       "pr": {
         "title": "Pull request",
@@ -382,7 +390,8 @@
         "syncMany": "Sincronizar",
         "syncNow": "Sincronizar agora",
         "lastSync": "Última leitura há {time}",
-        "connect": "Ligar uma origem"
+        "connect": "Ligar uma origem",
+        "more": "Mais ações"
       }
     }
   }

@@ -13,7 +13,7 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
 import { DummySettings } from "./models";
-import { DummyPingCard, DummyPingPanel } from "./panels";
+import { DummyBoardButtonPanel, DummyPingCard, DummyPingPanel } from "./panels";
 import { DUMMY_SLOTS } from "./slots";
 
 /**
@@ -67,7 +67,7 @@ export class DummyPlugin extends HarnessPlugin {
   override readonly settings = DummySettings;
   /** Form B. Without this line the section is form A. */
   override readonly layout = () => import("./layout/DummyLayoutModel").then((m) => m.DummyLayoutModel);
-  override readonly panels = [DummyPingPanel, DummyPingCard];
+  override readonly panels = [DummyPingPanel, DummyPingCard, DummyBoardButtonPanel];
   override readonly texts = { en, pt };
 
   /** Only for a page with a place for cards of other plugins. */

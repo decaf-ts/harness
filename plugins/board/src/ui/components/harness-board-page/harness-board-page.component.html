@@ -123,6 +123,36 @@
           />
         </span>
       }
+      <ng-container #toolbarHost></ng-container>
+      @if (toolbarExtra().length) {
+        <span #toolbarMoreAnchor>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            color="default"
+            size="small"
+            [className]="columnButtonClass"
+            data-testid="board-toolbar-more"
+            [ariaLabel]="'harness.board.toolbar.more'"
+            [ariaHasPopup]="'menu'"
+            [ariaExpanded]="toolbarMenuOpen()"
+            [ariaControls]="uid() + '-toolbar-menu'"
+            (clickEvent)="toolbarMenuOpen.set(!toolbarMenuOpen())"
+          >
+            <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+          </ngx-decaf-button>
+          <ngx-decaf-harness-menu
+            [open]="toolbarMenuOpen()"
+            [anchor]="toolbarMoreAnchor"
+            [uid]="uid() + '-toolbar-menu'"
+            label="harness.board.toolbar.more"
+            testId="board-toolbar"
+            [items]="toolbarMenuItems()"
+            (selectEvent)="onToolbarMenu($event)"
+            (closeEvent)="toolbarMenuOpen.set(false)"
+          />
+        </span>
+      }
       <ngx-decaf-button
         type="button"
         color="primary"
@@ -135,6 +165,14 @@
       </ngx-decaf-button>
     </div>
   </header>
+
+  @if (openedToolbar()) {
+    <div [class]="theme.toolbarPanel" data-testid="board-toolbar-panel">
+      <ng-container #toolbarPanelHost></ng-container>
+    </div>
+  }
+
+  <p [class]="theme.srOnly" role="status" aria-live="polite" data-testid="board-live">{{ movedMessage() }}</p>
 
   @if (actionError()) {
     <ngx-decaf-alert
@@ -282,6 +320,15 @@
                   ></ngx-decaf-badge>
                 }
                 <span [class]="theme.spacer"></span>
+                @if (isRunning($any(task))) {
+                  <ngx-decaf-spinner
+                    name="crescent"
+                    size="small"
+                    color="primary"
+                    aria-hidden="true"
+                    data-testid="board-card-running"
+                  ></ngx-decaf-spinner>
+                }
                 @if (waitingKey($any(task))) {
                   <ngx-decaf-badge
                     color="warning"
@@ -370,6 +417,24 @@
                   ></ngx-decaf-badge>
                 }
                 <span [class]="theme.spacer"></span>
+                @if (cardChecks($any(task)); as checks) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    data-testid="board-card-checks"
+                    [color]="cardChecksColor($any(task))"
+                    [content]="cardChecksText($any(task))"
+                  ></ngx-decaf-badge>
+                }
+                @if (cardReviews($any(task)); as reviews) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    data-testid="board-card-reviews"
+                    [color]="cardReviewsColor($any(task))"
+                    [content]="cardReviewsText($any(task))"
+                  ></ngx-decaf-badge>
+                }
                 @if ($any(task).openNeeds > 0) {
                   <ngx-decaf-badge
                     color="warning"
@@ -402,6 +467,16 @@
                     color="warning"
                     data-testid="board-card-cost"
                     [content]="cost"
+                  ></ngx-decaf-badge>
+                }
+                @if (cardEstimateText($any(task)); as estimate) {
+                  <ngx-decaf-badge
+                    color="primary"
+                    fill="light"
+                    size="small"
+                    data-testid="board-card-estimate"
+                    [attr.title]="cardEstimateTitle()"
+                    [content]="estimate"
                   ></ngx-decaf-badge>
                 }
                 @if (canDivide($any(task))) {

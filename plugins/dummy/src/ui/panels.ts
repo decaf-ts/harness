@@ -43,3 +43,26 @@ export class DummyPingCard {
       import("./components/ping-card/ping-card.component").then((m) => m.DcfHarnessDummyPingCardComponent),
   };
 }
+
+/**
+ * A button in the bar of the board. The slot `board.toolbar` gives its panels the three inputs of the board; one panel
+ * says its `menu.title`, the text of its row when it goes in the menu of the extra buttons.
+ */
+@panel({
+  id: "dummy.board-button",
+  pluginId: "dummy",
+  slot: "board.toolbar",
+  title: "dummy.boardButton.label",
+  order: 100,
+  component: "DcfHarnessDummyBoardButtonComponent",
+  props: {
+    hostInputs: ["projectId", "workspaceId", "sessionId"],
+    menu: { title: "dummy.boardButton.menu" },
+  },
+})
+export class DummyBoardButtonPanel {
+  static readonly components = {
+    DcfHarnessDummyBoardButtonComponent: () =>
+      import("./components/board-button/board-button.component").then((m) => m.DcfHarnessDummyBoardButtonComponent),
+  };
+}

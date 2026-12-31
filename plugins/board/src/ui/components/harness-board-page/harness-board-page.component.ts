@@ -18,6 +18,7 @@ import {
   DestroyRef,
   ElementRef,
   EnvironmentInjector,
+  ViewContainerRef,
   computed,
   effect,
   inject,
@@ -26,7 +27,10 @@ import {
   signal,
   untracked,
   viewChild,
+  type ComponentRef,
+  type Type,
 } from "@angular/core";
+import { Logging } from "@decaf-ts/logging";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { firstValueFrom, type Observable } from "rxjs";
 import { Router, ActivatedRoute } from "@angular/router";
@@ -126,6 +130,7 @@ import { taskReason } from "../../helpers/reason";
 import { taskActions, type TaskAction } from "../../helpers/actions";
 import { conversationEntries } from "../../services/conversation.registry";
 import { DcfHarnessBoardTaskService } from "../../services/task.service";
+import { boardToolbarEntries, type BoardToolbarEntry } from "./toolbar.registry";
 import type { IHarnessBoardPageTheme } from "./theme";
 import { harnessBoardPageTheme } from "./theme";
 
@@ -149,6 +154,15 @@ interface TaskCost {
   readonly currency: string;
   readonly priceKnown: boolean;
 }
+
+interface ToolbarShown {
+  readonly entry: BoardToolbarEntry;
+  readonly type: Type<unknown>;
+  readonly ref: ComponentRef<unknown>;
+}
+
+/** Most buttons of another plugin drawn in the bar before the others go in its menu. */
+const TOOLBAR_DRAWN = 3;
 
 /** Legacy board actions a card with no team keeps, by the status it had. */
 const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
@@ -331,6 +345,38 @@ export class HarnessBoardPage implements IDecafComponent {
   protected readonly columnMenu = signal<{ column: BoardColumnView; anchor: HTMLElement } | null>(null);
   /** Column the open menu acts on; kept when the menu emits its close before the select. */
   private readonly columnMenuTarget = signal<BoardColumnView | null>(null);
+  /** Where the buttons of the other plugins are drawn in the bar and under it. */
+  private readonly toolbarHost = viewChild("toolbarHost", { read: ViewContainerRef });
+  private readonly toolbarPanelHost = viewChild("toolbarPanelHost", { read: ViewContainerRef });
+  /** Buttons the slot `board.toolbar` gives while their plugin is on, by order. */
+  protected readonly toolbarEntries = computed<readonly BoardToolbarEntry[]>(() =>
+    boardToolbarEntries().filter((entry) => Boolean(entry.injector))
+  );
+  /** First buttons drawn in the bar. */
+  protected readonly toolbarMain = computed<readonly BoardToolbarEntry[]>(() =>
+    this.toolbarEntries().slice(0, TOOLBAR_DRAWN)
+  );
+  /** Buttons after the first three, offered by the `...` menu. */
+  protected readonly toolbarExtra = computed<readonly BoardToolbarEntry[]>(() =>
+    this.toolbarEntries().slice(TOOLBAR_DRAWN)
+  );
+  /** Whether the menu of the extra buttons is open. */
+  protected readonly toolbarMenuOpen = signal(false);
+  /** Rows of the menu of the extra buttons. */
+  protected readonly toolbarMenuItems = computed<readonly IHarnessMenuItem[]>(() =>
+    this.toolbarExtra().map((entry) => ({
+      id: entry.id,
+      label: entry.menu?.title ?? entry.title ?? entry.id,
+    }))
+  );
+  /** Extra button chosen in the menu, drawn under the bar. */
+  protected readonly openedToolbar = signal<BoardToolbarEntry | null>(null);
+  /** Sentence of the last card moved by the keyboard, said in the live region of the page. */
+  readonly movedMessage = signal("");
+  private readonly toolbarShown: ToolbarShown[] = [];
+  private readonly toolbarPanelShown: ToolbarShown[] = [];
+  /** Listener of the keys that move the focused card between columns; capture phase, so the kanban keys keep their own. */
+  private readonly keydownListener = (event: KeyboardEvent): void => this.handleCardKeydown(event);
   /** Square icon button of the column header and of its menu actions. */
   protected readonly columnButtonClass = harnessSettingsRowButtonClass;
   /** Icon button of one check in the evidence. */
@@ -772,6 +818,11 @@ export class HarnessBoardPage implements IDecafComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.approval.release());
+    this.host.nativeElement.addEventListener("keydown", this.keydownListener, true);
+    this.destroyRef.onDestroy(() => {
+      this.host.nativeElement.removeEventListener("keydown", this.keydownListener, true);
+      this.destroyToolbar();
+    });
     effect(() => {
       const projectId = this.projectId();
       untracked(() => this.loadSourceSettings(projectId));
@@ -875,6 +926,35 @@ export class HarnessBoardPage implements IDecafComponent {
     effect(() => {
       const entry = this.conversationEntry();
       if (entry) requestComponent(entry);
+    });
+    effect(() => {
+      const ready = this.toolbarMain()
+        .map((entry) => ({ entry, type: componentOf(entry) }))
+        .filter(
+          (item): item is { entry: BoardToolbarEntry; type: Type<unknown> } =>
+            Boolean(item.type)
+        );
+      const container = this.toolbarHost();
+      untracked(() => this.fillToolbar(container, this.toolbarShown, ready));
+    });
+    effect(() => {
+      for (const entry of this.toolbarEntries()) requestComponent(entry);
+    });
+    effect(() => {
+      const opened = this.openedToolbar();
+      if (opened && !this.toolbarEntries().includes(opened)) {
+        untracked(() => this.openedToolbar.set(null));
+      }
+    });
+    effect(() => {
+      const entry = this.openedToolbar();
+      const type = entry ? componentOf(entry) : undefined;
+      const ready =
+        entry && type ? [{ entry, type }] : [];
+      const container = this.toolbarPanelHost();
+      untracked(() =>
+        this.fillToolbar(container, this.toolbarPanelShown, ready)
+      );
     });
     effect(() => {
       const enabled = this.enableDarkMode();
@@ -1080,10 +1160,147 @@ export class HarnessBoardPage implements IDecafComponent {
     this.creating.set(true);
   }
 
+  /**
+   * @description Draws the buttons of another plugin in a container
+   * @summary A button is created in the injector of its plugin with the three
+   * inputs of the bar. One whose component throws while it is made is left out
+   * with one warning in the log, and the rest stays.
+   * @param {ViewContainerRef | undefined} container - where the buttons are drawn.
+   * @param {ToolbarShown[]} shown - the buttons drawn there now; updated in place.
+   * @param {readonly { entry: BoardToolbarEntry; type: Type<unknown> }[]} items - the buttons ready to draw.
+   * @return {void}
+   */
+  private fillToolbar(
+    container: ViewContainerRef | undefined,
+    shown: ToolbarShown[],
+    items: readonly { entry: BoardToolbarEntry; type: Type<unknown> }[]
+  ): void {
+    if (!container) return;
+    const same =
+      shown.length === items.length &&
+      shown.every(
+        (item, index) =>
+          item.entry === items[index].entry && item.type === items[index].type
+      );
+    if (same) {
+      for (const item of shown) this.setToolbarInputs(item.ref, item.entry);
+      return;
+    }
+    for (const item of shown) item.ref.destroy();
+    shown.length = 0;
+    for (const item of items) {
+      const index = container.length;
+      try {
+        const ref = container.createComponent(item.type, {
+          environmentInjector: item.entry.injector ?? this.injector,
+        });
+        this.setToolbarInputs(ref, item.entry);
+        shown.push({ entry: item.entry, type: item.type, ref });
+      } catch (error: unknown) {
+        if (container.length > index) container.remove(index);
+        Logging.for("harness-board").warn(
+          `The board button "${item.entry.id}" could not be made: ${
+            error instanceof Error ? error.message : String(error)
+          }`
+        );
+      }
+    }
+  }
+
+  /** Gives a button of another plugin the inputs of the bar that its panel declares. */
+  private setToolbarInputs(
+    ref: ComponentRef<unknown>,
+    entry: BoardToolbarEntry
+  ): void {
+    const values: Record<string, string | null | undefined> = {
+      projectId: this.projectId(),
+      workspaceId: this.workspaceId(),
+      sessionId: this.sessionId(),
+    };
+    for (const name of entry.hostInputs ?? Object.keys(values)) {
+      if (name in values) ref.setInput(name, values[name]);
+    }
+  }
+
+  /** Destroys the buttons of the other plugins that are drawn. */
+  private destroyToolbar(): void {
+    for (const item of [...this.toolbarShown, ...this.toolbarPanelShown]) {
+      item.ref.destroy();
+    }
+    this.toolbarShown.length = 0;
+    this.toolbarPanelShown.length = 0;
+  }
+
+  /**
+   * @description Opens a button of the menu of the extra ones under the bar
+   * @param {IHarnessMenuItem} item - the chosen row.
+   * @return {void}
+   */
+  protected onToolbarMenu(item: IHarnessMenuItem): void {
+    this.toolbarMenuOpen.set(false);
+    const id = item.id.startsWith("toolbar:")
+      ? item.id.slice("toolbar:".length)
+      : item.id;
+    const entry = this.toolbarExtra().find((candidate) => candidate.id === id);
+    if (entry) this.openedToolbar.set(entry);
+  }
+
+  /**
+   * @description Moves the card that has the focus with Cmd or Ctrl and the arrows
+   * @summary Cmd on a Mac and Ctrl elsewhere, with the arrow up moves the card
+   * to the column before and the arrow down to the one after, through the same
+   * path as a drop. Only a key on a card is taken: at the first and at the last
+   * column nothing happens, and the keys of the kanban go on.
+   * @param {KeyboardEvent} event - the key pressed in the page.
+   * @return {void}
+   */
+  private handleCardKeydown(event: KeyboardEvent): void {
+    if (event.key !== "ArrowUp" && event.key !== "ArrowDown") return;
+    const target = event.target;
+    if (!(target instanceof HTMLElement)) return;
+    const card = target.closest<HTMLElement>("[data-kanban-task-id]");
+    if (!card) return;
+    const platform =
+      (navigator as Navigator & { userAgentData?: { platform?: string } })
+        .userAgentData?.platform ??
+      navigator.platform ??
+      "";
+    const isMac = /mac|iphone|ipad/i.test(platform);
+    const modifier = isMac ? event.metaKey : event.ctrlKey;
+    if (!modifier) return;
+    const taskId = card.getAttribute("data-kanban-task-id");
+    if (!taskId) return;
+    const task = this.tasks().find((candidate) => candidate.id === taskId);
+    if (!task) return;
+    const columns = this.columns();
+    const fromId = this.columnOfTask().get(task.id);
+    const fromIndex = columns.findIndex((column) => column.id === fromId);
+    if (fromIndex < 0) return;
+    const toIndex = fromIndex + (event.key === "ArrowUp" ? -1 : 1);
+    if (toIndex < 0 || toIndex >= columns.length) return;
+    const from = columns[fromIndex];
+    const to = columns[toIndex];
+    event.preventDefault();
+    event.stopPropagation();
+    this.onMoved({
+      task,
+      fromColumn: from.id,
+      toColumn: to.id,
+      previousIndex: from.tasks.findIndex((candidate) => candidate.id === task.id),
+      currentIndex: to.tasks.length,
+    });
+  }
+
   cardMeta(task: TaskView): string {
     const activity = task.activity;
     let line: string;
-    if (task.status === "in_progress" && task.startedAt !== undefined) {
+    if (task.workedMs !== undefined) {
+      line = String(
+        this.translate.instant("harness.board.card.took", {
+          time: this.relativeTime(Date.now() - task.workedMs),
+        })
+      );
+    } else if (task.status === "in_progress" && task.startedAt !== undefined) {
       line = String(
         this.translate.instant("harness.board.card.elapsed", {
           time: this.relativeTime(task.startedAt),
@@ -1119,6 +1336,15 @@ export class HarnessBoardPage implements IDecafComponent {
           : `${this.translate.instant("harness.board.card.updated")} ${this.relativeTime(task.updatedAt)}`;
     }
     const parts = [line];
+    if ((task.comments ?? 0) > 0) {
+      parts.push(
+        String(
+          this.translate.instant("harness.board.card.comments", {
+            n: task.comments,
+          })
+        )
+      );
+    }
     const attempts = task.attempts ?? 0;
     if (
       attempts > 0 &&
@@ -1138,6 +1364,92 @@ export class HarnessBoardPage implements IDecafComponent {
       );
     }
     return parts.join(" · ");
+  }
+
+  /**
+   * @description Text of the estimate badge of a card that waits
+   * @summary Only a card with a `costEstimate` and no cost of its own shows it.
+   * @param {TaskView} task - the card.
+   * @return {string} the translated text, or an empty string.
+   */
+  cardEstimateText(task: TaskView): string {
+    const estimate = task.costEstimate;
+    if (!estimate || this.costForTask(task)) return "";
+    return String(
+      this.translate.instant("harness.board.card.estimate", {
+        amount: this.formatMoney(estimate.amount, estimate.currency),
+      })
+    );
+  }
+
+  /** Tooltip of the estimate badge: where the number comes from. */
+  cardEstimateTitle(): string {
+    return String(this.translate.instant("harness.board.card.estimateFrom"));
+  }
+
+  /**
+   * @description Checks of the standing of a card
+   * @summary Only a card in review or done shows them, and only when it has some.
+   * @param {TaskView} task - the card.
+   * @return {{ passed: number; total: number } | null} the counts, or `null`.
+   */
+  cardChecks(task: TaskView): { passed: number; total: number } | null {
+    if (task.status !== "in_review" && task.status !== "done") return null;
+    return task.standing?.checks ?? null;
+  }
+
+  /** Text of the checks badge of a card: how many passed of the total. */
+  cardChecksText(task: TaskView): string {
+    const checks = this.cardChecks(task);
+    if (!checks) return "";
+    return String(
+      this.translate.instant("harness.board.card.checks", {
+        passed: checks.passed,
+        total: checks.total,
+      })
+    );
+  }
+
+  /** Colour of the checks badge: success when all passed, error otherwise. */
+  cardChecksColor(task: TaskView): "success" | "error" {
+    const checks = this.cardChecks(task);
+    return checks && checks.passed === checks.total ? "success" : "error";
+  }
+
+  /**
+   * @description Reviews of the standing of a card
+   * @summary Only a card in review or done shows them, and only when the last round has verdicts.
+   * @param {TaskView} task - the card.
+   * @return {{ approved: number; changes: number } | null} the counts, or `null`.
+   */
+  cardReviews(task: TaskView): { approved: number; changes: number } | null {
+    if (task.status !== "in_review" && task.status !== "done") return null;
+    const reviews = task.standing?.reviews;
+    if (!reviews || reviews.approved + reviews.changes <= 0) return null;
+    return reviews;
+  }
+
+  /** Text of the reviews badge: changes asked, or reviewed when none was. */
+  cardReviewsText(task: TaskView): string {
+    const reviews = this.cardReviews(task);
+    if (!reviews) return "";
+    if (reviews.changes > 0) {
+      return String(
+        this.translate.instant("harness.board.card.reviewsOpen", {
+          n: reviews.changes,
+        })
+      );
+    }
+    return String(
+      this.translate.instant("harness.board.card.reviewsDone", {
+        n: reviews.approved,
+      })
+    );
+  }
+
+  /** Colour of the reviews badge: warning with changes asked, success otherwise. */
+  cardReviewsColor(task: TaskView): "warning" | "success" {
+    return (this.cardReviews(task)?.changes ?? 0) > 0 ? "warning" : "success";
   }
 
   /** The state word of the activity of a task, for the card line; null when none. */
@@ -3065,6 +3377,14 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /** Sends the column of a card through the shared approval flow. */
   private moveTaskToColumn(task: TaskView, column: BoardColumnView): void {
+    this.movedMessage.set(
+      String(
+        this.translate.instant("harness.board.card.movedTo", {
+          title: task.title,
+          column: this.columnTitle(column.id, column.title),
+        })
+      )
+    );
     this.requestWithApproval(task, (approval) =>
       this.api.moveTaskToColumn(task.id, column.id, approval)
     );

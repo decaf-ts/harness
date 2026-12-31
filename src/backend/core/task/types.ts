@@ -313,6 +313,8 @@ export interface CreateTaskRequest {
   columnId?: string;
   /** Name of the status of the ticket in its source, as last read. */
   externalStatus?: string;
+  /** Number of comments the ticket has. */
+  comments?: number;
   budgetUsd?: number;
   budgetTokens?: number;
 }
@@ -362,6 +364,8 @@ export interface UpdateTaskRequest {
   acceptance?: string[];
   /** Labels of the card: 0 to 20 texts of 1 to 60 characters, trimmed, each once. */
   labels?: string[];
+  /** Number of comments its ticket has; `null` clears it. */
+  comments?: number | null;
   /** Limit in USD; `null` clears it. */
   budgetUsd?: number | null;
   /** Limit in input plus output tokens; `null` clears it. */
@@ -380,6 +384,21 @@ export interface UpdateTaskRequest {
  * @typedef {('agent'|'workflow'|'chat')} TaskRouteTarget
  */
 export type TaskRouteTarget = "agent" | "workflow" | "chat";
+
+/**
+ * @description How the checks and reviews of a card stand
+ * @summary `checks` counts the last row of each name since the work began:
+ * how many passed of how many names. `reviews` counts the verdicts of the last
+ * round: how many approved and how many asked for changes.
+ * @interface TaskStanding
+ * @category Tasks
+ */
+export interface TaskStanding {
+  /** Last check row of each name since the work began. */
+  checks?: { passed: number; total: number };
+  /** Verdicts of the last review round. */
+  reviews?: { approved: number; changes: number };
+}
 
 /**
  * @description Plain task projection returned by the API.
@@ -421,8 +440,16 @@ export interface TaskView {
   externalStatus?: string;
   /** When the card entered `in_progress`, while it is there. */
   startedAt?: number;
+  /** Time the work of the card took while it ran, in milliseconds. */
+  workedMs?: number;
   /** When the card was put away from the board; absent while on the board. */
   archivedAt?: number;
+  /** How its checks and reviews stand; absent when none was written. */
+  standing?: TaskStanding;
+  /** Number of comments its ticket has; absent when unknown. */
+  comments?: number;
+  /** About what the card is left to spend, from the projection of the graph; absent when not known. */
+  costEstimate?: { amount: number; currency: string };
   /** Subtasks of the card counted over every task, done of total; absent when it has none. */
   subtasks?: { done: number; total: number };
   /** What the task asks for. */
@@ -683,6 +710,8 @@ export interface ExternalTaskInput {
   externalStatus?: string;
   /** Labels of the ticket. */
   labels?: string[];
+  /** Number of comments the ticket has. */
+  comments?: number;
   /** When the ticket was last updated, in epoch milliseconds. */
   updatedAt?: number;
 }

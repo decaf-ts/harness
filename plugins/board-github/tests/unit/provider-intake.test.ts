@@ -106,6 +106,19 @@ describe("GitHub board source provider intake (unit)", () => {
     });
   });
 
+  it("takes the comment count of the issue and leaves it out when absent", async () => {
+    const { client } = listClient([
+      { number: 11, title: "Talks", state: "open", comments: 3 },
+      { number: 12, title: "None", state: "open" },
+      { number: 13, title: "Odd", state: "open", comments: -2 },
+    ]);
+    const rows = await new GithubBoardSourceProvider(client).intake();
+
+    expect(rows[0].comments).toBe(3);
+    expect("comments" in rows[1]).toBe(false);
+    expect("comments" in rows[2]).toBe(false);
+  });
+
   it("keeps the injected-client constructor backward compatible when unscoped", async () => {
     const { client, calls } = listClient([
       { number: 9, title: "Injected client issue", state: "open" },

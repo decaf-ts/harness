@@ -116,6 +116,31 @@ branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
 `DELETE /tasks/:id/folder` (`HarnessUiApi.removeTaskFolder`); a refusal (`409`
 with its reason, `403` of a limited device) is the page alert.
 
+A card shows the standing the server wrote (`task.standing`) and the time it worked (`task.workedMs`): a card in
+`backlog` or `todo` with `costEstimate` and no cost of its own draws the estimate badge (`board-card-estimate`,
+`ngx-decaf-badge color="primary" fill="light" size="small"`, text `harness.board.card.estimate`, title
+`harness.board.card.estimateFrom`); a finished card says `harness.board.card.took` from `workedMs` in its meta line; a card
+with `comments` above 0 adds `harness.board.card.comments` to the meta line; a card in `in_review` or `done` with
+`standing.checks` draws `board-card-checks` (`success` when all passed, `error` else; text `harness.board.card.checks`) and
+with `standing.reviews` draws `board-card-reviews` (`warning` with changes asked, `success` else; text
+`harness.board.card.reviewsOpen` or `harness.board.card.reviewsDone`). Only a running card (`isRunning`) draws the
+`ngx-decaf-spinner` mark `board-card-running` (`aria-hidden="true"`) on its first line before the state badge.
+
+The bar offers the buttons other plugins give through the slot `board.toolbar` (`toolbar.registry.ts`,
+`boardToolbarEntries`): between Sync and New task, by `order`, the first three are created in the injector of their plugin
+and given the inputs the panel declares in `props.hostInputs` (`projectId`, `workspaceId`, `sessionId`); the others go in
+`ngx-decaf-harness-menu` (`board-toolbar`, `testId="board-toolbar"`) opened by the `...` button (`board-toolbar-more`,
+`harness.board.toolbar.more`), with `props.menu.title` as the text of the row, and the chosen component opens under the
+bar (`board-toolbar-panel`). A component that throws while it is made is left out with one warning in
+`Logging.for("harness-board")` and the bar stays; a plugin that is off gives no injector and no button, and an opened panel
+closes when its plugin goes off.
+
+With the focus on a card, Cmd on a Mac (else Ctrl) and ArrowUp or ArrowDown moves the card to the column before or after
+through `onMoved`, the same path as a drop (the cancel-column question, the `board-alert` refusal, the focus kept on the
+card), and says `harness.board.card.movedTo` in `board-live` (`role="status" aria-live="polite"`). At the first and the last
+column nothing happens; the keys of the kanban (Space, arrows, Enter) go on, and `preventDefault` is called only when the
+target of the key is a card.
+
 The bar reads `boardSourceSettings` with the project of the board, again when the `projectId`
 input changes, and again after each `Board` update that follows the answer of a sync of its own. With no source connected (on, binding enabled and key saved) it draws
 `board-sync-connect` ("Connect a source", to `/settings/board-sources`); otherwise
@@ -238,6 +263,8 @@ and observes the `Board` item `all`.
 | `questionDecisions` | Computed | `HarnessDecision[]` of the question row (kind `question`, options, recommendation, chosen/status/decidedBy). |
 | `questionFollowAt` | Computed | `followAt` of the open question when present, else `null`. |
 | `conversations`, `conversationEntry`, `conversationType`, `conversationInputs` | Computed | Entries of the slot `orchestration.conversation`, the one whose plugin is on, its loaded component and `{ sessionId }`. |
+| `toolbarEntries`, `toolbarMain`, `toolbarExtra`, `openedToolbar` | Computed/signal | Entries of the slot `board.toolbar` whose plugin is on; the first three drawn in the bar, the others offered in the `...` menu; `openedToolbar` is the extra button open under the bar. |
+| `movedMessage` | `""` | Signal; sentence of the last card moved by the keyboard, said in the live region `board-live`. |
 | `checksFile` | Computed | The checks file state of the view (`null` when there is none). |
 | `checksSetup` | Computed | Setup command of the window: the file's, else the stored one. |
 | `checksSetupMinutes` | Computed | Minutes of the setup shown in the window (default 30). |
@@ -332,6 +359,7 @@ when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 
 `harness.board.*` and `harness.common.*` are resolved through `DcfTranslatePipe` /
 `TranslateService.instant`. The new keys (`harness.board.scope.*` (`conversation` included), `harness.board.topbar.*`, `harness.board.lead.*`, `harness.board.card.needs`,
+`harness.board.card.{estimate,estimateFrom,took,checks,reviewsOpen,reviewsDone,comments,movedTo}`, `harness.board.toolbar.more`,
 `harness.board.route.noWorkspace`, `harness.board.view.board`, `harness.board.filter.*`,
 `harness.board.budget.{priceUnknown,usd,tokens,save,help}`, `harness.board.waiting.*`, `harness.board.action.*`,
 `harness.board.question.*`, `harness.board.topbar.waiting`, `harness.board.topbar.waitingNone`,
@@ -368,7 +396,8 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-label-filter`, `bo
 `board-drawer-pull-request`, `board-pr-badge`, `board-pr-link`, `board-pr-url`,
 `board-pr-failed`, `board-pr-check-link`, `board-pr-read`, `board-pr-unsent`, `board-pr-send`,
 `board-pr-more`, `board-pr-actions`, `board-pr-finish`, `board-pr-check`, `board-pr-error`,
-`board-pr-retry`.
+`board-pr-retry`, `board-card-estimate`, `board-card-checks`, `board-card-reviews`, `board-card-running`,
+`board-toolbar-more`, `board-toolbar-panel`, `board-live`.
 
 **Pull request of a task.** A card whose task has `pullRequest` draws one pill right after
 `board-card-needs` (`board-card-pull-request`, `ngx-decaf-badge` `size="small" fill="light"`),
@@ -444,6 +473,15 @@ selectors of the story plays and the demo page spec.
   three is stored: the server fills them from memory. The note, the note age and the
   model are in `TaskView.note`/`noteAt`/`model`/`agentModel`, also from memory and the last
   request header.
+- **The bar buttons of other plugins (`board.toolbar`).** The buttons are created with
+  `ViewContainerRef.createComponent(..., { environmentInjector: entry.injector })` rather than
+  `[ngComponentOutlet]`, so a component that throws while it is made is caught, left out with one
+  warning in `Logging.for("harness-board")` and the bar stays (do not regress). Every panel of the
+  slot declares `projectId`, `workspaceId` and `sessionId` in `props.hostInputs`; an entry without
+  `hostInputs` gets all three (`setInput` throws on an undeclared input). More than three entries
+  go in the `...` menu and open in `board-toolbar-panel`; `openedToolbar` is cleared when its
+  plugin goes off. The estimate badge uses `[attr.title]` because `ngx-decaf-badge` has no `title`
+  input.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is
@@ -465,4 +503,7 @@ the new-task window, the transition flow, the drop and the keyboard move that se
 the column the server gave, the plugin column titles, the card parts in order (badges and progress of the
 kit, one state badge when a card waits), the drawer routing actions with their feedback, the
 move-rejected alert, the em-dash guards, every remaining theme slot and keyed record entry
-through the DOM, the `IDecafComponent` surface, the dark palette reaction and WCAG A/AA.
+through the DOM, the `IDecafComponent` surface, the dark palette reaction and WCAG A/AA; the card estimate, worked time,
+checks, reviews and comments; the running mark of a running card only; the slot `board.toolbar` (order, inputs,
+the `...` menu and the panel under the bar, off when the plugin is off, a throwing button leaving the bar
+whole); and the Cmd/Ctrl arrows move of the focused card with its live region.

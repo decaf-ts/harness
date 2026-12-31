@@ -36,6 +36,10 @@ has, once each:
   fills it with a `@panel`. Here `DummyPingCard` of `panels.ts` does it (`components/ping-card/`).
 - **A list of records** (`components/notes/`, `handlers/notes.handler.ts`): add, delete after a question, empty state. The notes are
   `DummyNote`, one row for each: `GET` and `POST /dummy/notes`, `DELETE /dummy/notes/:id`.
+- **A button in the bar of the board** (`components/board-button/`, `DummyBoardButtonPanel` in `panels.ts`): the panel
+  `dummy.board-button` fills the slot `board.toolbar`; its component declares the three inputs of the slot (`projectId`,
+  `workspaceId`, `sessionId`) and shows the project id in the `title` of its `ngx-decaf-button`. The panel gives
+  `props.hostInputs` and `props.menu.title` (the text of its row when it goes in the `...` menu of the bar).
 
 ## Manifest
 

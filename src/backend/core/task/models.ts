@@ -17,6 +17,7 @@ import type {
   TaskPriority,
   TaskQuestion,
   TaskSource,
+  TaskStanding,
   TaskStatus,
   TaskWaiting,
   TaskWorktree,
@@ -150,6 +151,18 @@ export class Task extends Model {
   /** When the card entered `in_progress`; cleared when it leaves. */
   @prop()
   startedAt?: number;
+
+  /** Time the work of the card took while it ran, in milliseconds. */
+  @prop()
+  workedMs?: number;
+
+  /** How the checks and reviews of the card stand; cleared at a new start. */
+  @prop()
+  standing?: TaskStanding;
+
+  /** Number of comments its ticket has, as last read from its source. */
+  @prop()
+  comments?: number;
 
   /** When the card was put away from the board; absent while on the board. */
   @prop()

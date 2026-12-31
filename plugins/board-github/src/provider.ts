@@ -826,6 +826,13 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     const labels = labelsOf(issue.labels);
     const externalUrl = asText(issue.htmlUrl) ?? asText(issue.html_url);
     const updated = timestampOf(issue.updatedAt ?? issue.updated_at);
+    const rawComments = issue.comments;
+    const comments =
+      typeof rawComments === "number" &&
+      Number.isFinite(rawComments) &&
+      rawComments >= 0
+        ? Math.floor(rawComments)
+        : undefined;
     return {
       externalId,
       title,
@@ -835,6 +842,7 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
       ...(externalUrl ? { externalUrl } : {}),
       ...(state ? { externalStatus: state } : {}),
       ...(labels.length ? { labels } : {}),
+      ...(comments !== undefined ? { comments } : {}),
       ...(updated !== undefined ? { updatedAt: updated } : {}),
     };
   }
