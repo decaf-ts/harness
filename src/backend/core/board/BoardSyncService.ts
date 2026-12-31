@@ -207,6 +207,7 @@ export class BoardSyncService extends Service {
   private readonly queues = new Map<string, Promise<unknown>>();
   private readonly armed = new Map<string, ArmedBinding>();
   private readonly running = new Set<Promise<void>>();
+  private readonly rowCaches = new Map<string, BoardSyncRow[]>();
   private rowsRepo?: ModelService<BoardSyncRow>;
   private rowsRepoAlias?: string;
   private started = false;
@@ -241,10 +242,22 @@ export class BoardSyncService extends Service {
       | undefined;
     const callable = new Proxy(
       (
-        sourceId: string,
-        query: BoardSyncLogQuery,
-        ...args: MaybeContextualArg<any>
-      ) => this.readLog(sourceId, query, ...args),
+        sourceId: unknown,
+        query: unknown,
+        ...args: unknown[]
+      ) => {
+        if (typeof sourceId !== "string") {
+          const forward = logger as
+            | { log?: (...values: unknown[]) => unknown }
+            | undefined;
+          return forward?.log?.call(forward, sourceId, query, ...args);
+        }
+        return this.readLog(
+          sourceId,
+          query as BoardSyncLogQuery,
+          ...(args as MaybeContextualArg<any>[])
+        );
+      },
       {
         get: (target, prop, receiver) => {
           if (Reflect.has(target, prop)) {
@@ -478,9 +491,24 @@ export class BoardSyncService extends Service {
       .toUpperCase();
   }
 
-  private serial<T>(sourceId: string, run: () => Promise<T>): Promise<T> {
+  private serial<T>(
+    sourceId: string,
+    run: () => Promise<T>,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<T> {
     const previous = this.queues.get(sourceId) ?? Promise.resolve();
-    const result = previous.then(run, run);
+    const cached = async (): Promise<T> => {
+      const cache = await this.loadRowsOf(sourceId, ...args).catch(
+        () => [] as BoardSyncRow[]
+      );
+      this.rowCaches.set(sourceId, cache);
+      try {
+        return await run();
+      } finally {
+        this.rowCaches.delete(sourceId);
+      }
+    };
+    const result = previous.then(cached, cached);
     this.queues.set(
       sourceId,
       result.then(
@@ -920,28 +948,28 @@ export class BoardSyncService extends Service {
   ): Promise<void> {
     const text = this.masked(input.text);
     const externalId = input.externalId;
+    const cache = this.rowCaches.get(input.sourceId);
     if (input.outcome === "skipped" || input.outcome === "failed") {
-      const rows = await this.loadRowsOf(input.sourceId, ...args);
+      const rows = cache ?? (await this.loadRowsOf(input.sourceId, ...args));
       const key = externalId ?? "";
       const last = rows
         .filter((row) => (row.externalId ?? "") === key)
         .sort((left, right) => right.createdAt - left.createdAt)[0];
       if (last && last.text === text) return;
     }
-    await this.rows().create(
-      new BoardSyncRow({
-        id: randomUUID(),
-        sourceId: input.sourceId,
-        bindingId: input.bindingId ?? "",
-        direction: input.direction,
-        outcome: input.outcome,
-        ...(externalId !== undefined ? { externalId } : {}),
-        ...(input.taskId !== undefined ? { taskId: input.taskId } : {}),
-        text,
-        createdAt: Date.now(),
-      }),
-      ...args
-    );
+    const row = new BoardSyncRow({
+      id: randomUUID(),
+      sourceId: input.sourceId,
+      bindingId: input.bindingId ?? "",
+      direction: input.direction,
+      outcome: input.outcome,
+      ...(externalId !== undefined ? { externalId } : {}),
+      ...(input.taskId !== undefined ? { taskId: input.taskId } : {}),
+      text,
+      createdAt: Date.now(),
+    });
+    await this.rows().create(row, ...args);
+    cache?.push(row);
   }
 
   /**
@@ -1068,7 +1096,7 @@ export class BoardSyncService extends Service {
         await this.prune(...args).catch(() => undefined);
         throw new BoardSourceError(why, 502);
       }
-    });
+    }, ...args);
   }
 
   /**
@@ -1247,7 +1275,7 @@ export class BoardSyncService extends Service {
               result.refused[0]?.why ?? "The ticket did not enter";
           }
         }
-      });
+      }, ...args);
     }
     const imported: TaskView[] = [];
     const seen = new Set<string>();
@@ -1400,7 +1428,7 @@ export class BoardSyncService extends Service {
       released = true;
       this.surfaceCount = Math.max(0, this.surfaceCount - 1);
       if (this.surfaceCount === 0) {
-        void this.disarmAll();
+        void this.reapply(...this.timerArgs).catch(() => undefined);
       }
     };
   }
@@ -1441,10 +1469,9 @@ export class BoardSyncService extends Service {
     this.started = false;
     this.stopRegistry?.();
     this.stopRegistry = undefined;
-    await this.disarmAll();
+    await this.reapply(...args).catch(() => undefined);
     await this.timerQueue.catch(() => undefined);
     await Promise.allSettled([...this.running]);
-    void args;
   }
 
   private reapply(...args: MaybeContextualArg<any>): Promise<void> {
@@ -1598,9 +1625,10 @@ export class BoardSyncService extends Service {
     if (!armed) return;
     armed.active = false;
     if (armed.timer) clearTimeout(armed.timer);
+    if (armed.tick) await armed.tick.catch(() => undefined);
+    if (this.armed.get(id) !== armed) return;
     this.armed.delete(id);
     await armed.lease?.release().catch(() => undefined);
-    if (armed.tick) await armed.tick.catch(() => undefined);
   }
 
   private async disarmAll(): Promise<void> {

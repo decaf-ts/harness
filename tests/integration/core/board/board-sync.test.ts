@@ -20,6 +20,7 @@ import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persisten
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import "../../../../src/backend/core/task/TaskFlowService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
+import { SchedulerLease } from "../../../../src/backend/core/schedule/schedulerLease";
 import { BoardSourceError } from "../../../../src/backend/core/task/errors";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
@@ -482,34 +483,61 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
         await new Promise<void>((resolve) => setImmediate(resolve));
       }
     };
+    const armed = (service: BoardSyncService): number =>
+      (service as unknown as { armed: Map<string, unknown> }).armed.size;
+    const running = (service: BoardSyncService): number =>
+      (service as unknown as { running: Set<unknown> }).running.size;
+    const wait = async (
+      check: () => boolean,
+      turns = 5000
+    ): Promise<void> => {
+      for (let turn = 0; turn < turns && !check(); turn += 1) {
+        await flush(1);
+      }
+    };
     const releaseSurface = sync.useSurface();
-    const second = new BoardSyncService();
+    const Original =
+      (BoardSyncService as unknown as { __original?: typeof BoardSyncService })
+        .__original ?? BoardSyncService;
+    const second = new Original();
     const releaseSecond = second.useSurface();
     const stop = sync.start();
     const stopSecond = second.start();
-    const armed = (service: BoardSyncService): number =>
-      (service as unknown as { armed: Map<string, unknown> }).armed.size;
+    let releaseAgain: (() => void) | undefined;
     try {
-      for (
-        let turn = 0;
-        turn < 5000 && (armed(sync) < 1 || armed(second) < 1);
-        turn += 1
-      ) {
-        await flush(1);
-      }
+      await wait(() => armed(sync) === 1 && armed(second) === 1);
       expect(armed(sync)).toBe(1);
       expect(armed(second)).toBe(1);
       await vi.advanceTimersByTimeAsync(60_000);
-      for (let turn = 0; turn < 5000 && provider.calls() === 0; turn += 1) {
-        await flush(1);
-      }
+      await wait(
+        () =>
+          provider.calls() === 1 &&
+          running(sync) === 0 &&
+          running(second) === 0
+      );
       expect(provider.calls()).toBe(1);
-      let cards = await unit.tasks.list({ source: "jira" });
-      for (let turn = 0; turn < 5000 && cards.length === 0; turn += 1) {
-        await flush(1);
-        cards = await unit.tasks.list({ source: "jira" });
-      }
+      const cards = await unit.tasks.list({ source: "jira" });
       expect(cards).toHaveLength(1);
+
+      await stopSecond();
+      releaseSecond();
+      await flush(50);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await wait(() => provider.calls() === 2 && running(sync) === 0);
+      expect(provider.calls()).toBe(2);
+
+      releaseSurface();
+      await wait(() => armed(sync) === 0);
+      await flush(100);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await flush(100);
+      expect(provider.calls()).toBe(2);
+
+      releaseAgain = sync.useSurface();
+      await wait(() => armed(sync) === 1);
+      await vi.advanceTimersByTimeAsync(60_000);
+      await wait(() => provider.calls() === 3 && running(sync) === 0);
+      expect(provider.calls()).toBe(3);
 
       await save(
         "jira",
@@ -520,14 +548,81 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
         {},
         false
       );
-      await flush();
+      await wait(() => armed(sync) === 0);
       await vi.advanceTimersByTimeAsync(180_000);
-      await flush();
-      expect(provider.calls()).toBe(1);
+      await flush(100);
+      expect(provider.calls()).toBe(3);
     } finally {
+      releaseAgain?.();
       await stopSecond();
       await stop();
       releaseSecond();
+      releaseSurface();
+      await adapter.shutdown().catch(() => undefined);
+      Adapter.unregister(adapter.alias);
+      Adapter.setCurrent(unit.alias);
+      await rm(root, { recursive: true, force: true });
+    }
+  });
+
+  it("keeps every binding armed when the surface is left and taken again at once", async () => {
+    register("jira", () => []);
+    register("github", () => []);
+    await save("jira", { everyMinutes: 1 });
+    await save("github", { everyMinutes: 1 });
+    const root = await mkdtemp(join(tmpdir(), "harness-board-sync-off-on-"));
+    const adapter = new HarnessFilesystemAdapter(
+      { user: "harness", rootDir: root, watch: false },
+      "board-sync-off-on"
+    );
+    await adapter.initialize();
+    Adapter.setCurrent(adapter.alias);
+    const armed = (): number =>
+      (sync as unknown as { armed: Map<string, unknown> }).armed.size;
+    const releaseSurface = sync.useSurface();
+    const stop = sync.start();
+    let releaseAgain: (() => void) | undefined;
+    const originalRelease = SchedulerLease.prototype.release;
+    let openGate: (() => void) | undefined;
+    const gate = new Promise<void>((resolve) => {
+      openGate = resolve;
+    });
+    let releases = 0;
+    const spy = vi
+      .spyOn(SchedulerLease.prototype, "release")
+      .mockImplementation(async function (this: SchedulerLease): Promise<void> {
+        releases += 1;
+        await gate;
+        return originalRelease.call(this);
+      });
+    try {
+      for (let turn = 0; turn < 5000 && armed() < 2; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      expect(armed()).toBe(2);
+      releaseSurface();
+      for (let turn = 0; turn < 5000 && releases === 0; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      expect(releases).toBeGreaterThan(0);
+      releaseAgain = sync.useSurface();
+      for (let turn = 0; turn < 50; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      openGate?.();
+      for (let turn = 0; turn < 5000 && releases < 2; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      for (let turn = 0; turn < 50; turn += 1) {
+        await new Promise<void>((resolve) => setImmediate(resolve));
+      }
+      expect(releases).toBeGreaterThanOrEqual(2);
+      expect(armed()).toBe(2);
+    } finally {
+      openGate?.();
+      spy.mockRestore();
+      releaseAgain?.();
+      await stop();
       releaseSurface();
       await adapter.shutdown().catch(() => undefined);
       Adapter.unregister(adapter.alias);
@@ -593,6 +688,7 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
     stopListening();
 
     expect(result.imported).toHaveLength(1);
+    expect(result.imported[0].status).toBe("blocked");
     const stored = await unit.tasks.get(card.id);
     expect(stored.externalStatus).toBe("In Progress");
     expect(stored.title).toBe("Ticket renamed");
@@ -608,6 +704,68 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
     expect(log.rows.find((row) => row.outcome === "updated")?.text).toBe(
       "J-1: To Do → In Progress"
     );
+  });
+
+  it("answers the card after a mapped action changed it", async () => {
+    const card = await unit.tasks.create({
+      title: "Done card",
+      status: "done",
+      source: "jira",
+      externalId: "J-9",
+      externalStatus: "To Do",
+    });
+    register("jira", () => [
+      { externalId: "J-9", title: "Done card", externalStatus: "Done" },
+    ]);
+    await save("jira", {
+      statusMap: [
+        { from: "To Do", columnId: "todo", action: "none" },
+        { from: "Done", columnId: "done", action: "archive" },
+      ],
+    });
+    const result = await sync.sync("jira", {});
+    expect(result.imported).toHaveLength(1);
+    expect(result.imported[0].id).toBe(card.id);
+    expect(result.imported[0].status).toBe("done");
+    expect(result.imported[0].archivedAt).toBeDefined();
+  });
+
+  it("loads the log rows once for a reading of many skipped tickets", async () => {
+    register("jira", () =>
+      Array.from({ length: 8 }, (_, index) => ({
+        externalId: `J-${index + 1}`,
+        title: `Odd ${index + 1}`,
+        externalStatus: "Waiting",
+      }))
+    );
+    await save("jira", {
+      statusMap: [{ from: "To Do", columnId: "todo", action: "none" }],
+    });
+    const internal = sync as unknown as {
+      loadRowsOf: (...args: unknown[]) => Promise<unknown>;
+    };
+    const original = internal.loadRowsOf.bind(sync);
+    let loads = 0;
+    internal.loadRowsOf = (...args: unknown[]) => {
+      loads += 1;
+      return original(...args);
+    };
+    const result = await sync.sync("jira", {});
+    expect(result.skipped).toBe(8);
+    expect(loads).toBe(1);
+  });
+
+  it("passes a non-text first argument of log to the logger", async () => {
+    let outcome: unknown;
+    try {
+      outcome = (
+        sync.log as unknown as (first: unknown, second: unknown) => unknown
+      )(42, "message");
+    } catch (error: unknown) {
+      outcome = error;
+    }
+    if (outcome instanceof Promise) await outcome.catch(() => undefined);
+    expect(outcome).not.toBeInstanceOf(Promise);
   });
 
   it("a start that is refused is a row that says why", async () => {

@@ -729,7 +729,7 @@ export class BoardService extends Service {
       });
     }
     const mapping = statusMapRowOf(context.config, incoming);
-    if (mapping) {
+    if (mapping && mapping.action !== "none") {
       await this.applyStatusAction(
         updated,
         mapping.action,
@@ -737,6 +737,7 @@ export class BoardService extends Service {
         context,
         ...args
       );
+      return this.tasks().get(updated.id, ...args);
     }
     return updated;
   }
