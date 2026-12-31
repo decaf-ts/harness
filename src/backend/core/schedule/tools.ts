@@ -103,6 +103,13 @@ function toTarget(raw: unknown): ScheduleTarget | undefined {
       "SCHEDULE_INVALID_TARGET"
     );
   }
+  const kind = (raw as { kind?: unknown }).kind;
+  if (kind === "workflow" || kind === "gate") {
+    throw new ScheduleError(
+      `target.kind "${kind}" cannot be used here`,
+      "SCHEDULE_INVALID_TARGET"
+    );
+  }
   return raw as ScheduleTarget;
 }
 
@@ -120,7 +127,7 @@ abstract class ScheduleTool extends Tool {
     ...ctxArgs: MaybeContextualArg<any>[]
   ): Promise<ScheduleView> {
     const view = await this.schedules.get(id, ...ctxArgs);
-    if (view.target.kind === "workflow") {
+    if (view.target.kind === "workflow" || view.target.kind === "gate") {
       throw new ScheduleError(
         `schedule "${id}" not found`,
         "SCHEDULE_NOT_FOUND"

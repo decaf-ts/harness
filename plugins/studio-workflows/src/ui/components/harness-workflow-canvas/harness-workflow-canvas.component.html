@@ -479,14 +479,20 @@
                         <span [class]="theme.nodeCommand" data-slot="node-command">{{ entry.node.command }}</span>
                       } @else if (entry.node.kind === 'llm' && entry.node.model) {
                         <span data-slot="node-model">{{ entry.node.model }}</span>
-                      } @else {
+                      } @else if (entry.node.kind !== 'human') {
                         <span></span>
                       }
                       @if (!entry.cost && (entry.node.kind === 'llm' || entry.node.kind === 'agent') && maxOutText(entry.node); as maxOut) {
                         <span data-slot="node-max-out">{{ 'harness.workflow.stage.maxOut' | translate: { n: maxOut } }}</span>
                       }
                       @if (entry.node.kind === 'human') {
+                        @if (gateDeadlineText(entry.node); as deadline) {
+                          <span data-slot="node-deadline">{{ 'harness.workflow.stage.deadline' | translate: { n: deadline } }}</span>
+                        }
                         <span>{{ 'harness.workflow.stage.gate' | translate }} ▸</span>
+                        @if (gateApprovalsCount(entry.node); as approvals) {
+                          <span data-slot="node-approvals">{{ 'harness.workflow.stage.approvals' | translate: { n: approvals } }}</span>
+                        }
                       }
                       @if (entry.node.kind === 'agent' && entry.node.config?.['makesCards'] === true) {
                         <span data-slot="node-makes-cards">{{ 'harness.workflow.stage.makesCards' | translate }}</span>
@@ -726,18 +732,53 @@
               </div>
 
               @for (gateId of pendingGateIds(live); track gateId) {
+                @let gate = gateView(live, gateId);
                 <div [class]="theme.gate" role="group" [attr.data-testid]="'workflow-run-pending-' + gateId">
                   <span>{{ 'harness.workflow.run.gate' | translate }}: {{ gateLabel(gateId) }}</span>
+                  @if (gate && gate.due !== undefined) {
+                    @if (gate.late) {
+                      <ngx-decaf-badge
+                        color="warning"
+                        size="small"
+                        [attr.data-testid]="'workflow-gate-late-' + gateId"
+                        [content]="'harness.workflow.run.gateLate' | translate: { time: gateLateFor(gate) }"
+                      ></ngx-decaf-badge>
+                    } @else {
+                      <ngx-decaf-badge
+                        color="light"
+                        size="small"
+                        [attr.data-testid]="'workflow-gate-due-' + gateId"
+                        [content]="'harness.workflow.run.gateDue' | translate: { time: gateLeft(gate) }"
+                      ></ngx-decaf-badge>
+                    }
+                  }
+                  @if (gate && gate.needed >= 2) {
+                    <span [attr.data-testid]="'workflow-gate-approvals-' + gateId">{{
+                      'harness.workflow.run.gateApprovals'
+                        | translate
+                          : {
+                              done: gate.approvals.length,
+                              needed: gate.needed,
+                              names: gateApprovalNames(gate),
+                            }
+                    }}</span>
+                  }
                   @for (option of gateOptions(live, gateId); track option) {
                     <ngx-decaf-button
                       type="button"
                       fill="outline"
                       size="small"
+                      [disabled]="!!gate?.mine && gateApproves(gateId, option)"
                       [attr.data-testid]="'workflow-run-resume-' + gateId + '-' + option"
                       (clickEvent)="resume(option, gateId)"
                     >
                       {{ option }}
                     </ngx-decaf-button>
+                  }
+                  @if (gate?.mine) {
+                    <span [class]="theme.hint" [attr.data-testid]="'workflow-gate-mine-' + gateId">{{
+                      'harness.workflow.run.gateMine' | translate
+                    }}</span>
                   }
                 </div>
               }

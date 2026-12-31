@@ -493,6 +493,32 @@ export class HarnessBlockInspector implements IDecafComponent {
   /** Text of the time limit, empty when none is set. */
   readonly timeoutMinutes = computed(() => this.exec().timeout);
 
+  /** Gate settings of a human block: hours, what happens at the time and how many approvals. */
+  readonly gate = computed(() => {
+    const config = (this.block()?.config ?? {}) as Record<string, unknown>;
+    const limit = (value: unknown): string => {
+      if (value === undefined || value === null) return "";
+      const parsed = parseLimit(value);
+      return parsed === undefined ? String(value) : String(parsed);
+    };
+    return {
+      deadline: limit(config["deadlineHours"]),
+      onDeadline: config["onDeadline"] === "reject" ? "reject" : "remind",
+      approvals: limit(config["approvals"]) || "1",
+    };
+  });
+
+  /** Whether the gate asks for more than one approval, which shows the help under the field. */
+  readonly gateApprovalsHelp = computed(
+    () => (parseLimit(this.gate().approvals) ?? 1) >= 2
+  );
+
+  /** Options of the "when the time passes" select: remind or refuse. */
+  readonly deadlineOptions: { value: string; text: string }[] = [
+    { value: "remind", text: "harness.workflow.inspector.gate.remind" },
+    { value: "reject", text: "harness.workflow.inspector.gate.reject" },
+  ];
+
   /** Text and parameters of the sentence that says where a failure goes. */
   readonly failureText = computed(() => {
     const target = this.failureTarget();
@@ -690,6 +716,17 @@ export class HarnessBlockInspector implements IDecafComponent {
   }
 
   /**
+   * @description Write what a gate does when its time passes.
+   * @param {unknown} value - `remind` or `reject`.
+   * @return {void}
+   */
+  setOnDeadline(value: unknown): void {
+    const raw = this.valueOf(value);
+    if (raw !== "remind" && raw !== "reject") return;
+    this.patchConfig({ onDeadline: raw });
+  }
+
+  /**
    * @description Write or take away `config.makesCards` from the checkbox change.
    * @param {unknown} event - the checkbox change detail (`{ value }`) or bare value.
    * @return {void}
@@ -715,7 +752,7 @@ export class HarnessBlockInspector implements IDecafComponent {
    * @description Write one numeric limit of the block, dropping an empty value.
    * @summary A readable number is stored as a number; other text is stored as
    * written so the validation can name the problem.
-   * @param {"maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds" | "atOnce"} field - the config field to write.
+   * @param {"maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds" | "atOnce" | "deadlineHours" | "approvals"} field - the config field to write.
    * @param {unknown} value - the number field event detail or bare value.
    * @return {void}
    */
@@ -726,7 +763,9 @@ export class HarnessBlockInspector implements IDecafComponent {
       | "timeoutMinutes"
       | "retries"
       | "retrySeconds"
-      | "atOnce",
+      | "atOnce"
+      | "deadlineHours"
+      | "approvals",
     value: unknown
   ): void {
     const raw = this.valueOf(value).trim();

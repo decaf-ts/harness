@@ -45,6 +45,7 @@ import {
   settleFixture,
 } from '@harness/testing/harness-ui-testing';
 import type { WorkflowLiveRun } from '../workflow-live-run';
+import { liveRunFromView } from '../workflow-live-run';
 import { harnessWorkflowCanvasTheme } from './theme';
 import { harnessBlockInspectorTheme } from '../harness-block-inspector/theme';
 import { HARNESS_WORKFLOW_CONFIRM } from './confirm';
@@ -2661,5 +2662,151 @@ describe('HarnessWorkflowCanvas', () => {
     const stop = byTestId(fixture, 'inspector-trigger-stop') as HTMLElement | null;
     expect(stop).not.toBeNull();
     expect(normalizeText(stop!.textContent)).toContain('The project is paused');
+  });
+
+  it('says what is left, who approved and what is missing', async () => {
+    const now = 1_800_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(now);
+    try {
+      const timed = workflowView({
+        id: 'wf-1',
+        name: 'Timed gate',
+        publishedRevision: 1,
+        document: {
+          nodes: [
+            workflowBlock('trigger', 'trigger'),
+            workflowBlock('human', 'human', {
+              label: 'Release',
+              options: ['approve', 'reject'],
+              config: { deadlineHours: 4, approvals: 2 },
+            }),
+            workflowBlock('notify', 'notify', { message: '{{last}}' }),
+          ],
+          edges: [
+            { from: 'trigger', to: 'human' },
+            { from: 'human', to: 'notify' },
+          ],
+          entry: 'trigger',
+        },
+      });
+      api.workflows.mockReturnValue(of([timed]));
+      const fixture = mount();
+      fixture.componentInstance.select(timed);
+      await settleFixture(fixture);
+
+      const node = byTestId(fixture, 'workflow-node-human')!;
+      const deadline = node.querySelector('[data-slot="node-deadline"]');
+      const approvals = node.querySelector('[data-slot="node-approvals"]');
+      expect(normalizeText(deadline?.textContent)).toBe(
+        'harness.workflow.stage.deadline n=4'
+      );
+      expect(normalizeText(approvals?.textContent)).toBe(
+        'harness.workflow.stage.approvals n=2'
+      );
+
+      const plain = workflowView({
+        id: 'wf-2',
+        name: 'Plain gate',
+        publishedRevision: 1,
+        document: {
+          nodes: [
+            workflowBlock('trigger', 'trigger'),
+            workflowBlock('human', 'human', { label: 'Plain', options: ['approve', 'reject'] }),
+          ],
+          edges: [{ from: 'trigger', to: 'human' }],
+          entry: 'trigger',
+        },
+      });
+      fixture.componentInstance.select(plain);
+      await settleFixture(fixture);
+      const plainNode = byTestId(fixture, 'workflow-node-human')!;
+      expect(plainNode.querySelector('[data-slot="node-deadline"]')).toBeNull();
+      expect(plainNode.querySelector('[data-slot="node-approvals"]')).toBeNull();
+
+      fixture.componentInstance.select(timed);
+      await settleFixture(fixture);
+      const view = workflowRunView({
+        id: 'run-1',
+        workflowId: 'wf-1',
+        status: 'awaiting_human',
+        pendingNodeIds: ['human'],
+        pendingNodeId: 'human',
+        pendingOptions: ['approve', 'reject'],
+        gates: [
+          {
+            nodeId: 'human',
+            since: now - 60_000,
+            due: now + 2 * 3_600_000,
+            approvals: [{ name: 'Phone', at: now - 30_000 }],
+            needed: 2,
+            mine: false,
+          },
+        ],
+      });
+      fixture.componentInstance.run.set(view);
+      fixture.componentInstance.live.set(liveRunFromView(view));
+      fixture.detectChanges();
+      await settleFixture(fixture);
+
+      expect(
+        normalizeText(byTestId(fixture, 'workflow-gate-due-human')?.textContent)
+      ).toContain('harness.workflow.run.gateDue time=2h 0m');
+      expect(
+        normalizeText(byTestId(fixture, 'workflow-gate-approvals-human')?.textContent)
+      ).toBe('harness.workflow.run.gateApprovals done=1 names=Phone needed=2');
+      expect(byTestId(fixture, 'workflow-gate-mine-human')).toBeNull();
+      expect(
+        (harnessRoot(fixture).querySelector(
+          '[data-testid="workflow-run-resume-human-approve"] button'
+        ) as HTMLButtonElement).disabled
+      ).toBe(false);
+
+      const late = workflowRunView({
+        ...view,
+        gates: [
+          {
+            nodeId: 'human',
+            since: now - 4 * 3_600_000,
+            due: now - 3_600_000,
+            late: true,
+            approvals: [
+              { name: 'Phone', at: now - 3_500_000 },
+              { name: 'Laptop', at: now - 3_400_000 },
+            ],
+            needed: 3,
+            mine: true,
+          },
+        ],
+      });
+      fixture.componentInstance.run.set(late);
+      fixture.componentInstance.live.set(liveRunFromView(late));
+      fixture.detectChanges();
+      await settleFixture(fixture);
+
+      expect(
+        normalizeText(byTestId(fixture, 'workflow-gate-late-human')?.textContent)
+      ).toContain('harness.workflow.run.gateLate time=1h 0m');
+      expect(byTestId(fixture, 'workflow-gate-due-human')).toBeNull();
+      expect(
+        normalizeText(byTestId(fixture, 'workflow-gate-approvals-human')?.textContent)
+      ).toBe(
+        'harness.workflow.run.gateApprovals done=2 names=Phone, Laptop needed=3'
+      );
+      expect(
+        normalizeText(byTestId(fixture, 'workflow-gate-mine-human')?.textContent)
+      ).toBe('harness.workflow.run.gateMine');
+      expect(
+        (harnessRoot(fixture).querySelector(
+          '[data-testid="workflow-run-resume-human-approve"] button'
+        ) as HTMLButtonElement).disabled
+      ).toBe(true);
+      expect(
+        (harnessRoot(fixture).querySelector(
+          '[data-testid="workflow-run-resume-human-reject"] button'
+        ) as HTMLButtonElement).disabled
+      ).toBe(false);
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

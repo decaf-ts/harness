@@ -202,6 +202,7 @@ export type {
   WorkflowBlockResult,
   WorkflowDocument,
   WorkflowEdge,
+  WorkflowGateView,
   WorkflowRunCancelResult,
   WorkflowRunEvent,
   WorkflowRunEventType,

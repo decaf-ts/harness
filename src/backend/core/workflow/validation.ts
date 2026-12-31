@@ -393,12 +393,13 @@ export function validateWorkflowDocument(
         source &&
         source.kind !== "llm" &&
         source.kind !== "agent" &&
-        source.kind !== "command"
+        source.kind !== "command" &&
+        source.kind !== "human"
       ) {
         issues.push(
           issue(
             "edge.failed",
-            `Block "${edge.from}" cannot have an edge failed: only llm, agent and command blocks may`,
+            `Block "${edge.from}" cannot have an edge failed: only llm, agent, command and human blocks may`,
             { edgeId: edge.id, nodeId: edge.from }
           )
         );

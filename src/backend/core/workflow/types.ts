@@ -472,6 +472,57 @@ export interface WorkflowRunState {
   lastOutput?: string;
   results: Record<string, WorkflowBlockResult>;
   takenEdges: string[];
+  /** State of each gate that waits, by block id. */
+  gates?: Record<string, WorkflowGateState>;
+}
+
+/**
+ * @description One approval of a human gate, by the device that gave it
+ * @summary `by` is `computer` for the person at the computer, or the id of the
+ * admitted remote device; `name` is shown to the person.
+ * @interface WorkflowGateApproval
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateApproval {
+  by: string;
+  name: string;
+  at: number;
+}
+
+/**
+ * @description Persisted state of one human gate that waits
+ * @summary `since` is the time the gate began to wait and survives a restart;
+ * `due` is the time it is due from `deadlineHours`; `late` says the due time
+ * passed and the gate was reminded; `approvals` are the approvals given so far,
+ * one per device.
+ * @interface WorkflowGateState
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateState {
+  since: number;
+  due?: number;
+  late?: boolean;
+  approvals: WorkflowGateApproval[];
+}
+
+/**
+ * @description One gate that waits as the API shows it
+ * @summary `needed` is how many approvals the block asks for and `mine` says
+ * whether who asks already approved, so the page never compares ids.
+ * @interface WorkflowGateView
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateView {
+  nodeId: string;
+  since: number;
+  due?: number;
+  late?: boolean;
+  approvals: { name: string; at: number }[];
+  needed: number;
+  mine: boolean;
 }
 
 /**
@@ -512,6 +563,8 @@ export interface WorkflowRunView {
   pendingOptions?: string[];
   /** Every gate that still waits, in the order of the document. */
   pendingNodeIds?: string[];
+  /** State of each gate that waits, in the order of the document. */
+  gates?: WorkflowGateView[];
   error?: string;
   results: WorkflowBlockResult[];
   costByBlock: Record<string, WorkflowBlockCost>;

@@ -322,6 +322,28 @@ describe("inbox projection: workflow and team-task events", () => {
     expect(item.refId).toBe("run-ok");
   });
 
+  it("creates a warning item for a late workflow gate", async () => {
+    await bus.dispatch(WORKFLOW_CHANNEL, {
+      type: "workflow/gate-late",
+      runId: "run-late",
+      workflowId: "wf-1",
+      nodeId: "gate",
+      label: "Release",
+      since: 123,
+    });
+
+    const [item] = await inbox.list();
+
+    expect(item).toMatchObject({
+      kind: "workflow/gate-late",
+      title: "Workflow gate waiting",
+      body: "Release",
+      severity: "warning",
+      category: "workflow",
+      refId: "run-late",
+    });
+  });
+
   it("ignores non-terminal workflow frames", async () => {
     await bus.dispatch(WORKFLOW_CHANNEL, {
       type: "workflow/run-start",

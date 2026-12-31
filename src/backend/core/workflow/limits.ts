@@ -18,6 +18,8 @@ export const WORKFLOW_LIMIT_RANGES = {
   documentCapUsd: { min: 0.0001, max: 100_000 },
   exit: { min: 1, max: 500 },
   atOnce: { min: 1, max: 8 },
+  deadlineHours: { min: 0.1, max: 720 },
+  approvals: { min: 1, max: 5 },
 } as const;
 
 /** Tries after a failure when `retries` is absent. */
@@ -28,6 +30,10 @@ export const DEFAULT_RETRY_SECONDS = 30;
 export const DEFAULT_COMMAND_MINUTES = 10;
 /** Blocks a `parallel` runs at the same time when `atOnce` is absent. */
 export const DEFAULT_PARALLEL_AT_ONCE = 4;
+/** What a gate does when its time passes and `onDeadline` is absent. */
+export const DEFAULT_ON_DEADLINE = "remind";
+/** Approvals a gate asks for when `approvals` is absent. */
+export const DEFAULT_APPROVALS = 1;
 
 /**
  * @description The effective limits of one block
@@ -56,12 +62,78 @@ export interface WorkflowLimits {
  * @memberOf module:harness/core/workflow
  */
 export interface WorkflowLimitProblem {
-  field: "timeoutMinutes" | "retries" | "retrySeconds" | "maxOutputTokens" | "cap" | "exit" | "onCap";
+  field:
+    | "timeoutMinutes"
+    | "retries"
+    | "retrySeconds"
+    | "maxOutputTokens"
+    | "cap"
+    | "exit"
+    | "onCap"
+    | "deadlineHours"
+    | "onDeadline"
+    | "approvals";
   message: string;
+}
+
+/**
+ * @description The gate settings of a `human` block as the executor reads them
+ * @summary Values outside their range are read as absent; validation reports
+ * them through {@link limitProblems}. `deadlineHours` absent waits with no
+ * limit, `onDeadline` defaults to `remind` and `approvals` to 1.
+ * @interface WorkflowGateConfig
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateConfig {
+  deadlineHours?: number;
+  onDeadline: "remind" | "reject";
+  approvals: number;
 }
 
 const LIMIT_KINDS: readonly BlockKind[] = ["llm", "agent", "command"];
 const TOKEN_KINDS: readonly BlockKind[] = ["llm", "agent"];
+
+/**
+ * @description The settings of a human gate as the executor reads them
+ * @summary Reads `config.deadlineHours` (0.1 to 720, absent waits with no
+ * limit), `config.onDeadline` (`remind` or `reject`, default `remind`) and
+ * `config.approvals` (1 to 5, default 1). A value outside its range reads as
+ * absent; other block kinds read the defaults.
+ * @param {Pick<WorkflowBlock, "kind" | "config">} [block] - the block whose config is read.
+ * @return {WorkflowGateConfig} the effective gate settings.
+ * @function gateOf
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function gateOf(
+  block: Pick<WorkflowBlock, "kind" | "config"> | undefined
+): WorkflowGateConfig {
+  const defaults: WorkflowGateConfig = {
+    onDeadline: DEFAULT_ON_DEADLINE,
+    approvals: DEFAULT_APPROVALS,
+  };
+  if (block?.kind !== "human") return defaults;
+  const config = (block.config ?? {}) as Record<string, unknown>;
+  const gate: WorkflowGateConfig = { ...defaults };
+  const deadline = parseLimitNumber(config["deadlineHours"]);
+  if (deadline !== undefined && inRange(deadline, WORKFLOW_LIMIT_RANGES.deadlineHours)) {
+    gate.deadlineHours = deadline;
+  }
+  const onDeadline = config["onDeadline"];
+  if (onDeadline === "remind" || onDeadline === "reject") {
+    gate.onDeadline = onDeadline;
+  }
+  const approvals = parseLimitNumber(config["approvals"]);
+  if (
+    approvals !== undefined &&
+    Number.isInteger(approvals) &&
+    inRange(approvals, WORKFLOW_LIMIT_RANGES.approvals)
+  ) {
+    gate.approvals = approvals;
+  }
+  return gate;
+}
 
 /**
  * @description Read a limit written as a number or as text
@@ -195,6 +267,38 @@ export function limitProblems(
   block: Pick<WorkflowBlock, "kind" | "config"> | undefined
 ): WorkflowLimitProblem[] {
   const kind = block?.kind;
+  if (kind === "human") {
+    const config = (block?.config ?? {}) as Record<string, unknown>;
+    const problems: WorkflowLimitProblem[] = [];
+    if (present(config, "deadlineHours")) {
+      const problem = numberProblem(
+        "deadlineHours",
+        config["deadlineHours"],
+        WORKFLOW_LIMIT_RANGES.deadlineHours
+      );
+      if (problem) problems.push(problem);
+    }
+    if (present(config, "approvals")) {
+      const range = WORKFLOW_LIMIT_RANGES.approvals;
+      const parsed = parseLimitNumber(config["approvals"]);
+      if (parsed === undefined || !Number.isInteger(parsed) || !inRange(parsed, range)) {
+        problems.push({
+          field: "approvals",
+          message: `approvals must be a whole number between ${range.min} and ${range.max}`,
+        });
+      }
+    }
+    if (present(config, "onDeadline")) {
+      const onDeadline = config["onDeadline"];
+      if (onDeadline !== "remind" && onDeadline !== "reject") {
+        problems.push({
+          field: "onDeadline",
+          message: 'onDeadline must be "remind" or "reject"',
+        });
+      }
+    }
+    return problems;
+  }
   if (!kind || !LIMIT_KINDS.includes(kind)) return [];
   const config = (block?.config ?? {}) as Record<string, unknown>;
   const problems: WorkflowLimitProblem[] = [];

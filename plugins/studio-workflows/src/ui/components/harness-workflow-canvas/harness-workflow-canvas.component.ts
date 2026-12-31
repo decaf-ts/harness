@@ -61,6 +61,7 @@ import {
   type BoardColumnView,
   type ProjectView,
   type WorkflowBlockResult,
+  type WorkflowGateView,
   type WorkflowRunPage,
   type WorkflowTriggerOverview,
   type WorkflowTriggerView,
@@ -1866,6 +1867,103 @@ export class HarnessWorkflowCanvas
       live.pendingOptionsByNode?.[nodeId] ??
       (live.pendingNodeId === nodeId ? live.pendingOptions : undefined);
     return options ?? [];
+  }
+
+  /**
+   * @description Time and approvals of a waiting gate, when the run view gave them
+   * @param {WorkflowLiveRun} live - the live run shown in the detail.
+   * @param {string} nodeId - the gate block id.
+   * @return {WorkflowGateView | undefined} the gate entry, or `undefined` when absent.
+   * @method
+   */
+  gateView(
+    live: WorkflowLiveRun,
+    nodeId: string
+  ): WorkflowGateView | undefined {
+    return live.gates?.find((entry) => entry.nodeId === nodeId);
+  }
+
+  /**
+   * @description Time left before a gate's due time
+   * @summary Computed when the template reads it, at each run read and event;
+   * there is no timer of its own.
+   * @param {WorkflowGateView} gate - the waiting gate.
+   * @return {string | undefined} the duration left, undefined without a due time.
+   * @method
+   */
+  gateLeft(gate: WorkflowGateView): string | undefined {
+    if (gate.due === undefined) return undefined;
+    return this.formatDuration(Math.max(0, gate.due - Date.now()));
+  }
+
+  /**
+   * @description Time passed since a late gate's due time
+   * @param {WorkflowGateView} gate - the waiting gate.
+   * @return {string | undefined} the duration late, undefined without a due time.
+   * @method
+   */
+  gateLateFor(gate: WorkflowGateView): string | undefined {
+    if (gate.due === undefined) return undefined;
+    return this.formatDuration(Math.max(0, Date.now() - gate.due));
+  }
+
+  /**
+   * @description Names of who already approved a gate, joined by commas
+   * @param {WorkflowGateView} gate - the waiting gate.
+   * @return {string} the names, empty when nobody approved.
+   * @method
+   */
+  gateApprovalNames(gate: WorkflowGateView): string {
+    return gate.approvals.map((entry) => entry.name).join(", ");
+  }
+
+  /**
+   * @description Whether a gate option approves the gate
+   * @summary Mirrors the server rule: the option is one of the gate's options
+   * and its lowercase text is an approval word.
+   * @param {string} nodeId - the gate block id.
+   * @param {string} option - the option label.
+   * @return {boolean} true when choosing the option approves.
+   * @method
+   */
+  gateApproves(nodeId: string, option: string): boolean {
+    const node = this.doc().nodes.find((entry) => entry.id === nodeId);
+    const normalized = option.trim().toLowerCase();
+    const options = (
+      node?.options?.length ? node.options : ["approve", "reject"]
+    ).map((entry) => String(entry).trim().toLowerCase());
+    return (
+      options.includes(normalized) &&
+      ["approve", "approved", "yes", "y", "true", "ok", "okay"].includes(
+        normalized
+      )
+    );
+  }
+
+  /**
+   * @description Hours a human gate waits before its due time, when set
+   * @param {WorkflowBlock} node - the human block.
+   * @return {string | undefined} the hours as text, undefined when absent or unreadable.
+   * @method
+   */
+  gateDeadlineText(node: WorkflowBlock): string | undefined {
+    const raw = node.config?.["deadlineHours"];
+    const parsed =
+      typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
+    return Number.isFinite(parsed) && parsed > 0 ? String(parsed) : undefined;
+  }
+
+  /**
+   * @description Approvals a human gate asks for, when more than one
+   * @param {WorkflowBlock} node - the human block.
+   * @return {number | undefined} the number of approvals, undefined when one or absent.
+   * @method
+   */
+  gateApprovalsCount(node: WorkflowBlock): number | undefined {
+    const raw = node.config?.["approvals"];
+    const parsed =
+      typeof raw === "number" ? raw : Number(String(raw ?? "").trim());
+    return Number.isInteger(parsed) && parsed >= 2 ? parsed : undefined;
   }
 
   /**

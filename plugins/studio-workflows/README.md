@@ -49,6 +49,31 @@ that workflow again. Cards are listed under the block in the run detail, up to t
 open `/orchestration?task=<id>` (more shown as "and N more"); when the board plugin is off the
 cards are still made and the buttons are hidden.
 
+## A gate with a time and more than one approval
+
+A `human` block may carry `config.deadlineHours` (0.1 to 720, absent waits with no limit),
+`config.onDeadline` (`remind` default, or `reject`) and `config.approvals` (1 to 5, default 1).
+Validation refuses out-of-range limits (`limits.deadlineHours`, `limits.approvals`,
+`limits.onDeadline`) and accepts a `failed` edge from a gate for the late refusal; it never
+refuses a gate asking for approvals of another device. The editor shows the waiting time and
+approval count on the block and, in the run detail, the time left (or how late it is), who
+already approved and whether this viewer did; when the computer or the admitted device already
+approved, its approving buttons are disabled and the answer says to approve elsewhere.
+
+The gate waits until the approvals count is reached, each recorded once per `by.id` (the computer
+or the admitted remote device; the request body never says who approved). Fewer than needed
+stores the approval with `updateIfVersion`, emits `workflow/gate` again with the approvals and
+needed count, and the run keeps waiting; the same device twice is `409` "This device already
+approved". One refusal ends the gate at once, whoever gives it. Two approvals at once are
+serialised by the run row version so none is lost. When a timed gate opens, the core stores one
+one-instant schedule row (`gate-<runId>-<hash8(nodeId)>`, target kind `gate`) that is deleted when
+the gate is answered or the run ends, is cancelled, or its workflow is removed; the schedule
+list and the schedule tools never show gate rows. At the due time, `remind` marks the gate
+`late`, publishes `workflow/gate-late` once (the inbox turns it into a warning item "Workflow gate
+waiting") and keeps waiting; `reject` answers the gate with a refusal, which sends the run along a
+`failed` edge when the gate has one or blocks the run with "Nobody answered in <n> hours". A time
+missed while the server was down is delivered once at the next start.
+
 ## What it contributes
 
 - **Workflows page** at `/studio/workflows` and `/studio/workflows/:workflowId` — the

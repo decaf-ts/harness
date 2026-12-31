@@ -141,7 +141,17 @@ reads the run again (`reconcileRun`); `openRun(id)` loads a recorded run and fol
 read replaying its event history. Each gate of `pendingNodeIds` draws its own group
 (`workflow-run-pending-<id>`, label of the block) with one button per option
 (`workflow-run-resume-<id>-<option>`), also while other paths of the run go on, and none while
-the run is `paused` (Go on resumes it); the stage marks every gate that waits as held. Events for
+the run is `paused` (Go on resumes it); the stage marks every gate that waits as held. A gate of
+`run.gates` adds its time and approvals: with a due time, a `light` `ngx-decaf-badge`
+(`workflow-gate-due-<id>`, `run.gateDue` with the time left) or, once late, a `warning` one
+(`workflow-gate-late-<id>`, `run.gateLate` with the time since due); with 2 or more approvals,
+`workflow-gate-approvals-<id>` (`run.gateApprovals` with `{ done, needed, names }`). The time
+left comes from `Date.now()` when the template reads it, at each run read and run event, with no
+timer of its own. When the viewer already approved (`gate.mine`) every approving option is
+disabled and `workflow-gate-mine-<id>` (`run.gateMine`) says to approve on another device; a
+refusal (409) keeps its reason in `workflow-alert` and re-reads the run. A gate block on the stage
+shows its deadline (`stage.deadline` with `{ n }`, `data-slot="node-deadline"`) at the left and
+its approval count (`stage.approvals`, `data-slot="node-approvals"`) only when 2 or more. Events for
 another run
 are ignored. Validation draws `warnings` (`validation.warnings`, list
 `workflow-validation-warnings`) after the issues without blocking Publish.
@@ -162,8 +172,9 @@ carrying the pin/token headers only when present.
 
 Every rendered label resolves through `DcfTranslatePipe` under the `harness.workflow.*` namespace
 (title, badge, meta, action, field, stage, edges, validation, run, runs, list, versions, cause,
-trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards`,
-`run.cards`/`run.moreCards`, `run.pause`/`run.pausing`/`run.goOn`/`run.paused` and
+trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards`, `stage.deadline`,
+`stage.approvals`, `run.cards`/`run.moreCards`, `run.pause`/`run.pausing`/`run.goOn`/`run.paused`,
+`run.gateDue`/`run.gateLate`/`run.gateApprovals`/`run.gateMine` and
 `validation.warnings`. The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
 
 ## data-testid contract
@@ -185,14 +196,15 @@ trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
   `workflow-edge-<index>`, `workflow-block-attempts-<nodeId>`, `workflow-run-test-badge`, `workflow-versions-<revision>`,
-  `workflow-add-block-menu-<kind>`.
+  `workflow-add-block-menu-<kind>`, `workflow-gate-due-<gateId>`, `workflow-gate-late-<gateId>`,
+  `workflow-gate-approvals-<gateId>`, `workflow-gate-mine-<gateId>`.
 
 The menu rows are the buttons themselves: query `[data-testid="workflow-add-block-menu-<kind>"]`
 (the row also carries `data-row`). Query node cards with `li[data-testid^="workflow-node-"]`: the
 selected badge carries `data-testid="workflow-node-selected"`. The selected workflow chip carries
 `data-selected="true"`; node cards expose `data-state` (`selected` / `held`) plus `data-block-kind`
 and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`, `node-gate`,
-`node-io`, `node-says`, `port-in` and `port-out`; the legend swatches use `data-slot="swatch"`, the mix badge
+`node-io`, `node-says`, `node-deadline`, `node-approvals`, `port-in` and `port-out`; the legend swatches use `data-slot="swatch"`, the mix badge
 `data-slot="badge"`, the run chip id `data-slot="run-chip-id"`, the run cause
 `data-slot="run-chip-cause"` and error log lines `data-slot="log-line-error"`.
 
@@ -241,6 +253,11 @@ and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`
 - **Trigger lists are read only when the trigger block is selected, with `forkJoin`, and failures
   leave both lists empty with `listsFailed` true** so the inspector keeps the values named by the
   document and says the lists could not be read.
+- **Gate time comes from `run.gates`, never from a timer of the gate.** `gateLeft` and
+  `gateLateFor` format `due - Date.now()` / `Date.now() - due` when the template reads them (at
+  each run read and event); the existing ticker only drives `elapsedMs`. `mine` is computed by
+  the server for the viewer; the canvas never compares approver ids. Refusal options stay enabled
+  when `mine` is true — only the approving options are disabled.
 
 ## Spec and gates
 

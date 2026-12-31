@@ -2728,6 +2728,7 @@ export async function bootstrapHarnessServer(
   const stopWorkflowSchedule = ScheduleService.current().useWorkflows(
     {
       due: (input) => workflowTriggers.due(input, context),
+      gateDue: (input) => workflows.gateDue(input, context),
     },
     context
   );

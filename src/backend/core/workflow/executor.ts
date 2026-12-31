@@ -16,6 +16,8 @@ import {
   type WorkflowBlockResult,
   type WorkflowDocument,
   type WorkflowEdge,
+  type WorkflowGateApproval,
+  type WorkflowGateState,
   type WorkflowRetryState,
   type WorkflowRunState,
   type WorkflowRunStatus,
@@ -26,6 +28,7 @@ import {
   atOnceOf,
   DEFAULT_COMMAND_MINUTES,
   DEFAULT_RETRY_SECONDS,
+  gateOf,
   limitsOf,
 } from "./limits";
 import { pathsOf } from "./paths";
@@ -43,6 +46,7 @@ import {
   WORKFLOW_CANCEL_EVENT,
   WORKFLOW_CHUNK_EVENT,
   WORKFLOW_GATE_EVENT,
+  WORKFLOW_GATE_LATE_EVENT,
   WORKFLOW_NOTIFY_EVENT,
 } from "./events";
 
@@ -266,6 +270,13 @@ export interface WorkflowExecutorOptions {
    * blocks instead of advancing.
    */
   approvals?: Record<string, string>;
+  /**
+   * @description Gates whose refusal is a late refusal from the deadline
+   * @summary Used by `gateDue` for a run that is not live: the gate fails with
+   * `Nobody answered in <n> hours`, takes the `failed` route when it has one,
+   * else blocks the run.
+   */
+  lateGates?: string[];
   prior?: WorkflowRunState;
   /**
    * @description Abort signal for cooperative cancellation.
@@ -291,7 +302,13 @@ export interface WorkflowExecutorOptions {
    * answer was taken for it before.
    */
   answers?: {
-    onAnswer(listener: (nodeId: string, decision: string) => void): () => void;
+    onAnswer(
+      listener: (
+        nodeId: string,
+        decision: string,
+        meta?: WorkflowGateAnswerMeta
+      ) => void
+    ): () => void;
   };
   /**
    * @description Called when a gate begins to wait or is answered while the
@@ -300,6 +317,20 @@ export interface WorkflowExecutorOptions {
    * still `running`, together with its state at that moment.
    */
   onGates?: (snapshot: WorkflowGateSnapshot) => void | Promise<void>;
+}
+
+/**
+ * @description Extra facts carried by an answer to a gate that waits
+ * @summary `by` is the device that approved; `late` marks a late event from
+ * `gateDue`: with decision `remind` the gate stays waiting and turns late, with
+ * any other decision the refusal is a late refusal.
+ * @interface WorkflowGateAnswerMeta
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateAnswerMeta {
+  by?: { id: string; name: string };
+  late?: boolean;
 }
 
 /**
@@ -797,6 +828,21 @@ export async function executeWorkflow(
     Object.create(null),
     options.approvals ?? {}
   );
+  const gates: Record<string, WorkflowGateState> = Object.create(null);
+  for (const [nodeId, gate] of Object.entries(prior?.gates ?? {})) {
+    if (results[nodeId]?.status !== "awaiting_human") continue;
+    gates[nodeId] = {
+      since: typeof gate.since === "number" ? gate.since : nowOf(),
+      ...(gate.due !== undefined ? { due: gate.due } : {}),
+      ...(gate.late ? { late: true } : {}),
+      approvals: Array.isArray(gate.approvals)
+        ? gate.approvals.map((entry) => ({ ...entry }))
+        : [],
+    };
+  }
+  const lateGates = new Set<string>(options.lateGates ?? []);
+  const pendingGateUpdates = new Set<string>();
+  let gateSnapshotPending = false;
   const costByBlock: Record<string, WorkflowBlockCost> = Object.create(null);
   for (const result of Object.values(results)) {
     if (result.cost) costByBlock[result.nodeId] = { ...result.cost };
@@ -912,11 +958,41 @@ export async function executeWorkflow(
       .filter((node) => results[node.id]?.status === "awaiting_human")
       .map((node) => node.id);
 
+  const gatesSnapshot = (): Record<string, WorkflowGateState> | undefined => {
+    const waiting = waitingGateIds();
+    const kept: Record<string, WorkflowGateState> = {};
+    for (const nodeId of waiting) {
+      const gate = gates[nodeId];
+      if (!gate) continue;
+      kept[nodeId] = {
+        ...gate,
+        approvals: gate.approvals.map((entry) => ({ ...entry })),
+      };
+    }
+    return Object.keys(kept).length ? kept : undefined;
+  };
+
+  const emitGate = (node: WorkflowBlock): void => {
+    const gate = gateOptions(node);
+    const gateConfig = gateOf(node);
+    const gateState = gates[node.id];
+    emit(WORKFLOW_GATE_EVENT, {
+      nodeId: node.id,
+      options: gate,
+      approvals: (gateState?.approvals ?? []).map((entry) => ({
+        name: entry.name,
+        at: entry.at,
+      })),
+      needed: gateConfig.approvals,
+    });
+  };
+
   const snapshotGates = async (): Promise<void> => {
     if (!options.onGates) return;
     const pendingNodeIds = waitingGateIds();
     const first = pendingNodeIds[0];
     const lastOutput = lastPassedOutput();
+    const gatesState = gatesSnapshot();
     await options.onGates({
       state: {
         variables: { ...variables },
@@ -925,6 +1001,7 @@ export async function executeWorkflow(
           Object.entries(results).map(([key, value]) => [key, { ...value }])
         ),
         takenEdges: [...taken],
+        ...(gatesState ? { gates: gatesState } : {}),
       },
       pendingNodeIds,
       ...(first
@@ -974,8 +1051,50 @@ export async function executeWorkflow(
   ): Promise<BlockOutcome> => {
     const nodeId = node.id;
     delete approvals[nodeId];
+    delete gates[nodeId];
+    const late = lateGates.delete(nodeId);
     const gateData = enteredDataOf(nodeId);
     if (!isApprovedGateDecision(node, decision)) {
+      if (late) {
+        const hours = gateOf(node).deadlineHours ?? 0;
+        const error = `Nobody answered in ${hours} hours`;
+        const failedEdge = (outgoing.get(nodeId) ?? []).find(
+          (edge) => edge.branch === "failed"
+        );
+        if (failedEdge) {
+          results[nodeId] = {
+            nodeId,
+            kind: "human",
+            status: "failed",
+            output: error,
+            error,
+            routed: true,
+            ...(gateData !== undefined ? { data: gateData } : {}),
+            ...(startedAt !== undefined ? { startedAt } : {}),
+            endedAt: nowOf(),
+          };
+          taken.add(edgeKey(failedEdge));
+          emit(WORKFLOW_BLOCK_END_EVENT, {
+            nodeId,
+            status: "failed",
+            error,
+            routed: true,
+          });
+          return { type: "failed-routed" };
+        }
+        results[nodeId] = {
+          nodeId,
+          kind: "human",
+          status: "blocked",
+          output: decision,
+          error,
+          ...(gateData !== undefined ? { data: gateData } : {}),
+          ...(startedAt !== undefined ? { startedAt } : {}),
+          endedAt: nowOf(),
+        };
+        emit(WORKFLOW_BLOCK_END_EVENT, { nodeId, status: "blocked", error });
+        return { type: "blocked", error };
+      }
       const error = `Human gate "${nodeId}" was not approved`;
       results[nodeId] = {
         nodeId,
@@ -1634,8 +1753,22 @@ export async function executeWorkflow(
             status: "awaiting_human",
             startedAt,
           };
-          const gate = gateOptions(node);
-          emit(WORKFLOW_GATE_EVENT, { nodeId, options: gate });
+          const gateConfig = gateOf(node);
+          const existing = gates[nodeId];
+          const since = existing?.since ?? nowOf();
+          const due =
+            existing?.due !== undefined
+              ? existing.due
+              : gateConfig.deadlineHours !== undefined
+                ? since + Math.round(gateConfig.deadlineHours * 3_600_000)
+                : undefined;
+          gates[nodeId] = {
+            since,
+            ...(due !== undefined ? { due } : {}),
+            ...(existing?.late ? { late: true } : {}),
+            approvals: existing?.approvals ?? [],
+          };
+          emitGate(node);
           await snapshotGates();
           return { type: "gate" };
         }
@@ -1852,10 +1985,48 @@ export async function executeWorkflow(
     if (options.signal.aborted) cancelled = true;
     else options.signal.addEventListener("abort", onAbort, { once: true });
   }
-  const stopAnswers = options.answers?.onAnswer((nodeId, decision) => {
+  const stopAnswers = options.answers?.onAnswer((nodeId, decision, meta) => {
     const result = results[nodeId];
     if (result?.status !== "awaiting_human") return;
-    if (approvals[nodeId] !== undefined) return;
+    const node = byId.get(nodeId);
+    if (!node) return;
+    const gateConfig = gateOf(node);
+    const state = gates[nodeId] ?? {
+      since: result.startedAt ?? nowOf(),
+      approvals: [] as WorkflowGateApproval[],
+    };
+    gates[nodeId] = state;
+    if (meta?.late) {
+      if (decision.trim().toLowerCase() === "remind") {
+        if (state.late) return;
+        state.late = true;
+        emit(WORKFLOW_GATE_LATE_EVENT, {
+          nodeId,
+          label: node.label?.trim() || nodeId,
+          since: state.since,
+        });
+        gateSnapshotPending = true;
+        wake();
+        return;
+      }
+      lateGates.add(nodeId);
+      approvals[nodeId] = decision;
+      wake();
+      return;
+    }
+    if (isApprovedGateDecision(node, decision)) {
+      const by = meta?.by ?? { id: "computer", name: "This computer" };
+      if (state.approvals.some((entry) => entry.by === by.id)) return;
+      state.approvals.push({ by: by.id, name: by.name, at: nowOf() });
+      if (state.approvals.length < gateConfig.approvals) {
+        pendingGateUpdates.add(nodeId);
+        wake();
+        return;
+      }
+      approvals[nodeId] = decision;
+      wake();
+      return;
+    }
     approvals[nodeId] = decision;
     wake();
   });
@@ -1863,6 +2034,18 @@ export async function executeWorkflow(
   try {
     for (;;) {
       if (options.signal?.aborted) cancelled = true;
+
+      if (gateSnapshotPending) {
+        gateSnapshotPending = false;
+        await snapshotGates();
+      }
+      for (const nodeId of [...pendingGateUpdates]) {
+        pendingGateUpdates.delete(nodeId);
+        const node = byId.get(nodeId);
+        if (!node || results[nodeId]?.status !== "awaiting_human") continue;
+        emitGate(node);
+        await snapshotGates();
+      }
 
       for (const nodeId of validation.order) {
         const result = results[nodeId];
@@ -1997,6 +2180,7 @@ export async function executeWorkflow(
 
   const lastOutput = lastPassedOutput();
   const runError = firstStop?.error;
+  const remainingGates = gatesSnapshot();
 
   return {
     status,
@@ -2005,6 +2189,7 @@ export async function executeWorkflow(
       lastOutput,
       results,
       takenEdges: [...taken],
+      ...(remainingGates ? { gates: remainingGates } : {}),
     },
     ...(pendingNodeId ? { pendingNodeId } : {}),
     ...(pendingOptions ? { pendingOptions } : {}),

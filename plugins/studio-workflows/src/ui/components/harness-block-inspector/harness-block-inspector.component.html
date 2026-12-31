@@ -869,6 +869,9 @@
     }
 
     @if (block()!.kind === 'human') {
+      <p [class]="theme.empty" data-testid="inspector-gate-help">
+        {{ 'harness.workflow.inspector.gate.help' | translate }}
+      </p>
       <div [class]="theme.field">
         <ngx-decaf-label
           [for]="fieldId('options')"
@@ -884,6 +887,62 @@
           [value]="(block()!.options ?? []).join(', ')"
           (inputEvent)="patchOptions(valueOf($event))"
         ></ngx-decaf-input>
+      </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('gate-deadline')"
+          [label]="'harness.workflow.inspector.gate.deadline'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          [for]="fieldId('gate-deadline')"
+          [name]="'gate-deadline'"
+          [className]="theme.input"
+          data-testid="inspector-gate-deadline"
+          [value]="gate().deadline"
+          (inputEvent)="setLimit('deadlineHours', $event)"
+        ></ngx-decaf-input>
+      </div>
+      @if (gate().deadline) {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('gate-on-deadline')"
+            [label]="'harness.workflow.inspector.gate.onDeadline'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('gate-on-deadline')"
+            [name]="'gate-on-deadline'"
+            [className]="theme.input"
+            data-testid="inspector-gate-on-deadline"
+            [options]="deadlineOptions"
+            [value]="gate().onDeadline"
+            [placeholder]="'harness.workflow.inspector.gate.onDeadline'"
+            (changeEvent)="setOnDeadline($event)"
+          ></ngx-decaf-select>
+        </div>
+      }
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('gate-approvals')"
+          [label]="'harness.workflow.inspector.gate.approvals'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          [for]="fieldId('gate-approvals')"
+          [name]="'gate-approvals'"
+          [className]="theme.input"
+          data-testid="inspector-gate-approvals"
+          [value]="gate().approvals"
+          (inputEvent)="setLimit('approvals', $event)"
+        ></ngx-decaf-input>
+        @if (gateApprovalsHelp()) {
+          <p [class]="theme.hint" data-testid="inspector-gate-approvals-help">
+            {{ 'harness.workflow.inspector.gate.approvalsHelp' | translate }}
+          </p>
+        }
       </div>
     }
 

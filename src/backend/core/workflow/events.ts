@@ -79,6 +79,16 @@ export const WORKFLOW_LOG_EVENT = "workflow/log";
 export const WORKFLOW_GATE_EVENT = "workflow/gate";
 
 /**
+ * @description Emitted once when a gate passes its due time and goes on waiting
+ * @summary Carries `nodeId`, the `label` of the block and the `since` instant of
+ * the gate; emitted once per gate.
+ * @const WORKFLOW_GATE_LATE_EVENT
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const WORKFLOW_GATE_LATE_EVENT = "workflow/gate-late";
+
+/**
  * @description Emitted when a `notify` block produces its message.
  * @const WORKFLOW_NOTIFY_EVENT
  * @category Workflow
@@ -112,6 +122,7 @@ export const WORKFLOW_EVENT_TYPES = [
   WORKFLOW_CHUNK_EVENT,
   WORKFLOW_LOG_EVENT,
   WORKFLOW_GATE_EVENT,
+  WORKFLOW_GATE_LATE_EVENT,
   WORKFLOW_NOTIFY_EVENT,
   WORKFLOW_CANCEL_EVENT,
 ] as const;

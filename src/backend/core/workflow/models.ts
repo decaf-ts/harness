@@ -21,6 +21,7 @@ import type {
   WorkflowRunEventView,
   WorkflowRunStatus,
   WorkflowRunState,
+  WorkflowGateState,
 } from "./types";
 
 /**
@@ -242,6 +243,7 @@ export class WorkflowRun extends Model {
     lastOutput?: string;
     results: Record<string, WorkflowBlockResult>;
     takenEdges: string[];
+    gates?: Record<string, WorkflowGateState>;
   };
 
   /**
@@ -512,5 +514,8 @@ export function runStateOf(run: WorkflowRun): WorkflowRunState {
     lastOutput: state.lastOutput,
     results: state.results ?? {},
     takenEdges: Array.isArray(state.takenEdges) ? state.takenEdges : [],
+    ...(state.gates && Object.keys(state.gates).length
+      ? { gates: state.gates }
+      : {}),
   };
 }

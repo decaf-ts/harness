@@ -1190,7 +1190,16 @@
         "modelsFailed": "Não foi possível ler os modelos.",
         "modelGone": "Nenhum provedor ativo tem este modelo.",
         "form": "Forma da resposta (JSON)",
-        "formHelp": "Uma decisão lê os campos como last.nome. Exemplo: {example}"
+        "formHelp": "Uma decisão lê os campos como last.nome. Exemplo: {example}",
+        "gate": {
+          "help": "A execução espera aqui até alguém decidir.",
+          "deadline": "Horas que pode esperar",
+          "onDeadline": "Quando o tempo passa",
+          "remind": "Lembrar",
+          "reject": "Recusar",
+          "approvals": "Quantas aprovações",
+          "approvalsHelp": "Cada uma de outro lugar: este computador e os dispositivos do controle remoto."
+        }
       },
       "stage": {
         "tone": {
@@ -1201,6 +1210,8 @@
           "llm": "LLM"
         },
         "gate": "portão",
+        "deadline": "em {n} h",
+        "approvals": "{n} aprovações",
         "held": "portão",
         "label": "Tela do fluxo de trabalho",
         "legend": "Tipos de bloco",
@@ -1302,6 +1313,10 @@
         "error": "Erro",
         "finished": "Fim",
         "gate": "À espera de decisão em",
+        "gateDue": "{time} restantes",
+        "gateLate": "atrasado há {time}",
+        "gateApprovals": "{done} de {needed} aprovados: {names}",
+        "gateMine": "Você aprovou aqui. Aprove em outro dispositivo também.",
         "input": "Entrada da execução",
         "live": "Em direto",
         "logs": "Registos dos blocos",
