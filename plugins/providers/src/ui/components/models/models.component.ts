@@ -467,15 +467,17 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       },
     ]);
     this.state.editingModel.set(null);
+    const added = open.index < 0;
+    const addedIndex = this.models().length;
     this.write(
-      open.index < 0
+      added
         ? [...this.models(), record]
         : this.models().map((model, at) => (at === open.index ? record : model))
     );
     // A row just added is the last one, and takes the focus.
-    if (open.index < 0) {
+    if (added) {
       this.list()?.showAll();
-      this.focusRow(`[data-edit="${this.models().length}"] button`, record.id);
+      this.focusRow(`[data-edit="${addedIndex}"] button`, record.id);
     }
   }
 
