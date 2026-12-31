@@ -186,17 +186,6 @@ export class RunGraphMini implements IDecafComponent {
   private dragging = false;
 
   /**
-   * @description Handle a click on the drawing.
-   * @summary Emits the point under the pointer in drawing measures.
-   * @param {MouseEvent} event - the click event.
-   * @returns {void}
-   */
-  handlePoint(event: MouseEvent): void {
-    const point = this.pointOf(event);
-    if (point) this.pointEvent.emit(point);
-  }
-
-  /**
    * @description Start a drag on the drawing.
    * @param {PointerEvent} event - the pointer event.
    * @returns {void}

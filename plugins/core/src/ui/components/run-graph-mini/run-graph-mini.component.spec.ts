@@ -264,24 +264,38 @@ describe('RunGraphMini', () => {
   });
 
   it('says where it was pointed', () => {
+    const box = () =>
+      ({ left: 0, top: 0, width: 144, height: 96, right: 144, bottom: 96, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
     const fixture = mount({ drawing: DRAWING, plain: true });
     const svg = byTestId<SVGSVGElement>(fixture, 'run-graph-mini-svg')!;
-    svg.getBoundingClientRect = () =>
-      ({ left: 0, top: 0, width: 144, height: 96, right: 144, bottom: 96, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    svg.getBoundingClientRect = box;
     const points: Array<{ x: number; y: number }> = [];
     fixture.componentInstance.pointEvent.subscribe((point) => points.push(point));
 
+    svg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 72, clientY: 48 }));
     svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 72, clientY: 48 }));
-    expect(points[0]).toEqual({ x: 72, y: 48 });
+    expect(points).toEqual([{ x: 72, y: 48 }]);
 
     svg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 20 }));
     svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 20, clientY: 30 }));
     svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 40 }));
-    expect(points.slice(1)).toEqual([
+    svg.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 30, clientY: 40 }));
+    svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 30, clientY: 40 }));
+    expect(points).toEqual([
+      { x: 72, y: 48 },
       { x: 10, y: 20 },
       { x: 20, y: 30 },
       { x: 30, y: 40 },
     ]);
+
+    const full = mount({ graph: GRAPH });
+    const fullSvg = byTestId<SVGSVGElement>(full, 'run-graph-mini-svg')!;
+    fullSvg.getBoundingClientRect = box;
+    const fullPoints: Array<{ x: number; y: number }> = [];
+    full.componentInstance.pointEvent.subscribe((point) => fullPoints.push(point));
+    fullSvg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 30 }));
+    fullSvg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 30 }));
+    expect(fullPoints).toHaveLength(1);
   });
 
   it('with no new input nothing changed', () => {
