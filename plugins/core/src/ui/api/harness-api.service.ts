@@ -1,6 +1,7 @@
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { Injectable, InjectionToken, inject } from '@angular/core';
 import { Observable } from 'rxjs';
+import { map } from 'rxjs/operators';
 import type { AgentConversationRow, AgentProfileView, ArchivedGroup, SessionListPage, SessionPage, SessionPageFilter } from '@decaf-ts/harness/shared';
 import type { HarnessApprovalAccess, HarnessApprovalHeaders } from '../approval/approval.types';
 import type {
@@ -11,9 +12,15 @@ import type {
   AgenticRunView,
   AgenticSessionEvent,
   BindingScopeSelector,
+  BoardColumn,
+  BoardColumnList,
+  BoardColumnRemoval,
   BoardIntakeResult,
   BoardSourceDescriptor,
   BoardView,
+  ChangeBoardColumnRequest,
+  CreateBoardColumnRequest,
+  OrderBoardColumnsRequest,
   BudgetUpdateRequest,
   BudgetView,
   BudgetsView,
@@ -225,6 +232,69 @@ export class HarnessUiApi {
       {},
       { params: withParam(new HttpParams(), 'projectId', projectId) }
     );
+  }
+
+  /**
+   * @description Read the columns of a project or of all projects, hidden ones included.
+   * @param {string} [projectId] - project scope; omitted or empty keeps the columns of all projects.
+   * @return {Observable<BoardColumn[]>} the columns of the scope with their revision.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  boardColumns(projectId?: string | null): Observable<BoardColumn[]> {
+    return this.http
+      .get<BoardColumnList>(this.url('/board/columns'), {
+        params: withParam(new HttpParams(), 'projectId', projectId),
+      })
+      .pipe(map((answer) => answer?.columns ?? []));
+  }
+
+  /**
+   * @description Create a column of a person in a project or for all projects.
+   * @param {CreateBoardColumnRequest} body - the column to create.
+   * @return {Observable<BoardColumn>} the created column.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  createBoardColumn(body: CreateBoardColumnRequest): Observable<BoardColumn> {
+    return this.http.post<BoardColumn>(this.url('/board/columns'), body);
+  }
+
+  /**
+   * @description Change a column of a scope: rename it, hide it, give it a source or reset it.
+   * @param {string} id - the column id.
+   * @param {ChangeBoardColumnRequest} body - the fields to change, the scope and the revision it was read with.
+   * @return {Observable<BoardColumn>} the column as it is now in the scope.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  changeBoardColumn(id: string, body: ChangeBoardColumnRequest): Observable<BoardColumn> {
+    return this.http.patch<BoardColumn>(this.url(`/board/columns/${encodeURIComponent(id)}`), body);
+  }
+
+  /**
+   * @description Store the order of the visible columns of a scope.
+   * @param {OrderBoardColumnsRequest} body - the scope and the visible column ids in their new order.
+   * @return {Observable<BoardColumn[]>} the visible columns in their new order.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  orderBoardColumns(body: OrderBoardColumnsRequest): Observable<BoardColumn[]> {
+    return this.http.put<BoardColumn[]>(this.url('/board/columns/order'), body);
+  }
+
+  /**
+   * @description Remove a column of a person or reset a base or plugin column in a scope.
+   * @param {string} id - the column id.
+   * @param {string} [projectId] - scope of the removal; omitted or empty is all projects.
+   * @return {Observable<BoardColumnRemoval>} the column id and whether it was reset instead of removed.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  removeBoardColumn(id: string, projectId?: string | null): Observable<BoardColumnRemoval> {
+    return this.http.delete<BoardColumnRemoval>(this.url(`/board/columns/${encodeURIComponent(id)}`), {
+      params: withParam(new HttpParams(), 'projectId', projectId),
+    });
   }
 
   tasks(

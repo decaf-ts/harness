@@ -187,6 +187,49 @@
           "blocked": "Blocked",
           "cancelled": "Cancelled"
         }
+      },
+      "settings": {
+        "menu": "Board",
+        "title": "Board columns",
+        "refresh": "Read the columns again",
+        "new": "New column",
+        "forced": "Shown while no other column holds these cards.",
+        "scope": "Project",
+        "allProjects": "All projects",
+        "count": "{n} columns",
+        "failed": "The columns could not be read",
+        "holds": "Holds: {status}",
+        "receives": "Receives the cards of {source}",
+        "origin": {
+          "core": "Base",
+          "plugin": "Plugin",
+          "person": "Yours"
+        },
+        "visible": "Visible",
+        "up": "Move up",
+        "down": "Move down",
+        "edit": "Edit",
+        "delete": "Delete",
+        "reset": "Back to the original",
+        "more": "More actions for {name}",
+        "newTitle": "New column",
+        "editTitle": "Edit {name}",
+        "fieldTitle": "Name",
+        "fieldStatus": "What a card there is",
+        "fieldStatusHelp": "A card dropped there takes this state. \"In progress\" starts its agent.",
+        "fieldSource": "Cards that enter by themselves",
+        "anySource": "Any",
+        "save": "Save",
+        "cancel": "Cancel",
+        "deleteQuestion": "Delete the column \"{name}\"? Its cards stay on the board, in the first column of the same state."
+      },
+      "columnMenu": {
+        "label": "Actions of the column {name}",
+        "rename": "Rename",
+        "left": "Move left",
+        "right": "Move right",
+        "hide": "Hide",
+        "all": "All columns"
       }
     }
   }

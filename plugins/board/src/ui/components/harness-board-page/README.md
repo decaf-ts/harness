@@ -96,6 +96,18 @@ branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
 `DELETE /tasks/:id/folder` (`HarnessUiApi.removeTaskFolder`); a refusal (`409`
 with its reason, `403` of a limited device) is the page alert.
 
+Each column head is the template `ngx-decaf-kanban-column-header`: its name in an `h2` (slot
+`columnName`), the count in an `ngx-decaf-badge` and, at the right, the button `...`
+(`data-testid="board-column-menu-<column id>"`, `harness.board.columnMenu.label` with the column
+name) that opens one `ngx-decaf-harness-menu` of the page (`testId="board-column-menu"`). Its rows,
+in order: Rename (`rename`, opens `/settings/board?edit=<id>&projectId=<project>`), Move left
+(`left`, disabled in the first column), Move right (`right`, disabled in the last column), Hide
+(`hide`) and All columns (`all`, goes to `/settings/board`). Hide sends
+`changeBoardColumn` with `hidden: true` and `expectedRevision` (the column revision read with) and
+Move sends the whole new list of visible ids to `orderBoardColumns`, both scoped to
+`knownProjectId()` when the board has one; a refusal or `403` shows in `board-alert` and the board
+reads again.
+
 ## Consumer API
 
 ```html

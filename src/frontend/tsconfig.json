@@ -83,6 +83,7 @@
       "@decaf-ts/harness-evals/ui": ["../../plugins/evals/src/ui/public-api.ts"],
       "@decaf-ts/harness-board/ui/shell": ["../../plugins/board/src/ui/shell.ts"],
       "@decaf-ts/harness-board/ui": ["../../plugins/board/src/ui/public-api.ts"],
+      "@decaf-ts/harness-board/shared": ["../../plugins/board/src/shared/index.ts"],
       "@decaf-ts/harness-agents/ui/shell": ["../../plugins/agents/src/ui/shell.ts"],
       "@decaf-ts/harness-agents/ui": ["../../plugins/agents/src/ui/public-api.ts"],
       "@decaf-ts/harness-core/ui/common": ["../../plugins/core/src/ui/common.ts"],

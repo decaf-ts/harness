@@ -52,6 +52,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfKanbanCardDirective,
   DcfKanbanBoardComponent,
+  DcfKanbanColumnHeaderDirective,
   type KanbanConfig,
   type TaskMoveEvent,
   type TaskMoveRejectedEvent,
@@ -70,6 +71,7 @@ import {
   DcfHarnessMenuComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
+  harnessSettingsRowButtonClass,
   type HarnessDecision,
   type IHarnessMenuItem,
 } from "@decaf-ts/harness-core/ui";
@@ -191,6 +193,7 @@ const SUMMARY_FILES_SHOWN = 20;
     DcfInputFieldComponent,
     DcfKanbanBoardComponent,
     DcfKanbanCardDirective,
+    DcfKanbanColumnHeaderDirective,
     DcfLabelComponent,
     DcfProgressComponent,
     DcfSelectComponent,
@@ -270,6 +273,12 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly sourceFilter = signal("");
   /** Whether the actions menu of the drawer is open. */
   readonly menuOpen = signal(false);
+  /** The open menu of a column and the button it hangs from. */
+  protected readonly columnMenu = signal<{ column: BoardColumnView; anchor: HTMLElement } | null>(null);
+  /** Column the open menu acts on; kept when the menu emits its close before the select. */
+  private readonly columnMenuTarget = signal<BoardColumnView | null>(null);
+  /** Square icon button of the column header and of its menu actions. */
+  protected readonly columnButtonClass = harnessSettingsRowButtonClass;
   /** Whether the "What has to change?" window is open. */
   readonly changesOpen = signal(false);
   /** Text of the "What has to change?" window. */
@@ -510,6 +519,25 @@ export class HarnessBoardPage implements IDecafComponent {
     }
     items.push(...cancel.map(entry));
     return items;
+  });
+
+  /** Rows of the menu of a column: rename, move left, move right, hide and all columns. */
+  protected readonly columnMenuItems = computed<readonly IHarnessMenuItem[]>(() => {
+    const open = this.columnMenu();
+    if (!open) return [];
+    const columns = this.columns();
+    const index = columns.findIndex((column) => column.id === open.column.id);
+    return [
+      { id: "rename", label: "harness.board.columnMenu.rename" },
+      { id: "left", label: "harness.board.columnMenu.left", disabled: index <= 0 },
+      {
+        id: "right",
+        label: "harness.board.columnMenu.right",
+        disabled: index < 0 || index >= columns.length - 1,
+      },
+      { id: "hide", label: "harness.board.columnMenu.hide" },
+      { id: "all", label: "harness.board.columnMenu.all", separatorBefore: true },
+    ];
   });
 
   /** Registered conversation screens of the slot `orchestration.conversation`. */
@@ -2281,5 +2309,94 @@ export class HarnessBoardPage implements IDecafComponent {
       })
     );
     this.reload();
+  }
+
+  /** Opens the menu of a column under its button, or closes it when it is already open. */
+  protected toggleColumnMenu(columnId: string, anchor: HTMLElement): void {
+    const column = this.columns().find((candidate) => candidate.id === columnId);
+    if (!column) return;
+    if (this.columnMenu()?.column.id === column.id) {
+      this.columnMenu.set(null);
+      return;
+    }
+    this.columnMenuTarget.set(column);
+    this.columnMenu.set({ column, anchor });
+  }
+
+  /** Closes the menu of a column; the menu gives the focus back to its button. */
+  protected closeColumnMenu(): void {
+    this.columnMenu.set(null);
+  }
+
+  /** Runs the chosen row of the menu of a column. */
+  protected selectColumnMenu(item: IHarnessMenuItem): void {
+    const column = this.columnMenuTarget();
+    if (!column) return;
+    this.columnMenu.set(null);
+    switch (item.id) {
+      case "rename":
+        void this.router.navigate(["/settings/board"], {
+          queryParams: {
+            edit: column.id,
+            ...(this.knownProjectId() ? { projectId: this.knownProjectId() } : {}),
+          },
+        });
+        break;
+      case "left":
+        this.moveColumn(column, -1);
+        break;
+      case "right":
+        this.moveColumn(column, 1);
+        break;
+      case "hide":
+        this.hideColumn(column);
+        break;
+      case "all":
+        void this.router.navigate(["/settings/board"]);
+        break;
+    }
+  }
+
+  /** Hides a column in the project of the board, or in all projects when it has none. */
+  private hideColumn(column: BoardColumnView): void {
+    const projectId = this.knownProjectId();
+    this.api
+      .changeBoardColumn(column.id, {
+        ...(projectId ? { projectId } : {}),
+        hidden: true,
+        expectedRevision: column.revision ?? 0,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reload(),
+        error: (error: unknown) => {
+          this.actionError.set(harnessErrorMessage(error));
+          this.reload();
+        },
+      });
+  }
+
+  /** Moves a column one place left or right by sending the whole new list of visible ids. */
+  private moveColumn(column: BoardColumnView, direction: -1 | 1): void {
+    const columns = this.columns();
+    const index = columns.findIndex((candidate) => candidate.id === column.id);
+    const target = index + direction;
+    if (index < 0 || target < 0 || target >= columns.length) return;
+    const ids = columns.map((candidate) => candidate.id);
+    [ids[index], ids[target]] = [ids[target], ids[index]];
+    const projectId = this.knownProjectId();
+    this.api
+      .orderBoardColumns({
+        ...(projectId ? { projectId } : {}),
+        ids,
+      })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => this.reload(),
+        error: (error: unknown) => {
+          this.actionError.set(harnessErrorMessage(error));
+          this.reload();
+        },
+      });
   }
 }

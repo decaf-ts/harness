@@ -18,6 +18,17 @@
       "default": "./lib/esm/index.js"
     },
     "./package.json": "./package.json",
+    "./shared": {
+      "import": {
+        "types": "./lib/types/shared/index.d.mts",
+        "default": "./lib/esm/shared/index.js"
+      },
+      "require": {
+        "types": "./lib/types/shared/index.d.cts",
+        "default": "./lib/cjs/shared/index.cjs"
+      },
+      "default": "./lib/esm/shared/index.js"
+    },
     "./ui": {
       "import": {
         "types": "./lib/types/index.d.mts",
@@ -61,6 +72,8 @@
     "prepare-it-tests": "echo \"prepare-it-tests: no infra to boot\""
   },
   "dependencies": {
+    "@decaf-ts/db-decorators": "^1.0.0",
+    "@decaf-ts/decorator-validation": "^1.26.1",
     "@decaf-ts/ui-decorators": "^1.8.0",
     "reflect-metadata": "^0.2.2"
   },

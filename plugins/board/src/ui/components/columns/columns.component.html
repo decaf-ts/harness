@@ -1,0 +1,133 @@
+<ngx-decaf-harness-settings-card
+  [loading]="state.loading()"
+  [error]="state.failed() ? 'harness.board.settings.failed' : ''"
+  errorTitle="harness.board.settings.failed"
+  (retryEvent)="state.load()"
+>
+  @if (!state.failed() && state.rows().length) {
+    <ngx-decaf-harness-settings-rows #list [rows]="state.rows()">
+      @for (row of state.rows() | slice: 0 : list.count(); track row.id) {
+        <div
+          role="listitem"
+          data-testid="board-column-row"
+          [attr.data-column]="row.id"
+          [attr.data-origin]="row.origin"
+        >
+          <ngx-decaf-harness-settings-item
+            [theme]="rowTheme"
+            [literal]="true"
+            [label]="row.title"
+            [helperText]="row.forced ? ('harness.board.settings.forced' | translate) : undefined"
+          >
+            <div itemText [class]="theme.rowMain">
+              <p [class]="theme.muted">{{ rowLine(row) }}</p>
+            </div>
+            <div [class]="theme.rowControls">
+              <ngx-decaf-badge
+                size="small"
+                shape="rounded"
+                fill="light"
+                color="light"
+                [attr.data-testid]="'board-column-origin-' + row.id"
+              >
+                {{ originKey(row) | translate }}
+              </ngx-decaf-badge>
+              <ngx-decaf-checkbox
+                [for]="uid() + '-toggle-' + $index"
+                [name]="'column-' + row.id"
+                [switcher]="true"
+                [label]="'harness.board.settings.visible'"
+                [className]="theme.rowToggle"
+                [checked]="!row.hidden"
+                data-testid="board-column-toggle"
+                (changeEvent)="state.toggle(row)"
+              ></ngx-decaf-checkbox>
+              <div #menuAnchor>
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [className]="rowButtonClass"
+                  data-testid="board-column-more"
+                  [ariaLabel]="('harness.board.settings.more' | translate : { name: row.title })"
+                  [ariaHasPopup]="'menu'"
+                  [ariaExpanded]="openMenu()?.row?.id === row.id"
+                  [ariaControls]="uid() + '-menu-' + row.id"
+                  (clickEvent)="toggleMenu(row, menuAnchor)"
+                >
+                  <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+                </ngx-decaf-button>
+                <ngx-decaf-harness-menu
+                  [open]="openMenu()?.row?.id === row.id"
+                  [anchor]="openMenu()?.anchor ?? null"
+                  [uid]="uid() + '-menu-' + row.id"
+                  label="harness.board.settings.more"
+                  [labelParams]="{ name: row.title }"
+                  testId="board-column-menu"
+                  [items]="menuItems(row)"
+                  (selectEvent)="selectMenu($event)"
+                  (closeEvent)="closeMenu()"
+                />
+              </div>
+            </div>
+          </ngx-decaf-harness-settings-item>
+        </div>
+      }
+    </ngx-decaf-harness-settings-rows>
+  }
+</ngx-decaf-harness-settings-card>
+
+@if (state.actionError(); as message) {
+  <ngx-decaf-alert
+    data-testid="board-columns-alert"
+    color="danger"
+    [closable]="true"
+    [animated]="false"
+    [translatable]="false"
+    [message]="message"
+    (closeEvent)="state.actionError.set('')"
+  ></ngx-decaf-alert>
+}
+
+<ngx-decaf-harness-modal
+  [open]="!!window()"
+  (openChange)="$event || state.closeForm()"
+  [title]="
+    window()?.id
+      ? ('harness.board.settings.editTitle' | translate : { name: window()!.title })
+      : ('harness.board.settings.newTitle' | translate)
+  "
+  size="small"
+>
+  @if (window(); as open) {
+    <ngx-decaf-harness-modal-section>
+      <div data-testid="board-column-form">
+        <ngx-decaf-renderer [model]="open.model" [globals]="open.globals" [handlers]="handlers" />
+        @if (state.formErrors().general; as message) {
+          <p [class]="theme.error" role="alert" data-testid="board-column-form-error">{{ message }}</p>
+        }
+      </div>
+    </ngx-decaf-harness-modal-section>
+  }
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      data-testid="board-column-cancel"
+      (clickEvent)="state.closeForm()"
+    >
+      {{ "harness.board.settings.cancel" | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      data-testid="board-column-save"
+      (clickEvent)="save()"
+    >
+      {{ "harness.board.settings.save" | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

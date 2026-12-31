@@ -3,8 +3,10 @@
  * @description Client entry of the plugin (`@decaf-ts/harness-board/ui`).
  */
 export { HarnessBoardPage } from "./components/harness-board-page/harness-board-page.component";
+export { DcfHarnessBoardColumnsComponent } from "./components/columns/columns.component";
 export { DcfHarnessBoardNewTaskComponent } from "./components/new-task/new-task.component";
 export { DcfHarnessBoardViewsComponent } from "./components/orchestration/views.component";
+export { BoardLayoutModel } from "./layout/BoardLayoutModel";
 export {
   OrchestrationBarModel,
   OrchestrationHeadingModel,

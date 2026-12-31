@@ -454,6 +454,29 @@ describe("board columns on the real server", () => {
     }
   });
 
+  it("the board view carries the revision each column is changed with", async () => {
+    const projectId = "board-view-revision";
+    const view = await request<any>(
+      `${baseUrl}/board?projectId=${projectId}`,
+      { headers: AUTH }
+    );
+    expect(view.status, view.text).toBe(200);
+    const columns: any[] = view.body.columns;
+    expect(columns.length).toBeGreaterThan(0);
+    for (const column of columns) {
+      expect(typeof column.revision, column.id).toBe("number");
+    }
+    const todo = columns.find((column) => column.id === "todo");
+    expect(todo).toBeTruthy();
+    const patched = await sendJson("PATCH", "/board/columns/todo", {
+      projectId,
+      title: "Queue",
+      expectedRevision: todo.revision,
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(patched.body.revision).toBe(todo.revision + 1);
+  });
+
   it("open boards are told when the columns change", async () => {
     const adapter = new ConnectionAdapter(CONNECTION_TYPE.SSE, {
       baseUrl,

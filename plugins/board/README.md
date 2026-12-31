@@ -24,6 +24,12 @@ work, with canonical columns and a local board source.
   `tag: "task-" + id`), more than three at once give one `harness.board.notice.many` (`tag: "tasks"`); a
   click focuses the window and opens `/orchestration/<workspace>?sessionId=<main>&task=<id>` (without the
   session when the main task has none); the page in front again stops observing.
+- Contributes the settings section `/settings/board` (`BoardPlugin.layout`, `src/ui/layout/BoardLayoutModel.ts`):
+  the person arranges the columns of all projects or of one project — creates, edits, hides, moves,
+  resets or deletes them, with the rows of `DcfHarnessBoardColumnsComponent`
+  (`src/ui/components/columns/`) over `DcfHarnessBoardColumnsService` (`src/ui/services/columns.service.ts`).
+  The form of the window is `BoardColumnForm` of the shared entry `@decaf-ts/harness-board/shared`
+  (`src/shared/models/BoardColumnForm.ts`). The section belongs to the group `agents` (AI and agents).
 - Contributes the six canonical board columns (Intake, Planned, In progress,
   Review, Blocked, Done) as `boardColumn` descriptors.
 - Contributes the local `boardSource`, so tasks created in the harness never

@@ -2613,7 +2613,8 @@
     "notFoundHint": "Nenhum plugin instalado corresponde a este id.",
     "off": {
       "about": {
-        "providers": "Cadastra os provedores de IA e envia as mensagens por eles."
+        "providers": "Cadastra os provedores de IA e envia as mensagens por eles.",
+        "board": "Dá tarefas aos agentes num quadro, com as suas próprias colunas."
       }
     },
     "fields": {

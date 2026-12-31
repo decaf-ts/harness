@@ -512,6 +512,8 @@ export interface BoardColumnView {
   origin: "core" | "plugin" | "person";
   total: number;
   tasks: TaskView[];
+  /** Revision of the scope row the column was read with; `0` when the scope has no row. */
+  revision: number;
 }
 
 /**

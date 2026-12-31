@@ -847,6 +847,98 @@ export interface BoardColumnView {
   /** Number of cards of the column, including the ones not drawn. */
   total: number;
   tasks: TaskView[];
+  /** Revision of the scope row the column was read with; `0` when the scope has no row. */
+  revision?: number;
+}
+
+/**
+ * @description One column of a board as the columns route answers it, hidden ones too.
+ * @summary Holds one status, carries the id of its scope row and whether it is forced visible because no other column holds its status.
+ * @interface BoardColumn
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface BoardColumn {
+  /** Base column: the status id; plugin column: `<pluginId>:<id>`; person column: `own:<uuid>`. */
+  id: string;
+  title: string;
+  /** The one status the column holds. */
+  status: TaskStatus;
+  order: number;
+  /** Who owns the column: the base, a plugin, or a person. */
+  origin: 'core' | 'plugin' | 'person';
+  /** Source whose cards enter the column by themselves. */
+  sourceId?: string;
+  /** Plugin that contributed the column. */
+  pluginId?: string;
+  /** Project the column belongs to; absent means all projects. */
+  projectId?: string;
+  hidden?: boolean;
+  /** Revision of the scope row; `0` when the scope has no row. */
+  revision?: number;
+  /** True when no other column holds its status and this base one answers visible. */
+  forced?: boolean;
+}
+
+/**
+ * @description Answer of the columns route of a scope.
+ * @interface BoardColumnList
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface BoardColumnList {
+  columns: BoardColumn[];
+}
+
+/**
+ * @description Request that creates a column of a person.
+ * @interface CreateBoardColumnRequest
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface CreateBoardColumnRequest {
+  projectId?: string;
+  title: string;
+  status: TaskStatus;
+  source?: string;
+}
+
+/**
+ * @description Request that changes a column of a scope.
+ * @summary The status is never changed here; `source: null` takes the source away and `expectedRevision` refuses a stale write with `409`.
+ * @interface ChangeBoardColumnRequest
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface ChangeBoardColumnRequest {
+  projectId?: string;
+  title?: string;
+  hidden?: boolean;
+  source?: string | null;
+  expectedRevision?: number;
+}
+
+/**
+ * @description Request that stores the order of the visible columns of a scope.
+ * @interface OrderBoardColumnsRequest
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface OrderBoardColumnsRequest {
+  projectId?: string;
+  ids: string[];
+}
+
+/**
+ * @description Outcome of removing or resetting a column in a scope.
+ * @summary `reset` is true when a base or plugin column was given back as it was instead of a person column being deleted.
+ * @interface BoardColumnRemoval
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface BoardColumnRemoval {
+  id: string;
+  reset: boolean;
 }
 
 /**

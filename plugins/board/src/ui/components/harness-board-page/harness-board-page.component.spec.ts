@@ -3586,6 +3586,91 @@ describe('HarnessBoardPage', () => {
     fixture.destroy();
   });
 
+  it('the menu of a column changes it for the project of the board', async () => {
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    const view = richBoardView();
+    view.columns = view.columns.map((column) => ({ ...column, revision: 7 }));
+    api.board.mockReturnValue(of(view));
+    const fixture = mount({ workspaceId: 'workspace-9' });
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const button = (id: string): HTMLButtonElement =>
+      root.querySelector<HTMLElement>(`[data-testid="board-column-menu-${id}"]`)!.querySelector<HTMLButtonElement>('button')!;
+    const choose = async (column: string, item: string): Promise<void> => {
+      button(column).click();
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+      const row = root.querySelector<HTMLButtonElement>(`[data-testid="board-column-menu-${item}"]`);
+      expect(row, `menu row ${item}`).not.toBeNull();
+      row!.click();
+      fixture.detectChanges();
+      await Promise.resolve();
+      fixture.detectChanges();
+    };
+
+    expect(button('todo').getAttribute('aria-label')).toContain('harness.board.columnMenu.label');
+    expect(button('todo').getAttribute('aria-haspopup')).toBe('menu');
+
+    await choose('todo', 'rename');
+    expect(navigate).toHaveBeenLastCalledWith(['/settings/board'], {
+      queryParams: { edit: 'todo', projectId: 'project-ops' },
+    });
+
+    await choose('in_progress', 'hide');
+    expect(api.changeBoardColumn).toHaveBeenCalledExactlyOnceWith('in_progress', {
+      projectId: 'project-ops',
+      hidden: true,
+      expectedRevision: 7,
+    });
+
+    await choose('blocked', 'left');
+    expect(api.orderBoardColumns).toHaveBeenLastCalledWith({
+      projectId: 'project-ops',
+      ids: ['done', 'blocked', 'in_progress', 'in_review', 'todo'],
+    });
+    await choose('blocked', 'right');
+    expect(api.orderBoardColumns).toHaveBeenLastCalledWith({
+      projectId: 'project-ops',
+      ids: ['done', 'in_progress', 'in_review', 'blocked', 'todo'],
+    });
+
+    await choose('todo', 'all');
+    expect(navigate).toHaveBeenLastCalledWith(['/settings/board']);
+    fixture.destroy();
+  });
+
+  it('the first and the last column cannot go further', async () => {
+    api.board.mockReturnValue(of(richBoardView()));
+    const fixture = mount({ workspaceId: 'workspace-9' });
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const open = (id: string): void => {
+      root.querySelector<HTMLElement>(`[data-testid="board-column-menu-${id}"]`)!.querySelector<HTMLButtonElement>('button')!.click();
+      fixture.detectChanges();
+    };
+    const disabled = (id: string): boolean =>
+      root.querySelector<HTMLButtonElement>(`[data-testid="board-column-menu-${id}"]`)!.disabled;
+
+    open('done');
+    expect(disabled('left')).toBe(true);
+    expect(disabled('right')).toBe(false);
+    expect(disabled('rename')).toBe(false);
+    expect(disabled('hide')).toBe(false);
+    expect(disabled('all')).toBe(false);
+    open('done');
+
+    open('todo');
+    expect(disabled('left')).toBe(false);
+    expect(disabled('right')).toBe(true);
+    fixture.destroy();
+  });
+
   it('with the plugin of the workflows off there is no link', async () => {
     setActivePlugins([]);
     const { fixture, root } = mountRoutedTask({

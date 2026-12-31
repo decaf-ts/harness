@@ -8,9 +8,19 @@ and can be turned off. Layout and rules: skills `harness-plugin` and `harness-ui
 ## Layout
 
 - `src/contracts.ts`, `src/index.ts`: the contribution contract and bundle the loader reads.
+- `src/shared/`: framework-free contracts both sides share, exported as `@decaf-ts/harness-board/shared`
+  (`src/shared/index.ts`): `models/BoardColumnForm.ts`, the form model of the column window and the
+  option setters `setStatusOptions` and `setSourceOptions`.
 - `src/ui/`: the Angular side, compiled from source and left out of the `tsc` build. `plugin.ts`
   (`BoardPlugin`), `shell.ts` (the light entry `@decaf-ts/harness-board/ui/shell`),
   `public-api.ts` (`@decaf-ts/harness-board/ui`), `i18n/` and `helpers/address.ts`.
+- `src/ui/layout/BoardLayoutModel.ts`: the settings section `/settings/board` (`BoardHeadingModel`,
+  `BoardFilterModel`, `BoardTopModel`, `BoardBodyModel`, `BoardLayoutModel` with `static ownCard = true`);
+  `src/ui/handlers/columns.handler.ts` (`BoardColumnsHandler`) runs its refresh, new column and scope line.
+- `src/ui/services/columns.service.ts`: `DcfHarnessBoardColumnsService`, root injector; rows, scope,
+  loading, failure, action error and the open window of the section; reads again after each change
+  and on `BOARD_UPDATES`.
+- `src/ui/components/columns/`: the rows of the settings section (`ngx-decaf-harness-board-columns`).
 - `src/ui/components/harness-board-page/`: the board page component and its templates, styles,
   theme, spec, stories and README.
 - `src/ui/components/new-task/`: the new-task window (`ngx-decaf-harness-board-new-task`).

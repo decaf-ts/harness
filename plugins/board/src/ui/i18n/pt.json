@@ -187,6 +187,49 @@
           "blocked": "Bloqueado",
           "cancelled": "Cancelado"
         }
+      },
+      "settings": {
+        "menu": "Quadro",
+        "title": "Colunas do quadro",
+        "refresh": "Ler as colunas de novo",
+        "new": "Nova coluna",
+        "forced": "Mostrada enquanto nenhuma outra coluna recebe estes cartões.",
+        "scope": "Projeto",
+        "allProjects": "Todos os projetos",
+        "count": "{n} colunas",
+        "failed": "Não foi possível ler as colunas",
+        "holds": "Guarda: {status}",
+        "receives": "Recebe os cartões de {source}",
+        "origin": {
+          "core": "Base",
+          "plugin": "Plugin",
+          "person": "Sua"
+        },
+        "visible": "Visível",
+        "up": "Mover para cima",
+        "down": "Mover para baixo",
+        "edit": "Editar",
+        "delete": "Excluir",
+        "reset": "Voltar ao original",
+        "more": "Mais ações de {name}",
+        "newTitle": "Nova coluna",
+        "editTitle": "Editar {name}",
+        "fieldTitle": "Nome",
+        "fieldStatus": "O que é um cartão ali",
+        "fieldStatusHelp": "O cartão solto ali passa a este estado. \"Em andamento\" inicia o agente.",
+        "fieldSource": "Cartões que entram sozinhos",
+        "anySource": "Qualquer um",
+        "save": "Salvar",
+        "cancel": "Cancelar",
+        "deleteQuestion": "Excluir a coluna \"{name}\"? Os cartões ficam no quadro, na primeira coluna do mesmo estado."
+      },
+      "columnMenu": {
+        "label": "Ações da coluna {name}",
+        "rename": "Renomear",
+        "left": "Mover para a esquerda",
+        "right": "Mover para a direita",
+        "hide": "Ocultar",
+        "all": "Todas as colunas"
       }
     }
   }

@@ -1,4 +1,5 @@
 import "reflect-metadata";
+export * from "./shared/index.js";
 import type {
   HarnessBundle,
   HarnessBundleContext,

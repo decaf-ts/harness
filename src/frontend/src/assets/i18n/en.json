@@ -2613,7 +2613,8 @@
     "notFoundHint": "No installed plugin matches this id.",
     "off": {
       "about": {
-        "providers": "Registers the AI providers and runs the messages on them."
+        "providers": "Registers the AI providers and runs the messages on them.",
+        "board": "Gives agents tasks on a board, with your own columns."
       }
     },
     "fields": {
