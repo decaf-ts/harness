@@ -111,7 +111,8 @@ export class DcfHarnessAuthService {
    * @description Asks again after a `401` or a dropped connection and leaves the page when the server refuses
    * @summary An answer that is not admitted, or an unreadable account, goes to the login screen; an
    * admitted page (a `401` for a PIN or an approval) stays where it is, and so does an answer
-   * that never came.
+   * that never came. While the first navigation is still being guarded, that guard owns the
+   * redirect and keeps the address asked for as `returnTo`.
    * @return {Promise<HarnessAuthState>} the new state.
    * @method
    */
@@ -151,6 +152,9 @@ export class DcfHarnessAuthService {
     // without the router) must be able to build the service.
     const router = this.injector.get(Router, null, { optional: true });
     if (!router) return;
+    // During the first navigation the guard is still resolving the address asked
+    // for; redirecting from `router.url` ("/") would replace it and lose `returnTo`.
+    if (!router.navigated) return;
     const url = router.url || "/";
     if (url.startsWith("/login")) return;
     if (state.kind === "unreadable") {
