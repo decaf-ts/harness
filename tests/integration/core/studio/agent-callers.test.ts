@@ -2051,6 +2051,20 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
       expect(offered(0)).toEqual(["fs_read"]);
 
       // Restart: leave an open turn with the auto-resume plugin attached.
+      await waitFor(
+        async () => {
+          const events = await booted.sessions.history(sessionId);
+          const lastAssistant = events.findLastIndex(
+            (event) => event.type === "assistant/message"
+          );
+          return events
+            .slice(lastAssistant + 1)
+            .some((event) => event.type === "turn/end");
+        },
+        Boolean,
+        30000,
+        50
+      );
       const beforeRestart = await assistantCount();
       await booted.sessions.append(sessionId, "turn/start", {
         turnId: "c30-crashed",

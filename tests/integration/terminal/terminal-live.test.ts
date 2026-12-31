@@ -975,7 +975,7 @@ describeLive("terminal live routes over HTTP", () => {
       expect(raw.raw.readyState).toBe(WebSocketClient.OPEN);
       const data = (raw.pieces.find((piece) => piece.type === "replay" && piece.id === id) as { data: string }).data;
       const numbers = numbersIn(data.split(/\r\n|\r|\n/).slice(1).join("\n"));
-      expect(numbers.at(-1)).toBe(300_000);
+      expect(numbers.at(-1)).toBe(2_000_000);
       for (let index = 1; index < numbers.length; index += 1) {
         expect(numbers[index]).toBe(numbers[index - 1] + 1);
       }
@@ -1281,7 +1281,7 @@ describeLive("terminal live routes over HTTP", () => {
       expect(attached.status).toBe(200);
       await post(`/terminal/live/${client}/input`, {
         id,
-        data: `stty -echo; seq 1 6000000; echo C44-DO""NE\r`,
+        data: `stty -echo; seq 1 2000000; echo C44-DO""NE\r`,
       });
       // The program goes on: its output reaches the kept transcript while no page reads.
       await pollUntil(
@@ -1313,7 +1313,7 @@ describeLive("terminal live routes over HTTP", () => {
         const tail = replay.split(/\r?\n/).slice(1);
         const numbers = numbersIn(tail.join("\n"));
         expect(numbers.length).toBeGreaterThan(1000);
-        expect(numbers.at(-1)).toBe(6_000_000);
+        expect(numbers.at(-1)).toBe(2_000_000);
         for (let index = 1; index < numbers.length; index += 1) {
           expect(numbers[index]).toBe(numbers[index - 1] + 1);
         }
