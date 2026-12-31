@@ -324,6 +324,23 @@ async function isUsableWorkspaceRoot(root: string): Promise<boolean> {
   }
 }
 
+/**
+ * @description Read a registered service when this boot may not include its module
+ * @summary A partial boot (tests, tools only) registers only the services it loads. Callers treat
+ * an absent service as no work to do instead of failing the bundle.
+ * @param {string} key - the decaf service key.
+ * @return {T | undefined} the service, or `undefined` when it is not registered.
+ * @function optionalService
+ * @category Plugins
+ */
+function optionalService<T>(key: string): T | undefined {
+  try {
+    return Service.get(key) as T;
+  } catch {
+    return undefined;
+  }
+}
+
 const log = Logging.for("HarnessBaseBundle");
 
 /**
@@ -1024,26 +1041,30 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
         isArchived: archivedSession,
       })
     );
-    ctx.effect(
-      registerProjectAdmission(
-        ctx.bus,
-        {
-          projects: Service.get<ProjectService>("harness-projects"),
-          sessions: ctx.sessions,
-        },
-        ctx.context
-      )
+    const projects = optionalService<Pick<ProjectService, "stopped">>(
+      "harness-projects"
     );
-    ctx.effect(
-      registerAgentPauseAdmission(
-        ctx.bus,
-        {
-          profiles: Service.get<AgentProfileService>("harness-agent-profiles"),
-          sessions: ctx.sessions,
-        },
-        ctx.context
-      )
-    );
+    if (projects) {
+      ctx.effect(
+        registerProjectAdmission(
+          ctx.bus,
+          { projects, sessions: ctx.sessions },
+          ctx.context
+        )
+      );
+    }
+    const agentProfiles = optionalService<
+      Pick<AgentProfileService, "getStored">
+    >("harness-agent-profiles");
+    if (agentProfiles) {
+      ctx.effect(
+        registerAgentPauseAdmission(
+          ctx.bus,
+          { profiles: agentProfiles, sessions: ctx.sessions },
+          ctx.context
+        )
+      );
+    }
     ctx.effect(
       registerSubagentTools(
         tools,
@@ -1351,8 +1372,8 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
           subagents,
           jobs,
           sessions: ctx.sessions,
-          tasks: Service.get<TaskService>("harness-tasks"),
-          flow: Service.get<TaskFlowService>("harness-task-flow"),
+          tasks: optionalService<TaskService>("harness-tasks"),
+          flow: optionalService<TaskFlowService>("harness-task-flow"),
         },
         ctx.context
       )
