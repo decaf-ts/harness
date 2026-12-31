@@ -1,6 +1,6 @@
 # Tooltip titles on the 44 pending icon buttons — implementer report
 
-Commit: the commit that carries this report (`DECAF-895 tooltip titles on the 44 pending icon buttons`).
+Commit: `c624f4cab` (`DECAF-895 tooltip titles on the 44 pending icon buttons`), which carries the change, specs, docs and this report (the commit id line itself updated in a follow-up docs commit).
 
 ## What changed
 
