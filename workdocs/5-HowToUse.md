@@ -828,7 +828,13 @@ Only tools that declare `requiresApproval` consult the guard mode:
 
 The effective guard mode and configured workspace root are injected into the system prompt as the `harness:guard` and `harness:workspace` sections, so the model is always told the active policy; session-bound tool calls resolve and enforce the session's workspace root at execution time (see [First-open flow](#first-open-flow-provider-project-workspace-and--references)).
 
-### Talk to an agent
+### Agents that talk
+
+Each agent has one main conversation for each workspace, in the section "Agents" of the side menu: Talk to an agent opens it (`POST /agent-conversations`), it survives archive (brought back), is replaced after deletion, follows the published agent (else the draft) at each message of the person and keeps its approval mode. A row shows the state: working, waiting, resting or paused (`GET /agent-conversations`, update item `AgentConversations`).
+
+A person pauses an agent from its head (`POST /agents/:id/pause`, optional reason; `POST /agents/:id/resume`): it keeps why and since when, holds every start of the program (a ready task waits as `paused`, a review, wake or call waits, a goal, schedule or webhook message stays without a model, Start or a workflow answers `409`), the present turn ends and the person is still answered; resume starts each waiting thing once.
+
+The chain limits (Settings > Agents > Limits: `chainDepth`, `chainRequests`, `chainTurns`, `chainTotal`, `chainFailures`) count from stored rows by `task/chain.ts` and refuse the next talk, code ask or plan with the literal text; a message of the person or a schedule begins a new chain, and a goal round waits while an agent it asked can still work.
 
 An agent asks another with the tool `task_talk`, from its main conversation, from the conversation of a lead, from a task of a team or from another talk. The tool takes `agent` (a call name of the agents it may ask), `message` (1 to 20,000 characters) and the optional `mode`: `talk` (default) lets the other agent work with its own tools and answer; `consult` sets `answerOnly` and only answers. The answer is `{ asked, taskId, note }`; the same request twice returns the same row with the note that it was already asked.
 
