@@ -16407,6 +16407,21 @@ export class TaskFlowService extends Service {
         );
         return;
       }
+      if (view.status === "paused") {
+        await this.park(
+          task.id,
+          {
+            status: "in_review",
+            waiting: {
+              on: "person",
+              who: "person",
+              why: "The workflow is paused",
+            },
+          },
+          ...args
+        );
+        return;
+      }
       if (view.status === "succeeded") {
         const text = view.output?.trim()
           ? view.output

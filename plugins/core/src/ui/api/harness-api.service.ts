@@ -134,7 +134,8 @@ import type { EvalCaseResultView, EvalCaseView, EvalPromptCompareRequest, EvalRu
 /**
  * @description Result of validating an unsaved workflow document.
  * @summary `valid` is `true` only when `issues` is empty; `order` is the
- * topological execution order and `badge` summarises the block mix.
+ * topological execution order, `badge` summarises the block mix, and `warnings`
+ * are things worth a look that do not make the document invalid.
  * @interface WorkflowValidationResponse
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -142,6 +143,7 @@ import type { EvalCaseResultView, EvalCaseView, EvalPromptCompareRequest, EvalRu
 export interface WorkflowValidationResponse {
   valid: boolean;
   issues: WorkflowValidationIssue[];
+  warnings: WorkflowValidationIssue[];
   order: string[];
   badge: 'deterministic' | 'llm' | 'mixed';
 }
@@ -2444,15 +2446,35 @@ export class HarnessUiApi {
   }
 
   /**
-   * @description Resume a run paused at a human gate with a decision.
+   * @description Resume a run paused at a human gate, or a run a person paused
+   * @summary A gate answer sends its `decision`; a paused run goes on with no decision.
+   * @param {string} runId - the run id.
+   * @param {string} [decision] - the gate option to resume with.
    * @return {Observable<WorkflowRunView>}
    * @method
    * @memberOf HarnessUiApi
    */
-  resumeWorkflowRun(runId: string, decision: string): Observable<WorkflowRunView> {
-    return this.http.post<WorkflowRunView>(this.url(`/workflows/runs/${encodeURIComponent(runId)}/resume`), {
-      decision,
-    });
+  resumeWorkflowRun(runId: string, decision?: string): Observable<WorkflowRunView> {
+    return this.http.post<WorkflowRunView>(
+      this.url(`/workflows/runs/${encodeURIComponent(runId)}/resume`),
+      decision ? { decision } : {}
+    );
+  }
+
+  /**
+   * @description Ask a live run to stop before its next block.
+   * @summary Answers the run as it is now, with `pausing: true`; the block at
+   * work finishes first and the row becomes `paused`.
+   * @param {string} runId - the run id.
+   * @return {Observable<WorkflowRunView>}
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  pauseWorkflowRun(runId: string): Observable<WorkflowRunView> {
+    return this.http.post<WorkflowRunView>(
+      this.url(`/workflows/runs/${encodeURIComponent(runId)}/pause`),
+      {}
+    );
   }
 
   /**

@@ -12,9 +12,9 @@ project-scoped kanban columns and a right-hand task drawer with, in the order of
 (identifier, priority, state, close), title, meta, why it waits or was stopped, description,
 criteria, assigned agent (with who is above and a live badge while it runs), the agent/workflow
 pickers of a card with no team, subtask graph, what changed, checks and reviews, the run of its
-workflow when the card has `workflowId` and `runId` (`board-drawer-workflow`: state and one block
-badge per `results` entry with kind, status and cost when any; read once with the thread, never on a
-timer; a failed read draws no blocks), the pull request section (`board-drawer-pull-request`, only
+workflow when the card has `workflowId` and `runId` (`board-drawer-workflow`: state — `paused` draws
+with the warning tone — and one block badge per `results` entry with kind, status and cost when any;
+read once with the thread, never on a timer; a failed read draws no blocks), the pull request section (`board-drawer-pull-request`, only
 when the task has `pullRequest`, right after "What changed" and before the evidence), the activity
 thread by page, tokens/cost/cap with the rounds,
 the message to the agent and the actions (menu, Open conversation, Open the workflow

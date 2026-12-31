@@ -544,4 +544,98 @@ describe("workflow validation (unit)", () => {
       expect(codes(reached)).not.toContain("node.unreachable");
     });
   });
+
+  describe("warnings of a command with no gate", () => {
+    const command = (extra: Partial<WorkflowBlock> = {}) =>
+      block("cmd", "command", { command: "echo hi", label: "Run it", ...extra });
+    const warn = (document: WorkflowDocument) =>
+      validateWorkflowDocument(document).warnings.map((issue) => issue.code);
+
+    it("warns of a command with no gate before it", () => {
+      const table: Array<{
+        name: string;
+        nodes: WorkflowBlock[];
+        edges: WorkflowEdge[];
+        warned: boolean;
+      }> = [
+        {
+          name: "direct",
+          nodes: [block("trigger", "trigger"), command(), block("done", "notify", { message: "ok" })],
+          edges: [edge("trigger", "cmd"), edge("cmd", "done")],
+          warned: true,
+        },
+        {
+          name: "after a gate",
+          nodes: [
+            block("trigger", "trigger"),
+            block("gate", "human", { options: ["approve", "reject"] }),
+            command(),
+            block("done", "notify", { message: "ok" }),
+          ],
+          edges: [
+            edge("trigger", "gate"),
+            edge("gate", "cmd"),
+            edge("cmd", "done"),
+          ],
+          warned: false,
+        },
+        {
+          name: "two ways and only one with a gate",
+          nodes: [
+            block("trigger", "trigger"),
+            block("gate", "human", { options: ["approve", "reject"] }),
+            command(),
+            block("done", "notify", { message: "ok" }),
+          ],
+          edges: [
+            edge("trigger", "gate"),
+            edge("gate", "cmd"),
+            edge("trigger", "cmd"),
+            edge("cmd", "done"),
+          ],
+          warned: true,
+        },
+      ];
+      for (const row of table) {
+        const document: WorkflowDocument = {
+          nodes: row.nodes,
+          edges: row.edges,
+          entry: "trigger",
+        };
+        const result = validateWorkflowDocument(document);
+        expect(result.valid, row.name).toBe(true);
+        expect(warn(document), row.name).toEqual(row.warned ? ["command.gate"] : []);
+        if (row.warned) {
+          expect(result.warnings[0]).toEqual({
+            code: "command.gate",
+            message: '"Run it" runs with nobody to approve it',
+            nodeId: "cmd",
+          });
+        }
+      }
+    });
+
+    it("warns once for each command block, in the order of the document", () => {
+      const result = validateWorkflowDocument({
+        nodes: [
+          block("trigger", "trigger"),
+          block("second", "command", { command: "two", label: "Second" }),
+          block("first", "command", { command: "one", label: "First" }),
+          block("done", "notify", { message: "ok" }),
+        ],
+        edges: [
+          edge("trigger", "second"),
+          edge("second", "first"),
+          edge("first", "done"),
+        ],
+        entry: "trigger",
+      });
+      expect(result.valid).toBe(true);
+      expect(result.warnings.map((issue) => issue.nodeId)).toEqual(["second", "first"]);
+      expect(result.warnings.map((issue) => issue.message)).toEqual([
+        '"Second" runs with nobody to approve it',
+        '"First" runs with nobody to approve it',
+      ]);
+    });
+  });
 });

@@ -1151,10 +1151,7 @@
           "retries": "Novas tentativas",
           "retrySeconds": "Segundos entre tentativas",
           "onFailure": "Se falhar, segue para \"{name}\".",
-          "onFailureEnds": "Se falhar, a execução termina. Ligue com \"Falhou\" para mudar isso.",
-          "tools": "Ferramentas (separadas por vírgulas)",
-          "runner": "Executor",
-          "persona": "Persona"
+          "onFailureEnds": "Se falhar, a execução termina. Ligue com \"Falhou\" para mudar isso."
         },
         "agent": "Agente",
         "command": "Comando",
@@ -1276,6 +1273,7 @@
         "attempts": "tentativa {n}",
         "block": "Bloco",
         "cancel": "Cancelar",
+        "goOn": "Continuar",
         "capUnknown": "Um preço não é conhecido, por isso o máximo não pôde ser garantido.",
         "cancelling": "A cancelar…",
         "cost": "Custo",
@@ -1288,6 +1286,9 @@
         "live": "Em direto",
         "logs": "Registos dos blocos",
         "output": "Saída",
+        "pause": "Pausar",
+        "paused": "Em pausa",
+        "pausing": "A parar depois deste bloco...",
         "start": "Executar",
         "started": "Início",
         "starting": "A iniciar…",
@@ -1404,7 +1405,8 @@
       },
       "validation": {
         "invalid": "O fluxo tem problemas",
-        "valid": "O fluxo é válido"
+        "valid": "O fluxo é válido",
+        "warnings": "Vale a pena ver"
       },
       "error": {
         "notFound": "Este fluxo não existe."

@@ -57,6 +57,7 @@ const RUN_STATUSES: WorkflowRunStatus[] = [
   'pending',
   'running',
   'awaiting_human',
+  'paused',
   'succeeded',
   'failed',
   'blocked',
@@ -744,6 +745,41 @@ describe('HarnessWorkflowCanvas', () => {
     expect(fixture.componentInstance.doc().edges).toEqual([]);
   });
 
+  it('shows the warnings and still publishes', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    api.validateWorkflowDocument.mockReturnValue(
+      of(
+        workflowValidation({
+          valid: true,
+          warnings: [
+            {
+              code: 'command.gate',
+              message: '"Run it" runs with nobody to approve it',
+            },
+          ],
+        })
+      )
+    );
+    buttonByText(fixture, 'harness.workflow.action.validate')!.click();
+    fixture.detectChanges();
+
+    const validation = harnessRoot(fixture).querySelector(
+      '[data-testid="workflow-validation"]'
+    ) as HTMLElement;
+    expect(validation.dataset['valid']).toBe('true');
+    expect(normalizeText(validation.textContent)).toContain('harness.workflow.validation.warnings');
+    expect(
+      normalizeText(harnessRoot(fixture).querySelector('[data-testid="workflow-validation-warnings"]')?.textContent)
+    ).toContain('"Run it" runs with nobody to approve it');
+
+    (harnessRoot(fixture).querySelector('[data-testid="workflow-publish"]') as HTMLButtonElement).click();
+    await settleFixture(fixture);
+    expect(api.publishWorkflow).toHaveBeenCalledWith('wf-1');
+  });
+
   it('renders validation issues and the valid state', async () => {
     api.workflows.mockReturnValue(of([workflowBody()]));
     const fixture = mount();
@@ -933,6 +969,86 @@ describe('HarnessWorkflowCanvas', () => {
     expect(byTestId(fixture, 'workflow-block-llm')?.dataset['status']).toBe('running');
     expect(normalizeText(byTestId(fixture, 'workflow-log-output-llm')?.textContent)).toContain('Partial answer');
     expect(normalizeText(harnessRoot(fixture).textContent)).toContain('thinking hard');
+  });
+
+  it('pauses and goes on', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await selectFirst(fixture);
+    const stream = captureStream();
+    await startRun(fixture);
+
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 1,
+        type: 'workflow/block-start',
+        blockId: 'llm',
+        payload: { nodeId: 'llm', kind: 'llm' },
+      })
+    );
+    fixture.detectChanges();
+
+    api.pauseWorkflowRun.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'This run is not going' }))
+    );
+    const pause = byTestId(fixture, 'workflow-run-pause')!.querySelector('button') as HTMLButtonElement;
+    expect(pause).not.toBeNull();
+    pause.click();
+    await settleLive(fixture);
+    expect(api.pauseWorkflowRun).toHaveBeenCalledWith('run-1');
+    expect(normalizeText(byTestId(fixture, 'workflow-alert')?.textContent)).toContain(
+      'This run is not going'
+    );
+    expect(
+      (byTestId(fixture, 'workflow-run-pause')!.querySelector('button') as HTMLButtonElement).disabled
+    ).toBe(false);
+
+    api.pauseWorkflowRun.mockReturnValue(
+      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'running', pausing: true }))
+    );
+    (byTestId(fixture, 'workflow-run-pause')!.querySelector('button') as HTMLButtonElement).click();
+    await settleLive(fixture);
+    const pausing = byTestId(fixture, 'workflow-run-pause') as HTMLElement;
+    expect((pausing.querySelector('button') as HTMLButtonElement).disabled).toBe(true);
+    expect(normalizeText(pausing.textContent)).toContain('harness.workflow.run.pausing');
+
+    stream.current!.onEvent(
+      workflowRunEvent({
+        seq: 2,
+        type: 'workflow/run-end',
+        payload: { status: 'paused' },
+      })
+    );
+    await settleLive(fixture);
+    expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('paused');
+    expect(byTestId(fixture, 'workflow-run-status')?.dataset['status']).toBe('paused');
+    expect(normalizeText(byTestId(fixture, 'workflow-run-status')?.textContent)).toContain(
+      'harness.workflow.run.paused'
+    );
+    expect(byTestId(fixture, 'workflow-run-pause')).toBeNull();
+    const goOn = byTestId(fixture, 'workflow-run-go-on')!.querySelector('button') as HTMLButtonElement;
+    expect(goOn).not.toBeNull();
+    expect(normalizeText(goOn.textContent)).toContain('harness.workflow.run.goOn');
+
+    api.resumeWorkflowRun.mockReturnValueOnce(
+      throwError(() => ({ status: 409, error: 'Already resumed' }))
+    );
+    goOn.click();
+    await settleLive(fixture);
+    expect(api.resumeWorkflowRun).toHaveBeenCalledWith('run-1');
+    expect(fixture.componentInstance.error()).toBe('Already resumed');
+    expect(normalizeText(byTestId(fixture, 'workflow-alert')?.textContent)).toContain(
+      'Already resumed'
+    );
+
+    api.resumeWorkflowRun.mockReturnValue(
+      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'succeeded' }))
+    );
+    (byTestId(fixture, 'workflow-run-go-on')!.querySelector('button') as HTMLButtonElement).click();
+    await settleLive(fixture);
+    expect(api.resumeWorkflowRun).toHaveBeenLastCalledWith('run-1');
+    expect(byTestId(fixture, 'workflow-run-detail')?.dataset['status']).toBe('succeeded');
+    expect(byTestId(fixture, 'workflow-run-go-on')).toBeNull();
   });
 
   it('cancels a live run through cancelWorkflowRun and reaches cancelled', async () => {

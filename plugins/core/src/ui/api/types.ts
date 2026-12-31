@@ -2064,11 +2064,13 @@ export interface WorkflowValidationIssue {
   code: string;
   message: string;
   nodeId?: string;
+  edgeId?: string;
 }
 
 /**
  * @description Serialised workflow returned by the API.
- * @summary Includes the derived block mix/badge and validation result.
+ * @summary Includes the derived block mix/badge and validation result; `warnings`
+ * are things worth a look that do not make the document invalid.
  * @interface WorkflowView
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -2085,6 +2087,7 @@ export interface WorkflowView {
   badge: BlockMixBadge;
   valid: boolean;
   issues: WorkflowValidationIssue[];
+  warnings: WorkflowValidationIssue[];
   createdAt: number;
   updatedAt: number;
   publishedAt?: number;
@@ -2138,12 +2141,19 @@ export interface UpdateWorkflowRequest {
 
 /**
  * @description Lifecycle status of a workflow run.
- * @typedef {('pending'|'running'|'awaiting_human'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
+ * @typedef {('pending'|'running'|'awaiting_human'|'paused'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
 export type WorkflowRunStatus =
-  'pending' | 'running' | 'awaiting_human' | 'succeeded' | 'failed' | 'blocked' | 'cancelled';
+  | 'pending'
+  | 'running'
+  | 'awaiting_human'
+  | 'paused'
+  | 'succeeded'
+  | 'failed'
+  | 'blocked'
+  | 'cancelled';
 
 /**
  * @description Cost and token totals accumulated by one block.
@@ -2220,6 +2230,8 @@ export interface WorkflowRunView {
   workflowId: string;
   workflowRevision: number;
   status: WorkflowRunStatus;
+  /** A pause was asked and the block at work has not ended yet. */
+  pausing?: boolean;
   input: string;
   output?: string;
   pendingNodeId?: string;

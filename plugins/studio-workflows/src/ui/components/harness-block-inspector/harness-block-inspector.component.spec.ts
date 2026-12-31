@@ -175,16 +175,13 @@ describe('HarnessBlockInspector', () => {
     const execInputs = Array.from(
       root.querySelectorAll('[data-testid^="inspector-exec-"] input')
     ) as HTMLInputElement[];
-    expect(execInputs).toHaveLength(8);
+    expect(execInputs).toHaveLength(5);
     expect(execInputs.map((input) => input.value)).toEqual([
       '512',
       '5',
       'json',
       '0',
       '30',
-      'search, calc',
-      'cli',
-      'reviewer',
     ]);
 
     const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
@@ -206,11 +203,6 @@ describe('HarnessBlockInspector', () => {
         },
       },
     });
-
-    // Tools are parsed back into an array.
-    execInputs[5].value = 'search, calc, browse';
-    execInputs[5].dispatchEvent(new Event('input'));
-    expect((patches.at(-1)!.patch.config as Record<string, unknown>)['tools']).toEqual(['search', 'calc', 'browse']);
 
     // Clearing a field drops its config key instead of storing an empty string.
     // Patches are computed against the currently bound block, so siblings keep
@@ -281,6 +273,63 @@ describe('HarnessBlockInspector', () => {
         harnessRoot(noRoute).querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent
       )
     ).toContain('harness.workflow.inspector.exec.onFailureEnds');
+  });
+
+  it('offers only fields that are read', async () => {
+    const fixture = mount({
+      id: 'llm-read',
+      kind: 'llm',
+      label: 'Plan',
+      config: {
+        maxOutputTokens: 512,
+        cap: 5,
+        exit: 'json',
+        retries: 1,
+        retrySeconds: 30,
+        timeoutMinutes: 5,
+        tools: ['search'],
+        runner: 'cli',
+        persona: 'reviewer',
+      },
+    });
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+
+    for (const name of ['tools', 'runner', 'persona']) {
+      expect(
+        root.querySelector(`[data-testid="inspector-exec-${name}"]`),
+        `inspector-exec-${name}`
+      ).toBeNull();
+    }
+    expect(fixture.componentInstance.exec()).not.toHaveProperty('tools');
+    expect(fixture.componentInstance.exec()).not.toHaveProperty('runner');
+    expect(fixture.componentInstance.exec()).not.toHaveProperty('persona');
+    expect('patchTools' in fixture.componentInstance).toBe(false);
+    expect(
+      Array.from(root.querySelectorAll('[data-testid^="inspector-exec-"] input')).map(
+        (input) => (input as HTMLInputElement).value
+      )
+    ).toEqual(['512', '5', 'json', '1', '30']);
+
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+    typeIn(fixture, 'inspector-exec-retries', '2');
+    expect(patches.at(-1)).toEqual({
+      id: 'llm-read',
+      patch: {
+        config: {
+          maxOutputTokens: 512,
+          cap: 5,
+          exit: 'json',
+          retries: 2,
+          retrySeconds: 30,
+          timeoutMinutes: 5,
+          tools: ['search'],
+          runner: 'cli',
+          persona: 'reviewer',
+        },
+      },
+    });
   });
 
   it('offers agent options for agent blocks', async () => {

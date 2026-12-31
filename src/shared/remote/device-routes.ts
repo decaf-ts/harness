@@ -236,6 +236,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/workflows/:id/versions", "read workflow versions"),
   r("GET", "/workflows/:id/versions/:revision", "read a workflow version"),
   r("GET", "/workflows/runs/:runId", "read a workflow run"),
+  r("POST", "/workflows/runs/:runId/pause", "pause a workflow run"),
   r("POST", "/workflows/runs/:runId/cancel", "cancel a workflow run"),
   r("GET", "/workflows/runs/:runId/events", "read workflow run events"),
   r("POST", "/workflows/runs/:runId/resume", "resume a workflow run"),

@@ -262,6 +262,15 @@ export interface WorkflowExecutorOptions {
    * `cancelled` result instead of a failure.
    */
   signal?: AbortSignal;
+  /**
+   * @description Whether a pause was asked, asked before each block and in the
+   * wait of a try
+   * @summary `true` ends the loop with `status: "paused"` and the state as it
+   * is; the block at work always finishes first. A block paused in a retry
+   * wait keeps a `pending` result with the tries and cost so far, ends its
+   * live block as `pending`, and the resume accumulates onto that spend.
+   */
+  pauseAsked?: () => boolean;
 }
 
 /**
@@ -524,18 +533,36 @@ function runCostOf(costByBlock: Record<string, WorkflowBlockCost>): number {
   return total;
 }
 
-function waitForRetry(seconds: number, signal?: AbortSignal): Promise<boolean> {
-  if (signal?.aborted) return Promise.resolve(false);
-  if (!seconds || seconds <= 0) return Promise.resolve(true);
+const PAUSE_POLL_MS = 25;
+
+function waitForRetry(
+  seconds: number,
+  signal?: AbortSignal,
+  pauseAsked?: () => boolean
+): Promise<"ok" | "aborted" | "paused"> {
+  if (signal?.aborted) return Promise.resolve("aborted");
+  if (pauseAsked?.()) return Promise.resolve("paused");
+  if (!seconds || seconds <= 0) return Promise.resolve("ok");
   return new Promise((resolve) => {
-    const finish = (ok: boolean): void => {
+    let poll: ReturnType<typeof setTimeout> | undefined;
+    const finish = (result: "ok" | "aborted" | "paused"): void => {
       clearTimeout(timer);
+      if (poll !== undefined) clearTimeout(poll);
       signal?.removeEventListener("abort", onAbort);
-      resolve(ok);
+      resolve(result);
     };
-    const onAbort = (): void => finish(false);
-    const timer = setTimeout(() => finish(true), seconds * 1000);
+    const onAbort = (): void => finish("aborted");
+    const deadline = Date.now() + seconds * 1000;
+    const check = (): void => {
+      if (signal?.aborted) return finish("aborted");
+      if (pauseAsked?.()) return finish("paused");
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return finish("ok");
+      poll = setTimeout(check, Math.min(PAUSE_POLL_MS, remaining));
+    };
+    const timer = setTimeout(() => finish("ok"), seconds * 1000);
     signal?.addEventListener("abort", onAbort, { once: true });
+    if (pauseAsked) poll = setTimeout(check, PAUSE_POLL_MS);
   });
 }
 
@@ -615,6 +642,7 @@ export async function executeWorkflow(
   let pendingOptions: string[] | undefined;
   let runError: string | undefined;
   let cancelled = false;
+  let paused = false;
   let capUnknown = false;
 
   const entry = validation.entry;
@@ -622,6 +650,10 @@ export async function executeWorkflow(
   for (const nodeId of validation.order) {
     if (options.signal?.aborted) {
       cancelled = true;
+      break;
+    }
+    if (options.pauseAsked?.()) {
+      paused = true;
       break;
     }
     const node = byId.get(nodeId);
@@ -670,11 +702,15 @@ export async function executeWorkflow(
 
     const startedAt = nowOf();
     emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind: node.kind });
-    const cost = emptyCost();
+    const resumingPending = previous?.status === "pending";
+    const cost =
+      resumingPending && previous?.cost
+        ? { ...previous.cost }
+        : emptyCost();
     let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
-    let attempts = 0;
+    let attempts = resumingPending ? previous?.attempts ?? 0 : 0;
     const kind = node.kind as BlockKind;
     const looped = kind === "llm" || kind === "agent" || kind === "command";
     const limits = looped ? limitsOf(node) : undefined;
@@ -950,7 +986,7 @@ export async function executeWorkflow(
 
     try {
       if (looped) {
-        for (let attempt = 1; attempt <= tries; attempt++) {
+        for (let attempt = attempts + 1; attempt <= tries; attempt++) {
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
           }
@@ -1028,15 +1064,35 @@ export async function executeWorkflow(
             });
             const waited = await waitForRetry(
               limits?.retrySeconds ?? DEFAULT_RETRY_SECONDS,
-              options.signal
+              options.signal,
+              options.pauseAsked
             );
-            if (!waited) {
+            if (waited === "aborted") {
               throw new WorkflowRunError("Workflow cancelled");
+            }
+            if (waited === "paused") {
+              paused = true;
+              results[nodeId] = {
+                nodeId,
+                kind: node.kind as BlockKind,
+                status: "pending",
+                startedAt,
+                attempts,
+                ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+              };
+              if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+              emit(WORKFLOW_BLOCK_END_EVENT, {
+                nodeId,
+                status: "pending",
+                kind: node.kind,
+              });
+              break;
             }
             continue;
           }
           throw new WorkflowRunError(attemptError);
         }
+        if (paused) break;
       } else if (kind === "trigger") {
         output = input;
         for (const [key, value] of Object.entries(node.config ?? {})) {
@@ -1210,6 +1266,7 @@ export async function executeWorkflow(
   const resultList = Object.values(results);
   let status: WorkflowRunStatus = "succeeded";
   if (cancelled) status = "cancelled";
+  else if (paused) status = "paused";
   else if (pendingNodeId) status = "awaiting_human";
   else if (resultList.some((entry) => entry.status === "blocked")) status = "blocked";
   else if (resultList.some((entry) => entry.status === "failed" && !entry.routed))

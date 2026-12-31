@@ -71,6 +71,7 @@ export interface WorkflowLiveRun {
 
 /**
  * @description Whether a run status is terminal (no further live frames).
+ * @summary `paused` is not terminal: the run goes on from there.
  * @param {WorkflowRunStatus|string} status - the run status.
  * @return {boolean}
  * @function isWorkflowRunTerminal
@@ -85,6 +86,7 @@ const RUN_STATUSES: ReadonlySet<string> = new Set([
   'pending',
   'running',
   'awaiting_human',
+  'paused',
   'succeeded',
   'failed',
   'blocked',

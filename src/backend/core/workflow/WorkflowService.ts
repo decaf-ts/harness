@@ -136,6 +136,8 @@ export interface WorkflowRunCancelResult {
 interface ActiveWorkflowRun {
   controller: AbortController;
   cancelled: boolean;
+  /** A person asked to stop before the next block; the block at work ends first. */
+  pausing?: boolean;
   reason?: string;
   done: Promise<void>;
   resolveDone: () => void;
@@ -931,10 +933,11 @@ export class WorkflowService extends Service {
   }
 
   /**
-   * @description Resume a run paused at a human gate with a decision.
+   * @description Resume a run paused at a human gate or a run a person paused.
    * @summary Enforces single-winner resume semantics. The run is first observed
    * to still be waiting on a specific pending node and `version` — either
-   * `awaiting_human` or a `running` run whose lease has expired; a per-run lock
+   * `awaiting_human` or a `running` run whose lease has expired — or a run with
+   * status `paused`, which takes no decision; a per-run lock
    * ({@link RESUME_LOCKS}) shared across service instances then serialises
    * callers in this process. Inside the lock the run is re-read and the claim is
    * persisted via the harness {@link updateIfVersion} helper, an adapter-level
@@ -949,14 +952,15 @@ export class WorkflowService extends Service {
    * lock is an in-process optimisation only; the persisted version
    * compare-and-swap is the cross-process guarantee. The decision is fail-closed
    * in the executor: only an explicit approve token from the gate's own options
-   * advances the run; any other decision leaves it `blocked`.
+   * advances the run; any other decision leaves it `blocked`. A paused run goes
+   * on from the block after the last one it finished, with no approval given.
    * @param {string} runId - the run id.
-   * @param {ResumeWorkflowRunRequest} request - the gate decision.
+   * @param {ResumeWorkflowRunRequest} request - the gate decision; not needed for a paused run.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowRunView>} the updated run.
    * @throws {WorkflowRunNotFoundError} when no run has that id.
-   * @throws {WorkflowRunError} when the run is not waiting on a human decision,
+   * @throws {WorkflowRunError} when the run is not waiting on a human decision or paused,
    * its lease has not expired, or the claim lost the version compare-and-swap to
    * another resume.
    * @throws {ProjectPausedError} (409) when the project of the run or of its
@@ -987,9 +991,12 @@ export class WorkflowService extends Service {
       },
       ...args
     );
+    const observedPaused = observed.status === "paused";
     const waiting =
-      observed.status === "awaiting_human" || resumeLeaseExpired(observed);
-    if (!waiting || !observed.pendingNodeId) {
+      observedPaused ||
+      observed.status === "awaiting_human" ||
+      resumeLeaseExpired(observed);
+    if (!waiting || (!observedPaused && !observed.pendingNodeId)) {
       throw new WorkflowRunError(
         `Run "${key}" is not waiting on a human decision`
       );
@@ -1000,17 +1007,25 @@ export class WorkflowService extends Service {
       const run = await this.runRow(key, ...args);
       const nodeId = run.pendingNodeId;
       const reclaimable = resumeLeaseExpired(run);
-      if (
-        !nodeId ||
-        nodeId !== observedNodeId ||
-        normalizeVersion(run.version) !== observedVersion ||
-        !(run.status === "awaiting_human" || reclaimable)
-      ) {
+      const versionMoved = normalizeVersion(run.version) !== observedVersion;
+      const claimedWhilePaused =
+        observedPaused &&
+        !versionMoved &&
+        run.status === "paused";
+      const claimedWhileGate =
+        !observedPaused &&
+        !versionMoved &&
+        !!nodeId &&
+        nodeId === observedNodeId &&
+        (run.status === "awaiting_human" || reclaimable);
+      if (!claimedWhilePaused && !claimedWhileGate) {
         throw new WorkflowRunError(
           `Run "${key}" was already resumed by another caller`
         );
       }
-      const decision = requiredText(request?.decision, "decision", 200);
+      const decision = observedPaused
+        ? undefined
+        : requiredText(request?.decision, "decision", 200);
       const claimedAt = Date.now();
       const claimed = new WorkflowRun({
         ...run,
@@ -1040,7 +1055,8 @@ export class WorkflowService extends Service {
         }
         throw error;
       }
-      const approvals = { [nodeId]: decision };
+      const approvals =
+        !observedPaused && nodeId && decision ? { [nodeId]: decision } : {};
       const active = this.beginRun(key);
       try {
         await this.recordRunStart(running, ...args);
@@ -1618,10 +1634,10 @@ export class WorkflowService extends Service {
    * @description Follow the state of a run as it moves
    * @summary Calls `listener` with the run view and the task id stored in
    * `state.variables.taskId` (when it is a text) after each state write: the
-   * gate, the answer to it and the end. The call is wrapped so a listener that
-   * throws never breaks a run. The statuses given are `running` (only from
-   * `resume`), `awaiting_human`, `succeeded`, `failed`, `blocked` and
-   * `cancelled`.
+   * gate, the answer to it, a pause and the end. The call is wrapped so a
+   * listener that throws never breaks a run. The statuses given are `running`
+   * (only from `resume`), `awaiting_human`, `paused`, `succeeded`, `failed`,
+   * `blocked` and `cancelled`.
    * @param {function(WorkflowRunView, string=): void} listener - the callback to call on each state.
    * @returns {function(): void} stops listening.
    * @category Workflow
@@ -1659,6 +1675,40 @@ export class WorkflowService extends Service {
         // A listener never breaks a run.
       }
     }
+  }
+
+  /**
+   * @description Ask a live run to stop before its next block
+   * @summary A run that is live here takes the flag and answers its view now
+   * with `pausing: true`; the block at work finishes first and the row is stored
+   * `paused` with its owner cleared and one `workflow/run-end` event. A run that
+   * is not live here, or whose stored row is no longer `running`, is refused
+   * with `409`: a paused run goes on through `resume`, and a run that ended
+   * before it stopped is just ended.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunView>} the run as it is now, with `pausing: true`.
+   * @throws {WorkflowRunNotFoundError} when no run has that id.
+   * @throws {WorkflowRunError} (409) when the run is not going.
+   * @category Workflow
+   */
+  async pauseRun(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunView> {
+    const key = optionalText(runId, "runId", 120);
+    if (!key) throw new WorkflowRunNotFoundError("A run id is required");
+    const active = this.activeRuns.get(key);
+    if (!active) {
+      await this.runRow(key, ...args);
+      throw new WorkflowRunError("This run is not going");
+    }
+    const row = await this.runRow(key, ...args);
+    if (row.status !== "running" || this.activeRuns.get(key) !== active) {
+      throw new WorkflowRunError("This run is not going");
+    }
+    active.pausing = true;
+    return this.runView(row);
   }
 
   /**
@@ -2508,6 +2558,7 @@ export class WorkflowService extends Service {
             }
           : {}),
         signal: active?.controller.signal,
+        ...(active ? { pauseAsked: () => !!active.pausing } : {}),
         emit,
       });
       const cardStore = tryService<TaskService>("harness-tasks");
@@ -2699,6 +2750,7 @@ export class WorkflowService extends Service {
       badge: validation.badge,
       valid: validation.valid,
       issues: validation.issues,
+      warnings: validation.warnings,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
       publishedAt: row.publishedAt,
@@ -2742,6 +2794,7 @@ export class WorkflowService extends Service {
         : {}),
       ...(row.draft ? { draft: true } : {}),
       ...(row.capUnknown ? { capUnknown: true } : {}),
+      ...(this.activeRuns.get(row.id)?.pausing ? { pausing: true } : {}),
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,
       finishedAt: row.finishedAt,

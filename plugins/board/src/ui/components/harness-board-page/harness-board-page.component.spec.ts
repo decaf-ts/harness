@@ -28,6 +28,8 @@ import {
 } from '@harness/testing/harness-ui-testing';
 import { HARNESS_BOARD_CONFIRM, HARNESS_BOARD_PR_FINISH } from '../../helpers/confirm';
 import { BOARD_SLOTS } from '../../slots';
+import pluginEn from '../../i18n/en.json';
+import pluginPt from '../../i18n/pt.json';
 import { harnessBoardPageTheme } from './theme';
 
 
@@ -4108,6 +4110,31 @@ describe('HarnessBoardPage', () => {
     open!.click();
     fixture.detectChanges();
     expect(navigate).toHaveBeenCalledWith(['/studio/workflows', 'wf-1']);
+    fixture.destroy();
+  });
+
+  it('shows a paused workflow run with its text and warning colour', async () => {
+    const translate = TestBed.inject(TranslateService) as unknown as { instant: Mock };
+    translate.instant.mockImplementation((key: string) =>
+      key === 'harness.board.workflow.status.paused'
+        ? pluginEn.harness.board.workflow.status.paused
+        : key
+    );
+    api.workflowRun.mockReturnValue(
+      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'paused' }))
+    );
+    const { fixture, root } = mountRoutedTask({
+      status: 'in_review',
+      workflowId: 'wf-1',
+      runId: 'run-1',
+    });
+    await flushBoard(fixture);
+
+    expect(pluginEn.harness.board.workflow.status.paused).toBe('Paused');
+    expect(pluginPt.harness.board.workflow.status.paused).toBe('Em pausa');
+    const state = root.querySelector('[data-testid="board-drawer-workflow-state"]');
+    expect(normalizeText(state?.textContent)).toContain('Paused');
+    expect(state?.querySelector('span')?.className).toContain('text-warning-700');
     fixture.destroy();
   });
 

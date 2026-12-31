@@ -637,56 +637,6 @@
         <p [class]="theme.hint" data-testid="inspector-exec-on-failure">
           {{ failureText().key | translate: failureText().params }}
         </p>
-        @if (block()!.kind === 'llm' || block()!.kind === 'agent') {
-          <div [class]="theme.field">
-            <ngx-decaf-label
-              [for]="fieldId('exec-tools')"
-              [label]="'harness.workflow.inspector.exec.tools'"
-              [className]="theme.label"
-            ></ngx-decaf-label>
-            <ngx-decaf-input
-              type="text"
-              [for]="fieldId('exec-tools')"
-              [name]="'exec-tools'"
-              [className]="theme.execInput"
-              data-testid="inspector-exec-tools"
-              [value]="exec().tools"
-              (inputEvent)="patchTools(valueOf($event))"
-            ></ngx-decaf-input>
-          </div>
-          <div [class]="theme.field">
-            <ngx-decaf-label
-              [for]="fieldId('exec-runner')"
-              [label]="'harness.workflow.inspector.exec.runner'"
-              [className]="theme.label"
-            ></ngx-decaf-label>
-            <ngx-decaf-input
-              type="text"
-              [for]="fieldId('exec-runner')"
-              [name]="'exec-runner'"
-              [className]="theme.execInput"
-              data-testid="inspector-exec-runner"
-              [value]="exec().runner"
-              (inputEvent)="patchConfig({ runner: valueOf($event) })"
-            ></ngx-decaf-input>
-          </div>
-          <div [class]="theme.field">
-            <ngx-decaf-label
-              [for]="fieldId('exec-persona')"
-              [label]="'harness.workflow.inspector.exec.persona'"
-              [className]="theme.label"
-            ></ngx-decaf-label>
-            <ngx-decaf-input
-              type="text"
-              [for]="fieldId('exec-persona')"
-              [name]="'exec-persona'"
-              [className]="theme.execInput"
-              data-testid="inspector-exec-persona"
-              [value]="exec().persona"
-              (inputEvent)="patchConfig({ persona: valueOf($event) })"
-            ></ngx-decaf-input>
-          </div>
-        }
       </div>
     }
 
