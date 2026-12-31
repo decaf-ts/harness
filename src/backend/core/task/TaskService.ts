@@ -942,12 +942,12 @@ export class TaskService extends Service {
   }
 
   /**
-   * @description Read the main task of one conversation
-   * @summary Queries the rows of the conversation by its `sessionId`; the main task is the
-   * work, code or talk row without a parent. No other task is read.
+   * @description Read the open main task of one conversation
+   * @summary Queries the rows of the conversation by its `sessionId`; the open main task is the
+   * work, code or talk row without a parent that did not end. No other task is read.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<TaskView | undefined>} the main task, or undefined when the conversation has none.
+   * @returns {Promise<TaskView | undefined>} the open main task, or undefined when the conversation has none open.
    * @category Tasks
    */
   async mainTaskOf(
@@ -962,6 +962,7 @@ export class TaskService extends Service {
       .execute(...args)) as Task[];
     const main = rows.find((row) => {
       if (row.parentId) return false;
+      if (row.status === "done" || row.status === "cancelled") return false;
       const kind = row.kind ?? "work";
       return kind === "work" || kind === "code" || kind === "talk";
     });

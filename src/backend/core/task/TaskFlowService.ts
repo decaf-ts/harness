@@ -1111,9 +1111,7 @@ export class TaskFlowService extends Service {
     let parentId = callerTask?.id;
     if (!parentId && session.orchestration) {
       const main = await this.deps.tasks.mainTaskOf(sessionId, ...args);
-      if (main && main.status !== "done" && main.status !== "cancelled") {
-        parentId = main.id;
-      }
+      if (main) parentId = main.id;
     }
     const label =
       typeof request?.label === "string" && request.label.trim().length
@@ -9830,7 +9828,7 @@ export class TaskFlowService extends Service {
 
   /**
    * The tasks a wake reads: the ones this conversation asked for, read by
-   * `requesterSessionId`; plus the main task of a lead, read by its `sessionId`,
+   * `requesterSessionId`; plus the open main task of a lead, read by its `sessionId`,
    * and the task of this conversation (`Session.taskId`), read by id.
    */
   private async wakeTasksOf(
