@@ -326,6 +326,13 @@
         "everyMinutes": "Ler a cada (minutos)",
         "everyMinutesHelp": "0 lê só quando você pede.",
         "createTasks": "Criar um cartão para cada ticket novo",
+        "writeStatus": "Mover o ticket com o cartão",
+        "writeStatusHelp": "Quem segue o ticket vê a mudança.",
+        "writeEvidence": "Escrever o resultado como comentário",
+        "writeEvidenceHelp": "Verificações, número de arquivos, custo e o início do relatório.",
+        "writeOff": "Escolha uma direção que escreva.",
+        "statusBack": "Nome na origem para cada coluna",
+        "statusBackHelp": "Um vazio não escreve nada.",
         "statusMap": "Estados",
         "column": "Coluna",
         "action": {

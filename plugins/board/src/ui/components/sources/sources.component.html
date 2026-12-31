@@ -165,6 +165,13 @@
                   <ngx-decaf-renderer #rulesRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
                 }
               </div>
+              @if (draft.rules.direction === "pull") {
+                <div [class]="theme.cardContent">
+                  <p [class]="theme.help" data-testid="board-source-write-off">
+                    {{ "harness.board.sources.writeOff" | translate }}
+                  </p>
+                </div>
+              }
             </ngx-decaf-harness-settings-card>
 
             @if (showsMapping(source)) {
@@ -273,6 +280,29 @@
                   <div [class]="theme.cardContent">
                     <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
                   </div>
+                }
+                @if (source.sourceId === "jira" && draft.rules.writeStatus) {
+                  <div [class]="theme.cardContent">
+                    <p [class]="theme.help" data-testid="board-source-status-back-help">
+                      {{ "harness.board.sources.statusBackHelp" | translate }}
+                    </p>
+                  </div>
+                  @for (column of state.visibleColumns(); track column.id) {
+                    <div data-testid="board-source-status-back-row" [attr.data-column]="column.id">
+                      <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="state.columnLabel(column)">
+                        <ngx-decaf-input
+                          type="text"
+                          [for]="uid() + '-status-back-' + column.id"
+                          [name]="'statusBack-' + column.id"
+                          autocomplete="off"
+                          data-testid="board-source-status-back"
+                          [placeholder]="'harness.board.sources.statusBack'"
+                          [value]="draft.statusBack[column.id] ?? ''"
+                          (inputEvent)="typeStatusBack(column.id, $event)"
+                        ></ngx-decaf-input>
+                      </ngx-decaf-harness-settings-item>
+                    </div>
+                  }
                 }
               </ngx-decaf-harness-settings-card>
 

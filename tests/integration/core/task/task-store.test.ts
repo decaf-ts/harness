@@ -6,6 +6,7 @@ import {
   TaskTransitionError,
 } from "../../../../src/backend/core/task/errors";
 import type { BoardSourceProvider } from "../../../../src/backend/core/board/types";
+import type { TaskEvent } from "../../../../src/backend/core/task/TaskService";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
 import { bootTaskUnit, type TaskUnit } from "./support";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
@@ -454,6 +455,44 @@ describe("TaskService store over a RAM adapter (integration)", () => {
     expect(Date.now() - started).toBeLessThan(2000);
     expect((await tasks.get(parent.id)).description).toBe("Updated");
     expect((await tasks.list({ parentId: parent.id })).length).toBe(1);
+  });
+
+  it("tells created, moved and changed once each, after the write, with who it waited for before", async () => {
+    const { tasks } = unit;
+    const events: TaskEvent[] = [];
+    const stop = tasks.onTask((event) => {
+      events.push(event);
+    });
+    try {
+      const created = await tasks.create({ title: "Announced" });
+      expect(events.map((event) => event.type)).toEqual(["created"]);
+      expect(events[0].task.id).toBe(created.id);
+      expect(events[0].from).toBeUndefined();
+
+      await tasks.update(created.id, { status: "blocked" });
+      expect(events.map((event) => event.type)).toEqual([
+        "created",
+        "moved",
+      ]);
+      expect(events[1].task.status).toBe("blocked");
+      expect(events[1].task.waiting?.who).toBe("person");
+      expect(events[1].from).toEqual({ status: "todo" });
+
+      const changed = await tasks.update(created.id, { title: "Renamed" });
+      expect(events.map((event) => event.type)).toEqual([
+        "created",
+        "moved",
+        "changed",
+      ]);
+      expect(events[2].task.title).toBe("Renamed");
+      expect(events[2].task.revision).toBe(changed.revision);
+      expect(events[2].from).toEqual({
+        status: "blocked",
+        waitingWho: "person",
+      });
+    } finally {
+      stop();
+    }
   });
 
   it("a report of 300,000 characters keeps its end", async () => {

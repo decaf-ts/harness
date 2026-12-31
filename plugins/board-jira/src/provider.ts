@@ -33,6 +33,17 @@ export interface JiraSearchClient {
     fields?: string[];
     nextPageToken?: string;
   }): Promise<unknown>;
+  /** Reads one issue with the fields asked. */
+  getIssue?(issueKey: string, fields?: string[]): Promise<unknown>;
+  /** Lists the workflow transitions available from the present status. */
+  getTransitions?(issueKey: string): Promise<unknown>;
+  /** Moves the issue through one workflow transition. */
+  transitionIssue?(input: {
+    issueKey: string;
+    transitionId: string;
+  }): Promise<unknown>;
+  /** Adds a comment to the issue. */
+  addComment?(input: { issueKey: string; body: string }): Promise<unknown>;
 }
 
 /** The parcel of the secret vault this provider reads. */
@@ -1015,6 +1026,7 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
    * @param {BoardIntakeScope} [scope] - resolved bindings.
    * @returns {Promise<Array<{ link: string; item?: ExternalTaskInput; why?: string }>>} one answer per address.
    */
+
   async pick(
     links: readonly string[],
     scope?: BoardIntakeScope
@@ -1058,5 +1070,84 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
         ? { link: entry.link, item }
         : { link: entry.link, why: "Not found in Jira" };
     });
+  }
+
+  /**
+   * @description Write a status to a Jira issue through its workflow
+   * @summary Reads the issue with its `status` field; when it already holds
+   * that name (trimmed, no difference of case) answers `done`. Otherwise
+   * finds the transition of `getTransitions` whose `to.name` is that name and
+   * applies it; with no such step answers `done: false` with
+   * `Jira has no step to "<to>" from "<now>"`. Reading the status first makes
+   * a repeated write safe.
+   * @param {string} externalId - Jira issue key.
+   * @param {string} to - name of the target status in Jira.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<{ done: boolean; why?: string }>} whether the issue holds the status.
+   */
+  async writeStatus(
+    externalId: string,
+    to: string,
+    scope?: BoardIntakeScope
+  ): Promise<{ done: boolean; why?: string }> {
+    const key = asText(externalId);
+    const target = asText(to);
+    if (!key) throw new Error("A Jira issue key is required");
+    if (!target) return { done: false, why: "A Jira status name is required" };
+    const client = await this.jira(scope);
+    if (
+      typeof client.getIssue !== "function" ||
+      typeof client.getTransitions !== "function" ||
+      typeof client.transitionIssue !== "function"
+    ) {
+      throw new Error("The Jira client cannot change the status of an issue");
+    }
+    const issue = (await client.getIssue(key, ["status"])) as
+      | { fields?: { status?: { name?: unknown } } }
+      | undefined;
+    const now = asText(issue?.fields?.status?.name) ?? "";
+    if (now.length && now.toLowerCase() === target.toLowerCase()) {
+      return { done: true };
+    }
+    const raw = (await client.getTransitions(key)) as
+      | { transitions?: Array<{ id?: unknown; to?: { name?: unknown } }> }
+      | undefined;
+    const transitions = Array.isArray(raw?.transitions) ? raw!.transitions : [];
+    const step = transitions.find((entry) => {
+      const name = asText(entry?.to?.name);
+      return name !== undefined && name.toLowerCase() === target.toLowerCase();
+    });
+    const id = step?.id === undefined || step?.id === null
+      ? ""
+      : String(step.id).trim();
+    if (!id) {
+      return {
+        done: false,
+        why: `Jira has no step to "${target}" from "${now}"`,
+      };
+    }
+    await client.transitionIssue({ issueKey: key, transitionId: id });
+    return { done: true };
+  }
+
+  /**
+   * @description Add a comment to a Jira issue
+   * @param {string} externalId - Jira issue key.
+   * @param {string} text - comment text, in English and already masked.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<void>} resolves when Jira stored the comment.
+   */
+  async comment(
+    externalId: string,
+    text: string,
+    scope?: BoardIntakeScope
+  ): Promise<void> {
+    const key = asText(externalId);
+    if (!key) throw new Error("A Jira issue key is required");
+    const client = await this.jira(scope);
+    if (typeof client.addComment !== "function") {
+      throw new Error("The Jira client cannot comment on an issue");
+    }
+    await client.addComment({ issueKey: key, body: text });
   }
 }

@@ -241,6 +241,22 @@ export interface BoardSourceProvider {
    * Whether an address is a ticket of this source.
    */
   knows?(link: string, scope?: BoardIntakeScope): boolean;
+  /**
+   * Write a status to a ticket; answers `done: false` with the reason when no step leads to it.
+   */
+  writeStatus?(
+    externalId: string,
+    to: string,
+    scope?: BoardIntakeScope
+  ): Promise<{ done: boolean; why?: string }>;
+  /**
+   * Add a comment to a ticket.
+   */
+  comment?(
+    externalId: string,
+    text: string,
+    scope?: BoardIntakeScope
+  ): Promise<void>;
 }
 
 /**

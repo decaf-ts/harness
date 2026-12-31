@@ -107,6 +107,33 @@ export interface BoardSourceProvider {
    * @returns {boolean} `true` when the source knows the address.
    */
   knows?(link: string, scope?: BoardIntakeScope): boolean;
+  /**
+   * @description Write a status to a ticket of the source
+   * @summary Answers `done: false` with the reason when the ticket cannot
+   * reach that status through a step of its workflow; the reading is safe to
+   * repeat.
+   * @param {string} externalId - id of the ticket in the source.
+   * @param {string} to - name of the status in the source.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<{ done: boolean; why?: string }>} whether the ticket holds the status.
+   */
+  writeStatus?(
+    externalId: string,
+    to: string,
+    scope?: BoardIntakeScope
+  ): Promise<{ done: boolean; why?: string }>;
+  /**
+   * @description Add a comment to a ticket of the source
+   * @param {string} externalId - id of the ticket in the source.
+   * @param {string} text - comment text, in English and already masked.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<void>} resolves when the source stored the comment.
+   */
+  comment?(
+    externalId: string,
+    text: string,
+    scope?: BoardIntakeScope
+  ): Promise<void>;
 }
 
 /**

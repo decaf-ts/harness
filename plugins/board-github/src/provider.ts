@@ -39,6 +39,13 @@ export interface GithubListClient {
     since?: number;
   }): Promise<{ issues: GithubIssue[]; last: boolean }>;
   getRepository?(): Promise<unknown>;
+  /** Adds a comment to one issue of the repository. */
+  commentOnIssue?(input: {
+    owner?: string;
+    repo?: string;
+    number: number;
+    body: string;
+  }): Promise<unknown>;
 }
 
 /** The parcel of the secret vault this provider reads. */
@@ -680,6 +687,28 @@ function hostOfBase(baseUrl?: string): string | undefined {
   }
 }
 
+/**
+ * @description Reads the owner, repository and issue number of a GitHub issue id
+ * @summary Accepts the full id `<owner>/<repo>#<number>` and the bare number
+ * of an older card; the repository of the binding fills what the id lacks.
+ * @param {string} externalId - id of the issue in the card or in GitHub.
+ * @returns {{ owner?: string; repo?: string; number: number } | undefined} the issue reference, or `undefined` when it is not one.
+ * @function issueRefOf
+ * @memberOf module:harness-board-github
+ */
+function issueRefOf(
+  externalId: string
+): { owner?: string; repo?: string; number: number } | undefined {
+  const trimmed = externalId.trim();
+  const full = /^([^/#]+)\/([^/#]+)#(\d+)$/.exec(trimmed);
+  if (full) {
+    return { owner: full[1], repo: full[2], number: Number(full[3]) };
+  }
+  const bare = /^#?(\d+)$/.exec(trimmed);
+  if (bare) return { number: Number(bare[1]) };
+  return undefined;
+}
+
 export class GithubBoardSourceProvider implements BoardSourceProvider {
   readonly id = "github";
   readonly title = "GitHub";
@@ -976,5 +1005,35 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
         ? { link: entry.link, item }
         : { link: entry.link, why: "Not among the last 1,000 issues" };
     });
+  }
+
+  /**
+   * @description Add a comment to a GitHub issue
+   * @summary The owner and repository come from the id
+   * `<owner>/<repo>#<number>`, or from the binding when the card holds only
+   * the number.
+   * @param {string} externalId - id of the issue, `<owner>/<repo>#<number>` or the number.
+   * @param {string} text - comment text, in English and already masked.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<void>} resolves when GitHub stored the comment.
+   */
+  async comment(
+    externalId: string,
+    text: string,
+    scope?: BoardIntakeScope
+  ): Promise<void> {
+    const client = await this.github(scope);
+    if (typeof client.commentOnIssue !== "function") {
+      throw new Error("The GitHub client cannot comment on an issue");
+    }
+    const ref = issueRefOf(externalId);
+    if (!ref) throw new Error("The issue address is not a GitHub issue");
+    const config = this.integrationConfig(scope);
+    const owner = ref.owner ?? asText(config.owner);
+    const repo = ref.repo ?? asText(config.repo);
+    if (!owner || !repo) {
+      throw new Error("The GitHub repository is not configured");
+    }
+    await client.commentOnIssue({ owner, repo, number: ref.number, body: text });
   }
 }

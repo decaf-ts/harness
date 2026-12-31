@@ -6426,6 +6426,23 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * @description Wait until every queued change of one task has finished
+   * @summary A drop in a column stores the status and then the place in one
+   * entry of the task queue; whoever acts on the column after a task event
+   * awaits this first, so the card read afterwards is the one the person sees.
+   * @param {string} taskId - the task whose queue is awaited.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves when the queued changes of the task finished.
+   * @category Tasks
+   * @memberOf module:harness/core/task
+   */
+  async settled(taskId: string, ...args: MaybeContextualArg<any>): Promise<void> {
+    await this.logCtx(args, "settled", true);
+    const id = String(taskId ?? "");
+    await this.enqueueTask(id, async () => undefined);
+  }
+
+  /**
    * @description What a card shows as evidence: checks, verdicts, the change and the summary
    * @summary Made from the thread and, while the folder exists, from
    * `delivery.changes`. When the folder is gone the files come from the last

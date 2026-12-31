@@ -44,6 +44,9 @@ binding falls back to the `io.jira` environment slice.
 | `statusMap` | External status to board column and optional agent action (`none`, `run`, `stop`, `archive`). |
 | `fieldMap` | Paths of `title`, `description`, `priority` (`fields.summary` or `summary`), and field ids of `labels` and `sprint`. `sprint` enters as `sprint: <name>`. |
 | `fieldMap.timeout` | Request timeout. |
+| `writeStatus` | Whether a move of the card writes its column back to the ticket (only with direction `both` or `push`). |
+| `statusBack` | Board column id to the Jira status name written on a move; an empty name writes nothing. |
+| `writeEvidence` | Whether the result of a run is written to the ticket as a comment (only with direction `both` or `push`). |
 
 The token is the key saved in Settings > Board sources, kept in the secret vault as
 `JIRA_BOARD_<8>` (`scope.credential.binding.secretRef`). The vault is read first
@@ -61,6 +64,32 @@ before `since` less 5 minutes. `check` runs one search with `maxResults: 1`;
 `knows` recognizes `https://<binding host>/browse/<KEY-1>`; `pick` refuses
 addresses of another host with "Not a Jira issue address" and searches
 `key in (...)` for the addresses given.
+
+## Writing back to the ticket
+
+With the direction `both` or `push` and the binding enabled, a move of a card whose
+source is Jira is written through the provider `writeStatus`: the card is read again
+after the flow settles, its column is mapped through `statusBack`, and Jira is asked
+for its transitions. A transition whose target name matches the name (trimmed, no
+case) is sent; when the ticket is already there nothing is sent; when Jira offers no
+such step the log row is `failed` with `Jira has no step to "<to>" from "<now>"`.
+The card's `externalStatus` is updated before the row becomes `written`, and a reading
+that finds the ticket in that status writes nothing. When the card moves again before
+the call, only the last pending status is sent; the older row is `skipped` with "The
+card moved again".
+
+With `writeEvidence` on, a result is written as a comment when the card begins to wait
+for the person in `in_review` (after the checks and the reviewer work) or reaches
+`done`: `<title>: ready for review` (or `done`), then whichever lines have data —
+`Checks: <name> passed|failed`, `Files changed: <n>`, `Cost: <amount> <currency>` —
+and the first 1,500 characters of the last report. The text is masked and at most
+4,000 characters; one comment is stored for each run and status, so a repeated trigger
+writes nothing. Network failures are tried again after 1, 5 and 15 minutes; then the
+row is `failed` with the reason. Pending writes left by a stopped server are taken on
+the next start, oldest first. A status is safe to repeat; a comment cut between the
+sending to Jira and the storing of the row may be repeated once on the next start.
+With the direction `pull`, or with the source, board plugin or binding off, nothing is
+written.
 
 ## Readings, intervals and the log
 

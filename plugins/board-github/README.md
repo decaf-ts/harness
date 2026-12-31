@@ -41,6 +41,7 @@ binding falls back to the `devops.github` environment slice.
 | `everyMinutes` | Reading interval in minutes; 0 reads only when asked. |
 | `createTasks` | Whether a new issue becomes a card. |
 | `statusMap` | External status to board column and optional agent action (`none`, `run`, `stop`, `archive`). |
+| `writeEvidence` | Whether the result of a run is written to the issue as a comment (only with direction `both` or `push`). |
 | `timeout` | Request timeout. |
 
 The token is the key saved in Settings > Board sources, kept in the secret vault as
@@ -65,6 +66,23 @@ with `api.github.com` mapped to `github.com`, else `github.com`); `pick` refuses
 addresses of another repository or host with "Not a GitHub issue address" and
 walks the pages with `state: "all"` until each issue is found, else answers
 "Not among the last 1,000 issues".
+
+## Writing the result as a comment
+
+GitHub has no status to write back: a move of a card writes nothing.
+
+With the direction `both` or `push`, the binding enabled and `writeEvidence` on, the
+result is written as a comment when the card begins to wait for the person in
+`in_review` (after the checks and the reviewer work) or reaches `done`:
+`<title>: ready for review` (or `done`), then whichever lines have data —
+`Checks: <name> passed|failed`, `Files changed: <n>`, `Cost: <amount> <currency>` —
+and the first 1,500 characters of the last report. The text is masked and at most
+4,000 characters; one comment is stored for each run and status, so a repeated trigger
+writes nothing. Network failures are tried again after 1, 5 and 15 minutes; then the
+row is `failed` with the reason. Pending comments left by a stopped server are taken
+on the next start, oldest first; a comment cut between sending it and storing the row
+may be repeated once on the next start. With the direction `pull`, or with the source,
+board plugin or binding off, nothing is written.
 
 ## Readings, intervals and the log
 
