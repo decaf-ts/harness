@@ -1,0 +1,98 @@
+# Implementer report: git commit modal, graph infinite list, duplicate file header
+
+**Base commit:** d67ad4888
+**Branch:** master (edit in place)
+**Playbook:** implementer (prompt page `prompts/git-modal-graph-header-impl.md`, page_id `01a2cb62-7a86-765a-896c-b2aa557846d2`)
+**Commits:** `9bb4bbe28` (commit dialog), `dbb3b38f7` (infinite lists + duplicate file header), this report commit; local only, no push.
+
+## Baseline
+
+- Repository clean except pre-existing modified files not touched by this task (`plugins/memory/package.json`, `plugins/modlens/package.json`, `src/frontend/src/environments/environment.ts`) and the untracked `workdocs/ai/tasks/git-modal-graph-header/` folder.
+- Owner's server at http://127.0.0.1:4210 (`ng serve` + API on 3480) was left running, never restarted.
+- CodeGraph index predates the running engine (v1.6.2 extraction vs v1.6.7); source was re-read from disk after it located the callers.
+
+## Code index
+
+Code index: `DcfHarnessGitCommitDialogComponent DcfHarnessGitGraphComponent DcfHarnessGitDiffComponent DcfHarnessGitBranchComponent DcfHarnessGitFileListComponent` -> callers: graph in `branch.component.ts` and `changes.component.ts`; diff, file-list and commit-dialog in `changes.component.ts` (diff also standalone preview/tab); all exported by `public-api.ts`.
+
+## Changes
+
+### 1. Commit modal (`plugins/git/src/ui/components/commit-dialog/`)
+
+- Removed `[headless]="true"`, the `sr-only` h2 and the hand-drawn divider; the dialog is now the framed `ngx-decaf-harness-modal` (title "Commit", close button, body padding, `size="default"`, `closeDisabled` while busy kept).
+- Content keeps branch selector, totals, message with Generate, Include unstaged checkbox, file list (100 rows + 100 on scroll) and error alert.
+- Footer: classless `<div dcfModalFooter>` with three real `ngx-decaf-button`s: Push (outline), Commit and push (outline, `className="normal-case!"` because the kit capitalises every word), Commit (solid primary, last) with the small `Ctrl+⏎` hint. `Ctrl+Enter` handler moved to the modal host so it also works with focus on a footer button.
+- `theme.ts`: dropped `divider`, `action`, `actionDanger`, `actionRunning`; removed `min-w-[22rem]` (overflowed the small preset) and kept `min-w-0`; hint restyled for a kit button.
+- `grep -rn headless plugins/git/src/ui`: no other git dialog was headless.
+- README updated; spec updated/added (framed header, footer order, kit buttons).
+
+### 2. Infinite list instead of "Load more"
+
+- `graph.component.*`: removed the `git-graph-more` button; the next page is asked once through the existing `more` output when the real scroll container reaches within 80 px of the bottom, when the first page does not fill the viewport (once per entries change, real layout only), or when Retry is pressed after a failed page; one request at a time (`requested` guard, reset when `loading`/`loadingMore` end; a bottom reached during a load is retried only if entries grew, so no loop). It listens to its own `git-graph-scroll` and every ancestor, so the modal body scroller in both dialogs triggers it; the table stays mounted while loading (scroll kept), with a small `git-graph-loading-more` row; an error keeps the rows and shows `git-graph-more-error` with `git-graph-retry`. `maxReached` still stops at the backend cap.
+- `branch.component.*`: removed the graph dialog footer and its Load more button; passes `hasMore`/`maxReached` and binds `(more)="loadMoreGraph()"`, which refetches `entries + 100` capped at `GRAPH_MAX` (1000). Escape still leaves the dialog open.
+- `changes.component.*`: graph modal passes initial-load vs load-more states separately, binds `[hasMore]`/`[maxReached]`; `moreGraph()` uses `loaded + 100` capped at 1000, ignored while loading or at the cap; retry after error re-requests the failed count.
+- `file-list.component.*`: removed `git-commits-more`; `loadMore` is emitted on scroll within 80 px of the commit section bottom, when the first page does not fill it (once per commits change, real layout only) and from `git-commits-retry`. New `commitsError` input shows `git-commits-more-error` + Retry; `git-commits-loading-more` row while `loadingMore`. `changes` keeps `logLoadError` (separate from the panel alert), clears it on retry/refresh; the commits list stays windowed through `helpers/virtual-list.ts`.
+- i18n: added `harness.git.graph.retry`, `harness.git.list.retry` (en/pt).
+- Backend cap: `GitRepositoryService.graph` calls `parseCount(count, 100, 1000)` and has no offset/skip, so one request returns at most 1000 entries; `hasMore` is computed from `limit + 1`. The graph list therefore cannot be infinite past 1000 commits without a backend change; client stops at 1000 (`GRAPH_MAX`, `maxReached`), does not loop. No backend change made (out of the task's scope). The commits log route supports skip and is truly infinite; the graph table stays at most 1000 rows, so `virtual-list.ts` was not needed for it.
+
+### 3. Duplicate file name (`diff/diff.component.html`, `file-row`, `changes`)
+
+- Embedded diff (`[embedded]` in `changes.component.html`) no longer draws the per-file header button (`@if (!operation() && !embedded())`); its file is forced open by `embeddedViews()` (`open: true`). Standalone preview, diff tab, and session operation `[bare]` (operation truthy) keep their header. `[bare]` already had no header because `operation()` is set.
+- Outer row (`file-row`) now carries the information the inner header had:
+  - status word `Added` / `Deleted` / `Renamed` (translated via `harness.git.diff.*`) instead of only the letter, for non-modified statuses (plain letter kept for any other; hidden for modified);
+  - `+N`/`−N` counts from the status, and for untracked files (no status counts) filled in from the loaded embedded diff through a new `statsEvent` output on `diff` (`changes` keeps a per-path map and merges it in `fileView(file)`; cleared on reset/checkout change);
+  - rename origin `← old path` (`git-file-from`) when `file.from` is set; `folder` now shows only the base folder (the previous text appended `from` to the folder, duplicating it).
+- READMEs updated for commit-dialog, graph, branch, diff, changes, file-list, file-row.
+
+## Gates
+
+- Frontend tsc: `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> no output (pass, run before and after final edits; final run after last HTML edit).
+  - Result pasted: (empty output, exit 0)
+- Git UI specs: `npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'`
+  - `Test Files  28 passed (28)` / `Tests  183 passed (183)`
+- Structure tests: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts`
+  - `Test Files  2 passed (2)` / `Tests  124 passed (124)`
+- `node workdocs/ai/skills/harness-ui/scripts/check.mjs`
+  - Bindings clean (the two unknown input/output findings went away after `api.json` got `commitsError` and `statsEvent`); exit still 1 because of the environment's outdated generator:
+    `../decaf/decaf-ts/for-angular/bin/build-ui-skill.mjs: generator is too old: it exports no loadConfig; update the @decaf-ts/for-angular checkout or installed package, then run npm run ui-skill`
+    `harness-ui check failed: 1 issue(s)`
+  - That generator-outdated issue is pre-existing and comes from the read-only `for-angular` checkout; `npm run ui-skill` cannot regenerate here. `workdocs/ai/skills/harness-ui/api.json` was updated to the shape the generator produces (two entries).
+- ESLint on changed files (`npx eslint ...`): `ESLint: No issues found`
+
+## Visual verification (owner server, dark theme, 1400x900)
+
+Screenshots saved in `workdocs/ai/tasks/git-modal-graph-header/evidence/`, each opened and viewed:
+
+- `commit-modal-checkbox-on.png`: framed Commit modal, header + close button, body padding, three footer kit buttons (`Push`, `Commit and push` normal case, primary `Commit` with `Ctrl+⏎`), nothing clipped, no horizontal overflow.
+- `commit-modal-checkbox-off.png`: checkbox off shows `0 of 2000 files selected` and the scrollable file list inside the modal body; footer stays visible.
+- `graph-changes-dialog.png`: Changes > Git Graph after three scroll loads (400 rows loaded, 100 -> 200 -> 300 -> 400); no Load more button/footer; table fills the modal body.
+- `graph-branch-dialog.png`: footer branch selector > Git Graph showing the subtitle `400 commits across 3 lanes` after two scroll loads (200 -> 300 -> 400); no footer; scrolled position kept.
+- `expanded-untracked-file.png`: untracked `history.json` expanded; outer row shows `history.json  Added  +50`; inner diff starts straight at the +50 added lines with no repeated path/Added/+N header.
+
+Never clicked Commit, Commit and push, Push or Generate; no staging, discarding or deleting was done. The only interaction with the commit modal was toggling the Include unstaged checkbox (component-local state).
+
+Not verified visually:
+- Light theme: screenshots were taken in dark (the app default); the touched styles reuse existing harness tokens with their dark pairs and the modal/badge/button kit.
+- Renamed file screenshot: the owner's workspace `dsh` has no renamed entry in Unstaged (only one modified file and untracked files); the rename origin + `Renamed` tag is covered by `file-row.component.spec.ts` ("shows the rename origin and the status tag of a renamed file").
+- Real error/retry row in the browser: covered by `graph.component.spec.ts` and `file-list.component.spec.ts` (mock failure), not reproduced against the real server.
+
+## Deviations, flagged decisions and difficulties
+
+- DECISION FLAGGED FOR REVIEW: Commit modal uses `size="default"` and footer order `Push`, `Commit and push`, `Commit` (primary last), with the `Ctrl+⏎` hint kept inside Commit — vs keeping `size="small"` and original vertical order. The `default` preset avoids horizontal overflow of the three kit buttons plus the hint, and the README asks primary last; Push stays first as the least common action.
+- DECISION FLAGGED FOR REVIEW: Outer file row shows the translated status word (`Added`/`Deleted`/`Renamed`) in place of the old single letter for those statuses and `← old path` next to the folder — vs keeping the letter and relying on the inner header. The inner header is hidden for embedded diffs and the prompt requires "Added" and the rename origin on the outer row; modified files still show the plain letter (none).
+- DECISION FLAGGED FOR REVIEW: For untracked files (status has no line counts) the outer row gets `+N/−N` from the loaded embedded diff via a new `statsEvent` output on `diff`, held per path by `changes` — vs leaving counts empty. This is the only way to keep the `+93` the inner header used to show; the map clears on reset/checkout change and does not alter the file signature/viewed key.
+- DECISION FLAGGED FOR REVIEW: `stage 2` and `stage 3` were committed together (`dbb3b38f7`) because both touch `changes.component.*` (commits/graph wiring and the embedded diff stats/row merge) in the same hunks; splitting would have required synthetic intermediate edits. The commit dialog slice is its own commit (`9bb4bbe28`).
+- Files changed outside the prompt's named paths, all required by the task: `graph/theme.ts`, `graph/graph.component.{html,ts,spec.ts}`, `branch/theme.ts`, `file-list/theme.ts`, `file-row/*`, `i18n/{en,pt}.json`, `workdocs/ai/skills/harness-ui/api.json` (generated API entries for `commitsError`/`statsEvent`).
+- Difficulty: the graph list scroll listener had to listen on ancestors discovered after render (the modal body is the real scroller in both dialogs); a scroll that lands while loading is remembered and retried only if the loaded page grew the list, preventing loops when the backend returns the same 1000 entries. Covered by branch and graph specs.
+- Difficulty: `node workdocs/ai/skills/harness-ui/scripts/check.mjs` cannot pass its generated-file comparison in this checkout because `bin/build-ui-skill.mjs` in the sibling `for-angular` checkout is old (no `loadConfig`); this is an environment issue, not a change finding.
+
+## Documented symbols
+
+Updated doc comments: `DcfHarnessGitGraphComponent` (class summary + new `listenScroll`/`releaseScroll`/`checkFill`/`requestMore`/`scrollContainer`/`retry`/`handleScroll` docs), `DcfHarnessGitBranchComponent.loadMoreGraph` + `GRAPH_STEP`/`GRAPH_MAX` constants, `DcfHarnessGitDiffComponent.statsEvent`, `DcfHarnessGitFileListComponent.commitsError`/`retry`/`requestLoadMore`/`checkCommitsFill`/`LOAD_MORE_THRESHOLD`, `DcfHarnessGitFileRowComponent.from`/`tag`, `DcfHarnessGitChangesComponent.fileView`/`recordDiffCounts`/`logLoadError`, theme slots (`IHarnessGitGraphTheme.moreRow`/`moreError`, `IHarnessGitFileRowTheme.from`, `IHarnessGitFileListTheme.moreRow`/`moreError`, commit-dialog slots removed/kept), and the seven component READMEs.
+
+## Tokens
+
+- Implementer: not available (this harness exposes no token counts for the run).
+- Planner: not available (no planner run for this prompt).
+
+STATUS: DONE
