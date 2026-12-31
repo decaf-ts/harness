@@ -137,6 +137,7 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
             provider_default: 'Provider default',
             other: 'Other',
             no_matching: 'No models found',
+            context_unknown: 'unknown',
           },
         },
       },
@@ -389,6 +390,7 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
         'locale',
         'refreshing',
         'enableDarkMode',
+        'showContextWindow',
       ]) {
         expect(isSignal(component[key as keyof typeof component])).toBe(true);
       }
@@ -565,5 +567,49 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
     await wait();
     fixture.detectChanges();
     expect(box()).toBeNull();
+  });
+
+  describe('context window', () => {
+    const WITH_CONTEXT: AgentChatModel[] = [
+      { id: 'known', name: 'Known', provider: 'OpenAI', contextWindow: 128000 },
+      { id: 'missing', name: 'Missing', provider: 'OpenAI' },
+      { id: 'zero', name: 'Zero', provider: 'OpenAI', contextWindow: 0 },
+    ];
+
+    const contextOf = (row: HTMLElement): string =>
+      normalize(row.querySelector('[data-slot="context-window"]')?.textContent);
+
+    it('[C67] shows each model row context window size when the optional input is on', () => {
+      const fixture = mount({ models: WITH_CONTEXT, showContextWindow: true });
+      enterModelPane(fixture);
+      const rows = modelRowsOf(fixture);
+      expect(contextOf(rows.find((row) => row.dataset['modelId'] === 'known')!)).toBe('128K');
+      expect(contextOf(rows.find((row) => row.dataset['modelId'] === 'missing')!)).toBe('unknown');
+      const zero = contextOf(rows.find((row) => row.dataset['modelId'] === 'zero')!);
+      expect(zero).toBe('unknown');
+      expect(zero).not.toBe('0');
+      expectSlot(element(fixture), chatModelSelectorTheme.rowContext);
+    });
+
+    it('[C67] shows the context window in the single-panel model rows too', () => {
+      const fixture = mount({
+        variant: 'panel',
+        models: WITH_CONTEXT,
+        model: 'known',
+        showContextWindow: true,
+      });
+      open(fixture);
+      const rows = Array.from(element(fixture).querySelectorAll<HTMLElement>('[data-model-id]'));
+      expect(contextOf(rows.find((row) => row.dataset['modelId'] === 'known')!)).toBe('128K');
+      expect(contextOf(rows.find((row) => row.dataset['modelId'] === 'missing')!)).toBe('unknown');
+      expect(contextOf(rows.find((row) => row.dataset['modelId'] === 'zero')!)).toBe('unknown');
+    });
+
+    it('[C68] leaves the chat composer rows unchanged when the optional input is absent', () => {
+      const fixture = mount({ models: WITH_CONTEXT });
+      enterModelPane(fixture);
+      expect(element(fixture).querySelector('[data-slot="context-window"]')).toBeNull();
+      expect(modelRowsOf(fixture).every((row) => !normalize(row.textContent).includes('128K'))).toBe(true);
+    });
   });
 });

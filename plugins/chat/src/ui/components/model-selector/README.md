@@ -38,7 +38,7 @@ The trigger, back controls and every row are library `ngx-decaf-button` componen
 
 ## Translation keys
 
-The English and Portuguese catalogs define `component.agent.model_selector.label`, `trigger`, `search`, `model`, `effort`, `provider_default`, `other`, and `no_matching`.
+The English and Portuguese catalogs define `component.agent.model_selector.label`, `trigger`, `search`, `model`, `effort`, `provider_default`, `other`, `no_matching`, and `context_unknown`.
 
 ## Theme
 
@@ -57,6 +57,7 @@ the Effort row (its choices open in a box beside the panel, `ngx-decaf-harness-m
 | `fastMode` | `boolean` | `false` | Fast mode switch state. |
 | `autoCompact` | `'auto' \| '200k' \| '1m'` | `'auto'` | Active Auto-compact segment. |
 | `favorites` | `readonly AgentChatModelFavorite[]` | `[]` | Favourite models shown first for the active provider. |
+| `showContextWindow` | `boolean` | `false` | Shows each model row's context window size (`contextWindow`, compact K/M units); a model with no known size shows `component.agent.model_selector.context_unknown` ("unknown"), never `0`. Absent, the rows are unchanged. |
 | `providerIcons` | `Record<string, string>` | `{}` | Optional provider mark URL override keyed by provider label. |
 | `searchPlaceholder` | `string` | `harness.workspace.composer.search` | Search placeholder key. |
 | `fastModeChange` | `boolean` output | — | Requested Fast mode state. |

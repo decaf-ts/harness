@@ -166,6 +166,11 @@
                     @if (item.isDefault) {
                       <span [class]="resolvedTheme().panelRowTag">{{ 'harness.workspace.composer.defaultTag' | translate }}</span>
                     }
+                    @if (showContextWindow()) {
+                      <span [class]="resolvedTheme().rowContext" data-slot="context-window">
+                        {{ contextSize(item) ?? ('component.agent.model_selector.context_unknown' | translate) }}
+                      </span>
+                    }
                     <button
                       type="button"
                       [class]="isFavourite(item) ? resolvedTheme().panelStarButtonFilled : resolvedTheme().panelStarButton"
@@ -206,6 +211,11 @@
                 <span [class]="resolvedTheme().panelRowName">{{ item.name }}</span>
                 @if (item.isDefault) {
                   <span [class]="resolvedTheme().panelRowTag">{{ 'harness.workspace.composer.defaultTag' | translate }}</span>
+                }
+                @if (showContextWindow()) {
+                  <span [class]="resolvedTheme().rowContext" data-slot="context-window">
+                    {{ contextSize(item) ?? ('component.agent.model_selector.context_unknown' | translate) }}
+                  </span>
                 }
                 <button
                   type="button"
@@ -519,6 +529,11 @@
                     <span [class]="resolvedTheme().optionLabel" data-slot="option-label">
                       {{ item.name }}
                     </span>
+                    @if (showContextWindow()) {
+                      <span [class]="resolvedTheme().rowContext" data-slot="context-window">
+                        {{ contextSize(item) ?? ('component.agent.model_selector.context_unknown' | translate) }}
+                      </span>
+                    }
                   </ngx-decaf-button>
                 }
               </div>

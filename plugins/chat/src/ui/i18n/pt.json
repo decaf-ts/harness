@@ -80,6 +80,7 @@
         "more": "Mais ações de mensagem"
       },
       "model_selector": {
+        "context_unknown": "desconhecido",
         "effort": "Esforço",
         "label": "Modelo",
         "model": "Modelo",

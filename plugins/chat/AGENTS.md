@@ -21,7 +21,9 @@
 - Markdown is drawn by the reader of the core plugin (`ngx-decaf-harness-markdown`); the message gives it the code block of the chat.
 - Non-human `user/message` sources (`goal`, `schedule`) render as collapsible turn-trigger notices in the chat; the durable message and its model-facing content stay unchanged (live and reload).
 - `src/ui/services/`: `AgentChatService`, the transports' adapters, the `/` and `@` controllers
-  (`slash.controller.ts`, `at-file.controller.ts`) and the one of the agent's question (`question.controller.ts`). `src/ui/tokens/`: the `AGENT_*` tokens.
+  (`slash.controller.ts`, `at-file.controller.ts`) and the one of the agent's question (`question.controller.ts`),
+  the model favourites (`model-favorites.service.ts`, root, `dcf-harness.chat.model-favorites`) and the catalogue
+  flattening `modelsOf` (`model-catalog.ts`), shared with Prompt Studio and the Workspace page. `src/ui/tokens/`: the `AGENT_*` tokens.
 - `src/ui/theme/line.ts`: the line, the card and the text block of the skill and tool rows.
 - `src/ui/provide.ts`: `provideHarnessChat`, called once by the application. It also binds `HARNESS_CHAT_PARTS`, the
   providers of one whole chat (transport, command transport, `AgentChatService`, command catalogue, client commands):

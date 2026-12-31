@@ -14,6 +14,10 @@ import { DestroyRef } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router } from '@angular/router';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
+import {
+  DcfHarnessChatModelFavoritesService,
+  modelsOf,
+} from '@decaf-ts/harness-chat/ui/shell';
 import type { WorkspaceApprovalMode } from '@decaf-ts/harness-chat/ui/shell';
 import type { HarnessWorkspacePage } from '@decaf-ts/harness-core/ui/common';
 import {
@@ -28,16 +32,12 @@ import type {
 } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import type { HarnessUpdates } from '@decaf-ts/harness-core/ui/shell';
-import type {
-  AgentChatModel,
-  AgentChatModelFavorite,
-  AgentChatModelReasoning,
-} from '@decaf-ts/harness-chat/shared';
+import type { AgentChatModel, AgentChatModelFavorite } from '@decaf-ts/harness-chat/shared';
 import { PROJECT_UPDATES } from '@decaf-ts/harness/shared';
-import type { ILastUsedModels, IModelRoute, LlmProviderDescriptor } from '@decaf-ts/harness/shared';
+import type { ILastUsedModels, IModelRoute } from '@decaf-ts/harness/shared';
 import { filter } from 'rxjs';
 import { isNotFoundError } from '../helpers/workspace-activity-model';
-import { errorMessageOf, localStorageOrNull } from '../helpers/workspace-browser';
+import { errorMessageOf } from '../helpers/workspace-browser';
 import { DcfHarnessDraftsService } from './drafts.service';
 import { DcfHarnessPanesService, routeSelectionOf, workspaceIdOfRoute } from './panes.service';
 import type { DcfHarnessConversationService } from './conversation.service';
@@ -53,88 +53,6 @@ export type { WorkspaceSummary };
 export interface WorkspaceTab {
   sessionId: string;
   title: string;
-}
-
-/** `localStorage` key holding the persisted model favourites. */
-export const MODEL_FAVORITES_STORAGE_KEY = 'dcf-harness.chat.model-favorites';
-
-/** Reads the stored model favourites; invalid payloads start empty. */
-function loadFavorites(): AgentChatModelFavorite[] {
-  const store = localStorageOrNull();
-  if (!store) return [];
-  try {
-    const raw = store.getItem(MODEL_FAVORITES_STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw) as unknown;
-    if (!Array.isArray(parsed)) return [];
-    return parsed
-      .filter(
-        (entry): entry is AgentChatModelFavorite =>
-          !!entry &&
-          typeof entry === 'object' &&
-          typeof (entry as AgentChatModelFavorite).provider === 'string' &&
-          typeof (entry as AgentChatModelFavorite).model === 'string'
-      )
-      .map((entry) => ({ provider: entry.provider, model: entry.model }));
-  } catch {
-    return [];
-  }
-}
-
-/** Persists the model favourites, ignoring storage failures. */
-function saveFavorites(favorites: AgentChatModelFavorite[]): void {
-  const store = localStorageOrNull();
-  if (!store) return;
-  try {
-    store.setItem(MODEL_FAVORITES_STORAGE_KEY, JSON.stringify(favorites));
-  } catch {
-    // Storage may be unavailable (private mode, quota); favourites remain in memory.
-  }
-}
-
-/** The reasoning row of the selector for the efforts a provider offers; "provider default" comes first. */
-function reasoningOf(efforts: readonly string[] | undefined): AgentChatModelReasoning | undefined {
-  if (!efforts?.length) return undefined;
-  return { efforts: efforts.map((id) => ({ id, name: id.charAt(0).toUpperCase() + id.slice(1) })) };
-}
-
-/**
- * Flattens the provider catalogue into the selector model list.
- * @summary Stable-orders the active provider (`active === true`) first; inside a provider the order is
- * the order of preference. A model is identified by provider and id. Its efforts are its own, or the
- * ones of its provider.
- */
-function modelsOf(providers: LlmProviderDescriptor[]): AgentChatModel[] {
-  const seen = new Set<string>();
-  const models: AgentChatModel[] = [];
-  const ordered = [...providers].sort(
-    (left, right) => Number(right.active === true) - Number(left.active === true)
-  );
-  for (const provider of ordered) {
-    const group = provider.label ?? provider.id;
-    const fastModels = provider.fastModels ?? [];
-    for (const model of provider.models ?? []) {
-      const key = `${provider.id}/${model}`;
-      if (!model || seen.has(key)) continue;
-      seen.add(key);
-      const own = provider.modelCapabilities?.[model];
-      const reasoning = reasoningOf(own?.efforts ?? provider.efforts);
-      models.push({
-        id: model,
-        name: model,
-        provider: group,
-        providerId: provider.id,
-        ...(provider.baseUrl ? { baseUrl: provider.baseUrl } : {}),
-        supportsFast: fastModels.includes(model),
-        ...(provider.defaultModel === model ? { isDefault: true } : {}),
-        ...(provider.description ? { description: provider.description } : {}),
-        ...(reasoning ? { reasoning } : {}),
-        ...(own?.vision !== undefined ? { vision: own.vision } : {}),
-        ...(own?.contextWindow ? { contextWindow: own.contextWindow } : {}),
-      });
-    }
-  }
-  return models;
 }
 
 /**
@@ -154,6 +72,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
   private readonly translate = inject(NgxTranslateService);
   private readonly panes = inject(DcfHarnessPanesService);
   private readonly drafts = inject(DcfHarnessDraftsService);
+  private readonly modelFavorites = inject(DcfHarnessChatModelFavoritesService);
 
   /** Registered workspaces. */
   readonly workspaces = signal<WorkspaceSummary[]>([]);
@@ -172,8 +91,8 @@ export class WorkspaceService implements HarnessWorkspacePage {
   readonly models = signal<AgentChatModel[]>([]);
   /** Whether the catalogue answered and offers no model: no provider is configured. */
   readonly noProvider = signal(false);
-  /** Model favourites persisted in `localStorage`. */
-  readonly favorites = signal<AgentChatModelFavorite[]>(loadFavorites());
+  /** Model favourites persisted in `localStorage` by the chat plugin. */
+  readonly favorites = this.modelFavorites.favorites;
   /** The models the user used last, as the server remembers them. */
   readonly lastUsed = signal<ILastUsedModels>({ workspaces: {}, providers: {} });
   /** Default provider and model of the settings. */
@@ -408,16 +327,7 @@ export class WorkspaceService implements HarnessWorkspacePage {
 
   /** Adds or removes a model favourite and persists the list to `localStorage`. */
   toggleFavorite(entry: AgentChatModelFavorite): void {
-    this.favorites.update((current) => {
-      const exists = current.some(
-        (item) => item.provider === entry.provider && item.model === entry.model
-      );
-      const next = exists
-        ? current.filter((item) => !(item.provider === entry.provider && item.model === entry.model))
-        : [...current, entry];
-      saveFavorites(next);
-      return next;
-    });
+    this.modelFavorites.toggle(entry);
   }
 
   /**

@@ -40,6 +40,7 @@ import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessMenuComponent } from '@decaf-ts/harness-core/ui/menu';
 import type { IHarnessMenuItem } from '@decaf-ts/harness-core/ui/menu';
 import { DcfHarnessChatIconComponent } from '../icon/icon.component';
+import { formatTokenCount } from '../context-meter/context-meter.component';
 import { chatModelSelectorTheme } from './theme';
 import type { IChatModelSelectorTheme } from './theme';
 
@@ -87,6 +88,8 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   readonly autoCompact = input<'auto' | '200k' | '1m'>('auto');
   /** Favourite models listed first in the active provider's list. */
   readonly favorites = input<readonly AgentChatModelFavorite[]>([]);
+  /** Whether each model row shows the model's context window size ("unknown" when not known). */
+  readonly showContextWindow = input(false);
   /** Optional provider icon URL overrides keyed by provider label. */
   readonly providerIcons = input<Readonly<Record<string, string>>>({});
   /** Translation key of the search placeholder in the single panel. */
@@ -371,6 +374,12 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
       (entry) =>
         entry.model === item.id && entry.provider === (item.providerId ?? item.provider ?? '')
     );
+  }
+
+  /** Formatted context window of a model, or `null` when the harness does not know its size. */
+  protected contextSize(item: AgentChatModel): string | null {
+    const size = item.contextWindow;
+    return typeof size === 'number' && Number.isFinite(size) && size > 0 ? formatTokenCount(size) : null;
   }
 
   /** Whether the row is the selected model: same provider and id. */

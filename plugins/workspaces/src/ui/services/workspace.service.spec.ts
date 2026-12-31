@@ -5,10 +5,12 @@
 import { inject, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { workspaceQueueStorageKey } from '../helpers/workspace-queue-state';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HARNESS_CHAT_ENGINE, provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
+import { HARNESS_CHAT_ENGINE, provideHarnessChat, DcfHarnessChatModelFavoritesService } from '@decaf-ts/harness-chat/ui/shell';
 import { HARNESS_WORKSPACE_API } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_WORKSPACE_NOTICES } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_PROVIDERS_API } from '@decaf-ts/harness-core/ui/common';
@@ -793,5 +795,33 @@ describe('WorkspaceService lists, route and removed workspaces', () => {
     } finally {
       stop();
     }
+  });
+
+  it('[C66] shares model favourites with the chat service and loads models from the chat catalogue', async () => {
+    build('ws-1', 'source');
+    const favourites = TestBed.inject(DcfHarnessChatModelFavoritesService);
+    page.toggleFavorite({ provider: 'openai', model: 'gpt-5' });
+    expect(favourites.favorites()).toEqual([{ provider: 'openai', model: 'gpt-5' }]);
+    expect(page.favorites()).toEqual([{ provider: 'openai', model: 'gpt-5' }]);
+    expect(JSON.parse(localStorage.getItem('dcf-harness.chat.model-favorites') ?? 'null')).toEqual([
+      { provider: 'openai', model: 'gpt-5' },
+    ]);
+    api.aiProviders.mockResolvedValueOnce([
+      { id: 'openai', label: 'OpenAI', models: ['gpt-5'], modelCapabilities: { 'gpt-5': { contextWindow: 128000 } } },
+    ] as never);
+    await page.loadModels();
+    expect(page.models()).toEqual([
+      expect.objectContaining({ id: 'gpt-5', provider: 'OpenAI', providerId: 'openai', contextWindow: 128000 }),
+    ]);
+    const source = readFileSync(resolve(__dirname, 'workspace.service.ts'), 'utf8');
+    expect(source).toMatch(
+      /import\s*\{[^}]*\bDcfHarnessChatModelFavoritesService\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui\/shell['"]/
+    );
+    expect(source).toMatch(/import\s*\{[^}]*\bmodelsOf\b[^}]*\}\s*from\s*['"]@decaf-ts\/harness-chat\/ui\/shell['"]/);
+    expect(source).not.toMatch(/function\s+modelsOf\b/);
+    expect(source).not.toMatch(/function\s+loadFavorites\b/);
+    expect(source).not.toMatch(/function\s+saveFavorites\b/);
+    expect(source).not.toMatch(/MODEL_FAVORITES_STORAGE_KEY/);
+    expect(source).not.toMatch(/dcf-harness\.chat\.model-favorites/);
   });
 });

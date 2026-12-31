@@ -8,6 +8,8 @@ export * from "./tokens/agent-chat.tokens";
 export * from "./tokens/agent-mentions.tokens";
 export * from "./tokens/agent-skill.tokens";
 export * from "./services/AgentChatService";
+export * from "./services/model-catalog";
+export * from "./services/model-favorites.service";
 export * from "./provide";
 export { HARNESS_CHAT_ENGINE } from "./services/chat-engine";
 export type { HarnessChatEngine } from "./services/chat-engine";

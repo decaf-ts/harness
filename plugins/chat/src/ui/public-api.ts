@@ -79,6 +79,8 @@ export * from "./services/agentTranscriptMarkdown";
 export * from "./services/harness-client-commands.service";
 export * from "./services/harness-command-directory.service";
 export * from "./services/harness-skill-preview.service";
+export * from "./services/model-catalog";
+export * from "./services/model-favorites.service";
 export * from "./helpers/agent-translate-fallback.pipe";
 export * from "./helpers/agentMediaUrl";
 export * from "./provide";

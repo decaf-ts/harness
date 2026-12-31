@@ -17,6 +17,7 @@ export interface IChatModelSelectorTheme {
   readonly rowLabel: string;
   readonly rowValue: string;
   readonly optionLabel: string;
+  readonly rowContext: string;
   readonly group: string;
   readonly groupTitle: string;
   readonly searchField: string;
@@ -91,6 +92,8 @@ export const chatModelSelectorTheme = {
     'ml-auto truncate text-right text-xs font-semibold text-[var(--dcf-harness-fg)]',
   optionLabel:
     'min-w-0 flex-1 truncate text-left text-xs font-semibold text-[var(--dcf-harness-fg)]',
+  rowContext:
+    'ml-1 shrink-0 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]',
   group: 'flex flex-col gap-1',
   groupTitle:
     'pl-9 pr-2 pt-1 text-left text-[length:calc(var(--dcf-font-size)*10/14)] font-semibold uppercase tracking-wide text-[var(--dcf-harness-fg-muted)]',

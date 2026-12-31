@@ -8,6 +8,9 @@ The chat of the harness. Always on: with it off the Workspace page is empty, so 
   and tokens. `@decaf-ts/harness-chat/ui` for the components, `.../ui/shell` for what the application needs at start
   (`ChatPlugin`, `provideHarnessChat`, `HARNESS_CHAT_AGENTS`). The agents plugin binds its callable agents to the
   `HARNESS_CHAT_AGENTS` source; without a bound loader the source stays empty.
+- `src/ui/services/model-favorites.service.ts` (`DcfHarnessChatModelFavoritesService`) owns the model favourites of the
+  browser under `dcf-harness.chat.model-favorites`, shared by the chat, Prompt Studio and the Workspace page;
+  `src/ui/services/model-catalog.ts` (`modelsOf`) flattens the provider catalogue into the selector model list.
 
 ## Manifest
 
