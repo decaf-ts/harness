@@ -99,8 +99,9 @@ export interface AgentEventSseFrame {
 /**
  * @description One live workflow-run frame
  * @summary Carries a workflow lifecycle event (`workflow/run-start`,
- * `workflow/block-start`, `workflow/block-end`, `workflow/chunk`,
- * `workflow/gate`, `workflow/notify`, `workflow/cancel`, `workflow/run-end`).
+ * `workflow/block-start`, `workflow/block-retry`, `workflow/block-end`,
+ * `workflow/chunk`, `workflow/log`, `workflow/gate`, `workflow/notify`,
+ * `workflow/cancel`, `workflow/run-end`).
  * The `runId`/`seq` pair is the replay cursor for a single run's event log.
  * @interface WorkflowEventSseFrame
  * @category Server

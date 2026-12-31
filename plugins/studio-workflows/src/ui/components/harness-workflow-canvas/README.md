@@ -45,12 +45,12 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`
 `sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
 `versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
 `edgeToOptions`, `triggerSwitch`, `canToggleTrigger`, `hasPublished`, `selectedBlockResult`,
-`projectOptions`, `selectedProjectName`. Readonly array: `palette`,
+`projectOptions`, `selectedProjectName`, `capField`, `selectedFailureTarget`. Readonly array: `palette`,
 `blockMenuItems`, `edgeBranchOptions`. Public methods:
 `ngOnInit`, `ngOnDestroy`, `select`, `choose`, `reloadRuns`, `loadMoreRuns`, `openRun`,
 `openHeldRun`, `restoreVersion`, `restoreFromMenu`, `retry`, `triggerKind`, `causeLabel`,
 `formatTime`, `formatClock`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`,
-`newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `patchBlock`,
+`newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `setCapUsd`, `patchBlock`,
 `removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`,
 `resume`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`.
 
@@ -155,19 +155,19 @@ trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards` and
   `workflow-list-filter`, `workflow-list-none`, `workflow-canvas-region`, `workflow-inspector-region`,
   `workflow-versions-button`, `workflow-new`, `workflow-save`, `workflow-validate`,
   `workflow-run-start`, `workflow-publish`, `workflow-retry`, `workflow-canvas-bar`,
-  `workflow-meta`, `workflow-meta-cap`, `workflow-held`, `workflow-add-block`,
+  `workflow-meta`, `workflow-meta-cap`, `workflow-cap-input`, `workflow-held`, `workflow-add-block`,
   `workflow-empty`, `workflow-empty-new`, `workflow-stage-scroll-hint`, `workflow-add-edge`,
   `workflow-run-input`, `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`,
   `workflow-runs-reload`, `workflow-runs-empty`, `workflow-runs-more`, `workflow-run-detail`,
   `workflow-run-id`, `workflow-run-status`, `workflow-run-elapsed`, `workflow-run-total`,
-  `workflow-run-pending`, `workflow-run-error`, `workflow-run-blocks`, `workflow-run-logs`,
+  `workflow-run-pending`, `workflow-run-error`, `workflow-run-cap-unknown`, `workflow-run-blocks`, `workflow-run-logs`,
   `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`,
   `workflow-stage-scroll`, `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`,
   `workflow-node-selected`, `workflow-trigger-switch`, `workflow-trigger-badge`.
 - Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
-  `workflow-edge-<index>`, `workflow-run-test-badge`, `workflow-versions-<revision>`,
+  `workflow-edge-<index>`, `workflow-block-attempts-<nodeId>`, `workflow-run-test-badge`, `workflow-versions-<revision>`,
   `workflow-add-block-menu-<kind>`.
 
 The menu rows are the buttons themselves: query `[data-testid="workflow-add-block-menu-<kind>"]`
@@ -199,6 +199,18 @@ and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`
   the selected workflow row in place.
 - **An empty branch omits `branch`** from the appended edge; `removeBlock` also removes every edge
   that referenced the removed node.
+- **Edge branch `failed`** is the third option of the edge branch select (`edges.failed`); its wire
+  uses `theme.wire.failed`, the classes of `false`.
+- **The run cap is `doc().capUsd`.** The bar field `workflow-cap-input` (`ngx-decaf-input
+  type="number"`, label `field.cap`) writes it through `setCapUsd` (empty removes the key);
+  `capField` reads `doc().capUsd`, else the legacy `variables.cap`/`perRunCap`/`budgetCap` or the sum
+  of the node config caps, and `save()` writes that legacy value into `capUsd` when present. A
+  document with a value out of range shows the `limits.capUsd` validation issue.
+- **The try badge and the unknown price.** In the run block table a block with `attempts >= 2`
+  shows `ngx-decaf-badge color="light" size="small"` (`workflow-block-attempts-<nodeId>`,
+  `run.attempts { n }`); a run with `capUnknown` shows the warning `ngx-decaf-alert`
+  (`workflow-run-cap-unknown`, `run.capUnknown`) in the run detail. The inspector receives
+  `failureTarget` = the label or id of the block the selected block's `failed` edge leads to.
 - **The `.scss` holds only the `:host` layout block**; the narrow layout comes from the `md:` grid
   of `theme.body`. The per-block cost table stays native (sr-only caption, column `scope`).
 - **The selected node's kind tag uses `theme.nodeKindActive`**; the muted `theme.nodeKind` falls

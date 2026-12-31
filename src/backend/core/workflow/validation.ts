@@ -2,6 +2,11 @@ import { findCycle, topologicalOrder } from "../task/graph";
 import { normalizeTiming } from "../schedule/recurrence";
 import type { ScheduleTiming } from "../schedule/types";
 import {
+  limitProblems,
+  parseLimitNumber,
+  WORKFLOW_LIMIT_RANGES,
+} from "./limits";
+import {
   BLOCK_KINDS,
   type BlockKind,
   type BlockMix,
@@ -284,6 +289,7 @@ export function validateWorkflowDocument(
   const edgeKeys = new Set<string>();
   const incoming = new Map<string, number>();
   const outgoing = new Map<string, number>();
+  const failedEdges = new Map<string, number>();
   for (const node of byId.keys()) {
     incoming.set(node, 0);
     outgoing.set(node, 0);
@@ -319,7 +325,35 @@ export function validateWorkflowDocument(
     }
     edgeKeys.add(key);
     incoming.set(edge.to, (incoming.get(edge.to) ?? 0) + 1);
-    outgoing.set(edge.from, (outgoing.get(edge.from) ?? 0) + 1);
+    if (edge.branch === "failed") {
+      failedEdges.set(edge.from, (failedEdges.get(edge.from) ?? 0) + 1);
+      const source = byId.get(edge.from);
+      if (
+        source &&
+        source.kind !== "llm" &&
+        source.kind !== "agent" &&
+        source.kind !== "command"
+      ) {
+        issues.push(
+          issue(
+            "edge.failed",
+            `Block "${edge.from}" cannot have an edge failed: only llm, agent and command blocks may`,
+            { edgeId: edge.id, nodeId: edge.from }
+          )
+        );
+      }
+      if ((failedEdges.get(edge.from) ?? 0) > 1) {
+        issues.push(
+          issue(
+            "edge.failed",
+            `Block "${edge.from}" may have only one edge failed`,
+            { edgeId: edge.id, nodeId: edge.from }
+          )
+        );
+      }
+    } else {
+      outgoing.set(edge.from, (outgoing.get(edge.from) ?? 0) + 1);
+    }
   }
 
   for (const node of byId.values()) {
@@ -399,6 +433,32 @@ export function validateWorkflowDocument(
           )
         );
       }
+    }
+  }
+
+  for (const node of byId.values()) {
+    for (const problem of limitProblems(node)) {
+      issues.push(
+        issue(
+          `limits.${problem.field}`,
+          `Block "${node.id}": ${problem.message}`,
+          { nodeId: node.id }
+        )
+      );
+    }
+  }
+
+  const capUsd = document.capUsd;
+  if (capUsd !== undefined && capUsd !== null) {
+    const parsed = parseLimitNumber(capUsd);
+    const range = WORKFLOW_LIMIT_RANGES.documentCapUsd;
+    if (parsed === undefined || parsed < range.min || parsed > range.max) {
+      issues.push(
+        issue(
+          "limits.capUsd",
+          `The run cap must be a number between ${range.min} and ${range.max}`
+        )
+      );
     }
   }
 

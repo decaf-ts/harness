@@ -16,6 +16,8 @@ export interface WorkflowLiveBlock {
   output: string;
   logs: string[];
   error?: string;
+  /** Tries the block has run; the last retry event carries its number. */
+  attempts?: number;
   /** Cards the block made on the board, when it makes cards. */
   cards?: { id: string; title: string }[];
   startedAt?: number;
@@ -60,6 +62,8 @@ export interface WorkflowLiveRun {
   totalCost?: number;
   totalTokens?: number;
   currency?: string;
+  /** A call had no known price while a cap of the block or of the run was set. */
+  capUnknown?: boolean;
   blocks: WorkflowLiveBlock[];
   logs: WorkflowLiveLogEntry[];
   lastSeq: number;
@@ -107,6 +111,7 @@ function blocksFromResults(results: WorkflowBlockResult[]): WorkflowLiveBlock[] 
     output: result.output ?? '',
     logs: [],
     ...(result.error ? { error: result.error } : {}),
+    ...(result.attempts !== undefined ? { attempts: result.attempts } : {}),
     ...(result.cards?.length ? { cards: result.cards } : {}),
     ...(result.startedAt ? { startedAt: result.startedAt } : {}),
     ...(result.endedAt ? { endedAt: result.endedAt } : {}),
@@ -137,6 +142,7 @@ export function liveRunFromView(view: WorkflowRunView): WorkflowLiveRun {
     totalCost: view.totalCost,
     totalTokens: view.totalTokens,
     currency: view.currency,
+    ...(view.capUnknown ? { capUnknown: true } : {}),
     blocks: blocksFromResults(view.results ?? []),
     logs: [],
     lastSeq: -1,
@@ -239,6 +245,24 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         blocks: withBlock(next, blockId, (block) => ({
           ...block,
           logs: [...block.logs, text],
+        })),
+      };
+    }
+    case 'workflow/block-retry': {
+      const attempt = typeof payload['attempt'] === 'number' ? payload['attempt'] : undefined;
+      const error = textOf(payload['error']);
+      const next: WorkflowLiveRun = {
+        ...state,
+        lastSeq: event.seq,
+        logs: [...state.logs, { ...log, ...(error ? { error } : {}) }],
+      };
+      if (!blockId) return next;
+      return {
+        ...next,
+        blocks: withBlock(next, blockId, (block) => ({
+          ...block,
+          status: block.status === 'pending' ? 'running' : block.status,
+          ...(attempt !== undefined ? { attempts: attempt } : {}),
         })),
       };
     }
@@ -373,6 +397,7 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
       status: match.status,
       output: match.output || block.output,
       ...(match.error ? { error: match.error } : {}),
+      ...(match.attempts !== undefined ? { attempts: match.attempts } : {}),
       ...(match.cards?.length ? { cards: match.cards } : {}),
       ...(match.startedAt ? { startedAt: match.startedAt } : {}),
       ...(match.endedAt ? { endedAt: match.endedAt } : {}),
@@ -397,6 +422,7 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
     totalCost: view.totalCost,
     totalTokens: view.totalTokens,
     currency: view.currency,
+    ...(view.capUnknown || live.capUnknown ? { capUnknown: true } : {}),
     blocks,
   };
 }

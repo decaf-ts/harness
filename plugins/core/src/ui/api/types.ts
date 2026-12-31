@@ -1999,7 +1999,7 @@ export interface WorkflowBlock {
 
 /**
  * @description A directed connection between two blocks.
- * @summary `branch` labels the `true`/`false` output of a branch block.
+ * @summary `branch` labels the `true`/`false` output of a branch block, or `failed` the route of a failed `llm`, `agent` or `command` block.
  * @interface WorkflowEdge
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -2008,7 +2008,7 @@ export interface WorkflowEdge {
   id?: string;
   from: string;
   to: string;
-  branch?: 'true' | 'false';
+  branch?: 'true' | 'false' | 'failed';
   label?: string;
 }
 
@@ -2024,6 +2024,7 @@ export interface WorkflowDocument {
   edges: WorkflowEdge[];
   entry?: string;
   variables?: Record<string, unknown>;
+  capUsd?: number;
 }
 
 /**
@@ -2164,8 +2165,12 @@ export interface WorkflowBlockResult {
   kind: BlockKind;
   status: string;
   output?: string;
-  branch?: 'true' | 'false';
+  branch?: 'true' | 'false' | 'failed';
   error?: string;
+  /** Tries the block ran; absent for blocks that do not loop in tries. */
+  attempts?: number;
+  /** A failed block that took the route `failed` and let the run go on. */
+  routed?: boolean;
   usage?: {
     inputTokens?: number;
     outputTokens?: number;
@@ -2217,6 +2222,7 @@ export interface WorkflowRunView {
   currency: string;
   cause: WorkflowRunCause;
   draft?: boolean;
+  capUnknown?: boolean;
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;
@@ -2333,7 +2339,7 @@ export interface RunWorkflowRequest {
  * @summary The `type` is the event name; `blockId`/`status` are lifted from the
  * payload when block-scoped, and `seq` is the monotonically increasing replay
  * cursor used by the stream `after` / `Last-Event-ID` resume.
- * @typedef {('workflow/run-start'|'workflow/block-start'|'workflow/block-end'|'workflow/chunk'|'workflow/log'|'workflow/gate'|'workflow/notify'|'workflow/cancel'|'workflow/run-end')} WorkflowRunEventType
+ * @typedef {('workflow/run-start'|'workflow/block-start'|'workflow/block-end'|'workflow/block-retry'|'workflow/chunk'|'workflow/log'|'workflow/gate'|'workflow/notify'|'workflow/cancel'|'workflow/run-end')} WorkflowRunEventType
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
@@ -2341,6 +2347,7 @@ export type WorkflowRunEventType =
   | 'workflow/run-start'
   | 'workflow/block-start'
   | 'workflow/block-end'
+  | 'workflow/block-retry'
   | 'workflow/chunk'
   | 'workflow/log'
   | 'workflow/gate'

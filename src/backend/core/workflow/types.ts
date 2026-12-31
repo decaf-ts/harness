@@ -51,12 +51,14 @@ export type BlockClass = "deterministic" | "llm" | "control";
 export type BlockMixBadge = "deterministic" | "llm" | "mixed";
 
 /**
- * @description The two labelled outcomes a branch block can take.
- * @typedef {('true'|'false')} BranchLabel
+ * @description The labelled outcomes an edge can take.
+ * @summary `true`/`false` are the two outcomes of a branch block; `failed` is
+ * the route a failed `llm`, `agent` or `command` block may take.
+ * @typedef {('true'|'false'|'failed')} BranchLabel
  * @category Workflow
  * @memberOf module:harness/core/workflow
  */
-export type BranchLabel = "true" | "false";
+export type BranchLabel = "true" | "false" | "failed";
 
 /**
  * @description Canvas coordinates for a block in the visual editor.
@@ -129,6 +131,8 @@ export interface WorkflowDocument {
   edges: WorkflowEdge[];
   entry?: string;
   variables?: Record<string, any>;
+  /** Most one run may cost, in the currency of the price. */
+  capUsd?: number;
 }
 
 /**
@@ -415,6 +419,10 @@ export interface WorkflowBlockResult {
   cost?: WorkflowBlockCost;
   branch?: BranchLabel;
   error?: string;
+  /** Tries the block ran; absent for blocks that do not loop in tries. */
+  attempts?: number;
+  /** A failed block that took the route `failed` and let the run go on. */
+  routed?: boolean;
   /** Cards the block made on the board, when it makes cards. */
   cards?: { id: string; title: string }[];
   startedAt?: number;
@@ -481,6 +489,8 @@ export interface WorkflowRunView {
   /** Variables the run was started with, when the run has any. */
   variables?: Record<string, unknown>;
   draft?: boolean;
+  /** A call had no known price while a cap of the block or of the run was set. */
+  capUnknown?: boolean;
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;

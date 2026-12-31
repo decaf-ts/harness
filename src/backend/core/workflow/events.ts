@@ -43,6 +43,16 @@ export const WORKFLOW_BLOCK_START_EVENT = "workflow/block-start";
 export const WORKFLOW_BLOCK_END_EVENT = "workflow/block-end";
 
 /**
+ * @description Emitted when a failed block has tries left and waits to try again
+ * @summary Carries `nodeId`, the failed `attempt`, the total tries `of`, the
+ * `error` and the `waitSeconds` before the next try.
+ * @const WORKFLOW_BLOCK_RETRY_EVENT
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export const WORKFLOW_BLOCK_RETRY_EVENT = "workflow/block-retry";
+
+/**
  * @description Emitted for each streamed LLM text delta inside an LLM/agent
  * block, so a client can render output as it arrives. With `restart: true` a
  * reserve model takes over and the text of the block so far is dropped.
@@ -98,6 +108,7 @@ export const WORKFLOW_EVENT_TYPES = [
   WORKFLOW_RUN_END_EVENT,
   WORKFLOW_BLOCK_START_EVENT,
   WORKFLOW_BLOCK_END_EVENT,
+  WORKFLOW_BLOCK_RETRY_EVENT,
   WORKFLOW_CHUNK_EVENT,
   WORKFLOW_LOG_EVENT,
   WORKFLOW_GATE_EVENT,

@@ -260,7 +260,8 @@ describe("workflow command block", () => {
       expect(commandMinutes(block(value))).toBe(10);
     }
     expect(commandMinutes(block(0))).toBe(1);
-    expect(commandMinutes(block(99))).toBe(60);
+    expect(commandMinutes(block(99))).toBe(99);
+    expect(commandMinutes(block(900))).toBe(600);
     expect(commandMinutes(block(7.9))).toBe(7);
   });
 

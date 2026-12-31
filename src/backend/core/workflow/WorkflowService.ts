@@ -151,7 +151,9 @@ interface AgenticRunsLike {
 
 /** The part of the cost service a workflow block reads. */
 interface WorkflowCostRowsLike {
-  rows(): Array<WorkflowCostRowLike & { runId?: string; blockId?: string }>;
+  rows(): Array<
+    WorkflowCostRowLike & { id: string; runId?: string; blockId?: string }
+  >;
 }
 
 const TERMINAL_STATUSES: ReadonlySet<WorkflowRunStatus> = new Set([
@@ -348,6 +350,7 @@ function normalizeDocument(value: WorkflowDocument): WorkflowDocument {
     edges: Array.isArray(value.edges) ? value.edges : [],
     ...(value.entry ? { entry: value.entry } : {}),
     ...(value.variables ? { variables: { ...value.variables } } : {}),
+    ...(value.capUsd !== undefined ? { capUsd: value.capUsd } : {}),
   };
 }
 
@@ -2319,6 +2322,7 @@ export class WorkflowService extends Service {
           ? undefined
           : tryService<AgenticRunsLike>("harness-agentic-runs");
       let workflowName: string | undefined;
+      const countedCosts = new Set<string>();
       const runAgent: WorkflowExecutorOptions["runAgent"] = agentic
         ? async (blockRequest) => {
             const agentId = optionalText(blockRequest.agent.id, "agentId", 200);
@@ -2400,6 +2404,13 @@ export class WorkflowService extends Service {
                   ...(blockRequest.signal
                     ? { signal: blockRequest.signal }
                     : {}),
+                  ...(blockRequest.maxOutputTokens !== undefined
+                    ? {
+                        budget: {
+                          maxOutputTokensPerCall: blockRequest.maxOutputTokens,
+                        },
+                      }
+                    : {}),
                   onChunk,
                   ...(run.approved
                     ? {}
@@ -2426,8 +2437,11 @@ export class WorkflowService extends Service {
               const costRows = tryService<WorkflowCostRowsLike>("harness-cost");
               const costs = (costRows?.rows() ?? []).filter(
                 (row) =>
-                  row.runId === run.id && row.blockId === blockRequest.blockId
+                  row.runId === run.id &&
+                  row.blockId === blockRequest.blockId &&
+                  !countedCosts.has(row.id)
               );
+              for (const row of costs) countedCosts.add(row.id);
               const usage: LlmUsage = {
                 inputTokens: started.usage.inputTokens,
                 outputTokens: started.usage.outputTokens,
@@ -2564,12 +2578,15 @@ export class WorkflowService extends Service {
         output: result.output,
         branch: result.branch,
         error: result.error,
+        ...(result.attempts !== undefined ? { attempts: result.attempts } : {}),
+        ...(result.routed ? { routed: true } : {}),
         ...(result.cards ? { cards: result.cards } : {}),
       })),
       costByBlock: execution.costByBlock,
       totalCost: execution.totalCost,
       totalTokens: execution.totalTokens,
       currency: execution.currency,
+      ...(execution.capUnknown || run.capUnknown ? { capUnknown: true } : {}),
       updatedAt: Date.now(),
       ...(finished ? { finishedAt: Date.now() } : {}),
     });
@@ -2724,6 +2741,7 @@ export class WorkflowService extends Service {
         ? { variables: { ...state.variables } }
         : {}),
       ...(row.draft ? { draft: true } : {}),
+      ...(row.capUnknown ? { capUnknown: true } : {}),
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,
       finishedAt: row.finishedAt,

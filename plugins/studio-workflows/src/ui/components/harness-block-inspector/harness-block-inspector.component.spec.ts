@@ -175,8 +175,17 @@ describe('HarnessBlockInspector', () => {
     const execInputs = Array.from(
       root.querySelectorAll('[data-testid^="inspector-exec-"] input')
     ) as HTMLInputElement[];
-    expect(execInputs).toHaveLength(6);
-    expect(execInputs.map((input) => input.value)).toEqual(['512', 'json', '5', 'search, calc', 'cli', 'reviewer']);
+    expect(execInputs).toHaveLength(8);
+    expect(execInputs.map((input) => input.value)).toEqual([
+      '512',
+      '5',
+      'json',
+      '0',
+      '30',
+      'search, calc',
+      'cli',
+      'reviewer',
+    ]);
 
     const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
     fixture.componentInstance.change.subscribe((event) => patches.push(event));
@@ -188,7 +197,7 @@ describe('HarnessBlockInspector', () => {
       id: 'llm-exec',
       patch: {
         config: {
-          maxOutputTokens: '1024',
+          maxOutputTokens: 1024,
           exit: 'json',
           cap: 5,
           tools: ['search', 'calc'],
@@ -199,18 +208,79 @@ describe('HarnessBlockInspector', () => {
     });
 
     // Tools are parsed back into an array.
-    execInputs[3].value = 'search, calc, browse';
-    execInputs[3].dispatchEvent(new Event('input'));
+    execInputs[5].value = 'search, calc, browse';
+    execInputs[5].dispatchEvent(new Event('input'));
     expect((patches.at(-1)!.patch.config as Record<string, unknown>)['tools']).toEqual(['search', 'calc', 'browse']);
 
     // Clearing a field drops its config key instead of storing an empty string.
     // Patches are computed against the currently bound block, so siblings keep
     // their original values until the parent applies the emitted patches.
-    execInputs[2].value = '';
-    execInputs[2].dispatchEvent(new Event('input'));
+    execInputs[1].value = '';
+    execInputs[1].dispatchEvent(new Event('input'));
     const cleared = patches.at(-1)!.patch.config as Record<string, unknown>;
     expect('cap' in cleared).toBe(false);
     expect(cleared['maxOutputTokens']).toBe(512);
+  });
+
+  it('writes the limits of a block and says where a failure goes', async () => {
+    const fixture = mount(
+      {
+        id: 'llm-limits',
+        kind: 'llm',
+        label: 'Limits',
+        config: { maxOutputTokens: '2,000', cap: '$0.05', exit: 'last != ""' },
+      },
+      [],
+      { failureTarget: 'Review' }
+    );
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-exec-on-cap"]')?.textContent)
+    ).toContain('harness.workflow.inspector.exec.onCap');
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-exec-exit-help"]')?.textContent)
+    ).toContain('harness.workflow.inspector.exec.exitHelp');
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent)
+    ).toContain('harness.workflow.inspector.exec.onFailure');
+    expect(
+      normalizeText(root.querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent)
+    ).toContain('name=Review');
+
+    const maxOut = root.querySelector('[data-testid="inspector-exec-max-out"] input') as HTMLInputElement;
+    const cap = root.querySelector('[data-testid="inspector-exec-cap"] input') as HTMLInputElement;
+    const retries = root.querySelector('[data-testid="inspector-exec-retries"] input') as HTMLInputElement;
+    const retrySeconds = root.querySelector('[data-testid="inspector-exec-retry-seconds"] input') as HTMLInputElement;
+    const timeout = root.querySelector('[data-testid="inspector-timeout-minutes"] input') as HTMLInputElement;
+    expect(maxOut.type).toBe('number');
+    expect(maxOut.value).toBe('2000');
+    expect(cap.type).toBe('number');
+    expect(cap.value).toBe('0.05');
+    expect(retries.value).toBe('0');
+    expect(retrySeconds.value).toBe('30');
+    expect(timeout.value).toBe('');
+
+    retries.value = '2';
+    retries.dispatchEvent(new Event('input'));
+    expect((patches.at(-1)!.patch.config as Record<string, unknown>)['retries']).toBe(2);
+    retrySeconds.value = '45';
+    retrySeconds.dispatchEvent(new Event('input'));
+    expect((patches.at(-1)!.patch.config as Record<string, unknown>)['retrySeconds']).toBe(45);
+    timeout.value = '5';
+    timeout.dispatchEvent(new Event('input'));
+    expect((patches.at(-1)!.patch.config as Record<string, unknown>)['timeoutMinutes']).toBe(5);
+
+    const noRoute = mount({ id: 'llm-end', kind: 'llm' });
+    await settleFixture(noRoute);
+    expect(
+      normalizeText(
+        harnessRoot(noRoute).querySelector('[data-testid="inspector-exec-on-failure"]')?.textContent
+      )
+    ).toContain('harness.workflow.inspector.exec.onFailureEnds');
   });
 
   it('offers agent options for agent blocks', async () => {

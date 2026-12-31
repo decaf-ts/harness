@@ -195,6 +195,10 @@ export class WorkflowRun extends Model {
   @prop()
   approved?: boolean;
 
+  /** A call had no known price while a cap of a block or of the run was set. */
+  @prop()
+  capUnknown?: boolean;
+
   /** Workspace the agents of the run work in. */
   @prop()
   workspaceId?: string;
@@ -251,6 +255,8 @@ export class WorkflowRun extends Model {
     output?: string;
     branch?: string;
     error?: string;
+    attempts?: number;
+    routed?: boolean;
     cards?: { id: string; title: string }[];
   }>;
 

@@ -1594,6 +1594,9 @@ export class AgenticRunService extends Service {
             ...(state.block ? { blockId: state.block.blockId } : {}),
             ...(state.taskId ? { taskId: state.taskId } : {}),
             ...(state.attempt ? { attempt: state.attempt } : {}),
+            ...(state.requestedOutputCap !== undefined
+              ? { maxTokens: this.outputLimitFor(state, runtime) }
+              : {}),
             signal: state.controller.signal,
             ...(state.onChunk ? { onChunk: state.onChunk } : {}),
             ...(state.credentialScope ? state.credentialScope : {}),

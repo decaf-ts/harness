@@ -22,7 +22,7 @@ export interface WorkflowStageEdgeView {
   id: string;
   from: string;
   to: string;
-  branch?: 'true' | 'false';
+  branch?: 'true' | 'false' | 'failed';
   path: string;
   labelX: number;
   labelY: number;
