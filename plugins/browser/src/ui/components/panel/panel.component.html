@@ -1,4 +1,4 @@
-<div #root [class]="elementClass()" data-testid="browser-panel" (keydown.escape)="handleEscape($event)">
+<div #root [class]="elementClass()" data-testid="browser-panel">
   @if (showTabs()) {
     <div [class]="theme.tabs" data-testid="browser-tabs">
       <div [class]="theme.tabsList" role="tablist" [attr.aria-label]="'browser.tabs' | translate">
@@ -79,7 +79,6 @@
 
     <div [class]="theme.addressWrap">
       <ngx-decaf-button
-        #permButton
         type="button"
         [unstyled]="true"
         [className]="permDot() ? theme.toolButtonWithDot : theme.toolButton"
@@ -419,88 +418,78 @@
     </div>
   }
 
-  @if (permModal()) {
-    <div [class]="theme.modalOverlay" data-testid="browser-perm-modal">
-      <div [class]="theme.modalPanel" role="dialog" aria-modal="true" [attr.aria-label]="permModalTitle()">
-        <div [class]="theme.modalHeader">
-          <span [class]="theme.modalTitle">{{ permModalTitle() }}</span>
+  <ngx-decaf-harness-modal [(open)]="permModal" [title]="permModalTitle()">
+    <div data-testid="browser-perm-modal">
+      @if (currentPermState(); as state) {
+        <div [class]="theme.permHead">
+          <div [class]="theme.permCellLabel">
+            <span [class]="theme.permSection">{{ 'browser.sitePermissions' | translate }}</span>
+          </div>
           <ngx-decaf-button
             type="button"
-            [unstyled]="true"
-            [className]="theme.modalClose"
-            [ariaLabel]="'browser.perm.close' | translate"
-            data-testid="browser-perm-close"
-            (clickEvent)="closePermissionsModal()"
+            color="default"
+            fill="outline"
+            size="small"
+            data-testid="browser-perm-reset"
+            (clickEvent)="handlePermReset()"
           >
-            <ngx-decaf-icon name="x" [size]="16" aria-hidden="true" />
+            {{ 'browser.perm.reset' | translate }}
           </ngx-decaf-button>
         </div>
-        <div [class]="theme.modalBody">
-          @if (currentPermState(); as state) {
-            <div [class]="theme.permHead">
-              <div [class]="theme.permCellLabel">
-                <span [class]="theme.permSection">{{ 'browser.sitePermissions' | translate }}</span>
+        @if (state.shared) {
+          <div [class]="theme.permNote">{{ 'browser.perm.modalNote' | translate }}</div>
+        }
+        @if (state.insecure) {
+          <div [class]="theme.permNote">{{ 'browser.perm.insecureNote' | translate }}</div>
+        }
+        <div role="table" [attr.aria-label]="'browser.sitePermissions' | translate">
+          @for (row of state.items; track row.id) {
+            @let descKey = permDescriptionKey(row.id);
+            @let desc = permDescription(row.id);
+            @let descId = 'browser-perm-desc-' + row.id;
+            <div role="row" [class]="theme.permRow" data-testid="browser-perm-row">
+              <div role="cell" [class]="theme.permCellLabel">
+                <span [class]="theme.permIcon" aria-hidden="true">
+                  <ngx-decaf-icon [name]="permIcon(row.id)" [size]="16" aria-hidden="true" />
+                </span>
+                <span [class]="theme.permLabel">{{ permRowLabel(row.id) }}</span>
+                @if (row.id === failedPermId()) {
+                  <div [class]="theme.permFail" data-testid="browser-perm-fail">{{ permFailText(row.id) }}</div>
+                }
               </div>
-              <button type="button" [class]="theme.cardButton" data-testid="browser-perm-reset" (click)="handlePermReset()">
-                {{ 'browser.perm.reset' | translate }}
-              </button>
-            </div>
-            @if (state.shared) {
-              <div [class]="theme.permNote">{{ 'browser.perm.modalNote' | translate }}</div>
-            }
-            @if (state.insecure) {
-              <div [class]="theme.permNote">{{ 'browser.perm.insecureNote' | translate }}</div>
-            }
-            <div role="table" [attr.aria-label]="'browser.sitePermissions' | translate">
-              @for (row of state.items; track row.id) {
-                @let descKey = permDescriptionKey(row.id);
-                @let desc = permDescription(row.id);
-                @let descId = 'browser-perm-desc-' + row.id;
-                <div role="row" [class]="theme.permRow" data-testid="browser-perm-row">
-                  <div role="cell" [class]="theme.permCellLabel">
-                    <span [class]="theme.permIcon" aria-hidden="true">
-                      <ngx-decaf-icon [name]="permIcon(row.id)" [size]="16" aria-hidden="true" />
-                    </span>
-                    <span [class]="theme.permLabel">{{ permRowLabel(row.id) }}</span>
-                    @if (row.id === failedPermId()) {
-                      <div [class]="theme.permFail" data-testid="browser-perm-fail">{{ permFailText(row.id) }}</div>
-                    }
-                  </div>
-                  <div role="cell" [class]="theme.permCellControl">
-                    @if (permRowEditable(row, state)) {
-                      <select
-                        [class]="theme.permSelect"
-                        [attr.aria-label]="permRowLabel(row.id)"
-                        [attr.aria-describedby]="descKey !== undefined ? descId : null"
-                        (change)="handlePermChange(row.id, $event)"
-                      >
-                        <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
-                        <option value="granted" [selected]="row.setting === 'granted'">{{ 'browser.perm.allow' | translate }}</option>
-                        <option value="denied" [selected]="row.setting === 'denied'">{{ 'browser.perm.block' | translate }}</option>
-                      </select>
-                    } @else {
-                      <select
-                        [class]="theme.permSelect"
-                        [attr.aria-label]="permRowLabel(row.id)"
-                        [attr.title]="state.insecure ? ('browser.perm.insecureRow' | translate) : ('browser.perm.unsupported' | translate)"
-                        disabled
-                        tabindex="-1"
-                      >
-                        <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
-                      </select>
-                    }
-                  </div>
-                  @if (descKey !== undefined && desc !== null) {
-                    <span [id]="descId" [class]="theme.permDesc">{{ desc }}</span>
-                  }
-                </div>
+              <div role="cell" [class]="theme.permCellControl">
+                @if (permRowEditable(row, state)) {
+                  <select
+                    [class]="theme.permSelect"
+                    [attr.aria-label]="permRowLabel(row.id)"
+                    [attr.aria-describedby]="descKey !== undefined ? descId : null"
+                    (change)="handlePermChange(row.id, $event)"
+                  >
+                    <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
+                    <option value="granted" [selected]="row.setting === 'granted'">{{ 'browser.perm.allow' | translate }}</option>
+                    <option value="denied" [selected]="row.setting === 'denied'">{{ 'browser.perm.block' | translate }}</option>
+                  </select>
+                } @else {
+                  <select
+                    [class]="theme.permSelect"
+                    [attr.aria-label]="permRowLabel(row.id)"
+                    [attr.title]="state.insecure ? ('browser.perm.insecureRow' | translate) : ('browser.perm.unsupported' | translate)"
+                    disabled
+                    tabindex="-1"
+                  >
+                    <option value="prompt" [selected]="row.setting === 'prompt'">{{ 'browser.perm.ask' | translate }}</option>
+                  </select>
+                }
+              </div>
+              @if (descKey !== undefined && desc !== null) {
+                <span [id]="descId" [class]="theme.permDesc">{{ desc }}</span>
               }
             </div>
-          } @else {
-            <div [class]="theme.permLoading" role="status" aria-busy="true">{{ 'browser.perm.loading' | translate }}</div>
           }
         </div>
-      </div>
+      } @else {
+        <div [class]="theme.permLoading" role="status" aria-busy="true">{{ 'browser.perm.loading' | translate }}</div>
+      }
     </div>
-  }
+  </ngx-decaf-harness-modal>
 </div>
