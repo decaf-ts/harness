@@ -344,7 +344,7 @@ src/ui/        what belongs to no plugin, consumed through its remaining @harnes
   testing/     test support and fixtures for the screen specs
 plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated)
   audit/       append-only activity trail from core events, read controllers, page and rail badge
-  board/       the board page, its new-task window and the orchestration views (`/orchestration/:workspaceId`), reading the task store through the task engine, plus the local board source; default plugin
+  board/       the board page (column head and its `...` menu: rename, move left/right, hide, all columns), its new-task window and the orchestration views (`/orchestration/:workspaceId`), reading the task store through the task engine, plus the local board source, and the settings section `/settings/board` (group AI and agents) where the columns are created, edited, hidden, moved, reset or deleted, with its shared form `BoardColumnForm` in `@decaf-ts/harness-board/shared`; default plugin
   board-github/ GitHub board source for the board page
   board-jira/  Jira board source for the board page
   browser/     agent browser tools, live screencast panel, site permissions and the browser settings section; the view and install progress are
