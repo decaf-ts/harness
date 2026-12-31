@@ -15,6 +15,9 @@ import { withHarnessContext } from "../context";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import type { SubagentService } from "../subagent/SubagentService";
+import type { TaskFlowService } from "../task/TaskFlowService";
+import type { TaskService } from "../task/TaskService";
+import type { TaskView } from "../task/types";
 import type { InstructionLoadResult } from "../context/types";
 import { isPathInside, realTarget } from "../tools/FileSystemService";
 import type { HarnessJobService, JobViewLike } from "../tools/builtin/job.service";
@@ -52,6 +55,10 @@ export interface SessionInfoParts {
   jobs?: HarnessJobService;
   /** The session log used to prove the conversation exists. */
   sessions?: SessionLogService;
+  /** Tasks of the conversations: the open talks a conversation asked for. */
+  tasks?: Pick<TaskService, "list" | "get">;
+  /** The task flow, which cancels a talk. */
+  flow?: Pick<TaskFlowService, "cancel">;
 }
 
 function toPosix(path: string): string {
@@ -130,8 +137,10 @@ export class SessionInfoService extends Service {
   /**
    * @description List what runs in the background for a conversation, and how many tasks ended
    * @summary Running commands are those the job registry reports with this conversation as owner
-   * (a command of no conversation is left out); running agents are every active descendant.
-   * `ended` counts the commands that ended plus the durable descendants that are not active.
+   * (a command of no conversation is left out); running agents are every active descendant;
+   * after them come the open talks this conversation asked for, each labelled
+   * `<agent>: <title>`. `ended` counts the commands that ended plus the durable
+   * descendants that are not active.
    * @param {string} sessionId - the conversation id.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionTasksAnswer>} the running tasks and the count of ended ones.
@@ -173,6 +182,15 @@ export class SessionInfoService extends Service {
           })
         )
       : [];
+    const runningTalks = (await this.openTalks(sessionId, ...args)).map(
+      (task): SessionTaskInfo => ({
+        id: task.id,
+        kind: "subagent",
+        label: `${task.agentName}: ${task.title}`,
+        startedAt: task.createdAt,
+        stopping: false,
+      })
+    );
     const endedAgents = subagents
       ? (await collectDescendants(subagents, sessionId, ...args)).filter(
           (child) => !child.active
@@ -180,18 +198,59 @@ export class SessionInfoService extends Service {
       : 0;
     log.debug(`Listed tasks of session "${sessionId}"`);
     return {
-      running: [...runningCommands, ...runningAgents],
+      running: [...runningCommands, ...runningAgents, ...runningTalks],
       ended: endedCommands + endedAgents,
     };
   }
 
+  /** The open talks this conversation asked for, with the name of the agent that answers each. */
+  private async openTalks(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Array<TaskView & { agentName: string }>> {
+    const tasks = this.parts.tasks;
+    if (!tasks) return [];
+    const rows = await tasks
+      .list({ kinds: ["talk"], requesterSessionId: sessionId }, ...args)
+      .catch(() => [] as TaskView[]);
+    const open = rows.filter(
+      (task) => task.status !== "done" && task.status !== "cancelled"
+    );
+    const named: Array<TaskView & { agentName: string }> = [];
+    for (const task of open) {
+      named.push({
+        ...task,
+        agentName: await this.agentName(task.agentProfileId, ...args),
+      });
+    }
+    return named;
+  }
+
+  /** Name of an agent profile, or its id when the profile cannot be read. */
+  private async agentName(
+    agentProfileId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    if (!agentProfileId) return "agent";
+    try {
+      const profiles = Service.get<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      const view = await profiles.getStored(agentProfileId, ...args);
+      return view?.name || agentProfileId;
+    } catch {
+      return agentProfileId;
+    }
+  }
+
   /**
    * @description Stop one background task of a conversation
-   * @summary A command is stopped only when its owner is this conversation; an agent only when it
-   * is a descendant. Every refusal (another conversation's task, a task of none, a non-descendant
-   * agent or an unknown id) is the same `404` and stops nothing.
+   * @summary A command is stopped only when its owner is this conversation; an open talk only
+   * when this conversation asked for it (the task flow cancels it as the person's stop); an
+   * agent only when it is a descendant. Every refusal (another conversation's task, a task of
+   * none, a non-descendant agent or an unknown id) is the same `404` and stops nothing.
    * @param {string} sessionId - the conversation id.
-   * @param {string} taskId - job id of a command or child session id of an agent.
+   * @param {string} taskId - job id of a command, task id of a talk or child session id of an agent.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
    * @return {Promise<SessionTaskStopAnswer>} `{ stopped: false }` when the task had already ended.
    * @throws {HarnessError} `SessionNotFoundError` (404) for an unknown conversation;
@@ -221,6 +280,23 @@ export class SessionInfoService extends Service {
         log.debug(`Stop requested for command "${taskId}"`);
         return { stopped: outcome === "requested" };
       }
+    }
+    const talk = await this.parts.tasks
+      ?.get(taskId, ...args)
+      .catch(() => undefined);
+    if (talk && talk.kind === "talk" && talk.requesterSessionId === sessionId) {
+      if (talk.status === "done" || talk.status === "cancelled") {
+        return { stopped: false };
+      }
+      const flow = this.parts.flow;
+      if (!flow) throw taskNotFound(taskId);
+      await flow.cancel(
+        taskId,
+        { by: "person", reason: "stopped by the person" },
+        ...args
+      );
+      log.debug(`Stop requested for talk "${taskId}"`);
+      return { stopped: true };
     }
     const subagents = this.parts.subagents;
     if (!subagents) throw taskNotFound(taskId);

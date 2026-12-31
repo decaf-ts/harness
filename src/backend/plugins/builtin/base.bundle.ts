@@ -1337,6 +1337,8 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
           subagents,
           jobs,
           sessions: ctx.sessions,
+          tasks: Service.get<TaskService>("harness-tasks"),
+          flow: Service.get<TaskFlowService>("harness-task-flow"),
         },
         ctx.context
       )

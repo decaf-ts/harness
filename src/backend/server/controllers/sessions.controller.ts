@@ -61,6 +61,7 @@ import type {
 import { isFeedbackCategory } from "../../../shared/commands/types";
 import { recordFeedback } from "../../core/session/feedback";
 import type { SessionLogService } from "../../core/session/SessionLogService";
+import type { AgentProfileService } from "../../core/studio/AgentProfileService";
 import type { AgentLoopService } from "../../core/agent/AgentLoopService";
 import type { PermissionPresetService } from "../../core/interaction/PermissionPresetService";
 import {
@@ -411,6 +412,9 @@ export class SessionsController {
 
   /**
    * @description Pending tool approvals of a session and of its children
+   * @summary A request whose session is not `id` and belongs to an agent
+   * answers a copy whose `reason` begins with the name of that agent, or is
+   * only the name when there was no reason; the stored request does not change.
    * @param {string} id - the session id.
    * @return {Promise<ApprovalRequest[]>} pending requests, oldest first.
    */
@@ -431,7 +435,35 @@ export class SessionsController {
         return false;
       })
     );
-    return pending.filter((_, index) => shown[index]);
+    const visible = pending.filter((_, index) => shown[index]);
+    return Promise.all(
+      visible.map(async (request) => {
+        if (!request.sessionId || request.sessionId === id) return request;
+        const session = await this.sessionLog
+          ?.getSession(request.sessionId)
+          .catch(() => undefined);
+        const agentProfileId = session?.agentProfileId;
+        if (!agentProfileId) return request;
+        const name = await this.agentName(agentProfileId);
+        return {
+          ...request,
+          reason: request.reason ? `${name}: ${request.reason}` : name,
+        };
+      })
+    );
+  }
+
+  /** Display name of an agent profile, or its id when the profiles cannot be read. */
+  private async agentName(agentProfileId: string): Promise<string> {
+    try {
+      const profiles = CoreService.get<AgentProfileService>(
+        "harness-agent-profiles"
+      );
+      const view = await profiles.getStored(agentProfileId);
+      return view?.name || agentProfileId;
+    } catch {
+      return agentProfileId;
+    }
   }
 
   /**
