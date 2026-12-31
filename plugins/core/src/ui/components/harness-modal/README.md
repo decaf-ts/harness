@@ -35,6 +35,8 @@ caller owns the content and the `open` state. Exported from `@decaf-ts/harness-c
 | `size` | input, `"default"` | `small`, `default`, `large`, `xlarge`, `expand` or `full`. |
 | `headless` | input, `false` | Default content alone in the dialog: no header, close button, body region, footer or handle. |
 | `fullscreenToggle`, `resizable` | input, `false` | Header toggle and corner resize handle (drag, or arrow keys on it). No handle when headless, fullscreen or `size="full"`. |
+| `maxHeight` | input, `"inherit"` | `"inherit"` limits the height by the `size` preset (its width × 1.2, never past the screen); `"auto"` grows with the content up to the screen. Fullscreen and a resize go past the limit. |
+| `bodySize` | input, `"default"` | `"blank"` drops the body and side padding, so the content reaches the dialog edges (as the decaf card `blank` size); header and footer keep theirs. The content may shrink to the dialog, so one with its own scroll area scrolls inside itself; otherwise the body scrolls. |
 | `backdropBlur` | input, `true` | Blur of the page behind the mask. |
 | `shortcutModal` | input | Shortcut scope, written to `data-shortcut-modal`. |
 | `closeLabel`, `expandLabel`, `collapseLabel` | input | Replace the translated button labels, as given. |
@@ -148,6 +150,7 @@ names the dialog and meaningful text in the content and footer.
 | Input | Type | Default | Required |
 | --- | --- | --- | --- |
 | `backdropBlur` | `boolean` | `true` | no |
+| `bodySize` | `"default" \| "blank"` | `"default"` | no |
 | `className` | `string` | `""` | no |
 | `closeDisabled` | `boolean` | `false` | no |
 | `closeLabel` | `string \| undefined` | `undefined` | no |
@@ -160,6 +163,7 @@ names the dialog and meaningful text in the content and footer.
 | `fullscreenToggle` | `boolean` | `false` | no |
 | `headless` | `boolean` | `false` | no |
 | `locale` | `string` | `""` | no |
+| `maxHeight` | `"inherit" \| "auto"` | `"inherit"` | no |
 | `open` | `boolean` | `false` | no |
 | `refreshing` | `boolean` | `false` | no |
 | `resizable` | `boolean` | `false` | no |

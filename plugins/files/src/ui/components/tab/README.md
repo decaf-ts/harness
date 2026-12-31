@@ -43,6 +43,7 @@ carries `@Dynamic()` and OnPush, and follows the media service's dark palette.
 | `workspaceId` | input, default `null` | Registered workspace whose files are shown. A change aborts requests, closes the stream, clears the tree/search/file view and lists the root of the new workspace; `null` renders the pick-a-workspace line without requests. |
 | `workspacePath` | input, default `""` | Absolute workspace root; the root row shows its folder name with the full path in its `title`, `Copy path` builds the absolute path from it, and it keys the search preferences. |
 | `focusRequest` | input, default `null` | A new value (number or string) opens the search bar and focuses the field after the render, including on mount. |
+| `hiddenControls` | input, default `[]` | Controls of the open file to leave out: `path`, `save` (Ctrl+S still saves), `reload`, `tree` (no folder toggle, tree, tree header or search). |
 | `fileSelected` | output | Emits the activated `WorkspaceFilesListEntry` when a file opens. |
 
 `workspaceId` changes reset state; the component holds one listing record

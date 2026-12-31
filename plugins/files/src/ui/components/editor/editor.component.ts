@@ -111,6 +111,8 @@ export class DcfHarnessFileEditorComponent implements OnInit {
   readonly leading = input<TemplateRef<unknown> | null>(null);
   /** What the host puts after them: refresh, tree control and close. */
   readonly trailing = input<TemplateRef<unknown> | null>(null);
+  /** Whether the save button is left out of the bar; Ctrl+S still saves. */
+  readonly hideSave = input(false);
   /** A link of the preview names another file of the workspace. */
   readonly openPath = output<string>();
   /** Lines to put on screen and mark, from the host's open request. */

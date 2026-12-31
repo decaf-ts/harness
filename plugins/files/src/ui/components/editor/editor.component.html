@@ -60,7 +60,7 @@
         {{ 'harness.workspaces.files.editor.readOnly' | translate }}
       }
     </span>
-    @if (writable()) {
+    @if (writable() && !hideSave()) {
       <ngx-decaf-button
         type="button"
         [unstyled]="true"

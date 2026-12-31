@@ -3802,6 +3802,11 @@
         "default": null,
         "required": true
       },
+      "hideSave": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "leading": {
         "type": "TemplateRef<unknown> | null",
         "default": "null",
@@ -7161,6 +7166,11 @@
         "default": "true",
         "required": false
       },
+      "bodySize": {
+        "type": "\"default\" | \"blank\"",
+        "default": "\"default\"",
+        "required": false
+      },
       "className": {
         "type": "string",
         "default": "\"\"",
@@ -7219,6 +7229,11 @@
       "locale": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "maxHeight": {
+        "type": "\"inherit\" | \"auto\"",
+        "default": "\"inherit\"",
         "required": false
       },
       "open": {
@@ -10794,6 +10809,11 @@
       "focusRequest": {
         "type": "number | string | null",
         "default": "null",
+        "required": false
+      },
+      "hiddenControls": {
+        "type": "readonly (\"path\" | \"save\" | \"reload\" | \"tree\")[]",
+        "default": "[]",
         "required": false
       },
       "locale": {

@@ -82,13 +82,16 @@ Layout and behavior:
   View diff/copies/Revert/Cherry-pick, infinite scroll pages of 100 up to 1000 (the backend cap),
   a loading row and a Retry row on error; opening View diff closes the graph and shows the commit.
 - Open file (row arrow and file menu "Open file"): opens the harness modal
-  (`ngx-decaf-harness-modal`, `size="large"`, title = workspace-relative path) showing the Files
+  (`ngx-decaf-harness-modal`, `size="large"`, resizable and with the fullscreen toggle, no fixed height, title =
+  workspace-relative path) showing the Files
   plugin viewer (`ngx-decaf-harness-workspace-files-tab`) with an `openRequest` for the path when
   the files plugin is active (`GIT_HOST.openFile` present). It reuses the tab viewer: edit, preview,
   save, drafts, quotes and the unsaved buffer keyed by the workspace root. Closing asks the viewer
   (`canClose()`); when the viewer refuses (unsaved text with the files setting `askUnsaved` on),
   the modal opens again on the same file with a new request token. With `askUnsaved` off the
   unsaved text stays in the page buffer, so closing never drops it silently.
+  The modal uses `bodySize="blank"` and passes `hiddenControls="['path', 'tree']"` to the files tab:
+  the title already names the file, and no tree or search shows.
 - Session history replaces the body with Back to changes, `ngx-decaf-harness-git-session` filters
   and the session preview diff (resizable, redaction and reading views); the operation count badge
   stays.

@@ -163,6 +163,17 @@ export class DcfHarnessModalComponent
   readonly headless = input(false);
   /** Width preset of the dialog. */
   readonly size = input<HarnessModalSize>("default");
+  /**
+   * Padding of the body, like the body size of the decaf card: `blank` lets the content reach the
+   * dialog edges, with the header and footer keeping their own padding.
+   */
+  readonly bodySize = input<"default" | "blank">("default");
+  /**
+   * How tall the dialog may grow with its content: `inherit` stops at the limit that follows the
+   * {@link size} preset (its width × 1.2), `auto` goes on up to the screen. Fullscreen and a resize
+   * go past the limit.
+   */
+  readonly maxHeight = input<"inherit" | "auto">("inherit");
   /** Whether the header offers the fullscreen toggle. */
   readonly fullscreenToggle = input(false);
   /** Whether the user can resize the dialog, by dragging its handle or with the arrow keys on it. */
@@ -244,6 +255,12 @@ export class DcfHarnessModalComponent
     if (this.fullscreen()) return this.theme.fullscreen;
     return this.activeSize() ? this.theme.resized : this.theme.size[this.size()];
   });
+  /** The one theme class string that limits the height of the dialog now. */
+  readonly heightClass = computed(() =>
+    this.maxHeight() === "auto" || this.fullscreen() || this.activeSize()
+      ? this.theme.uncapped
+      : this.theme.heightCap[this.size()]
+  );
   /** Caller label of the fullscreen toggle in its current state. */
   readonly fullscreenLabel = computed(() =>
     this.fullscreen() ? this.collapseLabel() : this.expandLabel()

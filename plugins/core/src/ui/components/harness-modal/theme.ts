@@ -59,12 +59,20 @@ export interface IHarnessModalTheme {
   readonly dialog: string;
   readonly windowed: string;
   readonly size: Readonly<Record<HarnessModalSize, string>>;
+  /** Height limit of each `size` preset (its width × 1.2), used by `maxHeight="inherit"`. */
+  readonly heightCap: Readonly<Record<HarnessModalSize, string>>;
+  /** Height limit of the screen: `maxHeight="auto"`, fullscreen and a resized dialog. */
+  readonly uncapped: string;
   readonly fullscreen: string;
   readonly resized: string;
   readonly minSize: IModalSize;
   readonly resizeStep: number;
   readonly resizeLargeStep: number;
   readonly framed: string;
+  /** Framed dialog with `bodySize="blank"`: no padding of its own; header and footer keep theirs. */
+  readonly framedBlank: string;
+  /** Body with `bodySize="blank"`: no padding or margins; hands its height limit to the content. */
+  readonly bodyBlank: string;
   readonly headless: string;
   readonly header: string;
   readonly heading: string;
@@ -92,7 +100,7 @@ export const harnessModalTheme = {
   overlayInset: 'p-4',
   overlayBlur: 'backdrop-blur-sm',
   dialog:
-    'relative flex max-h-full w-full flex-col bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] outline-none',
+    'relative flex w-full flex-col bg-[var(--dcf-harness-color-bg-elevated)] text-[var(--dcf-harness-fg)] outline-none',
   windowed: 'rounded-xl border border-[var(--dcf-harness-color-border)] shadow-2xl',
   size: {
     small: 'max-w-sm',
@@ -102,12 +110,23 @@ export const harnessModalTheme = {
     expand: 'max-w-6xl',
     full: 'h-full max-w-full',
   },
+  heightCap: {
+    small: 'max-h-[min(100%,28.8rem)]',
+    default: 'max-h-[min(100%,38.4rem)]',
+    large: 'max-h-[min(100%,50.4rem)]',
+    xlarge: 'max-h-[min(100%,67.2rem)]',
+    expand: 'max-h-[min(100%,86.4rem)]',
+    full: 'max-h-full',
+  },
+  uncapped: 'max-h-full',
   fullscreen: 'h-dvh max-w-none',
   resized: 'max-w-full shrink-0',
   minSize: { width: 320, height: 200 },
   resizeStep: 16,
   resizeLargeStep: 64,
   framed: 'gap-4 overflow-hidden p-5',
+  framedBlank: 'overflow-hidden [&>header]:p-5 [&>footer]:p-5',
+  bodyBlank: 'flex min-h-0 flex-1 flex-col overflow-auto rounded-b-xl [&>*]:min-h-0',
   headless: 'overflow-auto',
   header: 'flex shrink-0 items-start justify-between gap-3',
   heading: 'min-w-0 flex-1',
@@ -120,5 +139,5 @@ export const harnessModalTheme = {
   footer:
     'flex shrink-0 flex-wrap items-center justify-end gap-2 [&>div[dcfmodalfooter]:not([class])]:contents',
   resizeHandle:
-    'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center rounded-tl-md rounded-br-xl text-[var(--dcf-harness-fg-muted)] select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-fg)] [&>*]:rotate-90',
+    'absolute right-0 bottom-0 flex size-6 cursor-nwse-resize touch-none items-center justify-center rounded-tl-md rounded-br-xl text-[var(--dcf-harness-fg-muted)] select-none focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--dcf-harness-fg)]',
 } as const satisfies IHarnessModalTheme;

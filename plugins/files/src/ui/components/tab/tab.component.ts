@@ -327,6 +327,12 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   /** Puts this tab in a pane at the right, or joins it with the pane beside it. */
   readonly setSplit = input<((on: boolean) => void) | undefined>(undefined);
 
+  /**
+   * Controls of the open file the caller leaves out: `path` (the path field), `save`, `reload` and
+   * `tree` (the folder toggle; the tree, its header and its search never show).
+   */
+  readonly hiddenControls = input<readonly ("path" | "save" | "reload" | "tree")[]>([]);
+
   /** The tree alone, in the side menu: a file opens in the right panel, never in this tab. */
   readonly treeOnly = input(false);
   /** Title of the first line of the tree alone (the repository name, once); empty draws no first line. */
@@ -477,7 +483,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
 
   /** A file tab with its tree closed shows the file alone. */
   protected readonly headerShown = computed(
-    () => !this.tabs || !this.currentFile() || this.treeVisible()
+    () =>
+      !this.hiddenControls().includes("tree") &&
+      (!this.tabs || !this.currentFile() || this.treeVisible())
   );
   /** Root theme classes joined with caller classes. */
   readonly elementClass = computed(() =>
@@ -514,7 +522,9 @@ export class HarnessWorkspaceFilesTab implements IDecafComponent {
   );
   /** Whether the tree pane renders. */
   protected readonly treeShown = computed(
-    () => !this.currentFile() || this.treeVisible()
+    () =>
+      !this.hiddenControls().includes("tree") &&
+      (!this.currentFile() || this.treeVisible())
   );
   /** Whether any directory has a failure state. */
   protected readonly hasLevelError = computed(() =>

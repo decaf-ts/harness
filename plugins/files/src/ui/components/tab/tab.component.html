@@ -673,6 +673,7 @@
               (openPath)="openPathFromView($event)"
               [leading]="filePathTpl"
               [trailing]="fileControlsTpl"
+              [hideSave]="hiddenControls().includes('save')"
             />
           } @else {
             <ngx-decaf-harness-file-preview
@@ -700,6 +701,9 @@
   />
 
   <ng-template #filePathTpl>
+    @if (hiddenControls().includes('path')) {
+      <span [class]="theme.filePathSpacer"></span>
+    } @else {
     <input
       type="text"
       spellcheck="false"
@@ -712,9 +716,11 @@
       (keydown.escape)="$event.stopPropagation(); handlePathReset($event)"
       (blur)="handlePathReset($event)"
     />
+    }
   </ng-template>
 
   <ng-template #fileControlsTpl>
+    @if (!hiddenControls().includes('reload')) {
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -726,6 +732,7 @@
     >
       <ngx-decaf-icon name="refresh" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
+    }
     @if (openRequest() && setSplit()) {
       <ngx-decaf-button
         type="button"
@@ -741,6 +748,7 @@
         <ngx-decaf-icon [name]="split() ? 'square' : 'layout-columns'" [size]="16" aria-hidden="true" />
       </ngx-decaf-button>
     }
+    @if (!hiddenControls().includes('tree')) {
     <ngx-decaf-button
       type="button"
       [unstyled]="true"
@@ -753,6 +761,7 @@
     >
       <ngx-decaf-icon [name]="treeVisible() ? 'folder-open' : 'folder'" [size]="16" aria-hidden="true" />
     </ngx-decaf-button>
+    }
     @if (!hostedInTabs) {
       <ngx-decaf-button
         type="button"

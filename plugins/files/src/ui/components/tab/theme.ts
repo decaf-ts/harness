@@ -83,6 +83,8 @@ export interface IHarnessWorkspaceFilesTabTheme {
   readonly filePane: string;
   readonly fileHeader: string;
   readonly filePath: string;
+  /** Takes the place of a hidden path field, so the controls stay at the end. */
+  readonly filePathSpacer: string;
   readonly fileBody: string;
 }
 
@@ -188,5 +190,6 @@ export const harnessWorkspaceFilesTabTheme = {
     'flex min-w-0 shrink-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1.5 dark:border-[var(--dcf-harness-color-border)]',
   filePath:
     'min-w-0 flex-1 rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-gray-700 hover:border-[var(--dcf-harness-color-border)] focus:border-[var(--dcf-harness-alias-border-focus)] focus:outline-none dark:text-gray-200',
+  filePathSpacer: 'min-w-0 flex-1',
   fileBody: 'flex min-h-0 flex-1 flex-col overflow-auto',
 } as const satisfies IHarnessWorkspaceFilesTabTheme;

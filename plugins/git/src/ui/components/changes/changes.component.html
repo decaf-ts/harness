@@ -285,15 +285,19 @@
     (openChange)="onFileModalOpen($event)"
     [title]="fileModalPath()"
     size="large"
+    bodySize="blank"
+    [resizable]="true"
+    [fullscreenToggle]="true"
     data-testid="git-file-modal"
   >
     @if (fileModalOpen() && fileModalPath()) {
       <ngx-decaf-harness-workspace-files-tab
         #fileTab
-        class="flex h-[70vh] min-h-0 min-w-0 flex-col"
+        class="flex! min-w-0 flex-col"
         [workspaceId]="workspaceId() ?? null"
         [workspacePath]="workspacePath()"
         [openRequest]="fileModalRequest()"
+        [hiddenControls]="['path', 'tree']"
       />
     }
   </ngx-decaf-harness-modal>

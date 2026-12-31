@@ -83,12 +83,14 @@ closing a box clears the draft on the anchor line change as before.
 ### Open file from Changes in a modal
 
 The row Open arrow and the file menu "Open file" open `ngx-decaf-harness-modal`
-(`size="large"`, title = workspace-relative path) with the Files viewer
+(`size="large"`, resizable, fullscreen toggle, no fixed height, title = workspace-relative path) with the Files viewer
 (`ngx-decaf-harness-workspace-files-tab`) and an `openRequest` for the path. Reuse that
 viewer; never write a second file viewer. Closing asks the viewer `canClose()`; when it
 refuses (unsaved text with the files setting `askUnsaved` on) the modal opens again on
 the same file with a new request token. With `askUnsaved` off the unsaved text stays in
 the shared page buffer, so closing never drops it silently.
+The modal uses `bodySize="blank"` and passes `hiddenControls="['path', 'tree']"` to the files tab:
+the title already names the file, and no tree or search shows.
 
 ### Changes list look
 
