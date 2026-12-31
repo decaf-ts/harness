@@ -268,7 +268,8 @@ export interface WorkflowExecutorOptions {
    * @description Whether a pause was asked, asked before each block and in the
    * wait of a try
    * @summary `true` ends the loop with `status: "paused"` and the state as it
-   * is; the block at work always finishes first. A block paused in a retry
+   * is; the block at work always finishes first, and a pause asked before the
+   * end wins over a gate that still waits. A block paused in a retry
    * wait keeps a `pending` result with the tries and cost so far, ends its
    * live block as `pending`, and the resume accumulates onto that spend.
    */
@@ -613,11 +614,15 @@ class BlockStoppedError extends WorkflowRunError {}
 
 /**
  * @description Execute a validated workflow document.
- * @summary Walks the topological order, running each reachable block by kind,
- * interpolating `{{...}}` templates, recording per-block cost through the
- * {@link WorkflowCostSink}, emitting `workflow/*` events, and pausing at human
- * gates. Supply `prior` state (and `approvals`) to resume a paused run. Throws
- * {@link WorkflowValidationError} when the document is invalid.
+ * @summary Runs ready blocks in the order of `validation.order`, letting
+ * blocks in different paths of one `parallel` work at the same time under its
+ * `atOnce` limit and giving each block what the taken edges into it passed;
+ * each block is run by kind, interpolating `{{...}}` templates, recording
+ * per-block cost through the {@link WorkflowCostSink}, emitting `workflow/*`
+ * events, and waiting at human gates while other paths go on. Supply `prior`
+ * state (and `approvals`, or `answers` for a gate answered while it runs) to
+ * resume a paused run. Throws {@link WorkflowValidationError} when the document
+ * is invalid.
  *
  * Human gates are fail-closed: a decision must be one of the gate's configured
  * `options` (or the default `approve`/`reject`) and must be an explicit approve
@@ -762,27 +767,23 @@ export async function executeWorkflow(
     const pendingNodeIds = waitingGateIds();
     const first = pendingNodeIds[0];
     const lastOutput = lastPassedOutput();
-    try {
-      await options.onGates({
-        state: {
-          variables: { ...variables },
-          ...(lastOutput !== undefined ? { lastOutput } : {}),
-          results: Object.fromEntries(
-            Object.entries(results).map(([key, value]) => [key, { ...value }])
-          ),
-          takenEdges: [...taken],
-        },
-        pendingNodeIds,
-        ...(first
-          ? {
-              pendingNodeId: first,
-              pendingOptions: gateOptions(byId.get(first)!),
-            }
-          : {}),
-      });
-    } catch {
-      void 0;
-    }
+    await options.onGates({
+      state: {
+        variables: { ...variables },
+        ...(lastOutput !== undefined ? { lastOutput } : {}),
+        results: Object.fromEntries(
+          Object.entries(results).map(([key, value]) => [key, { ...value }])
+        ),
+        takenEdges: [...taken],
+      },
+      pendingNodeIds,
+      ...(first
+        ? {
+            pendingNodeId: first,
+            pendingOptions: gateOptions(byId.get(first)!),
+          }
+        : {}),
+    });
   };
 
   type BlockOutcome =
@@ -1594,12 +1595,12 @@ export async function executeWorkflow(
 
       if (cancelled) break;
       if (firstStop) break;
-      const gates = waitingGateIds();
-      if (gates.length > 0) break;
       if (pausedInRetry || options.pauseAsked?.()) {
         paused = true;
         break;
       }
+      const gates = waitingGateIds();
+      if (gates.length > 0) break;
       break;
     }
   } finally {
@@ -1647,8 +1648,8 @@ export async function executeWorkflow(
   let status: WorkflowRunStatus = "succeeded";
   if (cancelled) status = "cancelled";
   else if (firstStop) status = firstStop.status;
-  else if (pendingNodeIds.length) status = "awaiting_human";
   else if (paused || pausedInRetry) status = "paused";
+  else if (pendingNodeIds.length) status = "awaiting_human";
   else if (resultList.some((entry) => entry.status === "blocked"))
     status = "blocked";
   else if (resultList.some((entry) => entry.status === "failed" && !entry.routed))

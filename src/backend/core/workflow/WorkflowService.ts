@@ -151,6 +151,8 @@ interface ActiveWorkflowRun {
   gateOptions: Record<string, string[]>;
   /** Gives an answer to the live loop; `false` when the gate no longer waits. */
   answer?: (nodeId: string, decision: string) => boolean;
+  /** Waiters of callers that answered a gate, resolved once its outcome is stored. */
+  gateWaiters: Map<string, () => void>;
 }
 
 /** The part of the agentic run service a workflow block uses. */
@@ -972,6 +974,8 @@ export class WorkflowService extends Service {
    * in the executor: only an explicit approve token from the gate's own options
    * advances the run; any other decision leaves it `blocked`. A paused run goes
    * on from the block after the last one it finished, with no approval given.
+   * A run live in this process takes the answer directly into its loop and
+   * answers the view once that outcome is stored.
    * @param {string} runId - the run id.
    * @param {ResumeWorkflowRunRequest} request - the gate decision; not needed for a paused run.
    * @param {WorkflowRunOverrides} [overrides] - collaborator overrides.
@@ -1026,19 +1030,19 @@ export class WorkflowService extends Service {
           throw new WorkflowRunError("This gate is not waiting");
         }
         const decision = requiredText(request?.decision, "decision", 200);
-        if (!active.answer(target, decision)) return undefined;
+        let settle!: () => void;
+        const settled = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        active.gateWaiters.set(target, settle);
+        if (!active.answer(target, decision)) {
+          active.gateWaiters.delete(target);
+          return undefined;
+        }
+        await Promise.race([settled, active.done]);
+        active.gateWaiters.delete(target);
         const row = await this.runRow(key, ...args);
-        const base = this.runView(row);
-        const firstGate = active.gates[0];
-        return {
-          ...base,
-          status: "running" as WorkflowRunStatus,
-          pendingNodeIds: active.gates.length ? [...active.gates] : undefined,
-          pendingNodeId: firstGate,
-          pendingOptions: firstGate
-            ? [...(active.gateOptions[firstGate] ?? [])]
-            : undefined,
-        };
+        return this.runView(row);
       });
       if (answered) return answered;
     }
@@ -1855,6 +1859,7 @@ export class WorkflowService extends Service {
       resolveDone,
       gates: [],
       gateOptions: {},
+      gateWaiters: new Map(),
     };
     this.activeRuns.set(runId, active);
     return active;
@@ -2421,6 +2426,7 @@ export class WorkflowService extends Service {
     const bus = tryService<EventBus>("harness-event-bus");
     let seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
     let current = run;
+    let gateChain: Promise<void> = Promise.resolve();
     const answerListeners = new Set<
       (nodeId: string, decision: string) => void
     >();
@@ -2430,6 +2436,7 @@ export class WorkflowService extends Service {
     if (active) {
       active.gates = [];
       active.gateOptions = {};
+      active.gateWaiters = new Map();
       active.answer = (nodeId: string, decision: string): boolean => {
         if (!active.gates.includes(nodeId)) return false;
         active.gates = active.gates.filter((id) => id !== nodeId);
@@ -2446,6 +2453,10 @@ export class WorkflowService extends Service {
     }
     const emit = (type: string, payload: Record<string, any>): void => {
       if (active) {
+        if (type === WORKFLOW_RUN_END_EVENT) {
+          for (const resolve of active.gateWaiters.values()) resolve();
+          active.gateWaiters.clear();
+        }
         const nodeId =
           typeof payload.nodeId === "string" ? payload.nodeId : undefined;
         if (type === WORKFLOW_GATE_EVENT && nodeId) {
@@ -2683,66 +2694,103 @@ export class WorkflowService extends Service {
               },
             }
           : {}),
-        onGates: async (snapshot: WorkflowGateSnapshot) => {
-          const state = snapshot.state;
-          const results = state.results ?? {};
-          const costByBlock: Record<string, WorkflowBlockCost> = {};
-          let totalCost = 0;
-          let totalTokens = 0;
-          let currency = current.currency ?? "USD";
-          for (const result of Object.values(results)) {
-            if (!result.cost) continue;
-            costByBlock[result.nodeId] = { ...result.cost };
-            totalCost += result.cost.totalCost;
-            totalTokens +=
-              result.cost.inputTokens + result.cost.outputTokens;
-            currency = result.cost.currency || currency;
-          }
-          const next = new WorkflowRun({
-            ...current,
-            status: "running",
-            pendingNodeIds: snapshot.pendingNodeIds.length
-              ? snapshot.pendingNodeIds
-              : undefined,
-            pendingNodeId: snapshot.pendingNodeId,
-            pendingOptions: snapshot.pendingNodeId
-              ? snapshot.pendingOptions
-              : undefined,
-            state: {
-              variables: state.variables ?? {},
-              ...(state.lastOutput !== undefined
-                ? { lastOutput: state.lastOutput }
-                : {}),
-              results,
-              takenEdges: state.takenEdges ?? [],
-            },
-            blockResults: Object.values(results).map((result) => ({
-              nodeId: result.nodeId,
-              kind: result.kind,
-              status: result.status,
-              output: result.output,
-              branch: result.branch,
-              error: result.error,
-              ...(result.attempts !== undefined
-                ? { attempts: result.attempts }
-                : {}),
-              ...(result.routed ? { routed: true } : {}),
-              ...(result.cards ? { cards: result.cards } : {}),
-            })),
-            costByBlock,
-            totalCost,
-            totalTokens,
-            currency,
-            updatedAt: Date.now(),
+        onGates: (snapshot: WorkflowGateSnapshot) => {
+          const write = gateChain.then(async () => {
+            const warn = async (error?: unknown): Promise<void> => {
+              try {
+                const { log } = await this.logCtx(args, "gateSnapshot", true);
+                log.warn("A workflow gate snapshot could not be stored", {
+                  runId: run.id,
+                  ...(error !== undefined
+                    ? {
+                        error:
+                          error instanceof Error ? error.message : String(error),
+                      }
+                    : {}),
+                });
+              } catch {
+                void 0;
+              }
+            };
+            const build = (base: WorkflowRun): WorkflowRun => {
+              const state = snapshot.state;
+              const results = state.results ?? {};
+              const costByBlock: Record<string, WorkflowBlockCost> = {};
+              let totalCost = 0;
+              let totalTokens = 0;
+              let currency = base.currency ?? "USD";
+              for (const result of Object.values(results)) {
+                if (!result.cost) continue;
+                costByBlock[result.nodeId] = { ...result.cost };
+                totalCost += result.cost.totalCost;
+                totalTokens +=
+                  result.cost.inputTokens + result.cost.outputTokens;
+                currency = result.cost.currency || currency;
+              }
+              return new WorkflowRun({
+                ...base,
+                status: "running",
+                pendingNodeIds: snapshot.pendingNodeIds.length
+                  ? snapshot.pendingNodeIds
+                  : undefined,
+                pendingNodeId: snapshot.pendingNodeId,
+                pendingOptions: snapshot.pendingNodeId
+                  ? snapshot.pendingOptions
+                  : undefined,
+                state: {
+                  variables: state.variables ?? {},
+                  ...(state.lastOutput !== undefined
+                    ? { lastOutput: state.lastOutput }
+                    : {}),
+                  results,
+                  takenEdges: state.takenEdges ?? [],
+                },
+                blockResults: Object.values(results).map((result) => ({
+                  nodeId: result.nodeId,
+                  kind: result.kind,
+                  status: result.status,
+                  output: result.output,
+                  branch: result.branch,
+                  error: result.error,
+                  ...(result.attempts !== undefined
+                    ? { attempts: result.attempts }
+                    : {}),
+                  ...(result.routed ? { routed: true } : {}),
+                  ...(result.cards ? { cards: result.cards } : {}),
+                })),
+                costByBlock,
+                totalCost,
+                totalTokens,
+                currency,
+                updatedAt: Date.now(),
+              });
+            };
+            let stored = false;
+            try {
+              const base = current;
+              const persisted = await this.persistRunUpdate(
+                base,
+                build(base),
+                ...args
+              );
+              if (persisted) {
+                current = persisted;
+                stored = true;
+              }
+            } catch (error: unknown) {
+              await warn(error);
+            }
+            if (!stored) await warn();
+            if (active) {
+              for (const gateId of [...active.gateWaiters.keys()]) {
+                if (snapshot.pendingNodeIds.includes(gateId)) continue;
+                active.gateWaiters.get(gateId)?.();
+                active.gateWaiters.delete(gateId);
+              }
+            }
           });
-          const persisted = await this.persistRunUpdate(
-            current,
-            next,
-            ...args
-          ).catch(() => undefined);
-          if (persisted) {
-            current = persisted;
-          }
+          gateChain = write.catch(() => undefined);
+          return write;
         },
         emit,
       });

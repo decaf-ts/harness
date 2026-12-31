@@ -479,6 +479,152 @@ describe("parallel paths of a workflow", () => {
     }
   });
 
+  it("two gates opening at once are both in the stored running state", async () => {
+    const created = await unit.workflows.create({
+      name: "Two gates at once",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "p", kind: "parallel" },
+          { id: "gateA", kind: "human", options: ["approve", "reject"] },
+          { id: "gateB", kind: "human", options: ["approve", "reject"] },
+          llmBlock("c1"),
+          { id: "afterA", kind: "notify", message: "A {{last}}" },
+          { id: "afterB", kind: "notify", message: "B {{last}}" },
+          { id: "afterC", kind: "notify", message: "C {{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "p" },
+          { from: "p", to: "gateA" },
+          { from: "p", to: "gateB" },
+          { from: "p", to: "c1" },
+          { from: "gateA", to: "afterA" },
+          { from: "gateB", to: "afterB" },
+          { from: "c1", to: "afterC" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const model = heldLlm();
+    const started = await unit.workflows.run(
+      created.id,
+      { input: "go", wait: false },
+      { llm: model.llm }
+    );
+    await until(() => model.started.includes("c1"));
+    await until(async () => {
+      const view = await unit.workflows.getRun(started.id);
+      return view.pendingNodeIds?.length === 2;
+    });
+    const view = await unit.workflows.getRun(started.id);
+    expect(view.status).toBe("running");
+    expect(view.pendingNodeIds).toEqual(["gateA", "gateB"]);
+    expect(view.pendingNodeId).toBe("gateA");
+
+    await unit.workflows.resume(started.id, {
+      decision: "approve",
+      nodeId: "gateA",
+    });
+    await unit.workflows.resume(started.id, {
+      decision: "approve",
+      nodeId: "gateB",
+    });
+    model.release("c1", "c-out");
+    const done = await unit.workflows.waitForRun(started.id);
+    expect(done.status).toBe("succeeded");
+  });
+
+  it("a pause asked while only gates wait ends paused", async () => {
+    const created = await unit.workflows.create({
+      name: "Pause at a gate in a path",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "p", kind: "parallel" },
+          { id: "gateA", kind: "human", options: ["approve", "reject"] },
+          llmBlock("c1"),
+          { id: "afterA", kind: "notify", message: "A {{last}}" },
+          { id: "afterC", kind: "notify", message: "C {{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "p" },
+          { from: "p", to: "gateA" },
+          { from: "p", to: "c1" },
+          { from: "gateA", to: "afterA" },
+          { from: "c1", to: "afterC" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const model = heldLlm();
+    const started = await unit.workflows.run(
+      created.id,
+      { input: "go", wait: false },
+      { llm: model.llm }
+    );
+    await until(() => model.started.includes("c1"));
+    await until(async () => {
+      const view = await unit.workflows.getRun(started.id);
+      return view.pendingNodeIds?.includes("gateA") === true;
+    });
+    const pausing = await unit.workflows.pauseRun(started.id);
+    expect(pausing.pausing).toBe(true);
+    model.release("c1", "c-out");
+    const paused = await unit.workflows.waitForRun(started.id);
+    expect(paused.status).toBe("paused");
+    expect(paused.pendingNodeIds).toEqual(["gateA"]);
+    const cancelled = await unit.workflows.cancelRun(started.id);
+    expect(cancelled.status).toBe("cancelled");
+  });
+
+  it("a refused gate answered while it runs returns the blocked run", async () => {
+    const created = await unit.workflows.create({
+      name: "Refused gate in a path",
+      document: {
+        nodes: [
+          { id: "trigger", kind: "trigger" },
+          { id: "p", kind: "parallel" },
+          { id: "gateA", kind: "human", options: ["approve", "reject"] },
+          llmBlock("c1"),
+          { id: "afterA", kind: "notify", message: "A {{last}}" },
+          { id: "afterC", kind: "notify", message: "C {{last}}" },
+        ],
+        edges: [
+          { from: "trigger", to: "p" },
+          { from: "p", to: "gateA" },
+          { from: "p", to: "c1" },
+          { from: "gateA", to: "afterA" },
+          { from: "c1", to: "afterC" },
+        ],
+        entry: "trigger",
+      },
+    });
+    const model = heldLlm();
+    const started = await unit.workflows.run(
+      created.id,
+      { input: "go", wait: false },
+      { llm: model.llm }
+    );
+    await until(() => model.started.includes("c1"));
+    await until(async () => {
+      const view = await unit.workflows.getRun(started.id);
+      return view.pendingNodeIds?.includes("gateA") === true;
+    });
+    const answered = await unit.workflows.resume(started.id, {
+      decision: "reject",
+      nodeId: "gateA",
+    });
+    expect(answered.status).toBe("blocked");
+    expect(answered.error).toContain('Human gate "gateA" was not approved');
+    const run = await unit.workflows.getRun(started.id);
+    expect(run.status).toBe("blocked");
+    expect(run.results.find((entry) => entry.nodeId === "gateA")?.status).toBe(
+      "blocked"
+    );
+    expect(run.results.find((entry) => entry.nodeId === "afterA")).toBeUndefined();
+    expect(run.results.find((entry) => entry.nodeId === "afterC")).toBeUndefined();
+  });
+
   it("a failure in one path stops the others and says which", async () => {
     const created = await unit.workflows.create({
       name: "Failure flow",
