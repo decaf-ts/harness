@@ -486,6 +486,7 @@ export class WorkflowController {
    * @param {string} id - the workflow id.
    * @param {string} [page] - page number from 1; with it the answer is one page and the total.
    * @param {string} [limit] - rows of a page, 1 to 100.
+   * @param {ApprovalAccessHeaders} [headers] - headers of the request; the admitted device or the computer names the viewer of each waiting gate.
    * @return {Promise<WorkflowRunView[] | WorkflowRunPage>} the workflow's runs.
    * @method
    * @memberOf WorkflowController
@@ -494,9 +495,15 @@ export class WorkflowController {
   runs(
     @Param("id") id: string,
     @Query("page") page?: string,
-    @Query("limit") limit?: string
+    @Query("limit") limit?: string,
+    @Headers() headers?: ApprovalAccessHeaders
   ) {
     if (page === undefined) return workflows().listRuns(id, this.context);
-    return workflows().listRunsPage(id, { page, limit }, this.context);
+    return workflows().listRunsPage(
+      id,
+      { page, limit },
+      approverOf(headers).id,
+      this.context
+    );
   }
 }

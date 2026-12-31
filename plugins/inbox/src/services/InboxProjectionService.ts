@@ -384,10 +384,15 @@ export class InboxProjectionService extends Service {
     bind(
       WORKFLOW_RUN_CHANNEL,
       async (payload) => {
+        const frame = record(payload);
+        if (frame?.type === "workflow/run-end") {
+          const runId = str(frame.runId);
+          if (runId) await this.resolveRef(runId);
+        }
         const draft = draftFromWorkflowRun(payload);
         if (draft) await this.ingest(draft);
       },
-      "Projects workflow run frames into inbox items."
+      "Projects workflow run frames into inbox items and marks a run's late-gate warning read when the run ends."
     );
     bind(
       TEAM_TASK_CHANGE_CHANNEL,

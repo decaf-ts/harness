@@ -768,7 +768,7 @@
                       type="button"
                       fill="outline"
                       size="small"
-                      [disabled]="!!gate?.mine && gateApproves(gateId, option)"
+                      [disabled]="!!gate?.mine && gateApproves(gateOptions(live, gateId), option)"
                       [attr.data-testid]="'workflow-run-resume-' + gateId + '-' + option"
                       (clickEvent)="resume(option, gateId)"
                     >

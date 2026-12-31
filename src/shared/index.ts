@@ -34,3 +34,4 @@ export * from "./task-events";
 export * from "./projects";
 export * from "./redaction";
 export * from "./workflowForm";
+export * from "./workflowGate";

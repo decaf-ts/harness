@@ -25,7 +25,8 @@ Items are retained up to a configurable cap.
 - **Event projection** `InboxProjectionService` — subscribes to
   `session/event` (questions, approvals, cancelled, token-limited or step-limited turns),
   `workflow/run` (run ends and late workflow gates: `workflow/gate-late` becomes a warning
-  "Workflow gate waiting" with the block label as body and the run as `refId`), and
+  "Workflow gate waiting" with the block label as body and the run as `refId`, and
+  `workflow/run-end` marks that run's open warnings read), and
   `team/task/change`; a conversation deleted for good removes its
   items on `workspace/session-deleted`.
 

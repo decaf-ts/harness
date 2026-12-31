@@ -2,6 +2,10 @@ import type { LlmServiceLike } from "../agent/AgentLoopService";
 import { MAX_TASK_PROMPT_CHARS } from "../agentic/AgenticRunService";
 import type { LlmSelection } from "../ai/models";
 import { agentOutputLimit, type AgentApprovalMode } from "../../../shared/agents";
+import {
+  gateOptionsOf,
+  isApprovedGateDecision,
+} from "../../../shared/workflowGate";
 import type {
   LlmChunkHandler,
   LlmRequest,
@@ -28,6 +32,7 @@ import {
   atOnceOf,
   DEFAULT_COMMAND_MINUTES,
   DEFAULT_RETRY_SECONDS,
+  gateDueAt,
   gateOf,
   limitsOf,
 } from "./limits";
@@ -374,23 +379,11 @@ export interface WorkflowExecutionResult {
   capUnknown?: boolean;
 }
 
-const APPROVE = new Set([
-  "approve",
-  "approved",
-  "yes",
-  "y",
-  "true",
-  "ok",
-  "okay",
-]);
-
 const FORBIDDEN_PATH_SEGMENTS = new Set([
   "__proto__",
   "constructor",
   "prototype",
 ]);
-
-const DEFAULT_GATE_OPTIONS = ["approve", "reject"] as const;
 
 function nowOf(): number {
   return Date.now();
@@ -411,21 +404,6 @@ function cancellationReason(signal?: AbortSignal): string | undefined {
     return reason.message;
   }
   return undefined;
-}
-
-function gateOptions(node: WorkflowBlock): string[] {
-  return Array.isArray(node.options) && node.options.length
-    ? node.options
-    : [...DEFAULT_GATE_OPTIONS];
-}
-
-function isApprovedGateDecision(node: WorkflowBlock, decision: string): boolean {
-  const normalized = decision.trim().toLowerCase();
-  const options = gateOptions(node).map((entry) =>
-    String(entry).trim().toLowerCase()
-  );
-  if (!options.includes(normalized)) return false;
-  return APPROVE.has(normalized);
 }
 
 function incomingEdges(document: WorkflowDocument): Map<string, WorkflowEdge[]> {
@@ -973,7 +951,7 @@ export async function executeWorkflow(
   };
 
   const emitGate = (node: WorkflowBlock): void => {
-    const gate = gateOptions(node);
+    const gate = gateOptionsOf(node);
     const gateConfig = gateOf(node);
     const gateState = gates[node.id];
     emit(WORKFLOW_GATE_EVENT, {
@@ -1007,7 +985,7 @@ export async function executeWorkflow(
       ...(first
         ? {
             pendingNodeId: first,
-            pendingOptions: gateOptions(byId.get(first)!),
+            pendingOptions: gateOptionsOf(byId.get(first)!),
           }
         : {}),
     });
@@ -1054,7 +1032,7 @@ export async function executeWorkflow(
     delete gates[nodeId];
     const late = lateGates.delete(nodeId);
     const gateData = enteredDataOf(nodeId);
-    if (!isApprovedGateDecision(node, decision)) {
+    if (!isApprovedGateDecision(gateOptionsOf(node), decision)) {
       if (late) {
         const hours = gateOf(node).deadlineHours ?? 0;
         const error = `Nobody answered in ${hours} hours`;
@@ -1760,7 +1738,7 @@ export async function executeWorkflow(
             existing?.due !== undefined
               ? existing.due
               : gateConfig.deadlineHours !== undefined
-                ? since + Math.round(gateConfig.deadlineHours * 3_600_000)
+                ? gateDueAt(since, gateConfig.deadlineHours)
                 : undefined;
           gates[nodeId] = {
             since,
@@ -2014,7 +1992,7 @@ export async function executeWorkflow(
       wake();
       return;
     }
-    if (isApprovedGateDecision(node, decision)) {
+    if (isApprovedGateDecision(gateOptionsOf(node), decision)) {
       const by = meta?.by ?? { id: "computer", name: "This computer" };
       if (state.approvals.some((entry) => entry.by === by.id)) return;
       state.approvals.push({ by: by.id, name: by.name, at: nowOf() });
@@ -2155,7 +2133,7 @@ export async function executeWorkflow(
   const pendingNodeIds = waitingGateIds();
   const pendingNodeId = pendingNodeIds[0];
   const pendingOptions = pendingNodeId
-    ? gateOptions(byId.get(pendingNodeId)!)
+    ? gateOptionsOf(byId.get(pendingNodeId)!)
     : undefined;
 
   const resultList = Object.values(results);

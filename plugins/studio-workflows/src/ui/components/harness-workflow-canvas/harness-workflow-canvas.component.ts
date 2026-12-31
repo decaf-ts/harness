@@ -52,7 +52,13 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom, forkJoin } from "rxjs";
-import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES, hasAnswerForm } from "@decaf-ts/harness/shared";
+import {
+  UPDATES_LIMITS,
+  WORKFLOWS_UPDATES,
+  WORKFLOW_RUN_UPDATES,
+  hasAnswerForm,
+  isApprovedGateDecision,
+} from "@decaf-ts/harness/shared";
 import { DcfHarnessApprovalService, harnessErrorMessage, isPluginActive, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
@@ -1919,25 +1925,16 @@ export class HarnessWorkflowCanvas
 
   /**
    * @description Whether a gate option approves the gate
-   * @summary Mirrors the server rule: the option is one of the gate's options
-   * and its lowercase text is an approval word.
-   * @param {string} nodeId - the gate block id.
+   * @summary Uses the same rule as the server over the options the run offers
+   * for that gate: the option is one of them and its lowercase text is an
+   * approval word.
+   * @param {string[]} options - the options the run offers for the gate.
    * @param {string} option - the option label.
    * @return {boolean} true when choosing the option approves.
    * @method
    */
-  gateApproves(nodeId: string, option: string): boolean {
-    const node = this.doc().nodes.find((entry) => entry.id === nodeId);
-    const normalized = option.trim().toLowerCase();
-    const options = (
-      node?.options?.length ? node.options : ["approve", "reject"]
-    ).map((entry) => String(entry).trim().toLowerCase());
-    return (
-      options.includes(normalized) &&
-      ["approve", "approved", "yes", "y", "true", "ok", "okay"].includes(
-        normalized
-      )
-    );
+  gateApproves(options: string[], option: string): boolean {
+    return isApprovedGateDecision(options, option);
   }
 
   /**

@@ -344,6 +344,30 @@ describe("inbox projection: workflow and team-task events", () => {
     });
   });
 
+  it("marks a late gate warning read when the run ends", async () => {
+    await bus.dispatch(WORKFLOW_CHANNEL, {
+      type: "workflow/gate-late",
+      runId: "run-late-end",
+      workflowId: "wf-1",
+      nodeId: "gate",
+      label: "Release",
+      since: 123,
+    });
+    await bus.dispatch(WORKFLOW_CHANNEL, {
+      type: "workflow/run-end",
+      status: "completed",
+      runId: "run-late-end",
+      workflowId: "wf-1",
+    });
+
+    const items = await inbox.list();
+    const warning = items.find((item) => item.kind === "workflow/gate-late");
+    const ended = items.find((item) => item.kind === "workflow/completed");
+
+    expect(warning?.status).toBe("read");
+    expect(ended?.status).toBe("unread");
+  });
+
   it("ignores non-terminal workflow frames", async () => {
     await bus.dispatch(WORKFLOW_CHANNEL, {
       type: "workflow/run-start",

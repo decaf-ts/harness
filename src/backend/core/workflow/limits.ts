@@ -136,6 +136,21 @@ export function gateOf(
 }
 
 /**
+ * @description The instant a gate waiting since `since` becomes due
+ * @summary Adds `deadlineHours` to `since` in milliseconds, rounded to the
+ * nearest millisecond.
+ * @param {number} since - the time the gate began to wait.
+ * @param {number} deadlineHours - hours the gate waits.
+ * @return {number} the due instant in epoch milliseconds.
+ * @function gateDueAt
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function gateDueAt(since: number, deadlineHours: number): number {
+  return since + Math.round(deadlineHours * 3_600_000);
+}
+
+/**
  * @description Read a limit written as a number or as text
  * @summary Accepts numbers and texts with a currency sign, thousands commas
  * and blanks, such as `"2,000"`, `"$0.05"` and `"0.05"`.

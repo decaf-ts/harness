@@ -63,9 +63,13 @@ import {
 } from "./executor";
 import { ScheduleService } from "../schedule/ScheduleService";
 import { ScheduleError } from "../schedule/errors";
-import { gateOf } from "./limits";
+import { gateDueAt, gateOf } from "./limits";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { agentPausedText } from "../../../shared/agents";
+import {
+  gateOptionsOf,
+  isApprovedGateDecision,
+} from "../../../shared/workflowGate";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import { validateWorkflowDocument } from "./validation";
@@ -83,7 +87,6 @@ import type {
   ResumeWorkflowRunRequest,
   RunWorkflowRequest,
   UpdateWorkflowRequest,
-  WorkflowBlock,
   WorkflowBlockCost,
   WorkflowBlockResult,
   WorkflowDocument,
@@ -296,29 +299,6 @@ function gateScheduleId(runId: string, nodeId: string): string {
 function isScheduleNotFound(error: unknown): boolean {
   return (
     error instanceof ScheduleError && error.reason === "SCHEDULE_NOT_FOUND"
-  );
-}
-
-/** The decisions offered by a human gate block. */
-function gateOptionsOf(node: WorkflowBlock | undefined): string[] {
-  if (!node) return ["approve", "reject"];
-  return Array.isArray(node.options) && node.options.length
-    ? node.options.map((entry) => String(entry))
-    : ["approve", "reject"];
-}
-
-/** Whether a human gate block approves the given decision. */
-function approvesGate(node: WorkflowBlock | undefined, decision: string): boolean {
-  if (!node || node.kind !== "human") return false;
-  const normalized = decision.trim().toLowerCase();
-  const options = gateOptionsOf(node).map((entry) =>
-    entry.trim().toLowerCase()
-  );
-  return (
-    options.includes(normalized) &&
-    ["approve", "approved", "yes", "y", "true", "ok", "okay"].includes(
-      normalized
-    )
   );
 }
 
@@ -1111,7 +1091,9 @@ export class WorkflowService extends Service {
         const node = (before.document.nodes ?? []).find(
           (entry) => entry.id === target
         );
-        const approving = approvesGate(node, decision);
+        const approving =
+          node?.kind === "human" &&
+          isApprovedGateDecision(gateOptionsOf(node), decision);
         const known = before.state?.gates?.[target]?.approvals ?? [];
         if (
           approving &&
@@ -1181,7 +1163,9 @@ export class WorkflowService extends Service {
             (entry) => entry.id === nodeId
           );
           const existing = run.state?.gates?.[nodeId];
-          const approving = approvesGate(node, decision);
+          const approving =
+          node?.kind === "human" &&
+          isApprovedGateDecision(gateOptionsOf(node), decision);
           if (approving) {
             const known = existing?.approvals ?? [];
             if (known.some((entry) => entry.by === approver.id)) {
@@ -1485,6 +1469,7 @@ export class WorkflowService extends Service {
           }),
           ...args
         );
+        await this.flushRunEvents(runId);
         this.notifyRunState(persisted);
         return;
       }
@@ -1695,6 +1680,7 @@ export class WorkflowService extends Service {
    * whole total.
    * @param {string} workflowId - the workflow id.
    * @param {object} [query] - the page and rows of a page.
+   * @param {string} [viewerId] - who asks; each waiting gate's `mine` is computed against it, the computer id when absent.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowRunPage>} the runs of the page and the total.
    * @throws {WorkflowNotFoundError} when no workflow has that id.
@@ -1704,6 +1690,7 @@ export class WorkflowService extends Service {
   async listRunsPage(
     workflowId: string,
     query: { page?: unknown; limit?: unknown } = {},
+    viewerId?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunPage> {
     await this.row(workflowId, ...args);
@@ -1722,7 +1709,10 @@ export class WorkflowService extends Service {
     } catch (error: unknown) {
       if (!(error instanceof PagingError)) throw error;
     }
-    return { runs: rows.map((row) => this.runView(row)), total: pager.count ?? 0 };
+    return {
+      runs: rows.map((row) => this.runView(row, viewerId)),
+      total: pager.count ?? 0,
+    };
   }
 
   /**
@@ -3728,7 +3718,7 @@ export class WorkflowService extends Service {
         gate?.due !== undefined
           ? gate.due
           : config.deadlineHours !== undefined
-            ? since + Math.round(config.deadlineHours * 3_600_000)
+            ? gateDueAt(since, config.deadlineHours)
             : undefined;
       const approvals = (gate?.approvals ?? []).map((entry) => ({
         by: entry.by,
