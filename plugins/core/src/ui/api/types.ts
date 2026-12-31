@@ -2246,6 +2246,8 @@ export interface WorkflowRunView {
   pendingOptions?: string[];
   /** Every gate that still waits, in the order of the document. */
   pendingNodeIds?: string[];
+  /** Waiting gates with their time and approvals. */
+  gates?: WorkflowGateView[];
   error?: string;
   results: WorkflowBlockResult[];
   costByBlock: Record<string, WorkflowBlockCost>;
@@ -2258,6 +2260,25 @@ export interface WorkflowRunView {
   startedAt: number;
   updatedAt: number;
   finishedAt?: number;
+}
+
+/**
+ * @description A waiting human gate as the API shows it
+ * @summary `since` is when the gate began waiting, `due` when it is late
+ * (`deadlineHours` set), `late` once its time passed, `approvals` who already
+ * approved, `needed` how many are asked and `mine` whether the caller approved.
+ * @interface WorkflowGateView
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowGateView {
+  nodeId: string;
+  since: number;
+  due?: number;
+  late?: boolean;
+  approvals: Array<{ name: string; at: number }>;
+  needed: number;
+  mine: boolean;
 }
 
 /**
@@ -2371,7 +2392,7 @@ export interface RunWorkflowRequest {
  * @summary The `type` is the event name; `blockId`/`status` are lifted from the
  * payload when block-scoped, and `seq` is the monotonically increasing replay
  * cursor used by the stream `after` / `Last-Event-ID` resume.
- * @typedef {('workflow/run-start'|'workflow/block-start'|'workflow/block-end'|'workflow/block-retry'|'workflow/chunk'|'workflow/log'|'workflow/gate'|'workflow/notify'|'workflow/cancel'|'workflow/run-end')} WorkflowRunEventType
+ * @typedef {('workflow/run-start'|'workflow/block-start'|'workflow/block-end'|'workflow/block-retry'|'workflow/chunk'|'workflow/log'|'workflow/gate'|'workflow/gate-late'|'workflow/notify'|'workflow/cancel'|'workflow/run-end')} WorkflowRunEventType
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
@@ -2383,6 +2404,7 @@ export type WorkflowRunEventType =
   | 'workflow/chunk'
   | 'workflow/log'
   | 'workflow/gate'
+  | 'workflow/gate-late'
   | 'workflow/notify'
   | 'workflow/cancel'
   | 'workflow/run-end';

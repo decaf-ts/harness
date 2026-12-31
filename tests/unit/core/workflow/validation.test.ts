@@ -696,4 +696,86 @@ describe("workflow validation (unit)", () => {
       expect(validateWorkflowDocument(llmWith({ onCap: "main" })).valid).toBe(true);
     });
   });
+
+  describe("gate time and approvals", () => {
+    const gateWith = (config: Record<string, unknown>): WorkflowDocument => ({
+      nodes: [
+        block("trigger", "trigger"),
+        block("gate", "human", { config }),
+        block("next", "notify", { message: "{{last}}" }),
+      ],
+      edges: [edge("trigger", "gate"), edge("gate", "next")],
+      entry: "trigger",
+    });
+
+    it("reports the gate limits outside their ranges", () => {
+      const result = validateWorkflowDocument(
+        gateWith({
+          deadlineHours: 0,
+          onDeadline: "approve",
+          approvals: 6,
+        })
+      );
+      expect(result.valid).toBe(false);
+      expect(result.issues.map((issue) => issue.code)).toEqual(
+        expect.arrayContaining([
+          "limits.deadlineHours",
+          "limits.onDeadline",
+          "limits.approvals",
+        ])
+      );
+    });
+
+    it("reports a deadline above the range and a fractional approval count", () => {
+      const over = validateWorkflowDocument(gateWith({ deadlineHours: 721 }));
+      expect(over.issues.map((issue) => issue.code)).toContain(
+        "limits.deadlineHours"
+      );
+      const fractional = validateWorkflowDocument(gateWith({ approvals: 1.5 }));
+      expect(fractional.issues.map((issue) => issue.code)).toContain(
+        "limits.approvals"
+      );
+      const low = validateWorkflowDocument(gateWith({ approvals: 0 }));
+      expect(low.issues.map((issue) => issue.code)).toContain("limits.approvals");
+    });
+
+    it("accepts a gate with its edges, ranges and two approvals", () => {
+      expect(
+        validateWorkflowDocument(
+          gateWith({ deadlineHours: 4, onDeadline: "reject", approvals: 2 })
+        ).valid
+      ).toBe(true);
+      expect(validateWorkflowDocument(gateWith({ deadlineHours: 0.1 })).valid).toBe(
+        true
+      );
+      expect(validateWorkflowDocument(gateWith({ deadlineHours: 720 })).valid).toBe(
+        true
+      );
+      expect(validateWorkflowDocument(gateWith({ approvals: 5 })).valid).toBe(true);
+    });
+
+    it("accepts a failed edge from a human gate", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("trigger", "trigger"),
+          block("gate", "human", {
+            config: { deadlineHours: 1, onDeadline: "reject" },
+          }),
+          block("ok", "notify", { message: "{{last}}" }),
+          block("late", "notify", { message: "{{last}}" }),
+        ],
+        edges: [
+          edge("trigger", "gate"),
+          edge("gate", "ok"),
+          edge("gate", "late", { branch: "failed" }),
+        ],
+        entry: "trigger",
+      };
+      const result = validateWorkflowDocument(document);
+      expect(result.issues.map((entry) => entry.code)).not.toContain(
+        "edge.failed"
+      );
+      expect(result.valid).toBe(true);
+    });
+  });
 });

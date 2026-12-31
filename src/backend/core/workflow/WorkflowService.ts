@@ -44,6 +44,7 @@ import {
   WORKFLOW_CANCEL_EVENT,
   WORKFLOW_CHUNK_EVENT,
   WORKFLOW_GATE_EVENT,
+  WORKFLOW_GATE_LATE_EVENT,
   WORKFLOW_RUN_CHANNEL,
   WORKFLOW_RUN_END_EVENT,
   WORKFLOW_RUN_START_EVENT,
@@ -56,9 +57,13 @@ import {
   type WorkflowCostSink,
   type WorkflowExecutionResult,
   type WorkflowExecutorOptions,
+  type WorkflowGateAnswerMeta,
   type WorkflowGateSnapshot,
   type WorkflowRoutingLike,
 } from "./executor";
+import { ScheduleService } from "../schedule/ScheduleService";
+import { ScheduleError } from "../schedule/errors";
+import { gateOf } from "./limits";
 import type { AgentProfileService } from "../studio/AgentProfileService";
 import { agentPausedText } from "../../../shared/agents";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
@@ -78,12 +83,17 @@ import type {
   ResumeWorkflowRunRequest,
   RunWorkflowRequest,
   UpdateWorkflowRequest,
+  WorkflowBlock,
   WorkflowBlockCost,
   WorkflowBlockResult,
   WorkflowDocument,
+  WorkflowGateApproval,
+  WorkflowGateState,
+  WorkflowGateView,
   WorkflowRunEventView,
   WorkflowRunPage,
   WorkflowRunCause,
+  WorkflowRunState,
   WorkflowRunStatus,
   WorkflowRunView,
   WorkflowValidationIssue,
@@ -111,6 +121,8 @@ export interface WorkflowRunOverrides {
   runId?: string;
   /** What started the run; a person when absent. Never read from a route body. */
   cause?: WorkflowRunCause;
+  /** Who gives a gate decision: the computer when absent. Never read from a route body. */
+  by?: { id: string; name: string };
 }
 
 /**
@@ -150,9 +162,19 @@ interface ActiveWorkflowRun {
   /** Options of each gate that waits, by block id. */
   gateOptions: Record<string, string[]>;
   /** Gives an answer to the live loop; `false` when the gate no longer waits. */
-  answer?: (nodeId: string, decision: string) => boolean;
+  answer?: (
+    nodeId: string,
+    decision: string,
+    meta?: WorkflowGateAnswerMeta
+  ) => boolean;
   /** Waiters of callers that answered a gate, resolved once its outcome is stored. */
   gateWaiters: Map<string, () => void>;
+  /** Waiters of a waiting gate's stored change (partial approval or late mark). */
+  partialWaiters: Array<{
+    nodeId: string;
+    match: (gate: WorkflowGateState) => boolean;
+    resolve: (row: WorkflowRun | undefined) => void;
+  }>;
 }
 
 /** The part of the agentic run service a workflow block uses. */
@@ -247,6 +269,57 @@ function gateIdsOf(run: WorkflowRun): string[] {
     return [...run.pendingNodeIds];
   }
   return run.pendingNodeId ? [run.pendingNodeId] : [];
+}
+
+/** The default approver: the person at the computer. */
+const COMPUTER_APPROVER = { id: "computer", name: "This computer" } as const;
+
+/** Who gave an answer, with the computer as the default. */
+function approverOf(by?: { id: string; name: string }): {
+  id: string;
+  name: string;
+} {
+  const id = typeof by?.id === "string" ? by.id.trim() : "";
+  if (!id) return { ...COMPUTER_APPROVER };
+  const name = typeof by?.name === "string" && by.name.trim().length
+    ? by.name.trim()
+    : id;
+  return { id, name };
+}
+
+/** Stable row id of the due time of one gate. */
+function gateScheduleId(runId: string, nodeId: string): string {
+  const short = createHash("sha256").update(nodeId).digest("hex").slice(0, 8);
+  return `gate-${runId}-${short}`;
+}
+
+function isScheduleNotFound(error: unknown): boolean {
+  return (
+    error instanceof ScheduleError && error.reason === "SCHEDULE_NOT_FOUND"
+  );
+}
+
+/** The decisions offered by a human gate block. */
+function gateOptionsOf(node: WorkflowBlock | undefined): string[] {
+  if (!node) return ["approve", "reject"];
+  return Array.isArray(node.options) && node.options.length
+    ? node.options.map((entry) => String(entry))
+    : ["approve", "reject"];
+}
+
+/** Whether a human gate block approves the given decision. */
+function approvesGate(node: WorkflowBlock | undefined, decision: string): boolean {
+  if (!node || node.kind !== "human") return false;
+  const normalized = decision.trim().toLowerCase();
+  const options = gateOptionsOf(node).map((entry) =>
+    entry.trim().toLowerCase()
+  );
+  return (
+    options.includes(normalized) &&
+    ["approve", "approved", "yes", "y", "true", "ok", "okay"].includes(
+      normalized
+    )
+  );
 }
 
 /** The document a run executes and the revision it names. */
@@ -418,6 +491,8 @@ export class WorkflowService extends Service {
   private runEventRepo?: ModelService<WorkflowRunEvent>;
 
   private readonly activeRuns = new Map<string, ActiveWorkflowRun>();
+  /** Gate due rows this service made, by run id. */
+  private readonly gateSchedules = new Map<string, Set<string>>();
   private readonly runStateListeners = new Set<
     (run: WorkflowRunView, taskId?: string) => void
   >();
@@ -943,6 +1018,7 @@ export class WorkflowService extends Service {
       overrides,
       {},
       active,
+      [],
       ...args
     ).finally(() => this.endRun(created.id, active));
     if (request.wait === false) {
@@ -1013,6 +1089,7 @@ export class WorkflowService extends Service {
       },
       ...args
     );
+    const approver = approverOf(overrides.by);
     // A run live in this process takes the answer directly into its loop.
     if (this.activeRuns.has(key)) {
       const answered = await this.withRunLock(key, async () => {
@@ -1030,117 +1107,446 @@ export class WorkflowService extends Service {
           throw new WorkflowRunError("This gate is not waiting");
         }
         const decision = requiredText(request?.decision, "decision", 200);
+        const before = await this.runRow(key, ...args);
+        const node = (before.document.nodes ?? []).find(
+          (entry) => entry.id === target
+        );
+        const approving = approvesGate(node, decision);
+        const known = before.state?.gates?.[target]?.approvals ?? [];
+        if (
+          approving &&
+          known.some((entry) => entry.by === approver.id)
+        ) {
+          throw new WorkflowRunError("This device already approved");
+        }
+        const partial = approving && known.length + 1 < gateOf(node).approvals;
         let settle!: () => void;
         const settled = new Promise<void>((resolve) => {
           settle = resolve;
         });
+        let partialStored!: (row: WorkflowRun | undefined) => void;
+        const stored = new Promise<WorkflowRun | undefined>((resolve) => {
+          partialStored = resolve;
+        });
+        const waiter = {
+          nodeId: target,
+          match: (gate: WorkflowGateState): boolean =>
+            gate.approvals.some((entry) => entry.by === approver.id),
+          resolve: partialStored,
+        };
         active.gateWaiters.set(target, settle);
-        if (!active.answer(target, decision)) {
+        active.partialWaiters.push(waiter);
+        try {
+          if (!active.answer(target, decision, { by: approver })) {
+            return undefined;
+          }
+          const done = active.done.then(() => undefined);
+          const outcome = partial
+            ? await Promise.race([stored, settled.then(() => undefined), done])
+            : await Promise.race([settled.then(() => undefined), done]);
+          const row = outcome ?? (await this.runRow(key, ...args));
+          return this.runView(row, approver.id);
+        } finally {
           active.gateWaiters.delete(target);
-          return undefined;
+          active.partialWaiters = active.partialWaiters.filter(
+            (entry) => entry !== waiter
+          );
         }
-        await Promise.race([settled, active.done]);
-        active.gateWaiters.delete(target);
-        const row = await this.runRow(key, ...args);
-        return this.runView(row);
       });
       if (answered) return answered;
     }
-    const fresh = this.activeRuns.has(key) ? observed : await this.runRow(key, ...args);
-    const observedPaused = fresh.status === "paused";
-    const observedGates = gateIdsOf(fresh);
-    const waiting =
-      observedPaused ||
-      fresh.status === "awaiting_human" ||
-      resumeLeaseExpired(fresh);
-    if (!waiting || (!observedPaused && !observedGates.length)) {
-      throw new WorkflowRunError(
-        `Run "${key}" is not waiting on a human decision`
-      );
-    }
-    const observedNodeId = observedPaused
-      ? undefined
-      : request.nodeId ?? observedGates[0];
-    if (
-      !observedPaused &&
-      (!observedNodeId || !observedGates.includes(observedNodeId))
-    ) {
-      throw new WorkflowRunError("This gate is not waiting");
-    }
-    const observedVersion = normalizeVersion(fresh.version);
     return this.withRunLock(key, async () => {
-      const run = await this.runRow(key, ...args);
-      const gates = gateIdsOf(run);
-      const reclaimable = resumeLeaseExpired(run);
-      const versionMoved = normalizeVersion(run.version) !== observedVersion;
-      const claimedWhilePaused =
-        observedPaused &&
-        !versionMoved &&
-        run.status === "paused";
-      const claimedWhileGate =
-        !observedPaused &&
-        !versionMoved &&
-        !!observedNodeId &&
-        gates.includes(observedNodeId) &&
-        (run.status === "awaiting_human" || reclaimable);
-      if (!claimedWhilePaused && !claimedWhileGate) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const run = await this.runRow(key, ...args);
+        const version = normalizeVersion(run.version);
+        const paused = run.status === "paused";
+        const gates = gateIdsOf(run);
+        if (!paused) {
+          const waiting =
+            run.status === "awaiting_human" || resumeLeaseExpired(run);
+          if (!waiting || !gates.length) {
+            throw new WorkflowRunError(
+              `Run "${key}" is not waiting on a human decision`
+            );
+          }
+        }
+        const nodeId = paused ? undefined : request.nodeId ?? gates[0];
+        if (!paused && (!nodeId || !gates.includes(nodeId))) {
+          throw new WorkflowRunError("This gate is not waiting");
+        }
+        const claimedAt = Date.now();
+        if (!paused && nodeId) {
+          const decision = requiredText(request?.decision, "decision", 200);
+          const node = (run.document.nodes ?? []).find(
+            (entry) => entry.id === nodeId
+          );
+          const existing = run.state?.gates?.[nodeId];
+          const approving = approvesGate(node, decision);
+          if (approving) {
+            const known = existing?.approvals ?? [];
+            if (known.some((entry) => entry.by === approver.id)) {
+              throw new WorkflowRunError("This device already approved");
+            }
+            const nextApprovals: WorkflowGateApproval[] = [
+              ...known,
+              { by: approver.id, name: approver.name, at: claimedAt },
+            ];
+            if (nextApprovals.length < gateOf(node).approvals) {
+              const gateState: WorkflowGateState = {
+                ...(existing ?? {}),
+                since: existing?.since ?? run.startedAt ?? claimedAt,
+                approvals: nextApprovals,
+              };
+              const next = new WorkflowRun({
+                ...run,
+                version: version + 1,
+                state: {
+                  ...(run.state ?? {
+                    variables: {},
+                    results: {},
+                    takenEdges: [],
+                  }),
+                  gates: { ...(run.state?.gates ?? {}), [nodeId]: gateState },
+                },
+                updatedAt: claimedAt,
+              });
+              let persisted: WorkflowRun;
+              try {
+                persisted = await updateIfVersion(
+                  this.runs(),
+                  next,
+                  version,
+                  ...args
+                );
+              } catch (error) {
+                if (isVersionConflict(error)) continue;
+                throw error;
+              }
+              await this.publishGateSnapshot(
+                persisted,
+                nodeId,
+                gateState,
+                ...args
+              );
+              return this.runView(persisted, approver.id);
+            }
+          }
+          const running = await this.claimResume(
+            run,
+            version,
+            claimedAt,
+            approving && gateOf(node).approvals > 1,
+            key,
+            ...args
+          );
+          if (!running) continue;
+          return this.launchClaimed(
+            running,
+            overrides,
+            { [nodeId]: decision },
+            ...args
+          );
+        }
+        const running = await this.claimResume(
+          run,
+          version,
+          claimedAt,
+          false,
+          key,
+          ...args
+        );
+        if (!running) continue;
+        return this.launchClaimed(running, overrides, {}, ...args);
+      }
+      throw new WorkflowRunError(
+        `Run "${key}" was already resumed by another caller`
+      );
+    });
+  }
+
+  /**
+   * @description Claim a waiting run row for execution by advancing its version
+   * @summary Writes `running` with incrementing version through the adapter's
+   * compare-and-swap. A version conflict returns `undefined`: when `retryable`
+   * the caller re-reads and tries again (another device approved the same gate
+   * first), otherwise it is reported as another resume having won.
+   * @param {WorkflowRun} run - the freshly read row.
+   * @param {number} version - its normalized version.
+   * @param {number} claimedAt - claim timestamp.
+   * @param {boolean} retryable - whether a conflict may be retried.
+   * @param {string} key - the run id, for the error text.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRun | undefined>} the claimed row, or `undefined` to retry.
+   */
+  private async claimResume(
+    run: WorkflowRun,
+    version: number,
+    claimedAt: number,
+    retryable: boolean,
+    key: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRun | undefined> {
+    const claimed = new WorkflowRun({
+      ...run,
+      status: "running",
+      version: version + 1,
+      claimedAt,
+      owner: await this.ownerForRuns(),
+      updatedAt: claimedAt,
+    });
+    try {
+      // The adapter performs the compare-and-swap against authoritative state
+      // under its per-table (cross-process, for `fs`) lock: it re-reads the
+      // persisted version and rejects the write when it moved, so exactly one
+      // caller wins. A rejected claim means another caller already resumed.
+      return await updateIfVersion(this.runs(), claimed, version, ...args);
+    } catch (error) {
+      if (isVersionConflict(error)) {
+        if (retryable) return undefined;
         throw new WorkflowRunError(
           `Run "${key}" was already resumed by another caller`
         );
       }
-      const decision = observedPaused
-        ? undefined
-        : requiredText(request?.decision, "decision", 200);
-      const claimedAt = Date.now();
-      const claimed = new WorkflowRun({
-        ...run,
-        status: "running",
-        version: observedVersion + 1,
-        claimedAt,
-        owner: await this.ownerForRuns(),
-        updatedAt: claimedAt,
+      throw error;
+    }
+  }
+
+  /**
+   * @description Store the claim of a waiting run and execute it in this process
+   * @summary Records the run start, notifies the state and runs the executor
+   * with the gate answers already collected, releasing the live handle when done.
+   * @param {WorkflowRun} running - the claimed run row.
+   * @param {WorkflowRunOverrides} overrides - collaborator overrides.
+   * @param {Record<string, string>} approvals - gate decisions by block id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunView>} the finished or parked run view.
+   */
+  private async launchClaimed(
+    running: WorkflowRun,
+    overrides: WorkflowRunOverrides,
+    approvals: Record<string, string>,
+    lateGates: string[] = [],
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunView> {
+    const key = running.id;
+    const active = this.beginRun(key);
+    try {
+      await this.recordRunStart(running, ...args);
+    } catch (error) {
+      this.endRun(key, active);
+      throw error;
+    }
+    this.notifyRunState(running);
+    return this.execute(
+      running,
+      {},
+      overrides,
+      approvals,
+      active,
+      lateGates,
+      ...args
+    ).finally(() => this.endRun(key, active));
+  }
+
+  /**
+   * @description Apply the due time of a gate that still waits
+   * @summary Called by the schedule runner when the one-instant row of a
+   * timed gate fires. A gate that no longer waits does nothing. `remind` marks
+   * the gate `late` and publishes `workflow/gate-late` once; `reject` answers
+   * the gate with a refusal, which fails the gate by its `failed` route or
+   * blocks the run with `Nobody answered in <n> hours`. A live run takes it
+   * through its loop; a non-live run is written through `updateIfVersion` or
+   * claimed and executed.
+   * @param {{ runId: string; nodeId: string; occurrenceAt?: number }} input - the gate and its due instant.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once the due time was applied.
+   * @category Workflow
+   */
+  async gateDue(
+    input: { runId: string; nodeId: string; occurrenceAt?: number },
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const runId = optionalText(input?.runId, "runId", 120);
+    const nodeId = optionalText(input?.nodeId, "nodeId", 120);
+    if (!runId || !nodeId) return;
+    let row: WorkflowRun;
+    try {
+      row = await this.runRow(runId, ...args);
+    } catch (error) {
+      if (error instanceof WorkflowRunNotFoundError) return;
+      throw error;
+    }
+    if (TERMINAL_STATUSES.has(row.status)) {
+      await this.clearGateSchedules(runId, [nodeId], ...args);
+      return;
+    }
+    const waits = (target: WorkflowRun): boolean =>
+      gateIdsOf(target).includes(nodeId) &&
+      target.state?.results?.[nodeId]?.status === "awaiting_human";
+    if (!waits(row)) return;
+    const due = row.state?.gates?.[nodeId]?.due;
+    if (due === undefined) return;
+    if (
+      typeof input.occurrenceAt === "number" &&
+      input.occurrenceAt < due
+    ) {
+      return;
+    }
+    const node = (row.document.nodes ?? []).find(
+      (entry) => entry.id === nodeId
+    );
+    if (!node || node.kind !== "human") return;
+    const config = gateOf(node);
+    if (config.deadlineHours === undefined) return;
+    const late = config.onDeadline === "reject" ? "reject" : "remind";
+    const active = this.activeRuns.get(runId);
+    if (active?.answer) {
+      await this.withRunLock(runId, async () => {
+        const live = this.activeRuns.get(runId);
+        if (!live?.answer || !live.gates.includes(nodeId)) return;
+        if (late === "remind") {
+          let stored!: (value: WorkflowRun | undefined) => void;
+          const promise = new Promise<WorkflowRun | undefined>((resolve) => {
+            stored = resolve;
+          });
+          const waiter = {
+            nodeId,
+            match: (gate: WorkflowGateState): boolean => gate.late === true,
+            resolve: stored,
+          };
+          live.partialWaiters.push(waiter);
+          try {
+            live.answer(nodeId, "remind", { late: true });
+            await Promise.race([promise, live.done]);
+          } finally {
+            live.partialWaiters = live.partialWaiters.filter(
+              (entry) => entry !== waiter
+            );
+          }
+          return;
+        }
+        let settle!: () => void;
+        const settled = new Promise<void>((resolve) => {
+          settle = resolve;
+        });
+        live.gateWaiters.set(nodeId, settle);
+        try {
+          live.answer(nodeId, "reject", { late: true });
+          await Promise.race([settled, live.done]);
+        } finally {
+          live.gateWaiters.delete(nodeId);
+        }
       });
-      let running: WorkflowRun;
-      try {
-        // The adapter performs the compare-and-swap against authoritative state
-        // under its per-table (cross-process, for `fs`) lock: it re-reads the
-        // persisted version and rejects the write when it moved, so exactly one
-        // caller wins. A rejected claim means another caller already resumed.
-        running = await updateIfVersion(
-          this.runs(),
-          claimed,
-          observedVersion,
+      return;
+    }
+    if (late === "remind") {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const fresh = await this.runRow(runId, ...args);
+        if (TERMINAL_STATUSES.has(fresh.status) || !waits(fresh)) return;
+        const existing = fresh.state?.gates?.[nodeId];
+        if (!existing || existing.late) return;
+        const since = existing.since ?? fresh.startedAt ?? Date.now();
+        const nextGate: WorkflowGateState = {
+          ...existing,
+          since,
+          late: true,
+        };
+        const version = normalizeVersion(fresh.version);
+        const now = Date.now();
+        const next = new WorkflowRun({
+          ...fresh,
+          version: version + 1,
+          state: {
+            ...(fresh.state ?? { variables: {}, results: {}, takenEdges: [] }),
+            gates: { ...(fresh.state?.gates ?? {}), [nodeId]: nextGate },
+          },
+          updatedAt: now,
+        });
+        let persisted: WorkflowRun;
+        try {
+          persisted = await updateIfVersion(
+            this.runs(),
+            next,
+            version,
+            ...args
+          );
+        } catch (error) {
+          if (isVersionConflict(error)) continue;
+          throw error;
+        }
+        const bus = tryService<EventBus>("harness-event-bus");
+        const seq = (await this.maxRunEventSeq(runId, ...args)) + 1;
+        this.publishRunEvent(
+          bus,
+          this.buildRunEvent(persisted, seq, WORKFLOW_GATE_LATE_EVENT, {
+            nodeId,
+            label: node.label?.trim() || nodeId,
+            since,
+          }),
           ...args
         );
-      } catch (error) {
-        if (isVersionConflict(error)) {
-          throw new WorkflowRunError(
-            `Run "${key}" was already resumed by another caller`
-          );
-        }
-        throw error;
+        this.notifyRunState(persisted);
+        return;
       }
-      const approvals =
-        !observedPaused && observedNodeId && decision
-          ? { [observedNodeId]: decision }
-          : {};
-      const active = this.beginRun(key);
-      try {
-        await this.recordRunStart(running, ...args);
-      } catch (error) {
-        this.endRun(key, active);
-        throw error;
-      }
-      this.notifyRunState(running);
-      return this.execute(
+      return;
+    }
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const fresh = await this.runRow(runId, ...args);
+      if (TERMINAL_STATUSES.has(fresh.status) || !waits(fresh)) return;
+      const version = normalizeVersion(fresh.version);
+      const running = await this.claimResume(
+        fresh,
+        version,
+        Date.now(),
+        true,
+        runId,
+        ...args
+      );
+      if (!running) continue;
+      await this.launchClaimed(
         running,
         {},
-        overrides,
-        approvals,
-        active,
+        { [nodeId]: "reject" },
+        [nodeId],
         ...args
-      ).finally(() => this.endRun(key, active));
-    });
+      );
+      return;
+    }
+  }
+
+  /**
+   * @description Announce a stored partial approval of a gate
+   * @summary Publishes `workflow/gate` again with the names of who already
+   * approved and how many are needed, and notifies the run state.
+   * @param {WorkflowRun} run - the stored run row.
+   * @param {string} nodeId - the gate block id.
+   * @param {WorkflowGateState} gateState - the stored gate state.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once published.
+   */
+  private async publishGateSnapshot(
+    run: WorkflowRun,
+    nodeId: string,
+    gateState: WorkflowGateState,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const bus = tryService<EventBus>("harness-event-bus");
+    const node = (run.document.nodes ?? []).find((entry) => entry.id === nodeId);
+    const seq = (await this.maxRunEventSeq(run.id, ...args)) + 1;
+    this.publishRunEvent(
+      bus,
+      this.buildRunEvent(run, seq, WORKFLOW_GATE_EVENT, {
+        nodeId,
+        options: gateOptionsOf(node),
+        approvals: gateState.approvals.map((entry) => ({
+          name: entry.name,
+          at: entry.at,
+        })),
+        needed: gateOf(node).approvals,
+      }),
+      ...args
+    );
+    this.notifyRunState(run);
   }
 
   /**
@@ -1188,6 +1594,23 @@ export class WorkflowService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     return this.runView(await this.runRow(runId, ...args));
+  }
+
+  /**
+   * @description Read a run as one viewer sees it
+   * @summary Like {@link getRun}, with each waiting gate's `mine` computed
+   * against the given viewer id (the computer id or a remote device id).
+   * @param {string} runId - the run id.
+   * @param {string} viewerId - who is asking.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowRunView>} the run view for that viewer.
+   */
+  async getRunFor(
+    runId: string,
+    viewerId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowRunView> {
+    return this.runView(await this.runRow(runId, ...args), viewerId);
   }
 
   /**
@@ -1860,6 +2283,7 @@ export class WorkflowService extends Service {
       gates: [],
       gateOptions: {},
       gateWaiters: new Map(),
+      partialWaiters: [],
     };
     this.activeRuns.set(runId, active);
     return active;
@@ -2051,6 +2475,11 @@ export class WorkflowService extends Service {
       }
       throw error;
     }
+    await this.clearGateSchedules(
+      run.id,
+      this.gateIdsToClear(persisted, run),
+      ...args
+    );
     await this.appendCancelledEvents(persisted, reason, ...args);
   }
 
@@ -2412,12 +2841,171 @@ export class WorkflowService extends Service {
     return agents;
   }
 
+  /** The schedule service of this process, when one is initialized. */
+  private scheduleService(): ScheduleService | undefined {
+    try {
+      return ScheduleService.current();
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Log a gate schedule failure without breaking the run. */
+  private async warnGateSchedule(
+    error: unknown,
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    try {
+      const { log } = await this.logCtx(args, "gateSchedule", true);
+      log.warn("A workflow gate schedule could not be updated", {
+        runId,
+        ...(error !== undefined
+          ? {
+              error:
+                error instanceof Error ? error.message : String(error),
+            }
+          : {}),
+      });
+    } catch {
+      void 0;
+    }
+  }
+
+  /**
+   * @description Keep the due-time schedule rows of a run's waiting gates in step
+   * @summary Creates the one-instant row `gate-<runId>-<hash8(nodeId)>` when a
+   * gate with `deadlineHours` begins to wait and deletes the row of a gate that
+   * no longer waits or whose run ended. Never throws into the run.
+   * @param {string} runId - the run id.
+   * @param {WorkflowRunState} state - the stored state after the write.
+   * @param {WorkflowRunState | undefined} previous - the state before the write.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once the rows are in step.
+   */
+  private async syncGateSchedules(
+    runId: string,
+    state: WorkflowRunState,
+    previous: WorkflowRunState | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const schedules = this.scheduleService();
+    if (!schedules) return;
+    const known = this.gateSchedules.get(runId) ?? new Set<string>();
+    const desired = new Map<string, number>();
+    for (const [nodeId, gate] of Object.entries(state.gates ?? {})) {
+      if (gate.due === undefined) continue;
+      if (state.results?.[nodeId]?.status !== "awaiting_human") continue;
+      desired.set(nodeId, gate.due);
+    }
+    try {
+      for (const [nodeId, due] of desired) {
+        if (known.has(nodeId)) continue;
+        const id = gateScheduleId(runId, nodeId);
+        try {
+          await schedules.get(id, ...args);
+          known.add(nodeId);
+          continue;
+        } catch (error: unknown) {
+          if (!isScheduleNotFound(error)) throw error;
+        }
+        await schedules.create(
+          {
+            id,
+            title: `Gate ${nodeId}`,
+            prompt: `Gate ${nodeId}`,
+            timing: { kind: "at", at: due },
+            target: { kind: "gate", runId, nodeId },
+          },
+          ...args
+        );
+        known.add(nodeId);
+      }
+      const candidates = new Set<string>([
+        ...known,
+        ...Object.keys(previous?.gates ?? {}),
+      ]);
+      for (const nodeId of candidates) {
+        if (desired.has(nodeId)) continue;
+        if (
+          !known.has(nodeId) &&
+          previous?.gates?.[nodeId]?.due === undefined
+        ) {
+          continue;
+        }
+        try {
+          await schedules.delete(gateScheduleId(runId, nodeId), ...args);
+        } catch (error: unknown) {
+          if (!isScheduleNotFound(error)) throw error;
+        }
+        known.delete(nodeId);
+      }
+      if (known.size) this.gateSchedules.set(runId, known);
+      else this.gateSchedules.delete(runId);
+    } catch (error: unknown) {
+      await this.warnGateSchedule(error, runId, ...args);
+    }
+  }
+
+  /**
+   * @description Delete every due-time schedule row of a run that ended
+   * @param {string} runId - the run id.
+   * @param {Iterable<string>} nodeIds - gate block ids the run may have scheduled.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<void>} resolves once the rows are gone.
+   */
+  private async clearGateSchedules(
+    runId: string,
+    nodeIds: Iterable<string>,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const schedules = this.scheduleService();
+    const ids = new Set<string>([
+      ...(this.gateSchedules.get(runId) ?? []),
+      ...nodeIds,
+    ]);
+    this.gateSchedules.delete(runId);
+    if (!schedules || !ids.size) return;
+    try {
+      for (const nodeId of ids) {
+        try {
+          await schedules.delete(gateScheduleId(runId, nodeId), ...args);
+        } catch (error: unknown) {
+          if (!isScheduleNotFound(error)) throw error;
+        }
+      }
+    } catch (error: unknown) {
+      await this.warnGateSchedule(error, runId, ...args);
+    }
+  }
+
+  /** Gate block ids that a run row may have a schedule row for. */
+  private gateNodeIdsOf(run: WorkflowRun): string[] {
+    return [
+      ...new Set<string>([
+        ...Object.keys(run.state?.gates ?? {}),
+        ...gateIdsOf(run),
+      ]),
+    ];
+  }
+
+  /** Gate block ids of the stored row and of the row before the write. */
+  private gateIdsToClear(persisted: WorkflowRun, previous: WorkflowRun): string[] {
+    return [
+      ...new Set<string>([
+        ...this.gateNodeIdsOf(persisted),
+        ...Object.keys(previous.state?.gates ?? {}),
+      ]),
+    ];
+  }
+
   private async execute(
     run: WorkflowRun,
     request: RunWorkflowRequest,
     overrides: WorkflowRunOverrides,
     approvals: Record<string, string>,
     active: ActiveWorkflowRun | undefined,
+    lateGates: string[] = [],
     ...args: MaybeContextualArg<any>
   ): Promise<WorkflowRunView> {
     const llm = overrides.llm ?? (await this.defaultLlm());
@@ -2428,7 +3016,7 @@ export class WorkflowService extends Service {
     let current = run;
     let gateChain: Promise<void> = Promise.resolve();
     const answerListeners = new Set<
-      (nodeId: string, decision: string) => void
+      (nodeId: string, decision: string, meta?: WorkflowGateAnswerMeta) => void
     >();
     const documentOrder = new Map(
       (run.document.nodes ?? []).map((node, index) => [node.id, index])
@@ -2437,13 +3025,16 @@ export class WorkflowService extends Service {
       active.gates = [];
       active.gateOptions = {};
       active.gateWaiters = new Map();
-      active.answer = (nodeId: string, decision: string): boolean => {
+      active.partialWaiters = [];
+      active.answer = (
+        nodeId: string,
+        decision: string,
+        meta?: WorkflowGateAnswerMeta
+      ): boolean => {
         if (!active.gates.includes(nodeId)) return false;
-        active.gates = active.gates.filter((id) => id !== nodeId);
-        delete active.gateOptions[nodeId];
         for (const listener of [...answerListeners]) {
           try {
-            listener(nodeId, decision);
+            listener(nodeId, decision, meta);
           } catch {
             void 0;
           }
@@ -2456,6 +3047,8 @@ export class WorkflowService extends Service {
         if (type === WORKFLOW_RUN_END_EVENT) {
           for (const resolve of active.gateWaiters.values()) resolve();
           active.gateWaiters.clear();
+          for (const waiter of active.partialWaiters) waiter.resolve(undefined);
+          active.partialWaiters = [];
         }
         const nodeId =
           typeof payload.nodeId === "string" ? payload.nodeId : undefined;
@@ -2658,6 +3251,7 @@ export class WorkflowService extends Service {
         variables: run.state?.variables ?? {},
         prior: run.state,
         approvals,
+        ...(lateGates.length ? { lateGates: [...lateGates] } : {}),
         provider: request.provider ?? run.provider,
         model: request.model ?? run.model,
         projectId: run.projectId,
@@ -2687,7 +3281,11 @@ export class WorkflowService extends Service {
           ? {
               answers: {
                 onAnswer: (
-                  listener: (nodeId: string, decision: string) => void
+                  listener: (
+                    nodeId: string,
+                    decision: string,
+                    meta?: WorkflowGateAnswerMeta
+                  ) => void
                 ) => {
                   answerListeners.add(listener);
                   return () => {
@@ -2745,6 +3343,7 @@ export class WorkflowService extends Service {
                   ...(state.lastOutput !== undefined
                     ? { lastOutput: state.lastOutput }
                     : {}),
+                  ...(state.gates ? { gates: state.gates } : {}),
                   results,
                   takenEdges: state.takenEdges ?? [],
                 },
@@ -2769,8 +3368,10 @@ export class WorkflowService extends Service {
               });
             };
             let stored = false;
+            let previousState: WorkflowRunState | undefined;
             try {
               const base = current;
+              previousState = base.state;
               const persisted = await this.persistRunUpdate(
                 base,
                 build(base),
@@ -2784,6 +3385,26 @@ export class WorkflowService extends Service {
               await warn(error);
             }
             if (!stored) await warn();
+            if (stored) {
+              await this.syncGateSchedules(
+                run.id,
+                snapshot.state,
+                previousState,
+                ...args
+              );
+              if (active) {
+                const gates = snapshot.state.gates ?? {};
+                for (const waiter of [...active.partialWaiters]) {
+                  if (!snapshot.pendingNodeIds.includes(waiter.nodeId)) continue;
+                  const gate = gates[waiter.nodeId];
+                  if (!gate || !waiter.match(gate)) continue;
+                  active.partialWaiters = active.partialWaiters.filter(
+                    (entry) => entry !== waiter
+                  );
+                  waiter.resolve(current);
+                }
+              }
+            }
             if (active) {
               for (const gateId of [...active.gateWaiters.keys()]) {
                 if (snapshot.pendingNodeIds.includes(gateId)) continue;
@@ -2845,6 +3466,11 @@ export class WorkflowService extends Service {
       });
       const persisted = await this.persistRunUpdate(current, failed, ...args);
       if (persisted) {
+        await this.clearGateSchedules(
+          run.id,
+          this.gateIdsToClear(persisted, current),
+          ...args
+        );
         emit(WORKFLOW_RUN_END_EVENT, {
           status,
           error: detail,
@@ -2893,6 +3519,20 @@ export class WorkflowService extends Service {
     });
     const persisted = await this.persistRunUpdate(current, next, ...args);
     if (persisted) {
+      if (finished || cancelled) {
+        await this.clearGateSchedules(
+          run.id,
+          this.gateIdsToClear(persisted, current),
+          ...args
+        );
+      } else {
+        await this.syncGateSchedules(
+          run.id,
+          persisted.state ?? next.state ?? execution.state,
+          current.state,
+          ...args
+        );
+      }
       emit(WORKFLOW_RUN_END_EVENT, {
         status: persisted.status,
         totalCost: persisted.totalCost,
@@ -3021,8 +3661,9 @@ export class WorkflowService extends Service {
     };
   }
 
-  private runView(row: WorkflowRun): WorkflowRunView {
+  private runView(row: WorkflowRun, viewerId?: string): WorkflowRunView {
     const state = row.state ?? { variables: {}, results: {}, takenEdges: [] };
+    const gates = this.gateViewsOf(row, viewerId);
     return {
       id: row.id,
       workflowId: row.workflowId,
@@ -3045,6 +3686,7 @@ export class WorkflowService extends Service {
       ...(state.variables && Object.keys(state.variables).length
         ? { variables: { ...state.variables } }
         : {}),
+      ...(gates.length ? { gates } : {}),
       ...(row.draft ? { draft: true } : {}),
       ...(row.capUnknown ? { capUnknown: true } : {}),
       ...(this.activeRuns.get(row.id)?.pausing ? { pausing: true } : {}),
@@ -3052,6 +3694,61 @@ export class WorkflowService extends Service {
       updatedAt: row.updatedAt,
       finishedAt: row.finishedAt,
     };
+  }
+
+  /**
+   * @description Gates of a run that wait right now, as a viewer sees them
+   * @summary Each waiting gate carries its start, due time when the block has
+   * a deadline, whether it is late, the approvals already given and whether the
+   * viewer asking approved it (`mine`). A terminal or paused run has none.
+   * @param {WorkflowRun} row - the run row.
+   * @param {string} [viewerId] - who asks; the computer id when absent.
+   * @returns {WorkflowGateView[]} one entry per waiting gate.
+   */
+  private gateViewsOf(row: WorkflowRun, viewerId?: string): WorkflowGateView[] {
+    if (TERMINAL_STATUSES.has(row.status)) return [];
+    const waiting = new Set(gateIdsOf(row));
+    if (!waiting.size) return [];
+    const viewer = viewerId?.trim() || COMPUTER_APPROVER.id;
+    const views: WorkflowGateView[] = [];
+    for (const nodeId of waiting) {
+      const node = (row.document.nodes ?? []).find(
+        (entry) => entry.id === nodeId
+      );
+      if (!node || node.kind !== "human") continue;
+      const gate = row.state?.gates?.[nodeId];
+      const result = row.state?.results?.[nodeId];
+      const since =
+        gate?.since ??
+        (result as { startedAt?: number } | undefined)?.startedAt ??
+        row.startedAt ??
+        0;
+      const config = gateOf(node);
+      const due =
+        gate?.due !== undefined
+          ? gate.due
+          : config.deadlineHours !== undefined
+            ? since + Math.round(config.deadlineHours * 3_600_000)
+            : undefined;
+      const approvals = (gate?.approvals ?? []).map((entry) => ({
+        by: entry.by,
+        name: entry.name,
+        at: entry.at,
+      }));
+      views.push({
+        nodeId,
+        since,
+        ...(due !== undefined ? { due } : {}),
+        ...(gate?.late ? { late: true } : {}),
+        approvals: approvals.map((entry) => ({
+          name: entry.name,
+          at: entry.at,
+        })),
+        needed: config.approvals,
+        mine: approvals.some((entry) => entry.by === viewer),
+      });
+    }
+    return views;
   }
 }
 

@@ -154,9 +154,27 @@ function normalizeTarget(
       }
       return { kind: "workflow", workflowId: target.workflowId.trim() };
     }
+    case "gate": {
+      if (
+        typeof target.runId !== "string" ||
+        target.runId.trim().length === 0 ||
+        typeof target.nodeId !== "string" ||
+        target.nodeId.trim().length === 0
+      ) {
+        throw new ScheduleError(
+          "a gate target requires a non-empty runId and nodeId",
+          "SCHEDULE_INVALID_TARGET"
+        );
+      }
+      return {
+        kind: "gate",
+        runId: target.runId.trim(),
+        nodeId: target.nodeId.trim(),
+      };
+    }
     default:
       throw new ScheduleError(
-        `target.kind must be one of session, new_once, new, workflow; received "${String(
+        `target.kind must be one of session, new_once, new, workflow, gate; received "${String(
           (target as { kind?: unknown }).kind
         )}"`,
         "SCHEDULE_INVALID_TARGET"
@@ -424,6 +442,9 @@ export class ScheduleService extends Service {
         ? { targetSessionId: target.sessionId }
         : {}),
       ...(target.kind === "workflow" ? { workflowId: target.workflowId } : {}),
+      ...(target.kind === "gate"
+        ? { gateRunId: target.runId, gateNodeId: target.nodeId }
+        : {}),
       ...(request.createdBySessionId
         ? { createdBySessionId: request.createdBySessionId }
         : {}),
@@ -453,7 +474,8 @@ export class ScheduleService extends Service {
 
   /**
    * @description List schedules, optionally filtered by activity or status
-   * @summary Rows of a workflow target are left out unless `workflows` is true.
+   * @summary Rows of a workflow target are left out unless `workflows` is true;
+   * rows of a gate target are never listed.
    * @param {object} [filters] - `active`, `status`, `limit`, `offset`, and `workflows` to include workflow rows.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<ScheduleView[]>} the matching schedule views, oldest first.
@@ -470,7 +492,7 @@ export class ScheduleService extends Service {
     ...args: MaybeContextualArg<any>
   ): Promise<ScheduleView[]> {
     const rows = await this.loadAll(...args);
-    let filtered = rows;
+    let filtered = rows.filter((row) => row.targetKind !== "gate");
     if (!filters.workflows) {
       filtered = filtered.filter((row) => row.targetKind !== "workflow");
     }
@@ -542,6 +564,8 @@ export class ScheduleService extends Service {
           target.kind === "session" ? target.sessionId : undefined;
         row.workflowId =
           target.kind === "workflow" ? target.workflowId : undefined;
+        row.gateRunId = target.kind === "gate" ? target.runId : undefined;
+        row.gateNodeId = target.kind === "gate" ? target.nodeId : undefined;
         row.pendingSessionId = undefined;
       }
       await this.assertNotWider(row.createdBySessionId, row.targetSessionId);
@@ -857,6 +881,29 @@ export class ScheduleService extends Service {
           ...args
         );
       }
+      if (target.kind === "gate") {
+        const runner = this.deps.workflows;
+        if (!runner?.gateDue) {
+          throw new ScheduleError(
+            "schedule service has no workflow runner to deliver to",
+            "SCHEDULE_NOT_READY"
+          );
+        }
+        await runner.gateDue({
+          runId: target.runId,
+          nodeId: target.nodeId,
+          occurrenceAt,
+        });
+        return this.commitDelivery(
+          row,
+          scheduleId,
+          occurrenceAt,
+          now,
+          `gate:${target.runId}`,
+          `schedule:${scheduleId}:${occurrenceAt}`,
+          ...args
+        );
+      }
       const sessionId = await this.resolveDeliverySession(
         row,
         target,
@@ -1056,7 +1103,7 @@ export class ScheduleService extends Service {
         fresh.pendingSessionId = undefined;
       }
       if (unchanged) {
-        if (fresh.targetKind !== "workflow") {
+        if (fresh.targetKind !== "workflow" && fresh.targetKind !== "gate") {
           fresh.targetSessionId = sessionId;
         }
         if (fresh.status === "active") {

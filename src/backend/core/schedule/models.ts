@@ -117,6 +117,14 @@ export class Schedule extends Model {
   @prop()
   workflowId?: string;
 
+  /** Run whose gate a `gate` target reports. */
+  @prop()
+  gateRunId?: string;
+
+  /** Gate block a `gate` target reports. */
+  @prop()
+  gateNodeId?: string;
+
   /** Reserved Session of an unfinished `new` delivery; reused until the occurrence commits. */
   @prop()
   pendingSessionId?: string;
@@ -257,6 +265,23 @@ export function targetOf(schedule: Schedule): ScheduleTarget {
         );
       }
       return { kind: "workflow", workflowId: schedule.workflowId };
+    case "gate":
+      if (
+        typeof schedule.gateRunId !== "string" ||
+        schedule.gateRunId.length === 0 ||
+        typeof schedule.gateNodeId !== "string" ||
+        schedule.gateNodeId.length === 0
+      ) {
+        throw new ScheduleError(
+          `schedule "${schedule.id}" is missing its gate target`,
+          "SCHEDULE_INVALID_TARGET"
+        );
+      }
+      return {
+        kind: "gate",
+        runId: schedule.gateRunId,
+        nodeId: schedule.gateNodeId,
+      };
     default:
       throw new ScheduleError(
         `schedule "${schedule.id}" has unknown target kind "${String(

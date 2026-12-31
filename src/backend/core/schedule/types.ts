@@ -70,7 +70,7 @@ export type ScheduleKind = ScheduleTiming["kind"];
 export type ScheduleStatus = "active" | "paused" | "ended";
 
 /** Where a delivered instruction lands. */
-export type ScheduleTargetKind = "session" | "new_once" | "new" | "workflow";
+export type ScheduleTargetKind = "session" | "new_once" | "new" | "workflow" | "gate";
 
 /** Deliver into one existing session. */
 export interface SessionTarget {
@@ -94,12 +94,27 @@ export interface WorkflowTarget {
   workflowId: string;
 }
 
+/**
+ * @description Due time of a human gate that waits
+ * @summary Owned by `WorkflowService`: the row is created when a gate with a
+ * time begins to wait and deleted when it is answered or its run ends.
+ * @interface GateTarget
+ * @category Schedule
+ * @memberOf module:harness/core/schedule
+ */
+export interface GateTarget {
+  kind: "gate";
+  runId: string;
+  nodeId: string;
+}
+
 /** Every supported delivery destination. */
 export type ScheduleTarget =
   | SessionTarget
   | NewOnceTarget
   | NewTarget
-  | WorkflowTarget;
+  | WorkflowTarget
+  | GateTarget;
 
 /** Input accepted by {@link ScheduleService.create}. */
 export interface CreateScheduleRequest {
@@ -244,12 +259,18 @@ export interface ScheduleServiceDependencies {
   workflows?: ScheduleWorkflowRunner;
 }
 
-/** Starts the workflow of a due schedule occurrence. */
+/** Starts the workflow of a due schedule occurrence, or reports a late gate. */
 export interface ScheduleWorkflowRunner {
   /** Deliver one due occurrence to its workflow. */
   due(input: {
     workflowId: string;
     scheduleId: string;
+    occurrenceAt: number;
+  }): Promise<void>;
+  /** Tell the workflow service that a gate passed its due time. */
+  gateDue?(input: {
+    runId: string;
+    nodeId: string;
     occurrenceAt: number;
   }): Promise<void>;
 }

@@ -472,6 +472,97 @@ describe('HarnessBlockInspector', () => {
     ]);
   });
 
+  it('writes the time and the approvals of a gate', async () => {
+    const plain = mount({
+      id: 'human-1',
+      kind: 'human',
+      options: ['approve', 'reject'],
+    });
+    await settleFixture(plain);
+    const plainRoot = harnessRoot(plain);
+    expect(normalizeText(plainRoot.querySelector('[data-testid="inspector-gate-help"]')?.textContent)).toBe(
+      'harness.workflow.inspector.gate.help'
+    );
+    expect(plainRoot.querySelector('[data-testid="inspector-gate-on-deadline"]')).toBeNull();
+    expect(plainRoot.querySelector('[data-testid="inspector-gate-approvals-help"]')).toBeNull();
+    expect(
+      (plainRoot.querySelector('[data-testid="inspector-gate-approvals"] input') as HTMLInputElement).value
+    ).toBe('1');
+
+    const fixture = mount({
+      id: 'human-1',
+      kind: 'human',
+      options: ['approve', 'reject'],
+      config: { deadlineHours: 4, onDeadline: 'remind', approvals: 2 },
+    });
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    expect(
+      (root.querySelector('[data-testid="inspector-gate-deadline"] input') as HTMLInputElement).value
+    ).toBe('4');
+    expect(
+      (root.querySelector('[data-testid="inspector-gate-approvals"] input') as HTMLInputElement).value
+    ).toBe('2');
+    expect(normalizeText(root.querySelector('[data-testid="inspector-gate-approvals-help"]')?.textContent)).toBe(
+      'harness.workflow.inspector.gate.approvalsHelp'
+    );
+    expect(root.querySelector('[data-testid="inspector-gate-on-deadline"]')).toBeTruthy();
+
+    const deadline = root.querySelector('[data-testid="inspector-gate-deadline"] input') as HTMLInputElement;
+    deadline.value = '0.5';
+    deadline.dispatchEvent(new Event('input'));
+    expect(patches[0]).toEqual({
+      id: 'human-1',
+      patch: { config: { deadlineHours: 0.5, onDeadline: 'remind', approvals: 2 } },
+    });
+
+    await chooseOption(fixture, 'inspector-gate-on-deadline', 'harness.workflow.inspector.gate.reject');
+    expect(patches[1]).toEqual({
+      id: 'human-1',
+      patch: { config: { deadlineHours: 4, onDeadline: 'reject', approvals: 2 } },
+    });
+
+    const approvals = root.querySelector('[data-testid="inspector-gate-approvals"] input') as HTMLInputElement;
+    approvals.value = '3';
+    approvals.dispatchEvent(new Event('input'));
+    expect(patches[2]).toEqual({
+      id: 'human-1',
+      patch: { config: { deadlineHours: 4, onDeadline: 'remind', approvals: 3 } },
+    });
+
+    const withoutDeadline = mount({
+      id: 'human-1',
+      kind: 'human',
+      options: ['approve', 'reject'],
+      config: { deadlineHours: 4, approvals: 2 },
+    });
+    await settleFixture(withoutDeadline);
+    const withoutRoot = harnessRoot(withoutDeadline);
+    const cleared: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    withoutDeadline.componentInstance.change.subscribe((event) => cleared.push(event));
+    const clearedDeadline = withoutRoot.querySelector(
+      '[data-testid="inspector-gate-deadline"] input'
+    ) as HTMLInputElement;
+    clearedDeadline.value = '';
+    clearedDeadline.dispatchEvent(new Event('input'));
+    expect(cleared[0]).toEqual({
+      id: 'human-1',
+      patch: { config: { approvals: 2 } },
+    });
+
+    const one = mount({
+      id: 'human-1',
+      kind: 'human',
+      options: ['approve', 'reject'],
+      config: { deadlineHours: 4, approvals: 1 },
+    });
+    await settleFixture(one);
+    expect(harnessRoot(one).querySelector('[data-testid="inspector-gate-approvals-help"]')).toBeNull();
+  });
+
   it('shows the command, its time, its folder and its last result', async () => {
     const fixture = mount(
       {

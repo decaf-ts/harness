@@ -319,6 +319,74 @@ describe("workflow runs, pages and restores over HTTP", () => {
     expect(resumed.status).toBe("succeeded");
   });
 
+  it("the approval has who gave it, and the body cannot say it", async () => {
+    const document = {
+      nodes: [
+        { id: "trigger", kind: "trigger" as const },
+        {
+          id: "gate",
+          kind: "human" as const,
+          options: ["approve", "reject"],
+          config: { approvals: 2 },
+        },
+        { id: "done", kind: "notify" as const, message: "approved" },
+      ],
+      edges: [
+        { from: "trigger", to: "gate" },
+        { from: "gate", to: "done" },
+      ],
+      entry: "trigger",
+    };
+    const workflowId = await createWorkflow(document);
+    const controller = new WorkflowController({} as never);
+    const forged = { id: "forged-device", name: "Boss" };
+
+    const computerRun = await controller.run(workflowId, {} as never);
+    expect(computerRun.status).toBe("awaiting_human");
+    const first = await controller.resume(
+      computerRun.id,
+      { nodeId: "gate", decision: "approve", by: forged } as never,
+      {} as never
+    );
+    expect(first.status).toBe("awaiting_human");
+    expect(first.gates?.[0]?.approvals.map((entry) => entry.name)).toEqual([
+      "This computer",
+    ]);
+    expect(JSON.stringify(first)).not.toContain("Boss");
+
+    const deviceHeaders = withRemoteVisitor(
+      {},
+      { id: "device-2", label: "Phone", terminal: false, access: "limited" }
+    ) as never;
+    const deviceRun = await controller.run(workflowId, {} as never);
+    expect(deviceRun.status).toBe("awaiting_human");
+    const byDevice = await controller.resume(
+      deviceRun.id,
+      { nodeId: "gate", decision: "approve", by: forged } as never,
+      deviceHeaders
+    );
+    expect(byDevice.status).toBe("awaiting_human");
+    expect(byDevice.gates?.[0]?.approvals.map((entry) => entry.name)).toEqual([
+      "Phone",
+    ]);
+    expect(JSON.stringify(byDevice)).not.toContain("Boss");
+
+    const seenByDevice = await controller.getRun(
+      deviceRun.id,
+      deviceHeaders
+    );
+    expect(seenByDevice.gates?.[0]?.mine).toBe(true);
+    const seenByComputer = await controller.getRun(deviceRun.id, {});
+    expect(seenByComputer.gates?.[0]?.mine).toBe(false);
+
+    const done = await controller.resume(
+      deviceRun.id,
+      { nodeId: "gate", decision: "approve", by: forged } as never,
+      {} as never
+    );
+    expect(done.status).toBe("succeeded");
+  });
+
   it("the events are answered by page and end", async () => {
     const workflowId = await createWorkflow(taskDocument());
     const published = await call("POST", `/workflows/${workflowId}/publish`, {});

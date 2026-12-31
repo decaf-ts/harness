@@ -223,10 +223,12 @@ function resolvedRefFromSessionEvent(value: unknown): string | undefined {
 }
 
 /**
- * @description Project a workflow run-end frame into an inbox draft
- * @summary Only `workflow/run-end` frames are projected. A failed run stores
- * the bounded {@link boundedError} label as `body` (never the raw error text);
- * a non-failed run uses the workflow id, when present.
+ * @description Project a workflow run frame into an inbox draft
+ * @summary `workflow/run-end` frames are projected (a failed run stores the
+ * bounded {@link boundedError} label as `body`, never the raw error text; a
+ * non-failed run uses the workflow id when present) and `workflow/gate-late`
+ * frames become a warning "Workflow gate waiting" with the block label as
+ * `body` and the run as `refId`.
  * @param {unknown} value - the workflow-run event payload.
  * @returns {InboxDraft | undefined} the draft, or `undefined` when the frame is
  * not a run-end or is not an object.
@@ -237,6 +239,18 @@ function resolvedRefFromSessionEvent(value: unknown): string | undefined {
 function draftFromWorkflowRun(value: unknown): InboxDraft | undefined {
   const payload = record(value);
   if (!payload) return undefined;
+  if (payload.type === "workflow/gate-late") {
+    const runId = str(payload.runId);
+    return {
+      kind: "workflow/gate-late",
+      title: "Workflow gate waiting",
+      body: str(payload.label) ?? str(payload.nodeId),
+      severity: "warning",
+      category: "workflow",
+      ...(runId ? { refId: runId } : {}),
+      occurredAt: Date.now(),
+    };
+  }
   if (payload.type !== "workflow/run-end") return undefined;
   const status = str(payload.status);
   const runId = str(payload.runId);

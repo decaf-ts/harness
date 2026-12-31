@@ -34,12 +34,28 @@ import type {
 } from "../../core/workflow/types";
 import { parseAfter, resolveCursor } from "../events/frames";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
+import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
 import { personCheck } from "../auth/approval-access";
 import { assertComputerOnly, isLimitedDevice } from "../auth/limited-device";
 
 // Core cannot import `expose`; a generated route would write rows around the service.
 expose("never")(WorkflowTriggerRow);
 expose("never")(WorkflowTriggerEvent);
+
+/** Who answers a gate: the admitted device, or this computer when none. */
+function approverOf(headers?: ApprovalAccessHeaders): {
+  id: string;
+  name: string;
+} {
+  const visitor = headers
+    ? remoteVisitorOf({ headers: headers as Record<string | symbol, unknown> })
+    : undefined;
+  if (!visitor) return { id: "computer", name: "This computer" };
+  return {
+    id: visitor.id,
+    name: visitor.label?.trim() || visitor.id,
+  };
+}
 
 function workflows(): WorkflowService {
   return Service.get<WorkflowService>("harness-workflows");
@@ -110,8 +126,15 @@ export class WorkflowController {
    * @memberOf WorkflowController
    */
   @Get("runs/:runId")
-  getRun(@Param("runId") runId: string) {
-    return workflows().getRun(runId, this.context);
+  getRun(
+    @Param("runId") runId: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    return workflows().getRunFor(
+      runId,
+      approverOf(headers).id,
+      this.context
+    );
   }
 
   /**
@@ -187,7 +210,12 @@ export class WorkflowController {
     ) {
       assertComputerOnly(headers);
     }
-    return workflows().resume(runId, body ?? {}, {}, this.context);
+    return workflows().resume(
+      runId,
+      body ?? {},
+      { by: approverOf(headers) },
+      this.context
+    );
   }
 
   /**

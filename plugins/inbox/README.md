@@ -24,7 +24,9 @@ Items are retained up to a configurable cap.
   `POST /inbox/:id/read`, and `POST /inbox/:id/unread`.
 - **Event projection** `InboxProjectionService` — subscribes to
   `session/event` (questions, approvals, cancelled, token-limited or step-limited turns),
-  `workflow/run`, and `team/task/change`; a conversation deleted for good removes its
+  `workflow/run` (run ends and late workflow gates: `workflow/gate-late` becomes a warning
+  "Workflow gate waiting" with the block label as body and the run as `refId`), and
+  `team/task/change`; a conversation deleted for good removes its
   items on `workspace/session-deleted`.
 
 The live `GET /plugins/:id/detail` catalogue lists the exact contribution ids

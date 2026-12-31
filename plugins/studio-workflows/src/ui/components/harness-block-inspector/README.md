@@ -80,7 +80,7 @@ store and the run to open. Styling comes from
 | `agent` | Additional `ngx-decaf-select` with the `pickAgent` placeholder entry and one option per `agents` entry, then `ngx-decaf-checkbox [switcher]="true"` labelled `makesCards` (`inspector-makes-cards`, checked when `config.makesCards === true`) with the `makesCardsHelp` hint under it (`inspector-makes-cards-help`). Toggling writes `config.makesCards: true` or deletes the key; turning it off keeps the other `config` keys. |
 | `command` | Command textarea (`ngx-decaf-text-area [rows]="4"`), help under it (`commandHelp` with `{ example: "{{last}}" }`, in the `empty` theme slot), shared execution & governance group (`inspector-exec`) with time limit (`config.timeoutMinutes`, facts `inspector-command-facts`), tries, seconds between tries, failure route text, facts line (`commandFacts`, in the `empty` theme slot), folder line (`folder` with `{ name }`, or `noFolder` when `projectName` is empty), and the block's result in the open run (`lastResult`: status, and its output or error) when `result` is set. |
 | `branch` | Condition input. |
-| `human` | Options input (`block.options.join(', ')`). |
+| `human` | Help text (`inspector-gate-help`, `inspector.gate.help`, in the `empty` theme slot); options input (`block.options.join(', ')`); deadline hours (`ngx-decaf-input type="number"`, `inspector-gate-deadline`, writing `config.deadlineHours`, 0.1 to 720); the `onDeadline` select (`ngx-decaf-select`, `inspector-gate-on-deadline`, `remind`/`reject`, shown only when hours are set); approvals count (`ngx-decaf-input type="number"`, `inspector-gate-approvals`, writing `config.approvals`, 1 to 5, shown as `1` when absent) with `inspector.gate.approvalsHelp` under it (`inspector-gate-approvals-help`) when 2 or more. Publishing and validation never refuse a gate asking for another device; the inspector says so instead. |
 | `parallel` | Blocks at the same time (`ngx-decaf-input type="number"`, `inspector-parallel-at-once`) writing `config.atOnce` (whole number 1 to 8, 4 when absent), with its help (`inspector-parallel-at-once-help`). |
 | `notify` | Message input. |
 
@@ -91,7 +91,8 @@ store and the run to open. Styling comes from
   string. Siblings keep their values until the parent applies the emitted patch.
 - `patchOptions` splits on `,`, trims each entry and filters empties, so `"approve, reject, "`
   emits `['approve', 'reject']`.
-- `setLimit(field, value)` writes a finite number when the text parses (also `"2,000"` and `"$0.05"`), keeps the raw string otherwise and deletes the key when empty; it serves `maxOutputTokens`, `cap`, `timeoutMinutes`, `retries`, `retrySeconds` and `atOnce`; `setTimeoutMinutes` delegates to it.
+- `setLimit(field, value)` writes a finite number when the text parses (also `"2,000"` and `"$0.05"`), keeps the raw string otherwise and deletes the key when empty; it serves `maxOutputTokens`, `cap`, `timeoutMinutes`, `retries`, `retrySeconds`, `atOnce`, `deadlineHours` and `approvals`; `setTimeoutMinutes` delegates to it. `setOnDeadline` writes `config.onDeadline` (`remind` or `reject`) for a human gate.
+- `gate` (computed) reads `{ deadline, onDeadline, approvals }` as strings; `gateApprovalsHelp` is true when the parsed approvals count is 2 or more.
 - `setMakesCards` reads `{ value }` (`'true'` / `'false'`) or a boolean, sets
   `config.makesCards: true` when on and deletes the key when off, emitting
   `{ config }` with the sibling keys preserved.
@@ -116,7 +117,8 @@ command, commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder
 message, remove, routing.label, routing.block, routing.cheap, routing.fallback, routing.agent,
 routing.global, routing.inEffect, exec.label, exec.maxOut, exec.exit, exec.cap, exec.onCap,
 exec.onCapStop, exec.onCapMain, exec.exitHelp, exec.retries, exec.retrySeconds, exec.onFailure,
-exec.onFailureEnds, atOnce, atOnceHelp}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
+exec.onFailureEnds, atOnce, atOnceHelp, gate.help, gate.deadline, gate.onDeadline, gate.remind,
+gate.reject, gate.approvals, gate.approvalsHelp}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
 task.*, ticket.*, github.*, says.*, next, listsFailed, events.*, atOnce, perHour, perHourHelp,
 publishFirst, any}`.
 
@@ -151,6 +153,7 @@ publishFirst, any}`.
 | `inspector-events-open`, `inspector-events-modal`, `inspector-events-list`, `inspector-events-empty`, `inspector-events-retry` | Events button, modal, rows list, empty state and first-page retry. |
 | `inspector-trigger-at-once`, `inspector-trigger-per-hour`, `inspector-trigger-per-hour-help` | Limits inputs and helper text (shown when `trigger` is set). |
 | `inspector-parallel-at-once`, `inspector-parallel-at-once-help` | Parallel `ngx-decaf-input` host writing `config.atOnce` and its helper text (`parallel`). |
+| `inspector-gate-help`, `inspector-gate-deadline`, `inspector-gate-on-deadline`, `inspector-gate-approvals`, `inspector-gate-approvals-help` | Human gate help, deadline hours `ngx-decaf-input` host, `onDeadline` `ngx-decaf-select` host (only with hours), approvals count `ngx-decaf-input` host and the help under it (only with 2 or more). |
 | `inspector-event-<id>`, `inspector-event-run-<id>` | One received-event row and its run button when `runId` exists. |
 | `inspector-trigger-badge` | Not on the inspector; the bar badge on the canvas shares the trigger keys. |
 

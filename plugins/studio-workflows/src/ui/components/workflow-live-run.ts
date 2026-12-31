@@ -1,4 +1,4 @@
-import type { WorkflowBlockResult, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus, WorkflowRunView } from '@decaf-ts/harness-core/ui/common';
+import type { WorkflowBlockResult, WorkflowGateView, WorkflowRunEvent, WorkflowRunEventType, WorkflowRunStatus, WorkflowRunView } from '@decaf-ts/harness-core/ui/common';
 
 /**
  * @description Per-block lifecycle state derived from a run's event stream.
@@ -62,6 +62,8 @@ export interface WorkflowLiveRun {
   pendingNodeIds?: string[];
   /** Options of each gate that waits, by block id. */
   pendingOptionsByNode?: Record<string, string[]>;
+  /** Waiting gates with their time and approvals, as the run view gave them. */
+  gates?: WorkflowGateView[];
   error?: string;
   totalCost?: number;
   totalTokens?: number;
@@ -107,6 +109,36 @@ function textOf(value: unknown): string | undefined {
 
 function optionsOf(value: unknown): string[] | undefined {
   return Array.isArray(value) ? value.filter((option): option is string => typeof option === 'string') : undefined;
+}
+
+function gateApprovalsOf(value: unknown): { name: string; at: number }[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  return value
+    .map((entry) => (entry && typeof entry === 'object' ? (entry as Record<string, unknown>) : undefined))
+    .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry['name'] === 'string')
+    .map((entry) => ({
+      name: String(entry['name']),
+      at: typeof entry['at'] === 'number' ? entry['at'] : 0,
+    }));
+}
+
+function withLiveGate(
+  existing: WorkflowGateView[] | undefined,
+  nodeId: string,
+  since: number,
+  approvals?: { name: string; at: number }[],
+  needed?: number,
+  late?: boolean
+): WorkflowGateView[] {
+  const list = existing ?? [];
+  const match = list.find((entry) => entry.nodeId === nodeId);
+  const next: WorkflowGateView = match
+    ? { ...match }
+    : { nodeId, since, approvals: [], needed: needed ?? 1, mine: false };
+  if (approvals) next.approvals = approvals;
+  if (needed !== undefined) next.needed = needed;
+  if (late) next.late = true;
+  return match ? list.map((entry) => (entry.nodeId === nodeId ? next : entry)) : [...list, next];
 }
 
 function pendingIdsOf(state: { pendingNodeIds?: string[]; pendingNodeId?: string }): string[] {
@@ -159,6 +191,14 @@ export function liveRunFromView(view: WorkflowRunView): WorkflowLiveRun {
     ...(pendingNodeIds.length ? { pendingNodeIds } : {}),
     ...(pendingNodeId && pendingOptions
       ? { pendingOptionsByNode: { [pendingNodeId]: [...pendingOptions] } }
+      : {}),
+    ...(view.gates?.length
+      ? {
+          gates: view.gates.map((gate) => ({
+            ...gate,
+            approvals: gate.approvals.map((entry) => ({ ...entry })),
+          })),
+        }
       : {}),
     ...(view.error ? { error: view.error } : {}),
     totalCost: view.totalCost,
@@ -224,6 +264,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
               pendingOptions: undefined,
               pendingNodeIds: undefined,
               pendingOptionsByNode: undefined,
+              gates: undefined,
             }),
         logs: [...state.logs, { ...log, status }],
       };
@@ -312,6 +353,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
       const waiting = blockId ? pendingIdsOf(state).filter((id) => id !== blockId) : pendingIdsOf(state);
       const optionsByNode = { ...(state.pendingOptionsByNode ?? {}) };
       if (blockId) delete optionsByNode[blockId];
+      const gates = state.gates?.filter((gate) => gate.nodeId !== blockId);
       const stillRunning = blocks.some((block) => block.nodeId !== blockId && block.status === 'running');
       const first = waiting[0];
       const next: WorkflowLiveRun = {
@@ -325,6 +367,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
           ? optionsByNode[first] ?? (first === state.pendingNodeId ? state.pendingOptions : undefined)
           : undefined,
         pendingOptionsByNode: Object.keys(optionsByNode).length ? optionsByNode : undefined,
+        ...(gates?.length ? { gates } : { gates: undefined }),
         logs: [...state.logs, { ...log, status, ...(error ? { error } : {}) }],
       };
       return next;
@@ -344,6 +387,9 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
             status: 'awaiting_human',
           }))
         : state.blocks;
+      const approvals = gateApprovalsOf(payload['approvals']);
+      const needed = typeof payload['needed'] === 'number' ? payload['needed'] : undefined;
+      const gates = blockId ? withLiveGate(state.gates, blockId, event.ts, approvals, needed) : state.gates;
       const othersRunning = blocks.some((block) => block.nodeId !== blockId && block.status === 'running');
       return {
         ...state,
@@ -354,6 +400,17 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         pendingNodeId: first,
         pendingOptions: firstOptions,
         pendingOptionsByNode: Object.keys(optionsByNode).length ? optionsByNode : undefined,
+        ...(gates?.length ? { gates } : {}),
+        logs: [...state.logs, log],
+      };
+    }
+    case 'workflow/gate-late': {
+      const since = typeof payload['since'] === 'number' ? payload['since'] : event.ts;
+      const gates = blockId ? withLiveGate(state.gates, blockId, since, undefined, undefined, true) : state.gates;
+      return {
+        ...state,
+        lastSeq: event.seq,
+        ...(gates?.length ? { gates } : {}),
         logs: [...state.logs, log],
       };
     }
@@ -384,6 +441,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
         pendingOptions: undefined,
         pendingNodeIds: undefined,
         pendingOptionsByNode: undefined,
+        gates: undefined,
         ...(error ? { error } : {}),
         logs: [...state.logs, { ...log, ...(error ? { error } : {}) }],
       };
@@ -404,6 +462,7 @@ export function applyWorkflowRunEvent(state: WorkflowLiveRun, event: WorkflowRun
               pendingOptions: undefined,
               pendingNodeIds: undefined,
               pendingOptionsByNode: undefined,
+              gates: undefined,
             }
           : {}),
         ...(error ? { error } : {}),
@@ -499,6 +558,16 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
     pendingOptions,
     pendingNodeIds: pendingNodeIds.length ? pendingNodeIds : undefined,
     pendingOptionsByNode: Object.keys(keptOptions).length ? keptOptions : undefined,
+    ...(terminal
+      ? { gates: undefined }
+      : view.gates !== undefined
+        ? {
+            gates: view.gates.map((gate) => ({
+              ...gate,
+              approvals: gate.approvals.map((entry) => ({ ...entry })),
+            })),
+          }
+        : { gates: live.gates }),
     ...(view.error ? { error: view.error } : {}),
     totalCost: view.totalCost,
     totalTokens: view.totalTokens,

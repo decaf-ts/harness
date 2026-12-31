@@ -1190,7 +1190,16 @@
         "modelsFailed": "The models could not be read.",
         "modelGone": "No active provider has this model.",
         "form": "Form of the answer (JSON)",
-        "formHelp": "A branch reads its fields as last.name. Example: {example}"
+        "formHelp": "A branch reads its fields as last.name. Example: {example}",
+        "gate": {
+          "help": "The run waits here until somebody decides.",
+          "deadline": "Hours to answer, empty is no limit",
+          "onDeadline": "When the time passes",
+          "remind": "Remind me and go on waiting",
+          "reject": "Refuse",
+          "approvals": "Approvals needed",
+          "approvalsHelp": "Each one from another device: this computer and the devices of the remote control."
+        }
       },
       "stage": {
         "tone": {
@@ -1201,6 +1210,8 @@
           "llm": "LLM"
         },
         "gate": "gate",
+        "deadline": "within {n} h",
+        "approvals": "{n} approvals",
         "held": "gate",
         "label": "Workflow canvas",
         "legend": "Block types",
@@ -1302,6 +1313,10 @@
         "error": "Error",
         "finished": "Finished",
         "gate": "Awaiting decision at",
+        "gateDue": "{time} left",
+        "gateLate": "late since {time}",
+        "gateApprovals": "{done} of {needed} approved: {names}",
+        "gateMine": "You approved here. Approve on another device too.",
         "input": "Run input",
         "live": "Live",
         "logs": "Block logs",
