@@ -31,6 +31,8 @@ chat surface uses for every transcript entry.
 | `avatar` | `default` | Shows or omits the decorative role avatar. |
 | `avatarIcon`, `roleLabel` | `null` | Overrides the icon name or translated role label. |
 | `sessionId` | `''` | GenUI action/provenance scope forwarded to every inline block. |
+| `canOpenTalk` | `false` | Passed to both tool-row forms so an asked agent's conversation action is drawn only when the host offers it. |
+| `openTalk` | output | Emits the task id of an asked agent from both tool-row forms. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | shared component defaults | Decaf component API. |
 
 Public members: the computed values `hasParts`, `showsAttachmentList` and `avatarName`, and the
@@ -51,7 +53,7 @@ in `theme.ts`; every presentation class is a palette utility with its `dark:` pa
 
 - `text` parts preserve streamed text and its streaming marker.
 - `attachment` parts show a compact file chip.
-- `tool` parts show the tool name, translated status, errors and optional input/output JSON.
+- `tool` parts show the tool name, translated status, errors and optional input/output JSON, and pass `canOpenTalk` and `openTalk` to the tool row.
 - `reasoning` parts delegate to the collapsible reasoning component.
 - `code` parts delegate syntax highlighting and copy behavior to the code-block component.
 

@@ -13,6 +13,8 @@ Import `DcfHarnessChatToolComponent` from `@decaf-ts/harness-chat/ui`.
 | `state` | input signal | `input-streaming`, `input-available`, `output-available`, `output-error` or `output-denied`. |
 | `toolInput`, `toolOutput`, `error` | input signals | Optional serialized payloads and visible error text. |
 | `open` | input signal | Initial and externally synchronized disclosure state. |
+| `canOpenTalk` | input signal | Draws the conversation action only when the host takes an agent's conversation. |
+| `openTalk` | output | Emits the task id of the asked agent whose conversation the host opens. |
 | `toggle` | output | Emits the new expanded state once per activation. |
 | `className`, `uid`, `locale`, `refreshing`, `enableDarkMode` | component contract signals | Shared Decaf component values. |
 
@@ -52,7 +54,11 @@ resolved by `HARNESS_CHAT_AGENTS`, else the input label, then the task and statu
 through `formatToolValue`. A `task_talk` or `task_code` call is a subagent row too: its line names the asked agent
 (of `task_code` without one, the `agent` of its answer) and shows what was asked (`prompt`, else `message`, else
 `title`); once it succeeds its status is the translated `harness.workspace.tools.status.asked` ("Asked"), a
-refused or failed call shows the translated failed label and the reason in the card. A `todo_write` or `todo_read` call that ended well shows its list as a table
+refused or failed call shows the translated failed label and the reason in the card. The opened card of a
+subagent row whose parsed output carries a text `taskId` and that did not fail ends with the row `bodyActions`,
+an `ngx-decaf-button` `data-testid="chat-tool-open-talk"` (`harness.workspace.tools.openTalk`) when the input
+`canOpenTalk` is true; it emits that id through `openTalk` and knows nothing else. `subagent_spawn` with an
+agent, `task_talk` and `task_code` carry it; a call without a `taskId` or a failed one has no action. A `todo_write` or `todo_read` call that ended well shows its list as a table
 (`../plan-table`) in place of the title and the JSON; while it runs, when it fails or when the list cannot be read
 whole, the JSON stays. A failed call shows its error in the danger colour at the bottom of the card. Edit
 counts come from `chatToolDiff`. Running states show a spinner and the translated running label; failed states show the translated failed label in the danger colour instead of the running label or edit counts. Tool input arguments may be an object or a JSON-encoded string (the durable/live tool-call shape); the row helpers parse the string before reading target path/command, diff lines and subagent fields. The exported

@@ -142,6 +142,8 @@
               [toolTheme]="toolTheme"
               [toolDetail]="workDetail()"
               [sessionId]="sessionId"
+              [canOpenTalk]="!!host().openTalk"
+              (openTalk)="host().openTalk?.($event)"
             />
             <div [class]="message.role === 'user' ? theme.userActions : theme.assistantActions" data-slot="message-actions">
               @if (message.role !== 'user') {

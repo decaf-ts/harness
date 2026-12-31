@@ -15,6 +15,7 @@ application provides with `provideHarnessChat`.
 | `catalogScope` | the command catalogue is loaded again when it changes |
 | `loadFileSettings` | `null` keeps the `@` search closed |
 | `loadFileIndex` | the files of a session, or of the default place without an id |
+| `openTalk` (optional) | opens the conversation in which an asked agent works, with the task id of the row; absent: the action is not drawn |
 | `openProviders` | the link of the missing-provider message and of the model selector |
 | `modelSeat` (optional) | `"agent"` disables the model selector while the open conversation has an agent profile; absent or `"choose"` leaves it as before |
 | `goal` | the open conversation's goal with its activation, or `null` |

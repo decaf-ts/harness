@@ -155,6 +155,39 @@ describe('DcfHarnessChatComponent with any host', () => {
     expect(chat.host.sendMessage).toHaveBeenCalledWith('hello', [], false);
   });
 
+  it('a host without openTalk draws no action', async () => {
+    chat.sdkMessages.set([
+      {
+        id: 'a1',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-task_talk',
+            toolName: 'task_talk',
+            toolCallId: 'call-1',
+            state: 'output-available',
+            input: { agent: 'reviewer', message: 'Check the diff' },
+            output: JSON.stringify({ asked: 'Code Reviewer', taskId: 'task-1', note: 'The answer arrives by itself.' }),
+          },
+        ],
+      },
+    ]);
+    await chat.flush();
+    const trigger = root().querySelector<HTMLButtonElement>('[data-slot="trigger"]')!;
+    trigger.click();
+    await chat.flush();
+    expect(root().querySelector('[data-testid="chat-tool-open-talk"]')).toBeNull();
+
+    const openTalk = vi.fn();
+    chat.fixture.componentRef.setInput('host', { ...chat.host, openTalk });
+    await chat.flush();
+    const button = root().querySelector<HTMLElement>('[data-testid="chat-tool-open-talk"] button')!;
+    expect(button).not.toBeNull();
+    button.click();
+    await chat.flush();
+    expect(openTalk).toHaveBeenCalledExactlyOnceWith('task-1');
+  });
+
   it('clears the composer after the first message of a new conversation gives it its id, and after the second', async () => {
     chat.host.sessionId.set(null);
     chat.service.sessionId = 'new-session';

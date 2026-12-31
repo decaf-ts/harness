@@ -102,5 +102,7 @@ export interface HarnessChatHost {
   loadFileSettings(): Promise<HarnessFilesSettings | null>;
   /** Files of one session, or of the default place without an id. */
   loadFileIndex(sessionId?: string): Promise<HarnessWorkspaceIndex>;
+  /** Opens the conversation in which an asked agent works; absent: the action is not drawn. */
+  openTalk?(taskId: string): void;
   openProviders(): void;
 }

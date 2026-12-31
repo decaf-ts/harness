@@ -358,6 +358,8 @@
         "running": "Executando",
         "arguments": "Argumentos",
         "result": "Resultado",
+        "openTalk": "Abrir a conversa",
+        "openTalkFailed": "Não foi possível ler esta conversa.",
         "label": {
           "shell": "Executou",
           "edit": "Editou",

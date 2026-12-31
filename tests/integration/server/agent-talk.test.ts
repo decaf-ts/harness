@@ -13,6 +13,7 @@ import { Service } from "@decaf-ts/core";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import {
   REMOTE_VISITOR,
+  withRemoteVisitor,
   type ApprovalAccessHeaders,
   type RemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -1364,6 +1365,70 @@ describe("agent talk on the real server", () => {
     expect(String(notice?.payload?.content)).toContain(
       "WIDENED_AFTER_APPROVAL"
     );
+  });
+
+  it("a limited device reads the conversation of a talk as it reads any other", async () => {
+    const asker = await newProfile("Read Asker");
+    const target = await newProfile("Read Agent");
+    scriptPersona(String(target.persona), {
+      text: "READABLE_TALK_ANSWER",
+      finishReason: "stop",
+    });
+    const targetCall = await callNameOf(target.id);
+    const main = await openMain(asker.id);
+    await toolTurn(main.sessionId, `@agent:${targetCall} answer`, [
+      {
+        id: "call-read-talk",
+        name: "task_talk",
+        args: { agent: targetCall, message: "say it" },
+      },
+    ]);
+    const results = await waitToolResults(main.sessionId, 1);
+    expect(results[0].isError).toBe(false);
+    const talkId = String(parseResult(results[0])?.taskId ?? "");
+    expect(talkId).toBeTruthy();
+    const talk = await waitTalk(talkId, "done");
+    const workSessionId = String(talk.sessionId);
+    expect(workSessionId).toBeTruthy();
+    await waitIdle(workSessionId);
+    const limited: RemoteVisitor = {
+      id: "device-reader",
+      label: "Phone",
+      terminal: false,
+      access: "limited",
+    };
+    const injectLimited = (incoming: {
+      headers: Record<string | symbol, unknown>;
+    }) => withRemoteVisitor(incoming.headers, limited);
+    server.app.getHttpServer().prependListener("request", injectLimited);
+    try {
+      const readTask = await call(
+        "GET",
+        `/tasks/${encodeURIComponent(talkId)}`
+      );
+      expect(readTask.status, readTask.text).toBe(200);
+      expect(readTask.body.sessionId).toBe(workSessionId);
+      expect(readTask.body.kind).toBe("talk");
+      const readSession = await call(
+        "GET",
+        `/sessions/${encodeURIComponent(workSessionId)}`
+      );
+      expect(readSession.status, readSession.text).toBe(200);
+      const events = await call(
+        "GET",
+        `/sessions/${encodeURIComponent(workSessionId)}/events`
+      );
+      expect(events.status, events.text).toBe(200);
+      expect(JSON.stringify(events.body)).toContain("READABLE_TALK_ANSWER");
+      const page = await call(
+        "GET",
+        `/sessions/${encodeURIComponent(workSessionId)}/history`
+      );
+      expect(page.status, page.text).toBe(200);
+      expect(JSON.stringify(page.body)).toContain("READABLE_TALK_ANSWER");
+    } finally {
+      server.app.getHttpServer().removeListener("request", injectLimited);
+    }
   });
 });
 

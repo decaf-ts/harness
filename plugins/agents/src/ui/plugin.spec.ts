@@ -4,9 +4,12 @@
  */
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
+import { getPluginContributions } from '@decaf-ts/ui-decorators/plugin';
 import { describe, expect, it, vi } from 'vitest';
 import type { AgentProfileView } from '@decaf-ts/harness/shared';
 import { HARNESS_CHAT_AGENTS, type HarnessChatAgentsSource } from '@decaf-ts/harness-chat/ui/shell';
+import { AgentsTalkConversationPanel } from './panels';
+import { DcfHarnessAgentsRunConversationComponent } from './components/run/conversation.component';
 import { AgentsPlugin } from './plugin';
 import { AGENTS_TRANSPORT } from './transport/agents.transport';
 
@@ -24,6 +27,22 @@ const profile = (id: string, callName: string, name: string, description?: strin
 });
 
 describe('AgentsPlugin', () => {
+  it('gives the conversation of an asked agent to the Workspace window', async () => {
+    const plugin = new AgentsPlugin();
+    expect(plugin.panels).toContain(AgentsTalkConversationPanel);
+    expect(getPluginContributions(AgentsTalkConversationPanel, 'panel')).toEqual([
+      expect.objectContaining({
+        id: 'agents.talk-conversation',
+        pluginId: 'agents',
+        slot: 'workspace.conversation',
+        title: 'agents.run.conversation.title',
+        component: 'DcfHarnessAgentsRunConversationComponent',
+      }),
+    ]);
+    const load = AgentsTalkConversationPanel.components.DcfHarnessAgentsRunConversationComponent;
+    expect(await load()).toBe(DcfHarnessAgentsRunConversationComponent);
+  });
+
   it('binds the callable agents to the chat source', async () => {
     const loader = vi.fn(async () => [
       profile('a', 'reviewer', 'Code Reviewer', 'Reviews changes'),

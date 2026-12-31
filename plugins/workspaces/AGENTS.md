@@ -19,7 +19,8 @@
   five wrong ones pause the checks, and the server approval check reads it. `/workspace-settings/pin` never answers the hash.
 - `src/ui/slots.ts`: the slots of the Workspace page (top bar action, right panel tabs and their titles, the other view of the side
   menu (`components/list/view.registry.ts`, drawn by `components/view/`), branch seat, composer
-  microphone, bottom part, and the two places of the session info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
+  microphone, bottom part, the read-only conversation window (`workspace.conversation`) and the two places of the session
+  info box) are this plugin's; `WorkspacesPlugin` (`src/ui/plugin.ts`) registers them. The light entry is
   `@decaf-ts/harness-workspaces/ui/shell`, which imports no component.
 - `src/ui/components/onboarding/` is the first-workspace step of the onboarding window (`workspaces.onboarding`, slot
   `onboarding.step`, order 30, `props.skippable: true`, hooks `complete`/`status`/`leave`/`closed` in `src/ui/panels.ts`,

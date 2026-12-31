@@ -29,9 +29,13 @@ import {
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { NavigationCancel, NavigationEnd, NavigationError, Router } from "@angular/router";
+import { TranslateService } from "@ngx-translate/core";
+import { firstValueFrom } from "rxjs";
 import {
+  DcfAlertComponent,
   DcfButtonComponent,
   DcfIconComponent,
+  DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -45,29 +49,33 @@ import {
   DcfHarnessChatMicButtonComponent,
   DcfHarnessClientCommandsService,
   DcfHarnessCommandDirectoryService,
+  HARNESS_CHAT_AGENTS,
   formatTokenCount,
   type HarnessChatHost,
 } from "@decaf-ts/harness-chat/ui";
 import {
   DcfHarnessComposerInsertService,
+  DcfHarnessModalComponent,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
   HARNESS_WORKSPACE_PAGE,
   HarnessPreferencesService,
+  HarnessUiApi,
   componentOf,
   isPluginActive,
   requestComponent,
   workspaceComposerMicEntry,
   workspaceComposerMicExpanded,
 } from "@decaf-ts/harness-core/ui/common";
-import type { HarnessWorkspacePage } from "@decaf-ts/harness-core/ui/common";
+import type { HarnessWorkspacePage, TaskView } from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspaceApprovalSelectorComponent } from "../harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 import { WorkspaceService } from "../../services/workspace.service";
 import { DcfHarnessConversationService } from "../../services/conversation.service";
 import { DcfHarnessPanesService } from "../../services/panes.service";
 import { workspaceBranchEntry } from "../../services/workspace-branch.registry";
 import { workspaceWorktreeEntry } from "../../services/workspace-worktree.registry";
+import { workspaceConversationEntry } from "./conversation.registry";
 import { harnessWorkspaceChatTheme } from "./theme";
 import type { IHarnessWorkspaceChatTheme } from "./theme";
 
@@ -110,11 +118,14 @@ function chatPage(): HarnessWorkspacePage {
   selector: "ngx-decaf-harness-workspaces-chat",
   standalone: true,
   imports: [
+    DcfAlertComponent,
     DcfButtonComponent,
     DcfHarnessChatComponent,
     DcfHarnessMenuComponent,
     DcfHarnessChatMicButtonComponent,
+    DcfHarnessModalComponent,
     DcfIconComponent,
+    DcfSpinnerComponent,
     DcfTranslatePipe,
     HarnessWorkspaceApprovalSelectorComponent,
     NgComponentOutlet,
@@ -142,6 +153,9 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   /** This chat's conversation. */
   protected readonly conversation = inject(DcfHarnessConversationService);
   private readonly preferences = inject(HarnessPreferencesService);
+  private readonly uiApi = inject(HarnessUiApi);
+  private readonly agentSource = inject(HARNESS_CHAT_AGENTS, { optional: true });
+  private readonly translate = inject(TranslateService, { optional: true });
   private readonly composerInsert = inject(DcfHarnessComposerInsertService);
   private readonly elementRef = inject<ElementRef<HTMLElement> | null>(ElementRef, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
@@ -244,8 +258,56 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     loadFileSettings: async () =>
       (await this.api.isPluginEnabled("files")) ? this.api.filesSettings({ quiet: true }).catch(() => null) : null,
     loadFileIndex: (sessionId) => this.api.filesSearch(sessionId, { quiet: true }),
+    openTalk: (taskId) => this.openTalk(taskId),
     openProviders: () => this.handleManageProviders(),
   };
+
+  /** Whether the read-only conversation window of an asked agent is open. */
+  protected readonly talkOpen = signal(false);
+  /** Whether the conversation of the asked agent is being read. */
+  protected readonly talkLoading = signal(false);
+  /** Whether the task or its conversation could not be read. */
+  protected readonly talkFailed = signal(false);
+  /** Conversation the window shows, or `null` before the task is read. */
+  protected readonly talkSessionId = signal<string | null>(null);
+  /** Kind of the task whose conversation is open. */
+  protected readonly talkKind = signal<string>("");
+  /** Name of the agent of the talk, or `null` until known. */
+  private readonly talkAgentName = signal<string | null>(null);
+  /** Task whose conversation the window shows; Try again reads it again. */
+  private talkTaskId: string | null = null;
+  private talkSeq = 0;
+  /** Title of the window: the name of the agent, else the translated action. */
+  protected readonly talkTitle = computed(
+    () =>
+      this.talkAgentName() ??
+      this.translate?.instant("harness.workspace.tools.openTalk") ??
+      "harness.workspace.tools.openTalk"
+  );
+  /** Conversation screen registered for the slot `workspace.conversation`. */
+  protected readonly talkEntry = computed(() => workspaceConversationEntry());
+  /** Loaded conversation screen, when it is here. */
+  protected readonly talkType = computed(() => {
+    const entry = this.talkEntry();
+    if (!entry) return undefined;
+    requestComponent(entry);
+    return componentOf(entry);
+  });
+  /** Inputs given to the conversation screen. */
+  protected readonly talkInputs = computed(() => ({
+    sessionId: this.talkSessionId() ?? undefined,
+  }));
+  /** Button of the failure alert: reads the task and its conversation again. */
+  protected readonly talkRetryButtons = computed(() => [
+    {
+      text: this.translate?.instant("harness.workspace.common.retry") ?? "harness.workspace.common.retry",
+      fill: "outline" as const,
+      handler: (): boolean => {
+        void this.loadTalk();
+        return false;
+      },
+    },
+  ]);
 
   /**
    * Footer counters of the open session. Tokens sum the provider-reported `usage` of its
@@ -402,9 +464,23 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
     });
     this.followConversation();
+    let shownTalkConversation: string | null | undefined = undefined;
+    effect(() => {
+      const current = this.conversation.conversationId() ?? null;
+      if (shownTalkConversation === undefined) {
+        shownTalkConversation = current;
+        return;
+      }
+      if (current === shownTalkConversation) return;
+      shownTalkConversation = current;
+      untracked(() => {
+        if (this.talkOpen()) this.closeTalk();
+      });
+    });
     this.destroyRef.onDestroy(() => {
       if (this.focusTimer) clearTimeout(this.focusTimer);
       this.estimateSeq += 1;
+      this.talkSeq += 1;
     });
   }
 
@@ -511,6 +587,98 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
   /** Whether this chat is on screen and its pane has the focus: it alone takes outside input and the keyboard. */
   private hasFocus(): boolean {
     return this.isOnScreenPage() && this.panes.isFocused(this.conversation);
+  }
+
+  /**
+   * @description Opens the read-only conversation window of an asked agent
+   * @summary Reads the task by its id and shows the conversation it links to; an older
+   * answer never replaces a newer one. Nothing is written.
+   * @param {string} taskId - the task of the request to the agent.
+   * @return {void}
+   */
+  protected openTalk(taskId: string): void {
+    if (!taskId) return;
+    this.talkTaskId = taskId;
+    this.talkOpen.set(true);
+    void this.loadTalk();
+  }
+
+  /** Reads the task and the name of its agent for the window. */
+  private async loadTalk(): Promise<void> {
+    const taskId = this.talkTaskId;
+    if (!taskId) return;
+    const ticket = ++this.talkSeq;
+    this.talkLoading.set(true);
+    this.talkFailed.set(false);
+    this.talkSessionId.set(null);
+    this.talkAgentName.set(null);
+    this.talkKind.set("");
+    try {
+      const task = await firstValueFrom(this.uiApi.task(taskId));
+      if (ticket !== this.talkSeq) return;
+      if (!task?.sessionId) {
+        this.talkFailed.set(true);
+        return;
+      }
+      this.talkSessionId.set(task.sessionId);
+      this.talkKind.set(String(task.kind ?? ""));
+      void this.resolveTalkTitle(ticket, task);
+    } catch {
+      if (ticket !== this.talkSeq) return;
+      this.talkSessionId.set(null);
+      this.talkFailed.set(true);
+    } finally {
+      if (ticket === this.talkSeq) this.talkLoading.set(false);
+    }
+  }
+
+  /**
+   * Resolves the name of the agent of the talk from the chat source or the profiles read.
+   * @param {number} ticket - reading whose answer is kept.
+   * @param {TaskView} task - task of the talk.
+   * @return {Promise<void>}
+   */
+  private async resolveTalkTitle(ticket: number, task: TaskView): Promise<void> {
+    if (ticket !== this.talkSeq) return;
+    const source = this.agentSource?.agents() ?? [];
+    const named = (task.assignee ?? task.agentProfileId ?? "").trim();
+    const fromSource = named
+      ? source.find((candidate) => candidate.callName === named || candidate.name === named)
+      : undefined;
+    if (fromSource) {
+      this.talkAgentName.set(fromSource.name);
+      return;
+    }
+    try {
+      const profiles = await firstValueFrom(this.uiApi.agents());
+      if (ticket !== this.talkSeq) return;
+      const profile = task.agentProfileId
+        ? profiles.find((candidate) => candidate.id === task.agentProfileId)
+        : undefined;
+      if (profile?.name) {
+        this.talkAgentName.set(profile.name);
+        return;
+      }
+    } catch {
+      // The window then shows the translated action as its title.
+    }
+  }
+
+  /** Closes the conversation window and drops an answer still on its way. */
+  protected handleCloseTalk(): void {
+    this.closeTalk();
+  }
+
+  /** Closes the conversation window and clears what it showed. */
+  protected closeTalk(): void {
+    this.talkSeq += 1;
+    this.talkTaskId = null;
+    this.talkOpen.set(false);
+    this.talkLoading.set(false);
+    this.talkFailed.set(false);
+    this.talkSessionId.set(null);
+    this.talkKind.set("");
+    this.talkAgentName.set(null);
   }
 
   /** Opens the providers settings page; the model panel closes before navigating. */

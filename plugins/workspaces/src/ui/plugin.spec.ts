@@ -4,6 +4,7 @@ import { provideHarnessPlugins, registerPluginPanels } from "@decaf-ts/harness-c
 import { WorkspaceService } from "./services/workspace.service";
 import { setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import { workspaceBottomEntry } from "./components/bottom/bottom.registry";
+import { workspaceConversationEntry } from "./components/chat/conversation.registry";
 import { workspaceSidebarViewEntry } from "./components/list/view.registry";
 import { workspaceBranchEntry } from "./services/workspace-branch.registry";
 import { workspaceTopbarEntries } from "./components/harness-workspace-topbar-host/workspace-topbar.registry";
@@ -54,7 +55,12 @@ class ViewPanel {
   static readonly components = components;
 }
 
-const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel, ActionPanel, ViewPanel];
+@panel({ id: "x.talk", pluginId: "x", slot: "workspace.conversation", title: "x.name", component: "Screen" })
+class TalkPanel {
+  static readonly components = components;
+}
+
+const PANELS = [TabPanel, TitlePanel, BranchPanel, WorktreePanel, BottomPanel, ActionPanel, ViewPanel, TalkPanel];
 
 describe("WorkspacesPlugin", () => {
   let dispose: (() => void) | undefined;
@@ -79,8 +85,9 @@ describe("WorkspacesPlugin", () => {
     expect(workspaceWorktreeEntry()).toMatchObject({ id: "x.worktree", loadComponent: load });
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name", loadComponent: load });
     expect(workspaceSidebarViewEntry()).toMatchObject({ id: "x.view", icon: "folders", loadComponent: load });
+    expect(workspaceConversationEntry()).toMatchObject({ id: "x.talk", loadComponent: load });
     TestBed.resetTestingModule();
-    expect([tab(), workspaceBranchEntry(), workspaceBottomEntry()]).toEqual([undefined, null, null]);
+    expect([tab(), workspaceBranchEntry(), workspaceBottomEntry(), workspaceConversationEntry()]).toEqual([undefined, null, null, null]);
   });
 
   it("keeps the card, the close and unsaved hooks and the name of the bottom part of a plugin that is off", () => {
@@ -91,6 +98,7 @@ describe("WorkspacesPlugin", () => {
     expect(workspaceBranchEntry()).toBeNull();
     expect(workspaceWorktreeEntry()).toBeNull();
     expect(workspaceSidebarViewEntry()).toBeNull();
+    expect(workspaceConversationEntry()).toBeNull();
     expect(workspaceBottomEntry()).toMatchObject({ id: "x.bottom", labelKey: "x.name" });
     expect(workspaceBottomEntry()?.loadComponent).toBeUndefined();
     dispose();
