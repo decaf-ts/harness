@@ -1160,7 +1160,13 @@
         "pickAgent": "Selecione um agente",
         "prompt": "Prompt",
         "remove": "Remover bloco",
-        "title": "Inspetor de blocos"
+        "title": "Inspetor de blocos",
+        "commandHelp": "Corre com bash na pasta do cartão, ou do projeto. Escreva um valor da execução como {example}; não entre aspas simples.",
+        "commandFacts": "Nenhum modelo é chamado. O código e as últimas linhas ficam com a execução.",
+        "timeoutMinutes": "Máximo de minutos",
+        "lastResult": "Na execução aberta",
+        "folder": "Pasta de {name}",
+        "noFolder": "Sem projeto: o comando não tem pasta onde correr."
       },
       "stage": {
         "tone": {
@@ -1209,7 +1215,9 @@
         "to": "Bloco de destino"
       },
       "field": {
-        "name": "Nome"
+        "name": "Nome",
+        "project": "Projeto",
+        "noProject": "Sem projeto"
       },
       "palette": {
         "add": "Adicionar bloco",

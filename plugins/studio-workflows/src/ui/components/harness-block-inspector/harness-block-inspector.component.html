@@ -616,16 +616,59 @@
           [label]="'harness.workflow.inspector.command'"
           [className]="theme.label"
         ></ngx-decaf-label>
-        <ngx-decaf-input
-          type="text"
+        <ngx-decaf-text-area
+          [rows]="4"
           [for]="fieldId('command')"
           [name]="'command'"
           [className]="theme.input"
           data-testid="inspector-command-input"
           [value]="block()!.command ?? ''"
           (inputEvent)="patch({ command: valueOf($event) })"
-        ></ngx-decaf-input>
+        ></ngx-decaf-text-area>
+        <p [class]="theme.empty" data-testid="inspector-command-help">
+          {{ 'harness.workflow.inspector.commandHelp' | translate: { example: '{{last}}' } }}
+        </p>
       </div>
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('timeout-minutes')"
+          [label]="'harness.workflow.inspector.timeoutMinutes'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-input
+          type="number"
+          [for]="fieldId('timeout-minutes')"
+          [name]="'timeout-minutes'"
+          [className]="theme.input"
+          data-testid="inspector-timeout-minutes"
+          [value]="timeoutMinutes()"
+          (inputEvent)="setTimeoutMinutes($event)"
+        ></ngx-decaf-input>
+        <p [class]="theme.empty" data-testid="inspector-command-facts">
+          {{ 'harness.workflow.inspector.commandFacts' | translate }}
+        </p>
+      </div>
+      <p [class]="theme.hint" data-testid="inspector-command-folder">
+        @if (projectName()) {
+          {{ 'harness.workflow.inspector.folder' | translate: { name: projectName() } }}
+        } @else {
+          {{ 'harness.workflow.inspector.noFolder' | translate }}
+        }
+      </p>
+      @if (result(); as blockResult) {
+        <div [class]="theme.field" data-testid="inspector-last-result">
+          <span [class]="theme.label">{{ 'harness.workflow.inspector.lastResult' | translate }}</span>
+          <span [class]="theme.hint" data-testid="inspector-last-status" [attr.data-status]="blockResult.status">
+            {{ blockResult.status }}
+          </span>
+          @if (blockResult.output) {
+            <p [class]="theme.hint" data-testid="inspector-last-output">{{ blockResult.output }}</p>
+          }
+          @if (blockResult.error) {
+            <p [class]="theme.hint" data-testid="inspector-last-error">{{ blockResult.error }}</p>
+          }
+        </div>
+      }
     }
 
     @if (block()!.kind === 'branch') {

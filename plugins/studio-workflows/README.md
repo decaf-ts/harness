@@ -17,6 +17,23 @@ received; the switch turns on only for a published workflow. The workflow engine
 persistence, and streaming live in `src/backend/core/workflow` and the workflow
 capability plugin, not in this package.
 
+## What a command may do and where
+
+A `command` block with a text in `command` runs with `bash -lc` through the runner of long
+commands (`SubprocessService`), isolated by the same sandbox as a conversation with the default
+mode; a refused or absent isolation fails the block. It runs in the folder of the card of the run
+(`worktree.path`, else the card's workspace), else in the workspace of the workflow's project;
+without one the block fails with "Choose a project with a workspace". Every `{{path}}` of the
+command becomes `${WF_<n>}` with the value in the environment (the same path keeps the same name),
+and `WF_INPUT` and `WF_LAST` are always given: a value of the run is never written in the command
+text, and inside single quotes the shell does not expand it. Values are cut at 32,000
+characters; the command's time limit is `config.timeoutMinutes` (1 to 60, default 10). Exit 0
+answers the standard output (last 20,000 characters, masked); any other exit fails with
+"The command ended with <code>" and the last 20 lines of stderr (or stdout when stderr is empty),
+each cut at 500 characters and masked. Cancelling the run or reaching the limit ends the command
+and what it started. A person running the workflow passes the human check once for a command;
+a limited remote device cannot run, resume or publish a workflow with a command (`403`).
+
 ## What it contributes
 
 - **Workflows page** at `/studio/workflows` and `/studio/workflows/:workflowId` — the

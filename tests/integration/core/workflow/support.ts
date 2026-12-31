@@ -111,7 +111,6 @@ export function mixedWorkflowDocument() {
       {
         id: "command",
         kind: "command" as const,
-        command: "echo",
         message: "ran {{last}}",
       },
       {

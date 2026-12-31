@@ -27,6 +27,8 @@ store and the run to open. Styling comes from
   [trigger]="trigger"         <!-- WorkflowTriggerView | undefined; default undefined -->
   [published]="published"     <!-- boolean; default false -->
   [listsFailed]="listsFailed" <!-- boolean; default false -->
+  [result]="result"           <!-- WorkflowBlockResult | undefined; block result of the open run -->
+  [projectName]="projectName" <!-- string; name of the workflow's project, '' when none -->
   (change)="applyPatch($event)"  <!-- { id: string; patch: Partial<WorkflowBlock> } -->
   (remove)="deleteBlock($event)" <!-- string: the block id -->
   (limits)="saveLimits($event)"  <!-- { atOnce: number; perHour: number } -->
@@ -73,7 +75,7 @@ store and the run to open. Styling comes from
 | `trigger` | How it starts (`ngx-decaf-select`, five kinds); by time `ngx-decaf-cron-builder` with `describeCron` and `compact` plus the browser zone; by card event/column (required for `moved`)/source/label; by ticket source/event/status (for `moved`); by GitHub event (required)/action/repository/branch; the sentence (`trigger.says.*`); next time for an on schedule; stop note alert; `listsFailed` hint; events button and window when published; at-once/per-hour number inputs saved on blur; publish-first hint when the draft differs from the published trigger. |
 | `llm`, `agent` | Prompt textarea, model input, routing summary (only non-empty rows), execution & governance group. |
 | `agent` | Additional `ngx-decaf-select` with the `pickAgent` placeholder entry and one option per `agents` entry. |
-| `command` | Command input. |
+| `command` | Command textarea (`ngx-decaf-text-area [rows]="4"`), help under it (`commandHelp` with `{ example: "{{last}}" }`, in the `empty` theme slot), time limit `ngx-decaf-input type="number"` writing `config.timeoutMinutes` (`timeoutMinutes`), facts line (`commandFacts`, in the `empty` theme slot), folder line (`folder` with `{ name }`, or `noFolder` when `projectName` is empty), and the block's result in the open run (`lastResult`: status, and its output or error) when `result` is set. |
 | `branch` | Condition input. |
 | `human` | Options input (`block.options.join(', ')`). |
 | `notify` | Message input. |
@@ -92,6 +94,7 @@ Every string renders through `DcfTranslatePipe`; the keys live in both
 `src/frontend/src/assets/i18n/en.json` and `pt.json`:
 
 `harness.workflow.inspector.{title, empty, label, prompt, model, agent, pickAgent, command,
+commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder,
 condition, options, message, remove, routing.label, routing.block, routing.cheap,
 routing.fallback, routing.agent, exec.label, exec.maxOut, exec.exit, exec.cap, exec.tools,
 exec.runner, exec.persona}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
@@ -112,7 +115,11 @@ publishFirst, any}`.
 | `inspector-exec` | Execution & governance group (`role="group"`, labelled by its visible legend span) (`llm`/`agent`). |
 | `inspector-exec-max-out`, `inspector-exec-exit`, `inspector-exec-cap`, `inspector-exec-tools`, `inspector-exec-runner`, `inspector-exec-persona` | The six execution `ngx-decaf-input` hosts. |
 | `inspector-agent-select` | Agent `ngx-decaf-select` host (`agent`). |
-| `inspector-command-input`, `inspector-condition-input`, `inspector-options-input`, `inspector-message-input` | Kind-specific `ngx-decaf-input` hosts. |
+| `inspector-command-input` | Command `ngx-decaf-text-area` host (`command`), inner `<textarea rows="4">`. |
+| `inspector-command-help`, `inspector-command-facts`, `inspector-command-folder` | Command help, facts and folder lines (`command`). |
+| `inspector-timeout-minutes` | Command time limit `ngx-decaf-input type="number"` host (`command`). |
+| `inspector-last-result`, `inspector-last-status`, `inspector-last-output`, `inspector-last-error` | Block result of the open run: container, status, output and error (`command`, when `result` is set). |
+| `inspector-condition-input`, `inspector-options-input`, `inspector-message-input` | Kind-specific `ngx-decaf-input` hosts. |
 | `inspector-remove` | Remove `ngx-decaf-button` host; the inner `<button>` owns the click. |
 | `inspector-trigger-kind` | Trigger kind `ngx-decaf-select` host. |
 | `inspector-trigger-schedule`, `inspector-trigger-zone` | Cron builder wrapper and browser-zone hint (`schedule`). |

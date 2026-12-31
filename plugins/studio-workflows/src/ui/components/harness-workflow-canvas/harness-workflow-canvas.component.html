@@ -274,6 +274,22 @@
             (inputEvent)="name.set(valueOf($event))"
           ></ngx-decaf-input>
         </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('project')"
+            [label]="'harness.workflow.field.project'"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('project')"
+            [name]="'project'"
+            [className]="theme.input"
+            data-testid="workflow-project-select"
+            [options]="projectOptions()"
+            [value]="projectId()"
+            [placeholder]="'harness.workflow.field.noProject'"
+            (changeEvent)="projectId.set(valueOf($event))"
+          ></ngx-decaf-select>
+        </div>
 
         <div [class]="theme.bar" data-testid="workflow-canvas-bar">
           <p [class]="theme.meta" data-testid="workflow-meta">
@@ -443,6 +459,8 @@
                         <span>{{ entry.cost.totalCost }} {{ entry.cost.currency }}</span>
                       } @else if (entry.node.kind === 'agent' && entry.node.agentId) {
                         <span>{{ entry.node.agentId }}</span>
+                      } @else if (entry.node.kind === 'command' && entry.node.command) {
+                        <span [class]="theme.nodeCommand" data-slot="node-command">{{ entry.node.command }}</span>
                       } @else {
                         <span></span>
                       }
@@ -799,6 +817,8 @@
         [trigger]="triggerView()"
         [published]="hasPublished()"
         [listsFailed]="listsFailed()"
+        [result]="selectedBlockResult()"
+        [projectName]="selectedProjectName()"
         (change)="patchBlock($event)"
         (remove)="removeBlock($event)"
         (limits)="saveTriggerLimits($event)"

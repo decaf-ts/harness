@@ -18,6 +18,7 @@ import { Service } from "@decaf-ts/core";
 import { map, type Observable } from "rxjs";
 import { WorkflowService } from "../../core/workflow/WorkflowService";
 import { WorkflowTriggerService } from "../../core/workflow/WorkflowTriggerService";
+import { hasCommandBlock } from "../../core/workflow/commandBlock";
 import {
   WorkflowTriggerEvent,
   WorkflowTriggerRow,
@@ -168,7 +169,7 @@ export class WorkflowController {
    * @param {ResumeWorkflowRunRequest} body - the gate decision.
    * @param {ApprovalAccessHeaders} [headers] - headers of the request.
    * @return {Promise<WorkflowRunView>} the updated run.
-   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block or a command.
    * @method
    * @memberOf WorkflowController
    */
@@ -178,7 +179,10 @@ export class WorkflowController {
     @Body() body: ResumeWorkflowRunRequest,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
-    if (await workflows().runHasAgentBlock(runId, this.context)) {
+    if (
+      (await workflows().runHasAgentBlock(runId, this.context)) ||
+      (await workflows().runHasCommandBlock(runId, this.context))
+    ) {
       assertComputerOnly(headers);
     }
     return workflows().resume(runId, body, {}, this.context);
@@ -330,14 +334,23 @@ export class WorkflowController {
    * @param {string} id - the workflow id.
    * @param {ApprovalAccessHeaders} [headers] - headers of the request; a limited device is told in the trigger of the workflow.
    * @return {Promise<WorkflowVersionView>} the published version.
+   * @throws {HarnessError} `403` for a limited remote device when the document has a command.
    * @method
    * @memberOf WorkflowController
    */
   @Post(":id/publish")
-  publish(
+  async publish(
     @Param("id") id: string,
     @Headers() headers?: ApprovalAccessHeaders
   ) {
+    if (isLimitedDevice(headers)) {
+      const document = await workflows().documentForRun(
+        id,
+        undefined,
+        this.context
+      );
+      if (hasCommandBlock(document)) assertComputerOnly(headers);
+    }
     return workflows().publish(
       id,
       { limited: isLimitedDevice(headers) },
@@ -376,8 +389,8 @@ export class WorkflowController {
    * @param {RunWorkflowRequest} body - run input, variables, and overrides.
    * @param {ApprovalAccessHeaders} [headers] - human credential for an agent with a wide mode.
    * @return {Promise<WorkflowRunView>} the resulting run.
-   * @throws {HarnessError} `401` when the mode of an agent asks for a credential that was not sent.
-   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block.
+   * @throws {HarnessError} `401` when the mode of an agent or a command asks for a credential that was not sent.
+   * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block or a command.
    * @method
    * @memberOf WorkflowController
    */
@@ -392,7 +405,7 @@ export class WorkflowController {
       body?.revision,
       this.context
     );
-    if (documentHasAgentBlock(document)) {
+    if (documentHasAgentBlock(document) || hasCommandBlock(document)) {
       assertComputerOnly(headers);
     }
     return workflows().run(

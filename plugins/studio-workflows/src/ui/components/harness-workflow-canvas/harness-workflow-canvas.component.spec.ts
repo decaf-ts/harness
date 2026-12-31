@@ -30,6 +30,7 @@ import {
   workflowValidation,
   workflowVersion,
   workflowView,
+  projectView,
 } from '@harness/testing/harness-fixtures';
 import {
   buttonByText,
@@ -1258,6 +1259,7 @@ describe('HarnessWorkflowCanvas', () => {
       harnessWorkflowCanvasTheme.nodeKind,
       harnessWorkflowCanvasTheme.nodeLabel,
       harnessWorkflowCanvasTheme.nodeIo,
+      harnessWorkflowCanvasTheme.nodeCommand,
       harnessWorkflowCanvasTheme.port,
       harnessWorkflowCanvasTheme.portIn,
       harnessWorkflowCanvasTheme.portOut,
@@ -1463,6 +1465,45 @@ describe('HarnessWorkflowCanvas', () => {
 
     expect(fixture.componentInstance.selected()?.id).toBe('wf-2');
     expect(navigate).toHaveBeenCalledWith(['/studio/workflows', 'wf-2'], { replaceUrl: true });
+  });
+
+  it('saves the project of the workflow', async () => {
+    api.projects.mockReturnValue(
+      of([
+        projectView({ id: 'p1', name: 'Alpha', key: 'ALP' }),
+        projectView({ id: 'p2', name: 'Beta', key: 'BET' }),
+      ])
+    );
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    api.updateWorkflow.mockImplementation((id: string, body: Record<string, unknown>) =>
+      of(workflowView({ id, name: 'Release gate', projectId: (body?.['projectId'] as string | null) ?? undefined }))
+    );
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    const select = harnessRoot(fixture).querySelector('[data-testid="workflow-project-select"]') as HTMLElement;
+    expect(select).not.toBeNull();
+    expect(fixture.componentInstance.projectOptions().map((option) => option.value)).toEqual(['', 'p1', 'p2']);
+    fixture.componentInstance.projectId.set('p2');
+    fixture.detectChanges();
+    expect(fixture.componentInstance.selectedProjectName()).toBe('Beta');
+
+    buttonByText(fixture, 'harness.workflow.action.save')!.click();
+    await settleFixture(fixture);
+
+    expect(api.updateWorkflow).toHaveBeenCalledWith(
+      'wf-1',
+      expect.objectContaining({ projectId: 'p2' })
+    );
+
+    fixture.componentInstance.projectId.set('');
+    fixture.detectChanges();
+    buttonByText(fixture, 'harness.workflow.action.save')!.click();
+    await settleFixture(fixture);
+    expect(api.updateWorkflow).toHaveBeenLastCalledWith(
+      'wf-1',
+      expect.objectContaining({ projectId: null })
+    );
   });
 
   it('saving after choosing another one stays on it', async () => {

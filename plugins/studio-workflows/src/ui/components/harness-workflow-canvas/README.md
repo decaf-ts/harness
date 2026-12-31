@@ -15,7 +15,9 @@ dark palette.
 
 The body has three regions in order, stacked below `md` with the list first: `side`
 (`data-testid="workflow-side"`: the `Workflows` list with its search filter and trigger kind, then
-`Runs`), `canvas` (`workflow-canvas-region`: name field, the bar with the meta line, the trigger
+`Runs`), `canvas` (`workflow-canvas-region`: name field, project select (`workflow-project-select`,
+"No project" plus every project of `HarnessUiApi.projects()`; Save sends `projectId`, `null`
+when none is chosen), the bar with the meta line, the trigger
 switch, held and `+ node` controls, stage, connections, validation and run) and `inspector`
 (`workflow-inspector-region`, the block inspector). The header shows the workflow name (`h1`), the
 mix badge, and, to the right, the versions button, New, Save, Validate, Run test and Publish last.
@@ -33,7 +35,8 @@ triggers, runs and versions from `HarnessUiApi` and auto-selects the workflow to
 only the shared `IDecafComponent` surface (`className`, `elementClass`, `uid`, `locale`,
 `refreshing`, `enableDarkMode`).
 
-Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`, `doc`, `name`,
+Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`, `projectId`,
+`selected`, `doc`, `name`,
 `selectedNodeId`, `addMenuOpen`, `versions`, `versionsMenuOpen`, `triggers`, `waitingRuns`,
 `triggerView`, `savingTrigger`, `boardColumns`, `boardSources`, `listsFailed`,
 `runsTotal`, `listFilter`, `creating`, `validation`, `run`, `live`, `runs`, `runInput`, `starting`,
@@ -41,7 +44,8 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`
 `stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`,
 `sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
 `versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
-`edgeToOptions`, `triggerSwitch`, `canToggleTrigger`, `hasPublished`. Readonly array: `palette`,
+`edgeToOptions`, `triggerSwitch`, `canToggleTrigger`, `hasPublished`, `selectedBlockResult`,
+`projectOptions`, `selectedProjectName`. Readonly array: `palette`,
 `blockMenuItems`, `edgeBranchOptions`. Public methods:
 `ngOnInit`, `ngOnDestroy`, `select`, `choose`, `reloadRuns`, `loadMoreRuns`, `openRun`,
 `openHeldRun`, `restoreVersion`, `restoreFromMenu`, `retry`, `triggerKind`, `causeLabel`,
@@ -100,6 +104,11 @@ it created a workflow. An address of no workflow resets the editor and shows
   reports with `trigger.listsFailed`. Switching workflow or resetting clears the trigger view, lists
   and flags.
 - The inspector's `openRun` output calls `openRun(runId)`, opening the run an event started.
+- A `command` node shows its command cut to one line in the stage node footer (`nodeCommand`), in
+  `nodeIo`. The inspector receives `result` (the selected block's result of the open run,
+  `selectedBlockResult`) and `projectName` (the selected project's name, `selectedProjectName`);
+  a projects read that fails leaves an empty list and the open workflow's project still in the
+  select.
 
 ## Run lifecycle
 
@@ -115,7 +124,7 @@ its event history. Events for another run are ignored.
 
 ## API calls
 
-`workflows`, `agents`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
+`workflows`, `agents`, `projects`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
 `publishWorkflow`, `workflowVersions`, `restoreWorkflowVersion`, `workflowRunsPage`, `workflowRun`,
 `workflowRunEvents`, `workflowTriggers`, `workflowTrigger`, `setWorkflowTrigger`, `boardColumns`,
 `boardSourceSettings`, `runWorkflow`, `cancelWorkflowRun` and

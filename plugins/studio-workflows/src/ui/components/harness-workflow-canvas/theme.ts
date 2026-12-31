@@ -93,6 +93,7 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} nodeGate - Human-gate badge of the node.
  * @property {string} nodeLabel - Node label line.
  * @property {string} nodeIo - Node footer with cost/agent/gate hints.
+ * @property {string} nodeCommand - Command text of a command node, cut to one line.
  * @property {string} port - Node port dot.
  * @property {string} portIn - Incoming port dot positioned on the left edge.
  * @property {string} portOut - Outgoing port dot positioned on the right edge.
@@ -188,6 +189,7 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly nodeGate: string;
   readonly nodeLabel: string;
   readonly nodeIo: string;
+  readonly nodeCommand: string;
   readonly port: string;
   readonly portIn: string;
   readonly portOut: string;
@@ -297,6 +299,7 @@ export const harnessWorkflowCanvasTheme = {
   nodeLabel: 'truncate text-[length:calc(var(--dcf-font-size)*13/14)] font-semibold',
   nodeIo:
     'mt-auto flex justify-between gap-2 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-gray-500 dark:text-gray-400',
+  nodeCommand: 'truncate',
   port: 'absolute top-1/2 -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',
   portIn:
     'absolute top-1/2 -left-[5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',

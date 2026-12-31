@@ -1160,7 +1160,13 @@
         "pickAgent": "Select an agent",
         "prompt": "Prompt",
         "remove": "Remove block",
-        "title": "Block inspector"
+        "title": "Block inspector",
+        "commandHelp": "Runs with bash in the folder of the card, or of the project. Write a value of the run as {example}; not inside single quotes.",
+        "commandFacts": "No model is called. The code and the last lines are kept with the run.",
+        "timeoutMinutes": "Most minutes",
+        "lastResult": "In the open run",
+        "folder": "Folder of {name}",
+        "noFolder": "No project: a command has no folder to run in."
       },
       "stage": {
         "tone": {
@@ -1209,7 +1215,9 @@
         "to": "To block"
       },
       "field": {
-        "name": "Name"
+        "name": "Name",
+        "project": "Project",
+        "noProject": "No project"
       },
       "palette": {
         "add": "Add block",
