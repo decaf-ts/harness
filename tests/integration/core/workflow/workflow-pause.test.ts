@@ -4,6 +4,10 @@ import { ModelService } from "@decaf-ts/core";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/LlmService";
 import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
+import type {
+  WorkflowCostRowLike,
+  WorkflowCostSink,
+} from "../../../../src/backend/core/workflow/executor";
 import { WorkflowRun } from "../../../../src/backend/core/workflow/models";
 import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";
@@ -63,6 +67,37 @@ function slowLlm(fail = false): {
     llm: { provider: "deepseek", modelName: "deepseek-chat", stream } as LlmServiceLike,
     release: () => release(),
     calls: () => calls,
+  };
+}
+
+function scriptedLlm(outputs: string[]): {
+  llm: LlmServiceLike;
+  calls: () => number;
+} {
+  let calls = 0;
+  const stream = vi.fn(async (_request: LlmRequest, onChunk: any) => {
+    const text = outputs[Math.min(calls, outputs.length - 1)];
+    calls += 1;
+    onChunk({ type: "text-delta", text });
+    return reply(text);
+  });
+  return {
+    llm: { provider: "deepseek", modelName: "deepseek-chat", stream } as LlmServiceLike,
+    calls: () => calls,
+  };
+}
+
+function pricedCost(): WorkflowCostSink {
+  return {
+    record: (): WorkflowCostRowLike => ({
+      totalCost: 0.25,
+      inputCost: 0.1,
+      outputCost: 0.15,
+      currency: "USD",
+      inputTokens: 10,
+      outputTokens: 5,
+      priceKnown: true,
+    }),
   };
 }
 
@@ -217,7 +252,139 @@ describe("pausing a workflow run", () => {
     const paused = await unit.workflows.waitForRun(started.id);
     expect(paused.status).toBe("paused");
     expect(slow.calls()).toBe(1);
-    expect(paused.results.find((entry) => entry.nodeId === "llm")).toBeUndefined();
+    const pending = paused.results.find((entry) => entry.nodeId === "llm");
+    expect(pending).toMatchObject({ status: "pending", attempts: 1 });
+    const events = await unit.workflows.listRunEvents(started.id);
+    const ended = events.filter(
+      (event) => event.type === "workflow/block-end" && event.blockId === "llm"
+    );
+    expect(ended).toHaveLength(1);
+    expect(ended[0].status).toBe("pending");
+  });
+
+  async function pauseInRetryWait(
+    config: Record<string, unknown>,
+    outputs: string[]
+  ) {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout", "Date"] });
+    const created = await unit.workflows.create({
+      name: "Retry pause cost",
+      document: pausableDocument({
+        retries: 1,
+        retrySeconds: 30,
+        exit: 'last == "ok"',
+        ...config,
+      }),
+    });
+    const scripted = scriptedLlm(outputs);
+    const cost = pricedCost();
+    const started = await unit.workflows.run(
+      created.id,
+      { input: "go", wait: false },
+      { llm: scripted.llm, cost }
+    );
+    for (let i = 0; i < 200 && scripted.calls() < 1; i++) {
+      await vi.advanceTimersByTimeAsync(1);
+    }
+    expect(scripted.calls()).toBe(1);
+    await vi.advanceTimersByTimeAsync(1);
+    expect((await unit.workflows.pauseRun(started.id)).pausing).toBe(true);
+    await vi.advanceTimersByTimeAsync(100);
+    const paused = await unit.workflows.waitForRun(started.id);
+    return { started, paused, scripted, cost };
+  }
+
+  it("a pause in the wait keeps the spend and the tries when it goes on", async () => {
+    const { started, paused, scripted, cost } = await pauseInRetryWait(
+      {},
+      ["no", "ok"]
+    );
+    expect(paused.status).toBe("paused");
+    expect(paused.totalCost).toBeCloseTo(0.25);
+    expect(paused.totalTokens).toBe(15);
+    expect(paused.results.find((entry) => entry.nodeId === "llm")).toMatchObject({
+      status: "pending",
+      attempts: 1,
+      cost: { calls: 1, inputTokens: 10, outputTokens: 5 },
+    });
+
+    const resumed = await unit.workflows.resume(
+      started.id,
+      {},
+      { llm: scripted.llm, cost }
+    );
+    expect(resumed.status).toBe("succeeded");
+    expect(resumed.output).toBe("done: ok");
+    expect(scripted.calls()).toBe(2);
+    expect(resumed.totalTokens).toBe(30);
+    expect(resumed.totalCost).toBeCloseTo(0.5);
+    expect(resumed.costByBlock.llm).toMatchObject({
+      calls: 2,
+      inputTokens: 20,
+      outputTokens: 10,
+    });
+    expect(resumed.results.find((entry) => entry.nodeId === "llm")).toMatchObject({
+      status: "succeeded",
+      attempts: 2,
+      cost: { calls: 2, totalCost: 0.5 },
+    });
+  });
+
+  it("the cap still counts the try spent before a pause", async () => {
+    const { started, scripted, cost } = await pauseInRetryWait(
+      { cap: 0.4 },
+      ["no", "ok"]
+    );
+    const resumed = await unit.workflows.resume(
+      started.id,
+      {},
+      { llm: scripted.llm, cost }
+    );
+    expect(resumed.status).toBe("failed");
+    expect(resumed.error).toContain("The block reached its cap of 0.4");
+    expect(scripted.calls()).toBe(2);
+    expect(resumed.totalTokens).toBe(30);
+    expect(resumed.totalCost).toBeCloseTo(0.5);
+    expect(resumed.results.find((entry) => entry.nodeId === "llm")).toMatchObject({
+      status: "failed",
+      attempts: 2,
+      cost: { calls: 2, totalCost: 0.5 },
+    });
+  });
+
+  it("a pause in the window after the run ended is refused", async () => {
+    const created = await unit.workflows.create({
+      name: "Ended first",
+      document: pausableDocument(),
+    });
+    const slow = slowLlm();
+    let pending: Promise<unknown> | undefined;
+    const stop = unit.workflows.onRunState((view) => {
+      if (view.status === "succeeded" && !pending) {
+        pending = unit.workflows.pauseRun(view.id);
+      }
+    });
+    try {
+      const started = await unit.workflows.run(
+        created.id,
+        { input: "go", wait: false },
+        { llm: slow.llm }
+      );
+      await until(() => slow.calls() >= 1);
+      slow.release();
+      const ended = await unit.workflows.waitForRun(started.id);
+      expect(ended.status).toBe("succeeded");
+      expect(pending).toBeDefined();
+      const error = await pending!.then(
+        () => undefined,
+        (caught: unknown) => caught
+      );
+      expect(error).toBeInstanceOf(WorkflowRunError);
+      expect((error as WorkflowRunError).code).toBe(409);
+      expect((error as WorkflowRunError).message).toContain("This run is not going");
+    } finally {
+      stop();
+    }
   });
 
   it("a paused run can be cancelled", async () => {

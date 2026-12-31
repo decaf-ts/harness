@@ -1682,8 +1682,9 @@ export class WorkflowService extends Service {
    * @summary A run that is live here takes the flag and answers its view now
    * with `pausing: true`; the block at work finishes first and the row is stored
    * `paused` with its owner cleared and one `workflow/run-end` event. A run that
-   * is not live here is refused with `409`: a paused run goes on through
-   * `resume`, and a run that ended before it stopped is just ended.
+   * is not live here, or whose stored row is no longer `running`, is refused
+   * with `409`: a paused run goes on through `resume`, and a run that ended
+   * before it stopped is just ended.
    * @param {string} runId - the run id.
    * @param {...MaybeContextualArg<any>} args - contextual arguments.
    * @returns {Promise<WorkflowRunView>} the run as it is now, with `pausing: true`.
@@ -1702,8 +1703,11 @@ export class WorkflowService extends Service {
       await this.runRow(key, ...args);
       throw new WorkflowRunError("This run is not going");
     }
-    active.pausing = true;
     const row = await this.runRow(key, ...args);
+    if (row.status !== "running" || this.activeRuns.get(key) !== active) {
+      throw new WorkflowRunError("This run is not going");
+    }
+    active.pausing = true;
     return this.runView(row);
   }
 

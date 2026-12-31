@@ -266,7 +266,9 @@ export interface WorkflowExecutorOptions {
    * @description Whether a pause was asked, asked before each block and in the
    * wait of a try
    * @summary `true` ends the loop with `status: "paused"` and the state as it
-   * is; the block at work always finishes first.
+   * is; the block at work always finishes first. A block paused in a retry
+   * wait keeps a `pending` result with the tries and cost so far, ends its
+   * live block as `pending`, and the resume accumulates onto that spend.
    */
   pauseAsked?: () => boolean;
 }
@@ -700,11 +702,15 @@ export async function executeWorkflow(
 
     const startedAt = nowOf();
     emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind: node.kind });
-    const cost = emptyCost();
+    const resumingPending = previous?.status === "pending";
+    const cost =
+      resumingPending && previous?.cost
+        ? { ...previous.cost }
+        : emptyCost();
     let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
-    let attempts = 0;
+    let attempts = resumingPending ? previous?.attempts ?? 0 : 0;
     const kind = node.kind as BlockKind;
     const looped = kind === "llm" || kind === "agent" || kind === "command";
     const limits = looped ? limitsOf(node) : undefined;
@@ -980,7 +986,7 @@ export async function executeWorkflow(
 
     try {
       if (looped) {
-        for (let attempt = 1; attempt <= tries; attempt++) {
+        for (let attempt = attempts + 1; attempt <= tries; attempt++) {
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
           }
@@ -1066,6 +1072,20 @@ export async function executeWorkflow(
             }
             if (waited === "paused") {
               paused = true;
+              results[nodeId] = {
+                nodeId,
+                kind: node.kind as BlockKind,
+                status: "pending",
+                startedAt,
+                attempts,
+                ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+              };
+              if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+              emit(WORKFLOW_BLOCK_END_EVENT, {
+                nodeId,
+                status: "pending",
+                kind: node.kind,
+              });
               break;
             }
             continue;

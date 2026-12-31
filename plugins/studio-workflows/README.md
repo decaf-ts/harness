@@ -23,7 +23,8 @@ A `command` block with a text in `command` runs with `bash -lc` through the runn
 commands (`SubprocessService`), isolated by the same sandbox as a conversation with the default
 mode; a refused or absent isolation fails the block. A person pauses a live run with Pause (the
 block at work ends first, then the row is stored `paused` and the run stream keeps its place);
-Go on resumes it, also after a restart, without repeating finished blocks. Validation warns
+Go on resumes it, also after a restart, without repeating finished blocks; a block paused in the
+wait of a try keeps its tries and spend and goes on from its next try. Validation warns
 (Worth a look) when a command can be reached from the first block with no human gate before it,
 without refusing the document. It runs in the folder of the card of the run
 (`worktree.path`, else the card's workspace), else in the workspace of the workflow's project;
