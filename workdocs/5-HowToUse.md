@@ -2286,8 +2286,9 @@ A limit is of the present local month, in the currency of its layer; there are s
 `perRun`, `perTask`, `onCap`, `askAbove` and `cheaperAtAlert` come from the project layer when it sets them, else from
 the installation layer.
 
-What happens at each: at the warning threshold (default 80%) the limit is `warning`; `BudgetWatch` tells each open page
-once (remembered in `BudgetLayer.alerted`, told again only in another month or day or after the limit changed) and, with
+What happens at each: the layer limits (month, day, provider and agent caps) are `warning` at the warning threshold
+(default 80%) and `BudgetWatch` tells each open page once (remembered in `BudgetLayer.alerted`, told again only in
+another month or day or after the limit changed); task and run caps stop at their limit with no alert; with
 `cheaperAtAlert` on, an agent uses its first reserve model that costs less in the same currency and whose provider gives
 no stop. At the end (the month limit at 100%; `daily`, provider and agent caps at `hardStopThreshold`, 100% by default;
 task and run caps at their limit) no further call is made in a conversation, a task or a workflow block. With
