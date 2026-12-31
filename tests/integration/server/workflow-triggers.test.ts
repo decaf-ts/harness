@@ -276,6 +276,34 @@ describe("workflow runs, pages and restores over HTTP", () => {
     await expect(
       controller.resume(run.body.id, { decision: "approve" }, limited)
     ).rejects.toMatchObject({ code: 403 });
+
+    // Without a command a limited device may publish, run and resume.
+    const plainId = await createWorkflow();
+    const plainPublished = await controller.publish(plainId, limited);
+    expect(plainPublished.revision).toBe(1);
+    const plainRun = await controller.run(plainId, {}, limited);
+    expect(plainRun.status).toBe("succeeded");
+
+    const gateId = await createWorkflow({
+      nodes: [
+        { id: "trigger", kind: "trigger" as const },
+        { id: "gate", kind: "human" as const, options: ["approve", "reject"] },
+        { id: "done", kind: "notify" as const, message: "approved" },
+      ],
+      edges: [
+        { from: "trigger", to: "gate" },
+        { from: "gate", to: "done" },
+      ],
+      entry: "trigger",
+    });
+    const gateRun = await controller.run(gateId, {}, limited);
+    expect(gateRun.status).toBe("awaiting_human");
+    const resumed = await controller.resume(
+      gateRun.id,
+      { decision: "approve" },
+      limited
+    );
+    expect(resumed.status).toBe("succeeded");
   });
 
   it("the events are answered by page and end", async () => {

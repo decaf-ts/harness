@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { ProcessManager } from "@decaf-ts/integrations";
 import {
+  commandMinutes,
   runCommandBlock,
   type CommandBlockRequest,
 } from "../../../../src/backend/core/workflow/commandBlock";
@@ -236,6 +237,31 @@ describe("workflow command block", () => {
     const loudMessage = (loud as WorkflowRunError).message;
     const tail = loudMessage.slice(loudMessage.indexOf("\n") + 1).split("\n").slice(0, 1);
     expect(tail[0]).toHaveLength(500);
+
+    const leaked = await rejection(
+      runCommandBlock(
+        { subprocess },
+        request({
+          block: commandBlock("printf '%s\\n' 'key sk-secret12345678' >&2; exit 4"),
+        })
+      )
+    );
+    const leakedMessage = (leaked as WorkflowRunError).message;
+    expect(leakedMessage).toContain("The command ended with 4");
+    expect(leakedMessage).toContain("[redacted]");
+    expect(leakedMessage).not.toContain("sk-secret12345678");
+  });
+
+  it("timeoutMinutes falls back to 10 for a value that is not a number", () => {
+    const block = (timeoutMinutes: unknown) => ({
+      config: { timeoutMinutes } as Record<string, unknown>,
+    });
+    for (const value of [undefined, "", null, false, "abc", NaN, Infinity]) {
+      expect(commandMinutes(block(value))).toBe(10);
+    }
+    expect(commandMinutes(block(0))).toBe(1);
+    expect(commandMinutes(block(99))).toBe(60);
+    expect(commandMinutes(block(7.9))).toBe(7);
   });
 
   it("without a folder it says what is missing", async () => {
@@ -257,32 +283,45 @@ describe("workflow command block", () => {
   it("a cancel or the time ends the command and what it started", async () => {
     const manager = new ProcessManager();
     const slowRunner: SubprocessRunner = {
-      run: (call) => manager.run({ ...call, timeoutMs: 150 }),
+      run: (call) => manager.run({ ...call, timeoutMs: 1_000 }),
     };
     const timed = new SubprocessService({
       runner: slowRunner,
       timeoutMs: 7_200_000,
       sandbox: passThroughResolver("workspace-write", root),
     });
+    const childTimeoutFile = join(root, "child-timeout.pid");
     const timeout = await rejection(
       runCommandBlock(
         { subprocess: timed },
-        request({ block: commandBlock("sleep 5"), minutes: 7 })
+        request({
+          block: commandBlock(
+            `sleep 5 & echo $! > ${JSON.stringify(childTimeoutFile)}; wait`
+          ),
+          minutes: 7,
+        })
       )
     );
     expect(timeout).toBeInstanceOf(WorkflowRunError);
     expect((timeout as WorkflowRunError).message).toContain(
       "The command took more than 7 minutes"
     );
+    const timeoutPid = Number((await readFile(childTimeoutFile, "utf8")).trim());
+    expect(Number.isInteger(timeoutPid) && timeoutPid > 0).toBe(true);
+    await waitFor(() => processGone(timeoutPid), (gone) => gone, 5_000, 10);
 
     const pidFile = join(root, "command.pid");
+    const childFile = join(root, "child.pid");
     await writeFile(pidFile, "", "utf8");
+    await writeFile(childFile, "", "utf8");
     const controller = new AbortController();
     const running = service();
     const pending = runCommandBlock(
       { subprocess: running },
       request({
-        block: commandBlock(`echo $$ > ${JSON.stringify(pidFile)}; sleep 5`),
+        block: commandBlock(
+          `sleep 5 & echo $! > ${JSON.stringify(childFile)}; echo $$ > ${JSON.stringify(pidFile)}; wait`
+        ),
         signal: controller.signal,
       })
     );
@@ -294,10 +333,13 @@ describe("workflow command block", () => {
     );
     const pid = Number((await readFile(pidFile, "utf8")).trim());
     expect(Number.isInteger(pid)).toBe(true);
+    const childPid = Number((await readFile(childFile, "utf8")).trim());
+    expect(Number.isInteger(childPid) && childPid > 0).toBe(true);
     controller.abort();
     const cancelled = await rejection(pending);
     expect(cancelled).toBeInstanceOf(WorkflowRunError);
     await waitFor(() => processGone(pid), (gone) => gone, 5_000, 10);
+    await waitFor(() => processGone(childPid), (gone) => gone, 5_000, 10);
   });
 });
 

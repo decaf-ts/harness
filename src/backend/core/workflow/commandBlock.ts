@@ -1,5 +1,5 @@
 import { existsSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { delimiter, join } from "node:path";
 import { scrubSensitivePatterns } from "../llm/redaction";
 import {
   childEnvironment,
@@ -81,12 +81,19 @@ function isCancelled(error: unknown): boolean {
 }
 
 function bashAvailable(): boolean {
-  if (process.platform !== "win32") return true;
+  const exe = process.platform === "win32" ? "bash.exe" : "bash";
   const path = process.env.PATH ?? "";
   return path
-    .split(";")
+    .split(delimiter)
     .filter(Boolean)
-    .some((folder) => existsSync(join(folder, "bash.exe")));
+    .some((folder) => {
+      const file = join(folder, exe);
+      try {
+        return existsSync(file) && statSync(file).isFile();
+      } catch {
+        return false;
+      }
+    });
 }
 
 function isFolder(path: string | undefined): path is string {
@@ -136,9 +143,11 @@ export function hasCommandBlock(document?: WorkflowDocument): boolean {
 export function commandMinutes(
   block: Pick<WorkflowBlock, "config"> | undefined
 ): number {
-  const raw = Number((block?.config ?? {})["timeoutMinutes"]);
-  if (!Number.isFinite(raw)) return DEFAULT_MINUTES;
-  const whole = Math.trunc(raw);
+  const value = (block?.config ?? {})["timeoutMinutes"];
+  if (typeof value !== "number" || !Number.isFinite(value)) {
+    return DEFAULT_MINUTES;
+  }
+  const whole = Math.trunc(value);
   if (whole < MIN_MINUTES) return MIN_MINUTES;
   if (whole > MAX_MINUTES) return MAX_MINUTES;
   return whole;
