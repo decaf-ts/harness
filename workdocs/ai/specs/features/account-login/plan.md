@@ -162,7 +162,8 @@ A person signs in, goes where they were going, and signs out.
     - `returnTo` accepts only a path that starts with one `/` and holds no `\`; anything else gives Home
 23. WHEN a request is answered `401` and `GET /auth/session` then says not admitted THEN the page SHALL go to the login screen; a `401` for a PIN or approval on an admitted page SHALL stay where it is
 24. WHEN the login is wrong or limited THEN the login screen SHALL say so on itself and keep the user name
-    - the screen accepts both ways: user name and password, and, WHERE `token` is true, "Sign in with a token"; a typed token is checked with `GET /auth/session` before it is kept, and a wrong one is told on the screen and not kept
+    - the screen accepts both ways: user name and password, and, WHERE `token` is true, a button "Sign in with a token" / "Entrar com token" that opens the modal of the for-angular library with a second form (the token and its submit); a typed token is checked with `GET /auth/session` before it is kept, and a wrong one is told in the modal and not kept
+    - the two forms are decorated models of the core plugin (`plugins/core`); the application only mounts the screen with them
 25. WHILE no account exists and the server refuses the page THEN the login screen SHALL offer the token when `token` is true, and SHALL show, instead of the password form, that the account is created on the computer that runs the harness with `harness account set`
 26. The system SHALL never show the login screen to a person with no account on a server that admits them
 27. WHEN the page and the API are on different origins THEN fetch, HttpClient, event streams and WebSocket SHALL carry the cookie, and a loopback API address SHALL use the loopback name of the page (`localhost` or `127.0.0.1`)

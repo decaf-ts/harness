@@ -92,7 +92,7 @@ Proof: `npm run test:frontend -- '../../../src/frontend/src/app/**/sign-in*.spec
 **C23** - No answer within 5 s lets the page through, `503` shows the cannot-read text; a `401` followed by `admitted: false` goes to login; a `401` followed by `admitted: true` stays; with no account and `admitted: true` no login is ever shown (AC 23, AC 26, AC 51)
 Proof: `npm run test:frontend -- '../../../src/frontend/src/app/**/sign-in*.spec.ts'`
 
-**C24** - The login screen shows wrong and limited errors on itself, keeps the user name; offers the token only with `token: true`, keeps a right one and tells a wrong one without keeping it; with `account: false` shows the command line text instead of the password form (AC 24, AC 25)
+**C24** - The login screen shows wrong and limited errors on itself, keeps the user name; shows the button of the token only with `token: true`; it opens the library modal with the token form, which keeps a right one and tells a wrong one without keeping it; both forms come from the models of the core plugin; with `account: false` shows the command line text instead of the password form (AC 24, AC 25)
 Proof: `npm run test:frontend -- '../../../src/frontend/src/app/**/login*.spec.ts'`
 
 **C25** - With page `localhost` and API `127.0.0.1` the API base takes `localhost`; with another origin fetch and HttpClient send credentials, with the same origin nothing is added; the saved token is deleted after a login by password, creation and sign-out; the footer button is absent with neither session nor token (AC 27, AC 28, AC 29)
