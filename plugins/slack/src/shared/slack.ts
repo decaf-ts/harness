@@ -181,14 +181,14 @@ export function classifySlackFailure(error: unknown): SlackFailure {
   }
   if (status === 404) {
     return {
-      reason: PERMANENT_REASONS.channel_not_found!,
+      reason: PERMANENT_REASONS["channel_not_found"]!,
       retryable: false,
       permanent: true,
     };
   }
   if (status === 401 || status === 403) {
     return {
-      reason: PERMANENT_REASONS.invalid_auth!,
+      reason: PERMANENT_REASONS["invalid_auth"]!,
       retryable: false,
       permanent: true,
     };
