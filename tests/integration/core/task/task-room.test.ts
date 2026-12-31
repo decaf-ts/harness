@@ -764,12 +764,10 @@ describe("a room in the server", () => {
     );
     const card = cards[0];
     expect(card.title).toBe("Change the file");
-    await flow.cancel({ sessionId: room.sessionId }, {
-      taskId: card.id,
-      reason: "test",
-    } as any).catch(() => undefined);
-    await tasks.transition(card.id, "cancelled").catch(() => undefined);
-    await tasks.settle(card.id, { notice: "due" });
+    await flow.cancel(card.id, { by: "person", reason: "test" });
+    const ended = await tasks.get(card.id);
+    expect(ended.status).toBe("cancelled");
+    expect(ended.notice).toBe("due");
     await flow.wake(room.sessionId);
     const events = await history(room.sessionId);
     const notice = events.find(

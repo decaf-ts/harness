@@ -82,7 +82,7 @@ describe("findRewindBoundary contract (pure)", () => {
   );
 
   void itReportsOnFailure(
-    "STEP 2 - a message outside every Turn has no boundary",
+    "STEP 2 - a message before every Turn has no boundary",
     async () => {
       const report = newReport();
       const events = [

@@ -272,7 +272,7 @@ describe("rooms routes", () => {
     ).rejects.toMatchObject({ code: 409 });
   });
 
-  it("a limited device brings nobody in, and no answer to it asks for code", async () => {
+  it("a limited device cannot bring a member in through a room message or the room controller", async () => {
     const a = await newProfile("alpha");
     const b = await newProfile("beta");
     const c = await newProfile("gamma");
@@ -309,7 +309,6 @@ describe("rooms routes", () => {
     expect(() =>
       controller.update(roomId, { add: [] }, headers as any)
     ).toThrow();
-    expect(c).toBeTruthy();
   });
 
   it("a limited device brings nobody in, and no answer to it asks for code", async () => {

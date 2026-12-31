@@ -8093,7 +8093,8 @@ export class TaskFlowService extends Service {
         const roomId = await this.roomOfTalk(fresh, ...args);
         if (roomId) {
           const runId =
-            fresh.runId ?? (await this.roomContinuableRunId(fresh, ...args));
+            fresh.runId ??
+            (await this.continuableTalkRunOf(fresh, undefined, ...args)).runId;
           const prepared = await this.prepareRoomTurn(
             fresh,
             roomId,
@@ -8275,18 +8276,26 @@ export class TaskFlowService extends Service {
   }
 
   /**
-   * The run of the agent this room talk would go on in, chosen as {@link startTalk} chooses it.
-   * @summary The newest earlier talk of the same agent in the same room whose run has no open
-   * task, whose conversation exists, is not archived, is in the workspace the run would work in
-   * and runs the revision of the agent now; `undefined` when a new conversation is due.
+   * @description The run a talk can go on in: the newest earlier talk of the same agent that can be continued
+   * @summary The run the room feed reads from and the run {@link startTalk} continues are chosen here,
+   * once: the newest earlier talk of the same conversation, agent and answer mode whose run has
+   * no open task, whose conversation exists, is not archived, is in the workspace the run would
+   * work in and runs the revision of the agent now. `preferredRunId` is tried before the newest
+   * candidate.
+   * @param {TaskView} task - the talk about to run.
+   * @param {string | undefined} preferredRunId - a run the caller already chose, tried first.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ runId?: string; workspaceId?: string }>} the run to continue, when one can, and the workspace a new run would work in.
+   * @category Tasks
    */
-  private async roomContinuableRunId(
+  private async continuableTalkRunOf(
     task: TaskView,
+    preferredRunId: string | undefined,
     ...args: MaybeContextualArg<any>
-  ): Promise<string | undefined> {
+  ): Promise<{ runId?: string; workspaceId?: string }> {
     const agentId = task.agentProfileId;
     const requester = task.requesterSessionId;
-    if (!agentId) return undefined;
+    if (!agentId) return task.workspaceId ? { workspaceId: task.workspaceId } : {};
     const runtime = await this.deps.profiles.runtimeForRun(
       agentId,
       undefined,
@@ -8309,7 +8318,10 @@ export class TaskFlowService extends Service {
       )
       .sort(
         (left, right) =>
-          right.createdAt - left.createdAt || right.id.localeCompare(left.id)
+          Number(right.runId === preferredRunId) -
+            Number(left.runId === preferredRunId) ||
+          right.createdAt - left.createdAt ||
+          right.id.localeCompare(left.id)
       );
     for (const candidate of candidates) {
       const runId = candidate.runId!;
@@ -8317,7 +8329,6 @@ export class TaskFlowService extends Service {
         all.some(
           (entry) =>
             entry.runId === runId &&
-            entry.id !== task.id &&
             entry.status !== "done" &&
             entry.status !== "cancelled"
         )
@@ -8331,19 +8342,17 @@ export class TaskFlowService extends Service {
         continue;
       }
       if (session.agentRevision !== runtime.revision) continue;
-      return runId;
+      return workspaceId ? { runId, workspaceId } : { runId };
     }
-    return undefined;
+    return workspaceId ? { workspaceId } : {};
   }
 
   /**
    * Starts a talk, or goes on in the work conversation of the same pair.
-   * @summary Inside one queue for the pair, it looks for the newest request of
-   * the same conversation, agent and answer mode that has a run, whose run has
-   * no open task, whose session exists, is not archived nor being deleted, is
-   * in the workspace the new run would work in and runs the revision of the
-   * agent now. Found, it continues that run; none, or `BUSY`, starts a new one
-   * in the workspace of who asked with the scope of the workspace of the task.
+   * @summary Inside one queue for the pair, {@link continuableTalkRunOf} chooses the run to
+   * continue among the earlier talks of the same conversation, agent and answer mode that have
+   * a run (the preferred run first). Found, it continues that run; none, or `BUSY`, starts a
+   * new one in the workspace of who asked with the scope of the workspace of the task.
    * @private
    */
   private async startTalk(
@@ -8357,59 +8366,17 @@ export class TaskFlowService extends Service {
     const requester = task.requesterSessionId;
     const key = `${requester ?? ""}|${agentId}`;
     return this.serial(this.pairQueues, key, async () => {
-      const runtime = await this.deps.profiles.runtimeForRun(
-        agentId,
-        undefined,
+      const choice = await this.continuableTalkRunOf(
+        task,
+        order.preferredRunId,
         ...args
       );
-      const requesterSession = requester
-        ? await this.sessionOf(requester, ...args)
-        : undefined;
-      const workspaceId = requesterSession?.workspaceId ?? task.workspaceId;
-      const all = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+      const workspaceId = choice.workspaceId;
       const messageId = `task-${task.id}-ask`;
-      const candidates = all
-        .filter(
-          (entry) =>
-            entry.kind === "talk" &&
-            Boolean(entry.runId) &&
-            entry.requesterSessionId === requester &&
-            entry.agentProfileId === agentId &&
-            Boolean(entry.answerOnly) === Boolean(task.answerOnly)
-        )
-        .sort(
-          (left, right) =>
-            right.createdAt - left.createdAt || right.id.localeCompare(left.id)
-        );
-      const ordered = order.preferredRunId
-        ? [...candidates].sort(
-            (left, right) =>
-              Number(right.runId === order.preferredRunId) -
-              Number(left.runId === order.preferredRunId)
-          )
-        : candidates;
-      for (const candidate of ordered) {
-        const runId = candidate.runId!;
-        if (
-          all.some(
-            (entry) =>
-              entry.runId === runId &&
-              entry.status !== "done" &&
-              entry.status !== "cancelled"
-          )
-        ) {
-          continue;
-        }
-        const session = await this.sessionOf(runId, ...args);
-        if (!session) continue;
-        if (await this.archived(runId, ...args)) continue;
-        if ((session.workspaceId ?? undefined) !== (workspaceId ?? undefined)) {
-          continue;
-        }
-        if (session.agentRevision !== runtime.revision) continue;
+      if (choice.runId) {
         try {
           const continued = await this.deps.runs.continueRun(
-            runId,
+            choice.runId,
             {
               prompt,
               messageId,
@@ -8423,8 +8390,7 @@ export class TaskFlowService extends Service {
             rootSessionId: continued.rootSessionId,
           };
         } catch (error: unknown) {
-          if (isBusyError(error)) break;
-          throw error;
+          if (!isBusyError(error)) throw error;
         }
       }
       const approve = this.approveFor(task, order, approveOnce);

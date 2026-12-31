@@ -66,13 +66,16 @@ are recorded on the source `session/rewind` event, not returned over HTTP.
 
 ## Rewind semantics
 
-- **Inclusive completed-turn boundary.** The retracted message must belong to a
-  turn that starts *after* a completed turn. The fork copies the source prefix
+- **Inclusive completed-turn boundary.** The retracted message must either sit
+  in a turn that starts *after* a completed turn, or between turns after a
+  completed turn. For a message in a turn, the fork copies the source prefix
   through the last `turn/end` before the retracted message's `turn/start`, and
   extends the cut over standalone events up to the next `user/message` or the
-  turn start. A message in the first turn, outside every turn, in a turn that
-  has not ended, or before any completed turn has no boundary and the request
-  fails with `409`.
+  turn start. A message between turns (for example a room message sent between
+  two answers) copies through the last completed `turn/end` before it, extended
+  over the standalone events that follow it. A message in the first turn, in a
+  turn without a completed turn before it, or before every turn has no boundary
+  and the request fails with `409`.
 - **Child lineage.** The child is created with `parentSessionId` set to the
   source, `origin: "rewind"`, and `inheritedEventCount` equal to the number of
   copied prefix events. Its `session/end-seed` event sits at `seq =
