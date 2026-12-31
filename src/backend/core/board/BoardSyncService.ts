@@ -211,7 +211,7 @@ function sensitiveFile(path: string): boolean {
 
 /**
  * @description Reads the old and new paths of a `diff --git` section
- * @summary Accepts each side quoted or unquoted, as git writes they when a path
+ * @summary Accepts each side quoted or unquoted, as git writes it when a path
  * carries a non-ASCII character, a quote, a tab or a backslash.
  * @param {string} part - one `diff --git` section of a patch.
  * @returns {{ oldPath: string; newPath: string } | undefined} the two paths, or `undefined` when the header is not one.
@@ -226,8 +226,8 @@ function diffPaths(
       part
     );
   if (!header) return undefined;
-  const oldPath = (header[1] ?? header[2] ?? "").replace(/"$/, "");
-  const newPath = (header[3] ?? header[4] ?? "").replace(/"$/, "");
+  const oldPath = header[1] ?? header[2] ?? "";
+  const newPath = header[3] ?? header[4] ?? "";
   if (!oldPath || !newPath) return undefined;
   return { oldPath, newPath };
 }
