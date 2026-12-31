@@ -442,6 +442,53 @@ describe("cards that start the workflows that wait for them", () => {
     expect((await u.triggers.view(id)).paused).toBeUndefined();
   });
 
+  it("a workflow with no project pauses when its column is gone", async () => {
+    const u = await unit("card-projectless-gone");
+    const all = await u.columns.create({
+      title: "ALLQA",
+      status: "in_review",
+    });
+    const allId = await on(
+      u,
+      notifyDoc({ kind: "task", event: "moved", columnId: all.id })
+    );
+    await u.columns.remove(all.id);
+    await waitFor(
+      async () => u.triggers.view(allId),
+      (view) => view.paused === COLUMN_GONE,
+      5_000,
+      10
+    );
+
+    const contributed: unknown[] = [
+      {
+        kind: "boardColumn",
+        pluginId: "acme",
+        id: "qa",
+        title: "QA",
+        accepts: "in_review",
+        order: 45,
+      },
+    ];
+    const stopContributed = u.columns.useContributed(() => contributed);
+    try {
+      const pluginId = await on(
+        u,
+        notifyDoc({ kind: "task", event: "moved", columnId: "acme:qa" })
+      );
+      contributed.splice(0);
+      u.columns.changed();
+      await waitFor(
+        async () => u.triggers.view(pluginId),
+        (view) => view.paused === COLUMN_GONE,
+        5_000,
+        10
+      );
+    } finally {
+      stopContributed();
+    }
+  });
+
   it("a column that is gone pauses it", async () => {
     const u = await unit("card-gone");
     const qa = await u.columns.create({
