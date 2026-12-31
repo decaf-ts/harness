@@ -54,7 +54,7 @@ export type HarnessAuthState =
 @Injectable({ providedIn: "root" })
 export class DcfHarnessAuthService {
   private readonly api = inject(HarnessUiApi);
-  private readonly router = inject(Router, { optional: true });
+  private readonly injector = inject(Injector);
   private readonly app = inject(HARNESS_AUTH_APP, { optional: true });
   private readonly stateSignal = signal<HarnessAuthState>({ kind: "unknown" });
   private readonly tokenVersion = signal(0);
@@ -147,7 +147,9 @@ export class DcfHarnessAuthService {
   }
 
   private redirectIfRefused(state: HarnessAuthState): void {
-    const router = this.router;
+    // Resolved on demand: an injector that never routes (a test or a page
+    // without the router) must be able to build the service.
+    const router = this.injector.get(Router, null, { optional: true });
     if (!router) return;
     const url = router.url || "/";
     if (url.startsWith("/login")) return;
