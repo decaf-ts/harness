@@ -1412,7 +1412,12 @@ export async function packProject(options = {}) {
     throw new Error("desktop/server/start.mjs is missing");
   }
   copyFileSync(startSource, join(serverDir, "start.mjs"));
-  fileCount += 2;
+  const accountSource = join(root, "desktop", "server", "account.mjs");
+  if (!existsSync(accountSource)) {
+    throw new Error("desktop/server/account.mjs is missing");
+  }
+  copyFileSync(accountSource, join(serverDir, "account.mjs"));
+  fileCount += 3;
 
   fileCount += copyClient(root, join(outDir, "client"));
   await prepareBubblewrap(runtime, cacheDir, outDir);

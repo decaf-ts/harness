@@ -8,7 +8,7 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
-import { HostAccessGuard } from "./access";
+import { HostShellAccessGuard } from "./access";
 import { StaticShellService } from "./StaticShellService";
 interface HostShellRequest {
   readonly url?: string;
@@ -17,7 +17,7 @@ interface HostShellRequest {
 
 const SHELL_PREFIX = "/host/shell";
 @Controller("host")
-@UseGuards(HostAccessGuard)
+@UseGuards(HostShellAccessGuard)
 export class HostShellController {
   constructor(
     private readonly context: DecafRequestContext,

@@ -11,6 +11,7 @@ import {
   type HarnessServer,
   type LlmSelector,
   type PluginLoaderService,
+  type AccountService,
   type SessionLogService,
   type SkillRegistryService,
   type ToolRegistry,
@@ -39,6 +40,7 @@ export interface CliServices {
   skills: SkillRegistryService;
   tools: ToolRegistry;
   loader: PluginLoaderService;
+  accounts: AccountService;
 }
 
 export function resolveBootstrapOptions(
@@ -100,6 +102,7 @@ export function cliServices(): CliServices {
     skills: Service.get<SkillRegistryService>("harness-skills"),
     tools: Service.get<ToolRegistry>("harness-tools"),
     loader: Service.get<PluginLoaderService>("harness-plugins"),
+    accounts: Service.get<AccountService>("harness-account"),
   };
 }
 

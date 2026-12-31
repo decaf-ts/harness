@@ -168,6 +168,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/git/settings", "read git preferences"),
 
   // Preferences, agents, workflows, tasks, commands and the screens' reads.
+  r("GET", "/auth/session", "read the sign-in state"),
   r("GET", "/general-settings", "read general preferences"),
   r("GET", "/workspace-settings", "read workspace preferences"),
   r("POST", "/workspace-settings/pin/check", "check a confirmation PIN typed on this device"),

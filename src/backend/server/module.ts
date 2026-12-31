@@ -133,6 +133,8 @@ import type { CostService } from "../core/cost/CostService";
 import type { ChangeLogService } from "../core/changes/ChangeLogService";
 import { CostRow } from "../core/cost/CostRow";
 import { ChangeRecord } from "../core/changes/models";
+import { Account, AccountSession } from "../core/account/models";
+import { AuthController } from "./auth/auth.controller";
 
 function tryService<T>(key: string): T | undefined {
   try {
@@ -199,6 +201,8 @@ export const HARNESS_SERVER_MODELS = [
   PromptEvalRun,
   CostRow,
   ChangeRecord,
+  Account,
+  AccountSession,
 ] as const;
 
 /**
@@ -288,6 +292,7 @@ export function harnessControllers(includeWeb = true): Type<any>[] {
     WorkflowController,
     EvalsController,
     AiController,
+    AuthController,
     HostController,
     HostShellController,
   ];
@@ -363,6 +368,8 @@ export function resolveHarnessControllerExposure(
     WorkflowTriggerEvent: false,
     CostRow: false,
     ChangeRecord: false,
+    Account: false,
+    AccountSession: false,
     CreatorRequest: false,
     CreatorAuditEvent: false,
     AuditEntry: false,

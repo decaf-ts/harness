@@ -183,6 +183,7 @@ function makeFixture(): Fixture {
     base + 2_000
   );
   write(join(root, "desktop/server/start.mjs"), "// fixture start\n", base);
+  write(join(root, "desktop/server/account.mjs"), "// fixture account\n", base);
   write(
     join(root, "desktop/server/package-lock.json"),
     JSON.stringify(fixtureLock("0.5.0", "0.1.0"), null, 2),

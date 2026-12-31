@@ -21,6 +21,18 @@ export const REMOTE_VISITOR = Symbol.for("decaf.harness.remote-visitor");
  */
 export const REMOTE_ENTRY = Symbol.for("decaf.harness.remote-entry");
 
+/**
+ * @description Symbol under which the session key of a signed-in request travels
+ * @summary Set only by the account gate of the server, never accepted from the
+ * network or set for a request forwarded by the remote entry. A symbol cannot be
+ * sent by a client over HTTP and it follows every copy made with object spread.
+ * @type {symbol}
+ * @const SIGNED_IN
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export const SIGNED_IN = Symbol.for("decaf.harness.signed-in");
+
 /** How much an admitted device may do: as the person at the computer, or the restricted device rules. */
 export const REMOTE_ACCESSES = ["full", "limited"] as const;
 
@@ -169,4 +181,57 @@ export function isRemoteEntryRequest(
   const headers = request?.headers;
   if (!headers) return false;
   return (headers as Record<PropertyKey, unknown>)[REMOTE_ENTRY] === true;
+}
+
+/**
+ * @description Mark a request's headers as signed in with an account session
+ * @summary Only the account gate of the server calls it, after the session of
+ * the account was found valid. Never for a request forwarded by the remote entry.
+ * @param {T} headers The request headers object.
+ * @param {string} sessionKey The key of the account session row (`sha256(token)`).
+ * @return {T} the same headers object.
+ * @function withSignedIn
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export function withSignedIn<T extends object>(
+  headers: T,
+  sessionKey: string
+): T {
+  Object.defineProperty(headers, SIGNED_IN, {
+    value: sessionKey,
+    enumerable: true,
+    configurable: true,
+    writable: true,
+  });
+  return headers;
+}
+
+/**
+ * @description Read the session key of a signed-in request
+ * @param {RemoteVisitorRequest} [request] The request or `{ headers }` carrier.
+ * @return {string | undefined} the session key, or `undefined` when not signed in.
+ * @function signedInSessionOf
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export function signedInSessionOf(
+  request: RemoteVisitorRequest | undefined
+): string | undefined {
+  const headers = request?.headers;
+  if (!headers) return undefined;
+  const value = (headers as Record<PropertyKey, unknown>)[SIGNED_IN];
+  return typeof value === "string" && value.length > 0 ? value : undefined;
+}
+
+/**
+ * @description Whether a request carries the signed-in mark of the account gate
+ * @param {RemoteVisitorRequest} [request] The request or `{ headers }` carrier.
+ * @return {boolean} true when an account gate marked the request.
+ * @function isSignedIn
+ * @memberOf module:harness-plugin-sdk
+ * @category Plugins
+ */
+export function isSignedIn(request: RemoteVisitorRequest | undefined): boolean {
+  return signedInSessionOf(request) !== undefined;
 }

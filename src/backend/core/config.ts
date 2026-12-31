@@ -71,6 +71,8 @@ export interface HarnessServerEnvironmentShape {
      */
     auth: {
       token: string;
+      /** Days a login session lasts (`HARNESS__AUTH__SESSION_DAYS`: empty or `0` = no limit, 1..3650). */
+      sessionDays: string;
     };
     cors: {
       origins: string[];
@@ -145,6 +147,7 @@ export const HarnessServerEnvironment =
       guard: { ...DefaultHarnessToolsEnvironment.harness.guard },
       auth: {
         token: "",
+        sessionDays: "",
       },
       cors: {
         origins: [],

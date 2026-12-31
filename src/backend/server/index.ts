@@ -40,6 +40,11 @@ export * from "./controllers/budget.controller";
  * are exposed here instead of reaching into `src/backend/core` or `src/backend/plugins`.
  */
 export type { AgentLoopService } from "../core/agent/AgentLoopService";
+export type {
+  AccountService,
+  SessionIssue,
+  TrackedConnection,
+} from "../core/account/AccountService";
 export type { LlmSelector } from "../core/llm/LlmSelector";
 export type { LlmStreamChunk } from "../core/llm/LlmService";
 export type { SessionLogService } from "../core/session/SessionLogService";

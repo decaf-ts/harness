@@ -1,5 +1,6 @@
 import { Command } from "commander";
 import { Logging, LogLevel } from "@decaf-ts/logging";
+import { accountCommand } from "./commands/account";
 import { configCommand } from "./commands/config";
 import { modelCommand } from "./commands/model";
 import { pluginCommand } from "./commands/plugin";
@@ -41,6 +42,7 @@ export function createHarnessCli(
     .version(HARNESS_CLI_VERSION, "-V, --version", "output the version number")
     .showHelpAfterError();
 
+  program.addCommand(accountCommand());
   program.addCommand(serveCommand());
   program.addCommand(webCommand());
   program.addCommand(runCommand());

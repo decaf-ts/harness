@@ -2,6 +2,7 @@ import "reflect-metadata";
 import {
   APPROVAL_ACCESS_SERVICE_KEY,
   isRemoteEntryRequest,
+  isSignedIn,
   remoteAccessOf,
   remoteVisitorOf,
 } from "@decaf-ts/harness-plugin-sdk/shared";
@@ -44,6 +45,17 @@ import "../core/cost/CostService";
 import "../core/eval/EvalService";
 import "../core/project/ProjectService";
 import type { ProjectService } from "../core/project/ProjectService";
+import "../core/account/AccountService";
+import {
+  assertSessionDaysConfiguration,
+  type AccountService,
+} from "../core/account/AccountService";
+import {
+  accountExists,
+  configureAccountDoor,
+  createAccountGate,
+  resolveRequestAccount,
+} from "./auth/account-gate";
 import "../core/changes/ChangeLogService";
 import "../core/scoping/CredentialBindingService";
 import "../core/scoping/IntegrationBindingService";
@@ -1179,7 +1191,7 @@ export function createStreamAuthGuard(
   const host = configuredHost.trim().toLowerCase();
   const token = configuredToken.trim();
   const loopbackBind = isLoopbackHostname(host);
-  const required = token.length > 0 || !loopbackBind;
+  const configuredRequired = token.length > 0 || !loopbackBind;
   return (req, res, next) => {
     if (!isStreamPath(req.url)) {
       next();
@@ -1190,6 +1202,12 @@ export function createStreamAuthGuard(
       next();
       return;
     }
+    // A session cookie of the account is enough; it is not asked for a sessionId.
+    if (isSignedIn(req)) {
+      next();
+      return;
+    }
+    const required = configuredRequired || accountExists();
     if (!required) {
       next();
       return;
@@ -1199,7 +1217,9 @@ export function createStreamAuthGuard(
         res,
         token
           ? "A valid bearer token is required for live event streams"
-          : "Live event streams require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
+          : accountExists()
+            ? "A signed-in session or HARNESS__AUTH__TOKEN is required for live event streams"
+            : "Live event streams require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
       );
       return;
     }
@@ -1229,9 +1249,15 @@ export function createTokenRule(
   configuredToken: string
 ): (provided: string | undefined) => boolean {
   const token = configuredToken.trim();
-  const required =
+  const configuredRequired =
     token.length > 0 || !isLoopbackHostname(configuredHost.trim().toLowerCase());
-  return (provided) => !required || tokensMatch(provided ?? "", token);
+  return (provided) =>
+    (!configuredRequired && !accountExists()) || tokensMatch(provided ?? "", token);
+}
+
+function isAuthPath(rawUrl: string | undefined): boolean {
+  const path = canonicalStreamPath(rawUrl);
+  return path === "/auth" || path.startsWith("/auth/");
 }
 
 /**
@@ -1269,6 +1295,7 @@ export function createRestAuthGuard(
     if (
       isStreamPath(req.url) ||
       isHostSurfacePath(req.url) ||
+      isAuthPath(req.url) ||
       isBrandingAssetReadPath(req.method, req.url) ||
       isWebhookIngressRequest(req.method, req.url) ||
       isFilesPreviewRequest(req.method, req.url) ||
@@ -1277,12 +1304,14 @@ export function createRestAuthGuard(
       next();
       return;
     }
-    if (!accepts(bearerToken(req))) {
+    if (!isSignedIn(req) && !accepts(bearerToken(req))) {
       unauthorized(
         res,
         token
           ? "A valid bearer token is required for harness REST routes"
-          : "Harness REST routes require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
+          : accountExists()
+            ? "A signed-in session or HARNESS__AUTH__TOKEN is required for harness REST routes"
+            : "Harness REST routes require HARNESS__AUTH__TOKEN when the server is not bound to loopback"
       );
       return;
     }
@@ -1841,6 +1870,7 @@ export async function bootstrapHarnessServer(
   options: HarnessBootstrapOptions = {}
 ): Promise<HarnessServer> {
   const log = Logging.for("HarnessServerBootstrap");
+  assertSessionDaysConfiguration();
   // Resolve the global folder before anything reads it: `HARNESS__HOME` wins,
   // else the stored choice is copied and verified into place, else the default.
   configureHarnessHomeLocation(options.harnessHome);
@@ -2911,6 +2941,8 @@ export async function bootstrapHarnessServer(
   const host = config.host;
   const corsOrigins = envStringArray(env.harness.cors.origins);
   const authToken = (env.harness.auth?.token ?? "").trim();
+  configureAccountDoor({ host, token: authToken });
+  const accountGate = createAccountGate(authToken);
   const hostGuard = createHostGuard(host, corsOrigins);
   const restAuthGuard = createRestAuthGuard(host, authToken);
 
@@ -2932,6 +2964,10 @@ export async function bootstrapHarnessServer(
     if (visitor && remoteAccessOf(visitor) === "full") exposeLocalPeer(req);
     runWithRemoteVisitor(visitor, () => next());
   });
+  // The account gate runs before every other check, the attachment pre-check
+  // included: it reads the session cookie, marks a valid session and answers
+  // 503 when the account record exists and cannot be read.
+  app.use(accountGate);
   // The attachment upload carries up to 20 MiB of file (about 27 MB of base64
   // JSON) and checks Host, Origin and authentication before the body is read;
   // every other route keeps the 2 MB JSON parser. Branding uploads travel as
@@ -3028,6 +3064,7 @@ export async function bootstrapHarnessServer(
   pluginAuth.required =
     pluginAuth.tokens.length > 0 ||
     !isLoopbackHostname(host.trim().toLowerCase());
+  pluginAuth.accountExists = () => accountExists();
   const streams = createStreamDrain();
   app.use(streams.middleware);
   app.use(hostGuard);
@@ -3050,11 +3087,18 @@ export async function bootstrapHarnessServer(
   const sources = createSourceRules(host, corsOrigins);
   const door = new UpdatesDoor({
     updates: includesWebSurface(profile)
-      ? new WebSocketUpdates({ sources: updateSources, subscriptions, tokenAllowed: createTokenRule(host, authToken) })
+      ? new WebSocketUpdates({
+          sources: updateSources,
+          subscriptions,
+          tokenAllowed: createTokenRule(host, authToken),
+          tokenAccepted: (provided) =>
+            authToken.length > 0 && tokensMatch(provided ?? "", authToken),
+        })
       : undefined,
     hostAllowed: sources.host,
     originAllowed: sources.origin,
     visitorOf: (request) => remoteVisitorOf(request),
+    account: { resolve: (request) => resolveRequestAccount(request) },
   });
   door.attach(app.getHttpServer());
   // No `enableShutdownHooks()`: its signal handler kills the process as soon as
@@ -3150,6 +3194,11 @@ export async function bootstrapHarnessServer(
       // Before the plugins stop: a page that lost its socket opens its streams
       // again, one that was told its stream is gone does not.
       door.close();
+      try {
+        Service.get<AccountService>("harness-account").dispose();
+      } catch {
+        // No account service in this boot: nothing to dispose.
+      }
       // The commands and the answers of the running turns end first, while the log can still be written.
       await agentsBase.closeTurns();
       // A plugin that waits for its turns must not wait for a person.

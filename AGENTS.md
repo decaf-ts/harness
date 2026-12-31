@@ -317,6 +317,7 @@ src/
       registry/  HarnessRegistry capability locator
       updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
       home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `HARNESS__DEFAULT_HOME` or `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default and never makes the folder read-only; the record folder is the default folder's name without a leading dot, `decaf-harness-dev` beside `decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `harnessHome.ts` resolves it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
+      account/   the optional account and its login sessions (`AccountService`, `harness-account`): `Account` (`harness_accounts`) and `AccountSession` (`harness_account_sessions`, key `sha256(token)`) through decaf persistence, scrypt passwords, per-address attempt limits, session expiry (`HARNESS__AUTH__SESSION_DAYS` until a stored limit replaces it), renewal and pruning; marks no request itself, the server's account gate does
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,
@@ -335,6 +336,7 @@ src/
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
+                 (`auth/` is the account door: `account-gate.ts` resolves the session cookie once and marks the request headers with `withSignedIn` (never for a remote-entry request) so every guard reads that mark and asks `accountExists()`; `cookies.ts` reads and writes `harness_session_<cookieKey>`; `auth.controller.ts` mounts `/auth/session`, `/auth/login`, `/auth/logout`, `/auth/account` and `/auth/account/password`; a signed-in session is a human approval credential under the door rule)
                  (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy; `client.ts` owns the page, the `/api` prefix and the page globals both entries call)
                  (`local/` is `LocalPage`, the desktop app's listener on `127.0.0.1` over the first free port of 17480 to 17489, serving the built page and handing `/api` to the application of the same process)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
@@ -343,7 +345,7 @@ src/
                  check and `503` while stopping), command dispatcher, feedback and SessionExportService, bootstrap; `GET /changes` reads the recorded changes by subject and page, `POST /projects/:id/{pause,resume,archive,restore}` runs the project actions (`ProjectActionsService`); `GET /projects/overview`, `GET /projects/tasks` and `GET /projects/:id/overview` are added up by `ProjectOverviewService`
     acp/         ACP JSON-RPC server/client over the SDK runtime
     sdk/         SDK JSON-RPC protocol, server runtime and client
-    cli/         `harness` command line (`bin.ts` is the executable entry)
+    cli/         `harness` command line (`bin.ts` is the executable entry); `account set` (`commands/account.ts`) creates the account or replaces its password through `AccountService`, reading the password from a terminal or standard input
   shared/      pure contracts shared by core, server, plugins and frontend:
                HarnessError hierarchy, Session/SessionEvent models,
                event-type registry, token/stats projections, @llmProvider
@@ -402,7 +404,7 @@ plugins/       harness-internal plugin packages (npm workspaces, allowlist-gated
 desktop/       Linux desktop app: `runtime.json` (pinned Node, npm `ci` arguments and Bubblewrap),
                `scripts/pack.mjs` (pack, one-way door 4), `scripts/check-clean-start.mjs` (clean start
                under Bubblewrap), `scripts/smoke-linux.sh`, `scripts/smoke-microphone.sh` (Xvfb checks),
-               `server/{start.mjs,package-lock.json}` (also writes the `voice` line), `isolation/`
+               `server/{start.mjs,account.mjs,package-lock.json}` (start also writes the `voice` line; `account.mjs` runs `account set` against the app data folder `<XDG_DATA_HOME or ~/.local/share>/decaf-harness/db`), `isolation/`
                (AppArmor rule and package scripts), `splash/` (opening window), `src-tauri/` (Tauri 2
                shell with the `orb`, `panel` and tray windows; reads `GeneralSettings.videoAcceleration`
                from the stored row before the first webview, always sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`,

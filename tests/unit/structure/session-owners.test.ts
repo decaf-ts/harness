@@ -62,6 +62,8 @@ const STAYS: Readonly<Record<string, string>> = {
 
 /** Tables that name no conversation, with the reason. */
 const NO_CONVERSATION: Readonly<Record<string, string>> = {
+  Account: "the account of this installation, not a conversation",
+  AccountSession: "a signed-in login session of the account, not a conversation",
   AgentHierarchy: "agent hierarchy definition, not a conversation",
   AgentsSettings: "plugin settings row, not a conversation",
   AgentHierarchyNode: "agent hierarchy node, not a conversation",

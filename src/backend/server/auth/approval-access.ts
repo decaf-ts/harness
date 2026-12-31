@@ -6,6 +6,7 @@ import {
   APPROVAL_PIN_HEADER,
   APPROVAL_TOKEN_HEADER,
   approvalAccessConfigured,
+  isSignedIn,
   resolveApprovalAccessConfig,
   verifyApprovalAccess,
   remoteVisitorIsLimited,
@@ -103,7 +104,8 @@ export class ApprovalAccessService extends Service {
       return null;
     }
     // The page has no way to send these by itself: it has to ask.
-    if ((config.approvalToken || config.hostToken) && !config.authToken) {
+    const session = this.sessionApproves(headers, config);
+    if ((config.approvalToken || config.hostToken) && !config.authToken && !session) {
       return "token";
     }
     if (await this.pinStore()?.pinEnabled()) return "pin";
@@ -237,7 +239,13 @@ export class ApprovalAccessService extends Service {
     grant: ApprovalAccessGrant,
     headers?: ApprovalAccessHeaders
   ): Promise<void> {
-    if (grant.via !== "loopback" && grant.via !== "auth-token") return;
+    if (
+      grant.via !== "loopback" &&
+      grant.via !== "auth-token" &&
+      grant.via !== "session"
+    ) {
+      return;
+    }
     const store = this.pinStore();
     if (!(await store?.pinEnabled())) return;
     const pin = header(headers, APPROVAL_PIN_HEADER);
@@ -258,6 +266,18 @@ export class ApprovalAccessService extends Service {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * Whether a marked session approves under door 4: when the auth token is
+   * configured, or when neither an approval token nor a desktop secret is set.
+   */
+  private sessionApproves(
+    headers: ApprovalAccessHeaders | undefined,
+    config: ReturnType<typeof resolveApprovalAccessConfig>
+  ): boolean {
+    if (!isSignedIn({ headers: (headers ?? {}) as object })) return false;
+    return Boolean(config.authToken || (!config.approvalToken && !config.desktopSecret));
   }
 
   /**

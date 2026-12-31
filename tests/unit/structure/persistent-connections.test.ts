@@ -149,6 +149,8 @@ const NOT_OUR_STREAMS = [
   "src/backend/server/remote/RemoteEntry.ts",
   // Names the media type to leave event streams uncompressed; it writes no stream of ours.
   "src/backend/server/remote/compression.ts",
+  // Recognizes and watches an open event stream so the account sweep can close it; it writes no stream of ours.
+  "src/backend/server/auth/account-gate.ts",
 ];
 
 /** Server folders that may write an event stream. */

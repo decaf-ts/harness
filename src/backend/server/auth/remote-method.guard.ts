@@ -4,9 +4,11 @@ import { CanActivate, ExecutionContext, Injectable } from "@nestjs/common";
 import { HarnessError } from "../../../shared/errors";
 import { env } from "../../core/config";
 import {
+  isSignedIn,
   remoteVisitorOf,
   type RemoteVisitor,
 } from "@decaf-ts/harness-plugin-sdk/shared";
+import { accountExists } from "./account-gate";
 
 /**
  * @description The request facts a remote-method authorization decision reads
@@ -18,6 +20,10 @@ export interface RemoteMethodRequest {
   readonly remoteAddress?: string;
   /** The admitted remote visitor, when the request came through the remote entry. */
   readonly visitor?: RemoteVisitor;
+  /** Whether the account gate marked the request with a valid session. */
+  readonly signedIn?: boolean;
+  /** Whether a readable account exists (defaults to false for a pure decision). */
+  readonly accountExists?: boolean;
 }
 
 /**
@@ -102,6 +108,8 @@ export function decideRemoteMethodAccess(
 ): RemoteMethodAccess {
   // An admitted device is signed in; its Host and Origin were judged by the entry.
   if (request.visitor) return { allowed: true };
+  // A session cookie of the account, resolved by the account gate.
+  if (request.signedIn) return { allowed: true };
   const token = (configuredToken ?? "").trim();
   if (token.length > 0) {
     if (tokensMatch(bearerToken(request.authorization) ?? "", token)) {
@@ -113,14 +121,15 @@ export function decideRemoteMethodAccess(
       reason: "A valid bearer token is required for harness remote methods",
     };
   }
-  if (isLoopbackAddress(request.remoteAddress)) {
+  if (isLoopbackAddress(request.remoteAddress) && request.accountExists !== true) {
     return { allowed: true };
   }
   return {
     allowed: false,
     status: 401,
-    reason:
-      "Remote harness methods require HARNESS__AUTH__TOKEN when the caller is not loopback",
+    reason: request.accountExists
+      ? "A signed-in session or HARNESS__AUTH__TOKEN is required for harness remote methods"
+      : "Remote harness methods require HARNESS__AUTH__TOKEN when the caller is not loopback",
   };
 }
 
@@ -152,6 +161,8 @@ export class RemoteMethodGuard implements CanActivate {
         authorization: headerValue(request?.headers?.authorization),
         remoteAddress: request?.socket?.remoteAddress,
         ...(visitor ? { visitor } : {}),
+        signedIn: isSignedIn(request),
+        accountExists: accountExists(),
       },
       env.harness.auth?.token ?? ""
     );

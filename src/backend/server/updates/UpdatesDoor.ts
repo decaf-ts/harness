@@ -2,9 +2,10 @@ import type { IncomingMessage, Server } from "node:http";
 import type { Duplex } from "node:stream";
 import { Logging } from "@decaf-ts/logging";
 import { websocketSupport } from "@decaf-ts/harness-plugin-sdk/backend";
-import type { RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import { withSignedIn, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { assertDeviceRoute } from "../../../shared/remote/device-routes";
 import { UPDATES_PATH } from "../../../shared/updates";
+import type { RequestAccountResolution } from "../auth/account-gate";
 import type { WebSocketUpdates } from "./WebSocketUpdates";
 
 /** What {@link UpdatesDoor} needs from the server. */
@@ -17,6 +18,14 @@ export interface UpdatesDoorOptions {
   readonly originAllowed: (request: IncomingMessage) => boolean;
   /** Reads the admitted remote visitor of a request; given by the server. */
   readonly visitorOf?: (request: IncomingMessage) => RemoteVisitor | undefined;
+  /**
+   * The account resolution of an upgrade: an upgrade passes by no middleware,
+   * so the door asks the same account resolution as the gate for the session
+   * cookie and marks the request itself.
+   */
+  readonly account?: {
+    resolve(request: IncomingMessage): Promise<RequestAccountResolution>;
+  };
 }
 
 const log = Logging.for("UpdatesDoor");
@@ -82,6 +91,29 @@ export class UpdatesDoor {
       log.debug("WebSocket upgrade refused: Host or Origin");
       return refuse(socket, "403 Forbidden");
     }
+    void this.admit(request, socket, head, visitor, path).catch(() =>
+      refuse(socket, "503 Service Unavailable")
+    );
+  }
+
+  private async admit(
+    request: IncomingMessage,
+    socket: Duplex,
+    head: Buffer,
+    visitor: RemoteVisitor | undefined,
+    path: string
+  ): Promise<void> {
+    const resolved = this.options.account
+      ? await this.options.account.resolve(request)
+      : undefined;
+    if (this.stopping) return refuse(socket, "503 Service Unavailable");
+    if (resolved?.state === "error" && !visitor) {
+      return refuse(socket, "503 Service Unavailable");
+    }
+    if (resolved?.signedIn) {
+      withSignedIn(request.headers as object, resolved.signedIn);
+    }
+    if (visitor) assertDeviceRoute(visitor, "GET", path);
     this.options.updates!.enter(request, socket, head);
   }
 }

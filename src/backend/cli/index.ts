@@ -4,6 +4,7 @@ export * from "./output";
 export * from "./runtime";
 export * from "./program";
 export * from "./run-cli";
+export * from "./commands/account";
 export * from "./commands/config";
 export * from "./commands/model";
 export * from "./commands/plugin";

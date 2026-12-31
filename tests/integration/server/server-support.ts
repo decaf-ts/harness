@@ -92,8 +92,9 @@ export function resetHarnessProcessState(): void {
   const registry = Injectables.getRegistry() as unknown as {
     cache: Record<symbol, { instance?: unknown }>;
   };
-  for (const entry of Object.values(registry.cache ?? {})) {
-    entry.instance = undefined;
+  for (const key of Reflect.ownKeys(registry.cache ?? {})) {
+    const entry = (registry.cache as Record<PropertyKey, { instance?: unknown }>)[key];
+    if (entry && typeof entry === "object") entry.instance = undefined;
   }
   const repositories = (Repository as unknown as {
     _cache?: Record<string, unknown>;

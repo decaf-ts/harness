@@ -12,7 +12,7 @@ import {
 import { RouteParamtypes } from "@nestjs/common/enums/route-paramtypes.enum";
 import { invokeRuntimeController } from "@decaf-ts/for-nest";
 import { parseWebhookIngressPath } from "@decaf-ts/harness-plugin-sdk/webhook-path";
-import { remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
+import { isSignedIn, remoteVisitorOf } from "@decaf-ts/harness-plugin-sdk/shared";
 import { holdDeviceRoute } from "../../shared/remote/hold-route";
 import { isObservable } from "rxjs";
 import { Logging } from "@decaf-ts/logging";
@@ -46,6 +46,8 @@ export interface PluginHttpAuth {
   desktopSecret?: string;
   /** True when auth is mandatory (a token is configured or the bind is remote). */
   required?: boolean;
+  /** Live answer of whether an account exists: once one does, auth is mandatory. */
+  accountExists?: () => boolean;
 }
 
 /** Prefixes owned by the harness host/stream surface, not by plugins. */
@@ -1197,6 +1199,9 @@ export class PluginHttpRegistry {
       dynamicMatch !== undefined ||
       controllerMatch !== undefined;
     const reserved = isReservedPath(path);
+    const hostShell =
+      path.toLowerCase() === "/host/shell" ||
+      path.toLowerCase().startsWith("/host/shell/");
 
     const preflight = method === "options" && !handled;
     const webhookIngress = isWebhookIngressRequest(
@@ -1207,12 +1212,17 @@ export class PluginHttpRegistry {
       request?.method,
       request?.url ?? request?.path
     );
+    const filesPreview = isFilesPreviewRequest(
+      request?.method,
+      request?.url ?? request?.path
+    );
     if (
       !preflight &&
       !webhookIngress &&
       !gitPreview &&
+      !filesPreview &&
       this.authRequired(reserved) &&
-      (handled || reserved) &&
+      (handled || (reserved && !hostShell)) &&
       !this.authorized(request, reserved)
     ) {
       this.unauthorized(response);
@@ -1294,6 +1304,7 @@ export class PluginHttpRegistry {
    */
   private authRequired(reserved: boolean): boolean {
     if (this.auth.required === true) return true;
+    if (this.auth.accountExists?.() === true) return true;
     if (
       (this.auth.tokens ?? []).some(
         (token) => typeof token === "string" && token.trim().length > 0
@@ -1307,6 +1318,8 @@ export class PluginHttpRegistry {
   private authorized(request: any, allowDesktopSecret: boolean): boolean {
     // An admitted remote visitor is signed in; the entry judged its Host and Origin.
     if (remoteVisitorOf(request)) return true;
+    // A session cookie of the account, resolved by the account gate.
+    if (isSignedIn(request)) return true;
     const headers = request?.headers ?? {};
     const bearer = bearerTokenFrom(headers.authorization);
     if (

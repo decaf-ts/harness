@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from "node:crypto";
+import { isSignedIn } from "./remote-visitor";
 
 /**
  * @description Decaf service key for the server-side approval access verifier
@@ -81,7 +82,8 @@ export type ApprovalCredentialSource =
   | "desktop-secret"
   | "nonce"
   | "loopback"
-  | "device";
+  | "device"
+  | "session";
 
 /**
  * @description Successful human approval access verification
@@ -284,6 +286,16 @@ export function verifyApprovalAccess(
     tokensMatch(desktopHeader, config.desktopSecret)
   ) {
     return { allowed: true, actor: config.actor, via: "desktop-secret" };
+  }
+
+  // A session of the account is a human approval credential while no other
+  // credential is the only way in: with the auth token set (the page no longer
+  // holds it), or with neither an approval token nor a desktop secret set.
+  if (
+    isSignedIn({ headers: (headers ?? {}) as object }) &&
+    (config.authToken || (!config.approvalToken && !config.desktopSecret))
+  ) {
+    return { allowed: true, actor: config.actor, via: "session" };
   }
 
   const staticSource = (

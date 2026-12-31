@@ -3,13 +3,19 @@ import type { IncomingMessage } from "node:http";
 import type { Duplex } from "node:stream";
 import type { ObserverFilter } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
-import { remoteVisitorOf, type RemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
+import {
+  remoteVisitorOf,
+  signedInSessionOf,
+  type RemoteVisitor,
+} from "@decaf-ts/harness-plugin-sdk/shared";
+import type { TrackedConnection } from "../../core/account/AccountService";
 import { WebSocketServer, type ServerOptions, type WebSocket } from "ws";
 import { describeError } from "../../../shared/errors";
 import { UPDATES_CODE, UPDATES_LIMITS, UPDATES_PATH, updatePiece } from "../../../shared/updates";
 import type { UpdateSourceService } from "../../core/updates/UpdateSourceService";
 import type { UpdateSubscriptions } from "./UpdateSubscriptions";
 import { deviceMayObserveTopic } from "../../../shared/remote/device-routes";
+import { accountService } from "../auth/account-gate";
 
 /** What {@link WebSocketUpdates} needs from the server. */
 export interface WebSocketUpdatesOptions {
@@ -17,6 +23,8 @@ export interface WebSocketUpdatesOptions {
   readonly subscriptions: UpdateSubscriptions;
   /** The token rule of the REST routes. */
   readonly tokenAllowed: (token: string | undefined) => boolean;
+  /** Whether a presented token matches the configured one (keeps the socket open after account changes). */
+  readonly tokenAccepted?: (token: string | undefined) => boolean;
 }
 
 const log = Logging.for("WebSocketUpdates");
@@ -69,15 +77,18 @@ export class WebSocketUpdates {
 
   enter(request: IncomingMessage, socket: Duplex, head: Buffer): void {
     const visitor = remoteVisitorOf(request);
-    this.server.handleUpgrade(request, socket, head, (accepted) => this.accept(accepted, visitor));
+    const sessionKey = signedInSessionOf(request);
+    this.server.handleUpgrade(request, socket, head, (accepted) =>
+      this.accept(accepted, visitor, sessionKey)
+    );
   }
 
   close(): void {
     for (const socket of this.sockets) socket.close(UPDATES_CODE.stopping, "server stopping");
   }
 
-  private accept(socket: WebSocket, visitor?: RemoteVisitor): void {
-    const { sources, subscriptions, tokenAllowed } = this.options;
+  private accept(socket: WebSocket, visitor?: RemoteVisitor, sessionKey?: string): void {
+    const { sources, subscriptions, tokenAllowed, tokenAccepted } = this.options;
     const page = `ws:${randomUUID()}`;
     const adapter = sources.adapter();
     /** Resolvers of the sends whose callback has not come yet. */
@@ -161,14 +172,31 @@ export class WebSocketUpdates {
       socket.ping();
     }, UPDATES_LIMITS.heartbeatMs);
     this.sockets.add(socket);
+    const accounts = accountService();
+    const tracked: TrackedConnection = {
+      ...(sessionKey ? { sessionKey } : {}),
+      ...(visitor ? { visitor: true } : {}),
+      tokenAdmitted: false,
+      close: () => {
+        try {
+          socket.close(UPDATES_CODE.token, "token");
+        } catch {
+          socket.terminate();
+        }
+      },
+    };
+    const untrack = accounts ? accounts.watch(tracked) : undefined;
 
     const read = async (text: string): Promise<void> => {
       if (socket.readyState !== socket.OPEN) return;
       const message = readMessage(text);
       if (!message) return socket.close(UPDATES_CODE.badMessage, "bad message");
       if (!release) {
-        if (!visitor && !tokenAllowed(message.token)) {
-          return socket.close(UPDATES_CODE.token, "token");
+        if (!visitor && !sessionKey) {
+          if (!tokenAllowed(message.token)) {
+            return socket.close(UPDATES_CODE.token, "token");
+          }
+          if (tokenAccepted?.(message.token)) tracked.tokenAdmitted = true;
         }
         clearTimeout(hello);
         const claim = subscriptions.claimConnection(page, undefined, visitor)!;
@@ -198,6 +226,7 @@ export class WebSocketUpdates {
       clearInterval(beat);
       clearInterval(watch);
       finishSends();
+      untrack?.();
       this.sockets.delete(socket);
       if (!release) return;
       adapter.unObserve(observer);
