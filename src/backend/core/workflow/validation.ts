@@ -1,6 +1,7 @@
 import { findCycle, topologicalOrder } from "../task/graph";
 import { normalizeTiming } from "../schedule/recurrence";
 import type { ScheduleTiming } from "../schedule/types";
+import { readForm } from "./answerForm";
 import {
   limitProblems,
   parseLimitNumber,
@@ -462,6 +463,28 @@ export function validateWorkflowDocument(
           { nodeId: node.id }
         )
       );
+    }
+    if (kind === "llm" || kind === "agent") {
+      const schema = node.config?.["schema"];
+      const written =
+        schema !== undefined &&
+        schema !== null &&
+        !(typeof schema === "string" && !schema.trim().length);
+      if (written) {
+        try {
+          readForm(schema as string);
+        } catch (error: unknown) {
+          const reason =
+            error instanceof Error ? error.message : String(error);
+          issues.push(
+            issue(
+              "answer.form",
+              `Block "${node.id}" has an invalid answer form: ${reason}`,
+              { nodeId: node.id }
+            )
+          );
+        }
+      }
     }
     if (node.config?.makesCards === true) {
       if (kind !== "agent") {

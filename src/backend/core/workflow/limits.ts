@@ -45,6 +45,8 @@ export interface WorkflowLimits {
   maxOutputTokens?: number;
   capUsd?: number;
   exit?: string;
+  /** What happens when the block reaches its cap: stop (default) or try once with the main model. */
+  onCap?: "stop" | "main";
 }
 
 /**
@@ -54,7 +56,7 @@ export interface WorkflowLimits {
  * @memberOf module:harness/core/workflow
  */
 export interface WorkflowLimitProblem {
-  field: "timeoutMinutes" | "retries" | "retrySeconds" | "maxOutputTokens" | "cap" | "exit";
+  field: "timeoutMinutes" | "retries" | "retrySeconds" | "maxOutputTokens" | "cap" | "exit" | "onCap";
   message: string;
 }
 
@@ -159,6 +161,10 @@ export function limitsOf(block: Pick<WorkflowBlock, "kind" | "config"> | undefin
     if (cap !== undefined && inRange(cap, WORKFLOW_LIMIT_RANGES.capUsd)) {
       limits.capUsd = cap;
     }
+    const onCap = config["onCap"];
+    if (onCap === "stop" || onCap === "main") {
+      limits.onCap = onCap;
+    }
   }
   return limits;
 }
@@ -216,6 +222,15 @@ export function limitProblems(
       problems.push({
         field: "exit",
         message: `exit must be text of 1 to ${WORKFLOW_LIMIT_RANGES.exit.max} characters`,
+      });
+    }
+  }
+  if (TOKEN_KINDS.includes(kind) && present(config, "onCap")) {
+    const onCap = config["onCap"];
+    if (onCap !== "stop" && onCap !== "main") {
+      problems.push({
+        field: "onCap",
+        message: 'onCap must be "stop" or "main"',
       });
     }
   }

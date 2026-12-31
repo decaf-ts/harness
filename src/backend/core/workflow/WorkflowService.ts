@@ -2645,6 +2645,9 @@ export class WorkflowService extends Service {
             ...(context.lastOutput !== undefined
               ? { lastOutput: context.lastOutput }
               : {}),
+            ...(context.lastData !== undefined
+              ? { lastData: context.lastData }
+              : {}),
             input: context.input,
             minutes: commandMinutes(block),
             ...(context.signal ? { signal: context.signal } : {}),

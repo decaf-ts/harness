@@ -418,6 +418,10 @@ export interface WorkflowBlockResult {
   kind: BlockKind;
   status: WorkflowBlockStatus;
   output?: string;
+  /** The value of an answer that has a form, or the data a branch or gate passed on. */
+  data?: unknown;
+  /** The model that answered the block; absent for blocks that call none. */
+  model?: string;
   usage?: LlmUsage;
   cost?: WorkflowBlockCost;
   branch?: BranchLabel;

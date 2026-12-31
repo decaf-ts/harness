@@ -28,6 +28,7 @@ import {
   limitsOf,
 } from "./limits";
 import { pathsOf } from "./paths";
+import { checkAnswer, readForm, type AnswerForm } from "./answerForm";
 import { WorkflowRunError, WorkflowValidationError } from "./errors";
 import {
   WORKFLOW_BLOCK_END_EVENT,
@@ -181,6 +182,8 @@ export type WorkflowCommandHandler = (
 export interface WorkflowCommandRunContext {
   input: string;
   lastOutput?: string;
+  /** The data that entered the command block, read by `{{last.<path>}}`. */
+  lastData?: unknown;
   variables: Record<string, any>;
   signal?: AbortSignal;
 }
@@ -407,17 +410,33 @@ function outgoingEdges(document: WorkflowDocument): Map<string, WorkflowEdge[]> 
   return map;
 }
 
+function readLastPath(lastData: unknown, path: string): unknown {
+  if (lastData === undefined || lastData === null) return undefined;
+  if (typeof lastData !== "object" && typeof lastData !== "function") {
+    return undefined;
+  }
+  return readPath(lastData as Record<string, any>, path);
+}
+
 function interpolate(
   text: string | undefined,
   variables: Record<string, any>,
   input: string,
-  lastOutput?: string
+  lastOutput?: string,
+  lastData?: unknown
 ): string {
   if (!text) return "";
-  return text.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (_match, path: string) => {
+  return text.replace(/\{\{\s*([\w.-]+)\s*\}\}/g, (_match, path: string) => {
     if (path === "input") return input;
     if (path === "last" || path === "lastOutput") return lastOutput ?? "";
-    const value = readPath(variables, path);
+    let value: unknown;
+    if (path.startsWith("last.")) {
+      value = readLastPath(lastData, path.slice(5));
+    } else if (path.startsWith("lastOutput.")) {
+      value = undefined;
+    } else {
+      value = readPath(variables, path);
+    }
     if (value === undefined || value === null) return "";
     return typeof value === "string" ? value : JSON.stringify(value);
   });
@@ -462,6 +481,7 @@ export function readPath(source: Record<string, any>, path: string): unknown {
  * @param {Record<string, any>} variables - the current variables.
  * @param {string} input - the run input.
  * @param {string} [lastOutput] - the previous block output.
+ * @param {unknown} [lastData] - the data that entered the block, read by `last.<path>`.
  * @returns {boolean} the evaluated result.
  * @function evaluateCondition
  * @category Workflow
@@ -471,17 +491,26 @@ export function evaluateCondition(
   condition: string | undefined,
   variables: Record<string, any>,
   input: string,
-  lastOutput?: string
+  lastOutput?: string,
+  lastData?: unknown
 ): boolean {
   const scoped = { ...variables, input, last: lastOutput };
   const expr = (condition ?? "").trim();
   if (!expr) return true;
   return expr
     .split("||")
-    .some((clause) => clause.split("&&").every((part) => evalClause(part.trim(), scoped)));
+    .some((clause) =>
+      clause
+        .split("&&")
+        .every((part) => evalClause(part.trim(), scoped, lastData))
+    );
 }
 
-function operandValue(token: string, scoped: Record<string, any>): unknown {
+function operandValue(
+  token: string,
+  scoped: Record<string, any>,
+  lastData?: unknown
+): unknown {
   const trimmed = token.trim();
   if (!trimmed) return undefined;
   if (
@@ -494,6 +523,9 @@ function operandValue(token: string, scoped: Record<string, any>): unknown {
   if (trimmed === "false") return false;
   if (trimmed === "null") return null;
   if (/^-?\d+(\.\d+)?$/.test(trimmed)) return Number(trimmed);
+  if (trimmed.startsWith("last.")) {
+    return readLastPath(lastData, trimmed.slice(5));
+  }
   return readPath(scoped, trimmed);
 }
 
@@ -503,13 +535,19 @@ function truthy(value: unknown): boolean {
   return Boolean(value);
 }
 
-function evalClause(clause: string, scoped: Record<string, any>): boolean {
+function evalClause(
+  clause: string,
+  scoped: Record<string, any>,
+  lastData?: unknown
+): boolean {
   if (!clause) return true;
-  if (clause.startsWith("!")) return !truthy(operandValue(clause.slice(1), scoped));
+  if (clause.startsWith("!")) {
+    return !truthy(operandValue(clause.slice(1), scoped, lastData));
+  }
   const match = clause.match(/^(.+?)\s*(==|!=|>=|<=|>|<)\s*(.+)$/);
-  if (!match) return truthy(operandValue(clause, scoped));
-  const left = operandValue(match[1], scoped);
-  const right = operandValue(match[3], scoped);
+  if (!match) return truthy(operandValue(clause, scoped, lastData));
+  const left = operandValue(match[1], scoped, lastData);
+  const right = operandValue(match[3], scoped, lastData);
   const op = match[2];
   switch (op) {
     case "==":
@@ -551,6 +589,84 @@ function addCost(target: WorkflowBlockCost, row: WorkflowCostRowLike): void {
   target.outputTokens += row.outputTokens;
   target.calls += 1;
   target.priceKnown = target.priceKnown || row.priceKnown;
+}
+
+function mergeBlockCost(
+  carried: WorkflowBlockCost | undefined,
+  current: WorkflowBlockCost
+): WorkflowBlockCost {
+  if (!carried) return { ...current };
+  return {
+    totalCost: carried.totalCost + current.totalCost,
+    inputCost: carried.inputCost + current.inputCost,
+    outputCost: carried.outputCost + current.outputCost,
+    currency: current.currency || carried.currency,
+    inputTokens: carried.inputTokens + current.inputTokens,
+    outputTokens: carried.outputTokens + current.outputTokens,
+    calls: carried.calls + current.calls,
+    priceKnown: carried.priceKnown || current.priceKnown,
+  };
+}
+
+interface ModelRef {
+  provider: string;
+  model: string;
+}
+
+function splitModelRef(
+  text: unknown,
+  fallbackProvider: string
+): ModelRef | undefined {
+  if (typeof text !== "string") return undefined;
+  const trimmed = text.trim();
+  if (!trimmed.length) return undefined;
+  const slash = trimmed.indexOf("/");
+  if (slash < 0) return { provider: fallbackProvider, model: trimmed };
+  const provider = trimmed.slice(0, slash).trim();
+  const model = trimmed.slice(slash + 1).trim();
+  if (!provider.length || !model.length) return undefined;
+  return { provider, model };
+}
+
+function appModelOf(options: WorkflowExecutorOptions): ModelRef | undefined {
+  const llm = options.llm as
+    | {
+        provider?: string;
+        modelName?: string;
+        defaultSelectionSnapshot?: { provider?: string; model?: string };
+      }
+    | undefined;
+  const snapshot = llm?.defaultSelectionSnapshot;
+  if (snapshot?.provider && snapshot?.model) {
+    return { provider: snapshot.provider, model: snapshot.model };
+  }
+  if (llm?.provider && llm?.modelName) {
+    return { provider: llm.provider, model: llm.modelName };
+  }
+  return undefined;
+}
+
+function formNote(form: AnswerForm | undefined, refused?: string): string {
+  if (!form) return "";
+  const base = `Answer only with JSON of this form: ${JSON.stringify(form)}`;
+  return refused !== undefined ? `${base}\nYour last answer was refused: ${refused}` : base;
+}
+
+function withNote(text: string, note: string): string {
+  if (!note) return text;
+  return text ? `${text}\n\n${note}` : note;
+}
+
+function answerValueOf(output: string | undefined): unknown {
+  if (typeof output !== "string") return undefined;
+  const trimmed = output.trim();
+  if (!trimmed.length) return undefined;
+  try {
+    const parsed = JSON.parse(trimmed);
+    return parsed !== null && typeof parsed === "object" ? parsed : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 function messageText(content: unknown): string {
@@ -747,6 +863,33 @@ export async function executeWorkflow(
     return value;
   };
 
+  function dataOf(nodeId: string): unknown {
+    const result = results[nodeId];
+    if (!result) return undefined;
+    if (result.kind === "branch" || result.kind === "human") {
+      return result.status === "succeeded" ? enteredDataOf(nodeId) : result.data;
+    }
+    return result.data;
+  }
+
+  function enteredDataOf(nodeId: string): unknown {
+    const takenIn = (incoming.get(nodeId) ?? []).filter((edge) =>
+      taken.has(edgeKey(edge))
+    );
+    if (!takenIn.length) return undefined;
+    if (takenIn.length === 1) return dataOf(takenIn[0].from);
+    let found = false;
+    const merged: Record<string, unknown> = {};
+    for (const edge of takenIn) {
+      if (FORBIDDEN_PATH_SEGMENTS.has(edge.from)) continue;
+      const value = dataOf(edge.from);
+      if (value === undefined) continue;
+      merged[edge.from] = value;
+      found = true;
+    }
+    return found ? merged : undefined;
+  }
+
   const lastPassedOutput = (): string | undefined => {
     let last: string | undefined = prior?.lastOutput;
     for (const nodeId of validation.order) {
@@ -824,6 +967,7 @@ export async function executeWorkflow(
   ): Promise<BlockOutcome> => {
     const nodeId = node.id;
     delete approvals[nodeId];
+    const gateData = enteredDataOf(nodeId);
     if (!isApprovedGateDecision(node, decision)) {
       const error = `Human gate "${nodeId}" was not approved`;
       results[nodeId] = {
@@ -832,6 +976,7 @@ export async function executeWorkflow(
         status: "blocked",
         output: decision,
         error,
+        ...(gateData !== undefined ? { data: gateData } : {}),
         ...(startedAt !== undefined ? { startedAt } : {}),
         endedAt: nowOf(),
       };
@@ -843,6 +988,7 @@ export async function executeWorkflow(
       kind: "human",
       status: "succeeded",
       output: decision,
+      ...(gateData !== undefined ? { data: gateData } : {}),
       ...(startedAt !== undefined ? { startedAt } : {}),
       endedAt: nowOf(),
     };
@@ -867,14 +1013,21 @@ export async function executeWorkflow(
     const kind = node.kind as BlockKind;
     const startedAt = nowOf();
     const entered = enteredOf(nodeId);
+    const enteredData = enteredDataOf(nodeId);
     emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind });
     const previous = results[nodeId];
     const resumingPending = previous?.status === "pending";
-    const cost =
+    let cost =
       resumingPending && previous?.cost ? { ...previous.cost } : emptyCost();
+    let carriedCost: WorkflowBlockCost | undefined;
+    const reportedCost = (): WorkflowBlockCost =>
+      mergeBlockCost(carriedCost, cost);
+    const hasCost = (): boolean => reportedCost().calls > 0;
     let output: string | undefined;
+    let data: unknown;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
+    let answeredModel: string | undefined;
     let attempts = resumingPending ? previous?.attempts ?? 0 : 0;
     const looped = kind === "llm" || kind === "agent" || kind === "command";
     const limits = looped ? limitsOf(node) : undefined;
@@ -889,8 +1042,80 @@ export async function executeWorkflow(
       options.signal
         ? AbortSignal.any([controller.signal, options.signal])
         : controller.signal;
+    const agent =
+      kind === "agent" && node.agentId
+        ? options.resolveAgent?.(node.agentId)
+        : undefined;
+    const schemaText = (node.config ?? {})["schema"];
+    const form =
+      (kind === "llm" || kind === "agent") &&
+      typeof schemaText === "string" &&
+      schemaText.trim().length
+        ? readForm(schemaText)
+        : undefined;
+    const app = appModelOf(options);
+    const rawModels = (node.config ?? {})["models"] as
+      | Record<string, unknown>
+      | undefined;
+    const llmProvider =
+      (options.llm as { provider?: string } | undefined)?.provider;
+    const llmModel =
+      (options.llm as { modelName?: string } | undefined)?.modelName;
+    const baseProvider =
+      kind === "agent"
+        ? node.provider ??
+          agent?.provider ??
+          options.provider ??
+          llmProvider ??
+          "unknown"
+        : node.provider ??
+          options.provider ??
+          app?.provider ??
+          llmProvider ??
+          "unknown";
+    const baseModel =
+      kind === "agent"
+        ? node.model ??
+          agent?.model ??
+          options.model ??
+          llmModel ??
+          "unknown"
+        : node.model ??
+          options.model ??
+          app?.model ??
+          llmModel ??
+          "unknown";
+    const legacyProvider = node.provider ?? app?.provider ?? llmProvider ?? "";
+    const cheapRef: ModelRef | undefined =
+      kind === "llm"
+        ? splitModelRef(rawModels?.["cheap"], legacyProvider) ??
+          splitModelRef(node.cheapModel, legacyProvider)
+        : undefined;
+    const fallbackRefs: ModelRef[] =
+      kind === "llm"
+        ? (rawModels && Array.isArray(rawModels["fallbacks"])
+            ? rawModels["fallbacks"].slice(0, 3)
+            : node.fallbackModel
+              ? [node.fallbackModel]
+              : []
+          )
+            .map((entry) => splitModelRef(entry, legacyProvider))
+            .filter((entry): entry is ModelRef => Boolean(entry))
+        : [];
+    const mainModelFor = (): ModelRef | undefined => {
+      if (kind === "agent") {
+        const provider = agent?.provider ?? baseProvider;
+        const model = agent?.model ?? baseModel;
+        return provider && model ? { provider, model } : undefined;
+      }
+      return app;
+    };
 
-    const runAttempt = async (trySignal: AbortSignal): Promise<void> => {
+    const runAttempt = async (
+      trySignal: AbortSignal,
+      override: ModelRef | undefined,
+      refusal: string | undefined
+    ): Promise<void> => {
       if (kind === "command") {
         const handler = node.command
           ? options.commands?.get(node.command)
@@ -911,6 +1136,7 @@ export async function executeWorkflow(
           const result = await options.runCommand(node, {
             input,
             lastOutput: entered,
+            ...(enteredData !== undefined ? { lastData: enteredData } : {}),
             variables,
             signal: trySignal,
           });
@@ -920,45 +1146,40 @@ export async function executeWorkflow(
             node.message ?? node.command ?? "{{last}}",
             variables,
             input,
-            entered
+            entered,
+            enteredData
           );
         }
         return;
       }
-      const agent =
-        kind === "agent" && node.agentId
-          ? options.resolveAgent?.(node.agentId)
-          : undefined;
-      const provider =
-        node.provider ??
-        agent?.provider ??
-        options.provider ??
-        (options.llm as { provider?: string } | undefined)?.provider ??
-        "unknown";
-      const model =
-        node.model ??
-        agent?.model ??
-        options.model ??
-        (options.llm as { modelName?: string } | undefined)?.modelName ??
-        "unknown";
+      const provider = override?.provider ?? baseProvider;
+      const model = override?.model ?? baseModel;
+      const note = formNote(form, refusal);
       const systemPrompt =
         kind === "agent" && agent?.systemPrompt !== undefined
           ? agent.systemPrompt
           : kind === "agent" && agent?.persona
             ? agent.persona
-            : interpolate(node.prompt, variables, input, entered);
+            : interpolate(node.prompt, variables, input, entered, enteredData);
       if (kind === "agent" && agent && !node.model && options.runAgent) {
         const template = node.prompt ?? "";
         const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
           template
         );
-        const interpolated = interpolate(template, variables, input, entered);
+        const interpolated = interpolate(
+          template,
+          variables,
+          input,
+          entered,
+          enteredData
+        );
         let prompt = hasReference
           ? interpolated
           : interpolated
             ? `${interpolated}\n\n${entered}`
             : `${entered}`;
         if (!prompt.trim()) prompt = "Do your work.";
+        prompt = withNote(prompt, note);
         // The whole keeps its last 400,000 characters, the limit of a task request.
         if (prompt.length > MAX_TASK_PROMPT_CHARS) {
           prompt = prompt.slice(-MAX_TASK_PROMPT_CHARS);
@@ -984,6 +1205,7 @@ export async function executeWorkflow(
           notePrice(row);
         }
         output = result.output || entered;
+        answeredModel = agent.model ?? model;
         return;
       }
       if (options.llm) {
@@ -1001,6 +1223,7 @@ export async function executeWorkflow(
             : kind === "agent"
               ? agentOutputLimit(agent?.maxTokens)
               : undefined;
+        const systemText = withNote(systemPrompt, note);
         const buildRequest = (modelId: string): LlmRequest => ({
           model: modelId,
           signal: trySignal,
@@ -1009,12 +1232,12 @@ export async function executeWorkflow(
             : {}),
           ...(maxTokens !== undefined ? { maxTokens } : {}),
           messages: [
-            ...(systemPrompt
+            ...(systemText
               ? [
                   {
                     id: `system-${node.id}`,
                     role: "system" as const,
-                    content: systemPrompt,
+                    content: systemText,
                   },
                 ]
               : []),
@@ -1028,14 +1251,20 @@ export async function executeWorkflow(
         let streamed = "";
         let response: LlmResponse;
         let answeredProvider = provider;
-        let answeredModel = model;
+        let answeredModelOfTry = model;
         const selector = options.llm as WorkflowSelectorLike;
         const routing = options.routing;
-        const canRoute =
+        const canRouteAgent =
           kind === "agent" &&
           Boolean(agent) &&
           Boolean(routing) &&
           typeof selector.clientFor === "function";
+        const canRouteLlm =
+          kind === "llm" &&
+          Boolean(routing) &&
+          typeof selector.clientFor === "function" &&
+          (Boolean(node.model) || fallbackRefs.length > 0);
+        const canRoute = canRouteAgent || canRouteLlm;
         if (canRoute) {
           const replaced =
             selector.replacedSelection?.({ provider, model }) ?? {
@@ -1048,26 +1277,28 @@ export async function executeWorkflow(
             role: "primary",
           };
           const reserves =
-            agent?.reserves !== undefined
-              ? agent.reserves
-              : [
-                  ...(agent?.cheapModel
-                    ? [
-                        {
-                          provider: agent.provider ?? provider,
-                          model: agent.cheapModel,
-                        },
-                      ]
-                    : []),
-                  ...(agent?.fallbackModel
-                    ? [
-                        {
-                          provider: agent.provider ?? provider,
-                          model: agent.fallbackModel,
-                        },
-                      ]
-                    : []),
-                ];
+            kind === "agent"
+              ? agent?.reserves !== undefined
+                ? agent.reserves
+                : [
+                    ...(agent?.cheapModel
+                      ? [
+                          {
+                            provider: agent.provider ?? provider,
+                            model: agent.cheapModel,
+                          },
+                        ]
+                      : []),
+                    ...(agent?.fallbackModel
+                      ? [
+                          {
+                            provider: agent.provider ?? provider,
+                            model: agent.fallbackModel,
+                          },
+                        ]
+                      : []),
+                  ]
+              : fallbackRefs;
           let failedText = false;
           const outcome = await routing!.executeWithFallback<{
             response: LlmResponse;
@@ -1079,6 +1310,23 @@ export async function executeWorkflow(
             selection: primary,
             reserves,
             execute: async (selection) => {
+              const modelsOf = (
+                selector as unknown as {
+                  models?: (provider?: string) => string[];
+                }
+              ).models;
+              if (typeof modelsOf === "function") {
+                const known = modelsOf.call(selector, selection.provider);
+                if (
+                  !Array.isArray(known) ||
+                  !known.length ||
+                  !known.includes(selection.model)
+                ) {
+                  throw new WorkflowRunError(
+                    `No active provider has the model "${selection.model}"`
+                  );
+                }
+              }
               await options.beforeCall?.({
                 blockId: node.id,
                 provider: selection.provider,
@@ -1116,7 +1364,7 @@ export async function executeWorkflow(
           response = outcome.result.response;
           streamed = outcome.result.text;
           answeredProvider = outcome.selection.provider;
-          answeredModel = outcome.selection.model;
+          answeredModelOfTry = outcome.selection.model;
         } else {
           await options.beforeCall?.({
             blockId: node.id,
@@ -1133,10 +1381,11 @@ export async function executeWorkflow(
         }
         usage = response.usage;
         output = streamed || messageText(response.message.content) || entered;
+        answeredModel = answeredModelOfTry;
         if (options.cost) {
           const row = options.cost.record({
             provider: answeredProvider,
-            model: answeredModel,
+            model: answeredModelOfTry,
             usage: response.usage,
             runId: options.runId,
             projectId: options.projectId,
@@ -1145,12 +1394,18 @@ export async function executeWorkflow(
           });
           addCost(cost, row);
           notePrice(row);
-          costByBlock[node.id] = { ...cost };
+          costByBlock[node.id] = reportedCost();
         }
         return;
       }
       if (node.response !== undefined) {
-        output = interpolate(node.response, variables, input, entered);
+        output = interpolate(
+          node.response,
+          variables,
+          input,
+          entered,
+          enteredData
+        );
         return;
       }
       throw new WorkflowRunError(
@@ -1160,7 +1415,11 @@ export async function executeWorkflow(
 
     try {
       if (looped) {
-        for (let attempt = attempts + 1; attempt <= tries; attempt++) {
+        let lastRefusal: string | undefined;
+        let useCheapNext = false;
+        let escalated = false;
+        let pendingMain: ModelRef | undefined;
+        for (let attempt = attempts + 1; ; attempt++) {
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
           }
@@ -1177,8 +1436,15 @@ export async function executeWorkflow(
           }
           attempts = attempt;
           output = undefined;
+          data = undefined;
           usage = undefined;
+          answeredModel = undefined;
           branchLabel = undefined;
+          const override = pendingMain ?? (useCheapNext ? cheapRef : undefined);
+          pendingMain = undefined;
+          useCheapNext = false;
+          const refusal = lastRefusal;
+          lastRefusal = undefined;
           const minutes =
             limits?.minutes ??
             (kind === "command" ? DEFAULT_COMMAND_MINUTES : undefined);
@@ -1200,13 +1466,37 @@ export async function executeWorkflow(
             trySignal = AbortSignal.any([trySignal, timeoutController.signal]);
           }
           let attemptError: string | undefined;
+          let failedRefusal = false;
           try {
-            const work = runAttempt(trySignal);
+            const work = runAttempt(trySignal, override, refusal);
             await (timeoutPromise ? Promise.race([work, timeoutPromise]) : work);
             const stoppedAfter = stopText(controller);
             if (stoppedAfter) throw new BlockStoppedError(stoppedAfter);
+            if (form && (kind === "llm" || kind === "agent")) {
+              const checked = checkAnswer(form, output ?? "");
+              if ("why" in checked) {
+                lastRefusal = checked.why;
+                failedRefusal = true;
+                throw new WorkflowRunError(
+                  `The answer does not have the form: ${checked.why}`
+                );
+              }
+              data = checked.value;
+              output = JSON.stringify(checked.value, null, 2);
+            }
             if (limits?.exit !== undefined) {
-              if (!evaluateCondition(limits.exit, variables, input, output)) {
+              const exitData =
+                data !== undefined ? data : answerValueOf(output);
+              if (
+                !evaluateCondition(
+                  limits.exit,
+                  variables,
+                  input,
+                  output,
+                  exitData
+                )
+              ) {
+                failedRefusal = true;
                 throw new WorkflowRunError("The exit condition was not met");
               }
             }
@@ -1222,17 +1512,31 @@ export async function executeWorkflow(
           } finally {
             if (tryTimer !== undefined) clearTimeout(tryTimer);
           }
-          if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+          if (hasCost()) costByBlock[nodeId] = reportedCost();
           let noMoreTries = false;
+          let escalateNow = false;
           if (
             limits?.capUsd !== undefined &&
             cost.totalCost > limits.capUsd
           ) {
             attemptError = `The block reached its cap of ${limits.capUsd}`;
             noMoreTries = true;
+            if (limits.onCap === "main" && !escalated && mainModelFor()) {
+              escalateNow = true;
+            }
           }
           if (attemptError === undefined) break;
+          if (escalateNow) {
+            escalated = true;
+            pendingMain = mainModelFor();
+            carriedCost = mergeBlockCost(carriedCost, cost);
+            cost = emptyCost();
+            useCheapNext = false;
+            if (hasCost()) costByBlock[nodeId] = reportedCost();
+            continue;
+          }
           if (attempt < tries && !noMoreTries) {
+            useCheapNext = failedRefusal;
             emit(WORKFLOW_BLOCK_RETRY_EVENT, {
               nodeId,
               attempt,
@@ -1260,9 +1564,9 @@ export async function executeWorkflow(
                 status: "pending",
                 startedAt,
                 attempts,
-                ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+                ...(hasCost() ? { cost: reportedCost() } : {}),
               };
-              if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+              if (hasCost()) costByBlock[nodeId] = reportedCost();
               emit(WORKFLOW_BLOCK_END_EVENT, {
                 nodeId,
                 status: "pending",
@@ -1286,7 +1590,8 @@ export async function executeWorkflow(
           node.condition,
           variables,
           input,
-          entered
+          entered,
+          enteredData
         );
         branchLabel = decision ? "true" : "false";
         output = String(decision);
@@ -1297,7 +1602,8 @@ export async function executeWorkflow(
           node.message ?? "{{last}}",
           variables,
           input,
-          entered
+          entered,
+          enteredData
         );
         emit(WORKFLOW_NOTIFY_EVENT, { nodeId, message: output });
       } else if (kind === "human") {
@@ -1320,19 +1626,25 @@ export async function executeWorkflow(
       }
 
       const endedAt = nowOf();
+      const passedData =
+        kind === "branch" || kind === "merge" || kind === "parallel"
+          ? enteredData
+          : data;
       results[nodeId] = {
         nodeId,
         kind: node.kind as BlockKind,
         status: "succeeded",
         output,
+        ...(passedData !== undefined ? { data: passedData } : {}),
+        ...(answeredModel !== undefined ? { model: answeredModel } : {}),
         ...(usage ? { usage } : {}),
         ...(attempts > 0 ? { attempts } : {}),
-        ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        ...(hasCost() ? { cost: reportedCost() } : {}),
         ...(branchLabel ? { branch: branchLabel } : {}),
         startedAt,
         endedAt,
       };
-      if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+      if (hasCost()) costByBlock[nodeId] = reportedCost();
       const outgoingForNode = (outgoing.get(nodeId) ?? []).filter(
         (edge) => edge.branch !== "failed"
       );
@@ -1362,9 +1674,9 @@ export async function executeWorkflow(
           ...(attempts > 0 ? { attempts } : {}),
           startedAt,
           endedAt: nowOf(),
-          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+          ...(hasCost() ? { cost: reportedCost() } : {}),
         };
-        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        if (hasCost()) costByBlock[nodeId] = reportedCost();
         emit(WORKFLOW_BLOCK_END_EVENT, {
           nodeId,
           status: "cancelled",
@@ -1384,9 +1696,9 @@ export async function executeWorkflow(
           ...(attempts > 0 ? { attempts } : {}),
           startedAt,
           endedAt: nowOf(),
-          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+          ...(hasCost() ? { cost: reportedCost() } : {}),
         };
-        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        if (hasCost()) costByBlock[nodeId] = reportedCost();
         emit(WORKFLOW_BLOCK_END_EVENT, {
           nodeId,
           status: "failed",
@@ -1408,9 +1720,9 @@ export async function executeWorkflow(
           ...(attempts > 0 ? { attempts } : {}),
           startedAt,
           endedAt: nowOf(),
-          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+          ...(hasCost() ? { cost: reportedCost() } : {}),
         };
-        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        if (hasCost()) costByBlock[nodeId] = reportedCost();
         taken.add(edgeKey(failedEdge));
         emit(WORKFLOW_BLOCK_END_EVENT, {
           nodeId,
@@ -1428,9 +1740,9 @@ export async function executeWorkflow(
         ...(attempts > 0 ? { attempts } : {}),
         startedAt,
         endedAt: nowOf(),
-        ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        ...(hasCost() ? { cost: reportedCost() } : {}),
       };
-      if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+      if (hasCost()) costByBlock[nodeId] = reportedCost();
       emit(WORKFLOW_BLOCK_END_EVENT, {
         nodeId,
         status: "failed",
