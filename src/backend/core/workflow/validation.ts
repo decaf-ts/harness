@@ -369,6 +369,25 @@ export function validateWorkflowDocument(
         )
       );
     }
+    if (node.config?.makesCards === true) {
+      if (kind !== "agent") {
+        issues.push(
+          issue(
+            "cards.place",
+            `Block "${node.id}" may make cards only when it is an agent block`,
+            { nodeId: node.id }
+          )
+        );
+      } else if (node.model) {
+        issues.push(
+          issue(
+            "cards.model",
+            "A block with a model of its own has no tools: take the model away to make cards",
+            { nodeId: node.id }
+          )
+        );
+      }
+    }
     if (kind === "branch") {
       const labelled = edges.filter((edge) => edge.from === node.id && edge.branch);
       if (labelled.length < 2) {

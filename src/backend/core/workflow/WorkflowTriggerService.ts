@@ -1094,6 +1094,7 @@ export class WorkflowTriggerService extends Service {
     if (!document) return;
     if (!matches(triggerOf(document), event, workflow.projectId)) return;
     if (event.kind === "task" && event.cardWorkflowId === workflowId) return;
+    if (event.kind === "task" && event.madeByWorkflowId === workflowId) return;
     const now = this.now();
     const id = triggerEventId(workflowId, event.id);
     if (await this.hasEvent(id, ...args)) {

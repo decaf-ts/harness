@@ -467,6 +467,9 @@
                       @if (entry.node.kind === 'human') {
                         <span>{{ 'harness.workflow.stage.gate' | translate }} ▸</span>
                       }
+                      @if (entry.node.kind === 'agent' && entry.node.config?.['makesCards'] === true) {
+                        <span data-slot="node-makes-cards">{{ 'harness.workflow.stage.makesCards' | translate }}</span>
+                      }
                     </span>
                   </li>
                 }
@@ -771,7 +774,7 @@
                   </ol>
                 }
                 @for (block of blocks(); track block.nodeId) {
-                  @if (block.output || block.error) {
+                  @if (block.output || block.error || block.cards?.length) {
                     <div [class]="theme.log" [attr.data-testid]="'workflow-log-' + block.nodeId">
                       <div [class]="theme.logHead">
                         <code>{{ block.nodeId }}</code>
@@ -797,6 +800,32 @@
                           <span [class]="theme.hint">{{ 'harness.workflow.run.error' | translate }}:</span>
                           {{ block.error }}
                         </p>
+                      }
+                      @if (boardActive() && block.cards?.length) {
+                        <div
+                          [class]="theme.cards"
+                          role="group"
+                          [attr.aria-label]="'harness.workflow.run.cards' | translate"
+                          [attr.data-testid]="'workflow-cards-' + block.nodeId"
+                        >
+                          <span [class]="theme.hint">{{ 'harness.workflow.run.cards' | translate }}:</span>
+                          @for (card of block.cards!.slice(0, 10); track card.id) {
+                            <ngx-decaf-button
+                              type="button"
+                              fill="clear"
+                              size="small"
+                              [attr.data-testid]="'workflow-card-' + card.id"
+                              (clickEvent)="openCard(card.id)"
+                            >
+                              {{ card.title }}
+                            </ngx-decaf-button>
+                          }
+                          @if (block.cards!.length > 10) {
+                            <span [class]="theme.hint" data-testid="workflow-cards-more">
+                              {{ 'harness.workflow.run.moreCards' | translate: { n: block.cards!.length - 10 } }}
+                            </span>
+                          }
+                        </div>
                       }
                     </div>
                   }

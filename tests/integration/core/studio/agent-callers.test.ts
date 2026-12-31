@@ -249,6 +249,7 @@ const DELEGATION_PREFIXES = [
   "team_",
   "agent_delegate_",
   "task_",
+  "board_task_",
 ];
 
 function isDelegation(name: string): boolean {

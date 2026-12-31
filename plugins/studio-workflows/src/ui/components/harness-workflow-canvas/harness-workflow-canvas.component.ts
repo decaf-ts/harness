@@ -53,7 +53,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { firstValueFrom, forkJoin } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
-import { DcfHarnessApprovalService, harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessApprovalService, harnessErrorMessage, isPluginActive, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import {
@@ -113,6 +113,9 @@ import { harnessWorkflowCanvasTheme } from "./theme";
  * @memberOf module:harness-ui/workflow/harness-workflow-canvas
  */
 const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
+
+/** Id of the `+ node` menu row that adds an agent block that makes cards. */
+const CARDS_MENU_ID = "agent-cards";
 
 /**
  * @description Workflow editor page (`ngx-decaf-harness-workflow-canvas`).
@@ -349,10 +352,17 @@ export class HarnessWorkflowCanvas
   readonly selectedNodeId = signal<string | undefined>(undefined);
   /** Palette entries available for adding blocks. */
   readonly palette = BLOCK_PALETTE;
-  /** Menu rows of the `+ node` button: one per palette entry, in palette order. */
-  readonly blockMenuItems: readonly IHarnessMenuItem[] = this.palette.map(
-    (entry) => ({ id: entry.kind, label: entry.labelKey })
+  /** Menu rows of the `+ node` button: one per palette entry, in palette order, and the cards row after `agent`. */
+  readonly blockMenuItems: readonly IHarnessMenuItem[] = this.palette.flatMap((entry) =>
+    entry.kind === "agent"
+      ? [
+          { id: entry.kind, label: entry.labelKey },
+          { id: CARDS_MENU_ID, label: "harness.workflow.toolbar.addCards" },
+        ]
+      : [{ id: entry.kind, label: entry.labelKey }]
   );
+  /** Whether the board plugin is on, so the buttons of the cards a block made are drawn. */
+  readonly boardActive = computed(() => isPluginActive("board"));
   /** Whether the `+ node` menu is open. */
   readonly addMenuOpen = signal(false);
   /** Published versions of the selected workflow, as loaded. */
@@ -1249,11 +1259,20 @@ export class HarnessWorkflowCanvas
    * @description Append a new block of the given kind and select it.
    * @summary A `trigger` block also becomes the document entry when none is set.
    * @param {BlockKind} kind - the palette block kind to add.
+   * @param {object} [options] - label and config the new block starts with.
    * @return {void}
    * @method
    */
-  addBlock(kind: BlockKind): void {
-    const block = newBlock(kind);
+  addBlock(
+    kind: BlockKind,
+    options: { label?: string; config?: Record<string, unknown> } = {}
+  ): void {
+    const seed = newBlock(kind);
+    const block: WorkflowBlock = {
+      ...seed,
+      ...(options.label ? { label: options.label } : {}),
+      ...(options.config ? { config: options.config } : {}),
+    };
     this.doc.update((document) => ({
       ...document,
       nodes: [...document.nodes, block],
@@ -1319,8 +1338,27 @@ export class HarnessWorkflowCanvas
    * @method
    */
   addBlockFromMenu(item: IHarnessMenuItem): void {
+    if (item.id === CARDS_MENU_ID) {
+      const label =
+        this.translate?.instant("harness.workflow.toolbar.addCards") ??
+        "harness.workflow.toolbar.addCards";
+      this.addBlock("agent", { label, config: { makesCards: true } });
+      return;
+    }
     const match = this.palette.find((entry) => entry.kind === item.id);
     if (match) this.addBlock(match.kind);
+  }
+
+  /**
+   * @description Open the board at one card a block made.
+   * @param {string} id - id of the card.
+   * @return {void}
+   * @method
+   */
+  openCard(id: string): void {
+    void this.router?.navigate(["/orchestration"], {
+      queryParams: { task: id },
+    });
   }
 
   /**

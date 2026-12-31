@@ -20,6 +20,7 @@ import {
   type ToolOutput,
 } from "../Tool";
 import type { ToolRegistry } from "../ToolRegistry";
+import { BoardTaskCreateTool } from "./board-task.tool";
 
 export const TASK_PLAN_TOOL_NAME = "task_plan";
 export const TASK_LIST_TOOL_NAME = "task_list";
@@ -971,8 +972,9 @@ export class TaskCodeTool extends Tool {
  * @description Register the team task tools on a registry
  * @summary Registers `task_plan`, `task_list`, `task_read`, `task_message`,
  * `task_cancel`, `task_stop`, `task_ask`, `task_answer`, `task_note`,
- * `task_talk` and `task_code`. None asks for approval; the listener of a team
- * turn is the one that offers them, and each tool checks who calls it.
+ * `task_talk`, `task_code` and `board_task_create`. None asks for approval; the
+ * listener of a team turn is the one that offers them, and each tool checks who
+ * calls it.
  * @param {ToolRegistry} registry - the tool registry.
  * @param {TaskToolDependencies} deps - the flow, task store and session log.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -997,6 +999,7 @@ export function registerTaskTools(
     new TaskNoteTool(deps),
     new TaskTalkTool(deps),
     new TaskCodeTool(deps),
+    new BoardTaskCreateTool(deps),
   ];
   const disposers = tools.map((tool) => registry.register(tool, ...args));
   let disposed = false;

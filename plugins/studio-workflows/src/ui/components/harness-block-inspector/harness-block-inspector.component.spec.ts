@@ -235,6 +235,56 @@ describe('HarnessBlockInspector', () => {
     fixture.detectChanges();
   });
 
+  it('lets an agent make cards', async () => {
+    const fixture = mount({ id: 'agent-1', kind: 'agent', agentId: 'a1', config: { maxSteps: 3 } }, [
+      agentProfileView({ id: 'a1', name: 'Reviewer' }),
+    ]);
+    await settleFixture(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    const help = byTestId(fixture, 'inspector-makes-cards-help');
+    expect(normalizeText(help?.textContent)).toBe('harness.workflow.inspector.makesCardsHelp');
+    const host = byTestId(fixture, 'inspector-makes-cards') as HTMLElement;
+    expect(host).not.toBeNull();
+    expect(normalizeText(host.textContent)).toContain('harness.workflow.inspector.makesCards');
+    const input = host.querySelector('input[type="checkbox"]') as HTMLInputElement;
+    expect(input.checked).toBe(false);
+
+    input.checked = true;
+    input.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+    expect(patches.at(-1)).toEqual({
+      id: 'agent-1',
+      patch: { config: { maxSteps: 3, makesCards: true } },
+    });
+
+    const checked = mount({
+      id: 'agent-2',
+      kind: 'agent',
+      agentId: 'a1',
+      config: { maxSteps: 3, makesCards: true },
+    }, [agentProfileView({ id: 'a1', name: 'Reviewer' })]);
+    await settleFixture(checked);
+    const checkedPatches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    checked.componentInstance.change.subscribe((event) => checkedPatches.push(event));
+    const checkedInput = harnessRoot(checked).querySelector(
+      '[data-testid="inspector-makes-cards"] input[type="checkbox"]'
+    ) as HTMLInputElement;
+    expect(checkedInput.checked).toBe(true);
+    checkedInput.checked = false;
+    checkedInput.dispatchEvent(new Event('change'));
+    checked.detectChanges();
+    const cleared = checkedPatches.at(-1)!;
+    expect(cleared.id).toBe('agent-2');
+    expect(cleared.patch.config).toEqual({ maxSteps: 3 });
+    expect('makesCards' in (cleared.patch.config as Record<string, unknown>)).toBe(false);
+
+    const llm = mount({ id: 'llm-1', kind: 'llm', prompt: 'go' });
+    await settleFixture(llm);
+    expect(byTestId(llm, 'inspector-makes-cards')).toBeNull();
+  });
+
   it('renders kind-specific fields and parses human options', async () => {
     const branch = mount({
       id: 'branch-1',

@@ -247,14 +247,21 @@ export interface TaskPlanMainInput {
  */
 export interface TaskPlanItemInput {
   key: string;
+  /** Id of the task, when the caller fixes it; an existing id is answered as it is. */
+  id?: string;
   title: string;
   description?: string;
-  agentProfileId: string;
+  /** Agent the card is given to; absent leaves it unassigned. */
+  agentProfileId?: string;
   kind?: TaskKind;
   acceptance?: string[];
   needs?: string[];
   writeScopes?: string[];
   priority?: TaskPriority;
+  /** Status the task starts in; absent is `todo`. */
+  status?: TaskStatus;
+  /** Workflow, run and block that made the card, when a workflow did. */
+  madeBy?: { workflowId: string; runId: string; blockId: string };
   estimateMinutes?: number;
   /** Request of the person this row comes from. */
   chain?: string;
@@ -268,10 +275,12 @@ export interface TaskPlanItemInput {
  * @category Tasks
  */
 export interface TaskPlanOwner {
-  requesterSessionId: string;
-  teamId: string;
-  worktrees: boolean;
+  requesterSessionId?: string;
+  teamId?: string;
+  worktrees?: boolean;
   workspaceId?: string;
+  /** Project the tasks belong to when they have no parent. */
+  projectId?: string;
   /** Lead agent of the main task created by the plan. */
   leadAgentId?: string;
 }
@@ -351,6 +360,22 @@ export interface SetParentContext {
 export type SetParentCheck = (
   context: SetParentContext
 ) => string | undefined | Promise<string | undefined>;
+
+function madeByValue(
+  value: unknown,
+  field: string
+): { workflowId: string; runId: string; blockId: string } | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value !== "object" || Array.isArray(value)) {
+    throw new TaskError(`${field} must be an object`);
+  }
+  const raw = value as Record<string, unknown>;
+  return {
+    workflowId: text(raw.workflowId, `${field}.workflowId`, 120),
+    runId: text(raw.runId, `${field}.runId`, 200),
+    blockId: text(raw.blockId, `${field}.blockId`, 200),
+  };
+}
 
 function nullableRoute(
   value: unknown,
@@ -1197,6 +1222,35 @@ export class TaskService extends Service {
   }
 
   /**
+   * @description List the cards one block of a workflow run made
+   * @summary Reads the store for cards whose `madeBy` names the run and block.
+   * @param {string} runId - workflow run id.
+   * @param {string} blockId - block id of the run.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView[]>} matching cards ordered by `order`, then creation.
+   * @category Tasks
+   */
+  async cardsMadeBy(
+    runId: string,
+    blockId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView[]> {
+    const rows = (await this.tasks().select().execute(...args)) as Task[];
+    return rows
+      .filter(
+        (row) =>
+          row.madeBy?.runId === runId && row.madeBy?.blockId === blockId
+      )
+      .sort(
+        (left, right) =>
+          left.order - right.order ||
+          left.createdAt - right.createdAt ||
+          (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+      )
+      .map((row) => this.view(row));
+  }
+
+  /**
    * @description Read one task.
    * @param {string} id - task id.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -1666,10 +1720,14 @@ export class TaskService extends Service {
    * @summary One change inside the store queue: it looks again for the open main
    * task and for open tasks with an equal title under the same parent, so two
    * calls at once make one. A task whose title is still open is answered as it is
-   * and nothing is created for it. Every dependency row is written before any
-   * subtask row appears, so nothing can start one before its needs are known. If
-   * a write fails, it deletes in inverse order what this call wrote and throws.
-   * @param {TaskPlanInput} input - main task, parent, items and owner.
+   * and nothing is created for it. An item with its own `id` that already exists
+   * is answered as it is. With no requester, parent or main task the plan is
+   * standalone: it looks for no main task and no equal title, and stores items
+   * directly under the owner's project and workspace; each item may carry its
+   * `status` and `madeBy`. Every dependency row is written before any subtask
+   * row appears, so nothing can start one before its needs are known. If a
+   * write fails, it deletes in inverse order what this call wrote and throws.
+   * @param {TaskPlanInput} input - main task, parent, items and owner (owner fields are optional; projectId names the project when there is no parent).
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskPlanResult>} the main task id and the stored tasks.
    * @throws {TaskError} (400) when the request is malformed.
@@ -1698,18 +1756,19 @@ export class TaskService extends Service {
     if (!owner || typeof owner !== "object") {
       throw new TaskError("A plan needs its owner");
     }
-    const requesterSessionId = text(
+    const requesterSessionId = optionalText(
       owner.requesterSessionId,
       "requesterSessionId",
       120
     );
-    const teamId = text(owner.teamId, "teamId", 120);
+    const teamId = optionalText(owner.teamId, "teamId", 120);
     const workspaceId = optionalText(owner.workspaceId, "workspaceId", 120);
-    if (typeof owner.worktrees !== "boolean") {
+    if (owner.worktrees !== undefined && typeof owner.worktrees !== "boolean") {
       throw new TaskError("worktrees must be a boolean");
     }
-    let resolvedProjectId: string | undefined;
-    if (workspaceId) {
+    const worktrees = owner.worktrees === true;
+    let resolvedProjectId = optionalText(owner.projectId, "projectId", 120);
+    if (workspaceId && !resolvedProjectId) {
       const projects = Service.get<ProjectService>("harness-projects");
       resolvedProjectId = await projects.projectOf({ workspaceId }, ...args);
     }
@@ -1719,17 +1778,21 @@ export class TaskService extends Service {
       }
       return {
         key: text(raw.key, `items[${index}].key`, 120),
+        id: optionalText(raw.id, `items[${index}].id`, 120),
         title: text(raw.title, `items[${index}].title`, 240),
         description: optionalText(
           raw.description,
           `items[${index}].description`,
           20000
         ),
-        agentProfileId: text(
-          raw.agentProfileId,
-          `items[${index}].agentProfileId`,
-          120
-        ),
+        agentProfileId:
+          raw.agentProfileId === undefined
+            ? undefined
+            : text(
+                raw.agentProfileId,
+                `items[${index}].agentProfileId`,
+                120
+              ),
         kind: kindValue(raw.kind, "work"),
         acceptance:
           raw.acceptance === undefined
@@ -1740,6 +1803,8 @@ export class TaskService extends Service {
             ? undefined
             : stringList(raw.writeScopes, `items[${index}].writeScopes`),
         priority: priority(raw.priority),
+        status: status(raw.status, "todo"),
+        madeBy: madeByValue(raw.madeBy, `items[${index}].madeBy`),
         needs:
           raw.needs === undefined
             ? []
@@ -1771,6 +1836,7 @@ export class TaskService extends Service {
     const rows = (await this.tasks().select().execute(...args)) as Task[];
     const isOpen = (row: Task): boolean =>
       row.status !== "done" && row.status !== "cancelled";
+    const standalone = !requesterSessionId && !input.parentId && !input.main;
     const now = Date.now();
     let parent: Task | undefined;
     let mainDraft: Task | undefined;
@@ -1783,18 +1849,20 @@ export class TaskService extends Service {
         );
       }
     } else if (input.main) {
-      const existingMain = [...rows]
-        .filter(
-          (row) =>
-            !row.parentId &&
-            row.sessionId === requesterSessionId &&
-            isOpen(row)
-        )
-        .sort(
-          (left, right) =>
-            left.createdAt - right.createdAt ||
-            (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
-        )[0];
+      const existingMain = requesterSessionId
+        ? [...rows]
+            .filter(
+              (row) =>
+                !row.parentId &&
+                row.sessionId === requesterSessionId &&
+                isOpen(row)
+            )
+            .sort(
+              (left, right) =>
+                left.createdAt - right.createdAt ||
+                (left.id < right.id ? -1 : left.id > right.id ? 1 : 0)
+            )[0]
+        : undefined;
       if (existingMain) {
         parent = existingMain;
       } else {
@@ -1831,21 +1899,31 @@ export class TaskService extends Service {
               ? []
               : stringList(main.acceptance, "main.acceptance"),
           teamId,
-          worktrees: owner.worktrees,
+          worktrees,
           createdAt: now,
           updatedAt: now,
         });
       }
-    } else {
+    } else if (!standalone) {
       throw new TaskError("A plan needs the task it goes under");
     }
     const parentIdForChildren = parent?.id ?? mainDraft?.id;
-    if (!parentIdForChildren) {
+    if (!parentIdForChildren && !standalone) {
       throw new TaskError("A plan needs the task it goes under");
     }
-    const siblings = rows.filter((row) => row.parentId === parentIdForChildren);
+    const siblings = parentIdForChildren
+      ? rows.filter((row) => row.parentId === parentIdForChildren)
+      : [];
     const reused = new Map<string, Task>();
     for (const item of parsed) {
+      if (item.id) {
+        const byId = rows.find((row) => row.id === item.id);
+        if (byId) {
+          reused.set(item.key, byId);
+          continue;
+        }
+      }
+      if (standalone) continue;
       const title = item.title.toLowerCase();
       const match = siblings.find(
         (row) => isOpen(row) && row.title.toLowerCase() === title
@@ -1854,12 +1932,14 @@ export class TaskService extends Service {
     }
     const newItems = parsed.filter((item) => !reused.has(item.key));
     for (const item of newItems) {
-      await this.assertAgentProfile(item.agentProfileId, ...args);
+      if (item.agentProfileId) {
+        await this.assertAgentProfile(item.agentProfileId, ...args);
+      }
     }
     const idByKey = new Map<string, string>();
     for (const item of parsed) {
       const existing = reused.get(item.key);
-      idByKey.set(item.key, existing ? existing.id : randomUUID());
+      idByKey.set(item.key, existing ? existing.id : item.id ?? randomUUID());
     }
     const siblingIds = new Set(siblings.map((row) => row.id));
     const newIds = new Set(
@@ -1959,7 +2039,7 @@ export class TaskService extends Service {
             : undefined;
         }
       }
-      const parentRow = parent as Task;
+      const parentRow = parent;
       for (const item of parsed) {
         const existing = reused.get(item.key);
         if (existing) storedByKey.set(item.key, existing);
@@ -1989,21 +2069,22 @@ export class TaskService extends Service {
           id,
           title: item.title,
           description: item.description,
-          status: "todo",
+          status: item.status,
           priority: item.priority,
-          projectId: parentRow.projectId ?? resolvedProjectId,
-          workspaceId: parentRow.workspaceId ?? workspaceId,
-          parentId: parentRow.id,
+          projectId: parentRow?.projectId ?? resolvedProjectId,
+          workspaceId: parentRow?.workspaceId ?? workspaceId,
+          ...(parentRow ? { parentId: parentRow.id } : {}),
           agentProfileId: item.agentProfileId,
-          source: parentRow.source ?? "local",
+          source: parentRow?.source ?? "local",
           order: existingCount + index,
           kind: item.kind,
           revision: 0,
           acceptance: item.acceptance,
           writeScopes: item.writeScopes,
-          requesterSessionId,
-          teamId,
-          worktrees: owner.worktrees,
+          ...(requesterSessionId ? { requesterSessionId } : {}),
+          ...(teamId ? { teamId } : {}),
+          worktrees,
+          ...(item.madeBy ? { madeBy: item.madeBy } : {}),
           ...(item.chain ? { chain: item.chain } : {}),
           ...(item.chainDepth !== undefined
             ? { chainDepth: item.chainDepth }
@@ -2022,7 +2103,7 @@ export class TaskService extends Service {
       }
       this.notify();
       return {
-        mainId: parentRow.id,
+        mainId: parentRow?.id ?? storedByKey.get(parsed[0].key)?.id ?? "",
         tasks: parsed.map((item) =>
           this.view(storedByKey.get(item.key) as Task)
         ),
@@ -3882,6 +3963,9 @@ export class TaskService extends Service {
       ...(openNeeds !== undefined ? { openNeeds } : {}),
       agentProfileId: row.agentProfileId ?? undefined,
       workflowId: row.workflowId ?? undefined,
+      ...(row.madeBy !== undefined && row.madeBy !== null
+        ? { madeBy: row.madeBy }
+        : {}),
       sessionId: row.sessionId ?? undefined,
       runId: row.runId ?? undefined,
       source: row.source,

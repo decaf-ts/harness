@@ -63,7 +63,8 @@ function cardEvent(
   text: string,
   card: TaskView,
   place: string | undefined,
-  column: BoardColumnDefinition | undefined
+  column: BoardColumnDefinition | undefined,
+  madeByWorkflowId?: string
 ): WorkflowEvent {
   return {
     id,
@@ -71,6 +72,7 @@ function cardEvent(
     text,
     ...(card.projectId !== undefined ? { projectId: card.projectId } : {}),
     ...(card.workflowId !== undefined ? { cardWorkflowId: card.workflowId } : {}),
+    ...(madeByWorkflowId ? { madeByWorkflowId } : {}),
     data: {
       event: name,
       ...(place !== undefined ? { columnId: place } : {}),
@@ -103,7 +105,8 @@ async function handleTaskEvent(
         `Card "${task.title}" was created`,
         task,
         place,
-        column
+        column,
+        task.madeBy?.workflowId
       ),
       ...args
     );
@@ -163,9 +166,10 @@ async function handleTaskEvent(
  * the final place is another column. A trigger on by a card whose column is gone
  * pauses with "The column of this trigger does not exist any more" when the
  * columns change and before the trigger starts a run; a workflow with no project
- * accepts a column any scope knows. The work of each event runs after the
- * listener returned, in order, and a failure is logged. Kinds
- * `consult` and `list` start nothing.
+ * accepts a column any scope knows. The `created` event of a card a workflow made
+ * carries `madeByWorkflowId`, so that workflow does not start itself. The work of
+ * each event runs after the listener returned, in order, and a failure is logged.
+ * Kinds `consult` and `list` start nothing.
  * @param {CardEventDependencies} deps - the task service, the flow, the columns and the triggers.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
  * @returns {function(): void} stops listening and removes the checks.

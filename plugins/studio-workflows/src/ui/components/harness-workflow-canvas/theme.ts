@@ -137,6 +137,7 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} logLine - Log text line.
  * @property {string} logLineError - Log text line of a failed block.
  * @property {string} log - Per-block output/error block with its left rule.
+ * @property {string} cards - Row of the buttons of the cards a block made.
  * @property {Readonly<Record<BlockMixBadge, string>>} badge - Mix badge per composition badge.
  * @property {Readonly<Record<WireBranchKey, string>>} wire - Stage wire per branch key.
  * @property {Readonly<Record<WorkflowStageTone, string>>} nodeTone - Node left rule per stage tone.
@@ -233,6 +234,7 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly logLine: string;
   readonly logLineError: string;
   readonly log: string;
+  readonly cards: string;
   readonly badge: Readonly<Record<BlockMixBadge, string>>;
   readonly wire: Readonly<Record<WireBranchKey, string>>;
   readonly nodeTone: Readonly<Record<WorkflowStageTone, string>>;
@@ -356,6 +358,7 @@ export const harnessWorkflowCanvasTheme = {
   logLineError:
     'm-0 text-xs whitespace-pre-wrap text-error-600 dark:text-error-400',
   log: 'flex flex-col gap-0.5 border-l-2 border-gray-200 pl-2 dark:border-gray-700',
+  cards: 'flex flex-wrap items-center gap-1',
   badge: {
     deterministic:
       'rounded-full bg-primary-50 px-2 py-0.5 text-xs font-semibold text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-400',

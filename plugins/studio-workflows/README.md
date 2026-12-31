@@ -34,6 +34,16 @@ each cut at 500 characters and masked. Cancelling the run or reaching the limit 
 and what it started. A person running the workflow passes the human check once for a command;
 a limited remote device cannot run, resume or publish a workflow with a command (`403`).
 
+## What an agent block may make
+
+An `agent` block with `config.makesCards: true` (the inspector switch "It may make cards on the
+board", or the "+ node" row "Create board tasks") runs its agent with `board_task_create`: the
+agent writes cards all or none, in `backlog`, each once per block and title, with needs, criteria
+and a published agent, waiting for a person to start them. A card a workflow made does not start
+that workflow again. Cards are listed under the block in the run detail, up to ten buttons that
+open `/orchestration?task=<id>` (more shown as "and N more"); when the board plugin is off the
+cards are still made and the buttons are hidden.
+
 ## What it contributes
 
 - **Workflows page** at `/studio/workflows` and `/studio/workflows/:workflowId` — the

@@ -607,6 +607,19 @@
           (changeEvent)="patch({ agentId: valueOf($event) })"
         ></ngx-decaf-select>
       </div>
+      <div [class]="theme.field">
+        <ngx-decaf-checkbox
+          [name]="fieldId('makes-cards')"
+          [switcher]="true"
+          [checked]="block()!.config?.['makesCards'] === true"
+          [label]="'harness.workflow.inspector.makesCards'"
+          data-testid="inspector-makes-cards"
+          (changeEvent)="setMakesCards($event)"
+        ></ngx-decaf-checkbox>
+        <p [class]="theme.hint" data-testid="inspector-makes-cards-help">
+          {{ 'harness.workflow.inspector.makesCardsHelp' | translate }}
+        </p>
+      </div>
     }
 
     @if (block()!.kind === 'command') {

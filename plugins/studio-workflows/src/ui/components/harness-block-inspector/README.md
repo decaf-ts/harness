@@ -74,7 +74,7 @@ store and the run to open. Styling comes from
 | every kind | Kind token, block id, label input, remove button. |
 | `trigger` | How it starts (`ngx-decaf-select`, five kinds); by time `ngx-decaf-cron-builder` with `describeCron` and `compact` plus the browser zone; by card event/column (required for `moved`)/source/label; by ticket source/event/status (for `moved`); by GitHub event (required)/action/repository/branch; the sentence (`trigger.says.*`); next time for an on schedule; stop note alert; `listsFailed` hint; events button and window when published; at-once/per-hour number inputs saved on blur; publish-first hint when the draft differs from the published trigger. |
 | `llm`, `agent` | Prompt textarea, model input, routing summary (only non-empty rows), execution & governance group. |
-| `agent` | Additional `ngx-decaf-select` with the `pickAgent` placeholder entry and one option per `agents` entry. |
+| `agent` | Additional `ngx-decaf-select` with the `pickAgent` placeholder entry and one option per `agents` entry, then `ngx-decaf-checkbox [switcher]="true"` labelled `makesCards` (`inspector-makes-cards`, checked when `config.makesCards === true`) with the `makesCardsHelp` hint under it (`inspector-makes-cards-help`). Toggling writes `config.makesCards: true` or deletes the key; turning it off keeps the other `config` keys. |
 | `command` | Command textarea (`ngx-decaf-text-area [rows]="4"`), help under it (`commandHelp` with `{ example: "{{last}}" }`, in the `empty` theme slot), time limit `ngx-decaf-input type="number"` writing `config.timeoutMinutes` (`timeoutMinutes`), facts line (`commandFacts`, in the `empty` theme slot), folder line (`folder` with `{ name }`, or `noFolder` when `projectName` is empty), and the block's result in the open run (`lastResult`: status, and its output or error) when `result` is set. |
 | `branch` | Condition input. |
 | `human` | Options input (`block.options.join(', ')`). |
@@ -87,14 +87,17 @@ store and the run to open. Styling comes from
   string. Siblings keep their values until the parent applies the emitted patch.
 - `patchTools` and `patchOptions` split on `,`, trim each entry and filter empties, so
   `"search, calc, "` emits `['search', 'calc']`.
+- `setMakesCards` reads `{ value }` (`'true'` / `'false'`) or a boolean, sets
+  `config.makesCards: true` when on and deletes the key when off, emitting
+  `{ config }` with the sibling keys preserved.
 
 ## i18n keys
 
 Every string renders through `DcfTranslatePipe`; the keys live in both
 `src/frontend/src/assets/i18n/en.json` and `pt.json`:
 
-`harness.workflow.inspector.{title, empty, label, prompt, model, agent, pickAgent, command,
-commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder,
+`harness.workflow.inspector.{title, empty, label, prompt, model, agent, pickAgent, makesCards,
+makesCardsHelp, command, commandHelp, commandFacts, timeoutMinutes, lastResult, folder, noFolder,
 condition, options, message, remove, routing.label, routing.block, routing.cheap,
 routing.fallback, routing.agent, exec.label, exec.maxOut, exec.exit, exec.cap, exec.tools,
 exec.runner, exec.persona}` and `harness.workflow.trigger.{kind.label, kind.<kind>, zone,
@@ -115,6 +118,7 @@ publishFirst, any}`.
 | `inspector-exec` | Execution & governance group (`role="group"`, labelled by its visible legend span) (`llm`/`agent`). |
 | `inspector-exec-max-out`, `inspector-exec-exit`, `inspector-exec-cap`, `inspector-exec-tools`, `inspector-exec-runner`, `inspector-exec-persona` | The six execution `ngx-decaf-input` hosts. |
 | `inspector-agent-select` | Agent `ngx-decaf-select` host (`agent`). |
+| `inspector-makes-cards`, `inspector-makes-cards-help` | Agent `ngx-decaf-checkbox` host (switcher, label `makesCards`) and its help text (`agent`). |
 | `inspector-command-input` | Command `ngx-decaf-text-area` host (`command`), inner `<textarea rows="4">`. |
 | `inspector-command-help`, `inspector-command-facts`, `inspector-command-folder` | Command help, facts and folder lines (`command`). |
 | `inspector-timeout-minutes` | Command time limit `ngx-decaf-input type="number"` host (`command`). |
