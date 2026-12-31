@@ -67,6 +67,7 @@ import {
   runCommandBlock,
 } from "./commandBlock";
 import type { SubprocessService } from "../tools/SubprocessService";
+import type { TaskService } from "../task/TaskService";
 import type {
   BlockMix,
   BlockMixBadge,
@@ -2367,7 +2368,24 @@ export class WorkflowService extends Service {
                   label,
                   ...(run.workspaceId ? { workspaceId: run.workspaceId } : {}),
                   ...(run.projectId ? { projectId: run.projectId } : {}),
-                  block: { runId: run.id, blockId: blockRequest.blockId },
+                  block: {
+                    runId: run.id,
+                    blockId: blockRequest.blockId,
+                    ...(node?.config?.makesCards === true
+                      ? {
+                          makesCards: {
+                            workflowId: run.workflowId,
+                            name: workflowName,
+                            ...(run.projectId
+                              ? { projectId: run.projectId }
+                              : {}),
+                            ...(run.workspaceId
+                              ? { workspaceId: run.workspaceId }
+                              : {}),
+                          },
+                        }
+                      : {}),
+                  },
                   ...(typeof blockRequest.agent.revision === "number"
                     ? { agentRevision: blockRequest.agent.revision }
                     : {}),
@@ -2478,6 +2496,23 @@ export class WorkflowService extends Service {
         signal: active?.controller.signal,
         emit,
       });
+      const cardStore = tryService<TaskService>("harness-tasks");
+      if (cardStore) {
+        for (const node of run.document.nodes ?? []) {
+          if (node.kind !== "agent" || node.config?.makesCards !== true) {
+            continue;
+          }
+          const result = execution.state.results[node.id];
+          if (!result) continue;
+          const cards = await cardStore.cardsMadeBy(run.id, node.id, ...args);
+          if (cards.length) {
+            result.cards = cards.map((card) => ({
+              id: card.id,
+              title: card.title,
+            }));
+          }
+        }
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       const aborted = !!active?.cancelled || !!active?.controller.signal.aborted;
@@ -2529,6 +2564,7 @@ export class WorkflowService extends Service {
         output: result.output,
         branch: result.branch,
         error: result.error,
+        ...(result.cards ? { cards: result.cards } : {}),
       })),
       costByBlock: execution.costByBlock,
       totalCost: execution.totalCost,

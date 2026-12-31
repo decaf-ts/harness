@@ -234,6 +234,57 @@ describe("workflow validation (unit)", () => {
       expect(codes(document)).toContain("agent.profile");
     });
 
+    it("refuses a block that makes cards unless it is an agent block", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("l", "llm", { prompt: "hi", config: { makesCards: true } }),
+          block("n", "notify"),
+        ],
+        edges: [edge("t", "l"), edge("l", "n")],
+      };
+      expect(codes(document)).toContain("cards.place");
+    });
+
+    it("refuses an agent block that makes cards and has a model of its own", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("a", "agent", {
+            agentId: "agent-1",
+            prompt: "hi",
+            model: "model-1",
+            config: { makesCards: true },
+          }),
+          block("n", "notify"),
+        ],
+        edges: [edge("t", "a"), edge("a", "n")],
+      };
+      const result = validateWorkflowDocument(document);
+      expect(result.issues.map((issue) => issue.code)).toContain("cards.model");
+      expect(
+        result.issues.find((issue) => issue.code === "cards.model")?.message
+      ).toBe(
+        "A block with a model of its own has no tools: take the model away to make cards"
+      );
+    });
+
+    it("accepts an agent block that makes cards without a model", () => {
+      const document: WorkflowDocument = {
+        nodes: [
+          block("t", "trigger"),
+          block("a", "agent", {
+            agentId: "agent-1",
+            prompt: "hi",
+            config: { makesCards: true },
+          }),
+          block("n", "notify"),
+        ],
+        edges: [edge("t", "a"), edge("a", "n")],
+      };
+      expect(validateWorkflowDocument(document).valid).toBe(true);
+    });
+
     it("accepts canned responses without a prompt", () => {
       const document: WorkflowDocument = {
         nodes: [

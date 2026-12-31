@@ -1166,7 +1166,9 @@
         "timeoutMinutes": "Máximo de minutos",
         "lastResult": "Na execução aberta",
         "folder": "Pasta de {name}",
-        "noFolder": "Sem projeto: o comando não tem pasta onde correr."
+        "noFolder": "Sem projeto: o comando não tem pasta onde correr.",
+        "makesCards": "Pode criar cartões no quadro",
+        "makesCardsHelp": "Esperam na primeira coluna até você os mover."
       },
       "stage": {
         "tone": {
@@ -1182,7 +1184,8 @@
         "legend": "Tipos de bloco",
         "scrollHint": "Desloque a tela na horizontal e na vertical para alcançar todos os blocos.",
         "selectNode": "selecionar este bloco",
-        "selected": "selecionado"
+        "selected": "selecionado",
+        "makesCards": "escreve no quadro"
       },
       "meta": {
         "nodes": "nós",
@@ -1282,7 +1285,9 @@
         "title": "Execução",
         "tokens": "Tokens",
         "total": "Custo total",
-        "waiting": "À espera do primeiro bloco…"
+        "waiting": "À espera do primeiro bloco…",
+        "cards": "Cartões que criou",
+        "moreCards": "e mais {n}"
       },
       "runs": {
         "empty": "Ainda não há execuções",
@@ -1294,7 +1299,8 @@
       },
       "title": "Fluxos de trabalho",
       "toolbar": {
-        "addBlock": "Adicionar bloco"
+        "addBlock": "Adicionar bloco",
+        "addCards": "Criar tarefas no quadro"
       },
       "cause": {
         "github": "Pelo GitHub",

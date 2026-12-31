@@ -16,6 +16,8 @@ export interface WorkflowLiveBlock {
   output: string;
   logs: string[];
   error?: string;
+  /** Cards the block made on the board, when it makes cards. */
+  cards?: { id: string; title: string }[];
   startedAt?: number;
   endedAt?: number;
 }
@@ -105,6 +107,7 @@ function blocksFromResults(results: WorkflowBlockResult[]): WorkflowLiveBlock[] 
     output: result.output ?? '',
     logs: [],
     ...(result.error ? { error: result.error } : {}),
+    ...(result.cards?.length ? { cards: result.cards } : {}),
     ...(result.startedAt ? { startedAt: result.startedAt } : {}),
     ...(result.endedAt ? { endedAt: result.endedAt } : {}),
   }));
@@ -370,6 +373,7 @@ export function mergeWorkflowRunView(live: WorkflowLiveRun, view: WorkflowRunVie
       status: match.status,
       output: match.output || block.output,
       ...(match.error ? { error: match.error } : {}),
+      ...(match.cards?.length ? { cards: match.cards } : {}),
       ...(match.startedAt ? { startedAt: match.startedAt } : {}),
       ...(match.endedAt ? { endedAt: match.endedAt } : {}),
     };

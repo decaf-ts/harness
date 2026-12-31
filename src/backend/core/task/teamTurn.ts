@@ -30,6 +30,9 @@ const REMOVED_PREFIXES: readonly string[] = [
 ];
 const TASK_TOOL_NAMES = ["task_list", "task_read", "task_message", "task_cancel"];
 const TEAM_SECTION = "harness:team";
+const BOARD_SECTION = "harness:board";
+const BOARD_TEXT =
+  "You may write cards on the board with board_task_create. Give each card everything its agent needs: it sees only its own text. Put all of them in one call, and name in \"needs\" the ones that must come first. The cards wait on the board: a person decides when each one starts. Do not do the work of a card yourself.";
 
 interface TeamStepPayload {
   assembly?: PromptAssembly;
@@ -147,7 +150,9 @@ function codeDefinition(
 /**
  * @description Listen to `agent/pre-step` and shape the turn of a team
  * @summary A conversation of no team loses every `task_*` tool, except
- * `task_read` when it has a consult of a called agent. A task of no team
+ * `task_read` when it has a consult of a called agent, and every `board_task_*`
+ * tool, except `board_task_create` and the `harness:board` text in the
+ * conversation of a workflow block that makes cards. A task of no team
  * loses the delegation tools and every `task_*`, hears the text of an agent on a
  * task without its team, and never reads the rules of a team. A conversation of a
  * team loses `subagent_*`, `team_*` and `agent_delegate_*`, receives the `task_*`
@@ -281,7 +286,12 @@ export function registerTeamTurn(
     try {
       const flow = serviceOf(deps.flow);
       const session = await sessionOf(payload.sessionId, payload.turnId);
-      const tools = payload.assembly.tools ?? [];
+      const cardMaker = tryService<{
+        cardMaker(sessionId: string): unknown;
+      }>("harness-agentic-runs")?.cardMaker(payload.sessionId);
+      const tools = (payload.assembly.tools ?? []).filter(
+        (tool) => !tool.name.startsWith("board_task_")
+      );
       if (!session) {
         const filtered = tools.filter((tool) => !tool.name.startsWith("task_"));
         return next({
@@ -374,6 +384,30 @@ export function registerTeamTurn(
         if (scope.below.length > 0) {
           const readDefinition = copyDefinition(deps.tools, "task_read", ...args);
           if (readDefinition) filtered.push(readDefinition);
+        }
+        if (cardMaker) {
+          const cardsDefinition = copyDefinition(
+            deps.tools,
+            "board_task_create",
+            ...args
+          );
+          if (cardsDefinition) filtered.push(cardsDefinition);
+          const sections = [
+            ...payload.assembly.sections.filter(
+              (section) => section.name !== BOARD_SECTION
+            ),
+            { name: BOARD_SECTION, text: BOARD_TEXT, interpolate: false },
+          ];
+          const system = renderPrompt({
+            sections,
+            contexts: payload.assembly.contexts,
+            variables: payload.assembly.variables,
+            tools: filtered,
+          });
+          return next({
+            ...payload,
+            assembly: { ...payload.assembly, sections, tools: filtered, system },
+          });
         }
         return next({
           ...payload,

@@ -2168,6 +2168,8 @@ export interface WorkflowBlockResult {
     totalTokens?: number;
   };
   cost?: WorkflowBlockCost;
+  /** Cards the block made on the board, when it makes cards. */
+  cards?: { id: string; title: string }[];
   startedAt?: number;
   endedAt?: number;
 }

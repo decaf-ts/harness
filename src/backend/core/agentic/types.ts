@@ -113,7 +113,17 @@ export interface AgenticRunRequest {
   /** Task the run works on. Such a run takes no limit of steps, tokens or children of the team run, and offers no child agent. */
   taskId?: string;
   /** The run is one block of a workflow: no team, no child, no limit of the team run, and its conversation is never listed. */
-  block?: { runId: string; blockId: string };
+  block?: {
+    runId: string;
+    blockId: string;
+    /** The block may make cards on the board; the block's workflow, name, project and folder. */
+    makesCards?: {
+      workflowId: string;
+      name: string;
+      projectId?: string;
+      workspaceId?: string;
+    };
+  };
   /** Version of the agent the caller kept; absent is the present one. */
   agentRevision?: number;
   /** Provider and model the caller kept; absent are those of the agent. */
@@ -132,6 +142,21 @@ export interface AgenticRunRequest {
   role?: "work" | "review" | "answer";
   /** Number of the try of the task; absent is the first (`1`). Every call of the run is stored with it. */
   attempt?: number;
+}
+
+/**
+ * @description What a workflow block that may make cards tells the card tool
+ * @interface AgenticCardMaker
+ * @category Agentic
+ * @memberOf module:harness/core/agentic
+ */
+export interface AgenticCardMaker {
+  runId: string;
+  blockId: string;
+  workflowId: string;
+  name: string;
+  projectId?: string;
+  workspaceId?: string;
 }
 
 /**

@@ -63,6 +63,7 @@ import {
   type AgenticDelegateOutcome,
 } from "./AgentDelegateTool";
 import type {
+  AgenticCardMaker,
   AgenticChildResolution,
   AgenticHierarchyResolution,
   AgenticRunBudget,
@@ -270,7 +271,16 @@ interface RunState {
   /** Number of the try of its task; absent is the first (`1`). */
   attempt?: number;
   /** Workflow run and block the run executes, when it is one block of a workflow. */
-  block?: { runId: string; blockId: string };
+  block?: {
+    runId: string;
+    blockId: string;
+    makesCards?: {
+      workflowId: string;
+      name: string;
+      projectId?: string;
+      workspaceId?: string;
+    };
+  };
   /** Listener of the model's pieces, when the caller asked for them. */
   onChunk?: LlmChunkHandler;
   /** Detaches the caller's signal from the run's controller. */
@@ -632,6 +642,32 @@ export class AgenticRunService extends Service {
       ? {
           runId: requiredText(request.block.runId, "block.runId", 200),
           blockId: requiredText(request.block.blockId, "block.blockId", 200),
+          ...(request.block.makesCards
+            ? {
+                makesCards: {
+                  workflowId: requiredText(
+                    request.block.makesCards.workflowId,
+                    "block.makesCards.workflowId",
+                    120
+                  ),
+                  name: requiredText(
+                    request.block.makesCards.name,
+                    "block.makesCards.name",
+                    300
+                  ),
+                  ...(optionalText(request.block.makesCards.projectId)
+                    ? { projectId: optionalText(request.block.makesCards.projectId) }
+                    : {}),
+                  ...(optionalText(request.block.makesCards.workspaceId)
+                    ? {
+                        workspaceId: optionalText(
+                          request.block.makesCards.workspaceId
+                        ),
+                      }
+                    : {}),
+                },
+              }
+            : {}),
         }
       : undefined;
     if (request?.signal?.aborted) {
@@ -878,6 +914,38 @@ export class AgenticRunService extends Service {
       log.error(`Agentic run "${runId}" crashed`, error);
     });
     return this.viewOfState(state);
+  }
+
+  /**
+   * @description The workflow block of a conversation that may make cards
+   * @summary Answers while a run of a block with `makesCards` is at work in that
+   * conversation; otherwise answers nothing.
+   * @param {string} sessionId - conversation id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {AgenticCardMaker | undefined} the run, block and workflow that make cards.
+   * @category Agentic
+   * @memberOf module:harness/core/agentic
+   */
+  cardMaker(
+    sessionId: string,
+    ..._args: MaybeContextualArg<any>
+  ): AgenticCardMaker | undefined {
+    if (typeof sessionId !== "string" || !sessionId.trim().length) {
+      return undefined;
+    }
+    for (const state of this.active.values()) {
+      const makes = state.block?.makesCards;
+      if (!makes || state.rootSessionId !== sessionId) continue;
+      return {
+        runId: state.block!.runId,
+        blockId: state.block!.blockId,
+        workflowId: makes.workflowId,
+        name: makes.name,
+        ...(makes.projectId ? { projectId: makes.projectId } : {}),
+        ...(makes.workspaceId ? { workspaceId: makes.workspaceId } : {}),
+      };
+    }
+    return undefined;
   }
 
   /**

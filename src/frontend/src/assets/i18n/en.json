@@ -1166,7 +1166,9 @@
         "timeoutMinutes": "Most minutes",
         "lastResult": "In the open run",
         "folder": "Folder of {name}",
-        "noFolder": "No project: a command has no folder to run in."
+        "noFolder": "No project: a command has no folder to run in.",
+        "makesCards": "It may make cards on the board",
+        "makesCardsHelp": "They wait in the first column until you move them."
       },
       "stage": {
         "tone": {
@@ -1182,7 +1184,8 @@
         "legend": "Block types",
         "scrollHint": "Scroll the canvas horizontally and vertically to reach every block.",
         "selectNode": "select this block",
-        "selected": "selected"
+        "selected": "selected",
+        "makesCards": "writes on the board"
       },
       "meta": {
         "nodes": "nodes",
@@ -1282,7 +1285,9 @@
         "title": "Run",
         "tokens": "Tokens",
         "total": "Total cost",
-        "waiting": "Waiting for the first block…"
+        "waiting": "Waiting for the first block…",
+        "cards": "Cards it made",
+        "moreCards": "and {n} more"
       },
       "runs": {
         "empty": "No runs yet",
@@ -1294,7 +1299,8 @@
       },
       "title": "Workflows",
       "toolbar": {
-        "addBlock": "Add block"
+        "addBlock": "Add block",
+        "addCards": "Create board tasks"
       },
       "cause": {
         "github": "By GitHub",

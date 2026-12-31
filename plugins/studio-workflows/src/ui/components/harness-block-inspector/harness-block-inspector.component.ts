@@ -30,6 +30,7 @@ import {
   DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCheckboxComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
   DcfSelectComponent,
@@ -93,6 +94,7 @@ import { harnessBlockInspectorTheme } from "./theme";
     DcfAlertComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCheckboxComponent,
     DcfCronBuilderComponent,
     DcfHarnessModalComponent,
     DcfHarnessSettingsEmptyComponent,
@@ -357,6 +359,28 @@ export class HarnessBlockInspector implements IDecafComponent {
         delete next[key];
       else next[key] = value;
     }
+    this.patch({ config: next });
+  }
+
+  /**
+   * @description Write or take away `config.makesCards` from the checkbox change.
+   * @param {unknown} event - the checkbox change detail (`{ value }`) or bare value.
+   * @return {void}
+   * @method
+   */
+  setMakesCards(event: unknown): void {
+    const current = this.block();
+    if (!current) return;
+    const raw =
+      event &&
+      typeof event === "object" &&
+      "value" in (event as Record<string, unknown>)
+        ? (event as { value?: unknown }).value
+        : event;
+    const on = raw === true || raw === "true";
+    const next: Record<string, unknown> = { ...(current.config ?? {}) };
+    if (on) next['makesCards'] = true;
+    else delete next['makesCards'];
     this.patch({ config: next });
   }
 

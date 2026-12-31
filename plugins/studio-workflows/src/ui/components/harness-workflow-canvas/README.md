@@ -85,9 +85,12 @@ it created a workflow. An address of no workflow resets the editor and shows
   through `HARNESS_WORKFLOW_CONFIRM` (`presentModalConfirm`, `versions.question`) when the draft is
   unsaved or differs from the newest published version, calls `restoreWorkflowVersion`, reads the
   workflow again and reports `versions.restored`.
-- The `+ node` menu lists the nine `BLOCK_PALETTE` entries in order and adds the chosen kind; a
-  trigger block becomes the entry when the document has none. `HarnessBlockPalette` stays exported
-  from `src/ui/undrawn/` and is drawn by nobody.
+- The `+ node` menu lists the nine `BLOCK_PALETTE` entries in order plus one row after `agent`
+  (`agent-cards`, text `toolbar.addCards`) that adds an `agent` block with that label and
+  `config: { makesCards: true }`; the other rows add the chosen kind; a trigger block becomes the
+  entry when the document has none. The stage node footer shows `stage.makesCards` in
+  `data-slot="node-makes-cards"` for an agent with `config.makesCards === true`.
+  `HarnessBlockPalette` stays exported from `src/ui/undrawn/` and is drawn by nobody.
 - **Trigger on the page.** `workflowTrigger(id)` is read when a workflow is selected and again at
   each `WORKFLOWS_UPDATES` (`all`) and after Publish (`select(fresh)`). When the trigger is not
   `manual`, the bar shows `workflow-trigger-switch` (`ngx-decaf-checkbox [switcher]="true"`,
@@ -104,6 +107,11 @@ it created a workflow. An address of no workflow resets the editor and shows
   reports with `trigger.listsFailed`. Switching workflow or resetting clears the trigger view, lists
   and flags.
 - The inspector's `openRun` output calls `openRun(runId)`, opening the run an event started.
+Under the output of a block in the run detail, the cards it made are drawn as one
+`ngx-decaf-button type="button" fill="clear" size="small"` per card (`workflow-card-<id>`, first
+10, `workflow-cards-more` with `run.moreCards { n }` beyond that) inside `workflow-cards-<nodeId>`;
+a click (`openCard`) navigates to `/orchestration?task=<id>`. With the board plugin off
+(`isPluginActive("board")`) the group is not drawn, while the cards are made all the same.
 - A `command` node shows its command cut to one line in the stage node footer (`nodeCommand`), in
   `nodeIo`. The inspector receives `result` (the selected block's result of the open run,
   `selectedBlockResult`) and `projectName` (the selected project's name, `selectedProjectName`);
@@ -138,7 +146,8 @@ carrying the pin/token headers only when present.
 
 Every rendered label resolves through `DcfTranslatePipe` under the `harness.workflow.*` namespace
 (title, badge, meta, action, field, stage, edges, validation, run, runs, list, versions, cause,
-trigger.*, held, error). The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
+trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards` and
+`run.cards`/`run.moreCards`. The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
 
 ## data-testid contract
 

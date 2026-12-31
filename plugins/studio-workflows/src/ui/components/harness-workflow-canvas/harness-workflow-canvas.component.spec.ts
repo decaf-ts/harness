@@ -16,7 +16,7 @@ import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkflowCanvas } from './harness-workflow-canvas.component';
-import { BLOCK_KINDS, HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
+import { BLOCK_KINDS, HARNESS_PAGE_UPDATES, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import { WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
 import { DcfHarnessSettingsRowsComponent } from '@decaf-ts/harness-core/ui';
 import type { WorkflowRunStatus } from '@decaf-ts/harness-core/ui/common';
@@ -186,6 +186,7 @@ describe('HarnessWorkflowCanvas', () => {
 
   afterEach(() => {
     window.localStorage.removeItem(LAST_WORKFLOW_KEY);
+    setActivePlugins(null);
     TestBed.resetTestingModule();
   });
 
@@ -456,7 +457,9 @@ describe('HarnessWorkflowCanvas', () => {
     fixture.detectChanges();
     expect(trigger.getAttribute('aria-expanded')).toBe('true');
     const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-testid^="workflow-add-block-menu-"]'));
-    expect(rows.map((row) => row.dataset['row'])).toEqual([...BLOCK_KINDS]);
+    expect(rows.map((row) => row.dataset['row'])).toEqual(
+      BLOCK_KINDS.flatMap((kind) => (kind === 'agent' ? [kind, 'agent-cards'] : [kind]))
+    );
     trigger.click();
     fixture.detectChanges();
 
@@ -475,6 +478,65 @@ describe('HarnessWorkflowCanvas', () => {
     expect(normalizeText(root.querySelector('[data-testid="inspector-id"]')?.textContent)).toBe(
       fixture.componentInstance.selectedNodeId()
     );
+  });
+
+  it('adds a block that makes cards, and leads to the cards it made', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const trigger = root.querySelector('[data-testid="workflow-add-block"] button') as HTMLButtonElement;
+    trigger.click();
+    fixture.detectChanges();
+    const cardsRow = root.querySelector('[data-testid="workflow-add-block-menu-agent-cards"]') as HTMLElement;
+    expect(cardsRow, 'cards menu row').not.toBeNull();
+    expect(normalizeText(cardsRow.textContent)).toBe('harness.workflow.toolbar.addCards');
+    cardsRow.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+
+    const doc = fixture.componentInstance.doc();
+    const agent = doc.nodes[doc.nodes.length - 1];
+    expect(agent.kind).toBe('agent');
+    expect(agent.label).toBe('harness.workflow.toolbar.addCards');
+    expect(agent.config).toMatchObject({ makesCards: true });
+    const stage = root.querySelector('[data-slot="node-makes-cards"]') as HTMLElement | null;
+    expect(stage, 'makes cards stage marker').not.toBeNull();
+    expect(normalizeText(stage!.textContent)).toBe('harness.workflow.stage.makesCards');
+
+    const cards = Array.from({ length: 12 }, (_, index) => ({
+      id: `c${index + 1}`,
+      title: `Card ${index + 1}`,
+    }));
+    api.workflowRun.mockReturnValue(
+      of(
+        workflowRunView({
+          id: 'run-cards',
+          workflowId: 'wf-1',
+          status: 'succeeded',
+          results: [{ nodeId: agent.id, kind: 'agent', status: 'succeeded', cards }],
+        })
+      )
+    );
+    api.workflowRunEvents.mockReturnValue(of([]));
+    fixture.componentInstance.openRun('run-cards');
+    await settleLive(fixture);
+
+    const group = byTestId(fixture, `workflow-cards-${agent.id}`) as HTMLElement | null;
+    expect(group, 'cards group').not.toBeNull();
+    expect(group!.getAttribute('aria-label')).toBe('harness.workflow.run.cards');
+    expect(group!.querySelectorAll('[data-testid^="workflow-card-"]')).toHaveLength(10);
+    expect(normalizeText(byTestId(fixture, 'workflow-cards-more')?.textContent)).toBe(
+      'harness.workflow.run.moreCards n=2'
+    );
+    const router = TestBed.inject(Router);
+    (byTestId(fixture, 'workflow-card-c1')!.querySelector('button') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/orchestration'], { queryParams: { task: 'c1' } });
+
+    setActivePlugins([]);
+    fixture.detectChanges();
+    expect(byTestId(fixture, `workflow-cards-${agent.id}`)).toBeNull();
+    setActivePlugins(null);
   });
 
   it('selects a node by click and Enter and keeps one selection', async () => {
@@ -1345,6 +1407,7 @@ describe('HarnessWorkflowCanvas', () => {
       output: index === 0 ? 'go' : '',
       logs: [],
       ...(index === 1 ? { error: 'boom' } : {}),
+      ...(index === 6 ? { cards: [{ id: 'c1', title: 'One' }] } : {}),
     }));
     const live: WorkflowLiveRun = {
       runId: 'run-theme',
@@ -1390,6 +1453,7 @@ describe('HarnessWorkflowCanvas', () => {
       harnessWorkflowCanvasTheme.logLine,
       harnessWorkflowCanvasTheme.logLineError,
       harnessWorkflowCanvasTheme.log,
+      harnessWorkflowCanvasTheme.cards,
       harnessWorkflowCanvasTheme.buttonDanger,
       harnessWorkflowCanvasTheme.alert,
     ]) {
@@ -1572,8 +1636,8 @@ describe('HarnessWorkflowCanvas', () => {
     const root = harnessRoot(fixture);
 
     const menuRows = fixture.componentInstance.blockMenuItems.map((item) => item.id);
-    expect(menuRows).toHaveLength(9);
-    expect(new Set(menuRows)).toEqual(new Set(BLOCK_KINDS));
+    expect(menuRows).toHaveLength(10);
+    expect(new Set(menuRows)).toEqual(new Set([...BLOCK_KINDS, 'agent-cards']));
     const drawn = Array.from(
       root.querySelectorAll<HTMLElement>('li[data-testid^="workflow-node-"]')
     ).map((item) => item.getAttribute('data-block-kind'));

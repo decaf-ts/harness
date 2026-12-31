@@ -82,6 +82,10 @@ export class Task extends Model {
   @column()
   workflowId?: string;
 
+  /** Workflow, run and block that made the card, when a workflow did; absent otherwise. */
+  @prop()
+  madeBy?: { workflowId: string; runId: string; blockId: string };
+
   @prop()
   @column()
   sessionId?: string;

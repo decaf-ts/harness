@@ -251,6 +251,7 @@ export class WorkflowRun extends Model {
     output?: string;
     branch?: string;
     error?: string;
+    cards?: { id: string; title: string }[];
   }>;
 
   @column("cost_by_block")

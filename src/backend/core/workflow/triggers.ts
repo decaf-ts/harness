@@ -49,6 +49,8 @@ export interface WorkflowEvent {
   workflowId?: string;
   /** Workflow the card is given to. */
   cardWorkflowId?: string;
+  /** Workflow that made the card; only on the `created` event of such a card. */
+  madeByWorkflowId?: string;
   /** Texts, numbers, booleans and lists of texts; and one object of these under `card`, `ticket` or `github`. Up to 8,000 characters as JSON. */
   data: Record<string, unknown>;
 }
