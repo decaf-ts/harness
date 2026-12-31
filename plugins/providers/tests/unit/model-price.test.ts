@@ -63,6 +63,16 @@ describe("prices of the registered models", () => {
     expect(cost.priceFor("mine", "gpt-x")).toEqual(catalogPrice);
   });
 
+  it("prices cache tokens at the input rate when the typed or catalog price names no cache rate", async () => {
+    await service.create(save({ inputPerMillion: 2, outputPerMillion: 8 }));
+    await service.create({ ...save({}), id: "catalog" });
+    expect(cost.priceFor("mine", "gpt-x")).toEqual(modelPrice(2, 8, "USD"));
+    await vi.waitFor(() => expect(cost.priceFor("catalog", "gpt-x")).toEqual(catalogPrice));
+    const usage = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 1_000_000, cacheWriteTokens: 500_000 };
+    expect(cost.record({ provider: "mine", model: "gpt-x", usage })).toMatchObject({ totalCost: 3, priceKnown: true });
+    expect(cost.record({ provider: "catalog", model: "gpt-x", usage })).toMatchObject({ totalCost: 1.5, priceKnown: true });
+  });
+
   it("is not saved by a limited device", () => {
     expect(deviceRouteRuleFor("POST", "/providers")).toBeUndefined();
     expect(deviceRouteRuleFor("PUT", "/providers/mine")).toBeUndefined();

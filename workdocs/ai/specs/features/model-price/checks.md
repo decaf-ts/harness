@@ -55,6 +55,9 @@ Proof: run node | ✓ prices of the registered models is not saved by a limited 
 **C14** - A price typed before the `ai` bundle starts wins, and the built-in one is still there when it is cleared (AC 9)
 Proof: run node | ✓ keeps the built-in price behind a price typed before the bundle started
 
+**C15** - A call reporting cache read or cache write tokens under a typed or catalog price that names no cache rate is priced at the input rate (AC 6)
+Proof: run node | ✓ prices of the registered models prices cache tokens at the input rate when the typed or catalog price names no cache rate
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
