@@ -22,6 +22,10 @@ import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
+import {
+  GithubBoardSourceProvider,
+  type GithubListClient,
+} from "../../../../plugins/board-github/src/provider";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -236,6 +240,94 @@ describe("board write-back over a RAM adapter (integration)", () => {
     });
   }
 
+  async function saveGithub(config: Record<string, unknown>) {
+    return sync.save("github", {
+      enabled: true,
+      config: {
+        baseUrl: "https://scoped.github.example",
+        owner: "acme",
+        repo: "app",
+        direction: "both",
+        ...config,
+      },
+      key: KEY,
+    });
+  }
+
+  function githubDouble(
+    options: { state?: "open" | "closed"; refuse?: number } = {}
+  ): {
+    client: GithubListClient;
+    calls: {
+      setState: Array<{
+        number: number;
+        state: "open" | "closed";
+        reason?: string;
+      }>;
+      comment: Array<{
+        owner?: string;
+        repo?: string;
+        number: number;
+        body: string;
+      }>;
+    };
+  } {
+    const calls = {
+      setState: [] as Array<{
+        number: number;
+        state: "open" | "closed";
+        reason?: string;
+      }>,
+      comment: [] as Array<{
+        owner?: string;
+        repo?: string;
+        number: number;
+        body: string;
+      }>,
+    };
+    let state: "open" | "closed" = options.state ?? "open";
+    const client: GithubListClient = {
+      async issueState(): Promise<"open" | "closed" | undefined> {
+        return state;
+      },
+      async setState(number, next, reason): Promise<void> {
+        calls.setState.push({
+          number,
+          state: next,
+          ...(reason ? { reason } : {}),
+        });
+        if (options.refuse) {
+          throw Object.assign(new Error("Forbidden"), {
+            response: { status: options.refuse },
+          });
+        }
+        state = next;
+      },
+      async commentOnIssue(input): Promise<unknown> {
+        calls.comment.push({
+          ...(input.owner !== undefined ? { owner: input.owner } : {}),
+          ...(input.repo !== undefined ? { repo: input.repo } : {}),
+          number: input.number,
+          body: input.body,
+        });
+        return { id: 1 };
+      },
+    };
+    return { client, calls };
+  }
+
+  function registerGithub(client: GithubListClient): void {
+    const provider = new GithubBoardSourceProvider(client, {
+      secretResolver: {
+        async resolve(): Promise<string> {
+          return "github-token";
+        },
+      },
+      allowPrivateBaseUrl: true,
+    });
+    dispose.push(unit.sources.register(provider));
+  }
+
   function begin(): void {
     const release = sync.useSurface();
     const stop = sync.start();
@@ -260,10 +352,11 @@ describe("board write-back over a RAM adapter (integration)", () => {
 
   async function waitForRows(
     check: (rows: Awaited<ReturnType<typeof pushRows>>) => boolean,
-    label = "the push rows"
+    label = "the push rows",
+    sourceId = "jira"
   ): Promise<Awaited<ReturnType<typeof pushRows>>> {
     for (let turn = 0; turn < 1000; turn += 1) {
-      const rows = await pushRows();
+      const rows = await pushRows(sourceId);
       if (check(rows)) return rows;
       await new Promise((resolve) => setTimeout(resolve, 1));
     }
@@ -809,5 +902,226 @@ describe("board write-back over a RAM adapter (integration)", () => {
     expect(rows).toHaveLength(1);
     expect(rows[0].outcome).toBe("failed");
     expect(rows[0].text).toContain("Jira is down");
+  });
+
+
+  it("an issue of GitHub follows its card", async () => {
+    const double = githubDouble({ state: "open" });
+    registerGithub(double.client);
+    await saveGithub({
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "Closed" }],
+    });
+    const card = await unit.tasks.create({
+      title: "Issue",
+      source: "github",
+      externalId: "acme/app#5",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    begin();
+    await flow.move(card.id, "in_progress", {
+      by: "person",
+      column: {
+        id: "in_progress",
+        status: "in_progress",
+        title: "Doing",
+        origin: "core",
+      },
+    });
+    await waitFor(
+      () => double.calls.setState.length === 1,
+      "the issue state write"
+    );
+    expect(double.calls.setState).toEqual([
+      { number: 5, state: "closed", reason: "completed" },
+    ]);
+    await waitFor(
+      async () =>
+        (await unit.tasks.get(card.id)).externalStatus === "closed",
+      "the stored external status"
+    );
+    const rows = await waitForRows(
+      (list) => list.some((row) => row.outcome === "written"),
+      "the push row",
+      "github"
+    );
+    expect(rows.map((row) => row.outcome)).toEqual(["written"]);
+  });
+
+  it("a key that may not change the GitHub issue leaves the card", async () => {
+    const double = githubDouble({ state: "open", refuse: 403 });
+    registerGithub(double.client);
+    await saveGithub({
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "Closed" }],
+    });
+    const card = await unit.tasks.create({
+      title: "Refused",
+      source: "github",
+      externalId: "acme/app#6",
+      status: "todo",
+      agentProfileId: agentId,
+    });
+    begin();
+    await flow.move(card.id, "in_progress", {
+      by: "person",
+      column: {
+        id: "in_progress",
+        status: "in_progress",
+        title: "Doing",
+        origin: "core",
+      },
+    });
+    const rows = await waitForRows(
+      (list) => list.some((row) => row.outcome === "failed"),
+      "the failed row",
+      "github"
+    );
+    expect(rows).toHaveLength(1);
+    expect(rows[0].outcome).toBe("failed");
+    expect(rows[0].text).toBe(
+      "The key may not change issues of this repository"
+    );
+    const stored = await unit.tasks.get(card.id);
+    expect(stored.status).toBe("in_progress");
+    expect(stored.externalStatus).toBeUndefined();
+  });
+
+  it("the change goes in the comment only when it was asked, masked and cut", async () => {
+    const double = githubDouble();
+    registerGithub(double.client);
+    const tail = Array.from(
+      { length: 25 },
+      (_value, index) => `line ${index + 1}`
+    ).join("\n");
+    const patch = [
+      "diff --git a/.env.local b/.env.local",
+      "--- a/.env.local",
+      "+++ b/.env.local",
+      "@@ -0,0 +1 @@",
+      "+DB_PASSWORD=env-secret-value",
+      'diff --git "a/docs/renova\\303\\247\\303\\243o/chave.pem" "b/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      '--- "a/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      '+++ "b/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      "@@ -0,0 +1,3 @@",
+      "+-----BEGIN PRIVATE KEY-----",
+      "+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw",
+      "+-----END PRIVATE KEY-----",
+      "diff --git a/.env.production b/config.ts",
+      "--- a/.env.production",
+      "+++ b/config.ts",
+      "@@ -1 +1 @@",
+      "-API_TOKEN=renamed-secret-value",
+      "+export const config = {};",
+      "diff --git a/src/app.ts b/src/app.ts",
+      "--- a/src/app.ts",
+      "+++ b/src/app.ts",
+      "@@ -1 +1,2 @@",
+      '-const token = "sk-ant-1234567890abcdef";',
+      '+const token = "ok";',
+      '+const fence = "```";',
+      ...Array.from(
+        { length: 600 },
+        (_value, index) => `+line ${index} ${"a".repeat(40)}`
+      ),
+    ].join("\n");
+    const fakeDelivery = {
+      async present(): Promise<boolean> {
+        return true;
+      },
+      async changes() {
+        return {
+          patch,
+          stat: "1 file changed, 2 insertions(+)",
+          files: [".env.local", "src/app.ts"],
+          empty: false,
+          bytes: patch.length,
+        };
+      },
+    };
+    dispose.push(
+      flow.useDelivery(fakeDelivery as unknown as Parameters<TaskFlowService["useDelivery"]>[0])
+    );
+
+    async function cardWithChange(title: string, number: number): Promise<string> {
+      const card = await unit.tasks.create({
+        title,
+        source: "github",
+        externalId: `acme/app#${number}`,
+        status: "in_review",
+        kind: "code",
+      });
+      await unit.tasks.settle(card.id, {
+        worktree: {
+          path: `/wt/${title}`,
+          branch: "task/branch",
+          base: "main",
+          baseCommit: "base-0",
+          workspaceId: "ws-1",
+        },
+        branch: "task/branch",
+      });
+      await unit.tasks.say({
+        taskId: card.id,
+        kind: "check",
+        author: "program",
+        text: "old-failure-line",
+        facts: { name: "unit", result: "failed", seconds: 2 },
+      });
+      await unit.tasks.say({
+        taskId: card.id,
+        kind: "check",
+        author: "program",
+        text: tail,
+        facts: { name: "unit", result: "failed", seconds: 1 },
+      });
+      return card.id;
+    }
+
+    await saveGithub({ writeEvidence: true, writeChange: false });
+    begin();
+    const first = await cardWithChange("First", 5);
+    await unit.tasks.update(first, { status: "done" });
+    await waitFor(() => double.calls.comment.length === 1, "the first comment");
+    const withoutChange = double.calls.comment[0].body;
+    expect(withoutChange).not.toContain("<details>");
+    expect(withoutChange).not.toContain("diff --git");
+
+    await saveGithub({ writeEvidence: true, writeChange: true });
+    const second = await cardWithChange("Second", 6);
+    await unit.tasks.update(second, { status: "done" });
+    await waitFor(
+      () => double.calls.comment.length === 2,
+      "the second comment"
+    );
+    const body = double.calls.comment[1].body;
+    expect(body).toContain("<details><summary>Change (2 files)</summary>");
+    expect(body).toContain("````diff");
+    expect(body).toContain(".env.local (left out)");
+    expect(body).not.toContain("env-secret-value");
+    expect(body).not.toContain("sk-ant-1234567890abcdef");
+    expect(body).toContain(
+      "docs/renova\\303\\247\\303\\243o/chave.pem (left out)"
+    );
+    expect(body).not.toContain("BEGIN PRIVATE KEY");
+    expect(body).not.toContain("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw");
+    expect(body).toContain(".env.production (left out)");
+    expect(body).not.toContain("renamed-secret-value");
+    expect(body).toContain("... cut: the whole change is in the branch task/branch");
+    expect(body).toContain("<details><summary>Checks</summary>");
+    expect(body).toContain("unit: line 6");
+    expect(body).not.toContain("unit: line 5\n");
+    expect(body).not.toContain("unit: line 1\n");
+    expect(body).not.toContain("old-failure-line");
+  });
+
+
+  it("refuses a writeChange that is not true or false even when the comment is off", async () => {
+    const double = githubDouble();
+    registerGithub(double.client);
+    await expect(
+      saveGithub({ writeEvidence: false, writeChange: "yes" })
+    ).rejects.toThrow(/config field "writeChange" must be true or false/);
   });
 });

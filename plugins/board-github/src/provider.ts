@@ -46,6 +46,14 @@ export interface GithubListClient {
     number: number;
     body: string;
   }): Promise<unknown>;
+  /** Reads the state of one issue of the repository (`open` or `closed`). */
+  issueState?(number: number): Promise<"open" | "closed" | undefined>;
+  /** Changes the state of one issue of the repository. */
+  setState?(
+    number: number,
+    state: "open" | "closed",
+    reason?: "completed" | "not_planned" | "reopened"
+  ): Promise<void>;
 }
 
 /** The parcel of the secret vault this provider reads. */
@@ -59,7 +67,9 @@ interface SecretVault {
  * @summary `issuesPage` reads `/repos/<owner>/<repo>/issues` ordered by
  * updated desc, 100 per page and with `since` in ISO, drops pull requests and
  * maps each issue with `mapIssue`; `last` is true when the raw answer had
- * fewer than 100 rows before pull requests were taken out.
+ * fewer than 100 rows before pull requests were taken out. `issueState` reads
+ * `/repos/<owner>/<repo>/issues/<number>` for `open` or `closed`, and
+ * `setState` PATCHes that issue with `{ state, state_reason }`.
  * @class BoardGithubService
  * @extends GithubService
  * @category Board
@@ -99,6 +109,65 @@ export class BoardGithubService extends GithubService {
     } catch (error) {
       throw httpError("GitHub", "list issues", error);
     }
+  }
+
+  /**
+   * @description Reads the state of one GitHub issue
+   * @summary `GET /repos/<owner>/<repo>/issues/<number>` and answers `open`,
+   * `closed`, or `undefined` when the issue carries neither.
+   * @param {number} number - issue number in the configured repository.
+   * @returns {Promise<"open" | "closed" | undefined>} the issue state.
+   */
+  async issueState(number: number): Promise<"open" | "closed" | undefined> {
+    try {
+      const response = await this.client.get(
+        `${this.repoPath()}/issues/${number}`
+      );
+      const state = asText(response.data?.state)?.toLowerCase();
+      return state === "open" || state === "closed" ? state : undefined;
+    } catch (error) {
+      throw this.httpFailure("read issue", error);
+    }
+  }
+
+  /**
+   * @description Changes the state of one GitHub issue
+   * @summary `PATCH /repos/<owner>/<repo>/issues/<number>` with `{ state,
+   * state_reason }`.
+   * @param {number} number - issue number in the configured repository.
+   * @param {"open" | "closed"} state - the state to set.
+   * @param {"completed" | "not_planned" | "reopened"} [reason] - the state
+   * reason sent with the state.
+   * @returns {Promise<void>} resolves when GitHub stored the new state.
+   */
+  async setState(
+    number: number,
+    state: "open" | "closed",
+    reason?: "completed" | "not_planned" | "reopened"
+  ): Promise<void> {
+    try {
+      await this.client.patch(`${this.repoPath()}/issues/${number}`, {
+        state,
+        ...(reason !== undefined ? { state_reason: reason } : {}),
+      });
+    } catch (error) {
+      throw this.httpFailure("change issue state", error);
+    }
+  }
+
+  /** Maps an HTTP failure while keeping its status code. */
+  private httpFailure(action: string, error: unknown): unknown {
+    const mapped = httpError("GitHub", action, error) as {
+      code?: number;
+      status?: number;
+    };
+    const status = (error as { response?: { status?: number } })?.response
+      ?.status;
+    if (typeof status === "number") {
+      mapped.code = status;
+      mapped.status = status;
+    }
+    return mapped;
   }
 }
 
@@ -709,6 +778,22 @@ function issueRefOf(
   return undefined;
 }
 
+/**
+ * @description Reads the HTTP status carried by a failure
+ * @param {unknown} error - failure thrown by the client or its wrapper.
+ * @returns {number | undefined} the status code, when the failure carries one.
+ * @function statusOfError
+ * @memberOf module:harness-board-github
+ */
+function statusOfError(error: unknown): number | undefined {
+  const record = error as
+    | { status?: unknown; code?: unknown; response?: { status?: unknown } }
+    | null
+    | undefined;
+  const status = record?.response?.status ?? record?.status ?? record?.code;
+  return typeof status === "number" ? status : undefined;
+}
+
 export class GithubBoardSourceProvider implements BoardSourceProvider {
   readonly id = "github";
   readonly title = "GitHub";
@@ -1043,5 +1128,81 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
       throw new Error("The GitHub repository is not configured");
     }
     await client.commentOnIssue({ owner, repo, number: ref.number, body: text });
+  }
+
+  /**
+   * @description Write the state of a GitHub issue
+   * @summary `to` is `open`, `closed` or `not planned` (trimmed, no
+   * difference of case); another name answers `done: false` with "GitHub has
+   * only open, closed and not planned". The repository of `externalId` must
+   * be the one of the binding; another answers `done: false` with "The issue
+   * is of another repository". The state is read first: when the issue is
+   * already there nothing is sent; else `closed` asks for `completed`, `not
+   * planned` for `not_planned` and `open` for `reopened`. A `403` or `404`
+   * answers `done: false` with "The key may not change issues of this
+   * repository". `externalStatus` afterwards is `open` or `closed`.
+   * @param {string} externalId - id of the issue, `<owner>/<repo>#<number>` or the number.
+   * @param {string} to - state to write: `open`, `closed` or `not planned`.
+   * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
+   * @returns {Promise<{ done: boolean; why?: string; externalStatus?: string }>} whether the issue holds the state.
+   */
+  async writeStatus(
+    externalId: string,
+    to: string,
+    scope?: BoardIntakeScope
+  ): Promise<{ done: boolean; why?: string; externalStatus?: string }> {
+    const wanted = asText(to)?.toLowerCase();
+    const plan =
+      wanted === "open"
+        ? { state: "open" as const, reason: "reopened" as const }
+        : wanted === "closed"
+          ? { state: "closed" as const, reason: "completed" as const }
+          : wanted === "not planned"
+            ? { state: "closed" as const, reason: "not_planned" as const }
+            : undefined;
+    if (!plan) {
+      return {
+        done: false,
+        why: "GitHub has only open, closed and not planned",
+      };
+    }
+    const ref = issueRefOf(externalId);
+    if (!ref) throw new Error("The issue address is not a GitHub issue");
+    const config = this.integrationConfig(scope);
+    const owner = asText(config.owner);
+    const repo = asText(config.repo);
+    if (ref.owner !== undefined || ref.repo !== undefined) {
+      if (
+        !owner ||
+        !repo ||
+        ref.owner?.toLowerCase() !== owner.toLowerCase() ||
+        ref.repo?.toLowerCase() !== repo.toLowerCase()
+      ) {
+        return { done: false, why: "The issue is of another repository" };
+      }
+    }
+    const client = await this.github(scope);
+    if (
+      typeof client.issueState !== "function" ||
+      typeof client.setState !== "function"
+    ) {
+      throw new Error("The GitHub client cannot change the state of an issue");
+    }
+    try {
+      const now = asText(await client.issueState(ref.number))?.toLowerCase();
+      if (now !== plan.state) {
+        await client.setState(ref.number, plan.state, plan.reason);
+      }
+      return { done: true, externalStatus: plan.state };
+    } catch (error: unknown) {
+      const status = statusOfError(error);
+      if (status === 403 || status === 404) {
+        return {
+          done: false,
+          why: "The key may not change issues of this repository",
+        };
+      }
+      throw error;
+    }
   }
 }

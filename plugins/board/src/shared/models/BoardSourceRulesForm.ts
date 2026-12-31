@@ -90,11 +90,20 @@ export class BoardSourceRulesForm extends Model {
     readonly: false,
   })
   writeEvidence?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeChange",
+    helperText: "harness.board.sources.writeChangeHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeChange?: boolean;
 }
 
 /**
  * @description Fields of the reading rules of a GitHub source
- * @summary The same rules as Jira, without the project keys, the JQL filter and the status write-back.
+ * @summary The same rules as Jira, without the project keys and the JQL filter.
  * @class BoardGithubRulesForm
  * @extends Model
  */
@@ -134,6 +143,15 @@ export class BoardGithubRulesForm extends Model {
   createTasks!: boolean;
 
   @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeStatus",
+    helperText: "harness.board.sources.writeStatusHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeStatus?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
     label: "harness.board.sources.writeEvidence",
     helperText: "harness.board.sources.writeEvidenceHelp",
     type: "checkbox",
@@ -141,4 +159,13 @@ export class BoardGithubRulesForm extends Model {
     readonly: false,
   })
   writeEvidence?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeChange",
+    helperText: "harness.board.sources.writeChangeHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeChange?: boolean;
 }

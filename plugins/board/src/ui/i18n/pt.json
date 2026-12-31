@@ -309,7 +309,11 @@
         "state": {
           "on": "Ligada",
           "off": "Desligada",
-          "failed": "Com falha"
+          "failed": "Com falha",
+          "none": "Não fazer nada",
+          "open": "Aberta",
+          "closed": "Fechada",
+          "notPlanned": "Não planejada"
         },
         "enabled": "Ler e escrever nesta origem",
         "notConnected": "Preencha o endereço e a chave e salve.",
@@ -338,6 +342,8 @@
         "writeStatusHelp": "Quem segue o ticket vê a mudança.",
         "writeEvidence": "Escrever o resultado como comentário",
         "writeEvidenceHelp": "Verificações, número de arquivos, custo e o início do relatório.",
+        "writeChange": "Com a alteração e as últimas linhas das verificações",
+        "writeChangeHelp": "Quem vê o ticket vê este código. As chaves reconhecidas são ocultadas.",
         "writeOff": "Escolha uma direção que escreva.",
         "statusBack": "Nome na origem para cada coluna",
         "statusBackHelp": "Um vazio não escreve nada.",

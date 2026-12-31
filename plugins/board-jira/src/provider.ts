@@ -595,6 +595,35 @@ function jqlProject(key: string): string {
   return `"${key.replace(/\\/g, "\\\\").replace(/"/g, '\\"')}"`;
 }
 
+const JIRA_COMMENT_MAX = 30_000;
+const DETAILS_BLOCK =
+  /<details><summary>([^<]*)<\/summary>\n\n(`{3,})([A-Za-z]*)\n([\s\S]*?)\n\2\n<\/details>/g;
+
+/**
+ * @description Renders a comment body in the Jira wiki markup
+ * @summary Turns each `<details><summary>title</summary>` block with a fenced
+ * code block into `title` followed by `{code:diff}` (for `diff`) or `{code}`
+ * around its body, with no `<details>` left. The whole body is cut at 30,000
+ * characters, under the 32,767 limit of Jira.
+ * @param {string} text - comment text, in English and already masked.
+ * @returns {string} the body for the Jira issue comment.
+ * @function jiraComment
+ * @memberOf module:harness-board-jira
+ */
+function jiraComment(text: string): string {
+  const converted = text.replace(
+    DETAILS_BLOCK,
+    (
+      _match: string,
+      title: string,
+      _fence: string,
+      language: string,
+      body: string
+    ) => `${title}\n${language === "diff" ? "{code:diff}" : "{code}"}\n${body}\n{code}`
+  );
+  return converted.slice(0, JIRA_COMMENT_MAX);
+}
+
 function mapJiraStatus(name: unknown): TaskStatus | undefined {
   const value = asText(name)?.toLowerCase();
   if (!value) return undefined;
@@ -1144,6 +1173,9 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
 
   /**
    * @description Add a comment to a Jira issue
+   * @summary The body is rendered by {@link jiraComment}: the change and the
+   * checks of a result comment become `{code:diff}` and `{code}` blocks with no
+   * `<details>`, and the whole body is cut at 30,000 characters.
    * @param {string} externalId - Jira issue key.
    * @param {string} text - comment text, in English and already masked.
    * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
@@ -1160,6 +1192,6 @@ export class JiraBoardSourceProvider implements BoardSourceProvider {
     if (typeof client.addComment !== "function") {
       throw new Error("The Jira client cannot comment on an issue");
     }
-    await client.addComment({ issueKey: key, body: text });
+    await client.addComment({ issueKey: key, body: jiraComment(text) });
   }
 }

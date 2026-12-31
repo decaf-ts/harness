@@ -18,22 +18,25 @@ of `BoardSourcesLayoutModel`; this component draws the tabs of the sources and t
   `data-testid="board-source-key"`), and the danger button Remove the connection
   (`data-testid="board-source-forget"`, asks first through `HARNESS_BOARD_CONFIRM`).
 - Card "Reading rules" (`harness.board.sources.rules`): `BoardSourceRulesForm` (Jira, with
-  project keys, JQL, the write status switch and the write evidence switch) or
-  `BoardGithubRulesForm` (GitHub, with the write evidence switch) drawn by `ngx-decaf-renderer`.
-  With the direction `pull` both switches are disabled and the card says
-  `harness.board.sources.writeOff` (`data-testid="board-source-write-off"`).
+  project keys and JQL) or `BoardGithubRulesForm` (GitHub) drawn by
+  `ngx-decaf-renderer`; both have the write status, write evidence and write change
+  switches. With the direction `pull` the write switches are disabled and the card says
+  `harness.board.sources.writeOff` (`data-testid="board-source-write-off"`); the write
+  change switch is also disabled while the write evidence switch is off.
 - Card "Status mapping" (`harness.board.sources.statusMap`), only while connected: one row per
   line (`data-testid="board-source-status-row"`) with the two selects (column, action) and a
   `...` menu with Remove; under them the input (`data-testid="board-source-status-input"`) and
   Add, then the statuses the server saw (`source.statuses`) as a list of buttons
   (`data-testid="board-source-status-suggestions"`, one `board-source-status-suggestion` each)
   that put the status into the input; a status not in the list can still be typed. The help is
-  `harness.board.sources.statusMapHelp`. With `writeStatus` on, Jira only, the card shows
-  `harness.board.sources.statusBackHelp` and one `settings-item` for each visible column
-  (`data-testid="board-source-status-back-row"`, `data-column` the column id), labelled with
-  the column and carrying a `ngx-decaf-input` (`data-testid="board-source-status-back"`,
-  name `statusBack-<columnId>`, placeholder `harness.board.sources.statusBack`) that stores
-  the name in the source for that column.
+  `harness.board.sources.statusMapHelp`. With `writeStatus` on, for Jira and GitHub, the card
+  shows `harness.board.sources.statusBackHelp` and one `settings-item` for each visible
+  column (`data-testid="board-source-status-back-row"`, `data-column` the column id),
+  labelled with the column and carrying a `ngx-decaf-input` (`data-testid="board-source-status-back"`,
+  name `statusBack-<columnId>`, placeholder `harness.board.sources.statusBack`) for Jira, or
+  a `ngx-decaf-select` of the same test id and name for GitHub with the options Do nothing
+  (`""`), Open (`open`), Closed (`closed`) and Not planned (`not planned`) from
+  `state.statusBackOptions()`; either stores the name in the source for that column.
 - Card "Field mapping" (`harness.board.sources.fieldMap`), only Jira and while connected:
   `BoardFieldMapForm` drawn by `ngx-decaf-renderer`.
 - Card "What was done lately" (`harness.board.sources.log`), only while connected: a paged
@@ -57,8 +60,9 @@ values into the open draft, so the layout's Save button knows when something cha
 
 One Save sends the whole config in one `PUT /board/sources/:sourceId/settings`: the values of the
 four forms and the status mapping are laid over the config that was read, so fields this screen
-does not draw are kept. The write switches are sent as `writeStatus` (Jira) and `writeEvidence`;
-Jira also sends `statusBack` as the trimmed non-empty names of the visible columns. The typed key leaves the page memory after the
+does not draw are kept. The write switches are sent as `writeStatus`, `writeEvidence` and
+`writeChange` (true only while `writeEvidence` is on); both sources send `statusBack` as the
+trimmed non-empty names of the visible columns. The typed key leaves the page memory after the
 answer. A refused save keeps what was typed and shows the reason under the field the server names
 (the control of the renderer form, or an inline `data-testid="board-source-field-error"` under
 the key, status map, field map or first card); the alert over the cards

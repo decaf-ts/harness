@@ -702,4 +702,114 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     await click(byId("board-source-forget"));
     await until(() => expect(api.forgetBoardSource).toHaveBeenCalledWith("jira", undefined));
   });
+
+
+  it("offers the states of GitHub for each column", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const base = github();
+    sources = [
+      github({
+        binding: {
+          ...base.binding!,
+          config: boardSourceConfig({
+            ...base.binding!.config,
+            direction: "both",
+            writeStatus: true,
+            writeEvidence: false,
+            statusBack: [{ columnId: "done", to: "closed" }],
+          }),
+        },
+      }),
+    ];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(
+      of([
+        boardColumnRow({ id: "backlog", title: "Backlog", status: "backlog", order: 10, origin: "core" }),
+        boardColumnRow({ id: "done", title: "Done", status: "done", order: 20, origin: "core" }),
+      ])
+    );
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of(github({ binding: { ...base.binding!, config: body.config as never } }))
+    );
+    await mount();
+    await until(() => expect(all('[data-testid="board-source-status-back-row"]').length).toBe(2));
+    const rows = all('[data-testid="board-source-status-back-row"]');
+    expect(rows.map((row) => row.querySelector("ngx-decaf-select"))).toHaveLength(2);
+    expect(rows[0].querySelector<HTMLInputElement>('input[type="text"]')).toBeNull();
+
+    rows[0].querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    const labels = all('[role="option"]').map((option) => option.textContent!.trim());
+    expect(labels).toEqual(["Do nothing", "Open", "Closed", "Not planned"]);
+    all('[role="option"]').find((option) => option.textContent!.trim() === "Not planned")!.click();
+    await settle();
+
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const config = api.saveBoardSource.mock.calls[0][1].config;
+    expect(config.writeStatus).toBe(true);
+    expect(
+      [...config.statusBack].sort((left: { columnId: string }, right: { columnId: string }) =>
+        left.columnId.localeCompare(right.columnId)
+      )
+    ).toEqual([
+      { columnId: "backlog", to: "not planned" },
+      { columnId: "done", to: "closed" },
+    ]);
+  });
+
+  it("the change needs the comment to be on", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const base = github();
+    sources = [
+      github({
+        binding: {
+          ...base.binding!,
+          config: boardSourceConfig({
+            ...base.binding!.config,
+            direction: "both",
+            writeEvidence: false,
+            writeChange: false,
+          }),
+        },
+      }),
+    ];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of(github({ binding: { ...base.binding!, config: body.config as never } }))
+    );
+    await mount();
+    const rules = byId("board-source-rules-form")!;
+    const writeEvidence = rules.querySelector<HTMLInputElement>('input[name="writeEvidence"]')!;
+    const writeChange = rules.querySelector<HTMLInputElement>('input[name="writeChange"]')!;
+    expect(writeEvidence).toBeTruthy();
+    expect(writeChange).toBeTruthy();
+    expect(writeChange.disabled).toBe(true);
+
+    writeEvidence.checked = true;
+    writeEvidence.dispatchEvent(new Event("change", { bubbles: true }));
+    writeEvidence.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    const enabled = rules.querySelector<HTMLInputElement>('input[name="writeChange"]')!;
+    expect(enabled.disabled).toBe(false);
+
+    enabled.checked = true;
+    enabled.dispatchEvent(new Event("change", { bubbles: true }));
+    enabled.dispatchEvent(new Event("input", { bubbles: true }));
+    await settle();
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const config = api.saveBoardSource.mock.calls[0][1].config;
+    expect(config.writeEvidence).toBe(true);
+    expect(config.writeChange).toBe(true);
+  });
 });

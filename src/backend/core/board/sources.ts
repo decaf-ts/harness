@@ -84,6 +84,8 @@ export interface BoardSourceConfig {
   writeStatus: boolean;
   statusBack: BoardSourceStatusBack[];
   writeEvidence: boolean;
+  /** Whether the result comment carries the change and the last lines of the checks; only read with `writeEvidence`. Default false. */
+  writeChange: boolean;
 }
 
 /** Every key a config may carry. */
@@ -103,6 +105,7 @@ export const BOARD_SOURCE_CONFIG_KEYS: readonly string[] = [
   "writeStatus",
   "statusBack",
   "writeEvidence",
+  "writeChange",
 ];
 
 const STATUS_ACTIONS: readonly BoardSourceStatusAction[] = [
@@ -296,7 +299,8 @@ function statusBackOf(value: unknown): BoardSourceStatusBack[] {
  * @description Validate and normalize the config of one board source.
  * @summary Fills every default (`state: "all"`, `everyMinutes: 0`,
  * `direction: "pull"`, `createTasks: true`, `statusMap: []`, `fieldMap: {}`,
- * `writeStatus: false`, `statusBack: []`, `writeEvidence: false`). An unknown
+ * `writeStatus: false`, `statusBack: []`, `writeEvidence: false`,
+ * `writeChange: false`). `writeChange` is read only with `writeEvidence`. An unknown
  * key or a field of the wrong shape is refused with a
  * {@link BoardSourceError} (400) that names the field.
  * @param {unknown} value - candidate config.
@@ -381,6 +385,8 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
     }
     direction = value.direction as BoardSourceConfig["direction"];
   }
+  const writeEvidence = booleanOf(value.writeEvidence, "writeEvidence", false);
+  const writeChange = booleanOf(value.writeChange, "writeChange", false);
   const config: BoardSourceConfig = {
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...(username !== undefined ? { username } : {}),
@@ -396,7 +402,8 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
     fieldMap: fieldMapOf(value.fieldMap),
     writeStatus: booleanOf(value.writeStatus, "writeStatus", false),
     statusBack: statusBackOf(value.statusBack),
-    writeEvidence: booleanOf(value.writeEvidence, "writeEvidence", false),
+    writeEvidence,
+    writeChange: writeEvidence && writeChange,
   };
   return config;
 }

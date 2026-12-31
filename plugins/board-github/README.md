@@ -41,7 +41,10 @@ binding falls back to the `devops.github` environment slice.
 | `everyMinutes` | Reading interval in minutes; 0 reads only when asked. |
 | `createTasks` | Whether a new issue becomes a card. |
 | `statusMap` | External status to board column and optional agent action (`none`, `run`, `stop`, `archive`). |
+| `writeStatus` | Whether a move of the card closes or opens the issue (only with direction `both` or `push`). |
+| `statusBack` | Board column id to the state written on a move: `open`, `closed` or `not planned`; an empty one writes nothing. |
 | `writeEvidence` | Whether the result of a run is written to the issue as a comment (only with direction `both` or `push`). |
+| `writeChange` | Whether that comment carries the change and the last lines of the checks; only read with `writeEvidence`. |
 | `timeout` | Request timeout. |
 
 The token is the key saved in Settings > Board sources, kept in the secret vault as
@@ -57,7 +60,9 @@ connection works.
 `BoardGithubService` (in this plugin) adds `issuesPage({ page, state, since })`
 to `GithubService`: `/repos/<owner>/<repo>/issues` sorted by updated desc, 100
 per page, `since` in ISO, pull requests left out, and `last: true` when the raw
-answer had fewer than 100 rows. Intake reads up to 10 pages and stops at the
+answer had fewer than 100 rows, and `issueState(number)` / `setState(number,
+state, reason?)`: `GET` and `PATCH /repos/<owner>/<repo>/issues/<number>` with
+`{ state, state_reason }`. Intake reads up to 10 pages and stops at the
 last one. `externalId` is `<owner>/<repo>#<number>`; `externalStatus` is `open`
 or `closed`; `labels` and `updatedAt` come from the issue. `check` reads the
 repository (`getRepository`); `knows` recognizes
@@ -67,21 +72,38 @@ addresses of another repository or host with "Not a GitHub issue address" and
 walks the pages with `state: "all"` until each issue is found, else answers
 "Not among the last 1,000 issues".
 
-## Writing the result as a comment
+## Writing back to the issue
 
-GitHub has no status to write back: a move of a card writes nothing.
+With the direction `both` or `push`, the binding enabled and `writeStatus` on, a
+move of a card whose source is GitHub is written through the provider
+`writeStatus`: the column is mapped through `statusBack` to `open`, `closed` or
+`not planned` (trimmed, no difference of case). Another name answers `done:
+false` with "GitHub has only open, closed and not planned"; the repository of
+the card's `externalId` must be the one of the binding, else "The issue is of
+another repository". The issue state is read first: when it is already there
+nothing is sent; else `setState` PATCHes the issue (`closed` as `completed`,
+`not planned` as `not_planned`, `open` as `reopened`). A `403` or `404` answers
+`done: false` with "The key may not change issues of this repository" and the
+row is `failed`. `externalStatus` afterwards is `open` or `closed`, so a reading
+that brings that state writes nothing.
 
-With the direction `both` or `push`, the binding enabled and `writeEvidence` on, the
-result is written as a comment when the card begins to wait for the person in
-`in_review` (after the checks and the reviewer work) or reaches `done`:
-`<title>: ready for review` (or `done`), then whichever lines have data —
-`Checks: <name> passed|failed`, `Files changed: <n>`, `Cost: <amount> <currency>` —
-and the first 1,500 characters of the last report. The text is masked and at most
-4,000 characters; one comment is stored for each run and status, so a repeated trigger
-writes nothing. Network failures are tried again after 1, 5 and 15 minutes; then the
-row is `failed` with the reason. Pending comments left by a stopped server are taken
-on the next start, oldest first; a comment cut between sending it and storing the row
-may be repeated once on the next start. With the direction `pull`, or with the source,
+With `writeEvidence` on, the result is written as a comment when the card begins
+to wait for the person in `in_review` (after the checks and the reviewer work) or
+reaches `done`: `<title>: ready for review` (or `done`), then whichever lines
+have data — `Checks: <name> passed|failed`, `Files changed: <n>`, `Cost: <amount>
+<currency>` — and the first 1,500 characters of the last report. That text is
+masked and at most 4,000 characters. With `writeChange` on as well, two
+`<details>` blocks follow: `Change (<n> files)` with the patch masked by
+`scrubSensitivePatterns` and cut at 20,000 characters at the end of a line with
+`... cut: the whole change is in the branch <branch>`, a `.env*`, `.pem`, `.key`
+or `.p12` file (old or new path, quoted or not) left out by its name with
+`(left out)`, and `Checks` with the last 20 lines of the last row of each check; the code fence grows when the content carries
+backticks. `writeChange` is read only with `writeEvidence`. One comment is stored
+for each run and status, so a repeated trigger writes nothing. Network failures
+are tried again after 1, 5 and 15 minutes; then the row is `failed` with the
+reason. Pending comments left by a stopped server are taken on the next start,
+oldest first; a comment cut between sending it and storing the row may be
+repeated once on the next start. With the direction `pull`, or with the source,
 board plugin or binding off, nothing is written.
 
 ## Readings, intervals and the log

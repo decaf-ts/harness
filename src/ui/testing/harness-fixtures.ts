@@ -364,6 +364,7 @@ export function boardSourceConfig(overrides: Partial<BoardSourceConfig> = {}): B
     writeStatus: false,
     statusBack: [],
     writeEvidence: false,
+    writeChange: false,
     ...overrides,
   };
 }
