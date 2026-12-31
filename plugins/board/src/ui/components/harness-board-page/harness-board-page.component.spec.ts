@@ -13,7 +13,7 @@ import { HARNESS_PAGE_UPDATES, setActivePlugins } from '@decaf-ts/harness-core/u
 import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
-import type { BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskView } from '@decaf-ts/harness-core/ui/common';
+import type { BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskPullRequestView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowRunView, workflowView } from '@harness/testing/harness-fixtures';
 import {
@@ -25,7 +25,7 @@ import {
   mountHarness,
   normalizeText,
 } from '@harness/testing/harness-ui-testing';
-import { HARNESS_BOARD_CONFIRM } from '../../helpers/confirm';
+import { HARNESS_BOARD_CONFIRM, HARNESS_BOARD_PR_FINISH } from '../../helpers/confirm';
 import { BOARD_SLOTS } from '../../slots';
 import { harnessBoardPageTheme } from './theme';
 
@@ -168,10 +168,12 @@ describe('HarnessBoardPage', () => {
   let boardChanged: () => void;
   let stopObserving: Mock;
   let confirmBoard: Mock;
+  let confirmPullRequestFinish: Mock;
 
   beforeEach(() => {
     api = createFakeHarnessApi();
     confirmBoard = vi.fn(async () => false);
+    confirmPullRequestFinish = vi.fn(async () => false);
     stopObserving = vi.fn();
     updates = {
       observe: vi.fn((_name: string, _id: string, changed: (data?: unknown) => void) => {
@@ -186,6 +188,7 @@ describe('HarnessBoardPage', () => {
         mediaProvider(),
         { provide: HARNESS_PAGE_UPDATES, useValue: updates },
         { provide: HARNESS_BOARD_CONFIRM, useValue: confirmBoard },
+        { provide: HARNESS_BOARD_PR_FINISH, useValue: confirmPullRequestFinish },
       ],
     });
   });
@@ -3680,6 +3683,314 @@ describe('HarnessBoardPage', () => {
     });
     await flushBoard(fixture);
     expect(root.querySelector('[data-testid="board-action-workflow"]')).toBeNull();
+    fixture.destroy();
+  });
+
+  function prTask(extra: Partial<TaskView> = {}): TaskView {
+    return taskView({
+      id: 'pr1',
+      title: 'Pull request task',
+      status: 'in_review',
+      pullRequest: { host: 'github.com', repository: 'o/r', number: 42, url: 'https://github.com/o/r/pull/42' },
+      pullRequestNow: { state: 'open', checks: 'none', conflict: false },
+      ...extra,
+    });
+  }
+
+  function prView(overrides: Partial<TaskPullRequestView> = {}): TaskPullRequestView {
+    return {
+      host: 'github.com',
+      repository: 'o/r',
+      number: 42,
+      url: 'https://github.com/o/r/pull/42',
+      state: 'open',
+      checks: 'none',
+      conflict: false,
+      failed: [],
+      readAt: 1700000000000,
+      unsentTotal: 0,
+      unsent: [],
+      ...overrides,
+    };
+  }
+
+  it('shows the state, the failed checks with their address, and when it was read', async () => {
+    const task = prTask({
+      pullRequestNow: { state: 'open', checks: 'fail', conflict: false },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          checks: 'fail',
+          failed: [
+            { name: 'tests', conclusion: 'failure', url: 'https://github.com/o/r/actions/runs/1/job/7' },
+          ],
+        })
+      )
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const section = root.querySelector('[data-testid="board-drawer-pull-request"]') as HTMLElement;
+    expect(section).not.toBeNull();
+    expect(normalizeText(section.querySelector('[data-testid="board-pr-badge"]')?.textContent)).toContain(
+      'harness.board.pr.failed'
+    );
+    const failed = section.querySelector('[data-testid="board-pr-failed"]') as HTMLElement;
+    expect(normalizeText(failed.textContent)).toContain('tests');
+    expect(normalizeText(failed.textContent)).toContain('failure');
+    expect(failed.querySelector('a')?.getAttribute('href')).toBe(
+      'https://github.com/o/r/actions/runs/1/job/7'
+    );
+    expect(normalizeText(section.querySelector('[data-testid="board-pr-read"]')?.textContent)).toContain(
+      'harness.board.pr.readAt'
+    );
+    fixture.destroy();
+  });
+
+  it('an address of another host is text and not a link', async () => {
+    const task = prTask({
+      pullRequest: { host: 'github.com', repository: 'o/r', number: 42, url: 'https://evil.example/o/r/pull/42' },
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(prView({ url: 'https://evil.example/o/r/pull/42', host: 'github.com' }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(root.querySelector('[data-testid="board-pr-link"]')).toBeNull();
+    const text = normalizeText(root.querySelector('[data-testid="board-pr-url"]')?.textContent);
+    expect(text).toContain('https://evil.example/o/r/pull/42');
+    fixture.destroy();
+  });
+
+  it('shows why it cannot be read', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(prView({ state: undefined, checks: 'none', problem: 'signed-out' }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(normalizeText(root.querySelector('[data-testid="board-pr-read"]')?.textContent)).toContain(
+      'harness.board.pr.problem.signed-out'
+    );
+    fixture.destroy();
+
+    api.taskPullRequest.mockReturnValue(throwError(() => ({ status: 500, error: 'failed' })));
+    const failing = mount();
+    failing.componentInstance.selectedId.set(task.id);
+    await flushBoard(failing);
+    const failingRoot = harnessRoot(failing);
+    const alert = failingRoot.querySelector('[data-testid="board-pr-error"]') as HTMLElement;
+    expect(alert).not.toBeNull();
+    expect(normalizeText(alert.textContent)).toContain('harness.board.pr.loadError');
+    expect(failingRoot.querySelector('[data-testid="board-pr-retry"]')).not.toBeNull();
+    failing.destroy();
+  });
+
+  it('lists what was kept and sends the one chosen, once', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          unsentTotal: 2,
+          unsent: [
+            { id: 'pr-42-pr1-comment-1-h1', from: 'alice', text: 'Please fix this' },
+            { id: 'pr-42-pr1-conflict-h1', text: 'It conflicts with main' },
+          ],
+        })
+      )
+    );
+    api.sendTaskPullRequest.mockReturnValue(of(taskView({ id: task.id, title: task.title, status: 'in_review' })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const rows = Array.from(root.querySelectorAll<HTMLElement>('[data-testid="board-pr-unsent"]'));
+    expect(rows).toHaveLength(2);
+    expect(normalizeText(rows[0].textContent)).toContain('harness.board.pr.keptFrom');
+    expect(normalizeText(rows[0].textContent)).toContain('alice');
+    expect(normalizeText(rows[0].textContent)).toContain('Please fix this');
+    expect(normalizeText(rows[1].textContent)).toContain('harness.board.pr.keptProgram');
+    const send = rows[0].querySelector('[data-testid="board-pr-send"] button') as HTMLButtonElement;
+    send.click();
+    await flushBoard(fixture);
+    expect(api.sendTaskPullRequest).toHaveBeenCalledTimes(1);
+    expect(api.sendTaskPullRequest).toHaveBeenCalledWith(task.id, ['pr-42-pr1-comment-1-h1']);
+    fixture.destroy();
+  });
+
+  it('says how many older ones there are', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          unsentTotal: 25,
+          unsent: Array.from({ length: 20 }, (_, index) => ({
+            id: `row-${index}`,
+            text: `Kept ${index}`,
+          })),
+        })
+      )
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(normalizeText(root.querySelector('[data-testid="board-pr-more"]')?.textContent)).toContain(
+      'harness.board.pr.keptMore n=5'
+    );
+    fixture.destroy();
+  });
+
+  it('finishes only after the question', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(of(prView()));
+    api.finishTaskPullRequest.mockReturnValue(of(taskView({ id: task.id, title: task.title, status: 'done' })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    confirmPullRequestFinish.mockResolvedValue(false);
+    drawerButton(root, 'board-pr-finish')!.click();
+    await flushBoard(fixture);
+    expect(confirmPullRequestFinish).toHaveBeenCalled();
+    expect(api.finishTaskPullRequest).not.toHaveBeenCalled();
+    confirmPullRequestFinish.mockResolvedValue(true);
+    drawerButton(root, 'board-pr-finish')!.click();
+    await flushBoard(fixture);
+    expect(api.finishTaskPullRequest).toHaveBeenCalledWith(task.id);
+    fixture.destroy();
+  });
+
+  it('keeps the orders of the pull request disabled while an agent works', async () => {
+    const task = prTask({ holder: 'agent-1' });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          unsent: [{ id: 'u1', from: 'alice', text: 'Fix the test', url: 'https://github.com/o/r/pull/42#c1' }],
+          unsentTotal: 1,
+        })
+      )
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(drawerButton(root, 'board-pr-send')?.disabled).toBe(true);
+    expect(drawerButton(root, 'board-pr-finish')?.disabled).toBe(true);
+    expect(drawerButton(root, 'board-pr-check')?.disabled).toBe(true);
+    fixture.destroy();
+  });
+
+  it('check now draws the answer', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(of(prView()));
+    api.checkTaskPullRequest.mockReturnValue(
+      of(prView({ state: 'merged', checks: 'pass', readAt: 1700000001000 }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    drawerButton(root, 'board-pr-check')!.click();
+    await flushBoard(fixture);
+    expect(api.checkTaskPullRequest).toHaveBeenCalledWith(task.id);
+    expect(normalizeText(root.querySelector('[data-testid="board-pr-badge"]')?.textContent)).toContain(
+      'harness.board.pr.merged'
+    );
+    fixture.destroy();
+  });
+
+  it('the parts are in the order of the map, and the actions at the right', async () => {
+    const task = prTask();
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          checks: 'fail',
+          failed: [{ name: 'tests', conclusion: 'failure', url: 'https://github.com/o/r/actions/runs/1/job/7' }],
+          unsentTotal: 1,
+          unsent: [{ id: 'row-1', from: 'alice', text: 'Please fix this' }],
+        })
+      )
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const section = root.querySelector('[data-testid="board-drawer-pull-request"]') as HTMLElement;
+    const order = [
+      normalizeText(section.textContent).indexOf('harness.board.pr.title'),
+      normalizeText(section.textContent).indexOf('harness.board.pr.open'),
+      normalizeText(section.textContent).indexOf('tests'),
+      normalizeText(section.textContent).indexOf('harness.board.pr.readAt'),
+      normalizeText(section.textContent).indexOf('harness.board.pr.keptFrom'),
+      normalizeText(section.textContent).indexOf('harness.board.pr.finish'),
+      normalizeText(section.textContent).indexOf('harness.board.pr.check'),
+    ];
+    for (let index = 1; index < order.length; index += 1) {
+      expect(order[index], `part ${index} after part ${index - 1}`).toBeGreaterThan(order[index - 1]);
+    }
+    const actions = section.querySelector('[data-testid="board-pr-actions"]') as HTMLElement;
+    expect(actions.classList.contains('justify-end')).toBe(true);
+    const ids = Array.from(actions.querySelectorAll('[data-testid]'), (element) =>
+      element.getAttribute('data-testid')
+    );
+    expect(ids).toEqual(['board-pr-finish', 'board-pr-check']);
+    expect(actions.lastElementChild?.getAttribute('data-testid')).toBe('board-pr-check');
+    fixture.destroy();
+  });
+
+  it('a late answer of another task is dropped', async () => {
+    const first = prTask({ id: 'pr1' });
+    const second = prTask({
+      id: 'pr2',
+      title: 'Other pull request',
+      pullRequest: { host: 'github.com', repository: 'o/r', number: 7, url: 'https://github.com/o/r/pull/7' },
+    });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [first, second])])));
+    const pending = new Subject<TaskPullRequestView>();
+    api.taskPullRequest.mockImplementation((id: string) =>
+      id === first.id ? pending.asObservable() : of(prView({ number: 7, url: 'https://github.com/o/r/pull/7' }))
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(first.id);
+    await flushBoard(fixture);
+    fixture.componentInstance.selectedId.set(second.id);
+    await flushBoard(fixture);
+    pending.next(prView({ number: 42 }));
+    pending.complete();
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const badge = normalizeText(root.querySelector('[data-testid="board-pr-badge"]')?.textContent);
+    expect(badge).toContain('n=7');
+    fixture.destroy();
+  });
+
+  it('the card shows how its pull request stands, and nothing without one', () => {
+    const withPr = prTask({ pullRequestNow: { state: 'open', checks: 'fail', conflict: false } });
+    const without = taskView({ id: 'plain', title: 'No pull request', status: 'in_review' });
+    api.board.mockReturnValue(of(boardView([boardColumn('in_review', ['in_review'], [withPr, without])])));
+    const fixture = mount();
+    const root = harnessRoot(fixture);
+    const badge = root.querySelector('[data-testid="board-card-pull-request"]');
+    expect(badge).not.toBeNull();
+    expect(normalizeText(badge?.textContent)).toContain('harness.board.pr.failed n=42');
+    const plain = root.querySelector('[data-testid="board-card-plain"]');
+    expect(plain?.querySelector('[data-testid="board-card-pull-request"]')).toBeNull();
     fixture.destroy();
   });
 });

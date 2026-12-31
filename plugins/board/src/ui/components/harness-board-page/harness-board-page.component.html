@@ -280,6 +280,15 @@
                     [content]="needsText($any(task).openNeeds)"
                   ></ngx-decaf-badge>
                 }
+                @if (cardPullRequestTone($any(task)); as pr) {
+                  <ngx-decaf-badge
+                    size="small"
+                    fill="light"
+                    data-testid="board-card-pull-request"
+                    [color]="pr.color"
+                    [content]="pullRequestText(pr)"
+                  ></ngx-decaf-badge>
+                }
                 @if (reserveText($any(task)); as reserve) {
                   <ngx-decaf-badge
                     color="light"
@@ -682,6 +691,136 @@
               }
             }
           </div>
+
+          @if (task.pullRequest) {
+            <div [class]="theme.drawerSection" data-testid="board-drawer-pull-request">
+              <div [class]="theme.fieldLabel">
+                {{ 'harness.board.pr.title' | translate }}
+              </div>
+              @if (drawer.pullRequestFailed()) {
+                <ngx-decaf-alert
+                  color="danger"
+                  [closable]="false"
+                  [animated]="false"
+                  [translatable]="false"
+                  [message]="'harness.board.pr.loadError' | translate"
+                  data-testid="board-pr-error"
+                >
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    data-testid="board-pr-retry"
+                    (clickEvent)="drawer.retryPullRequest()"
+                  >
+                    {{ 'settings.retry' | translate }}
+                  </ngx-decaf-button>
+                </ngx-decaf-alert>
+              } @else if (drawer.pullRequestReading() && !drawer.pullRequest()) {
+                <ngx-decaf-spinner
+                  name="crescent"
+                  color="primary"
+                  [label]="'main.loading' | translate"
+                ></ngx-decaf-spinner>
+              } @else {
+                @if (drawerPullRequestTone(task); as tone) {
+                  <div [class]="theme.budgetRow" data-testid="board-pr-state">
+                    <ngx-decaf-badge
+                      size="small"
+                      fill="light"
+                      data-testid="board-pr-badge"
+                      [color]="tone.color"
+                      [content]="pullRequestText(tone)"
+                    ></ngx-decaf-badge>
+                    @if (pullRequestHref(task); as href) {
+                      <a
+                        [href]="href"
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        [class]="theme.link"
+                        data-testid="board-pr-link"
+                      >{{ 'harness.board.pr.openSite' | translate }}</a>
+                    } @else if (task.pullRequest.url) {
+                      <span [class]="theme.drawerText" data-testid="board-pr-url">{{ task.pullRequest.url }}</span>
+                    }
+                  </div>
+                }
+                @if (drawer.pullRequest(); as view) {
+                  @if (view.failed.length) {
+                    <div [class]="theme.cost">
+                      @for (check of view.failed; track check.name) {
+                        <div [class]="theme.costRow" data-testid="board-pr-failed">
+                          <span>{{ check.name }}</span>
+                          <span [class]="theme.costValue">{{ check.conclusion }}</span>
+                          @if (checkHref(check.url); as href) {
+                            <a
+                              [href]="href"
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              [class]="theme.link"
+                              data-testid="board-pr-check-link"
+                              [attr.aria-label]="('harness.board.pr.details' | translate) + ': ' + check.name"
+                            >{{ 'harness.board.pr.details' | translate }}</a>
+                          } @else if (check.url) {
+                            <span [class]="theme.drawerText">{{ check.url }}</span>
+                          }
+                        </div>
+                      }
+                    </div>
+                  }
+                  <p [class]="theme.drawerText" role="status" data-testid="board-pr-read">
+                    {{ pullRequestReadText(view) }}
+                  </p>
+                  @for (row of view.unsent; track row.id) {
+                    <div [class]="theme.drawerText" data-testid="board-pr-unsent">
+                      <p [class]="theme.drawerText">{{ keptFromText(row) }}</p>
+                      <ngx-decaf-harness-markdown [text]="row.text"></ngx-decaf-harness-markdown>
+                      <div [class]="theme.sectionActions">
+                        <ngx-decaf-button
+                          type="button"
+                          fill="outline"
+                          size="small"
+                          data-testid="board-pr-send"
+                          [ariaLabel]="('harness.board.pr.send' | translate) + ': ' + keptFromText(row)"
+                          [disabled]="busy() || pullRequestBusy() || agentWorking(task)"
+                          (clickEvent)="sendKeptRow(task, row)"
+                        >
+                          {{ 'harness.board.pr.send' | translate }}
+                        </ngx-decaf-button>
+                      </div>
+                    </div>
+                  }
+                  @if (keptMoreCount(view) > 0) {
+                    <p [class]="theme.drawerText" data-testid="board-pr-more">
+                      {{ 'harness.board.pr.keptMore' | translate: { n: keptMoreCount(view) } }}
+                    </p>
+                  }
+                }
+                <div [class]="theme.sectionActions" data-testid="board-pr-actions">
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    data-testid="board-pr-finish"
+                    [disabled]="pullRequestBusy() || agentWorking(task)"
+                    (clickEvent)="finishPullRequest(task)"
+                  >
+                    {{ 'harness.board.pr.finish' | translate }}
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    size="small"
+                    data-testid="board-pr-check"
+                    [disabled]="pullRequestBusy() || agentWorking(task)"
+                    (clickEvent)="checkPullRequest(task)"
+                  >
+                    {{ 'harness.board.pr.check' | translate }}
+                  </ngx-decaf-button>
+                </div>
+              }
+            </div>
+          }
 
           <div [class]="theme.drawerSection" data-testid="board-drawer-evidence">
             <div [class]="theme.fieldLabel">

@@ -50,6 +50,36 @@
         "note": "{time}: {text}",
         "model": "Em {model}"
       },
+      "pr": {
+        "title": "Pull request",
+        "openSite": "Abrir no site",
+        "details": "Detalhes",
+        "readAt": "Lido {time}",
+        "never": "Ainda não foi lido",
+        "keptFrom": "De {name}, não enviado ao agente",
+        "keptProgram": "Não enviado ao agente",
+        "keptMore": "{n} mais antigos estão em \"O que foi dito\".",
+        "send": "Enviar ao agente",
+        "check": "Verificar agora",
+        "finish": "Concluir sem esperar",
+        "finishQuestion": "Concluir esta tarefa? O pull request continua aberto no site e não será mais acompanhado.",
+        "loadError": "Não foi possível carregar o pull request.",
+        "merged": "PR #{n} com merge",
+        "closed": "PR #{n} fechado",
+        "conflict": "PR #{n} com conflito",
+        "failed": "PR #{n} verificações falharam",
+        "pending": "PR #{n} verificando",
+        "changes": "PR #{n} pede mudanças",
+        "approved": "PR #{n} aprovado",
+        "open": "PR #{n} aberto",
+        "problem": {
+          "no-program": "Não dá para ler: o programa gh não está instalado.",
+          "signed-out": "Não dá para ler: entre com gh auth login.",
+          "unreachable": "O site não respondeu. A leitura é repetida sozinha.",
+          "not-found": "Não foi encontrado, ou sua conta não tem acesso.",
+          "git-off": "O plugin Git está desligado. Ligue-o para acompanhar."
+        }
+      },
       "route": {
         "noWorkspace": "Esta tarefa não tem workspace, por isso a conversa não pode ser aberta."
       },

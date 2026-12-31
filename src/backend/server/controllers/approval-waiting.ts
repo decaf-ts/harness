@@ -15,8 +15,8 @@ type ModelRef = { provider: string; model: string };
  * @summary True only when the task has a `sessionId` and `InteractionService.answerable` lists
  * one approval for that conversation. For a task with `stoppedBy`, fills `held` with
  * `TaskFlowService.heldOf`, the messages that wait for the agent. Always fills what the
- * flow remembers of the task (`lastActivityAt`, `reserve`, `activity`, `note`, `noteAt`),
- * the model that really runs when the task is not ended (or also when it ended and
+ * flow remembers of the task (`lastActivityAt`, `reserve`, `activity`, `note`, `noteAt`,
+ * `pullRequestNow`), the model that really runs when the task is not ended (or also when it ended and
  * `options.ended` is given), and the model of its agent when it differs from that one.
  * @param {TaskView} task - task projection to stamp.
  * @param {{ ended?: boolean }} [options] - `ended` also fills the model of a task that ended (one task alone).
@@ -52,6 +52,7 @@ export async function withApprovalWaiting(
     }
   }
   const memory = activityOf(task.id);
+  const pullRequestNow = pullRequestNowOf(task.id);
   const ended = task.status === "done" || task.status === "cancelled";
   let model: ModelRef | undefined;
   if (task.sessionId && (!ended || options.ended)) {
@@ -68,6 +69,7 @@ export async function withApprovalWaiting(
     ...(memory.lastActivityAt !== undefined
       ? { lastActivityAt: memory.lastActivityAt }
       : {}),
+    ...(pullRequestNow ? { pullRequestNow } : {}),
     ...(memory.reserve ? { reserve: memory.reserve } : {}),
     ...(memory.activity ? { activity: memory.activity } : {}),
     ...(memory.note
@@ -145,5 +147,16 @@ function activityOf(taskId: string): {
     );
   } catch {
     return {};
+  }
+}
+
+/** What the card shows of the pull request of the task now, from the last reading in memory. */
+function pullRequestNowOf(taskId: string): TaskView["pullRequestNow"] {
+  try {
+    return Service.get<TaskFlowService>("harness-task-flow").pullRequestNowOf(
+      taskId
+    );
+  } catch {
+    return undefined;
   }
 }

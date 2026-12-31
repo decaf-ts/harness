@@ -60,6 +60,10 @@ import type {
 } from "./delivery";
 import { pullRequestOf } from "./pull-request/address";
 import {
+  pullRequestBriefOf,
+  pullRequestFailedOf,
+} from "./pull-request/brief";
+import {
   newsFrame,
   newsOf,
   newsText,
@@ -106,6 +110,8 @@ import type {
   TaskFinished,
   TaskMessageView,
   TaskPriority,
+  TaskPullRequestBrief,
+  TaskPullRequestView,
   TaskStatus,
   TaskView,
   TaskWaiting,
@@ -12703,6 +12709,92 @@ export class TaskFlowService extends Service {
   }
 
   /**
+   * @description What a card shows of the pull request of its task now
+   * @summary Answered from the last reading in memory of the follow service
+   * (`PullRequestFollowService.reading`), never stored; nothing when no state
+   * was read yet.
+   * @param {string} taskId - the task.
+   * @returns {TaskPullRequestBrief | undefined} the brief of the card, or `undefined`.
+   * @category Tasks
+   */
+  pullRequestNowOf(taskId: string): TaskPullRequestBrief | undefined {
+    const id = String(taskId ?? "");
+    const state =
+      this.pullRequests()?.reading(id)?.state ??
+      this.pullRequestStates.get(id);
+    return state ? pullRequestBriefOf(state) : undefined;
+  }
+
+  /**
+   * @description The pull request of a task as the drawer shows it
+   * @summary Its reference, the last reading (state, checks, failed checks,
+   * conflict, decision, when it was read and the problem when it could not be
+   * read) and what is kept for the person: the 20 newest rows not sent, the
+   * oldest of them first, and how many there are.
+   * @param {string} taskId - the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskPullRequestView>} the view of the pull request.
+   * @throws {TaskNotFoundError} (404) when the task is unknown or has no pull request.
+   * @category Tasks
+   */
+  async pullRequestView(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskPullRequestView> {
+    await this.logCtx(args, "pullRequestView", true);
+    const id = String(taskId ?? "");
+    const task = await this.deps.tasks.get(id, ...args);
+    const ref = task.pullRequest;
+    if (!ref) throw new TaskNotFoundError("This task has no pull request");
+    const reading = this.pullRequests()?.reading(id) ?? {};
+    const state = reading.state ?? this.pullRequestStates.get(id);
+    const brief: TaskPullRequestBrief = state
+      ? pullRequestBriefOf(state)
+      : { checks: "none", conflict: false };
+    const rows = await this.unsent(id, ...args);
+    return {
+      ...ref,
+      ...brief,
+      failed: state ? pullRequestFailedOf(state) : [],
+      ...(reading.readAt !== undefined ? { readAt: reading.readAt } : {}),
+      ...(reading.problem ? { problem: reading.problem } : {}),
+      unsentTotal: rows.length,
+      unsent: rows.slice(Math.max(0, rows.length - 20)).map((row) => ({
+        id: row.id,
+        ...(typeof row.facts?.from === "string"
+          ? { from: row.facts.from }
+          : {}),
+        text: row.text,
+        ...(typeof row.facts?.url === "string"
+          ? { url: row.facts.url }
+          : {}),
+      })),
+    };
+  }
+
+  /**
+   * @description Reads the pull request of a task now and answers its view
+   * @summary Reads the site through the follow service (`readNow`) and then
+   * builds `pullRequestView`; a problem of the reading is in the view, not an
+   * error.
+   * @param {string} taskId - the task.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskPullRequestView>} the view of the pull request after the reading.
+   * @throws {TaskNotFoundError} (404) when the task is unknown or has no pull request.
+   * @category Tasks
+   */
+  async checkPullRequest(
+    taskId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskPullRequestView> {
+    await this.logCtx(args, "checkPullRequest", true);
+    const id = String(taskId ?? "");
+    const service = this.pullRequests();
+    if (service) await service.readNow(id, ...args);
+    return this.pullRequestView(id, ...args);
+  }
+
+  /**
    * @description Applies one reading of the pull request of a task
    * @summary In the queue of the task: an ended task or one without a pull
    * request stops being followed; a task with a holder or not in review is left
@@ -12855,6 +12947,7 @@ export class TaskFlowService extends Service {
    * @returns {Promise<TaskView>} the task after the sending.
    * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, or an id was already sent.
    * @throws {TaskError} (400) when no id is given or one is not a row kept for the person.
+   * @throws {HarnessError} (401) when the order carries an approval check and the credential is missing.
    * @category Tasks
    */
   async sendPullRequest(
@@ -12881,6 +12974,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     this.assertCard(task);
+    if (order?.approve) await order.approve();
     if (task.status !== "in_review" || task.holder) {
       throw new TaskTransitionError(
         `Task "${taskId}" cannot send kept news from ${task.status}${
@@ -13519,6 +13613,7 @@ export class TaskFlowService extends Service {
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView>} the done task.
    * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, or has no pull request.
+   * @throws {HarnessError} (401) when the order carries an approval check and the credential is missing.
    * @category Tasks
    */
   async finishPullRequest(
@@ -13544,6 +13639,7 @@ export class TaskFlowService extends Service {
   ): Promise<TaskView> {
     const task = await this.deps.tasks.get(taskId, ...args);
     this.assertCard(task);
+    if (order?.approve) await order.approve();
     if (task.status !== "in_review" || task.holder || !task.pullRequest) {
       throw new TaskTransitionError(
         "The task has no pull request in review"

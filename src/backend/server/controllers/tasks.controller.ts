@@ -267,6 +267,93 @@ export class TaskController {
   }
 
   /**
+   * @description Read the pull request of a task as the drawer shows it
+   * @summary The last reading (state, checks, failed checks, when it was read
+   * or why it could not be) and what is kept for the person. A limited remote
+   * device may read it.
+   * @throws {TaskNotFoundError} (404) when the task is unknown or has no pull request.
+   */
+  @Get(":id/pull-request")
+  pullRequest(@Param("id") id: string) {
+    return flow().pullRequestView(id, this.context);
+  }
+
+  /**
+   * @description Read the pull request of a task now
+   * @summary Reads the site at once and answers the view; a problem reading
+   * the site is in the answer, not an error. A limited remote device is
+   * refused with `403`.
+   * @throws {TaskNotFoundError} (404) when the task is unknown or has no pull request.
+   */
+  @Post(":id/pull-request/check")
+  async checkPullRequest(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return flow().checkPullRequest(id, this.context);
+  }
+
+  /**
+   * @description Send the rows kept for the person to who works on the task
+   * @summary Takes 1 to 50 row ids; each must be a row of this task kept for
+   * the person. A limited remote device is refused with `403` and `personCheck`
+   * asks for the human credential.
+   * @throws {TaskError} (400) when `ids` is not 1 to 50 row ids.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, has no pull request, or an id was already sent.
+   */
+  @Post(":id/pull-request/send")
+  async sendPullRequest(
+    @Param("id") id: string,
+    @Body() body: { ids?: unknown },
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    const raw = body?.ids;
+    const ids = Array.isArray(raw)
+      ? raw.filter((value): value is string => typeof value === "string" && value.length > 0)
+      : [];
+    if (
+      !Array.isArray(raw) ||
+      ids.length !== raw.length ||
+      ids.length < 1 ||
+      ids.length > 50
+    ) {
+      throw new TaskError("ids must be between 1 and 50 row ids");
+    }
+    return withApprovalWaiting(
+      await flow().sendPullRequest(
+        id,
+        ids,
+        { by: "person", approve: personCheck(headers) },
+        this.context
+      )
+    );
+  }
+
+  /**
+   * @description Finish a task in review without waiting for its pull request
+   * @summary A limited remote device is refused with `403`.
+   * @throws {TaskNotFoundError} (404) when the task is unknown.
+   * @throws {TaskTransitionError} (409) when the task is not in review, has a holder, or has no pull request.
+   */
+  @Post(":id/pull-request/finish")
+  async finishPullRequest(
+    @Param("id") id: string,
+    @Headers() headers?: ApprovalAccessHeaders
+  ) {
+    assertTasksComputerOnly(headers);
+    return withApprovalWaiting(
+      await flow().finishPullRequest(
+        id,
+        { by: "person" },
+        this.context
+      )
+    );
+  }
+
+  /**
    * @description Read the checks of the folder of a task.
    * @throws {TaskNotFoundError} (404) when the task is unknown.
    */

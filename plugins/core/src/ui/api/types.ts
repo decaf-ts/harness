@@ -415,6 +415,61 @@ export interface ChecksStopAnswer {
 }
 
 /**
+ * @description The pull request that delivers a task
+ * @summary Its host, `owner/name` repository, number and address.
+ * @interface TaskPullRequest
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskPullRequest {
+  host: string;
+  repository: string;
+  number: number;
+  url: string;
+}
+
+/**
+ * @description What a card shows of the pull request of its task
+ * @summary The state of the last reading, a summary of its checks, whether
+ * it conflicts with its base and the decision of its review.
+ * @interface TaskPullRequestBrief
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskPullRequestBrief {
+  state?: 'open' | 'merged' | 'closed';
+  checks: 'pass' | 'fail' | 'pending' | 'none';
+  conflict: boolean;
+  decision?: 'approved' | 'changes';
+}
+
+/**
+ * @description Why the state of a pull request could not be read
+ * @typedef {('no-program'|'signed-out'|'unreachable'|'not-found')} PullRequestProblem
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export type PullRequestProblem = 'no-program' | 'signed-out' | 'unreachable' | 'not-found';
+
+/**
+ * @description The pull request of a task in the drawer: its last reading and what it keeps
+ * @summary `failed` lists the failed checks with their address; `readAt` and
+ * `problem` come from the last reading; `unsent` lists the 20 newest rows kept
+ * for the person, oldest of them first, and `unsentTotal` how many there are.
+ * @interface TaskPullRequestView
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface TaskPullRequestView extends TaskPullRequest, TaskPullRequestBrief {
+  failed: { name: string; conclusion: string; url?: string }[];
+  readAt?: number;
+  problem?: PullRequestProblem | 'git-off';
+  /** Kept for the person: the 20 newest, the oldest of them first, and how many there are. */
+  unsentTotal: number;
+  unsent: { id: string; from?: string; text: string; url?: string }[];
+}
+
+/**
  * @description A task as rendered by the board, backlog and detail views.
  * @summary Combines the editable fields with the sync metadata of its
  * {@link TaskSource} and the audit timestamps.
@@ -470,6 +525,10 @@ export interface TaskView {
   /** What was kept of its folder and branch after the merge. */
   folderKept?: 'folder' | 'branch';
   worktree?: TaskWorktree;
+  /** Pull request that delivers the task, kept after it opens. */
+  pullRequest?: TaskPullRequest;
+  /** What a card shows of that pull request now, from the last reading in memory (not stored). */
+  pullRequestNow?: TaskPullRequestBrief;
   attempts?: number;
   rounds?: number;
   budgetUsd?: number;

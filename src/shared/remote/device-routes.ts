@@ -260,6 +260,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/tasks/:id/thread", "read what was said about a task"),
   r("POST", "/tasks/:id/questions/:messageId/answer", "answer a task question"),
   r("GET", "/tasks/:id/evidence", "read the evidence of a task"),
+  r("GET", "/tasks/:id/pull-request", "read the pull request of a task"),
   r("PATCH", "/tasks/:id", "change a task"),
   r("POST", "/tasks/:id/decompose", "decompose a task"),
   r("GET", "/tasks/:id/dependencies", "read task dependencies"),

@@ -14,7 +14,9 @@ criteria, assigned agent (with who is above and a live badge while it runs), the
 pickers of a card with no team, subtask graph, what changed, checks and reviews, the run of its
 workflow when the card has `workflowId` and `runId` (`board-drawer-workflow`: state and one block
 badge per `results` entry with kind, status and cost when any; read once with the thread, never on a
-timer; a failed read draws no blocks), the activity thread by page, tokens/cost/cap with the rounds,
+timer; a failed read draws no blocks), the pull request section (`board-drawer-pull-request`, only
+when the task has `pullRequest`, right after "What changed" and before the evidence), the activity
+thread by page, tokens/cost/cap with the rounds,
 the message to the agent and the actions (menu, Open conversation, Open the workflow
 `board-action-workflow` — only while plugin `studio.workflows` is active, navigating to
 `/studio/workflows/<workflowId>` — and the main button last). A task of a workflow has no Stop
@@ -284,7 +286,30 @@ Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
 `board-changes-text`, `board-changes-send`, `board-conversation`, `board-question`,
 `board-question-answer`, `board-question-text`, `board-question-send`,
 `board-question-follow`, `board-card-note`, `board-card-model`, `board-drawer-model`,
-`board-drawer-now`, `board-conversation-model`.
+`board-drawer-now`, `board-conversation-model`, `board-card-pull-request`,
+`board-drawer-pull-request`, `board-pr-badge`, `board-pr-link`, `board-pr-url`,
+`board-pr-failed`, `board-pr-check-link`, `board-pr-read`, `board-pr-unsent`, `board-pr-send`,
+`board-pr-more`, `board-pr-actions`, `board-pr-finish`, `board-pr-check`, `board-pr-error`,
+`board-pr-retry`.
+
+**Pull request of a task.** A card whose task has `pullRequest` draws one pill right after
+`board-card-needs` (`board-card-pull-request`, `ngx-decaf-badge` `size="small" fill="light"`),
+coloured and worded by `pullRequestTone(number, pullRequestNow)` (`helpers/pull-request.ts`):
+merged (`success`), closed (`error`), conflict (`error`), checks fail (`error`), checks pending
+(`warning`), changes asked (`warning`), approved (`success`), else open (`primary`). The drawer
+section between "What changed" and the evidence draws the label, the state badge with the link
+to the pull request only when it is https on the pull request's host (else the address as text),
+one row per failed check (`name`, `conclusion`, and its address as a link for any https
+address), the read line (`board-pr-read`, `role="status"`: the problem code when there is one,
+else the read time, else "Not read yet"), one block per kept row (`board-pr-unsent`: who from,
+the Markdown text, Send to the agent through `requestWithApproval`) and the count of older ones
+(`board-pr-more`), then Finish without waiting (asks first with `HARNESS_BOARD_PR_FINISH`) and
+Check now (`checkTaskPullRequest`), both disabled while one is on its way or while an agent holds
+the task (`task.holder`; the section only shows then). The three orders go
+to the server; a failure reads in `board-alert` or in the section alert (`board-pr-error` with
+Retry). `DcfHarnessBoardTaskService` reads `taskPullRequest` when a task with a pull request
+opens and when its `revision` or `pullRequestNow` changes, dropping a late answer of another
+task; a task with no pull request draws no pill and no section.
 
 Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
 rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
