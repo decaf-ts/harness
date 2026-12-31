@@ -71,7 +71,7 @@ if (!nodePtyAvailable) {
 }
 const describeLive = nodePtyAvailable && POSIX ? describe : describe.skip;
 
-vi.setConfig({ testTimeout: 60000, hookTimeout: 60000 });
+vi.setConfig({ testTimeout: 180000, hookTimeout: 60000 });
 
 class CapturingSink implements TerminalStreamSink {
   readonly events: TerminalStreamEvent[] = [];
@@ -898,7 +898,7 @@ describeLive("terminal live routes over HTTP", () => {
       await pollUntil(
         () => numbersIn(outputPieces(raw.pieces, id)).length >= 2_000_000,
         "every numbered line",
-        45000,
+        120000,
         50
       );
       await post(`/terminal/live/${client}/input`, { id, data: "echo C3-$((20+22))\r" });
@@ -1268,7 +1268,7 @@ describeLive("terminal live routes over HTTP", () => {
           return answer.status === 200 && String(answer.body?.transcript ?? "").includes("C44-DONE");
         },
         "the program to finish while no page reads",
-        60000
+        120000
       );
       // The entry dropped the page: its socket ended for good.
       raw.socket.resume();

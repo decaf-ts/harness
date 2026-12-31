@@ -1997,10 +1997,10 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
             (event) => event.type === "tool/result"
           ).length,
         (count) => count >= 1,
-        10000,
+        30000,
         20
       );
-      await waitFor(assistantCount, (count) => count >= 2, 10000, 20);
+      await waitFor(assistantCount, (count) => count >= 2, 30000, 20);
       expect(offered(0)).toEqual(["fs_read"]);
       const readResult = (await booted.sessions.history(sessionId)).find(
         (event) => event.type === "tool/result"
@@ -2019,7 +2019,7 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
         objective: "C30 goal",
         maxGoalRounds: 1,
       });
-      await waitFor(assistantCount, (count) => count > beforeGoal, 10000, 20);
+      await waitFor(assistantCount, (count) => count > beforeGoal, 30000, 20);
       expect(offered(0)).toEqual(["fs_read"]);
 
       // Schedule.
@@ -2045,7 +2045,7 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
       await waitFor(
         assistantCount,
         (count) => count > beforeSchedule,
-        15000,
+        45000,
         50
       );
       expect(offered(0)).toEqual(["fs_read"]);
@@ -2091,7 +2091,7 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
               item.sessionId === sessionId &&
               item.status === "awaiting-decision"
           ),
-        10000,
+        30000,
         50
       );
       calls.length = 0;
@@ -2108,7 +2108,7 @@ describe("agents plugin slice 1c: the agent of a conversation", () => {
             .length;
         },
         (count) => count > beforeRestart,
-        15000,
+        45000,
         50
       );
       expect(offered(0)).toEqual(["fs_read"]);

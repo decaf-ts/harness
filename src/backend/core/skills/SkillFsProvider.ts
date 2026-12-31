@@ -987,6 +987,10 @@ export class SkillFsProvider implements SkillProvider {
         return;
       }
       this.ancestorWatchers.set(root, { watcher, path: ancestor });
+      if (existsSync(root)) {
+        this.closeAncestor(root, watcher);
+        void this.ensureWatched(root);
+      }
     } catch {
       return;
     }
