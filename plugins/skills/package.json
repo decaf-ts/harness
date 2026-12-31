@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-skills",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Settings > Skills: the skill preferences, the global skills folder, its import and its screen",
   "type": "module",
   "main": "./dist/index.js",

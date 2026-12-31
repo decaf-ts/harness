@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-git",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Git capability for the decaf harness: status, branches, worktrees, diffs, commit messages and the git_worktree tool",
   "type": "module",
   "main": "./dist/index.js",

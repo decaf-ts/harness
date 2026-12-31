@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-commands",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Custom slash commands: the user's command files, their settings screen, the import from other agents and the prompt expansion",
   "type": "module",
   "main": "./dist/index.js",

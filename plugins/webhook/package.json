@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-webhook",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Signed GitHub webhook ingress for the decaf harness: session-creating rules, raw-body signature verification and the webhooks tab of the Git settings page",
   "type": "module",
   "main": "./dist/index.js",

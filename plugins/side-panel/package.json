@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-side-panel",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "The side panel of the decaf harness: tabs, launcher and split panes, as a plugin",
   "type": "module",
   "main": "./dist/index.js",

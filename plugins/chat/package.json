@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-chat",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "The chat of the decaf harness: the conversation, the composer and their elements",
   "type": "module",
   "main": "./dist/index.js",

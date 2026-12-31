@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-hooks",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Claude Code and Codex command hooks for the decaf harness: lifecycle bridges, process runner, trust store and the Hooks settings section",
   "type": "module",
   "main": "./dist/index.js",

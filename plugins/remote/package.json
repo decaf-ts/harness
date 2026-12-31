@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-remote",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Remote control of this computer from another device, through Tailscale or a tunnel.",
   "type": "module",
   "main": "./dist/index.js",

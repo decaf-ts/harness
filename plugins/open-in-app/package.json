@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-open-in-app",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Open-in-app plugin: machine application discovery, the workspace split button and the Default editor setting",
   "type": "module",
   "main": "./dist/index.js",

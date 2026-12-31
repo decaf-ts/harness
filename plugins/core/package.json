@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-core",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Core plugin of the decaf harness: general and theme settings, their route and page, and the settings components every plugin uses",
   "type": "module",
   "sideEffects": false,

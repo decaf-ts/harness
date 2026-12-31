@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-usage",
-  "version": "0.3.1-0",
+  "version": "0.3.1-1",
   "description": "What the AI calls cost and what is left at each provider: the usage screens, their widgets and the bundle",
   "type": "module",
   "main": "./lib/cjs/index.cjs",

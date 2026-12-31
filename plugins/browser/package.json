@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-browser",
-  "version": "0.1.1-0",
+  "version": "0.1.1-1",
   "description": "Browser plugin: agent browser tools, live screencast panel and site permissions",
   "type": "module",
   "main": "./dist/index.js",
