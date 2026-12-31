@@ -1795,7 +1795,7 @@ export class HarnessBoardPage implements IDecafComponent {
     status: string
   ): "primary" | "warning" | "success" | "error" | "light" {
     if (status === "running") return "primary";
-    if (status === "awaiting_human") return "warning";
+    if (status === "awaiting_human" || status === "paused") return "warning";
     if (status === "succeeded") return "success";
     if (status === "failed" || status === "blocked") return "error";
     return "light";

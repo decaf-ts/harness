@@ -237,6 +237,7 @@
           "pending": "Not started",
           "running": "Running",
           "awaiting_human": "Waits for an answer",
+          "paused": "Paused",
           "succeeded": "Done",
           "skipped": "Skipped",
           "failed": "Failed",
