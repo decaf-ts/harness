@@ -9,6 +9,7 @@
 import { ElementRef, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { ActivatedRoute, Router, convertToParamMap } from '@angular/router';
 import type { ParamMap } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
@@ -17,12 +18,15 @@ import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { HarnessWorkflowCanvas } from './harness-workflow-canvas.component';
 import { BLOCK_KINDS, HARNESS_PAGE_UPDATES } from '@decaf-ts/harness-core/ui/common';
 import { WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from '@decaf-ts/harness/shared';
+import { DcfHarnessSettingsRowsComponent } from '@decaf-ts/harness-core/ui';
 import type { WorkflowRunStatus } from '@decaf-ts/harness-core/ui/common';
 import {
   agentProfileView,
   workflowBlock,
   workflowRunEvent,
   workflowRunView,
+  workflowTriggerEventRow,
+  workflowTriggerView,
   workflowValidation,
   workflowVersion,
   workflowView,
@@ -41,6 +45,7 @@ import {
 } from '@harness/testing/harness-ui-testing';
 import type { WorkflowLiveRun } from '../workflow-live-run';
 import { harnessWorkflowCanvasTheme } from './theme';
+import { harnessBlockInspectorTheme } from '../harness-block-inspector/theme';
 import { HARNESS_WORKFLOW_CONFIRM } from './confirm';
 
 const COMPONENT_DIR = '../../plugins/studio-workflows/src/ui/components/harness-workflow-canvas';
@@ -1876,5 +1881,256 @@ describe('HarnessWorkflowCanvas', () => {
     expect(byTestId(fixture, 'workflow-name-input')).not.toBeNull();
     expect(normalizeText(byTestId(fixture, 'workflow-heading')?.textContent)).toContain('Untitled workflow');
     expect(root.querySelector('[data-testid="workflow-stage-scroll"]')).not.toBeNull();
+  });
+
+  const SCHEDULE_TRIGGER = {
+    kind: 'schedule' as const,
+    timing: { kind: 'cron' as const, expression: '0 9 * * *', timeZone: 'UTC' },
+  };
+
+  function switchInput(fixture: ComponentFixture<HarnessWorkflowCanvas>): HTMLInputElement {
+    const input = byTestId(fixture, 'workflow-trigger-switch')?.querySelector(
+      'input[type="checkbox"]'
+    ) as HTMLInputElement | null;
+    expect(input, 'trigger switch input').not.toBeNull();
+    return input!;
+  }
+
+  function moveSwitch(fixture: ComponentFixture<HarnessWorkflowCanvas>, checked: boolean): void {
+    const input = switchInput(fixture);
+    input.checked = checked;
+    input.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+  }
+
+  it('turns the trigger on and says which version starts', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: false }))
+    );
+    api.setWorkflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: true }))
+    );
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    expect(switchInput(fixture).checked).toBe(false);
+    expect(switchInput(fixture).disabled).toBe(false);
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.off'
+    );
+    expect(normalizeText(byTestId(fixture, 'workflow-node-trigger')?.textContent)).toContain(
+      'harness.workflow.trigger.says.manual'
+    );
+
+    byTestId(fixture, 'workflow-node-trigger')!.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+    expect(normalizeText(byTestId(fixture, 'inspector-trigger-publish-first')?.textContent)).toContain(
+      'harness.workflow.trigger.publishFirst'
+    );
+
+    moveSwitch(fixture, true);
+    await settleFixture(fixture);
+
+    expect(api.setWorkflowTrigger).toHaveBeenCalledTimes(1);
+    expect(api.setWorkflowTrigger).toHaveBeenCalledWith('wf-1', { on: true, atOnce: 3, perHour: 20 });
+    expect(switchInput(fixture).checked).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.on'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-trigger-publish-first')?.textContent)).toContain(
+      'harness.workflow.trigger.publishFirst'
+    );
+  });
+
+  it('a wide agent asks for the credential and the switch goes on after it', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: false }))
+    );
+    api.approvalAccess.mockReturnValue(of({ secret: 'token' }));
+    api.setWorkflowTrigger
+      .mockReturnValueOnce(
+        throwError(() => ({
+          status: 401,
+          error: '[ApprovalRequiredError][401] approval required',
+        }))
+      )
+      .mockReturnValue(
+        of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: true }))
+      );
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    moveSwitch(fixture, true);
+    await settleLive(fixture);
+
+    expect(api.setWorkflowTrigger).toHaveBeenCalledTimes(1);
+    expect(byTestId(fixture, 'workflow-approval')).not.toBeNull();
+    const input = byTestId(fixture, 'workflow-approval-token')!.querySelector('input') as HTMLInputElement;
+    input.value = 'the-token';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    await settleLive(fixture);
+    byTestId(fixture, 'workflow-approval-submit')!.querySelector('button')!.click();
+    await settleLive(fixture);
+
+    expect(api.setWorkflowTrigger).toHaveBeenCalledTimes(2);
+    expect(api.setWorkflowTrigger).toHaveBeenLastCalledWith(
+      'wf-1',
+      { on: true, atOnce: 3, perHour: 20 },
+      { token: 'the-token' }
+    );
+    expect(byTestId(fixture, 'workflow-approval')).toBeNull();
+    expect(switchInput(fixture).checked).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.on'
+    );
+  });
+
+  it('reads the triggers again when it is told', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: false }))
+    );
+    const fixture = mount();
+    await selectFirst(fixture);
+    const reads = api.workflowTrigger.mock.calls.length;
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.off'
+    );
+
+    const workflowsUpdate = updates.observed.find((entry) => entry.name === WORKFLOWS_UPDATES);
+    expect(workflowsUpdate?.id).toBe('all');
+    api.workflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: true }))
+    );
+    workflowsUpdate!.changed();
+    await settleFixture(fixture);
+
+    expect(api.workflowTrigger).toHaveBeenCalledTimes(reads + 1);
+    expect(api.workflowTrigger).toHaveBeenLastCalledWith('wf-1');
+    expect(switchInput(fixture).checked).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.on'
+    );
+  });
+
+  it('shows what the trigger received, by page, and opens its run', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowTrigger.mockReturnValue(
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Release gate', trigger: SCHEDULE_TRIGGER, on: true }))
+    );
+    api.workflowTriggerEvents
+      .mockReturnValueOnce(
+        of({
+          rows: [workflowTriggerEventRow({ id: 'trg-1', text: 'A card was created', outcome: 'started', runId: 'run-1' })],
+          total: 1,
+        })
+      )
+      .mockReturnValue(
+        of({
+          rows: [
+            workflowTriggerEventRow({
+              id: 'trg-2',
+              text: 'A later card was skipped',
+              outcome: 'skipped',
+              runId: 'run-2',
+            }),
+          ],
+          total: 2,
+        })
+      );
+    api.workflowRun.mockReturnValue(
+      of(workflowRunView({ id: 'run-2', workflowId: 'wf-1', status: 'succeeded' }))
+    );
+    const fixture = mount();
+    await selectFirst(fixture);
+    byTestId(fixture, 'workflow-node-trigger')!.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+
+    byTestId(fixture, 'inspector-events-open')!.querySelector('button')!.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+
+    expect(api.workflowTriggerEvents).toHaveBeenLastCalledWith('wf-1', 1, 60);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'inspector-event-trg-1')).not.toBeNull();
+    });
+    expect(normalizeText(byTestId(fixture, 'inspector-event-trg-1')?.textContent)).toContain(
+      'A card was created'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-event-trg-1')?.textContent)).toContain(
+      'harness.workflow.trigger.events.started'
+    );
+    expectSlotRendered(fixture, harnessBlockInspectorTheme.event);
+    expect(byTestId(fixture, 'inspector-event-trg-2')).toBeNull();
+
+    const rows = fixture.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent))
+      .componentInstance as DcfHarnessSettingsRowsComponent;
+    rows.moreEvent.emit();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+
+    expect(api.workflowTriggerEvents).toHaveBeenLastCalledWith('wf-1', 2, 60);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'inspector-event-trg-2')).not.toBeNull();
+    });
+    expect(byTestId(fixture, 'inspector-event-trg-1')).not.toBeNull();
+    expect(normalizeText(byTestId(fixture, 'inspector-event-trg-2')?.textContent)).toContain(
+      'A later card was skipped'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-event-trg-2')?.textContent)).toContain(
+      'harness.workflow.trigger.events.skipped'
+    );
+
+    byTestId(fixture, 'inspector-event-run-trg-2')!.querySelector('button')!.click();
+    await settleLive(fixture);
+
+    expect(api.workflowRun).toHaveBeenCalledWith('run-2');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, 'inspector-events-modal')).toBeNull();
+    });
+  });
+
+  it('says that the project is paused', async () => {
+    const flow = workflowBody();
+    api.workflows.mockReturnValue(of([flow]));
+    api.workflowTrigger.mockReturnValue(
+      of(
+        workflowTriggerView({
+          workflowId: 'wf-1',
+          name: 'Release gate',
+          trigger: SCHEDULE_TRIGGER,
+          on: true,
+          paused: 'The project is paused',
+          note: 'The project is paused',
+          waiting: 2,
+        })
+      )
+    );
+    const fixture = mount();
+    await selectFirst(fixture);
+
+    expect(switchInput(fixture).checked).toBe(true);
+    expect(normalizeText(byTestId(fixture, 'workflow-trigger-badge')?.textContent)).toBe(
+      'harness.workflow.trigger.paused'
+    );
+
+    byTestId(fixture, 'workflow-node-trigger')!.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+
+    const stop = byTestId(fixture, 'inspector-trigger-stop') as HTMLElement | null;
+    expect(stop).not.toBeNull();
+    expect(normalizeText(stop!.textContent)).toContain('The project is paused');
   });
 });

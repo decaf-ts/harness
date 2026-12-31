@@ -1304,15 +1304,70 @@
         "title": "Workflows"
       },
       "trigger": {
+        "atOnce": "Runs at the same time",
+        "events": {
+          "empty": "Nothing arrived yet.",
+          "failed": "failed",
+          "open": "What it received",
+          "run": "Open the run",
+          "skipped": "left out",
+          "started": "started",
+          "title": "What this trigger received",
+          "waiting": "waiting for room"
+        },
+        "github": {
+          "action": "Action",
+          "branch": "Branch",
+          "event": "Event, as GitHub names it",
+          "repository": "Repository (owner/name)"
+        },
         "kind": {
           "github": "By GitHub",
+          "label": "How it starts",
           "manual": "By hand",
           "schedule": "By time",
           "task": "By a card",
           "ticket": "By a ticket"
-        }
-      },
-      "versions": {
+        },
+        "listsFailed": "Columns and sources could not be read.",
+        "next": "Next: {time}",
+        "off": "Off",
+        "on": "Starts by itself",
+        "paused": "Paused",
+        "perHour": "Most starts in one hour",
+        "perHourHelp": "Over this it pauses and tells you: it stops a circle.",
+        "publishFirst": "The published version is the one that starts. Publish to use these changes.",
+        "says": {
+          "github": "It starts with \"{event}\" of GitHub.",
+          "manual": "It starts when you ask, or when a card is given to it.",
+          "schedule": "It starts by the time above.",
+          "taskApproved": "It starts when a card is approved.",
+          "taskCreated": "It starts when a card is created.",
+          "taskMoved": "It starts when a card enters \"{column}\".",
+          "ticketMoved": "It starts when a ticket of {source} changes its status.",
+          "ticketMovedTo": "It starts when a ticket of {source} moves to \"{status}\".",
+          "ticketNew": "It starts with each new ticket of {source}."
+        },
+        "switch": "Start by itself",
+        "task": {
+          "approved": "is approved",
+          "column": "Column",
+          "created": "is created",
+          "event": "When a card",
+          "label": "Label",
+          "moved": "enters a column",
+          "source": "Source"
+        },
+        "ticket": {
+          "event": "When a ticket",
+          "moved": "changes its status",
+          "new": "is new",
+          "source": "Source",
+          "status": "New status, empty is any"
+        },
+        "any": "Any",
+        "zone": "Time zone: {zone}"
+      },      "versions": {
         "draft": "Draft over v{n}",
         "menu": "Versions",
         "never": "Not published",

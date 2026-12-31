@@ -8,10 +8,12 @@
 import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { By } from '@angular/platform-browser';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import { DcfCronBuilderComponent } from '@decaf-ts/for-angular/cron';
 import { HarnessBlockInspector } from './harness-block-inspector.component';
-import { type WorkflowBlock } from '@decaf-ts/harness-core/ui/common';
-import { agentProfileView } from '@harness/testing/harness-fixtures';
+import { type BoardColumnView, type WorkflowBlock, type WorkflowTrigger } from '@decaf-ts/harness-core/ui/common';
+import { agentProfileView, workflowTriggerView } from '@harness/testing/harness-fixtures';
 import { expectNoAxeViolations, harnessRoot, harnessTestProviders, mountHarness, normalizeText, settleFixture } from '@harness/testing/harness-ui-testing';
 import { harnessBlockInspectorTheme } from './theme';
 
@@ -52,11 +54,43 @@ describe('HarnessBlockInspector', () => {
 
   function mount(
     block: WorkflowBlock | undefined,
-    agents = [] as ReturnType<typeof agentProfileView>[]
+    agents = [] as ReturnType<typeof agentProfileView>[],
+    extra: Record<string, unknown> = {}
   ): ComponentFixture<HarnessBlockInspector> {
-    const fixture = mountHarness(HarnessBlockInspector, { block, agents });
+    const fixture = mountHarness(HarnessBlockInspector, { block, agents, ...extra });
     fixture.detectChanges();
     return fixture;
+  }
+
+  function byTestId(fixture: ComponentFixture<HarnessBlockInspector>, testId: string): HTMLElement | null {
+    return harnessRoot(fixture).querySelector(`[data-testid="${testId}"]`) as HTMLElement | null;
+  }
+
+  async function chooseOption(
+    fixture: ComponentFixture<HarnessBlockInspector>,
+    testId: string,
+    optionText: string
+  ): Promise<void> {
+    const host = byTestId(fixture, testId) as HTMLElement;
+    const combobox = host.querySelector('[role="combobox"]') as HTMLElement;
+    combobox.click();
+    fixture.detectChanges();
+    const option = Array.from(host.querySelectorAll<HTMLElement>('[role="option"]')).find(
+      (candidate) => normalizeText(candidate.textContent) === optionText
+    );
+    expect(option, `option ${optionText} of ${testId}`).toBeTruthy();
+    option!.click();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+  }
+
+  function typeIn(fixture: ComponentFixture<HarnessBlockInspector>, testId: string, value: string): HTMLInputElement {
+    const input = byTestId(fixture, testId)?.querySelector('input') as HTMLInputElement;
+    expect(input, `input of ${testId}`).toBeTruthy();
+    input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    return input;
   }
 
   it('shows the empty state when no block is selected', async () => {
@@ -249,6 +283,224 @@ describe('HarnessBlockInspector', () => {
     (harnessRoot(fixture).querySelector('[data-testid="inspector-remove"] button') as HTMLButtonElement).click();
 
     expect(removed).toEqual(['cmd-9']);
+  });
+
+  it('offers the five ways to start and says when', async () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+    const columns: BoardColumnView[] = [
+      { id: 'c1', title: 'In progress', status: 'in_progress', statuses: ['in_progress'], origin: 'core', total: 0, tasks: [] },
+    ];
+    const sources = [{ id: 'jira', title: 'Jira' }];
+    const cron: WorkflowTrigger = {
+      kind: 'schedule',
+      timing: { kind: 'cron', expression: '0 9 * * *', timeZone: zone },
+    };
+    type Case = {
+      label: string;
+      block: WorkflowBlock;
+      fields: string[];
+      says: string;
+      write?: (fixture: ComponentFixture<HarnessBlockInspector>) => Promise<void>;
+      written?: WorkflowTrigger;
+    };
+    const cases: Case[] = [
+      {
+        label: 'manual',
+        block: { id: 'trigger-1', kind: 'trigger' },
+        fields: [],
+        says: 'harness.workflow.trigger.says.manual',
+      },
+      {
+        label: 'schedule',
+        block: { id: 'trigger-1', kind: 'trigger', trigger: cron },
+        fields: ['inspector-trigger-zone'],
+        says: 'harness.workflow.trigger.says.schedule',
+        written: { kind: 'schedule', timing: { kind: 'cron', expression: '15 3 * * *', timeZone: zone } },
+        write: async (fixture) => {
+          expect(normalizeText(byTestId(fixture, 'inspector-trigger-zone')?.textContent)).toContain(
+            `harness.workflow.trigger.zone zone=${zone}`
+          );
+          const builder = fixture.debugElement.query(By.directive(DcfCronBuilderComponent));
+          expect(builder, 'cron builder').toBeTruthy();
+          builder.componentInstance.changeEvent.emit('15 3 * * *');
+          fixture.detectChanges();
+        },
+      },
+      {
+        label: 'task',
+        block: {
+          id: 'trigger-1',
+          kind: 'trigger',
+          trigger: { kind: 'task', event: 'moved', columnId: 'c1' },
+        },
+        fields: [
+          'inspector-trigger-task-event',
+          'inspector-trigger-task-column',
+          'inspector-trigger-task-source',
+          'inspector-trigger-task-label',
+        ],
+        says: 'harness.workflow.trigger.says.taskMoved column=In progress',
+        written: { kind: 'task', event: 'approved' },
+        write: async (fixture) => chooseOption(fixture, 'inspector-trigger-task-event', 'harness.workflow.trigger.task.approved'),
+      },
+      {
+        label: 'ticket',
+        block: {
+          id: 'trigger-1',
+          kind: 'trigger',
+          trigger: { kind: 'ticket', source: 'jira', event: 'moved' },
+        },
+        fields: ['inspector-trigger-ticket-source', 'inspector-trigger-ticket-event', 'inspector-trigger-ticket-status'],
+        says: 'harness.workflow.trigger.says.ticketMoved source=Jira',
+        written: { kind: 'ticket', source: 'jira', event: 'moved', status: 'Done' },
+        write: async (fixture) => {
+          typeIn(fixture, 'inspector-trigger-ticket-status', 'Done');
+        },
+      },
+      {
+        label: 'github',
+        block: { id: 'trigger-1', kind: 'trigger', trigger: { kind: 'github', event: 'push' } },
+        fields: [
+          'inspector-trigger-github-event',
+          'inspector-trigger-github-action',
+          'inspector-trigger-github-repository',
+          'inspector-trigger-github-branch',
+        ],
+        says: 'harness.workflow.trigger.says.github event=push',
+        written: { kind: 'github', event: 'push', action: 'opened' },
+        write: async (fixture) => {
+          typeIn(fixture, 'inspector-trigger-github-action', 'opened');
+        },
+      },
+    ];
+
+    for (const entry of cases) {
+      const fixture = mount(entry.block, [], { columns, sources });
+      await settleFixture(fixture);
+      const kindHost = byTestId(fixture, 'inspector-trigger-kind') as HTMLElement;
+      const combobox = kindHost.querySelector('[role="combobox"]') as HTMLElement;
+      combobox.click();
+      fixture.detectChanges();
+      expect(
+        Array.from(kindHost.querySelectorAll<HTMLElement>('[role="option"]')).map((option) =>
+          normalizeText(option.textContent)
+        )
+      ).toEqual([
+        'harness.workflow.trigger.kind.manual',
+        'harness.workflow.trigger.kind.schedule',
+        'harness.workflow.trigger.kind.task',
+        'harness.workflow.trigger.kind.ticket',
+        'harness.workflow.trigger.kind.github',
+      ]);
+      combobox.click();
+      fixture.detectChanges();
+
+      for (const testId of entry.fields) expect(byTestId(fixture, testId), `${entry.label} ${testId}`).not.toBeNull();
+      expect(normalizeText(byTestId(fixture, 'inspector-trigger-says')?.textContent)).toContain(entry.says);
+
+      if (entry.write) {
+        const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+        fixture.componentInstance.change.subscribe((event) => patches.push(event));
+        await entry.write(fixture);
+        expect(patches.at(-1)).toEqual({ id: 'trigger-1', patch: { trigger: entry.written } });
+      }
+      fixture.destroy();
+    }
+
+    const defaults: Array<[string, WorkflowTrigger]> = [
+      ['manual', { kind: 'manual' }],
+      ['schedule', cron],
+      ['task', { kind: 'task', event: 'created' }],
+      ['ticket', { kind: 'ticket', source: '', event: 'new' }],
+      ['github', { kind: 'github', event: '' }],
+    ];
+    for (const [kind, expected] of defaults) {
+      const fixture = mount({ id: 'trigger-1', kind: 'trigger' }, [], { columns, sources });
+      await settleFixture(fixture);
+      const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+      fixture.componentInstance.change.subscribe((event) => patches.push(event));
+      await chooseOption(fixture, 'inspector-trigger-kind', `harness.workflow.trigger.kind.${kind}`);
+      expect(patches).toEqual([{ id: 'trigger-1', patch: { trigger: expected } }]);
+      fixture.destroy();
+    }
+  });
+
+  it('keeps the variables of the first block', async () => {
+    const fixture = mount({ id: 'trigger-1', kind: 'trigger', config: { region: 'eu', retries: 2 } });
+    await settleFixture(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+    await chooseOption(fixture, 'inspector-trigger-kind', 'harness.workflow.trigger.kind.task');
+    expect(Object.keys(patches[0].patch)).toEqual(['trigger']);
+    expect(patches[0].patch.trigger).toEqual({ kind: 'task', event: 'created' });
+    expect(fixture.componentInstance.block()?.config).toEqual({ region: 'eu', retries: 2 });
+  });
+
+  it('saves the two limits when a field is left and says the next time', async () => {
+    const nextAt = Date.now() + 3600_000;
+    const trigger = workflowTriggerView({
+      workflowId: 'wf-1',
+      trigger: { kind: 'schedule', timing: { kind: 'cron', expression: '0 9 * * *', timeZone: 'UTC' } },
+      on: true,
+      atOnce: 3,
+      perHour: 20,
+      nextAt,
+    });
+    const fixture = mount(
+      {
+        id: 'trigger-1',
+        kind: 'trigger',
+        trigger: { kind: 'schedule', timing: { kind: 'cron', expression: '0 9 * * *', timeZone: 'UTC' } },
+      },
+      [],
+      { trigger, published: true }
+    );
+    await settleFixture(fixture);
+    expect(normalizeText(byTestId(fixture, 'inspector-trigger-next')?.textContent)).toContain(
+      'harness.workflow.trigger.next'
+    );
+    const limits: Array<{ atOnce: number; perHour: number }> = [];
+    fixture.componentInstance.limits.subscribe((value) => limits.push(value));
+    const atOnce = typeIn(fixture, 'inspector-trigger-at-once', '5');
+    atOnce.dispatchEvent(new Event('blur'));
+    fixture.detectChanges();
+    expect(limits).toEqual([{ atOnce: 5, perHour: 20 }]);
+    expectSlotRendered(fixture, harnessBlockInspectorTheme.hint);
+  });
+
+  it('says when columns and sources could not be read', async () => {
+    const fixture = mount(
+      {
+        id: 'trigger-1',
+        kind: 'trigger',
+        trigger: { kind: 'task', event: 'moved', columnId: 'c1' },
+      },
+      [],
+      { listsFailed: true }
+    );
+    await settleFixture(fixture);
+    expect(normalizeText(byTestId(fixture, 'inspector-trigger-lists-failed')?.textContent)).toContain(
+      'harness.workflow.trigger.listsFailed'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-trigger-says')?.textContent)).toContain(
+      'harness.workflow.trigger.listsFailed'
+    );
+  });
+
+  it('keeps the column the document names when the columns could not be read', async () => {
+    const fixture = mount(
+      {
+        id: 'trigger-1',
+        kind: 'trigger',
+        trigger: { kind: 'task', event: 'moved', columnId: 'c1' },
+      },
+      [],
+      { columns: [], listsFailed: true }
+    );
+    await settleFixture(fixture);
+    const host = byTestId(fixture, 'inspector-trigger-task-column') as HTMLElement;
+    const combobox = host.querySelector('[role="combobox"]') as HTMLElement;
+    expect(normalizeText(combobox.textContent)).toContain('c1');
   });
 
   it('renders every theme slot through the DOM', async () => {

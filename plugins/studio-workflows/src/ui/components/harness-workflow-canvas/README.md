@@ -6,16 +6,17 @@ component internals.
 ## What it is
 
 The workflow editor page of the harness (`plugins/studio-workflows/src/ui/components/harness-workflow-canvas`, entry
-`@decaf-ts/harness-studio-workflows/ui`). It loads the workflow list and the agent profiles, edits one
-`WorkflowDocument` through the stage, the edge editor and the block inspector, and drives
-validate/save/publish/run/resume/restore against `HarnessUiApi`. Styling comes from
-`harnessWorkflowCanvasTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
-`@Dynamic()` and OnPush, and follows the media service's dark palette.
+`@decaf-ts/harness-studio-workflows/ui`). It loads the workflow list, the agent profiles and the
+trigger state, edits one `WorkflowDocument` through the stage, the edge editor and the block
+inspector, and drives validate/save/publish/run/resume/restore and the trigger switch against
+`HarnessUiApi`. Styling comes from `harnessWorkflowCanvasTheme` (`theme.ts`); the component
+implements `IDecafComponent`, carries `@Dynamic()` and OnPush, and follows the media service's
+dark palette.
 
 The body has three regions in order, stacked below `md` with the list first: `side`
 (`data-testid="workflow-side"`: the `Workflows` list with its search filter and trigger kind, then
-`Runs`), `canvas` (`workflow-canvas-region`: name field, the bar with the meta line and the held /
-`+ node` controls, stage, connections, validation and run) and `inspector`
+`Runs`), `canvas` (`workflow-canvas-region`: name field, the bar with the meta line, the trigger
+switch, held and `+ node` controls, stage, connections, validation and run) and `inspector`
 (`workflow-inspector-region`, the block inspector). The header shows the workflow name (`h1`), the
 mix badge, and, to the right, the versions button, New, Save, Validate, Run test and Publish last.
 Run test starts the draft with the run input under the canvas; the start button no longer sits
@@ -34,18 +35,20 @@ only the shared `IDecafComponent` surface (`className`, `elementClass`, `uid`, `
 
 Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `selected`, `doc`, `name`,
 `selectedNodeId`, `addMenuOpen`, `versions`, `versionsMenuOpen`, `triggers`, `waitingRuns`,
+`triggerView`, `savingTrigger`, `boardColumns`, `boardSources`, `listsFailed`,
 `runsTotal`, `listFilter`, `creating`, `validation`, `run`, `live`, `runs`, `runInput`, `starting`,
 `cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computed: `mix`, `selectedNode`,
 `stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`,
 `sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
 `versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
-`edgeToOptions`. Readonly array: `palette`, `blockMenuItems`, `edgeBranchOptions`. Public methods:
+`edgeToOptions`, `triggerSwitch`, `canToggleTrigger`, `hasPublished`. Readonly array: `palette`,
+`blockMenuItems`, `edgeBranchOptions`. Public methods:
 `ngOnInit`, `ngOnDestroy`, `select`, `choose`, `reloadRuns`, `loadMoreRuns`, `openRun`,
 `openHeldRun`, `restoreVersion`, `restoreFromMenu`, `retry`, `triggerKind`, `causeLabel`,
 `formatTime`, `formatClock`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`,
 `newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `patchBlock`,
 `removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`,
-`resume`.
+`resume`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`.
 
 ## Auto-selection order and address
 
@@ -81,6 +84,22 @@ it created a workflow. An address of no workflow resets the editor and shows
 - The `+ node` menu lists the nine `BLOCK_PALETTE` entries in order and adds the chosen kind; a
   trigger block becomes the entry when the document has none. `HarnessBlockPalette` stays exported
   from `src/ui/undrawn/` and is drawn by nobody.
+- **Trigger on the page.** `workflowTrigger(id)` is read when a workflow is selected and again at
+  each `WORKFLOWS_UPDATES` (`all`) and after Publish (`select(fresh)`). When the trigger is not
+  `manual`, the bar shows `workflow-trigger-switch` (`ngx-decaf-checkbox [switcher]="true"`,
+  label `trigger.switch`, checked from `on`, disabled while the workflow was never published or a
+  save is in flight) and `workflow-trigger-badge` (`trigger.paused` warning, `trigger.on` success,
+  `trigger.off` light). A toggle sends `setWorkflowTrigger(id, { on, atOnce, perHour })`; a `401`
+  opens the shared approval question (`workflow-approval`) and repeats the same body with the
+  chosen credential; any other failure lands in `workflow-alert`. Limits changed in the inspector
+  emit `limits` and take the same path keeping `on`. The trigger block on the stage shows its
+  sentence in `node-says` (`nodeTriggerText`, from `triggerSentence` of `block-mix.ts`).
+- When the first block (`kind === "trigger"`) is selected, the canvas reads `boardColumns(projectId)`
+  and `boardSourceSettings(projectId)` once per workflow/project and feeds them to the inspector as
+  `columns`/`sources`; a failure of either clears both and sets `listsFailed`, which the inspector
+  reports with `trigger.listsFailed`. Switching workflow or resetting clears the trigger view, lists
+  and flags.
+- The inspector's `openRun` output calls `openRun(runId)`, opening the run an event started.
 
 ## Run lifecycle
 
@@ -98,16 +117,19 @@ its event history. Events for another run are ignored.
 
 `workflows`, `agents`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
 `publishWorkflow`, `workflowVersions`, `restoreWorkflowVersion`, `workflowRunsPage`, `workflowRun`,
-`workflowRunEvents`, `workflowTriggers`, `runWorkflow`, `cancelWorkflowRun` and
+`workflowRunEvents`, `workflowTriggers`, `workflowTrigger`, `setWorkflowTrigger`, `boardColumns`,
+`boardSourceSettings`, `runWorkflow`, `cancelWorkflowRun` and
 `resumeWorkflowRun`, with the request bodies the component declares. The canvas never fetches
 directly; the `HarnessUiApi` token supplies the client, and `HARNESS_PAGE_UPDATES` the updates
 entry. `HARNESS_WORKFLOW_CONFIRM` (`confirm.ts`) is the restore question, overridden in tests.
+`setWorkflowTrigger` rides the same approval flow as `runWorkflow` (`DcfHarnessApprovalService`),
+carrying the pin/token headers only when present.
 
 ## i18n
 
 Every rendered label resolves through `DcfTranslatePipe` under the `harness.workflow.*` namespace
 (title, badge, meta, action, field, stage, edges, validation, run, runs, list, versions, cause,
-trigger.kind, held, error). The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
+trigger.*, held, error). The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
 
 ## data-testid contract
 
@@ -123,7 +145,7 @@ trigger.kind, held, error). The keys live in `src/frontend/src/assets/i18n/{en,p
   `workflow-run-pending`, `workflow-run-error`, `workflow-run-blocks`, `workflow-run-logs`,
   `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`,
   `workflow-stage-scroll`, `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`,
-  `workflow-node-selected`.
+  `workflow-node-selected`, `workflow-trigger-switch`, `workflow-trigger-badge`.
 - Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,
   `workflow-log-entry-<seq>`, `workflow-log-<nodeId>`, `workflow-log-output-<nodeId>`,
   `workflow-log-error-<nodeId>`, `workflow-node-<id>`, `workflow-chip-<id>`,
@@ -135,7 +157,7 @@ The menu rows are the buttons themselves: query `[data-testid="workflow-add-bloc
 selected badge carries `data-testid="workflow-node-selected"`. The selected workflow chip carries
 `data-selected="true"`; node cards expose `data-state` (`selected` / `held`) plus `data-block-kind`
 and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`, `node-gate`,
-`node-io`, `port-in` and `port-out`; the legend swatches use `data-slot="swatch"`, the mix badge
+`node-io`, `node-says`, `port-in` and `port-out`; the legend swatches use `data-slot="swatch"`, the mix badge
 `data-slot="badge"`, the run chip id `data-slot="run-chip-id"`, the run cause
 `data-slot="run-chip-cause"` and error log lines `data-slot="log-line-error"`.
 
@@ -163,6 +185,14 @@ and `data-tone`; node anatomy uses `data-slot` values `node-kind`, `node-status`
   of `theme.body`. The per-block cost table stays native (sr-only caption, column `scope`).
 - **The selected node's kind tag uses `theme.nodeKindActive`**; the muted `theme.nodeKind` falls
   below 4.5:1 on the selected tint and stays for unselected nodes.
+- **The trigger switch stays off the bar for `manual` triggers and is disabled until the workflow
+  has a published version** (`canToggleTrigger`); never enable it on an unpublished draft just
+  because the server would refuse it. A `401` of `setWorkflowTrigger` must go through
+  `approval.request` and repeat the same `{ on, atOnce, perHour }`; a non-`401` failure belongs in
+  the `workflow-alert` area, never swallowed.
+- **Trigger lists are read only when the trigger block is selected, with `forkJoin`, and failures
+  leave both lists empty with `listsFailed` true** so the inspector keeps the values named by the
+  document and says the lists could not be read.
 
 ## Spec and gates
 
@@ -175,5 +205,7 @@ npm run test:frontend -- '../../../plugins/studio-workflows/src/ui/**/*.spec.ts'
 The spec proves the auto-selection guards, the address changes and not-found state, the page map in
 order (header, list, bar, canvas, inspector), the nine kinds from the `+ node` menu, the runs with
 their causes and pages, the held runs, the versions menu and restore question, the empty state, the
-document mutations, validation, save/publish, the run lifecycle, the history replay, every theme
-slot and record entry through the DOM, and the dark palette reaction.
+document mutations, validation, save/publish, the run lifecycle, the history replay, the trigger
+switch (one PUT, publish-first notice, 401 approval retry, re-read on `WORKFLOWS_UPDATES`, paused
+badge/note, trigger events paged by `moreEvent` and opening their run), every theme slot and record
+entry through the DOM, and the dark palette reaction.

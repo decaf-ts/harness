@@ -1303,16 +1303,71 @@
         "none": "Nenhum com este nome.",
         "title": "Fluxos"
       },
-      "trigger": {
+      "trigger":       {
+        "atOnce": "Execuções ao mesmo tempo",
+        "events": {
+          "empty": "Ainda nada chegou.",
+          "failed": "falhou",
+          "open": "O que recebeu",
+          "run": "Abrir a execução",
+          "skipped": "de fora",
+          "started": "iniciado",
+          "title": "O que este gatilho recebeu",
+          "waiting": "à espera de vaga"
+        },
+        "github": {
+          "action": "Ação",
+          "branch": "Branch",
+          "event": "Evento, como o GitHub o chama",
+          "repository": "Repositório (dono/nome)"
+        },
         "kind": {
           "github": "Pelo GitHub",
+          "label": "Como inicia",
           "manual": "À mão",
           "schedule": "Por horário",
           "task": "Por um cartão",
           "ticket": "Por um ticket"
-        }
-      },
-      "versions": {
+        },
+        "listsFailed": "Não foi possível ler as colunas e as origens.",
+        "next": "Próximo: {time}",
+        "off": "Desligado",
+        "on": "Inicia sozinho",
+        "paused": "Em pausa",
+        "perHour": "Máximo de inícios numa hora",
+        "perHourHelp": "Acima disto entra em pausa e avisa: evita um círculo.",
+        "publishFirst": "A versão publicada é a que inicia. Publique para usar estas alterações.",
+        "says": {
+          "github": "Inicia com \"{event}\" do GitHub.",
+          "manual": "Inicia quando você pede, ou quando recebe um cartão.",
+          "schedule": "Inicia no horário acima.",
+          "taskApproved": "Inicia quando um cartão é aprovado.",
+          "taskCreated": "Inicia quando um cartão é criado.",
+          "taskMoved": "Inicia quando um cartão entra em \"{column}\".",
+          "ticketMoved": "Inicia quando um ticket do {source} muda de estado.",
+          "ticketMovedTo": "Inicia quando um ticket do {source} passa a \"{status}\".",
+          "ticketNew": "Inicia com cada ticket novo do {source}."
+        },
+        "switch": "Iniciar sozinho",
+        "task": {
+          "approved": "é aprovado",
+          "column": "Coluna",
+          "created": "é criado",
+          "event": "Quando um cartão",
+          "label": "Etiqueta",
+          "moved": "entra numa coluna",
+          "source": "Origem"
+        },
+        "ticket": {
+          "event": "Quando um ticket",
+          "moved": "muda de estado",
+          "new": "é novo",
+          "source": "Origem",
+          "status": "Novo estado, vazio é qualquer"
+        },
+        "any": "Qualquer",
+        "zone": "Fuso horário: {zone}"
+      },      "versions": {
         "draft": "Rascunho sobre v{n}",
         "menu": "Versões",
         "never": "Não publicado",

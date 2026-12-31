@@ -30,6 +30,8 @@
  * @property {string} execLegend - Execution group label typography.
  * @property {string} execInput - Execution library field surface, size and focus ring.
  * @property {string} remove - Destructive remove button surface, focus ring and hover.
+ * @property {string} hint - Muted helper text of the trigger section.
+ * @property {string} event - Outcome badge and run button row of one received event.
  * @interface IHarnessBlockInspectorTheme
  * @memberOf module:harness-ui/workflow/harness-block-inspector/theme
  */
@@ -51,6 +53,8 @@ export interface IHarnessBlockInspectorTheme {
   readonly execLegend: string;
   readonly execInput: string;
   readonly remove: string;
+  readonly hint: string;
+  readonly event: string;
 }
 
 /**
@@ -85,4 +89,6 @@ export const harnessBlockInspectorTheme = {
     'rounded-md border border-gray-300 bg-white px-2 py-1.5 text-gray-900 focus:border-primary-500 focus:ring-3 focus:ring-primary-500/20 focus:outline-hidden dark:border-gray-600 dark:bg-gray-900 dark:text-white dark:focus:border-primary-300',
   remove:
     'self-start cursor-pointer rounded-md border border-error-600 bg-transparent px-2.5 py-1.5 text-error-600 hover:bg-error-50 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-2 focus-visible:outline-error-500 dark:border-error-400 dark:text-error-400 dark:hover:bg-error-500/10 dark:focus-visible:outline-error-400',
+  hint: 'm-0 text-[length:calc(var(--dcf-font-size)*12/14)] text-gray-500 dark:text-gray-400',
+  event: 'flex items-center gap-1.5',
 } as const satisfies IHarnessBlockInspectorTheme;

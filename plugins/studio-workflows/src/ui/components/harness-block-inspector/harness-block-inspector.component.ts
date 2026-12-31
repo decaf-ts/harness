@@ -11,17 +11,24 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   ElementRef,
   computed,
   effect,
   inject,
   input,
+  linkedSignal,
   model,
   output,
+  signal,
   untracked,
 } from "@angular/core";
+import { SlicePipe } from "@angular/common";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
+  DcfAlertComponent,
+  DcfBadgeComponent,
   DcfButtonComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -32,9 +39,37 @@ import {
   NgxMediaService,
   generateRandomValue,
 } from "@decaf-ts/for-angular";
+import { DcfCronBuilderComponent } from "@decaf-ts/for-angular/cron";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { WorkflowBlock } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  HarnessUiApi,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import type {
+  BoardColumnView,
+  WorkflowBlock,
+  WorkflowTrigger,
+  WorkflowTriggerEventRow,
+  WorkflowTriggerView,
+} from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsItemComponent,
+  DcfHarnessSettingsRowsComponent,
+  HARNESS_SETTINGS_ROWS_PAGE,
+} from "@decaf-ts/harness-core/ui";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
+import {
+  browserTimeZone,
+  defaultTrigger,
+  normalizeTrigger,
+  sameTrigger,
+  scheduleCronValue,
+  triggerSentence as triggerSentenceOf,
+  TRIGGER_KINDS,
+} from "../block-mix";
+import type { TriggerKind } from "../block-mix";
 import type { IHarnessBlockInspectorTheme } from "./theme";
 import { harnessBlockInspectorTheme } from "./theme";
 
@@ -54,12 +89,20 @@ import { harnessBlockInspectorTheme } from "./theme";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfAlertComponent,
+    DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCronBuilderComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsItemComponent,
+    DcfHarnessSettingsRowsComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
+    SlicePipe,
   ],
   templateUrl: "./harness-block-inspector.component.html",
   styleUrl: "./harness-block-inspector.component.scss",
@@ -84,9 +127,131 @@ export class HarnessBlockInspector implements IDecafComponent {
 
   readonly block = input<WorkflowBlock | undefined>(undefined);
   readonly agents = input<AgentProfileView[]>([]);
+  /** Board columns of the workflow's project, for the "by a card" trigger. */
+  readonly columns = input<readonly BoardColumnView[]>([]);
+  /** Board sources of the workflow's project, for the "by a card" and "by a ticket" triggers. */
+  readonly sources = input<readonly { id: string; title: string }[]>([]);
+  /** Trigger of the workflow as the server shows it, with state, next time and note. */
+  readonly trigger = input<WorkflowTriggerView | undefined>(undefined);
+  /** Whether the workflow has a published version. */
+  readonly published = input(false);
+  /** Whether the columns and sources lists could not be read. */
+  readonly listsFailed = input(false);
   // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
+  /** The two limits of the trigger changed in the inspector. */
+  readonly limits = output<{ atOnce: number; perHour: number }>();
+  /** A received event whose run should be opened on the page. */
+  readonly openRun = output<string>();
+
+  private readonly api = inject(HarnessUiApi);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Whether the inspected block is the trigger block. */
+  readonly isTrigger = computed(() => this.block()?.kind === "trigger");
+  /** Draft trigger of the trigger block, absent read as by hand. */
+  readonly currentTrigger = computed<WorkflowTrigger>(() => normalizeTrigger(this.block()?.trigger));
+  /** Kind of the draft trigger. */
+  readonly triggerKind = computed<TriggerKind>(() => this.currentTrigger().kind as TriggerKind);
+  /** Translation key and values of the sentence that says when the workflow starts. */
+  readonly sentence = computed(() =>
+    triggerSentenceOf(this.currentTrigger(), {
+      columns: this.columns(),
+      sources: this.sources(),
+      listsFailed: this.listsFailed(),
+    })
+  );
+  /** Time zone said in the help of the cron builder. */
+  readonly zone = browserTimeZone();
+  /** Text of the next start, only for a schedule trigger that is on. */
+  readonly nextAtText = computed<string | undefined>(() => {
+    const view = this.trigger();
+    if (!view || !view.on || this.triggerKind() !== "schedule" || view.nextAt === undefined) {
+      return undefined;
+    }
+    const date = new Date(view.nextAt);
+    if (Number.isNaN(date.getTime())) return undefined;
+    return new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+  });
+  /** What keeps the trigger from hearing: the note of the server, else why it paused. */
+  readonly stopMessage = computed(() => {
+    const view = this.trigger();
+    if (!view) return "";
+    return view.note ?? view.paused ?? "";
+  });
+  /** Whether the draft trigger differs from the published one while a version is published. */
+  readonly publishFirst = computed(() => {
+    const view = this.trigger();
+    if (!this.published() || !view) return false;
+    return !sameTrigger(this.block()?.trigger, view.trigger);
+  });
+  /** Options of the trigger kind select. */
+  readonly kindOptions: { value: TriggerKind; text: string }[] = TRIGGER_KINDS.map((kind) => ({
+    value: kind,
+    text: `harness.workflow.trigger.kind.${kind}`,
+  }));
+  /** Options of the card event select. */
+  readonly taskEventOptions: { value: string; text: string }[] = [
+    { value: "created", text: "harness.workflow.trigger.task.created" },
+    { value: "moved", text: "harness.workflow.trigger.task.moved" },
+    { value: "approved", text: "harness.workflow.trigger.task.approved" },
+  ];
+  /** Options of the ticket event select. */
+  readonly ticketEventOptions: { value: string; text: string }[] = [
+    { value: "new", text: "harness.workflow.trigger.ticket.new" },
+    { value: "moved", text: "harness.workflow.trigger.ticket.moved" },
+  ];
+  /** Options of the column select, keeping the column the document names when the list could not be read. */
+  readonly columnOptions = computed<{ value: string; text: string }[]>(() => {
+    const current = this.currentTrigger();
+    const options = this.columns().map((column) => ({ value: column.id, text: column.title }));
+    const named = current.kind === "task" ? current.columnId : undefined;
+    if (named && !options.some((option) => option.value === named)) {
+      options.unshift({ value: named, text: named });
+    }
+    return options;
+  });
+  /** Options of the card source select, with "Any" first. */
+  readonly sourceOptions = computed<{ value: string; text: string }[]>(() => {
+    const current = this.currentTrigger();
+    const options = [
+      { value: "", text: "harness.workflow.trigger.any" },
+      ...this.sources().map((source) => ({ value: source.id, text: source.title })),
+    ];
+    const named = current.kind === "task" ? current.source : undefined;
+    if (named && !options.some((option) => option.value === named)) {
+      options.push({ value: named, text: named });
+    }
+    return options;
+  });
+  /** Options of the ticket source select, keeping the source the document names when the list could not be read. */
+  readonly ticketSourceOptions = computed<{ value: string; text: string }[]>(() => {
+    const current = this.currentTrigger();
+    const options = this.sources().map((source) => ({ value: source.id, text: source.title }));
+    const named = current.kind === "ticket" ? current.source : undefined;
+    if (named && !options.some((option) => option.value === named)) {
+      options.push({ value: named, text: named });
+    }
+    return options;
+  });
+  /** Cron expression shown by the cron builder. */
+  readonly cronValue = computed(() => scheduleCronValue(this.currentTrigger()));
+  /** At-once limit field text, saved when left. */
+  readonly atOnceDraft = linkedSignal(() => String(this.trigger()?.atOnce ?? 3));
+  /** Per-hour limit field text, saved when left. */
+  readonly perHourDraft = linkedSignal(() => String(this.trigger()?.perHour ?? 20));
+  /** Whether the received-events window is open. */
+  readonly eventsOpen = signal(false);
+  /** Events read by page, newest first. */
+  readonly eventsRows = signal<WorkflowTriggerEventRow[]>([]);
+  /** Whole number of events the trigger received. */
+  readonly eventsTotal = signal(0);
+  /** Why the next page of events could not be read. */
+  readonly eventsMoreError = signal<string | null>(null);
+  /** Whether a page of events is being read. */
+  readonly eventsLoading = signal(false);
+  private eventsPage = 1;
 
   readonly routing = computed(() => {
     const current = this.block();
@@ -202,5 +367,267 @@ export class HarnessBlockInspector implements IDecafComponent {
         .map((entry) => entry.trim())
         .filter(Boolean),
     });
+  }
+
+  /**
+   * @description Write the trigger of the first block, keeping every other field of the block.
+   * @param {WorkflowTrigger} trigger - the new trigger of the block.
+   * @return {void}
+   */
+  patchTrigger(trigger: WorkflowTrigger): void {
+    this.patch({ trigger });
+  }
+
+  /**
+   * @description Choose how the workflow starts and write the default fields of that kind.
+   * @param {unknown} value - the select event detail or bare kind.
+   * @return {void}
+   */
+  setTriggerKind(value: unknown): void {
+    const kind = this.valueOf(value) as TriggerKind;
+    if (!(TRIGGER_KINDS as readonly string[]).includes(kind)) return;
+    this.patchTrigger(defaultTrigger(kind));
+  }
+
+  /**
+   * @description Store the cron expression of the schedule trigger in the browser time zone.
+   * @param {unknown} value - the cron expression emitted by the builder.
+   * @return {void}
+   */
+  setCron(value: unknown): void {
+    this.patchTrigger({
+      kind: "schedule",
+      timing: { kind: "cron", expression: this.valueOf(value), timeZone: browserTimeZone() },
+    });
+  }
+
+  /**
+   * @description Change the event of the card trigger.
+   * @summary A column only matters when a card enters a column, so any other event drops it.
+   * @param {unknown} value - `created`, `moved` or `approved`.
+   * @return {void}
+   */
+  setTaskEvent(value: unknown): void {
+    const raw = this.valueOf(value);
+    if (raw !== "created" && raw !== "moved" && raw !== "approved") return;
+    const event: "created" | "moved" | "approved" = raw;
+    const next = { ...this.taskTrigger(), event };
+    if (event !== "moved") delete next.columnId;
+    this.emitTask(next);
+  }
+
+  /**
+   * @description Change the column of the card trigger; an empty value drops it.
+   * @param {unknown} value - the column id.
+   * @return {void}
+   */
+  setTaskColumn(value: unknown): void {
+    this.emitTask({ ...this.taskTrigger(), columnId: this.valueOf(value) });
+  }
+
+  /**
+   * @description Change the source of the card trigger; an empty value is any source.
+   * @param {unknown} value - the source id.
+   * @return {void}
+   */
+  setTaskSource(value: unknown): void {
+    this.emitTask({ ...this.taskTrigger(), source: this.valueOf(value) });
+  }
+
+  /**
+   * @description Change the label of the card trigger; an empty value drops it.
+   * @param {unknown} value - the label.
+   * @return {void}
+   */
+  setTaskLabel(value: unknown): void {
+    this.emitTask({ ...this.taskTrigger(), label: this.valueOf(value) });
+  }
+
+  /**
+   * @description Change the source of the ticket trigger.
+   * @param {unknown} value - the source id.
+   * @return {void}
+   */
+  setTicketSource(value: unknown): void {
+    const next = { ...this.ticketTrigger(), source: this.valueOf(value) };
+    this.emitTicket(next);
+  }
+
+  /**
+   * @description Change the event of the ticket trigger.
+   * @summary The status only matters when a ticket changes its status, so any other event drops it.
+   * @param {unknown} value - `new` or `moved`.
+   * @return {void}
+   */
+  setTicketEvent(value: unknown): void {
+    const raw = this.valueOf(value);
+    if (raw !== "new" && raw !== "moved") return;
+    const event: "new" | "moved" = raw;
+    const next = { ...this.ticketTrigger(), event };
+    if (event !== "moved") delete next.status;
+    this.emitTicket(next);
+  }
+
+  /**
+   * @description Change the status of the ticket trigger; an empty value is any status.
+   * @param {unknown} value - the new status.
+   * @return {void}
+   */
+  setTicketStatus(value: unknown): void {
+    this.emitTicket({ ...this.ticketTrigger(), status: this.valueOf(value) });
+  }
+
+  /**
+   * @description Change one field of the GitHub trigger.
+   * @param {"event" | "action" | "repository" | "branch"} field - the field to change.
+   * @param {unknown} value - the new field text.
+   * @return {void}
+   */
+  setGithub(field: "event" | "action" | "repository" | "branch", value: unknown): void {
+    this.emitGithub({ ...this.githubTrigger(), [field]: this.valueOf(value) });
+  }
+
+  /**
+   * @description Save the two trigger limits when a field is left.
+   * @summary Ignores unreadable numbers and a value that did not change.
+   * @return {void}
+   */
+  saveLimits(): void {
+    const view = this.trigger();
+    if (!view) return;
+    const atOnce = Math.trunc(Number(this.atOnceDraft()));
+    const perHour = Math.trunc(Number(this.perHourDraft()));
+    if (!Number.isFinite(atOnce) || !Number.isFinite(perHour)) return;
+    if (atOnce === view.atOnce && perHour === view.perHour) return;
+    this.limits.emit({ atOnce, perHour });
+  }
+
+  /**
+   * @description Open the window of the events the trigger received and read its first page.
+   * @return {void}
+   */
+  openEvents(): void {
+    const workflowId = this.trigger()?.workflowId;
+    if (!workflowId) return;
+    this.eventsOpen.set(true);
+    this.eventsPage = 1;
+    this.eventsRows.set([]);
+    this.eventsTotal.set(0);
+    this.eventsMoreError.set(null);
+    this.loadEvents(workflowId, 1);
+  }
+
+  /**
+   * @description Close the received-events window.
+   * @return {void}
+   */
+  closeEvents(): void {
+    this.eventsOpen.set(false);
+  }
+
+  /**
+   * @description Read the next page of received events.
+   * @return {void}
+   */
+  moreEvents(): void {
+    const workflowId = this.trigger()?.workflowId;
+    if (!workflowId || this.eventsLoading()) return;
+    this.eventsMoreError.set(null);
+    this.loadEvents(workflowId, this.eventsPage + 1);
+  }
+
+  /**
+   * @description Read the first page of received events again after a failure.
+   * @return {void}
+   */
+  retryEvents(): void {
+    const workflowId = this.trigger()?.workflowId;
+    if (!workflowId || this.eventsLoading()) return;
+    this.eventsMoreError.set(null);
+    this.eventsPage = 1;
+    this.eventsRows.set([]);
+    this.loadEvents(workflowId, 1);
+  }
+
+  /**
+   * @description Close the events window and ask the page to open the run of an event.
+   * @param {string} runId - the run started by the event.
+   * @return {void}
+   */
+  openEventRun(runId: string): void {
+    this.eventsOpen.set(false);
+    this.openRun.emit(runId);
+  }
+
+  /**
+   * @description Badge colour of an event outcome.
+   * @param {string} outcome - `started`, `waiting`, `skipped` or `failed`.
+   * @return {"success" | "primary" | "warning" | "error"} the badge colour.
+   */
+  outcomeColor(outcome: string): "success" | "primary" | "warning" | "error" {
+    switch (outcome) {
+      case "started":
+        return "success";
+      case "waiting":
+        return "primary";
+      case "skipped":
+        return "warning";
+      default:
+        return "error";
+    }
+  }
+
+  private taskTrigger(): Extract<WorkflowTrigger, { kind: "task" }> {
+    const current = this.currentTrigger();
+    return current.kind === "task" ? { ...current } : { kind: "task", event: "created" };
+  }
+
+  private emitTask(next: Extract<WorkflowTrigger, { kind: "task" }>): void {
+    if (!next.columnId) delete next.columnId;
+    if (!next.source) delete next.source;
+    if (!next.label) delete next.label;
+    this.patchTrigger(next);
+  }
+
+  private ticketTrigger(): Extract<WorkflowTrigger, { kind: "ticket" }> {
+    const current = this.currentTrigger();
+    return current.kind === "ticket" ? { ...current } : { kind: "ticket", source: "", event: "new" };
+  }
+
+  private emitTicket(next: Extract<WorkflowTrigger, { kind: "ticket" }>): void {
+    if (!next.status) delete next.status;
+    this.patchTrigger(next);
+  }
+
+  private githubTrigger(): Extract<WorkflowTrigger, { kind: "github" }> {
+    const current = this.currentTrigger();
+    return current.kind === "github" ? { ...current } : { kind: "github", event: "" };
+  }
+
+  private emitGithub(next: Extract<WorkflowTrigger, { kind: "github" }>): void {
+    if (!next.action) delete next.action;
+    if (!next.repository) delete next.repository;
+    if (!next.branch) delete next.branch;
+    this.patchTrigger(next);
+  }
+
+  private loadEvents(workflowId: string, page: number): void {
+    this.eventsLoading.set(true);
+    this.api
+      .workflowTriggerEvents(workflowId, page, HARNESS_SETTINGS_ROWS_PAGE)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (answer) => {
+          this.eventsLoading.set(false);
+          this.eventsPage = page;
+          this.eventsRows.set(page === 1 ? answer.rows : [...this.eventsRows(), ...answer.rows]);
+          this.eventsTotal.set(answer.total);
+          this.eventsMoreError.set(null);
+        },
+        error: (error: unknown) => {
+          this.eventsLoading.set(false);
+          this.eventsMoreError.set(harnessErrorMessage(error));
+        },
+      });
   }
 }
