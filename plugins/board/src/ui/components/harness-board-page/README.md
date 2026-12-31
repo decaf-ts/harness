@@ -116,8 +116,8 @@ branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
 `DELETE /tasks/:id/folder` (`HarnessUiApi.removeTaskFolder`); a refusal (`409`
 with its reason, `403` of a limited device) is the page alert.
 
-The bar reads `boardSourceSettings` once and again after each `Board` update that follows a sync
-of its own. With no source connected (on, binding enabled and key saved) it draws
+The bar reads `boardSourceSettings` with the project of the board, again when the `projectId`
+input changes, and again after each `Board` update that follows the answer of a sync of its own. With no source connected (on, binding enabled and key saved) it draws
 `board-sync-connect` ("Connect a source", to `/settings/board-sources`); otherwise
 `board-sync`, whose label is `harness.board.toolbar.syncOne` with the source title or
 `harness.board.toolbar.syncMany` and whose tooltip is the last sync (`toolbar.lastSync`, else
@@ -389,7 +389,7 @@ Retry). `DcfHarnessBoardTaskService` reads `taskPullRequest` when a task with a 
 opens and when its `revision` or `pullRequestNow` changes, dropping a late answer of another
 task; a task with no pull request draws no pill and no section.
 
-Dynamic: `board-intake-<sourceId>`, `board-card-<taskId>`, `board-action-<name>` (main and menu
+Dynamic: `board-sync-connect`, `board-sync`, `board-sync-sync:<sourceId>`, `board-sync-links`, `board-card-<taskId>`, `board-action-<name>` (main and menu
 rows: `todo`, `in_progress`, `in_review`, `approve`, `retry`, `stop`, `changes`, `review`,
 `remove-folder`, `cancel`), `board-thread-review-<rowId>`.
 

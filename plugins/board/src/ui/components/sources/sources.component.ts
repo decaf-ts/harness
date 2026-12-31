@@ -15,12 +15,14 @@ import {
   type OnInit,
   afterEveryRender,
   computed,
+  effect,
   inject,
   input,
   signal,
   untracked,
   viewChild,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
 import type { FormGroup } from "@angular/forms";
 import { ActivatedRoute } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
@@ -65,7 +67,10 @@ import {
 import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
 import { relativeTime } from "../../helpers/format";
 import { BoardSourcesHandler } from "../../handlers/sources.handler";
-import { DcfHarnessBoardSourcesService } from "../../services/sources.service";
+import {
+  DcfHarnessBoardSourcesService,
+  type SourceFieldError,
+} from "../../services/sources.service";
 import { harnessBoardSourcesTheme, type IHarnessBoardSourcesTheme } from "./theme";
 
 // The fields are drawn by name: the reference keeps the component in the build.
@@ -149,6 +154,12 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
   /** Status mapping row the open menu acts on; kept when the menu closes before the select. */
   private readonly statusMenuRow = signal<number | null>(null);
   private readonly bound = new Map<SourceFormKind, { group: FormGroup; subscription: { unsubscribe(): void } }>();
+  /** Language of the window: a change redraws the direction options translated. */
+  private readonly language = toSignal(this.translate.onLangChange, { initialValue: null });
+  /** Control carrying the server refusal of the last save, to clear it on the next one. */
+  private errorControl: { setErrors(errors: Record<string, unknown> | null): void; errors: Record<string, unknown> | null } | null = null;
+  /** Whether the last refused field is shown under a renderer control. */
+  protected readonly fieldErrorApplied = signal(false);
 
   /** Options of the action select of a status mapping row. */
   protected readonly actionOptionList = computed(() =>
@@ -189,6 +200,7 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
 
   /** The reading rules form of the open source. */
   protected readonly rulesModel = computed(() => {
+    this.language();
     const source = this.state.activeSource();
     const epoch = this.state.formEpoch();
     if (!source || epoch < 0) return null;
@@ -241,6 +253,10 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
       this.bindForm("connection", this.connectionRenderer());
       this.bindForm("rules", this.rulesRenderer());
       this.bindForm("fields", this.fieldsRenderer());
+    });
+    effect(() => {
+      const failure = this.state.fieldError();
+      untracked(() => this.applyFieldError(failure));
     });
   }
 
@@ -348,6 +364,26 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
     this.state.patchDraft({ newStatus: textOf(event) });
   }
 
+  /** Puts a status offered by the source into the input of the mapping. */
+  protected pickSuggestion(status: string): void {
+    this.state.patchDraft({ newStatus: status });
+  }
+
+  /** Refusal shown under the field of a card that owns one. */
+  protected fieldErrorAt(...fields: string[]): string {
+    const failure = this.state.fieldError();
+    return failure && fields.includes(failure.field) ? failure.message : "";
+  }
+
+  /** Refusal with no place under a renderer field, shown in the first card. */
+  protected unplacedFieldError(): string {
+    const failure = this.state.fieldError();
+    if (!failure || this.fieldErrorApplied()) return "";
+    if (failure.field === "key" || failure.field === "statusMap") return "";
+    if (failure.field === "fieldMap" && !failure.control) return "";
+    return failure.message;
+  }
+
   /** Keeps the key typed for a replace. */
   protected typeKey(event: unknown): void {
     this.state.typeKey(textOf(event));
@@ -371,6 +407,33 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
   /** Failure shown in the first card when the read failed. */
   protected readError(): string {
     return this.state.loadError() || this.translate.instant("harness.board.sources.failed");
+  }
+
+  private applyFieldError(failure: SourceFieldError | null): void {
+    if (this.errorControl) {
+      const rest: Record<string, unknown> = { ...(this.errorControl.errors ?? {}) };
+      delete rest["server"];
+      this.errorControl.setErrors(Object.keys(rest).length ? rest : null);
+      this.errorControl = null;
+    }
+    if (!failure?.control) {
+      this.fieldErrorApplied.set(false);
+      return;
+    }
+    for (const { group } of this.bound.values()) {
+      const control = group.get(failure.control) as unknown as {
+        setErrors(errors: Record<string, unknown> | null): void;
+        markAsTouched(): void;
+        errors: Record<string, unknown> | null;
+      } | null;
+      if (!control) continue;
+      control.setErrors({ ...(control.errors ?? {}), server: failure.message });
+      control.markAsTouched();
+      this.errorControl = control;
+      this.fieldErrorApplied.set(true);
+      return;
+    }
+    this.fieldErrorApplied.set(false);
   }
 
   private bindForm(kind: SourceFormKind, renderer: DcfRendererComponent | undefined): void {

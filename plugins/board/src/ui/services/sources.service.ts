@@ -70,6 +70,27 @@ export interface SourceNotice {
   readonly params?: Record<string, unknown>;
 }
 
+/** Field of the server refusal, when the message names it. */
+export interface SourceFieldError {
+  readonly field: string;
+  readonly control?: string;
+  readonly message: string;
+}
+
+/** Field of the server refusal, when the message names it. */
+function fieldErrorOf(message: string): SourceFieldError | null {
+  if (/give the key first/i.test(message)) return { field: "key", message };
+  const match =
+    /^config field "([^"]+)"/.exec(message) ?? /^The "([^"]+)" field/.exec(message);
+  if (!match) return null;
+  const raw = match[1];
+  if (raw.startsWith("fieldMap.")) {
+    return { field: "fieldMap", control: raw.slice("fieldMap.".length), message };
+  }
+  if (raw.startsWith("statusMap")) return { field: "statusMap", message };
+  return { field: raw, control: raw, message };
+}
+
 function statusOf(error: unknown): number | undefined {
   const status = (error as { status?: unknown } | null)?.status;
   return typeof status === "number" ? status : undefined;
@@ -219,6 +240,8 @@ export class DcfHarnessBoardSourcesService {
   /** Failure of the read, as the server said it (a `403` names the limited device). */
   readonly loadError = signal("");
   readonly actionError = signal("");
+  /** Refusal under a field of the open source; cleared by the next edit. */
+  readonly fieldError = signal<SourceFieldError | null>(null);
   readonly notice = signal<SourceNotice | null>(null);
   readonly busy = signal(false);
   readonly logRows = signal<readonly BoardSourceLogRow[]>([]);
@@ -336,9 +359,21 @@ export class DcfHarnessBoardSourcesService {
       const list = sources ?? [];
       this.sources.set(list);
       this.columns.set(columns ?? []);
+      const previousDrafts = this.drafts();
+      const previousBaselines = this.baselines();
+      const previousSources = new Map(this.sources().map((source) => [source.sourceId, source]));
       const drafts: Record<string, SourceDraft> = {};
-      for (const source of list) drafts[source.sourceId] = draftOf(source);
-      this.baselines.set(drafts);
+      for (const source of list) {
+        const old = previousDrafts[source.sourceId];
+        const oldBase = previousBaselines[source.sourceId];
+        const oldSource = previousSources.get(source.sourceId);
+        // A quiet read (a plugin turned on, a connection removed) keeps what was typed in another tab.
+        const dirty = old && oldBase && oldSource && fingerprint(oldSource, old) !== fingerprint(oldSource, oldBase);
+        drafts[source.sourceId] = quiet && dirty ? old : draftOf(source);
+      }
+      this.baselines.set(
+        Object.fromEntries(list.map((source) => [source.sourceId, draftOf(source)]))
+      );
       this.drafts.set(drafts);
       this.formEpoch.update((value) => value + 1);
       if (this.activeIndex() >= list.length) this.activeIndex.set(0);
@@ -393,6 +428,7 @@ export class DcfHarnessBoardSourcesService {
     const source = this.activeSource();
     const draft = this.draft();
     if (!source || !draft) return;
+    this.fieldError.set(null);
     this.drafts.update((all) => ({
       ...all,
       [source.sourceId]: { ...draft, ...patch },
@@ -517,6 +553,7 @@ export class DcfHarnessBoardSourcesService {
     this.busy.set(true);
     this.notice.set(null);
     this.actionError.set("");
+    this.fieldError.set(null);
     const key = draft.key.trim();
     const projectId = this.scope() || undefined;
     const body = {
@@ -534,8 +571,13 @@ export class DcfHarnessBoardSourcesService {
       this.notice.set({ tone: "success", key: "harness.board.sources.saved" });
     } catch (error: unknown) {
       const why = harnessErrorMessage(error);
-      if (statusOf(error) === 403) this.actionError.set(why);
-      else this.actionError.set(why);
+      if (statusOf(error) === 403) {
+        this.actionError.set(why);
+      } else {
+        const field = fieldErrorOf(why);
+        if (field) this.fieldError.set(field);
+        else this.actionError.set(why);
+      }
     } finally {
       this.busy.set(false);
     }
@@ -599,10 +641,11 @@ export class DcfHarnessBoardSourcesService {
    */
   async moreLog(): Promise<void> {
     const source = this.activeSource();
-    if (!source || this.logLoading() || this.logMoreError()) return;
+    if (!source || this.logLoading()) return;
     if (this.logRows().length >= this.logTotal()) return;
     const turn = this.logTurn;
     const next = this.logPage() + 1;
+    this.logMoreError.set(null);
     this.logLoading.set(true);
     try {
       const page = await firstValueFrom(

@@ -368,8 +368,7 @@
         "title": "Trazer tickets",
         "field": "Endereços, um por linha",
         "bring": "Trazer",
-        "refused": "Estes não entraram:",
-        "failed": "Ainda não há origem ligada. Ligue uma nas configurações."
+        "refused": "Estes não entraram:"
       },
       "toolbar": {
         "syncOne": "Sincronizar {name}",

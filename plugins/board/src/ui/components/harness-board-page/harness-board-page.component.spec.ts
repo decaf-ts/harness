@@ -300,6 +300,7 @@ describe('HarnessBoardPage', () => {
 
     const fixture = mount({ projectId: 'proj-42' });
     const root = harnessRoot(fixture);
+    expect(api.boardSourceSettings).toHaveBeenCalledWith('proj-42');
     const sync = buttonByText(fixture, 'harness.board.toolbar.syncMany');
     expect(sync).not.toBeNull();
     expect(buttonByText(fixture, 'harness.board.toolbar.connect')).toBeNull();
@@ -336,6 +337,70 @@ describe('HarnessBoardPage', () => {
     menuRow(singleRoot, 'board-sync-sync')?.click();
     single.detectChanges();
     expect(api.boardIntake).toHaveBeenLastCalledWith('jira', undefined);
+  });
+
+  it('reads the sources again when the project changes', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.boardSourceSettings.mockImplementation((projectId?: string) =>
+      of([
+        boardSourceSettingsView({
+          sourceId: projectId === 'proj-2' ? 'github' : 'jira',
+          title: projectId === 'proj-2' ? 'GitHub' : 'Jira',
+          on: true,
+          binding: { id: 'b', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
+
+    const fixture = mount({ projectId: 'proj-1' });
+    fixture.detectChanges();
+    expect(api.boardSourceSettings).toHaveBeenLastCalledWith('proj-1');
+    expect(buttonByText(fixture, 'harness.board.toolbar.syncOne name=Jira')).not.toBeNull();
+
+    fixture.componentRef.setInput('projectId', 'proj-2');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    expect(api.boardSourceSettings).toHaveBeenLastCalledWith('proj-2');
+    expect(buttonByText(fixture, 'harness.board.toolbar.syncOne name=GitHub')).not.toBeNull();
+  });
+
+  it('an update before the sync answers does not take the settings read of the sync', async () => {
+    api.board.mockReturnValue(of(boardView([])));
+    api.boardSourceSettings.mockReturnValue(
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: { id: 'b-jira', enabled: true, keySaved: true, config: boardSourceConfig() },
+        }),
+      ])
+    );
+    const pending = new Subject<{ sourceId: string; imported: number; skipped: number; refused: never[] }>();
+    api.boardIntake.mockReturnValue(pending.asObservable());
+
+    const fixture = mount({ projectId: 'proj-42' });
+    const root = harnessRoot(fixture);
+    const calls = api.boardSourceSettings.mock.calls.length;
+    buttonByText(fixture, 'harness.board.toolbar.syncOne name=Jira')?.click();
+    fixture.detectChanges();
+    menuRow(root, 'board-sync-sync')?.click();
+    fixture.detectChanges();
+    expect(api.boardIntake).toHaveBeenCalledTimes(1);
+
+    // An unrelated update arriving while the sync is in flight is not the one of this sync.
+    boardChanged();
+    fixture.detectChanges();
+    expect(api.boardSourceSettings.mock.calls.length).toBe(calls);
+
+    pending.next({ sourceId: 'jira', imported: 1, skipped: 0, refused: [] });
+    pending.complete();
+    fixture.detectChanges();
+    boardChanged();
+    fixture.detectChanges();
+    expect(api.boardSourceSettings).toHaveBeenLastCalledWith('proj-42');
+    expect(api.boardSourceSettings.mock.calls.length).toBe(calls + 1);
   });
 
   it('brings tickets by address', () => {

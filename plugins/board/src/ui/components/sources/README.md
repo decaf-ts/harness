@@ -22,7 +22,10 @@ of `BoardSourcesLayoutModel`; this component draws the tabs of the sources and t
 - Card "Status mapping" (`harness.board.sources.statusMap`), only while connected: one row per
   line (`data-testid="board-source-status-row"`) with the two selects (column, action) and a
   `...` menu with Remove; under them the input (`data-testid="board-source-status-input"`) and
-  Add. The help is `harness.board.sources.statusMapHelp`.
+  Add, then the statuses the server saw (`source.statuses`) as a list of buttons
+  (`data-testid="board-source-status-suggestions"`, one `board-source-status-suggestion` each)
+  that put the status into the input; a status not in the list can still be typed. The help is
+  `harness.board.sources.statusMapHelp`.
 - Card "Field mapping" (`harness.board.sources.fieldMap`), only Jira and while connected:
   `BoardFieldMapForm` drawn by `ngx-decaf-renderer`.
 - Card "What was done lately" (`harness.board.sources.log`), only while connected: a paged
@@ -47,9 +50,13 @@ values into the open draft, so the layout's Save button knows when something cha
 One Save sends the whole config in one `PUT /board/sources/:sourceId/settings`: the values of the
 four forms and the status mapping are laid over the config that was read, so fields this screen
 does not draw (write back, evidence) are kept. The typed key leaves the page memory after the
-answer. A refused save keeps what was typed and shows the reason; a `403` shows the reason of the
-limited device in the alert over the cards. Test and Save answers appear in a closable
-`ngx-decaf-alert` (`data-testid="board-sources-notice"`).
+answer. A refused save keeps what was typed and shows the reason under the field the server names
+(the control of the renderer form, or an inline `data-testid="board-source-field-error"` under
+the key, status map, field map or first card); the alert over the cards
+(`data-testid="board-sources-alert"`) is for a `403` of a limited device and for failures that
+name no field. Test and Save answers appear in a closable `ngx-decaf-alert`
+(`data-testid="board-sources-notice"`). A quiet read (a plugin turned on, a connection removed,
+a reload in the background) keeps what was typed in a tab that has unsaved edits.
 
 ## Texts
 

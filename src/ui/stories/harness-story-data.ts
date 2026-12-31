@@ -72,6 +72,8 @@ import {
   agenticRunView,
   agenticSessionEvent,
   boardColumn,
+  boardSourceConfig,
+  boardSourceSettingsView,
   boardView,
   blockMix,
   createHarnessApi,
@@ -97,6 +99,7 @@ import {
 } from '@harness/testing/harness-fixtures';
 
 const STORY_NOW = 1_700_000_000_000;
+const MINUTE = 60_000;
 const HOUR = 3_600_000;
 const DAY = 86_400_000;
 
@@ -1996,9 +1999,59 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
   const rich = {
     board: () => of(boardView(boardColumns(allTasks), boardSourcesValue())),
     boardSources: () => of(boardSourcesValue()),
+    boardSourceSettings: () =>
+      of([
+        boardSourceSettingsView({
+          sourceId: 'jira',
+          title: 'Jira',
+          on: true,
+          binding: {
+            id: 'binding-jira',
+            enabled: true,
+            keySaved: true,
+            config: boardSourceConfig({
+              baseUrl: 'https://orbit.atlassian.net',
+              username: 'mara@orbit.dev',
+              projectKeys: ['OPS'],
+              direction: 'both',
+            }),
+          },
+          last: { at: STORY_NOW - 5 * MINUTE, ok: true },
+          statuses: ['To Do', 'In Progress', 'Done'],
+        }),
+        boardSourceSettingsView({
+          sourceId: 'github',
+          title: 'GitHub Issues',
+          on: true,
+          binding: {
+            id: 'binding-github',
+            enabled: true,
+            keySaved: true,
+            config: boardSourceConfig({ owner: 'decaf-ts', repo: 'harness', direction: 'pull' }),
+          },
+          last: { at: STORY_NOW - 20 * MINUTE, ok: true },
+          statuses: ['open', 'closed'],
+        }),
+      ]),
+    boardSourceLog: () => of({ rows: [], total: 0 }),
+    boardLinks: (body: { links: string[] }) =>
+      of({
+        imported: body.links.map((link, index) =>
+          taskView({
+            id: `task-link-${index + 1}`,
+            title: `Imported: ${link}`,
+            status: 'backlog',
+            priority: 'medium',
+            projectId: 'project-ops',
+            source: 'jira',
+          })
+        ),
+        refused: [],
+      }),
     boardIntake: (sourceId: string) =>
       of({
         sourceId,
+        refused: [],
         imported: [
           taskView({
             id: 'task-intake-1',

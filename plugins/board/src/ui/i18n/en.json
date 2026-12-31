@@ -368,8 +368,7 @@
         "title": "Bring tickets",
         "field": "Addresses, one in each line",
         "bring": "Bring",
-        "refused": "These did not enter:",
-        "failed": "There are no connected sources yet. Connect one in the settings."
+        "refused": "These did not enter:"
       },
       "toolbar": {
         "syncOne": "Sync {name}",

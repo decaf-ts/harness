@@ -188,6 +188,12 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(byId("board-source-rules-form")!.querySelector('input[name="jql"]')).toBeTruthy();
     expect(byId("board-source-status-map")).toBeTruthy();
     expect(byId("board-source-status-help")!.textContent).toContain("column is guessed");
+    const suggestions = byId("board-source-status-suggestions")!;
+    expect(
+      [...suggestions.querySelectorAll('[data-testid="board-source-status-suggestion"]')].map((button) =>
+        button.textContent!.trim()
+      )
+    ).toEqual(["To Do", "In Progress", "Done"]);
     expect(byId("board-source-field-map")).toBeTruthy();
     expect(byId("board-source-log-empty")).toBeTruthy();
 
@@ -318,11 +324,22 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
     await type(base, "http://orbit.example.com");
     await click(buttonByText("Save changes"));
-    await until(() => expect(byId("board-sources-alert")).not.toBeNull());
-    expect(byId("board-sources-alert")!.textContent).toContain('config field "baseUrl" must use https');
+    await until(() =>
+      expect(byId("board-source-connection")!.textContent).toContain('config field "baseUrl" must use https')
+    );
+    expect(byId("board-sources-alert")).toBeNull();
     const kept = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
     expect(kept.value).toBe("http://orbit.example.com");
     expect((buttonByText("Save changes")! as HTMLButtonElement).disabled).toBe(false);
+
+    // A refusal of a limited device is not a field one: it reads in the alert over the cards.
+    api.saveBoardSource.mockReturnValueOnce(
+      throwError(() => ({ status: 403, message: "This device may not change the sources" }))
+    );
+    await type(base, "http://orbit.example.com/changed");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(byId("board-sources-alert")).not.toBeNull());
+    expect(byId("board-sources-alert")!.textContent).toContain("This device may not change the sources");
   });
 
   it("a mapped status can be added, changed and removed", async () => {
@@ -414,6 +431,93 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(api.boardSourceLog).toHaveBeenLastCalledWith("jira", { projectId: undefined, page: 2, limit: 60 });
     expect(state.logRows().map((row) => row.id)).toEqual(["r1", "r2"]);
     expect(state.logRows()[1].outcome).toBe("skipped");
+  });
+
+  it("the log reads the next page again after a failed one", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.boardSourceLog
+      .mockReturnValueOnce(
+        of({
+          rows: [boardSourceLogRow({ id: "r1", outcome: "created", text: "SAA-1 imported" })],
+          total: 2,
+        })
+      )
+      .mockReturnValueOnce(throwError(() => ({ status: 500, message: "log unavailable" })))
+      .mockReturnValueOnce(
+        of({
+          rows: [boardSourceLogRow({ id: "r2", outcome: "updated", text: "SAA-2 changed" })],
+          total: 2,
+        })
+      );
+    await mount();
+    await until(() => expect(byId("settings-rows-retry")).not.toBeNull());
+    const state = TestBed.inject(DcfHarnessBoardSourcesService);
+    expect(state.logMoreError()).toContain("log unavailable");
+    expect(api.boardSourceLog).toHaveBeenCalledTimes(2);
+    await click(byId("settings-rows-retry"));
+    await until(() => expect(api.boardSourceLog).toHaveBeenCalledTimes(3));
+    expect(api.boardSourceLog).toHaveBeenLastCalledWith("jira", { projectId: undefined, page: 2, limit: 60 });
+    expect(state.logRows().map((row) => row.id)).toEqual(["r1", "r2"]);
+    expect(state.logMoreError()).toBeNull();
+  });
+
+  it("a quiet read keeps what was typed in another tab", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira(), github()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    const state = TestBed.inject(DcfHarnessBoardSourcesService);
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://orbit.example.com");
+    await click(tabButton("GitHub"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github"));
+    await state.load(true);
+    await settle();
+    expect(state.drafts()["jira"]!.connection.baseUrl).toBe("https://orbit.example.com");
+  });
+
+  it("direction options follow the language of the window", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("pt", {
+      harness: {
+        board: {
+          sources: {
+            both: "Ler e escrever",
+            pull: "Só ler",
+            push: "Só escrever",
+          },
+        },
+      },
+    });
+    translate.use("pt");
+    await settle();
+    await settle();
+    const direction = byId("board-source-rules-form")!.querySelector<HTMLElement>("ngx-decaf-select [role=combobox]");
+    expect(direction).toBeTruthy();
+    direction!.click();
+    await settle();
+    const labels = all('[role="option"]').map((option) => option.textContent!.trim());
+    expect(labels).toEqual(expect.arrayContaining(["Ler e escrever", "Só ler", "Só escrever"]));
   });
 
   it("removing asks first", async () => {

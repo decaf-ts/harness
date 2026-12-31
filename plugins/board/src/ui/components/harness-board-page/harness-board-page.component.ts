@@ -772,13 +772,16 @@ export class HarnessBoardPage implements IDecafComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.approval.release());
-    this.loadSourceSettings();
+    effect(() => {
+      const projectId = this.projectId();
+      untracked(() => this.loadSourceSettings(projectId));
+    });
     const updates = inject(HARNESS_PAGE_UPDATES);
     const stopUpdates = updates.observe(BOARD_UPDATES, "all", () => {
       this.reload();
       if (this.ownSync) {
         this.ownSync = false;
-        this.loadSourceSettings();
+        this.loadSourceSettings(this.projectId());
       }
     });
     this.destroyRef.onDestroy(stopUpdates);
@@ -2605,13 +2608,13 @@ export class HarnessBoardPage implements IDecafComponent {
     if (this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
-    this.ownSync = true;
     this.api
       .boardIntake(sourceId, this.projectId() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (result) => {
           this.busy.set(false);
+          this.ownSync = true;
           const leftOut = result.refused?.length ?? result.skipped ?? 0;
           if (leftOut > 0) {
             this.actionError.set(
@@ -2629,9 +2632,9 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   /** Reads the settings of the board sources of the project. */
-  private loadSourceSettings(): void {
+  private loadSourceSettings(projectId: string | null | undefined): void {
     this.api
-      .boardSourceSettings(this.projectId() ?? undefined)
+      .boardSourceSettings(projectId ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (rows) => this.sourceSettings.set(rows ?? []),
