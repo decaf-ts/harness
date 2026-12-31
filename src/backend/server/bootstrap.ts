@@ -2654,6 +2654,7 @@ export async function bootstrapHarnessServer(
         sessions,
         jobs: Service.get<HarnessJobService>("harness-jobs"),
         subagents: Service.get<SubagentService>("harness-subagents"),
+        tasks: Service.get<TaskService>("harness-tasks"),
       },
       context
     )

@@ -879,6 +879,7 @@ export class TaskService extends Service {
    * @param {string} [filter.chain] - restrict to the tasks of one chain of requests.
    * @param {string} [filter.sessionId] - restrict to the main tasks of one conversation and all tasks below them.
    * @param {readonly string[]} [filter.sessionIds] - restrict to the main tasks of these conversations and all tasks below them, in place of one id.
+   * @param {string} [filter.requesterSessionId] - restrict to the tasks one conversation asked for; read by the query.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<TaskView[]>} matching tasks ordered by board order.
    */
@@ -893,15 +894,29 @@ export class TaskService extends Service {
       chain?: string;
       sessionId?: string;
       sessionIds?: readonly string[];
+      requesterSessionId?: string;
     } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<TaskView[]> {
-    const rows = (await this.tasks()
-      .select()
-      .execute(...args)) as Task[];
-    const dependencies = (await this.dependencies()
-      .select()
-      .execute(...args)) as TaskDependency[];
+    const requester = filter.requesterSessionId;
+    const rows = (requester
+      ? await this.tasks()
+          .select()
+          .where(Condition.attr<Task>("requesterSessionId").eq(requester))
+          .execute(...args)
+      : await this.tasks().select().execute(...args)) as Task[];
+    const dependencies = (rows.length
+      ? requester
+        ? await this.dependencies()
+            .select()
+            .where(
+              Condition.attr<TaskDependency>("taskId").in(
+                rows.map((row) => row.id)
+              )
+            )
+            .execute(...args)
+        : await this.dependencies().select().execute(...args)
+      : []) as TaskDependency[];
     const statusById = new Map(rows.map((row) => [row.id, row.status]));
     const subtasks = new Map<string, { done: number; total: number }>();
     for (const row of rows) {
@@ -978,6 +993,58 @@ export class TaskService extends Service {
           ...(subtasks.has(row.id) ? { subtasks: subtasks.get(row.id) } : {}),
         })
       );
+  }
+
+  /**
+   * @description Read the open main task of one conversation
+   * @summary Queries the rows of the conversation by its `sessionId`; the open main task is the
+   * work, code or talk row without a parent that did not end. No other task is read.
+   * @param {string} sessionId - the conversation id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskView | undefined>} the open main task, or undefined when the conversation has none open.
+   * @category Tasks
+   */
+  async mainTaskOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskView | undefined> {
+    const id = optionalText(sessionId, "sessionId", 120);
+    if (!id) return undefined;
+    const rows = (await this.tasks()
+      .select()
+      .where(Condition.attr<Task>("sessionId").eq(id))
+      .execute(...args)) as Task[];
+    const main = rows.find((row) => {
+      if (row.parentId) return false;
+      if (row.status === "done" || row.status === "cancelled") return false;
+      const kind = row.kind ?? "work";
+      return kind === "work" || kind === "code" || kind === "talk";
+    });
+    return main ? this.view(main, undefined, { finished: false }) : undefined;
+  }
+
+  /**
+   * @description Read the dependencies of some tasks by their task ids
+   * @summary Queries only the dependency rows whose `taskId` is one of the given ids; no task row is read.
+   * @param {readonly string[]} taskIds - the task ids whose dependencies are read.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<TaskDependency[]>} the dependency rows of those tasks.
+   * @category Tasks
+   */
+  async dependenciesOfIds(
+    taskIds: readonly string[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<TaskDependency[]> {
+    const ids = [
+      ...new Set(
+        taskIds.filter((id) => typeof id === "string" && id.length > 0)
+      ),
+    ];
+    if (!ids.length) return [];
+    return (await this.dependencies()
+      .select()
+      .where(Condition.attr<TaskDependency>("taskId").in(ids))
+      .execute(...args)) as TaskDependency[];
   }
 
   /**
@@ -3235,9 +3302,10 @@ export class TaskService extends Service {
     const key = optionalText(taskId, "taskId", 120);
     if (!key) throw new TaskNotFoundError("A task id is required");
     await this.row(key, ...args);
-    const rows = ((await this.messages()
+    const rows = (await this.messages()
       .select()
-      .execute(...args)) as TaskMessage[]).filter((row) => row.taskId === key);
+      .where(Condition.attr<TaskMessage>("taskId").eq(key))
+      .execute(...args)) as TaskMessage[];
     return rows
       .sort((left, right) =>
         left.createdAt !== right.createdAt

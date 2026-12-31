@@ -2026,7 +2026,9 @@ export class WorkspaceRegistry extends Service {
   /**
    * @description Count the questions and approvals this server can answer, per session
    * @summary A request another server of the same data root waits for is not counted:
-   * no answer or end of it ever reaches this one.
+   * no answer or end of it ever reaches this one. A request of the work
+   * conversation of a talk counts for the conversations above it too, by
+   * `talkAskerOf` of the task flow, at most 32 steps.
    * @param {...MaybeContextualArg} args - contextual arguments for logging.
    * @return {Map<string, number>} pending count by session id.
    * @private
@@ -2047,8 +2049,28 @@ export class WorkspaceRegistry extends Service {
         ...args
       ),
     ];
+    const askerOf = this.readLive<
+      { talkAskerOf?: (sessionId: string) => string | undefined },
+      (sessionId: string) => string | undefined
+    >(
+      "harness-task-flow",
+      (flow) => (sessionId) =>
+        typeof flow?.talkAskerOf === "function"
+          ? flow.talkAskerOf(sessionId)
+          : undefined,
+      () => undefined,
+      ...args
+    );
     for (const { sessionId } of requests) {
-      if (sessionId) counts.set(sessionId, (counts.get(sessionId) ?? 0) + 1);
+      if (!sessionId) continue;
+      counts.set(sessionId, (counts.get(sessionId) ?? 0) + 1);
+      const seen = new Set<string>([sessionId]);
+      let above = askerOf(sessionId);
+      for (let step = 0; above && step < 32 && !seen.has(above); step += 1) {
+        seen.add(above);
+        counts.set(above, (counts.get(above) ?? 0) + 1);
+        above = askerOf(above);
+      }
     }
     return counts;
   }

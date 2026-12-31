@@ -431,6 +431,42 @@ describe('DcfHarnessChatToolComponent', () => {
     }
   });
 
+  it('C48 a talk names the agent and what was asked', async () => {
+    const source = TestBed.inject(HARNESS_CHAT_AGENTS);
+    const dispose = source.bind(async () => [{ callName: 'reviewer', name: 'Code Reviewer' }]);
+    await source.load();
+    try {
+      const talk = row('task_talk', { agent: 'reviewer', message: 'Is the schema ready?' }, {
+        toolOutput: JSON.stringify({ asked: 'Code Reviewer', taskId: 't-1', note: 'The answer arrives by itself.' }),
+      });
+      const button = trigger(talk);
+      expect(button.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Code Reviewer');
+      expect(button.querySelector('[data-slot="target"]')?.textContent?.trim()).toBe('Is the schema ready?');
+      expect(button.querySelector('[data-slot="status"]')?.textContent).toContain('harness.workspace.tools.status.asked');
+      expect(button.getAttribute('aria-label')).toContain('Code Reviewer');
+      const code = row('task_code', { title: 'Change the parser', description: 'Fix it' }, {
+        toolOutput: JSON.stringify({ asked: 'Code Reviewer', agent: 'reviewer', taskId: 't-2', note: 'It is a card now.' }),
+      });
+      const codeButton = trigger(code);
+      expect(codeButton.querySelector('[data-slot="label"]')?.textContent?.trim()).toBe('Code Reviewer');
+      expect(codeButton.querySelector('[data-slot="target"]')?.textContent?.trim()).toBe('Change the parser');
+      expect(codeButton.querySelector('[data-slot="status"]')?.textContent).toContain('harness.workspace.tools.status.asked');
+    } finally {
+      dispose();
+    }
+  });
+
+  it('a refused talk shows the reason', () => {
+    const fixture = row('task_talk', { agent: 'reviewer', message: 'Check the diff' }, {
+      state: 'output-error',
+      error: 'There is nobody you may ask.',
+      open: true,
+    });
+    const button = trigger(fixture);
+    expect(button.querySelector('[data-slot="status"]')?.textContent).toContain('harness.workspace.tools.status.failed');
+    expect(element(fixture).querySelector('[data-slot="error"]')?.textContent).toContain('There is nobody you may ask.');
+  });
+
   it('draws no template whitespace in the title of the opened tool card', () => {
     const fixture = row('fs_read', { path: 'a.ts' }, { toolOutput: 'x', open: true });
     const title = element(fixture).querySelector('[data-slot="title"]')!;

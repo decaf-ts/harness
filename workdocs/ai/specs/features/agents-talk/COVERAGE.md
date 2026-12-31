@@ -95,7 +95,7 @@ What happens at each step when something goes wrong. A number is a criterion of 
 | no known price | the cost is marked, and no cap in money sees it: Teams, criterion 90 | 34 | 34 |
 | very long | made shorter by `src/backend/core/session/CompactionService.ts`; 52 | the same; 29 cuts the answer | 56 |
 | hundreds of rows | 7, 16 | 52 | 16, 56 |
-| a limited device | 9: reads, and is told of a change | an approval of it waits at the computer: slice 7, tests | `403` for the routes; writes to who is there, brings nobody in and reaches no code: 80 |
+| a limited device | 9: reads, and is told of a change | a widening or full-mode approval of it waits at the computer: slice 7, tests | `403` for the routes; writes to who is there, brings nobody in and reaches no code: 80 |
 | code asked while the asked one, the asker or the board goes away | 73 | 73 | slice 8, tests |
 | the person wants to see what was said | it is the conversation | 75 to 78 | 76 |
 | approval of a tool | as any conversation | 49 | 49 |

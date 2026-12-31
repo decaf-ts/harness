@@ -383,6 +383,8 @@ describe("an agent asks for a change of code", () => {
     runs: runs as any,
     profiles: {
       getStored: (id: string, ...args: any[]) => (profiles.getStored as any)(id, ...args),
+      displayName: async (id: string, ...args: any[]) =>
+        (profiles.displayName as any)(id, ...args),
       runtimeForRun: async (id: string, place?: string, ...args: any[]) =>
         (profiles.runtimeForRun as any)(id, place, ...args),
       list: async (...args: any[]) => (profiles.list as any)(...args),

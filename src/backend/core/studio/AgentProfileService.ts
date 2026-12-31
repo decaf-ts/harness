@@ -972,6 +972,27 @@ export class AgentProfileService extends Service {
   }
 
   /**
+   * @description Display name of an agent profile, its id when it cannot be read
+   * @summary Reads the stored profile and answers its name; a missing or unreadable profile
+   * answers the id itself.
+   * @param {string} id - the agent profile id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string>} the profile name, or its id.
+   * @category Studio
+   */
+  async displayName(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string> {
+    try {
+      const view = await this.getStored(id, ...args);
+      return view?.name || id;
+    } catch {
+      return id;
+    }
+  }
+
+  /**
    * @description Create a draft agent profile at revision 0.
    * @summary Validates every field against the limits table, rejects unknown
    * fields (including `avatar`), stores the provider/model pairs together or

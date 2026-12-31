@@ -75,6 +75,16 @@ describe("AgentProfileService contract over a RAM adapter", () => {
     );
   });
 
+  it("names a profile by its stored name, or its id when it cannot be read", async () => {
+    const created = await unit.agents.create(createRequest());
+    expect(await unit.agents.displayName(created.id)).toBe("Reviewer");
+    expect(await unit.agents.displayName("missing-agent")).toBe(
+      "missing-agent"
+    );
+    await unit.agents.remove(created.id);
+    expect(await unit.agents.displayName(created.id)).toBe(created.id);
+  });
+
   it("publishes an immutable version snapshot with a content hash", async () => {
     const created = await unit.agents.create(createRequest());
 

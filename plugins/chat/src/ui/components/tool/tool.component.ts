@@ -55,7 +55,9 @@ const SHELL_TOOL_NAMES = new Set(['shell', 'bash_persistent', 'pty']);
 const EDIT_TOOL_NAMES = new Set(['fs_write', 'fs_edit', 'str_replace', 'apply_patch']);
 const READ_TOOL_NAMES = new Set(['fs_read', 'fs_meta', 'fs_list']);
 const SEARCH_TOOL_NAMES = new Set(['grep', 'glob', 'web_search']);
-const SUBAGENT_TOOL_NAMES = new Set(['subagent_spawn', 'subagent_fork', 'pstack_subagent']);
+const SUBAGENT_TOOL_NAMES = new Set(['subagent_spawn', 'subagent_fork', 'pstack_subagent', 'task_talk', 'task_code']);
+/** Tools that ask another agent and answer at once: a succeeded call says "Asked". */
+const ASK_TOOL_NAMES = new Set(['task_talk', 'task_code']);
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -385,12 +387,15 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
       ? chatPlanSteps(this.name(), parsedInput(this.toolInput()), parsedInput(this.toolOutput()))
       : null
   );
-  /** Agent name shown by a subagent row: the result, else the `agent` argument resolved by the chat source, else its label. */
+  /** Agent name shown by a subagent row: the result, else the `agent` argument resolved by the chat source, else its label; a `task_code` without an `agent` takes the `agent` of its answer. */
   readonly subagentName = computed<string>(() => {
     const fromResult = subagentResultName(this.toolOutput());
     if (fromResult) return fromResult;
     const record = parsedInput(this.toolInput());
-    const callName = stringField(record, 'agent');
+    let callName = stringField(record, 'agent');
+    if (!callName && (this.name() ?? '').toLowerCase() === 'task_code') {
+      callName = stringField(parsedInput(this.toolOutput()), 'agent');
+    }
     if (callName) {
       const agent = this.agentSource
         ?.agents()
@@ -399,10 +404,10 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
     }
     return stringField(record, 'label') || this.name();
   });
-  /** Task brief shown by a subagent row. */
+  /** Task brief shown by a subagent row: `prompt`, else `message`, else `title`. */
   readonly subagentTask = computed<string>(() => {
     const record = parsedInput(this.toolInput());
-    return stringField(record, 'prompt');
+    return stringField(record, 'prompt') || stringField(record, 'message') || stringField(record, 'title');
   });
   /** Accessible name of the row trigger; a subagent row names the agent and its task. */
   readonly rowAriaLabel = computed<string>(() => {
@@ -411,9 +416,13 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
     }
     return this.name() + (this.rowTarget() ? ' ' + this.rowTarget() : '');
   });
-  /** Translation key of the subagent row status. */
+  /** Translation key of the subagent row status: a succeeded talk says "Asked". */
   readonly subagentStatusKey = computed<string>(() => {
-    if (this.rowStatus() === 'succeeded') return 'harness.workspace.tools.status.done';
+    if (this.rowStatus() === 'succeeded') {
+      return ASK_TOOL_NAMES.has((this.name() ?? '').toLowerCase())
+        ? 'harness.workspace.tools.status.asked'
+        : 'harness.workspace.tools.status.done';
+    }
     if (this.rowStatus() === 'failed') return 'harness.workspace.tools.status.failed';
     return 'harness.workspace.tools.running';
   });

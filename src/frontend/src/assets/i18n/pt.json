@@ -365,6 +365,7 @@
           "search": "Pesquisou"
         },
         "status": {
+          "asked": "Perguntado",
           "done": "Concluído",
           "failed": "Falhou"
         }

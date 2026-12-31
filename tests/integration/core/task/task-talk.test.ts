@@ -787,6 +787,46 @@ describe("one agent asks another: talk", () => {
     expect(wakes[0].content).toContain("The answer");
   });
 
+  it("a lead conversation with an ended main uses the open main for its talks and wake", async () => {
+    const lead = await newConversation("Lead", {
+      orchestration: { teamId: "team-1", worktrees: false },
+      agentProfileId: agent.id,
+    });
+    const ended = await makeTask({
+      title: "Ended main",
+      status: "in_progress",
+      sessionId: lead.sessionId,
+      agentProfileId: agent.id,
+      teamId: "team-1",
+    });
+    await unit.tasks.settle(ended.id, { status: "cancelled" });
+    expect(await unit.tasks.mainTaskOf(lead.sessionId)).toBeUndefined();
+    const main = await makeTask({
+      title: "Open main",
+      status: "in_progress",
+      sessionId: lead.sessionId,
+      agentProfileId: agent.id,
+      teamId: "team-1",
+    });
+    expect((await unit.tasks.mainTaskOf(lead.sessionId))?.id).toBe(main.id);
+    const asked = await ask(lead.sessionId, other, "What is new?");
+    const task = await unit.tasks.get(asked.taskId);
+    expect(task.parentId).toBe(main.id);
+    const run = runs.starts().find(
+      (call) => call.request?.taskId === asked.taskId
+    )!.runId!;
+    await flow.wake(lead.sessionId);
+    await drain(flow);
+    expect((await unit.tasks.get(main.id)).status).toBe("in_progress");
+    runs.finish(run, { status: "done", content: "The open answer" });
+    await drain(flow);
+    const wakes = agents.calls.filter(
+      (call) => call.sessionId === lead.sessionId && call.source?.kind === "task"
+    );
+    expect(wakes).toHaveLength(1);
+    expect(wakes[0].content).toContain("The open answer");
+  });
+
   it("with answerOnly it changes nothing and asks nobody", async () => {
     const asker = await newConversation("Person");
     const asked = await ask(asker.sessionId, agent, "Just answer", {
