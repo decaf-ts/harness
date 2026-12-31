@@ -30,12 +30,15 @@ export interface SourceConnectionValues {
   username: string;
   owner: string;
   repo: string;
+  projectPath: string;
+  network: boolean;
 }
 
 /** Fields of the reading rules card. */
 export interface SourceRulesValues {
   projectKeys: string;
   jql: string;
+  onlyLabels: string;
   direction: "pull" | "both" | "push";
   everyMinutes: string;
   createTasks: boolean;
@@ -113,6 +116,7 @@ function defaultConfig(): BoardSourceConfig {
     createTasks: true,
     statusMap: [],
     fieldMap: {},
+    network: false,
     writeStatus: false,
     statusBack: [],
     writeEvidence: false,
@@ -124,6 +128,7 @@ function defaultConfig(): BoardSourceConfig {
 function draftOf(view: BoardSourceSettingsView): SourceDraft {
   const config: BoardSourceConfig = { ...defaultConfig(), ...(view.binding?.config ?? {}) };
   const isJira = view.sourceId === "jira";
+  const takesLabels = view.sourceId === "github" || view.sourceId === "gitlab";
   const map = config.fieldMap ?? {};
   return {
     enabled: view.binding?.enabled ?? false,
@@ -132,10 +137,13 @@ function draftOf(view: BoardSourceSettingsView): SourceDraft {
       username: isJira ? text(config.username) : "",
       owner: text(config.owner),
       repo: text(config.repo),
+      projectPath: text(config.projectPath),
+      network: config.network === true,
     },
     rules: {
       projectKeys: (config.projectKeys ?? []).join(", "),
       jql: text(config.jql),
+      onlyLabels: takesLabels ? (config.labels ?? []).join(", ") : "",
       direction: config.direction ?? "pull",
       everyMinutes: text(config.everyMinutes ?? 0),
       createTasks: config.createTasks !== false,
@@ -168,6 +176,17 @@ function projectKeysOf(value: string): string[] {
     .filter(Boolean);
 }
 
+/** Host of an address, for the line of a source in the list. */
+function hostOf(value: string | undefined): string {
+  if (!value?.trim()) return "";
+  try {
+    const url = new URL(value.includes("://") ? value : `https://${value}`);
+    return url.hostname;
+  } catch {
+    return value.trim();
+  }
+}
+
 /** A text of a map: trimmed, or absent when blank. */
 function put(target: Record<string, unknown>, key: string, value: string): void {
   const trimmed = value.trim();
@@ -177,13 +196,10 @@ function put(target: Record<string, unknown>, key: string, value: string): void 
 
 /** The whole config the draft stands for, over the config that was read. */
 function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourceConfig {
-  const isJira = view.sourceId === "jira";
-  const config: Record<string, unknown> = {
-    ...defaultConfig(),
-    ...(view.binding?.config ?? {}),
-  };
+  const saved: BoardSourceConfig = view.binding?.config ?? defaultConfig();
+  const config: Record<string, unknown> = {};
   put(config, "baseUrl", draft.connection.baseUrl);
-  if (isJira) {
+  if (view.sourceId === "jira") {
     put(config, "username", draft.connection.username);
     const keys = projectKeysOf(draft.rules.projectKeys);
     if (keys.length) config["projectKeys"] = keys;
@@ -195,10 +211,21 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
       if (value) fields[field] = value;
     }
     config["fieldMap"] = fields;
-  } else {
+  } else if (view.sourceId === "github") {
     put(config, "owner", draft.connection.owner);
     put(config, "repo", draft.connection.repo);
+    config["labels"] = labelsOf(draft.rules.onlyLabels);
+    if (saved.state !== undefined) config["state"] = saved.state;
+  } else if (view.sourceId === "gitlab") {
+    put(config, "projectPath", draft.connection.projectPath);
+    config["labels"] = labelsOf(draft.rules.onlyLabels);
+    if (saved.state !== undefined) config["state"] = saved.state;
+  } else {
+    // A registered source the screen does not know: keep every saved field it had.
+    Object.assign(config, saved);
+    put(config, "baseUrl", draft.connection.baseUrl);
   }
+  config["network"] = draft.connection.network === true;
   config["direction"] = draft.rules.direction;
   const minutes = Number(draft.rules.everyMinutes);
   config["everyMinutes"] = Number.isFinite(minutes) ? Math.trunc(minutes) : 0;
@@ -211,6 +238,14 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
     .filter((row) => row.to.length > 0);
   config["statusMap"] = draft.statusMap.map((row) => ({ ...row }));
   return config as unknown as BoardSourceConfig;
+}
+
+/** Labels of the field of a source: trimmed, separated by commas, no empty entry. */
+function labelsOf(value: string): string[] {
+  return value
+    .split(",")
+    .map((label) => label.trim())
+    .filter(Boolean);
 }
 
 /** Stable fingerprint of the saved part of a draft. */
@@ -250,8 +285,11 @@ export class DcfHarnessBoardSourcesService {
   readonly drafts = signal<Readonly<Record<string, SourceDraft>>>({});
   /** The drafts as the server answered them, to tell what changed. */
   private readonly baselines = signal<Readonly<Record<string, SourceDraft>>>({});
-  readonly activeIndex = signal(0);
-  /** Bumped when the forms must be drawn again from the drafts: load, tab change, save. */
+  /** Source whose cards are shown; empty until the read picks one. */
+  readonly activeId = signal("");
+  /** Search text over the list of integrations. */
+  readonly search = signal("");
+  /** Bumped when the forms must be drawn again from the drafts: load, source change, save. */
   readonly formEpoch = signal(0);
   readonly loading = signal(true);
   readonly failed = signal(false);
@@ -312,13 +350,21 @@ export class DcfHarnessBoardSourcesService {
     }))
   );
 
-  /** Options of the status select of a GitHub column of the write-back. */
-  readonly statusBackOptions = computed(() => [
-    { value: "", text: this.translate.instant("harness.board.sources.state.none") },
-    { value: "open", text: this.translate.instant("harness.board.sources.state.open") },
-    { value: "closed", text: this.translate.instant("harness.board.sources.state.closed") },
-    { value: "not planned", text: this.translate.instant("harness.board.sources.state.notPlanned") },
-  ]);
+  /** Options of the status select of a GitHub or GitLab column of the write-back. */
+  readonly statusBackOptions = computed(() => {
+    const options = [
+      { value: "", text: this.translate.instant("harness.board.sources.state.none") },
+      { value: "open", text: this.translate.instant("harness.board.sources.state.open") },
+      { value: "closed", text: this.translate.instant("harness.board.sources.state.closed") },
+    ];
+    if (this.activeSource()?.sourceId === "github") {
+      options.push({
+        value: "not planned",
+        text: this.translate.instant("harness.board.sources.state.notPlanned"),
+      });
+    }
+    return options;
+  });
 
   /** Options of the action select of a status map. */
   readonly actionOptions = computed<{ value: BoardSourceStatusAction; text: string }[]>(() =>
@@ -328,9 +374,32 @@ export class DcfHarnessBoardSourcesService {
     }))
   );
 
-  /** The source whose tab is open. */
+  /** The sources whose name matches the search, all of them when it is empty. */
+  readonly filteredSources = computed<readonly BoardSourceSettingsView[]>(() => {
+    const query = this.search().trim().toLowerCase();
+    if (!query) return this.sources();
+    return this.sources().filter((source) => source.title.toLowerCase().includes(query));
+  });
+
+  /** The sources of the list by group, in the order Tickets, Code, Others. */
+  readonly sourceGroups = computed<
+    readonly {
+      readonly id: "tickets" | "code" | "other";
+      readonly sources: readonly BoardSourceSettingsView[];
+    }[]
+  >(() => {
+    const filtered = this.filteredSources();
+    const groups: { id: "tickets" | "code" | "other"; sources: BoardSourceSettingsView[] }[] = [];
+    for (const id of ["tickets", "code", "other"] as const) {
+      const rows = filtered.filter((source) => (source.group ?? "other") === id);
+      if (rows.length) groups.push({ id, sources: rows });
+    }
+    return groups;
+  });
+
+  /** The source whose cards are open. */
   readonly activeSource = computed<BoardSourceSettingsView | null>(
-    () => this.sources()[this.activeIndex()] ?? null
+    () => this.sources().find((source) => source.sourceId === this.activeId()) ?? null
   );
 
   /** The draft of the open source. */
@@ -352,19 +421,40 @@ export class DcfHarnessBoardSourcesService {
   /** Whether the open source has a saved key, so the connection can be tested. */
   readonly canTest = computed<boolean>(() => Boolean(this.activeSource()?.binding?.keySaved));
 
-  /** Titles of the tabs, one for each source. */
-  readonly tabs = computed(() =>
-    this.sources().map((source) => ({ title: source.title }))
-  );
+  /** Whether a source is connected: the vault holds its key. */
+  connected(source: BoardSourceSettingsView): boolean {
+    return Boolean(source.binding && source.binding.keySaved);
+  }
+
+  /** The first connected source, else the first, else none. */
+  private defaultSourceId(list: readonly BoardSourceSettingsView[]): string {
+    return (list.find((source) => this.connected(source)) ?? list[0])?.sourceId ?? "";
+  }
+
+  /** The second line of a source in the list: its host or project, else not connected. */
+  sourceHelper(source: BoardSourceSettingsView): string {
+    const config = source.binding?.config;
+    if (!config) return this.translate.instant("harness.board.sources.notConnectedShort");
+    let value: string;
+    if (source.sourceId === "gitlab") value = text(config.projectPath) || hostOf(config.baseUrl);
+    else if (source.sourceId === "github") {
+      const owner = text(config.owner);
+      const repo = text(config.repo);
+      value = owner && repo ? `${owner}/${repo}` : hostOf(config.baseUrl);
+    } else value = hostOf(config.baseUrl);
+    return value || this.translate.instant("harness.board.sources.notConnectedShort");
+  }
 
   /**
    * @description First read of a visit of the section
    * @param {string} [projectId] - project picked by the address; empty is all projects.
+   * @param {string} [sourceId] - source picked by the address; empty picks the first connected one.
    * @return {Promise<void>}
    */
-  async start(projectId = ""): Promise<void> {
+  async start(projectId = "", sourceId = ""): Promise<void> {
     this.scope.set(projectId);
-    this.activeIndex.set(0);
+    this.search.set("");
+    this.activeId.set(sourceId);
     this.actionError.set("");
     this.loadError.set("");
     this.notice.set(null);
@@ -411,7 +501,10 @@ export class DcfHarnessBoardSourcesService {
       );
       this.drafts.set(drafts);
       this.formEpoch.update((value) => value + 1);
-      if (this.activeIndex() >= list.length) this.activeIndex.set(0);
+      if (!list.some((source) => source.sourceId === this.activeId())) {
+        this.activeId.set(this.defaultSourceId(list));
+        this.formEpoch.update((value) => value + 1);
+      }
       await this.readLog(this.activeSource()?.sourceId ?? "");
     } catch (error: unknown) {
       if (turn !== this.turn) return;
@@ -442,18 +535,28 @@ export class DcfHarnessBoardSourcesService {
   }
 
   /**
-   * @description Opens the tab of another source.
-   * @param {number} index - tab index.
+   * @description Opens the cards of another source.
+   * @param {string} sourceId - id of the source.
    * @return {void}
    */
-  setActiveIndex(index: number): void {
-    if (index === this.activeIndex()) return;
-    this.activeIndex.set(index);
+  setActiveSource(sourceId: string): void {
+    if (sourceId === this.activeId()) return;
+    if (!this.sources().some((source) => source.sourceId === sourceId)) return;
+    this.activeId.set(sourceId);
     this.formEpoch.update((value) => value + 1);
     this.notice.set(null);
     this.actionError.set("");
     this.fieldError.set(null);
     void this.readLog(this.activeSource()?.sourceId ?? "");
+  }
+
+  /**
+   * @description Keeps the text typed in the search over the list of integrations.
+   * @param {string} query - the search text.
+   * @return {void}
+   */
+  typeSearch(query: string): void {
+    this.search.set(query);
   }
 
   /**
@@ -483,7 +586,10 @@ export class DcfHarnessBoardSourcesService {
     this.actionError.set("");
     if (!source.on) {
       try {
-        await this.notices.setPluginEnabled(`@decaf-ts/harness-board-${source.sourceId}`, true);
+        await this.notices.setPluginEnabled(
+          source.plugin ?? `@decaf-ts/harness-board-${source.sourceId}`,
+          true
+        );
         await this.load(true);
       } catch (error: unknown) {
         this.actionError.set(harnessErrorMessage(error));

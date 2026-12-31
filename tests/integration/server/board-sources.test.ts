@@ -251,6 +251,7 @@ describe("board sources on the real server", () => {
     expect(listed.body.map((entry: any) => entry.sourceId)).toEqual([
       "jira",
       "github",
+      "gitlab",
     ]);
     expect(
       (await call("GET", "/board/sources/settings", undefined, {})).status
@@ -655,5 +656,78 @@ describe("board sources on the real server", () => {
     } finally {
       delete process.env[envName];
     }
+  });
+
+  it("every known source is answered, also with its plugin off", async () => {
+    const listed = await call("GET", "/board/sources/settings");
+    expect(listed.status, listed.text).toBe(200);
+    const byId = new Map(
+      (listed.body as Array<Record<string, any>>).map((entry) => [
+        entry.sourceId,
+        entry,
+      ])
+    );
+    expect([...byId.keys()]).toEqual(["jira", "github", "gitlab"]);
+    expect(byId.get("jira")).toMatchObject({
+      title: "Jira",
+      group: "tickets",
+      plugin: "@decaf-ts/harness-board-jira",
+    });
+    expect(byId.get("github")).toMatchObject({
+      title: "GitHub",
+      group: "code",
+      plugin: "@decaf-ts/harness-board-github",
+    });
+    expect(byId.get("gitlab")).toMatchObject({
+      title: "GitLab",
+      group: "code",
+      plugin: "@decaf-ts/harness-board-gitlab",
+      on: false,
+    });
+  });
+
+  it("a server inside the network needs the word of the person", async () => {
+    const projectId = await newProject("Inside", "NETW");
+    const key = "network-project-key-0001";
+    const saved = await call(
+      "PUT",
+      `/board/sources/jira/settings?projectId=${projectId}`,
+      {
+        enabled: true,
+        config: { baseUrl: "https://127.0.0.1:1", username: "bot" },
+        key,
+      }
+    );
+    expect(saved.status, saved.text).toBe(200);
+    const refused = await call(
+      "POST",
+      `/board/sources/jira/test?projectId=${projectId}`
+    );
+    expect(refused.status, refused.text).toBe(201);
+    expect(refused.body.ok).toBe(false);
+    expect(refused.body.why).toMatch(/must not target/i);
+
+    const allowed = await call(
+      "PUT",
+      `/board/sources/jira/settings?projectId=${projectId}`,
+      {
+        enabled: true,
+        config: {
+          baseUrl: "https://127.0.0.1:1",
+          username: "bot",
+          network: true,
+        },
+        key,
+      }
+    );
+    expect(allowed.status, allowed.text).toBe(200);
+    expect(allowed.body.binding.config.network).toBe(true);
+    const tried = await call(
+      "POST",
+      `/board/sources/jira/test?projectId=${projectId}`
+    );
+    expect(tried.status, tried.text).toBe(201);
+    expect(tried.body.ok).toBe(false);
+    expect(tried.body.why).not.toMatch(/must not target/i);
   });
 });

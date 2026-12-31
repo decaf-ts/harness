@@ -172,6 +172,17 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       tags: ["github", "integrations", "intake"],
     }),
     entry({
+      id: "board.gitlab",
+      packageName: "@decaf-ts/harness-board-gitlab",
+      name: "GitLab intake",
+      description: "GitLab board source for the harness board.",
+      category: "integrations",
+      npm: "@decaf-ts/harness-board-gitlab",
+      source: `${PLUGIN_SOURCE}/board-gitlab`,
+      bundled: true,
+      tags: ["gitlab", "integrations", "intake"],
+    }),
+    entry({
       id: "projects",
       packageName: "@decaf-ts/harness-projects",
       name: "Projects",

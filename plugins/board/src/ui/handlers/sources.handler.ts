@@ -17,6 +17,31 @@ import { DcfHarnessBoardSourcesService } from "../services/sources.service";
  */
 export class BoardSourcesHandler extends NgxEventHandler {
   static state?: DcfHarnessBoardSourcesService;
+  private static readonly bound = new WeakSet<DcfButtonComponent>();
+  private static pending: { component: DcfButtonComponent; name: string }[] = [];
+
+  /** Binds the buttons drawn before the screen handed the state over. */
+  static flush(): void {
+    const state = this.state;
+    if (!state) return;
+    const waiting = this.pending.splice(0);
+    for (const { component, name } of waiting) this.bindButton(component, name, state);
+  }
+
+  private static bindButton(component: DcfButtonComponent, name: string, state: DcfHarnessBoardSourcesService): void {
+    if (this.bound.has(component)) return;
+    this.bound.add(component);
+    const { injector } = state;
+    const ref = effect(
+      () => {
+        component.disabled.set(
+          name === "left" ? !state.canTest() || state.busy() : !state.dirty() || state.busy()
+        );
+      },
+      { injector }
+    );
+    state.onLeave(() => ref.destroy());
+  }
 
   override async handleClick(component: unknown, _event?: unknown, prop?: unknown): Promise<void> {
     const state =
@@ -30,17 +55,11 @@ export class BoardSourcesHandler extends NgxEventHandler {
     if (component instanceof DcfButtonComponent) {
       if (name !== "left" && name !== "right") return;
       const state = BoardSourcesHandler.state;
-      if (!state) return;
-      const { injector } = state;
-      const ref = effect(
-        () => {
-          component.disabled.set(
-            name === "left" ? !state.canTest() || state.busy() : !state.dirty() || state.busy()
-          );
-        },
-        { injector }
-      );
-      state.onLeave(() => ref.destroy());
+      if (!state) {
+        BoardSourcesHandler.pending.push({ component, name });
+        return;
+      }
+      BoardSourcesHandler.bindButton(component, name, state);
       return;
     }
     bindSettingsFilter(component, (injector) => {

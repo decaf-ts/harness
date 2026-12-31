@@ -7,10 +7,12 @@ import { ContributionRegistry } from "../../../src/backend/plugins/contributions
 import boardBundle from "../../../plugins/board/src/index";
 import boardJiraBundle from "../../../plugins/board-jira/src/index";
 import boardGithubBundle from "../../../plugins/board-github/src/index";
+import boardGitlabBundle from "../../../plugins/board-gitlab/src/index";
 import projectsBundle from "../../../plugins/projects/src/index";
 import workspacesBundle from "../../../plugins/workspaces/src/index";
 import { JiraBoardSourceProvider } from "../../../plugins/board-jira/src/provider";
 import { GithubBoardSourceProvider } from "../../../plugins/board-github/src/provider";
+import { GitlabBoardSourceProvider } from "../../../plugins/board-gitlab/src/provider";
 import { describe, it, expect, beforeEach } from "vitest";
 
 interface Contribution {
@@ -181,6 +183,28 @@ describe("M2 plugin bundles (unit)", () => {
 
     github.dispose();
     board.dispose();
+    expect(contributions.contributions()).toEqual([]);
+    expect(sources.list()).toEqual([]);
+  });
+
+  it("the bundle of GitLab registers its catalog entry and intake provider", () => {
+    const contributions = new ContributionRegistry();
+    const gitlab = activate(boardGitlabBundle, "board.gitlab", contributions);
+
+    expect(ids(contributions.contributionsOfKind("boardSource"))).toEqual([
+      "gitlab",
+    ]);
+    expect(ids(sources.list())).toEqual(["gitlab"]);
+    expect(sources.get("gitlab")).toBeInstanceOf(GitlabBoardSourceProvider);
+    expect(sources.get("gitlab")).toMatchObject({
+      id: "gitlab",
+      title: "GitLab",
+      provider: "gitlab",
+      source: "gitlab",
+      pluginId: "board.gitlab",
+    });
+
+    gitlab.dispose();
     expect(contributions.contributions()).toEqual([]);
     expect(sources.list()).toEqual([]);
   });

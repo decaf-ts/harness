@@ -361,6 +361,7 @@ export function boardSourceConfig(overrides: Partial<BoardSourceConfig> = {}): B
     createTasks: true,
     statusMap: [],
     fieldMap: {},
+    network: false,
     writeStatus: false,
     statusBack: [],
     writeEvidence: false,
@@ -379,7 +380,14 @@ export function boardSourceConfig(overrides: Partial<BoardSourceConfig> = {}): B
 export function boardSourceSettingsView(
   overrides: Partial<BoardSourceSettingsView> = {}
 ): BoardSourceSettingsView {
-  return { sourceId: 'jira', title: 'Jira', on: true, statuses: [], ...overrides };
+  return {
+    sourceId: 'jira',
+    title: 'Jira',
+    group: 'tickets',
+    on: true,
+    statuses: [],
+    ...overrides,
+  };
 }
 
 /**

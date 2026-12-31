@@ -71,12 +71,37 @@ function github(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSe
   return boardSourceSettingsView({
     sourceId: "github",
     title: "GitHub",
+    group: "code",
     on: true,
     binding: {
       id: "b-gh",
       enabled: true,
       keySaved: true,
       config: boardSourceConfig({ owner: "decaf-ts", repo: "harness" }),
+    },
+    statuses: [],
+    ...overrides,
+  });
+}
+
+function gitlab(overrides: Partial<BoardSourceSettingsView> = {}): BoardSourceSettingsView {
+  return boardSourceSettingsView({
+    sourceId: "gitlab",
+    title: "GitLab",
+    group: "code",
+    on: true,
+    binding: {
+      id: "b-gl",
+      enabled: true,
+      keySaved: true,
+      config: boardSourceConfig({
+        projectPath: "orbit-labs/harness",
+        baseUrl: "",
+        labels: [],
+        direction: "both",
+        writeStatus: true,
+        statusBack: [],
+      }),
     },
     statuses: [],
     ...overrides,
@@ -120,8 +145,7 @@ const type = async (field: HTMLInputElement | HTMLTextAreaElement, value: string
 };
 const buttonByText = (text: string): HTMLElement | undefined =>
   all("button").find((button) => button.textContent!.trim() === text);
-const tabButton = (text: string): HTMLElement | undefined =>
-  all<HTMLElement>('[role="tab"]').find((tab) => tab.textContent!.trim() === text);
+const sourceRow = (id: string): HTMLElement | null => byId("board-source-row-" + id);
 
 async function mount(): Promise<void> {
   TestBed.resetTestingModule();
@@ -161,7 +185,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     confirm = vi.fn(async () => true);
     notices = { setPluginEnabled: vi.fn(async () => undefined) };
     api = createFakeHarnessApi();
-    sources = [jira(), github()];
+    sources = [jira(), github(), gitlab()];
     api.projects.mockReturnValue(of([projectView({ id: "p1", name: "Ops", key: "ops" })]));
     api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
     api.boardColumns.mockReturnValue(
@@ -177,8 +201,15 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(buttonByText("Save changes")).toBeTruthy();
     expect(find("ngx-decaf-select")!.textContent).toContain("All projects");
 
-    // Tabs, one for each source, and the cards of Jira.
-    expect(all('[role="tab"]').map((tab) => tab.textContent!.trim())).toEqual(["Jira", "GitHub"]);
+    // The list by group, with the first connected source chosen, and the cards of Jira.
+    expect(all('[data-testid="board-source-group"]').map((group) => group.getAttribute("data-group"))).toEqual([
+      "tickets",
+      "code",
+    ]);
+    expect(all('[data-testid="board-source-group"]')[0].textContent).toContain("Tickets");
+    expect(all('[data-testid="board-source-group"]')[1].textContent).toContain("Code");
+    expect(sourceRow("jira")!.querySelector('[aria-current="true"]')).toBeTruthy();
+    expect(sourceRow("github")!.querySelector('[aria-current="true"]')).toBeNull();
     expect(byId("board-sources-first")).toBeTruthy();
     expect(byId("board-source-state")!.textContent!.trim()).toBe("Connected");
     expect(byId("board-source-key-saved")!.textContent).toContain("A key is saved.");
@@ -198,13 +229,132 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     expect(byId("board-source-log-empty")).toBeTruthy();
 
     // GitHub: no field mapping and no Jira-only rules.
-    await click(tabButton("GitHub"));
+    await click(sourceRow("github"));
     await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github"));
     await settle();
     expect(byId("board-source-field-map")).toBeNull();
     expect(byId("board-source-rules-form")!.querySelector('input[name="projectKeys"]')).toBeNull();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="onlyLabels"]')).toBeTruthy();
     expect(byId("board-source-connection")!.querySelector('input[name="owner"]')).toBeTruthy();
+    expect(byId("board-source-connection")!.querySelector('input[name="network"]')).toBeTruthy();
+
+    // GitLab: its own connection, label filter and open/closed states of the write-back.
+    await click(sourceRow("gitlab"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("gitlab"));
+    await settle();
+    expect(byId("board-source-field-map")).toBeNull();
+    expect(byId("board-source-connection")!.querySelector('input[name="projectPath"]')).toBeTruthy();
+    expect(byId("board-source-connection")!.querySelector('input[name="baseUrl"]')).toBeTruthy();
+    expect(byId("board-source-connection")!.querySelector('input[name="network"]')).toBeTruthy();
+    expect(byId("board-source-rules-form")!.querySelector('input[name="onlyLabels"]')).toBeTruthy();
+    const backRow = byId("board-source-status-back-row")!;
+    backRow.querySelector<HTMLElement>('[role="combobox"]')!.click();
+    await settle();
+    expect(all('[role="option"]').map((option) => option.textContent!.trim())).toEqual([
+      "Do nothing",
+      "Open",
+      "Closed",
+    ]);
     expect(document.body.textContent).not.toContain("harness.board.");
+  });
+
+  it("lists the sources by group, with the state of each, and finds one", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [
+      jira({
+        on: false,
+        binding: undefined,
+        group: "tickets",
+        plugin: "@decaf-ts/harness-board-jira",
+      }),
+      github(),
+      gitlab({
+        on: true,
+        binding: undefined,
+        plugin: "@decaf-ts/harness-board-gitlab",
+      }),
+      boardSourceSettingsView({
+        sourceId: "linear",
+        title: "Linear",
+        group: "other",
+        on: true,
+        binding: { id: "b-linear", enabled: true, keySaved: true, config: boardSourceConfig() },
+        last: { at: Date.now(), ok: false, why: "expired" },
+      }),
+    ];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+
+    expect(sourceRow("jira")!.textContent).toContain("Jira");
+    expect(sourceRow("jira")!.textContent).toContain("Off");
+    expect(sourceRow("jira")!.textContent).toContain("not connected");
+    expect(sourceRow("github")!.textContent).toContain("Connected");
+    expect(sourceRow("github")!.textContent).toContain("decaf-ts/harness");
+    expect(sourceRow("gitlab")!.textContent).toContain("not connected");
+    expect(sourceRow("linear")!.textContent).toContain("Failing");
+    expect(all('[data-testid="board-source-group"]').map((group) => group.getAttribute("data-group"))).toEqual([
+      "tickets",
+      "code",
+      "other",
+    ]);
+    expect(find('[data-testid="board-source-group"][data-group="code"]')!.textContent).toContain("Code");
+    expect(find('[data-testid="board-source-group"][data-group="other"]')!.textContent).toContain("Others");
+    // The first connected source (GitHub) is chosen, not the first of the list.
+    expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github");
+    expect(sourceRow("github")!.querySelector('[aria-current="true"]')).toBeTruthy();
+    expect(sourceRow("jira")!.querySelector('[aria-current="true"]')).toBeNull();
+
+    // The search keeps the names on screen, by group, and says when none matches.
+    const search = byId("board-source-search")!.querySelector("input")!;
+    await type(search, "Lab");
+    expect(sourceRow("gitlab")).toBeTruthy();
+    expect(sourceRow("github")).toBeNull();
+    expect(sourceRow("jira")).toBeNull();
+    expect(sourceRow("linear")).toBeNull();
+    expect(all('[data-testid="board-source-group"]').map((group) => group.getAttribute("data-group"))).toEqual([
+      "code",
+    ]);
+    await type(search, "zzz");
+    expect(byId("board-source-search-none")!.textContent).toContain("None with this name.");
+    expect(all('[data-testid="board-source-row-jira"]')).toHaveLength(0);
+    await type(search, "");
+    expect(all('[data-testid="board-source-group"]')).toHaveLength(3);
+  });
+
+  it("asks before it leaves something not saved", async () => {
+    confirm = vi.fn(async () => false);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    sources = [jira(), github()];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://orbit.example.com");
+    await click(sourceRow("github"));
+    expect(confirm).toHaveBeenCalledTimes(1);
+    expect(confirm.mock.calls[0][2]).toMatchObject({
+      messageKey: "harness.board.sources.unsavedQuestion",
+      params: { name: "Jira" },
+    });
+    expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("jira");
+    expect(base.value).toBe("https://orbit.example.com");
+
+    confirm.mockResolvedValue(true);
+    await click(sourceRow("github"));
+    await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github"));
+    await settle();
+    expect(confirm).toHaveBeenCalledTimes(2);
+    expect(TestBed.inject(DcfHarnessBoardSourcesService).drafts()["jira"]!.connection.baseUrl).toBe(
+      "https://orbit.example.com"
+    );
   });
 
   it("never shows the key", async () => {
@@ -381,7 +531,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     await type(base, "https://orbit2.atlassian.net");
     await click(buttonByText("Save changes"));
     await until(() => expect(byId("board-source-field-error")!.textContent).toContain("Give the key first"));
-    await click(tabButton("GitHub"));
+    await click(sourceRow("github"));
     await settle();
     expect(byId("board-source-field-error")).toBeNull();
   });
@@ -524,7 +674,7 @@ describe("DcfHarnessBoardSourcesComponent", () => {
     const state = TestBed.inject(DcfHarnessBoardSourcesService);
     const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
     await type(base, "https://orbit.example.com");
-    await click(tabButton("GitHub"));
+    await click(sourceRow("github"));
     await until(() => expect(byId("board-source-panel")!.getAttribute("data-source")).toBe("github"));
     await state.load(true);
     await settle();
@@ -677,6 +827,41 @@ describe("DcfHarnessBoardSourcesComponent", () => {
       { columnId: "backlog", to: "To Do" },
       { columnId: "plugin:review", to: "In Review" },
     ]);
+  });
+
+  it("keeps the saved fields of another registered source on save", async () => {
+    confirm = vi.fn(async () => true);
+    notices = { setPluginEnabled: vi.fn(async () => undefined) };
+    api = createFakeHarnessApi();
+    const linear = boardSourceSettingsView({
+      sourceId: "linear",
+      title: "Linear",
+      group: "other",
+      on: true,
+      binding: {
+        id: "b-linear",
+        enabled: true,
+        keySaved: true,
+        config: boardSourceConfig({ baseUrl: "https://linear.example", jql: "saved filter" }),
+      },
+      statuses: [],
+    });
+    sources = [linear];
+    api.projects.mockReturnValue(of([]));
+    api.boardColumns.mockReturnValue(of([]));
+    api.boardSourceLog.mockReturnValue(of({ rows: [], total: 0 }));
+    api.boardSourceSettings.mockImplementation(() => of(sources.map((row) => ({ ...row }))));
+    api.saveBoardSource.mockImplementation((_id: string, body: { config: unknown }) =>
+      of({ ...linear, binding: { ...linear.binding!, config: body.config as never } })
+    );
+    await mount();
+    const base = byId("board-source-connection")!.querySelector<HTMLInputElement>('input[name="baseUrl"]')!;
+    await type(base, "https://linear-2.example");
+    await click(buttonByText("Save changes"));
+    await until(() => expect(api.saveBoardSource).toHaveBeenCalledTimes(1));
+    const config = api.saveBoardSource.mock.calls[0][1].config;
+    expect(config.baseUrl).toBe("https://linear-2.example");
+    expect(config.jql).toBe("saved filter");
   });
 
   it("removing asks first", async () => {

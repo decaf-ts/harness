@@ -403,6 +403,7 @@ describe("GitHub board source provider intake (unit)", () => {
       page: 1,
       state: "all",
       since: Date.parse("2026-12-28T00:00:00.000Z"),
+      labels: ["bug", "urgent"],
     });
     expect(calls[0].url).toBe("/repos/acme/widgets/issues");
     expect(calls[0].params).toMatchObject({
@@ -412,6 +413,7 @@ describe("GitHub board source provider intake (unit)", () => {
       per_page: 100,
       page: 1,
       since: "2026-12-28T00:00:00.000Z",
+      labels: "bug,urgent",
     });
     expect(first.last).toBe(false);
     expect(first.issues).toHaveLength(99);
@@ -423,9 +425,49 @@ describe("GitHub board source provider intake (unit)", () => {
     });
 
     const second = await service.issuesPage({ page: 2, state: "open" });
+    expect(calls[1].params).not.toHaveProperty("labels");
     expect(second.last).toBe(true);
     expect(second.issues).toHaveLength(1);
     expect(second.issues[0]).toMatchObject({ number: 50, state: "closed" });
+  });
+
+  it("forwards the configured labels to the GitHub client and leaves them out when empty", async () => {
+    const asked: Array<string[] | undefined> = [];
+    const client = {
+      async issuesPage(input: { labels?: string[] }) {
+        asked.push(input.labels);
+        return { issues: [], last: true };
+      },
+    };
+    const provider = new GithubBoardSourceProvider(undefined, {
+      secretResolver: {
+        async resolve(): Promise<string> {
+          return SECRET;
+        },
+      },
+      createClient() {
+        return client;
+      },
+    });
+    const withLabels = scopedScope();
+    withLabels.integration = {
+      binding: {
+        enabled: true,
+        config: { owner: "scoped-owner", repo: "scoped-repo", labels: ["bug", "urgent"] },
+      },
+    };
+    const withoutLabels = scopedScope();
+    withoutLabels.integration = {
+      binding: {
+        enabled: true,
+        config: { owner: "scoped-owner", repo: "scoped-repo", labels: [] },
+      },
+    };
+
+    await provider.intake(withLabels);
+    await provider.intake(withoutLabels);
+
+    expect(asked).toEqual([["bug", "urgent"], undefined]);
   });
 
   it("reads pages through issuesPage until last and passes since", async () => {

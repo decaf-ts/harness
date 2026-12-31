@@ -5,6 +5,10 @@
 
 /** Class slots of the board sources settings. */
 export interface IHarnessBoardSourcesTheme {
+  readonly list: string;
+  readonly search: string;
+  readonly sourceButton: string;
+  readonly sourceSelected: string;
   readonly muted: string;
   readonly keyRow: string;
   readonly keyActions: string;
@@ -23,6 +27,10 @@ const muted = "text-xs text-gray-500 dark:text-gray-400";
 
 /** Theme of the board sources settings. */
 export const harnessBoardSourcesTheme = {
+  list: "flex flex-col gap-3",
+  search: "px-1",
+  sourceButton: "h-auto! w-full! items-stretch! p-0! text-left! whitespace-normal! [&>span]:w-full!",
+  sourceSelected: "bg-[var(--dcf-harness-interactive-hover)]!",
   muted,
   keyRow: "flex flex-wrap items-center gap-2",
   keyActions: "flex items-center justify-end gap-2",

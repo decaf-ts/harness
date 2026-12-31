@@ -69,6 +69,13 @@ export interface BoardSourceConfig {
   owner?: string;
   /** Repository name. */
   repo?: string;
+  // GitLab
+  /** Project path of the GitLab source (`group/sub/name`). */
+  projectPath?: string;
+  /** Labels an issue must carry, joined by commas in the request; at most 10. Default `[]`. */
+  labels?: string[];
+  /** The person said the server is inside their own network. Default false. */
+  network: boolean;
   /** Issue states read; defaults to `"all"`. */
   state?: "open" | "all";
   /** 0 reads only by hand; else 1 to 1440. Default 0. */
@@ -96,6 +103,9 @@ export const BOARD_SOURCE_CONFIG_KEYS: readonly string[] = [
   "jql",
   "owner",
   "repo",
+  "projectPath",
+  "labels",
+  "network",
   "state",
   "everyMinutes",
   "direction",
@@ -107,6 +117,52 @@ export const BOARD_SOURCE_CONFIG_KEYS: readonly string[] = [
   "writeEvidence",
   "writeChange",
 ];
+
+/**
+ * @description What the program knows about every board source it ships.
+ * @summary The one list of the known sources: the settings answer it whole,
+ * also while the plugin of a source is off, then any other registered source.
+ * @type {ReadonlyArray<{ id: string; title: string; group: "tickets" | "code"; plugin: string; secret: string }>}
+ * @const BOARD_SOURCES
+ * @category Board
+ */
+export const BOARD_SOURCES = [
+  { id: "jira", title: "Jira", group: "tickets", plugin: "@decaf-ts/harness-board-jira", secret: "JIRA_BOARD_" },
+  { id: "github", title: "GitHub", group: "code", plugin: "@decaf-ts/harness-board-github", secret: "GITHUB_BOARD_" },
+  { id: "gitlab", title: "GitLab", group: "code", plugin: "@decaf-ts/harness-board-gitlab", secret: "GITLAB_BOARD_" },
+] as const;
+
+/**
+ * @description Name of a board source group.
+ * @typedef {("tickets"|"code"|"other")} BoardSourceGroup
+ * @category Board
+ */
+export type BoardSourceGroup = "tickets" | "code" | "other";
+
+const COMMON_SOURCE_FIELDS = [
+  "everyMinutes",
+  "direction",
+  "createTasks",
+  "statusMap",
+  "writeStatus",
+  "statusBack",
+  "writeEvidence",
+  "writeChange",
+] as const;
+
+/**
+ * @description The fields of {@link BoardSourceConfig} each source takes.
+ * @summary A field of another source is refused; a registered source without
+ * a row here takes every known field.
+ * @type {Readonly<Record<string, readonly string[]>>}
+ * @const BOARD_SOURCE_FIELDS
+ * @category Board
+ */
+export const BOARD_SOURCE_FIELDS: Readonly<Record<string, readonly string[]>> = {
+  jira: ["baseUrl", "username", "projectKeys", "jql", "fieldMap", "network", ...COMMON_SOURCE_FIELDS],
+  github: ["baseUrl", "owner", "repo", "state", "labels", "network", ...COMMON_SOURCE_FIELDS],
+  gitlab: ["baseUrl", "projectPath", "state", "labels", "network", ...COMMON_SOURCE_FIELDS],
+};
 
 const STATUS_ACTIONS: readonly BoardSourceStatusAction[] = [
   "none",
@@ -178,6 +234,41 @@ function projectKeysOf(value: unknown): string[] | undefined {
     if (!keys.includes(key)) keys.push(key);
   }
   return keys.length ? keys : undefined;
+}
+
+function labelsOf(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) {
+    throw invalid("labels", "must be a list of names");
+  }
+  const labels: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      throw invalid("labels", "must contain strings");
+    }
+    const label = entry.trim();
+    if (!label.length) continue;
+    if (label.includes(",")) {
+      throw invalid("labels", "must not contain commas");
+    }
+    if (label.length > 100) {
+      throw invalid("labels", "must have at most 100 characters");
+    }
+    if (!labels.includes(label)) labels.push(label);
+  }
+  if (labels.length > 10) {
+    throw invalid("labels", "must have at most 10 names");
+  }
+  return labels;
+}
+
+function projectPathOf(value: unknown): string | undefined {
+  const text = optionalText(value, "projectPath", 200);
+  if (text === undefined) return undefined;
+  if (!/^[^\s/]+(?:\/[^\s/]+)*$/.test(text)) {
+    throw invalid("projectPath", "must be a project path like group/sub/name");
+  }
+  return text;
 }
 
 function statusMapOf(value: unknown): BoardSourceStatusMapRow[] {
@@ -297,59 +388,79 @@ function statusBackOf(value: unknown): BoardSourceStatusBack[] {
 
 /**
  * @description Validate and normalize the config of one board source.
- * @summary Fills every default (`state: "all"`, `everyMinutes: 0`,
+ * @summary Fills every default (`labels: []`, `network: false`, `state: "all"`, `everyMinutes: 0`,
  * `direction: "pull"`, `createTasks: true`, `statusMap: []`, `fieldMap: {}`,
  * `writeStatus: false`, `statusBack: []`, `writeEvidence: false`,
  * `writeChange: false`). `writeChange` is read only with `writeEvidence`. An unknown
  * key or a field of the wrong shape is refused with a
  * {@link BoardSourceError} (400) that names the field.
  * @param {unknown} value - candidate config.
+ * @param {string} [sourceId] - source the config is for; the fields of the source table
+ * ({@link BOARD_SOURCE_FIELDS}) only are allowed when given.
  * @returns {BoardSourceConfig} the validated config with its defaults.
- * @throws {BoardSourceError} (400) when a field is unknown or invalid.
+ * @throws {BoardSourceError} (400) when a field is unknown, belongs to another source, or is invalid.
  * @function readSourceConfig
  * @category Board
  */
-export function readSourceConfig(value: unknown): BoardSourceConfig {
-  return parseSourceConfig(value);
+export function readSourceConfig(
+  value: unknown,
+  sourceId?: string
+): BoardSourceConfig {
+  return parseSourceConfig(value, sourceId);
 }
 
 /**
  * @description Safely read the settings of a source binding
- * @summary Keeps only the known keys of a stored config, dropping any older
- * or unrecognized field, and falls back to the defaults when nothing usable
- * is left.
+ * @summary Keeps only the keys allowed for the source (its row in
+ * {@link BOARD_SOURCE_FIELDS}, or every known key without a `sourceId`),
+ * dropping any older, unrecognized or other-source field, and falls back to
+ * the defaults when nothing usable is left.
  * @param {unknown} raw - stored binding config.
+ * @param {string} [sourceId] - source the stored config belongs to.
  * @returns {BoardSourceConfig} the validated config with its defaults.
  * @function sourceConfigOf
  * @category Board
  */
-export function sourceConfigOf(raw: unknown): BoardSourceConfig {
+export function sourceConfigOf(
+  raw: unknown,
+  sourceId?: string
+): BoardSourceConfig {
+  const allowed = sourceId ? BOARD_SOURCE_FIELDS[sourceId] : undefined;
   try {
-    return parseSourceConfig(raw);
+    return parseSourceConfig(raw, sourceId);
   } catch {
     const source = isRecord(raw) ? raw : {};
     const known = Object.fromEntries(
-      Object.entries(source).filter(([key]) =>
-        BOARD_SOURCE_CONFIG_KEYS.includes(key)
+      Object.entries(source).filter(
+        ([key]) =>
+          BOARD_SOURCE_CONFIG_KEYS.includes(key) &&
+          (!allowed || allowed.includes(key))
       )
     );
     try {
-      return parseSourceConfig(known);
+      return parseSourceConfig(known, sourceId);
     } catch {
-      return parseSourceConfig({});
+      return parseSourceConfig({}, sourceId);
     }
   }
 }
 
-function parseSourceConfig(value: unknown): BoardSourceConfig {
+function parseSourceConfig(
+  value: unknown,
+  sourceId?: string
+): BoardSourceConfig {
   if (value === undefined || value === null) {
     value = {};
   }
   if (!isRecord(value)) {
     throw invalid("config", "must be an object");
   }
+  const allowed = sourceId ? BOARD_SOURCE_FIELDS[sourceId] : undefined;
   for (const key of Object.keys(value)) {
-    if (!BOARD_SOURCE_CONFIG_KEYS.includes(key)) {
+    if (
+      !BOARD_SOURCE_CONFIG_KEYS.includes(key) ||
+      (allowed && !allowed.includes(key))
+    ) {
       throw invalid(key, "is not a known field");
     }
   }
@@ -359,6 +470,9 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
   const jql = optionalText(value.jql, "jql", 4000);
   const owner = optionalText(value.owner, "owner", 100);
   const repo = optionalText(value.repo, "repo", 100);
+  const projectPath = projectPathOf(value.projectPath);
+  const labels = labelsOf(value.labels);
+  const network = booleanOf(value.network, "network", false);
   let state: "open" | "all" = "all";
   if (value.state !== undefined && value.state !== null) {
     if (value.state !== "open" && value.state !== "all") {
@@ -394,6 +508,9 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
     ...(jql !== undefined ? { jql } : {}),
     ...(owner !== undefined ? { owner } : {}),
     ...(repo !== undefined ? { repo } : {}),
+    ...(projectPath !== undefined ? { projectPath } : {}),
+    labels: labels ?? [],
+    network,
     state,
     everyMinutes,
     direction,

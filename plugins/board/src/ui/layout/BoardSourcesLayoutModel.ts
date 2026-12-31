@@ -2,8 +2,8 @@
  * @module harness-board/ui/layout/BoardSourcesLayoutModel
  * @description Layout of the Board sources section of the settings.
  * @summary `top` holds the title with Test connection and Save changes, the line of the last sync and
- * the project picked; `main` the tabs of the sources and their cards. The section brings its own title
- * and cards, so the settings page draws none.
+ * the project picked; `main` has the list of integrations on the left and the cards of the open source
+ * on the right. The section brings its own title and cards, so the settings page draws none.
  */
 import { Model, model, type ModelArg } from "@decaf-ts/decorator-validation";
 import { uielement, uilayout, uion, uionrender } from "@decaf-ts/ui-decorators";
@@ -88,23 +88,42 @@ export class BoardSourcesTopModel extends Model {
 }
 
 /**
- * @description The tabs and cards of the sources
- * @class BoardSourcesBodyModel
- * @extends HarnessLayoutModel
+ * @description The cards of the open source
+ * @class BoardSourcesCardsModel
+ * @extends Model
  */
 @uilayout("ngx-decaf-section", 1)
 @model()
-export class BoardSourcesBodyModel extends HarnessLayoutModel {
+export class BoardSourcesCardsModel extends Model {
+  constructor(args: ModelArg<BoardSourcesCardsModel> = {}) {
+    super(args);
+  }
+
+  @uislot(DcfHarnessBoardSourcesComponent, { part: "cards" })
+  main!: string;
+}
+
+/**
+ * @description The list of integrations on the `left`, the cards of the open source in `main`
+ * @class BoardSourcesBodyModel
+ * @extends Model
+ */
+@uilayout("ngx-decaf-section", 4)
+@model()
+export class BoardSourcesBodyModel extends Model {
   constructor(args: ModelArg<BoardSourcesBodyModel> = {}) {
     super(args);
   }
 
-  @uislot(DcfHarnessBoardSourcesComponent, "main")
-  override main!: string;
+  @uislot(DcfHarnessBoardSourcesComponent, { part: "list" }, { layout: 1 })
+  left!: string;
+
+  @uislot(BoardSourcesCardsModel, { breakpoint: "medium", col: 3 })
+  main!: string;
 }
 
 /**
- * @description Board sources section: `top` over the cards, `main` the tabs and cards
+ * @description Board sources section: `top` over the cards, `main` the list and the cards
  * @class BoardSourcesLayoutModel
  * @extends HarnessLayoutModel
  */

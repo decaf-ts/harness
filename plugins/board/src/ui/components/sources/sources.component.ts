@@ -1,10 +1,11 @@
 /**
  * @module harness-board/ui/components/sources
- * @description The sources of the board in Settings, Board sources: one tab per source and its five cards.
- * @summary Each tab draws the connection, the reading rules, the status mapping, the field mapping and
- * the log of one source. The title, Test connection, Save changes, the last sync line and the project
- * selector are in the layout model. The component reads the state of `DcfHarnessBoardSourcesService`
- * and starts it on each visit.
+ * @description The sources of the board in Settings, Board sources: the list of integrations and the five
+ * cards of the open source.
+ * @summary The `list` part draws the search and the sources by group; the `cards` part draws the connection,
+ * the reading rules, the status mapping, the field mapping and the log of one source. The title, Test
+ * connection, Save changes, the last sync line and the project selector are in the layout model. The
+ * component reads the state of `DcfHarnessBoardSourcesService` and starts it on each visit.
  */
 import { SlicePipe } from "@angular/common";
 import {
@@ -24,7 +25,7 @@ import {
 } from "@angular/core";
 import { toSignal } from "@angular/core/rxjs-interop";
 import type { FormGroup } from "@angular/forms";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import { TranslateService } from "@ngx-translate/core";
 import {
   DcfAlertComponent,
@@ -36,7 +37,6 @@ import {
   DcfInputFieldComponent,
   DcfRendererComponent,
   DcfSelectComponent,
-  DcfTabComponent,
   DcfTranslatePipe,
   Dynamic,
 } from "@decaf-ts/for-angular";
@@ -50,6 +50,7 @@ import {
   harnessSettingsRowTheme,
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type {
   BoardSourceLogRow,
   BoardSourceStatusAction,
@@ -58,6 +59,7 @@ import type {
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
 import { BoardFieldMapForm } from "../../../shared/models/BoardFieldMapForm.js";
 import { BoardGithubConnectionForm } from "../../../shared/models/BoardGithubConnectionForm.js";
+import { BoardGitlabConnectionForm } from "../../../shared/models/BoardGitlabConnectionForm.js";
 import { BoardJiraConnectionForm } from "../../../shared/models/BoardJiraConnectionForm.js";
 import {
   BoardGithubRulesForm,
@@ -124,10 +126,10 @@ function checkedOf(event: unknown): boolean {
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsRowsComponent,
     DcfIconComponent,
+    HarnessInnerAriaDirective,
     DcfInputFieldComponent,
     DcfRendererComponent,
     DcfSelectComponent,
-    DcfTabComponent,
     DcfTranslatePipe,
     SlicePipe,
   ],
@@ -138,12 +140,15 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
   protected readonly state = inject(DcfHarnessBoardSourcesService);
   /** Unique id prefix of the controls. */
   readonly uid = input("dcf-harness-board-sources");
+  /** Which part of the section this instance draws: the list of integrations or the cards of the open source. */
+  readonly part = input<"list" | "cards">("cards");
   protected readonly theme: IHarnessBoardSourcesTheme = harnessBoardSourcesTheme;
   protected readonly rowTheme = harnessSettingsRowTheme;
   protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   private readonly translate = inject(TranslateService);
   private readonly injector = inject(EnvironmentInjector);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private readonly confirmSource = inject(HARNESS_BOARD_CONFIRM);
   private readonly connectionRenderer = viewChild<DcfRendererComponent>("connectionRenderer");
@@ -186,16 +191,26 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
     if (!source || epoch < 0) return null;
     const draft = untracked(() => this.state.draft());
     if (!draft) return null;
-    return source.sourceId === "jira"
-      ? new BoardJiraConnectionForm({
-          baseUrl: draft.connection.baseUrl,
-          username: draft.connection.username,
-        })
-      : new BoardGithubConnectionForm({
-          owner: draft.connection.owner,
-          repo: draft.connection.repo,
-          baseUrl: draft.connection.baseUrl,
-        });
+    if (source.sourceId === "jira") {
+      return new BoardJiraConnectionForm({
+        baseUrl: draft.connection.baseUrl,
+        username: draft.connection.username,
+        network: draft.connection.network,
+      });
+    }
+    if (source.sourceId === "gitlab") {
+      return new BoardGitlabConnectionForm({
+        projectPath: draft.connection.projectPath,
+        baseUrl: draft.connection.baseUrl,
+        network: draft.connection.network,
+      });
+    }
+    return new BoardGithubConnectionForm({
+      owner: draft.connection.owner,
+      repo: draft.connection.repo,
+      baseUrl: draft.connection.baseUrl,
+      network: draft.connection.network,
+    });
   });
 
   /** The reading rules form of the open source. */
@@ -232,6 +247,7 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
         })
       : new BoardGithubRulesForm({
           ...base,
+          onlyLabels: draft.rules.onlyLabels,
           writeStatus: draft.rules.writeStatus,
           writeEvidence: draft.rules.writeEvidence,
           writeChange: draft.rules.writeChange,
@@ -250,7 +266,7 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
 
   constructor() {
     this.destroyRef.onDestroy(() => {
-      if (BoardSourcesHandler.state === this.state) {
+      if (this.part() === "cards" && BoardSourcesHandler.state === this.state) {
         this.state.leave();
         BoardSourcesHandler.state = undefined;
       }
@@ -269,14 +285,56 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
   }
 
   ngOnInit(): void {
+    if (this.part() !== "cards") return;
     BoardSourcesHandler.state = this.state;
+    BoardSourcesHandler.flush();
     const params = this.route?.snapshot?.queryParamMap;
-    void this.state.start(params?.get("projectId") ?? "");
+    void this.state.start(params?.get("projectId") ?? "", params?.get("source") ?? "");
+  }
+
+  /** Keeps the typed search over the list of integrations. */
+  protected typeSearch(event: unknown): void {
+    this.state.typeSearch(textOf(event));
+  }
+
+  /** Opens another source, asking first when the open one has changes not saved. */
+  protected async pickSource(source: BoardSourceSettingsView): Promise<void> {
+    const active = this.state.activeSource();
+    if (active?.sourceId === source.sourceId) return;
+    if (active && this.state.dirty()) {
+      const confirmed = await this.confirmSource(this.translate, this.injector, {
+        titleKey: "harness.board.sources.title",
+        messageKey: "harness.board.sources.unsavedQuestion",
+        params: { name: active.title },
+        role: "confirm",
+        buttonColor: "primary",
+      });
+      if (!confirmed) return;
+    }
+    this.state.setActiveSource(source.sourceId);
+    this.keepAddress(source.sourceId);
+  }
+
+  /** Writes the source chosen in the address, beside the other parts of it. */
+  private keepAddress(sourceId: string): void {
+    if (!this.router) return;
+    void this.router
+      .navigate([], {
+        relativeTo: this.route ?? undefined,
+        queryParams: { source: sourceId },
+        queryParamsHandling: "merge",
+      })
+      .catch(() => undefined);
   }
 
   /** Whether the source has a binding with a saved key. */
   protected connected(source: BoardSourceSettingsView): boolean {
-    return Boolean(source.binding && source.binding.keySaved);
+    return this.state.connected(source);
+  }
+
+  /** Second line of a source in the list: its host or project, else not connected. */
+  protected helperOf(source: BoardSourceSettingsView): string {
+    return this.state.sourceHelper(source);
   }
 
   /** Whether the cards after the connection and the rules are drawn. */
@@ -494,21 +552,36 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
     const draft = this.state.draft();
     if (!source || !draft) return;
     if (kind === "connection") {
-      this.state.patchDraft({
-        connection:
-          source.sourceId === "jira"
-            ? {
-                ...draft.connection,
-                baseUrl: textOf(values["baseUrl"]),
-                username: textOf(values["username"]),
-              }
-            : {
-                ...draft.connection,
-                owner: textOf(values["owner"]),
-                repo: textOf(values["repo"]),
-                baseUrl: textOf(values["baseUrl"]),
-              },
-      });
+      const network = values["network"] !== undefined ? checkedOf(values["network"]) : draft.connection.network;
+      if (source.sourceId === "jira") {
+        this.state.patchDraft({
+          connection: {
+            ...draft.connection,
+            baseUrl: textOf(values["baseUrl"]),
+            username: textOf(values["username"]),
+            network,
+          },
+        });
+      } else if (source.sourceId === "gitlab") {
+        this.state.patchDraft({
+          connection: {
+            ...draft.connection,
+            projectPath: textOf(values["projectPath"]),
+            baseUrl: textOf(values["baseUrl"]),
+            network,
+          },
+        });
+      } else {
+        this.state.patchDraft({
+          connection: {
+            ...draft.connection,
+            owner: textOf(values["owner"]),
+            repo: textOf(values["repo"]),
+            baseUrl: textOf(values["baseUrl"]),
+            network,
+          },
+        });
+      }
       return;
     }
     if (kind === "rules") {
@@ -518,6 +591,7 @@ export class DcfHarnessBoardSourcesComponent implements OnInit {
           ...draft.rules,
           ...(values["projectKeys"] !== undefined ? { projectKeys: textOf(values["projectKeys"]) } : {}),
           ...(values["jql"] !== undefined ? { jql: textOf(values["jql"]) } : {}),
+          ...(values["onlyLabels"] !== undefined ? { onlyLabels: textOf(values["onlyLabels"]) } : {}),
           direction: direction === "both" || direction === "push" ? direction : "pull",
           everyMinutes: textOf(values["everyMinutes"]),
           createTasks: checkedOf(values["createTasks"]),

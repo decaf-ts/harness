@@ -8,6 +8,7 @@ import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 /**
  * @description Fields of the connection of a Jira source as a person fills them
  * @summary No row: the server keeps the binding. The key is not here; the screen draws it.
+ * `network` lets a server inside the person's own network pass the address guard.
  * @class BoardJiraConnectionForm
  * @extends Model
  */
@@ -31,4 +32,13 @@ export class BoardJiraConnectionForm extends Model {
     autocomplete: "off",
   })
   username?: string;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.network",
+    helperText: "harness.board.sources.networkHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  network?: boolean;
 }

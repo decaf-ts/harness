@@ -30,6 +30,17 @@
       },
       "default": "./lib/esm/shared/index.js"
     },
+    "./source": {
+      "import": {
+        "types": "./lib/types/source.d.mts",
+        "default": "./lib/esm/source.js"
+      },
+      "require": {
+        "types": "./lib/types/source.d.cts",
+        "default": "./lib/cjs/source.cjs"
+      },
+      "default": "./lib/esm/source.js"
+    },
     "./shared/agents": {
       "import": {
         "types": "./lib/types/shared/agents.d.mts",
@@ -160,8 +171,10 @@
     "node": ">=20.0.0"
   },
   "dependencies": {
+    "@decaf-ts/core": "^1.1.0",
     "@decaf-ts/integrations": "^1.8.0",
-    "@decaf-ts/ui-decorators": "^1.8.0"
+    "@decaf-ts/ui-decorators": "^1.8.0",
+    "reflect-metadata": "^0.2.2"
   },
   "devDependencies": {
     "@decaf-ts/for-testing": "^1.4.0",
