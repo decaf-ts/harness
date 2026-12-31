@@ -19,16 +19,26 @@ it is on and is not drawn while it is off; the page body draws it through `ngx-d
 The login screen of the application (`src/frontend/src/app/pages/login`) is fed by this plugin's
 light `@decaf-ts/harness-core/ui/shell` entry even when every plugin is off: `AccountSignInForm` and
 `AccountTokenForm` (decorated forms), their handlers (`ACCOUNT_SIGN_IN_HANDLERS`,
-`ACCOUNT_TOKEN_HANDLERS`, `SignInHandler`, `SignInTokenHandler`, `signOutAccount`, `createAccount`)
-and `DcfHarnessAuthService` with `HARNESS_AUTH_APP` / `HARNESS_AUTH_RECHECK`, which holds the single
+`ACCOUNT_TOKEN_HANDLERS`, `SignInHandler`, `SignInTokenHandler`, `signOutAccount`, `createAccount`,
+`changeAccountPassword`) and `DcfHarnessAuthService` with `HARNESS_AUTH_APP` / `HARNESS_AUTH_RECHECK`, which holds the single
 `GET /auth/session` answer for the guard, the `401` interceptor, the menu footer, Settings and
 onboarding. The application owns only the destination and token storage through `HARNESS_AUTH_APP`.
+
+Settings > General has an Account block, `ngx-decaf-harness-account` (`plugins/core/src/ui/components/account/`), first tab above
+the `sessionDays` field: with no account it creates one, with an account it shows the user name, changes the password and
+signs out, and a limited device is told the account is managed on the computer. The session lifetime is the stored
+`GeneralSettings.sessionDays` field ("Stay signed in (days)", empty = installation default, 0 = no limit); the core bundle
+registers its reader with `AccountService.useSessionDays` when `harness-account` is registered.
 
 The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
 It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
 the manifests and each plugin's `@panel`, and the window names no plugin. Its own steps are the general-settings one (`core.onboarding-settings`, order 25,
-rules in `DcfHarnessOnboardingSettingsService`, content in `plugins/core/src/ui/components/onboarding-settings/`) and the plugins one (`core.onboarding`, order 20,
-whose rules live in `DcfHarnessOnboardingPluginsService`). Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
+rules in `DcfHarnessOnboardingSettingsService`, content in `plugins/core/src/ui/components/onboarding-settings/`), the plugins one (`core.onboarding`, order 20,
+whose rules live in `DcfHarnessOnboardingPluginsService`) and the account one (`core.account`, order 40, skippable, rules in
+`DcfHarnessOnboardingAccountService`, content in `plugins/core/src/ui/components/onboarding-account/`: creates the account unless one exists,
+leaves the browser signed in and creates nothing when all fields are empty or an account exists). Skip on a middle step shows the
+next page without running the step's `complete()`; Finish or Skip on the last step stores `done` and leaves for `leave()` of the
+last non-skipped step, else `/home`; the submit button reads "Finish"/"Concluir". Each manifest lists how its plugin is shown with `decaf.plugin.onboarding`
 (`{ order, optional, selected, title, description }`, both languages). Progress is the field `onboarding` of the general settings.
 `DcfHarnessOnboardingService` owns the first start: Home opens the window through `onboarding.guard.ts` while the progress is
 empty and no provider is listed (or names a step) and a `required` step is registered; the window continues at the stored
@@ -63,7 +73,9 @@ library `provideDecafPageTransition()`). The entering page fades in with opacity
 returns an empty animation with no visible change.
 
 - `GET /general-settings` answers every field; `PUT /general-settings` saves the fields of the body and
-  keeps the others. An invalid field answers 400 with a message that starts with it.
+  keeps the others. An invalid field answers 400 with a message that starts with it. A stored
+  `sessionDays` ("Stay signed in (days)", empty = installation default, 0 = no limit) sets the
+  session lifetime through `AccountService.useSessionDays` and applies to open sessions.
 - The values are one row, `harness_general_settings`, with no generated route. Until it exists, the
   `preferences` and `branding` groups an earlier version kept in the harness settings are copied to it once.
   The row is reread from disk on `GET /general-settings` and before a command starts, so a save from
