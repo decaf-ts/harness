@@ -49,6 +49,7 @@ import {
 import type {
   BoardColumnView,
   WorkflowBlock,
+  WorkflowBlockResult,
   WorkflowTrigger,
   WorkflowTriggerEventRow,
   WorkflowTriggerView,
@@ -137,6 +138,10 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly published = input(false);
   /** Whether the columns and sources lists could not be read. */
   readonly listsFailed = input(false);
+  /** Result of the block in the open run, when one is open. */
+  readonly result = input<WorkflowBlockResult | undefined>(undefined);
+  /** Name of the project of the workflow; empty when it has none or could not be read. */
+  readonly projectName = input("");
   // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
@@ -282,6 +287,12 @@ export class HarnessBlockInspector implements IDecafComponent {
     };
   });
 
+  /** Text of the command time limit, empty when none is set. */
+  readonly timeoutMinutes = computed(() => {
+    const raw = (this.block()?.config ?? {})["timeoutMinutes"];
+    return raw === undefined || raw === null ? "" : String(raw);
+  });
+
   /** Options of the agent select: the unselected placeholder plus one entry per agent profile. */
   readonly agentOptions = computed<{ value: string; text: string }[]>(() => [
     { value: "", text: "harness.workflow.inspector.pickAgent" },
@@ -355,6 +366,19 @@ export class HarnessBlockInspector implements IDecafComponent {
         .split(",")
         .map((entry) => entry.trim())
         .filter(Boolean),
+    });
+  }
+
+  /**
+   * @description Write the time limit of a command in minutes, dropping an empty or unreadable value.
+   * @param {unknown} value - the number field event detail or bare value.
+   * @return {void}
+   */
+  setTimeoutMinutes(value: unknown): void {
+    const raw = this.valueOf(value).trim();
+    const minutes = raw.length ? Number(raw) : NaN;
+    this.patchConfig({
+      timeoutMinutes: Number.isFinite(minutes) ? Math.trunc(minutes) : "",
     });
   }
 

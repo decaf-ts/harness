@@ -183,6 +183,18 @@ export class SubprocessService {
     this.sandbox = options.sandbox;
   }
 
+  /**
+   * @description Whether a sandbox resolver that confines argv is wired
+   * @summary A caller that must not run unconfined reads this before calling
+   * {@link SubprocessService.run}; without a resolver that confines, the call
+   * would start the process outside any isolation.
+   * @return {boolean} `true` when every run is confined by the sandbox.
+   * @category Tools
+   */
+  get sandboxed(): boolean {
+    return Boolean(this.sandbox?.confine);
+  }
+
   async run(
     argv: readonly string[],
     context: ToolExecutionContext,

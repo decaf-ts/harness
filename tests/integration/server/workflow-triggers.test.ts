@@ -237,6 +237,47 @@ describe("workflow runs, pages and restores over HTTP", () => {
     ).rejects.toMatchObject({ code: 403 });
   });
 
+  it("a limited device cannot run a command", async () => {
+    const workflowId = await createWorkflow({
+      nodes: [
+        { id: "trigger", kind: "trigger" as const },
+        { id: "gate", kind: "human" as const, options: ["approve", "reject"] },
+        { id: "command", kind: "command" as const, command: "echo hi" },
+        { id: "done", kind: "notify" as const, message: "{{last}}" },
+      ],
+      edges: [
+        { from: "trigger", to: "gate" },
+        { from: "gate", to: "command" },
+        { from: "command", to: "done" },
+      ],
+      entry: "trigger",
+    });
+    const controller = new WorkflowController({} as never);
+    const limited = withRemoteVisitor(
+      {},
+      { id: "device-1", label: "Phone", terminal: false, access: "limited" }
+    ) as never;
+    await expect(controller.run(workflowId, {}, limited)).rejects.toMatchObject(
+      { code: 403 }
+    );
+    await expect(controller.publish(workflowId, limited)).rejects.toMatchObject(
+      { code: 403 }
+    );
+    const versions = await call("GET", `/workflows/${workflowId}/versions`);
+    expect(versions.body).toHaveLength(0);
+
+    const run = await call<{ id: string; status: string }>(
+      "POST",
+      `/workflows/${workflowId}/run`,
+      {}
+    );
+    expect(run.status).toBe(201);
+    expect(run.body.status).toBe("awaiting_human");
+    await expect(
+      controller.resume(run.body.id, { decision: "approve" }, limited)
+    ).rejects.toMatchObject({ code: 403 });
+  });
+
   it("the events are answered by page and end", async () => {
     const workflowId = await createWorkflow(taskDocument());
     const published = await call("POST", `/workflows/${workflowId}/publish`, {});

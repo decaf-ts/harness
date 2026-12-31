@@ -68,6 +68,8 @@ import { reviewVerdict } from "../../core/task/reviewGuard";
 import type { TaskFlowService } from "../../core/task/TaskFlowService";
 import "../../core/task/checks/TaskChecksService";
 import type { TaskChecksService } from "../../core/task/checks/TaskChecksService";
+import "../../core/workflow/WorkflowService";
+import type { WorkflowService } from "../../core/workflow/WorkflowService";
 import type { TaskService } from "../../core/task/TaskService";
 import type { AgentHierarchyService } from "../../core/hierarchy/AgentHierarchyService";
 import type { AgentProfileService } from "../../core/studio/AgentProfileService";
@@ -689,6 +691,8 @@ export const baseBundle: HarnessBundle = {
     });
     const taskChecks = Service.get<TaskChecksService>("harness-task-checks");
     ctx.effect(taskChecks.useSubprocess(checksSubprocess));
+    const workflows = Service.get<WorkflowService>("harness-workflows");
+    ctx.effect(workflows.useSubprocess(checksSubprocess));
     if (ctx.services) {
       ctx.effect(
         ctx.services.provide("harness-subprocess", subprocess, {

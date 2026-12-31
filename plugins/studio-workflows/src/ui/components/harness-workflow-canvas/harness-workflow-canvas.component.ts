@@ -59,6 +59,8 @@ import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessUiApi,
   type BoardColumnView,
+  type ProjectView,
+  type WorkflowBlockResult,
   type WorkflowRunPage,
   type WorkflowTriggerOverview,
   type WorkflowTriggerView,
@@ -243,6 +245,10 @@ export class HarnessWorkflowCanvas
   readonly workflows = signal<WorkflowView[]>([]);
   /** Agent profiles offered to agent blocks in the inspector. */
   readonly agents = signal<AgentProfileView[]>([]);
+  /** Projects the workflow can run commands in, read once at start. */
+  readonly projects = signal<ProjectView[]>([]);
+  /** Project draft of the workflow; empty means none. */
+  readonly projectId = signal("");
   /** Currently selected workflow, when editing a persisted one. */
   readonly selected = signal<WorkflowView | undefined>(undefined);
   /** Published versions of the selected workflow, newest first. */
@@ -256,15 +262,33 @@ export class HarnessWorkflowCanvas
     const latest = this.latestVersion();
     return !!latest && JSON.stringify(this.doc()) !== JSON.stringify(latest.document);
   });
-  /** Whether the name or document differs from the saved workflow row. */
+  /** Whether the name, document or project differs from the saved workflow row. */
   readonly draftUnsaved = computed(() => {
     const workflow = this.selected();
     if (!workflow) return false;
     return (
       this.name() !== workflow.name ||
+      this.projectId() !== (workflow.projectId ?? "") ||
       JSON.stringify(this.doc()) !== JSON.stringify(workflow.document)
     );
   });
+  /** Options of the project select: "No project", every project, and the present one when the list lacks it. */
+  readonly projectOptions = computed<{ value: string; text: string }[]>(() => {
+    const options = [{ value: "", text: "harness.workflow.field.noProject" }];
+    for (const project of this.projects()) {
+      options.push({ value: project.id, text: project.name });
+    }
+    const current = this.projectId();
+    if (current && !options.some((option) => option.value === current)) {
+      options.push({
+        value: current,
+        text: this.projectNameOf(current) || current,
+      });
+    }
+    return options;
+  });
+  /** Name of the project of the workflow, when known. */
+  readonly selectedProjectName = computed(() => this.projectNameOf(this.projectId()));
   /** Translation key of the versions button text. */
   readonly versionsKey = computed(() => {
     const workflow = this.selected();
@@ -408,6 +432,22 @@ export class HarnessWorkflowCanvas
   readonly selectedNode = computed(() =>
     this.doc().nodes.find((node) => node.id === this.selectedNodeId())
   );
+  /** Result of the selected block in the open run, when one is open. */
+  readonly selectedBlockResult = computed<WorkflowBlockResult | undefined>(() => {
+    const id = this.selectedNodeId();
+    if (!id) return undefined;
+    const live = this.liveRun()?.blocks?.find((block) => block.nodeId === id);
+    if (live) {
+      return {
+        nodeId: id,
+        kind: (live.kind ?? this.selectedNode()?.kind ?? "command") as BlockKind,
+        status: live.status as WorkflowBlockResult["status"],
+        ...(live.output ? { output: live.output } : {}),
+        ...(live.error ? { error: live.error } : {}),
+      };
+    }
+    return this.run()?.results?.find((result) => result.nodeId === id);
+  });
   /** Trigger of the selected workflow when it does not start by hand; absent hides the switch. */
   readonly triggerSwitch = computed(() => {
     const view = this.triggerView();
@@ -523,6 +563,7 @@ export class HarnessWorkflowCanvas
     );
     this.loadWorkflows();
     this.loadAgents();
+    this.loadProjects();
     this.loadTriggers();
     this.stopWorkflows = this.updates.observe(WORKFLOWS_UPDATES, "all", () =>
       this.refreshFromUpdates()
@@ -604,6 +645,29 @@ export class HarnessWorkflowCanvas
   }
 
   /**
+   * @description Load the projects the workflow can run commands in
+   * @summary A failure leaves an empty list; the project of the open workflow
+   * still shows in the select.
+   * @return {void}
+   * @method
+   */
+  private loadProjects(): void {
+    this.api
+      .projects()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => this.projects.set(rows ?? []),
+        error: () => this.projects.set([]),
+      });
+  }
+
+  /** Name of a project by id, or an empty string when the list lacks it. */
+  private projectNameOf(id: string | undefined): string {
+    if (!id) return "";
+    return this.projects().find((project) => project.id === id)?.name ?? "";
+  }
+
+  /**
    * @description Select a workflow for editing.
    * @summary Stops any live stream, remembers the workflow id as the last used
    * one, clones the workflow document, resets the editor/run state, and loads
@@ -620,6 +684,7 @@ export class HarnessWorkflowCanvas
     this.creating.set(false);
     this.doc.set(clone(workflow.document));
     this.name.set(workflow.name);
+    this.projectId.set(workflow.projectId ?? "");
     this.selectedNodeId.set(undefined);
     this.validation.set(undefined);
     this.run.set(undefined);
@@ -909,6 +974,7 @@ export class HarnessWorkflowCanvas
     this.error.set(undefined);
     this.loadWorkflows();
     this.loadAgents();
+    this.loadProjects();
     this.loadTriggers();
   }
 
@@ -1157,6 +1223,7 @@ export class HarnessWorkflowCanvas
     this.selected.set(undefined);
     this.doc.set(defaultDocument());
     this.name.set("Untitled workflow");
+    this.projectId.set("");
     this.selectedNodeId.set(undefined);
     this.validation.set(undefined);
     this.run.set(undefined);
@@ -1331,7 +1398,11 @@ export class HarnessWorkflowCanvas
   save(): void {
     this.error.set(undefined);
     this.message.set(undefined);
-    const body = { name: this.name(), document: this.doc() };
+    const body = {
+      name: this.name(),
+      document: this.doc(),
+      projectId: this.projectId() || null,
+    };
     const created = !this.selected();
     const request = this.selected()
       ? this.api.updateWorkflow(this.selected()!.id, body)

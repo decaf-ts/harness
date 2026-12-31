@@ -61,6 +61,12 @@ import { agentPausedText } from "../../../shared/agents";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
 import { PERMISSION_MODE_PRESETS } from "../interaction/types";
 import { validateWorkflowDocument } from "./validation";
+import {
+  commandMinutes,
+  hasCommandBlock,
+  runCommandBlock,
+} from "./commandBlock";
+import type { SubprocessService } from "../tools/SubprocessService";
 import type {
   BlockMix,
   BlockMixBadge,
@@ -397,6 +403,8 @@ export class WorkflowService extends Service {
   private readonly removedListeners = new Set<(id: string) => void>();
   /** The one lock owner of this service, made at its first run. */
   private lockOwner?: LockOwner;
+  /** The runner of long commands with its sandbox, for `command` blocks. */
+  private subprocess?: SubprocessService;
   /** The server's check before each model call a workflow block makes itself. */
   private callGate?: (call: {
     runId: string;
@@ -438,6 +446,23 @@ export class WorkflowService extends Service {
     this.callGate = gate;
     return () => {
       if (this.callGate === gate) this.callGate = undefined;
+    };
+  }
+
+  /**
+   * @description Give the workflow runs the runner of long commands
+   * @summary A new one replaces the previous; the disposer puts back
+   * `undefined` when it is still the current one. Every `command` block with a
+   * text in `command` runs through it, confined by its sandbox; without one the
+   * block fails.
+   * @param {SubprocessService} subprocess - the runner, with the long time limit and the sandbox.
+   * @return {function(): void} stops using this subprocess service.
+   * @category Workflow
+   */
+  useSubprocess(subprocess: SubprocessService): () => void {
+    this.subprocess = subprocess;
+    return () => {
+      if (this.subprocess === subprocess) this.subprocess = undefined;
     };
   }
 
@@ -872,7 +897,11 @@ export class WorkflowService extends Service {
         if (error instanceof HarnessError && error.code === 404) return undefined;
         throw error;
       });
-      await this.askAgents(row.agents, overrides.approve);
+      await this.askAgents(
+        row.agents,
+        overrides.approve,
+        hasCommandBlock(source.document)
+      );
     }
     const created = await this.runs().create(row, ...args);
     const active = this.beginRun(created.id);
@@ -1093,6 +1122,23 @@ export class WorkflowService extends Service {
   ): Promise<WorkflowDocument> {
     const workflow = await this.row(id, ...args);
     return (await this.sourceOf(id, workflow, revision, ...args)).document;
+  }
+
+  /**
+   * @description Whether the document stored on a run has a `command` block with a command text
+   * @summary `resume` executes the document stored on the run, not the current
+   * draft of its workflow.
+   * @param {string} runId - the run id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<boolean>} true when the stored document has a command block with a command text.
+   * @category Workflow
+   */
+  async runHasCommandBlock(
+    runId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const run = await this.runRow(runId, ...args);
+    return hasCommandBlock(run.document);
   }
 
   /**
@@ -1998,21 +2044,29 @@ export class WorkflowService extends Service {
     await this.askAgents(agents, approve);
   }
 
-  /** Asks the human check once for each agent of the workflow whose mode is wider than the default. */
+  /**
+   * Asks the human check once for a command and once for each agent of the
+   * workflow whose mode is wider than the default; a command and a wide agent
+   * together ask once.
+   */
   private async askAgents(
     agents: Record<string, WorkflowAgentSelection> | undefined,
-    approve: () => Promise<unknown>
+    approve: () => Promise<unknown>,
+    command = false
   ): Promise<void> {
-    const presets = Service.get<PermissionPresetService>(
-      "harness-permissions"
-    );
     let asked = false;
     const approveOnce = async (): Promise<void> => {
       if (asked) return;
       await approve();
       asked = true;
     };
-    for (const agent of Object.values(agents ?? {})) {
+    if (command) await approveOnce();
+    const list = Object.values(agents ?? {});
+    if (!list.length) return;
+    const presets = Service.get<PermissionPresetService>(
+      "harness-permissions"
+    );
+    for (const agent of list) {
       await presets.approveAgentStart(agent.approvalMode, approveOnce);
     }
   }
@@ -2106,6 +2160,75 @@ export class WorkflowService extends Service {
     } catch (error: unknown) {
       if (error instanceof HarnessError && error.code === 404) return undefined;
       throw error;
+    }
+  }
+
+  /**
+   * @description The folder a command of the run runs in, for the whole run
+   * @summary The `worktree.path` of the card of the run (the task named by the
+   * variable `taskId`, or `event.card.id` for a run of a trigger) when it has
+   * one; else the folder of the workspace of that card; else the folder of the
+   * workspace of the project of the workflow. `undefined` when none exists or
+   * its folder cannot be resolved.
+   * @param {WorkflowRun} run - the run about to execute.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<string | undefined>} the folder, when one is found.
+   */
+  private async commandFolder(
+    run: WorkflowRun,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    const variables = (run.state?.variables ?? {}) as Record<string, any>;
+    const event = variables["event"];
+    const taskId =
+      typeof variables["taskId"] === "string" && variables["taskId"].trim()
+        ? variables["taskId"]
+        : event &&
+            typeof event === "object" &&
+            event.card &&
+            typeof event.card === "object" &&
+            typeof event.card.id === "string" &&
+            event.card.id.trim()
+          ? event.card.id
+          : undefined;
+    let workspaceId: string | undefined;
+    if (taskId) {
+      const tasks = tryService<{
+        get(
+          id: string,
+          ...args: MaybeContextualArg<any>[]
+        ): Promise<{
+          workspaceId?: string;
+          worktree?: { path?: string };
+        }>;
+      }>("harness-tasks");
+      try {
+        const task = await tasks?.get(taskId, ...args);
+        if (task?.worktree?.path) return task.worktree.path;
+        if (task?.workspaceId) workspaceId = task.workspaceId;
+      } catch {
+        // A card that is gone falls through to the project of the workflow.
+      }
+    }
+    if (!workspaceId && run.projectId) {
+      const projects = tryService<Pick<ProjectService, "get">>(
+        "harness-projects"
+      );
+      try {
+        const project = await projects?.get(run.projectId, ...args);
+        if (project?.workspaceId) workspaceId = project.workspaceId;
+      } catch {
+        workspaceId = undefined;
+      }
+    }
+    if (!workspaceId) return undefined;
+    const registry = tryService<{
+      requireRoot(id: string): Promise<string>;
+    }>("harness-workspace-registry");
+    try {
+      return await registry?.requireRoot(workspaceId);
+    } catch {
+      return undefined;
     }
   }
 
@@ -2302,6 +2425,28 @@ export class WorkflowService extends Service {
             }
           }
         : undefined;
+      const commandFolder = hasCommandBlock(run.document)
+        ? await this.commandFolder(run, ...args)
+        : undefined;
+      const runCommand: WorkflowExecutorOptions["runCommand"] = (
+        block,
+        context
+      ) =>
+        runCommandBlock(
+          { ...(this.subprocess ? { subprocess: this.subprocess } : {}) },
+          {
+            runId: run.id,
+            block,
+            ...(commandFolder ? { folder: commandFolder } : {}),
+            values: context.variables,
+            ...(context.lastOutput !== undefined
+              ? { lastOutput: context.lastOutput }
+              : {}),
+            input: context.input,
+            minutes: commandMinutes(block),
+            ...(context.signal ? { signal: context.signal } : {}),
+          }
+        );
       execution = await executeWorkflow(run.document, {
         input: run.input,
         variables: run.state?.variables ?? {},
@@ -2318,6 +2463,7 @@ export class WorkflowService extends Service {
         commands: overrides.commands,
         resolveAgent:
           overrides.resolveAgent ?? ((agentId) => run.agents?.[agentId]),
+        runCommand,
         ...(runAgent ? { runAgent } : {}),
         ...(this.callGate
           ? {

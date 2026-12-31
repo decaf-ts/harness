@@ -68,7 +68,6 @@ const fiveNodeDocument = {
       id: "command",
       kind: "command",
       label: "Record",
-      command: "echo",
       message: "recorded {{last}}",
     },
     { id: "notify", kind: "notify", label: "Notify", message: "{{last}}" },

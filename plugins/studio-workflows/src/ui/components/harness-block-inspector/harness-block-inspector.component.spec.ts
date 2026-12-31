@@ -274,6 +274,76 @@ describe('HarnessBlockInspector', () => {
     ]);
   });
 
+  it('shows the command, its time, its folder and its last result', async () => {
+    const fixture = mount(
+      {
+        id: 'cmd-1',
+        kind: 'command',
+        command: 'npm run test:unit && npm run test:e2e',
+        config: { timeoutMinutes: 20 },
+      },
+      [],
+      {
+        projectName: 'Harness',
+        result: {
+          nodeId: 'cmd-1',
+          kind: 'command',
+          status: 'failed',
+          output: 'some output',
+          error: 'The command ended with 2',
+        },
+      }
+    );
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+    const patches: Array<{ id: string; patch: Partial<WorkflowBlock> }> = [];
+    fixture.componentInstance.change.subscribe((event) => patches.push(event));
+
+    const command = root.querySelector('[data-testid="inspector-command-input"] textarea') as HTMLTextAreaElement;
+    expect(command).toBeTruthy();
+    expect(command.getAttribute('rows')).toBe('4');
+    expect(command.value).toBe('npm run test:unit && npm run test:e2e');
+    command.value = 'npm test';
+    command.dispatchEvent(new Event('input'));
+    expect(patches[0]).toEqual({ id: 'cmd-1', patch: { command: 'npm test' } });
+
+    expect(normalizeText(root.querySelector('[data-testid="inspector-command-help"]')?.textContent)).toContain(
+      'harness.workflow.inspector.commandHelp'
+    );
+    expect(normalizeText(root.querySelector('[data-testid="inspector-command-facts"]')?.textContent)).toContain(
+      'harness.workflow.inspector.commandFacts'
+    );
+
+    const timeout = root.querySelector('[data-testid="inspector-timeout-minutes"] input') as HTMLInputElement;
+    expect(timeout.value).toBe('20');
+    timeout.value = '30';
+    timeout.dispatchEvent(new Event('input'));
+    expect(patches[1]).toEqual({ id: 'cmd-1', patch: { config: { timeoutMinutes: 30 } } });
+    timeout.value = '';
+    timeout.dispatchEvent(new Event('input'));
+    expect(patches[2]).toEqual({ id: 'cmd-1', patch: { config: {} } });
+
+    expect(normalizeText(root.querySelector('[data-testid="inspector-command-folder"]')?.textContent)).toContain(
+      'harness.workflow.inspector.folder'
+    );
+    const last = root.querySelector('[data-testid="inspector-last-result"]') as HTMLElement;
+    expect(last).not.toBeNull();
+    expect(normalizeText(root.querySelector('[data-testid="inspector-last-status"]')?.textContent)).toBe('failed');
+    expect(normalizeText(root.querySelector('[data-testid="inspector-last-output"]')?.textContent)).toBe(
+      'some output'
+    );
+    expect(normalizeText(root.querySelector('[data-testid="inspector-last-error"]')?.textContent)).toBe(
+      'The command ended with 2'
+    );
+
+    const noFolder = mount({ id: 'cmd-2', kind: 'command', command: 'ls' });
+    await settleFixture(noFolder);
+    expect(
+      normalizeText(harnessRoot(noFolder).querySelector('[data-testid="inspector-command-folder"]')?.textContent)
+    ).toContain('harness.workflow.inspector.noFolder');
+    expect(harnessRoot(noFolder).querySelector('[data-testid="inspector-last-result"]')).toBeNull();
+  });
+
   it('emits remove with the selected block id', async () => {
     const fixture = mount({ id: 'cmd-9', kind: 'command' });
     await settleFixture(fixture);

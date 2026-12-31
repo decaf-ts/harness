@@ -163,6 +163,22 @@ export type WorkflowCommandHandler = (
 ) => unknown | Promise<unknown>;
 
 /**
+ * @description Context passed to the `runCommand` handler of a `command` block
+ * @summary Gives the input of the run, the output of the previous block, the
+ * variables of the run and the abort signal, so a value is given to the
+ * command as data and never written in its text.
+ * @interface WorkflowCommandRunContext
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowCommandRunContext {
+  input: string;
+  lastOutput?: string;
+  variables: Record<string, any>;
+  signal?: AbortSignal;
+}
+
+/**
  * @description Options controlling a single {@link executeWorkflow} call.
  * @summary Provides the run input/variables, optional LLM and cost wiring, the
  * named command handlers, agent resolution, an event emitter, any prior state
@@ -188,6 +204,17 @@ export interface WorkflowExecutorOptions {
   cost?: WorkflowCostSink;
   commands?: Map<string, WorkflowCommandHandler>;
   resolveAgent?: (id: string) => WorkflowAgentSelection | undefined;
+  /**
+   * @description Runs a `command` block with a text in `command`
+   * @summary Called for a block of kind `command` whose `command` has a text
+   * when no named handler of `commands` matches; its `output` is the output of
+   * the block. Without it, and for a block with no `command`, the block
+   * answers `message` as before.
+   */
+  runCommand?: (
+    block: WorkflowBlock,
+    context: WorkflowCommandRunContext
+  ) => Promise<{ output: string }>;
   /**
    * @description Runs an `agent` block as a full agent conversation with its tools.
    * @summary Used for a block of kind `agent` with a resolved agent and no model
@@ -342,7 +369,18 @@ function interpolate(
   });
 }
 
-function readPath(source: Record<string, any>, path: string): unknown {
+/**
+ * @description Read a dotted path of a variables object, prototype-safely
+ * @summary `__proto__`, `constructor` and `prototype` segments resolve to
+ * `undefined`, so a crafted path cannot reach the object prototype.
+ * @param {Record<string, any>} source - the variables object.
+ * @param {string} path - the dotted path.
+ * @return {unknown} the value, or `undefined` when absent or forbidden.
+ * @function readPath
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export function readPath(source: Record<string, any>, path: string): unknown {
   if (!path) return undefined;
   const parts = path.split(".");
   let current: any = source;
@@ -626,6 +664,18 @@ export async function executeWorkflow(
           });
           output =
             typeof resolved === "string" ? resolved : JSON.stringify(resolved);
+        } else if (
+          node.command &&
+          node.command.trim().length > 0 &&
+          options.runCommand
+        ) {
+          const result = await options.runCommand(node, {
+            input,
+            ...(lastOutput !== undefined ? { lastOutput } : {}),
+            variables,
+            ...(options.signal ? { signal: options.signal } : {}),
+          });
+          output = result.output;
         } else {
           output = interpolate(
             node.message ?? node.command ?? "{{last}}",

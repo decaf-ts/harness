@@ -580,7 +580,8 @@ export interface WorkflowRunEventView {
 export interface CreateWorkflowRequest {
   name: string;
   description?: string;
-  projectId?: string;
+  /** Project the workflow belongs to; `null` stores none. */
+  projectId?: string | null;
   document: WorkflowDocument;
 }
 
@@ -593,7 +594,8 @@ export interface CreateWorkflowRequest {
 export interface UpdateWorkflowRequest {
   name?: string;
   description?: string;
-  projectId?: string;
+  /** Project the workflow belongs to; `null` clears it. */
+  projectId?: string | null;
   document?: WorkflowDocument;
 }
 
