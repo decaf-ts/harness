@@ -135,6 +135,9 @@ export class CostService extends Service {
   private allRead = false;
   private readonly prices = new Map<string, LlmTokenPrice>();
   private readonly modelProvider = new Map<string, string>();
+  /** Prices a person typed and prices of a public catalog, by {@link priceKey}; see `setModelPrices`. */
+  private readonly typedPrices = new Map<string, LlmTokenPrice>();
+  private readonly catalogPrices = new Map<string, LlmTokenPrice>();
   private readonly errors: Array<{ at: number; message: string }> = [];
   private maxRows = 10_000;
   private repository?: Repo<CostRow>;
@@ -236,6 +239,44 @@ export class CostService extends Service {
   }
 
   /**
+   * @description Replace every price one source holds for a provider
+   * @summary A `typed` price wins over the registered (built-in) one, which wins over a `catalog`
+   * one. Replacing the whole set is how a cleared price falls back. These layers hold standard
+   * rates only: a fast or priority call never takes them.
+   * @param {"typed" | "catalog"} source - whose prices these are.
+   * @param {string} provider - the provider identifier.
+   * @param {Record<string, LlmTokenPrice>} [prices] - price by model; none removes the set.
+   * @return {void}
+   * @throws {HarnessError} when `provider` is empty.
+   */
+  setModelPrices(
+    source: "typed" | "catalog",
+    provider: string,
+    prices: Record<string, LlmTokenPrice> = {}
+  ): void {
+    if (!provider) throw new HarnessError("A cost price requires a provider");
+    const layer = source === "typed" ? this.typedPrices : this.catalogPrices;
+    const prefix = priceKey(provider, "");
+    for (const key of [...layer.keys()]) {
+      if (key.startsWith(prefix)) layer.delete(key);
+    }
+    for (const [model, price] of Object.entries(prices)) {
+      layer.set(priceKey(provider, model), { ...price });
+    }
+  }
+
+  /**
+   * @description The price registered with `registerPrice` or `registerProvider`, without the
+   * typed and catalog layers
+   * @param {string} provider - the provider identifier.
+   * @param {string} model - the model identifier within `provider`.
+   * @return {LlmTokenPrice | undefined} the registered price, if any.
+   */
+  registeredPrice(provider: string, model: string): LlmTokenPrice | undefined {
+    return this.prices.get(priceKey(provider, model));
+  }
+
+  /**
    * @description Look up the registered rate card for a provider/model
    * @param {string} provider - the provider identifier.
    * @param {string} model - the model identifier within `provider`.
@@ -247,7 +288,8 @@ export class CostService extends Service {
     model: string,
     tier?: string
   ): LlmTokenPrice | undefined {
-    return this.prices.get(priceKey(provider, model, tier));
+    const key = priceKey(provider, model, tier);
+    return this.typedPrices.get(key) ?? this.prices.get(key) ?? this.catalogPrices.get(key);
   }
 
   /**

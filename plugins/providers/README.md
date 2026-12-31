@@ -386,6 +386,35 @@ format:
 - The default selection is stored once; per-session provider overrides never
   write this row.
 
+## Model prices
+
+A model of a provider has three optional fields, `inputPerMillion`, `outputPerMillion` and `currency`
+(a 3-letter code, `USD` when none is given). Both prices or none: one alone is refused with `400`. An empty
+price means unknown, never `0`; a typed `0` is a free model.
+
+`CostService.priceFor` answers, in this order: the typed price, the built-in table of the harness, the
+public catalog, else nothing (the call records `priceKnown: false`). Clearing a typed price falls back.
+No typed or catalog price applies to a fast or priority call. While the provider or the plugin is off, neither
+is answered. A price with no cache rate prices cached tokens at the input rate. A call that had no price
+now counts toward the money limits of budgets.
+
+### The public catalog
+
+`https://models.dev/api.json` (MIT), read by `backend/services/price-catalog.ts`.
+
+- A provider is matched by its registered **address** (the catalog `api`, or the official hosts listed in
+  that file), host and path without a trailing `/v1` or `/v1beta`, `https` only. Never by the provider id or
+  by the model id alone. No match means unknown.
+- Model ids match exactly. When catalog entries share an address (a pay-as-you-go and a plan), a model is
+  priced only if every entry that lists it gives the same rates.
+- A row with input and output both `0`, or a bad rate, is unknown. The catalog `reasoning` rate is not
+  used: recorded output tokens already include reasoning tokens. Long-context tiers are not read, so very
+  long calls are under-estimated.
+- Downloaded in the background through the egress policy, only once a provider has an address that could
+  match, then every 24 hours (1 hour after a failure), at most 32 MiB. Kept in memory: a failure keeps the
+  last good copy, and with none the price is unknown.
+- `HARNESS__PROVIDERS__PRICE_CATALOG=false` (or `0`, `off`) makes no request at all.
+
 ## Secret policy
 
 Only credential references are persisted:

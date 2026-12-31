@@ -99,6 +99,8 @@ export default defineConfig({
     // `@decaf-ts/for-testing`'s Vitest adapter resolves `it`/`expect` from
     // the globals (its CJS require fallback cannot load ESM-only Vitest).
     globals: true,
+    // The providers plugin is on by default: no booted test server may download the price catalog.
+    env: { HARNESS__PROVIDERS__PRICE_CATALOG: "false" },
     server: {
       deps: {
         // Built outputs under `lib/esm` load natively, as the plugin entries

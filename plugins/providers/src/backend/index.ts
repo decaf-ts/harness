@@ -13,12 +13,14 @@ import { CustomProvider } from "../shared/models/CustomProvider";
 import { ProviderDefault } from "../shared/models/ProviderDefault";
 import type { LlmCore } from "@decaf-ts/harness/llm";
 import { createChatCompletionsAdapter } from "./adapters";
+import { PriceCatalog, type CostPrices } from "./services/price-catalog";
 import { ProvidersController } from "./http/ProvidersController";
 import { ProvidersService } from "./services/ProvidersService";
 
 export * from "../shared";
 export * from "./adapters";
 export * from "./services/connection-test";
+export * from "./services/price-catalog";
 export * from "./services/ProvidersService";
 export * from "./http/ProvidersController";
 
@@ -58,12 +60,19 @@ export async function registerProvidersBackend(
     );
     await llm.rebind?.(...args);
   }
+  let cost: CostPrices | undefined;
+  try {
+    cost = Service.get<any>("harness-cost") as CostPrices;
+  } catch {
+    // a host with no cost tracking keeps no price
+  }
   const service = Service.get<ProvidersService>("harness-providers");
   await service.attach(
     {
       pluginId: ctx.pluginId ?? "providers",
       context: backend.context,
       llm,
+      ...(cost ? { cost, priceCatalog: new PriceCatalog() } : {}),
       ...(llmCore ? { llmCore: llmCore as LlmCore } : {}),
       ...(backend.bus ? { bus: backend.bus } : {}),
       ...(backend.sessions ? { sessions: backend.sessions } : {}),
