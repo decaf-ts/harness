@@ -227,6 +227,7 @@ export type HarnessApiMethod =
   | 'runWorkflow'
   | 'workflowRuns'
   | 'workflowRunsPage'
+  | 'workflowAverages'
   | 'workflowRun'
   | 'resumeWorkflowRun'
   | 'pauseWorkflowRun'
@@ -1692,6 +1693,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     runWorkflow: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     workflowRuns: spy(() => of([])),
     workflowRunsPage: spy(() => of({ runs: [], total: 0 })),
+    workflowAverages: spy(() => of({})),
     workflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     resumeWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     pauseWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'running', pausing: true }))),

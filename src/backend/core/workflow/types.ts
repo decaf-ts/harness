@@ -648,6 +648,31 @@ export interface WorkflowRunPage {
 }
 
 /**
+ * @description Usual cost, tokens and price of one workflow block
+ * @summary `runs` is how many of the last succeeded runs the block called a
+ * model in; `cost` is absent when a price was unknown or the runs used two
+ * currencies; `price` is the input rate of the newest cost row of the block,
+ * when that row carries one.
+ * @interface WorkflowBlockAverage
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowBlockAverage {
+  runs: number;
+  cost?: { amount: number; currency: string };
+  tokens: number;
+  price?: { inputPerMillion: number; currency: string };
+}
+
+/**
+ * @description Usual cost and tokens of every workflow block, by block id
+ * @typedef {Record<string, WorkflowBlockAverage>} WorkflowAverages
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export type WorkflowAverages = Record<string, WorkflowBlockAverage>;
+
+/**
  * @description One durable workflow-run lifecycle event.
  * @summary Emitted live on the `workflow/run` channel and persisted so a client
  * can reconnect and replay a run from a sequence cursor. `seq` is monotonic per
