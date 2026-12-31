@@ -405,6 +405,12 @@ export interface TaskView {
   endedBy?: "failed" | "stopped";
   /** The person stopped who asked: the end of the card wakes nobody. */
   quiet?: boolean;
+  /** Request of the person this row comes from. */
+  chain?: string;
+  /** How many agents were asked, one by the other, up to this one. */
+  chainDepth?: number;
+  /** When it became done. */
+  doneAt?: number;
   /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
   held?: number;
   /** When the run, review or lead turn of the task last moved, in memory (not stored). */

@@ -40,7 +40,7 @@ import type { PermissionPresetService } from "../interaction/PermissionPresetSer
 import { projectPausedText } from "../project/errors";
 import type { ProjectService } from "../project/ProjectService";
 import type { SessionLogService } from "../session/SessionLogService";
-import { SESSION_LIVE_CHANNEL } from "../session/liveState";
+import { SESSION_LIVE_CHANNEL, notifySessionLive } from "../session/liveState";
 import type { SubagentService } from "../subagent/SubagentService";
 import type {
   SubagentRunResult,
@@ -79,6 +79,12 @@ import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";
 import { descendantsOf, findCycle } from "./graph";
 import { parentRefusal } from "./moveTask";
+import {
+  chainStop,
+  countChain,
+  type ChainCount,
+  type ChainLimits,
+} from "./chain";
 import { budgetReachedText, budgetText, type BudgetStop } from "./budget";
 import { taskContext } from "./context";
 import type {
@@ -554,6 +560,11 @@ export interface TaskFlowSettings extends AgentsSettingsChoices {
   stallMinutes: number;
   checkMinutes: number;
   pullRequestSeconds: number;
+  chainDepth: number;
+  chainRequests: number;
+  chainTurns: number;
+  chainTotal: number;
+  chainFailures: number;
 }
 
 const DEFAULT_FLOW_SETTINGS: TaskFlowSettings = {
@@ -562,6 +573,11 @@ const DEFAULT_FLOW_SETTINGS: TaskFlowSettings = {
   stallMinutes: effectiveAgentSetting("stallMinutes"),
   checkMinutes: effectiveAgentSetting("checkMinutes"),
   pullRequestSeconds: effectiveAgentSetting("pullRequestSeconds"),
+  chainDepth: effectiveAgentSetting("chainDepth"),
+  chainRequests: effectiveAgentSetting("chainRequests"),
+  chainTurns: effectiveAgentSetting("chainTurns"),
+  chainTotal: effectiveAgentSetting("chainTotal"),
+  chainFailures: effectiveAgentSetting("chainFailures"),
 };
 
 /**
@@ -706,6 +722,8 @@ export class TaskFlowService extends Service {
   private readonly wakeQueues = new Map<string, Promise<void>>();
   /** One talk at a time for each conversation that asks. */
   private readonly talkQueues = new Map<string, Promise<void>>();
+  /** One reading and storing at a time for each chain of requests. */
+  private readonly chainQueues = new Map<string, Promise<void>>();
   /** One look-up and start at a time for each pair of conversations that talk. */
   private readonly pairQueues = new Map<string, Promise<void>>();
   /** Serial queue of the folder of each workspace, for tasks that run in it. */
@@ -819,6 +837,156 @@ export class TaskFlowService extends Service {
    */
   settings(): TaskFlowSettings {
     return { ...this.flowSettings };
+  }
+
+  /** The limits of a chain of requests that hold now. */
+  private chainLimits(): ChainLimits {
+    const settings = this.settings();
+    return {
+      depth: settings.chainDepth,
+      requests: settings.chainRequests,
+      turns: settings.chainTurns,
+      total: settings.chainTotal,
+      failures: settings.chainFailures,
+    };
+  }
+
+  /**
+   * @description The chain a conversation belongs to and how deep it already is
+   * @summary The task of the conversation (`Session.taskId`) with a `chain` gives its
+   * chain and `chainDepth ?? 0`. Else the chain begins at the last `user/message` of the
+   * conversation whose source kind is absent, `user`, `schedule` or `webhook`, as
+   * `<session id>:<message id>`, or `<session id>:start` when there is none, at depth 0.
+   * @param {string} sessionId - the conversation.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ chain: string; depth: number }>} the chain and its depth.
+   * @category Tasks
+   */
+  async chainOf(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ chain: string; depth: number }> {
+    await this.logCtx(args, "chainOf", true);
+    const id = String(sessionId ?? "");
+    if (!id) return { chain: ":start", depth: 0 };
+    const session = await this.sessionOf(id, ...args);
+    if (session?.taskId) {
+      const task = await this.deps.tasks
+        .get(session.taskId, ...args)
+        .catch(() => undefined);
+      if (task?.chain) return { chain: task.chain, depth: task.chainDepth ?? 0 };
+    }
+    const history = await this.historyOf(id, ...args);
+    for (let index = history.length - 1; index >= 0; index -= 1) {
+      const event = history[index];
+      if (event?.type !== "user/message") continue;
+      const payload = event.payload as
+        | { id?: unknown; source?: { kind?: unknown } }
+        | undefined;
+      const source = payload?.source;
+      const kind =
+        source && typeof source === "object"
+          ? (source as { kind?: unknown }).kind
+          : undefined;
+      if (
+        kind !== undefined &&
+        kind !== "user" &&
+        kind !== "schedule" &&
+        kind !== "webhook"
+      ) {
+        continue;
+      }
+      if (typeof payload?.id === "string" && payload.id.length) {
+        return { chain: `${id}:${payload.id}`, depth: 0 };
+      }
+      break;
+    }
+    return { chain: `${id}:start`, depth: 0 };
+  }
+
+  /**
+   * @description Whether some talk or card a conversation asked can still move by itself
+   * @summary Reads every task of the chain of the conversation and applies the rule of the
+   * wake of Teams ({@link canMoveByItself}) to the talks, work and code cards with this
+   * `requesterSessionId`. A card that is blocked, or waits for a person, holds no goal.
+   * @param {string} sessionId - the conversation that asked.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<boolean>} true when at least one can still move by itself.
+   * @category Tasks
+   */
+  async waitsForAgents(
+    sessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const requester = String(sessionId ?? "");
+    if (!requester) return false;
+    return this.canStillMove(requester, ...args);
+  }
+
+  /** Whether any talk or card of the requester can still move by itself. */
+  private async canStillMove(
+    requester: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
+    const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
+    const mine = tasks.filter(
+      (task) =>
+        task.requesterSessionId === requester &&
+        (task.kind === "talk" || task.kind === "work" || task.kind === "code")
+    );
+    if (!mine.length) return false;
+    const graph = await this.deps.tasks.graph({}, ...args);
+    const byId = new Map(tasks.map((task) => [task.id, task]));
+    const needs = new Map<string, string[]>();
+    for (const edge of graph.edges) {
+      if (edge.kind !== "depends") continue;
+      const list = needs.get(edge.from) ?? [];
+      list.push(edge.to);
+      needs.set(edge.from, list);
+    }
+    const needsOf = (taskId: string): readonly string[] =>
+      needs.get(taskId) ?? [];
+    return mine.some((task) => canMoveByItself(task, byId, needsOf));
+  }
+
+  /**
+   * @description Tell the goals driver to look again when no talk or card of a requester can move
+   * @summary Called after a settle that took from a talk or a card the power to move by
+   * itself: when none of the talks and cards with this `requesterSessionId` can move by
+   * itself any more, publishes `session/live`, which the driver of the goals listens to.
+   * @param {string | undefined} requester - the conversation that asked.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves once done.
+   * @private
+   */
+  private async notifyIdle(
+    requester: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    if (!requester) return;
+    try {
+      const moving = await this.canStillMove(requester, ...args);
+      if (moving) return;
+      notifySessionLive(this.deps.bus, requester);
+    } catch {
+      // A failed count never reaches the work that settled the task.
+    }
+  }
+
+  /** Reads the tasks of a chain with every kind and their reports, and counts them. */
+  private async chainCount(
+    chain: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ChainCount> {
+    const tasks = await this.deps.tasks.list(
+      { chain, kinds: TASK_KINDS },
+      ...args
+    );
+    const reports = await this.deps.tasks.reportsOf(
+      tasks.map((task) => task.id),
+      ...args
+    );
+    return countChain(tasks, reports);
   }
 
   /**
@@ -1098,20 +1266,33 @@ export class TaskFlowService extends Service {
     const workspaceId = callerTask?.workspaceId ?? session.workspaceId;
     const projectId = callerTask?.projectId ?? session.projectId;
     const teamId = callerTask?.teamId ?? session.orchestration?.teamId;
-    const created = await this.deps.tasks.createTalk(
-      {
-        title: label,
-        description: message,
-        agentProfileId: agentId,
-        requesterSessionId: sessionId,
-        answerOnly,
-        ...(workspaceId ? { workspaceId } : {}),
-        ...(projectId ? { projectId } : {}),
-        ...(teamId ? { teamId } : {}),
-        ...(parentId ? { parentId } : {}),
-      },
-      ...args
-    );
+    const { chain, depth } = await this.chainOf(sessionId, ...args);
+    const chainDepth = depth + 1;
+    const created = await this.serial(this.chainQueues, chain, async () => {
+      const stopText = chainStop(
+        "talk",
+        chainDepth,
+        await this.chainCount(chain, ...args),
+        this.chainLimits()
+      );
+      if (stopText) throw new TaskTransitionError(stopText);
+      return this.deps.tasks.createTalk(
+        {
+          title: label,
+          description: message,
+          agentProfileId: agentId,
+          requesterSessionId: sessionId,
+          answerOnly,
+          ...(workspaceId ? { workspaceId } : {}),
+          ...(projectId ? { projectId } : {}),
+          ...(teamId ? { teamId } : {}),
+          ...(parentId ? { parentId } : {}),
+          chain,
+          chainDepth,
+        },
+        ...args
+      );
+    });
     void this.follow(this.next(...args));
     return { taskId: created.id, existing: false };
   }
@@ -1361,21 +1542,34 @@ export class TaskFlowService extends Service {
       }
       worktrees = this.settings().worktrees;
     }
-    const created = await this.deps.tasks.createCode(
-      {
-        title,
-        description: description.trim(),
-        acceptance,
-        agentProfileId: doerId,
-        requesterSessionId: sessionId,
-        ...(parentCard ? { parentId: parentCard.id } : {}),
-        ...(workspaceId ? { workspaceId } : {}),
-        ...(projectId ? { projectId } : {}),
-        ...(teamId ? { teamId } : {}),
-        ...(worktrees !== undefined ? { worktrees } : {}),
-      },
-      ...args
-    );
+    const { chain, depth } = await this.chainOf(sessionId, ...args);
+    const chainDepth = doerId === callerAgentId ? depth : depth + 1;
+    const created = await this.serial(this.chainQueues, chain, async () => {
+      const stopText = chainStop(
+        "code",
+        chainDepth,
+        await this.chainCount(chain, ...args),
+        this.chainLimits()
+      );
+      if (stopText) throw new TaskTransitionError(stopText);
+      return this.deps.tasks.createCode(
+        {
+          title,
+          description: description.trim(),
+          acceptance,
+          agentProfileId: doerId,
+          requesterSessionId: sessionId,
+          ...(parentCard ? { parentId: parentCard.id } : {}),
+          ...(workspaceId ? { workspaceId } : {}),
+          ...(projectId ? { projectId } : {}),
+          ...(teamId ? { teamId } : {}),
+          ...(worktrees !== undefined ? { worktrees } : {}),
+          chain,
+          chainDepth,
+        },
+        ...args
+      );
+    });
     void this.follow(this.next(...args));
     return { taskId: created.id, agentId: doerId, existing: false };
   }
@@ -3432,11 +3626,37 @@ export class TaskFlowService extends Service {
     requesterSessionId: string,
     ...args: MaybeContextualArg<any>
   ): Promise<void> {
+    await this.wakePass(requesterSessionId, ...args);
+  }
+
+  /** One wake pass, answering whether it started a turn. */
+  private async wakePass(
+    requesterSessionId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<boolean> {
     const requester = String(requesterSessionId ?? "");
-    if (!requester) return;
-    await this.serial(this.wakeQueues, requester, () =>
+    if (!requester) return false;
+    return this.serial(this.wakeQueues, requester, () =>
       runWithDeviceOrigin(false, () => this.wakeNow(requester, ...args))
     );
+  }
+
+  /**
+   * Wakes the requester after a settle took a talk or card's power to move,
+   * notifying `session/live` when the wake starts no turn.
+   */
+  private async wakeAndNotify(
+    requesterSessionId: string | undefined,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const requester = String(requesterSessionId ?? "");
+    if (!requester) return;
+    const started = await this.wakePass(requester, ...args).catch(
+      () => false
+    );
+    if (started) return;
+    if (this.deps.sessions.isClosing?.()) return;
+    await this.notifyIdle(requester, ...args);
   }
 
   /**
@@ -3861,6 +4081,7 @@ export class TaskFlowService extends Service {
         "A main task is required when the lead has no open main task"
       );
     }
+    const { chain, depth } = await this.chainOf(caller.sessionId, ...args);
     const planInput: TaskPlanInput = {
       ...(mainInput
         ? {
@@ -3894,6 +4115,8 @@ export class TaskFlowService extends Service {
         entry.item.estimateMinutes !== null
           ? { estimateMinutes: entry.item.estimateMinutes }
           : {}),
+        chain,
+        chainDepth: depth,
       })),
       owner: {
         requesterSessionId: caller.sessionId,
@@ -3908,7 +4131,16 @@ export class TaskFlowService extends Service {
         ...(isLead ? { leadAgentId: callerAgentId } : {}),
       },
     };
-    const stored = await this.deps.tasks.plan(planInput, ...args);
+    const stored = await this.serial(this.chainQueues, chain, async () => {
+      const stopText = chainStop(
+        "plan",
+        depth,
+        await this.chainCount(chain, ...args),
+        this.chainLimits()
+      );
+      if (stopText) throw new TaskTransitionError(stopText);
+      return this.deps.tasks.plan(planInput, ...args);
+    });
     if (
       isLead &&
       parentTask &&
@@ -4735,7 +4967,7 @@ export class TaskFlowService extends Service {
                 .get(taskId, ...args)
                 .catch(() => undefined);
               if (task?.requesterSessionId) {
-                this.follow(this.wake(task.requesterSessionId, ...args));
+                this.follow(this.wakeAndNotify(task.requesterSessionId, ...args));
               }
               const own = task?.sessionId ?? view.rootSessionId;
               if (own) this.follow(this.wake(own, ...args));
@@ -6272,6 +6504,9 @@ export class TaskFlowService extends Service {
       );
     } catch (error: unknown) {
       if (!(error instanceof TaskTransitionError)) throw error;
+    }
+    if (task.requesterSessionId) {
+      this.follow(this.notifyIdle(task.requesterSessionId, ...args));
     }
     return this.deps.tasks.get(task.id, ...args);
   }
@@ -9891,7 +10126,7 @@ export class TaskFlowService extends Service {
   private async wakeConsult(
     requester: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<void> {
+  ): Promise<boolean> {
     const tasks = await this.deps.tasks.list(
       { kinds: ["consult", "talk", "code", "work"] },
       ...args
@@ -9906,13 +10141,13 @@ export class TaskFlowService extends Service {
     const due = mine.filter(
       (task) => task.notice === "due" && task.quiet !== true
     );
-    if (!due.length) return;
+    if (!due.length) return false;
     if (await this.archived(requester, ...args)) {
       await this.settleNotices(due, ...args);
-      return;
+      return false;
     }
-    if (due.every((task) => task.status === "cancelled")) return;
-    if (this.deps.sessions.isTurnRunning?.(requester)) return;
+    if (due.every((task) => task.status === "cancelled")) return false;
+    if (this.deps.sessions.isTurnRunning?.(requester)) return false;
     const graph = await this.deps.tasks.graph({}, ...args);
     const byId = new Map(tasks.map((task) => [task.id, task]));
     const needs = new Map<string, string[]>();
@@ -9930,10 +10165,10 @@ export class TaskFlowService extends Service {
         task.status === "blocked" ||
         (task.status === "in_review" && task.waiting?.on === "agent")
     );
-    if (!stuck && moving.length > 0) return;
+    if (!stuck && moving.length > 0) return false;
     const wakeSession = await this.sessionOf(requester, ...args);
     if (await this.heldByPause(wakeSession?.agentProfileId, ...args)) {
-      return;
+      return false;
     }
     const ordered = [...due].sort(
       (left, right) =>
@@ -9949,7 +10184,7 @@ export class TaskFlowService extends Service {
     if (already) {
       const conflict = await this.settleNotices(ordered, ...args);
       if (conflict) this.follow(this.wake(requester, ...args));
-      return;
+      return false;
     }
     const talks = ordered.filter(
       (task) => task.kind === "talk" || task.kind === "consult"
@@ -9977,16 +10212,18 @@ export class TaskFlowService extends Service {
       ...args
     );
     if (outcome.status === "refused") {
-      if (this.deps.sessions.isClosing?.()) return;
+      if (this.deps.sessions.isClosing?.()) return false;
       this.follow(this.wake(requester, ...args));
+      return false;
     }
+    return outcome.status === "stored";
   }
 
   /** One pass of the wake of a requester conversation. */
   private async wakeNow(
     requester: string,
     ...args: MaybeContextualArg<any>
-  ): Promise<void> {
+  ): Promise<boolean> {
     const session = await this.sessionOf(requester, ...args);
     if (!session) {
       const tasks = await this.deps.tasks.list(
@@ -9997,18 +10234,17 @@ export class TaskFlowService extends Service {
         (task) => task.requesterSessionId === requester && task.notice === "due"
       );
       if (due.length) await this.settleNotices(due, ...args);
-      return;
+      return false;
     }
     if (
       session.agentProfileId &&
       (session.orchestration || session.agentMain) &&
       (await this.heldByPause(session.agentProfileId, ...args))
     ) {
-      return;
+      return false;
     }
     if (!session.orchestration && !session.taskId) {
-      await this.wakeConsult(requester, ...args);
-      return;
+      return this.wakeConsult(requester, ...args);
     }
     const tasks = await this.deps.tasks.list({ kinds: TASK_KINDS }, ...args);
     const quietDue = tasks.filter(
@@ -10027,7 +10263,7 @@ export class TaskFlowService extends Service {
         tasks,
         ...args
       );
-      if (answered) return;
+      if (answered) return false;
     }
     const due = tasks.filter(
       (task) =>
@@ -10042,16 +10278,16 @@ export class TaskFlowService extends Service {
       ) {
         await this.finishMainIfEnded(requester, above, tasks, ...args);
       }
-      return;
+      return false;
     }
     if (!above || above.status === "done" || above.status === "cancelled") {
       await this.settleNotices(due, ...args);
-      return;
+      return false;
     }
     if (session.orchestration) {
-      if (this.deps.sessions.isTurnRunning?.(requester)) return;
+      if (this.deps.sessions.isTurnRunning?.(requester)) return false;
     } else if (above.runId && (await this.runActive(above, ...args))) {
-      return;
+      return false;
     }
     const graph = await this.deps.tasks.graph({}, ...args);
     const byId = new Map(tasks.map((task) => [task.id, task]));
@@ -10075,7 +10311,7 @@ export class TaskFlowService extends Service {
         task.status === "blocked" ||
         (task.status === "in_review" && task.waiting?.on === "agent")
     );
-    if (!stuck && moving.length > 0) return;
+    if (!stuck && moving.length > 0) return false;
     const ordered = [...due].sort(
       (left, right) =>
         left.updatedAt - right.updatedAt ||
@@ -10112,7 +10348,7 @@ export class TaskFlowService extends Service {
       );
       const conflict = await this.settleNotices(ordered, ...args);
       if (conflict) this.follow(this.wake(requester, ...args));
-      return;
+      return false;
     }
     if (session.orchestration) {
       const outcome = await startLeadTurn(
@@ -10128,9 +10364,9 @@ export class TaskFlowService extends Service {
         ...args
       );
       if (outcome.status === "refused") {
-        if (this.deps.sessions.isClosing?.()) return;
+        if (this.deps.sessions.isClosing?.()) return false;
         this.follow(this.wake(requester, ...args));
-        return;
+        return false;
       }
       if (outcome.status === "stored") {
         await this.markStoppedTold(stopped, ...args);
@@ -10142,10 +10378,10 @@ export class TaskFlowService extends Service {
             : String(outcome.error);
         await this.blockLead(above, `The lead could not start: ${reason}`, ...args);
       }
-      return;
+      return outcome.status === "stored";
     }
-    if (!above.runId) return;
-    if (above.stoppedBy === "person") return;
+    if (!above.runId) return false;
+    if (above.stoppedBy === "person") return false;
     if (above.kind === "code") {
       if (this.hasOwnFolder(above)) {
         if (this.activeDelivery && !(await this.activeDelivery.present(above.worktree!))) {
@@ -10155,23 +10391,21 @@ export class TaskFlowService extends Service {
             `The folder of this task is gone: ${above.worktree!.path}`,
             ...args
           );
-          return;
+          return false;
         }
-        await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
-        return;
+        return this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
       }
       const key = this.folderKey(above);
-      await this.serial(this.folderQueues, key, async () => {
+      return this.serial(this.folderQueues, key, async () => {
         const holder = await this.folderHolderFor(above, ...args);
         if (holder) {
           await this.waitForFolderHolder(above.id, holder, ...args);
-          return;
+          return false;
         }
-        await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
+        return this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
       });
-      return;
     }
-    await this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
+    return this.deliverWake(above, requester, id, ordered, text, stopped, ...args);
   }
 
   /** Continues the run of a task with the wake message; the folder is already held. */
@@ -10183,11 +10417,11 @@ export class TaskFlowService extends Service {
     text: string,
     stopped: readonly TaskView[],
     ...args: MaybeContextualArg<any>
-  ): Promise<void> {
+  ): Promise<boolean> {
     const held = await this.heldByPause(above.agentProfileId, ...args);
     if (held) {
       await this.keepForPause(above, text, id, held, above.agentProfileId!, ...args);
-      return;
+      return false;
     }
     this.pendingWakes.set(id, {
       requester,
@@ -10209,7 +10443,7 @@ export class TaskFlowService extends Service {
       );
     } catch (error: unknown) {
       this.pendingWakes.delete(id);
-      if (isBusyError(error)) return;
+      if (isBusyError(error)) return false;
       throw error;
     }
     if (!(await this.hasOpenQuestion(above.id, ...args))) {
@@ -10217,6 +10451,7 @@ export class TaskFlowService extends Service {
     }
     this.trackRun(above.sessionId ?? above.runId!, above.id, above.runId!);
     await this.markStoppedTold(stopped, ...args);
+    return true;
   }
 
   /** The tasks the person stopped since their last wake, not told yet. */
@@ -11101,8 +11336,12 @@ export class TaskFlowService extends Service {
         );
       }
     }
-    if (due && task.requesterSessionId) {
-      this.follow(this.wake(task.requesterSessionId, ...args));
+    if (cancelled.requesterSessionId) {
+      if (due) {
+        this.follow(this.wakeAndNotify(cancelled.requesterSessionId, ...args));
+      } else {
+        this.follow(this.notifyIdle(cancelled.requesterSessionId, ...args));
+      }
     }
     return cancelled;
   }
@@ -13443,7 +13682,16 @@ export class TaskFlowService extends Service {
         ...args
       );
     }
-    return this.deps.tasks.settle(row.id, patch, ...args);
+    const settled = await this.deps.tasks.settle(row.id, patch, ...args);
+    if (settled.requesterSessionId) {
+      if (
+        settled.status !== "done" &&
+        settled.status !== "in_review"
+      ) {
+        this.follow(this.notifyIdle(settled.requesterSessionId, ...args));
+      }
+    }
+    return settled;
   }
 
   /** Answers `undefined` when a settle is refused by a transition. */
@@ -13558,8 +13806,12 @@ export class TaskFlowService extends Service {
     if (current.runId && end.status === "cancelled") {
       await this.stopRun(current, end.reason, ...args).catch(() => undefined);
     }
-    if (due && settled.requesterSessionId) {
-      this.follow(this.wake(settled.requesterSessionId, ...args));
+    if (settled.requesterSessionId) {
+      if (due) {
+        this.follow(this.wakeAndNotify(settled.requesterSessionId, ...args));
+      } else {
+        this.follow(this.notifyIdle(settled.requesterSessionId, ...args));
+      }
     }
     return settled;
   }

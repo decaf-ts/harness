@@ -180,6 +180,19 @@ export class Task extends Model {
   @prop()
   quiet?: boolean;
 
+  /** Request of the person this row comes from. */
+  @prop()
+  @column()
+  chain?: string;
+
+  /** How many agents were asked, one by the other, up to this one. */
+  @prop()
+  chainDepth?: number;
+
+  /** When it became done. */
+  @prop()
+  doneAt?: number;
+
   /** Whether worktrees are asked for the task. */
   @prop()
   worktrees?: boolean;

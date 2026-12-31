@@ -1185,6 +1185,16 @@ Use this checkout when a task concerns the harness itself: its services, tools, 
           sessions: ctx.sessions,
           bus: ctx.bus,
           isArchived: archivedSession,
+          waitsForAgents: async (sessionId: string) => {
+            try {
+              const flow = Service.get<TaskFlowService>("harness-task-flow");
+              return typeof flow?.waitsForAgents === "function"
+                ? await flow.waitsForAgents(sessionId)
+                : false;
+            } catch {
+              return false;
+            }
+          },
         },
         ctx.context
       )
