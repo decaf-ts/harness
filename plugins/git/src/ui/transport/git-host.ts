@@ -31,7 +31,10 @@ export type GitDiffRef =
 
 /** Actions of the application the git screens call. */
 export interface IGitHost {
-  /** Opens a file, by workspace-relative path, in the workspace editor. */
+  /**
+   * The host can show workspace files; present when the files plugin is active, so the Changes
+   * panel draws its Open file control (the panel itself opens the file in its large modal).
+   */
   openFile?(path: string): void;
   /** Opens a change in a diff tab of the lower pane. */
   openDiff?(workspaceId: string, ref: GitDiffRef): void;

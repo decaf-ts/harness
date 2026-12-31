@@ -32,6 +32,7 @@ import {
   ShellResizeHandleComponent,
 } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
+import { HarnessWorkspaceFilesTab } from "@decaf-ts/harness-files/ui";
 import type { IHarnessMenuItem, IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import type { OpenInApp } from "@decaf-ts/harness-open-in-app/shared";
 import type {
@@ -128,6 +129,7 @@ type ViewOption = keyof GitViewOptions;
     DcfHarnessGitDiffComponent,
     DcfHarnessGitCommentBoxComponent,
     DcfHarnessGitSessionComponent,
+    HarnessWorkspaceFilesTab,
   ],
   templateUrl: "./changes.component.html",
   styleUrl: "./changes.component.scss",
@@ -192,6 +194,15 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     },
   });
   private pendingReveal: { path: string; focus: boolean } | undefined;
+  /** Modal showing one changed file with the Files viewer; open while true. */
+  protected readonly fileModalOpen = signal(false);
+  /** Workspace-relative path of the file in the modal, also its title. */
+  protected readonly fileModalPath = signal("");
+  /** Open request handed to the Files tab in the modal; a new token asks it to open again. */
+  protected readonly fileModalRequest = signal<{ readonly path: string; readonly token: number } | null>(null);
+  private fileModalSequence = 0;
+  private closingFileModal = false;
+  private readonly fileTab = viewChild<HarnessWorkspaceFilesTab>("fileTab");
   private lastExpanded: ReadonlySet<string> = new Set();
   private rowFocused = false;
   private checkoutKey = "";
@@ -766,9 +777,50 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     return !!this.host?.openFile && this.workspaceRelative(file.path) !== undefined;
   }
 
+  /** Opens the file of a change in the large modal with the Files viewer. */
   protected openFile(file: GitPanelFile): void {
     const relative = this.workspaceRelative(file.path);
-    if (relative !== undefined) this.host?.openFile?.(relative);
+    if (relative === undefined) return;
+    this.showFileModal(relative);
+  }
+
+  /** Opens the file modal for one workspace-relative path, asking the Files tab to show it. */
+  private showFileModal(path: string): void {
+    this.fileModalSequence += 1;
+    this.fileModalPath.set(path);
+    this.fileModalRequest.set({ path, token: this.fileModalSequence });
+    this.fileModalOpen.set(true);
+  }
+
+  /**
+   * The modal asked to close: the Files tab answers first whether unsaved text may be left
+   * (`canClose`). When it refuses, the modal opens again so the text stays on screen.
+   */
+  protected onFileModalOpen(open: boolean): void {
+    if (open) {
+      this.fileModalOpen.set(true);
+      return;
+    }
+    void this.requestCloseFileModal();
+  }
+
+  private async requestCloseFileModal(): Promise<void> {
+    if (this.closingFileModal) return;
+    this.closingFileModal = true;
+    const path = this.fileModalPath();
+    try {
+      const allowed = (await this.fileTab()?.canClose()) ?? true;
+      if (allowed) {
+        this.fileModalOpen.set(false);
+        this.fileModalRequest.set(null);
+        return;
+      }
+      // The modal closed itself before the answer; open it again on the same file.
+      this.fileModalOpen.set(false);
+      setTimeout(() => this.showFileModal(path), 0);
+    } finally {
+      this.closingFileModal = false;
+    }
   }
 
   protected toggleFileComment(file: GitPanelFile): void {

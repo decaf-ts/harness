@@ -7,6 +7,7 @@ import {
   HARNESS_WORKSPACE_PAGE,
   type HarnessWorkspacePage,
 } from "@decaf-ts/harness-core/ui/common";
+import { By } from "@angular/platform-browser";
 import { GIT_HOST } from "../../transport/git-host";
 import { DcfHarnessGitCommentsService } from "../../helpers/comments.service";
 import { gitSessionBadge } from "../../helpers/session-count";
@@ -48,9 +49,30 @@ describe("DcfHarnessGitChangesComponent", () => {
   let pageStub: Partial<HarnessWorkspacePage>;
   let composer: DcfHarnessComposerInsertService;
   const host = { openDiff: vi.fn(), openFile: vi.fn() };
+  const filesTransport = {
+    tree: vi.fn(async () => ({ entries: [], truncated: false })),
+    list: vi.fn(async () => ({ entries: [], truncated: false })),
+    content: vi.fn(async () => ({ kind: "text", content: "export const b = 1;\n", version: "v1", writable: true })),
+    settings: vi.fn(async () => ({ askUnsaved: false })),
+    openApps: vi.fn(async () => ({ apps: [] })),
+  };
+  type FilesTab = {
+    openRequest(): { path: string; token: number } | null;
+    workspaceId(): string | null;
+    workspacePath(): string;
+    canClose(): boolean | Promise<boolean>;
+  };
+  const filesTab = () =>
+    fixture!.debugElement.query(By.css("ngx-decaf-harness-workspace-files-tab"))?.componentInstance as FilesTab | undefined;
   const saved: unknown[] = [];
 
+  let HARNESS_UPDATES: unknown;
+  let WORKSPACE_FILES_TRANSPORT: unknown;
+  let WORKSPACE_FILES_EXTRAS: unknown;
+
   beforeAll(async () => {
+    ({ HARNESS_UPDATES } = await import("@decaf-ts/harness-core/ui/shell"));
+    ({ WORKSPACE_FILES_TRANSPORT, WORKSPACE_FILES_EXTRAS } = await import("@decaf-ts/harness-files/ui/shell"));
     ({ DcfHarnessGitChangesComponent } = await import("./changes.component"));
   });
 
@@ -140,6 +162,9 @@ describe("DcfHarnessGitChangesComponent", () => {
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         { provide: GIT_HOST, useValue: host },
         { provide: HARNESS_WORKSPACE_PAGE, useFactory: () => pageStub },
+        { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
+        { provide: WORKSPACE_FILES_TRANSPORT, useValue: filesTransport },
+        { provide: WORKSPACE_FILES_EXTRAS, useValue: { list: async () => [], file: async () => new Blob([]) } },
       ],
     }).compileComponents();
     const translate = TestBed.inject(TranslateService);
@@ -642,7 +667,13 @@ describe("DcfHarnessGitChangesComponent", () => {
     await mount();
     await openFileMenu("src/b.ts");
     press("git-file-menu-open-file");
-    expect(host.openFile).toHaveBeenCalledWith("src/b.ts");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')?.getAttribute("aria-label")).toBe("src/b.ts");
+    expect(filesTab()!.openRequest()).toMatchObject({ path: "src/b.ts" });
+    expect(host.openFile).not.toHaveBeenCalled();
+    press("modal-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeFalsy());
+    await settle();
 
     await openFileMenu("src/b.ts");
     press("git-file-menu-open-in");
@@ -1008,5 +1039,33 @@ describe("DcfHarnessGitChangesComponent", () => {
     await until(() => expect(sent).toEqual(["`new.txt`: fix file"]));
     await until(() => expect(one("git-file-comment-box")).toBeUndefined());
     dispose();
+  });
+
+  it("[GP-C50] open file shows the Files viewer in the large modal and closes when the viewer allows it", async () => {
+    await mount();
+    press("git-file-open", blocks().indexOf(block("src/b.ts")!));
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    const dialog = one("git-file-modal")!.querySelector('[data-testid="modal-dialog"]')!;
+    expect(dialog.getAttribute("aria-label")).toBe("src/b.ts");
+    expect(filesTab()!.workspaceId()).toBe("w1");
+    expect(filesTab()!.workspacePath()).toBe("/w");
+    expect(filesTab()!.openRequest()).toMatchObject({ path: "src/b.ts" });
+    press("modal-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeFalsy());
+    await settle();
+  });
+
+  it("[GP-C50] a refused close keeps the file modal open on the same file", async () => {
+    await mount();
+    press("git-file-open", blocks().indexOf(block("src/b.ts")!));
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    const first = filesTab()!;
+    const before = first.openRequest()?.token;
+    vi.spyOn(first, "canClose").mockResolvedValueOnce(false);
+    press("modal-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    await until(() => expect(filesTab()).not.toBe(first));
+    expect(filesTab()!.openRequest()?.path).toBe("src/b.ts");
+    expect(filesTab()!.openRequest()?.token).toBeGreaterThan(before!);
   });
 });

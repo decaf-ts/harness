@@ -280,6 +280,24 @@
     />
   </ngx-decaf-harness-modal>
 
+  <ngx-decaf-harness-modal
+    [open]="fileModalOpen()"
+    (openChange)="onFileModalOpen($event)"
+    [title]="fileModalPath()"
+    size="large"
+    data-testid="git-file-modal"
+  >
+    @if (fileModalOpen() && fileModalPath()) {
+      <ngx-decaf-harness-workspace-files-tab
+        #fileTab
+        class="flex h-[70vh] min-h-0 min-w-0 flex-col"
+        [workspaceId]="workspaceId() ?? null"
+        [workspacePath]="workspacePath()"
+        [openRequest]="fileModalRequest()"
+      />
+    }
+  </ngx-decaf-harness-modal>
+
   <ngx-decaf-harness-menu
     [open]="panelOpen()"
     [anchor]="panelAnchor()"

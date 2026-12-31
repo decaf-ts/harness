@@ -28,7 +28,7 @@ Layout and behavior:
   toggle and closed by choosing a file, Escape or the toggle.
 - Diff list: one scroll, each file row (`ngx-decaf-harness-git-file-row`) with viewed mark (viewed
   files collapse and dim; marks are keyed by repo/worktree/filter/path and drop when counts or
-  status change, at most 500), open file, file menu and inline embedded diff
+  status change, at most 500), open file (in the file modal, see below), file menu and inline embedded diff
   (`ngx-decaf-harness-git-diff`). The row carries the status word (Added/Deleted/Renamed), the
   +N/−N totals (the embedded diff fills them in for untracked files, whose status has none) and
   the rename origin (`← old path`); the embedded diff has no header of its own. A diff is read
@@ -79,6 +79,14 @@ Layout and behavior:
 - Graph dialog (`ngx-decaf-harness-git-graph`, size xlarge): filter/refresh, details, row menu for
   View diff/copies/Revert/Cherry-pick, infinite scroll pages of 100 up to 1000 (the backend cap),
   a loading row and a Retry row on error; opening View diff closes the graph and shows the commit.
+- Open file (row arrow and file menu "Open file"): opens the harness modal
+  (`ngx-decaf-harness-modal`, `size="large"`, title = workspace-relative path) showing the Files
+  plugin viewer (`ngx-decaf-harness-workspace-files-tab`) with an `openRequest` for the path when
+  the files plugin is active (`GIT_HOST.openFile` present). It reuses the tab viewer: edit, preview,
+  save, drafts, quotes and the unsaved buffer keyed by the workspace root. Closing asks the viewer
+  (`canClose()`); when the viewer refuses (unsaved text with the files setting `askUnsaved` on),
+  the modal opens again on the same file with a new request token. With `askUnsaved` off the
+  unsaved text stays in the page buffer, so closing never drops it silently.
 - Session history replaces the body with Back to changes, `ngx-decaf-harness-git-session` filters
   and the session preview diff (resizable, redaction and reading views); the operation count badge
   stays.
