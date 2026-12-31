@@ -32,6 +32,7 @@ const items: IHarnessMenuItem[] = [
 |:--|:--|
 | `open` | whether it is shown; the caller sets it back on `closeEvent` |
 | `items` | rows: `id` (unique in the menu), `label`, `literal`, `icon` (name or image address), `title` (tooltip), `danger`, `separatorBefore`, `disabled`, `checked`, `children`, `action`, `key` (one letter), `hint` (muted text at the row end, such as `Ctrl+P` or the current value) |
+| `items` `indent` | optional indentation step of a row (0 or absent: none), for a flat list with levels such as document headings; adds `0.75rem` per step to the row's padding |
 | `label` | text key of the name of the menu; also the placeholder of the search field, so it must read well as a filter name |
 | `labelParams` | values of the translation of `label` |
 | `point` | opens at a point (right click) |

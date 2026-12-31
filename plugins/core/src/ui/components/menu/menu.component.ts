@@ -147,6 +147,15 @@ export class DcfHarnessMenuComponent implements IDecafComponent {
   private readonly sideBox = viewChild<ElementRef<HTMLElement>>("side");
   private shown: HTMLElement | null = null;
 
+  /**
+   * Left padding of a row indented by `indent` steps; `null` for a row without indent (its theme padding applies).
+   * @param indent - indentation step of the row, 0 or absent for none.
+   * @returns the `padding-inline-start` value, or `null`.
+   */
+  protected indentStyle(indent?: number): string | null {
+    return indent && indent > 0 ? `calc(0.5rem + ${indent} * 0.75rem)` : null;
+  }
+
   /** One entry while open, a new one for each place: the box is then built again there. */
   protected readonly places = computed(() => {
     if (!this.open()) return [];

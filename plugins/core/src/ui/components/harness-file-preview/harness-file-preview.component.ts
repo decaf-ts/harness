@@ -25,8 +25,10 @@ import {
 import {
   AngularEngineKeys,
   DcfButtonComponent,
+  DcfIconComponent,
   DcfImageComponent,
   DcfSpinnerComponent,
+  DcfTooltipDirective,
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
@@ -34,6 +36,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessMarkdownComponent, headingSlug, markdownText, parseMarkdown, shareDefinitions, type MarkdownImage, type MarkdownNode } from "@decaf-ts/harness-core/ui/markdown";
+import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { HARNESS_MERMAID_RENDERER } from "./mermaid-renderer.token";
 import { frontMatterFields, jsonlRecords, markdownSegments, splitFrontMatter, type MarkdownSegment } from "./preview-content";
 import type { HarnessFilePreviewKind, IHarnessFilePreviewTheme } from "./theme";
@@ -187,8 +190,11 @@ export function filePreviewKind(path: string): HarnessFilePreviewKind {
   imports: [
     DcfButtonComponent,
     DcfHarnessMarkdownComponent,
+    DcfIconComponent,
+    DcfHarnessMenuComponent,
     DcfImageComponent,
     DcfSpinnerComponent,
+    DcfTooltipDirective,
     DcfTranslatePipe,
     NgComponentOutlet,
     NgStyle,
@@ -260,16 +266,46 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
         segment.html !== undefined ? { html: segment.html } : { blocks: parseMarkdown(segment.markdown) }
       );
   });
-  /** Headings offered as contents, from three up. */
-  readonly headings = computed(() => {
-    const found = this.markdownRuns().flatMap(({ blocks = [] }) =>
+  /** Headings offered by the navigation drop-down, any level, in document order. */
+  readonly headings = computed(() =>
+    this.markdownRuns().flatMap(({ blocks = [] }) =>
       blocks.flatMap((block) => {
         if (block.type !== "heading") return [];
         const title = markdownText(block);
         return [{ level: block.depth, title, slug: headingSlug(title) }];
       })
-    );
-    return found.length >= 3 ? found : [];
+    )
+  );
+  /** Navigation rows: one per heading, indented by its level. */
+  protected readonly navItems = computed<IHarnessMenuItem[]>(() =>
+    this.headings().map((heading, index) => ({
+      id: `heading-${index}`,
+      label: heading.title,
+      literal: true,
+      indent: Math.max(0, heading.level - 1),
+    }))
+  );
+  /** Whether the navigation drop-down is open. */
+  protected readonly navOpen = signal(false);
+  /** Trigger the navigation drop-down is anchored to. */
+  protected readonly navAnchor = signal<HTMLElement | null>(null);
+  /** Id of the navigation menu box. */
+  protected readonly navUid = computed(() => `${this.uid()}-nav`);
+  /** First block of the page when it is a level-1 heading: the document title. */
+  protected readonly titleBlock = computed<MarkdownNode | null>(() => {
+    const block = this.markdownRuns()[0]?.blocks?.[0];
+    return block?.type === "heading" && block.depth === 1 ? block : null;
+  });
+  /** Markdown runs below the title: the rest of the first run and the following ones. */
+  protected readonly restRuns = computed<
+    readonly ({ html: string; blocks?: undefined } | { blocks: MarkdownNode[]; html?: undefined })[]
+  >(() => {
+    const runs = this.markdownRuns();
+    const first = runs[0];
+    const title = this.titleBlock();
+    if (!title || !first?.blocks) return runs;
+    const blocks = first.blocks.slice(1);
+    return blocks.length ? [{ blocks }, ...runs.slice(1)] : runs.slice(1);
   });
   /** Lines of a large text. */
   readonly lines = computed(() => {
@@ -356,20 +392,28 @@ export class HarnessFilePreviewComponent implements IDecafComponent {
     );
   }
 
-  /**
-   * Indentation of a contents entry for a heading level.
-   * @param {number} level - heading level (1 to 6).
-   * @returns {string} padding-inline-start value.
-   */
-  tocIndent(level: number): string {
-    return `${Math.max(0.5, level - 0.5)}rem`;
+  /** Opens or closes the navigation drop-down under the button that was pressed. */
+  protected toggleNav(event: Event): void {
+    const anchor = event.currentTarget as HTMLElement | null;
+    const next = !this.navOpen();
+    this.navAnchor.set(anchor);
+    this.navOpen.set(next);
+  }
+
+  /** Scrolls to the heading chosen in the navigation drop-down. */
+  protected chooseHeading(item: IHarnessMenuItem): void {
+    this.navOpen.set(false);
+    const index = Number(item.id.replace("heading-", ""));
+    const heading = this.headings()[index];
+    if (heading) this.scrollToHeading(heading.slug);
   }
 
   /** Puts a heading on screen. */
   scrollToHeading(slug: string): void {
-    this.host.nativeElement
-      .querySelector(`[data-slug="${CSS.escape(slug)}"]`)
-      ?.scrollIntoView({ block: "start", behavior: "smooth" });
+    const heading = Array.from(this.host.nativeElement.querySelectorAll<HTMLElement>("[data-slug]")).find(
+      (node) => node.getAttribute("data-slug") === slug
+    );
+    heading?.scrollIntoView({ block: "start", behavior: "smooth" });
   }
 
   /**

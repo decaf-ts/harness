@@ -80,6 +80,17 @@ describe('DcfHarnessMenuComponent', () => {
     expect(fixture.nativeElement.querySelector('[data-testid="harness-menu-plain-hint"]')).toBeNull();
   });
 
+  it('indents a row by its level when asked and leaves the others to the theme padding', async () => {
+    await create({
+      items: [
+        { id: 'one', label: 'One', literal: true },
+        { id: 'two', label: 'Two', literal: true, indent: 2 },
+      ],
+    });
+    expect(row('one').style.paddingInlineStart).toBe('');
+    expect(row('two').style.paddingInlineStart).toBe('calc(2rem)');
+  });
+
   it('tells the row and the second action; only a row closes it', async () => {
     await create();
     const chosen: string[] = [];

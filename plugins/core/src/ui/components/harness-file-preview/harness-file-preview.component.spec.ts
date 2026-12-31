@@ -239,15 +239,51 @@ describe('HarnessFilePreviewComponent', () => {
       expect(root.textContent).toContain('lost bad');
     });
 
-    it('offers the contents of the headings and marks each with its anchor', () => {
+    it('offers the headings in a menu button right after the document title instead of a contents box', async () => {
       const root = harnessRoot(render({ kind: 'markdown', text: '# The `API` (v2)\n\n## [Use](./d)\n\n<p>x</p>\n\n#### Deep' }));
-      const titles = Array.from(root.querySelectorAll('[data-testid="harness-file-preview-toc"] button')).map((item) => item.textContent!.trim());
-      expect(titles).toEqual(['The API (v2)', 'Use', 'Deep']);
+      expect(root.querySelector('[data-testid="harness-file-preview-toc"]')).toBeNull();
+      expect(root.querySelector('details')).toBeNull();
+      const title = root.querySelector('[data-testid="harness-file-preview-title"]')!;
+      expect(title.querySelector('h1')?.textContent?.trim()).toBe('The API (v2)');
+      const toggle = title.querySelector<HTMLElement>('[data-testid="harness-file-preview-toc-toggle"]')!;
+      expect(toggle).toBeTruthy();
+      expect(toggle.querySelector('button')?.getAttribute('aria-label')).toBe('harness.workspaces.preview.contents');
+      expect(toggle.hasAttribute('title')).toBe(false);
+      expect(toggle.querySelector('button')?.hasAttribute('title')).toBe(false);
       expect(Array.from(root.querySelectorAll('[data-slug]')).map((title) => [title.tagName, title.getAttribute('data-slug')])).toEqual([
         ['H1', 'the-api-v2'],
         ['H2', 'use'],
         ['H4', 'deep'],
       ]);
+      (toggle.querySelector('button') ?? toggle).click();
+      await new Promise((resolve) => setTimeout(resolve));
+      const rows = ['heading-0', 'heading-1', 'heading-2'].map((id) =>
+        document.querySelector<HTMLElement>(`[data-testid="harness-file-preview-nav-${id}"]`)
+      );
+      expect(rows.map((row) => row?.textContent?.trim())).toEqual(['The API (v2)', 'Use', 'Deep']);
+      expect(rows[0]?.style.paddingInlineStart ?? '').toBe('');
+      expect(rows[1]?.style.paddingInlineStart).toBe('calc(1.25rem)');
+      expect(rows[2]?.style.paddingInlineStart).toBe('calc(2.75rem)');
+      const scroll = vi.fn();
+      Element.prototype.scrollIntoView = scroll;
+      rows[2]!.click();
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });
+      expect(scroll.mock.contexts[0]).toBe(root.querySelector('[data-slug="deep"]'));
+    });
+
+    it('puts the navigation button at the top of the content when there is no title, and hides it without headings', async () => {
+      const untitled = harnessRoot(render({ kind: 'markdown', text: 'Intro paragraph\n\n## Section\n\nText' }));
+      expect(untitled.querySelector('[data-testid="harness-file-preview-title"]')).toBeNull();
+      const row = untitled.querySelector('[data-testid="harness-file-preview-nav-row"]')!;
+      const toggle = row.querySelector('[data-testid="harness-file-preview-toc-toggle"]')!;
+      expect(toggle).toBeTruthy();
+      const markdown = untitled.querySelector('[data-testid="harness-file-preview-markdown"]')!;
+      const children = Array.from(markdown.children);
+      expect(children.indexOf(row)).toBeLessThan(children.findIndex((child) => child.tagName.toLowerCase().includes('markdown')));
+      const plain = harnessRoot(render({ kind: 'markdown', text: 'Only prose, no headings at all.' }));
+      expect(plain.querySelector('[data-testid="harness-file-preview-toc-toggle"]')).toBeNull();
+      expect(plain.querySelector('[data-testid="harness-file-preview-nav-row"]')).toBeNull();
     });
 
     it('draws a front matter closed with ... as fields above the whole body', () => {
@@ -406,6 +442,8 @@ describe('HarnessFilePreviewComponent', () => {
       expectSlotRendered(loading, harnessFilePreviewTheme.loading);
       expectSlotRendered(loading, harnessFilePreviewTheme.empty);
       expectSlotRendered(markdown, harnessFilePreviewTheme.markdown);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.titleRow);
+      expectSlotRendered(markdown, harnessFilePreviewTheme.navButton);
       expectSlotRendered(markdown, harnessFilePreviewTheme.heading1);
       expectSlotRendered(markdown, harnessFilePreviewTheme.heading2);
       expectSlotRendered(markdown, harnessFilePreviewTheme.heading3);

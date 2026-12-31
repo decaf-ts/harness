@@ -89,8 +89,10 @@ export interface IHarnessFilePreviewTheme {
   readonly frontmatterValue: string;
   readonly frontmatterBlock: string;
   readonly frontmatterSource: string;
-  readonly toc: string;
-  readonly tocItem: string;
+  /** Row of the document title (first level-1 heading) with the navigation button. */
+  readonly titleRow: string;
+  /** Small navigation icon button of the Markdown preview. */
+  readonly navButton: string;
   readonly html: string;
   readonly inlineImage: string;
   readonly lines: string;
@@ -143,8 +145,9 @@ export const harnessFilePreviewTheme = {
   frontmatterValue: 'm-0 min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]',
   frontmatterBlock: 'm-0 min-w-0 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]',
   frontmatterSource: 'm-0 min-w-0 whitespace-pre-wrap font-mono [overflow-wrap:anywhere]',
-  toc: 'mb-2 rounded-md border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs',
-  tocItem: 'block w-full cursor-pointer truncate border-0 bg-transparent py-0.5 text-left text-[var(--dcf-harness-fg)] hover:underline',
+  titleRow: 'flex min-w-0 items-start gap-1',
+  navButton:
+    'inline-flex shrink-0 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]',
   html: '[&_img]:max-w-full [&_a]:underline',
   inlineImage: 'inline-block max-w-full',
   lines: 'min-w-0 p-2 font-mono text-[length:calc(var(--dcf-font-size)*12.48/14)] leading-normal [tab-size:2]',

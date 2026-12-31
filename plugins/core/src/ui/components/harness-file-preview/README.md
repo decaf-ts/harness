@@ -51,7 +51,13 @@ GFM. This component keeps, around it:
 - **Front matter**: a YAML block between two `---` or `...` that starts on the first line is split from the body and drawn above the page (`splitFrontMatter`, `frontMatterFields`): its top-level fields when it is a mapping, else its source verbatim.
 - **Images**: `resolveImage` loads the relative ones; until it does, or without it, the description shows.
 - **Code**: `pre` with the language in `data-lang`, or the Mermaid renderer.
-- **Contents and anchors**: from three headings up; each heading carries its anchor in `data-slug`.
+- **Navigation and anchors**: any heading gets an anchor in `data-slug` and a row in the navigation
+  drop-down (`ngx-decaf-harness-menu`, label and accessible name `harness.workspaces.preview.contents`,
+  rows indented by heading level through the menu's `indent`). The drop-down opens from a small icon
+  button (`harness-file-preview-toc-toggle`) with the kit tooltip, placed right after the document
+  title when the page starts with a level-1 heading; without a title the button sits at the top of
+  the content; with no headings there is no button and no menu. Choosing a row scrolls to that
+  heading. There is no contents box at the top any more.
 - **Look**: `harnessFilePreviewMarkdownTheme`. Levels 5 and 6 share the `heading5` slot.
 
 ## Link policy (do not regress)
@@ -74,8 +80,14 @@ alt is `path`, falling back to the translated `harness.workspaces.preview.image`
 
 - **Stable selectors are `data-testid` hooks** (a table is `data-slot="table"`, of the reader): `harness-file-preview` (root),
   `harness-file-preview-surface`, `harness-file-preview-pre`, `harness-file-preview-markdown`,
-  `harness-file-preview-image` and `harness-file-preview-empty`; the root also keeps the
-  non-BEM `dcf-harness-file-preview` class. Images render through `ngx-decaf-image`.
+  `harness-file-preview-image`, `harness-file-preview-empty`, `harness-file-preview-title`,
+  `harness-file-preview-nav-row`, `harness-file-preview-toc-toggle` and the menu rows under
+  `harness-file-preview-nav-heading-<n>`; the root also keeps the non-BEM `dcf-harness-file-preview` class.
+  Images render through `ngx-decaf-image`.
+- **Where the navigation button appears**: this preview is shared, so the button replaces the old
+  contents box wherever it is drawn: the Files tab preview and the Files editor Markdown preview
+  (`plugins/files/src/ui/components/{tab,editor}`), the Markdown reading view of the git diff
+  (`plugins/git/src/ui/components/diff`) and the undrawn workspaces page.
 - **`svg` stays code**: raster formats only in `IMAGE_EXTENSIONS`; adding SVG to the image set
   turns a markdown viewer into a script surface.
 - **Heading level 6 reuses `heading5`**; there is no `heading6` slot.

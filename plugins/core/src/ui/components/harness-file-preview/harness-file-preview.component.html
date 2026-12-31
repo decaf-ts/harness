@@ -51,27 +51,11 @@
               }
             </div>
           }
-          @if (headings().length) {
-            <details [class]="theme.toc" data-testid="harness-file-preview-toc">
-              <summary>{{ 'harness.workspaces.preview.contents' | translate }}</summary>
-              @for (heading of headings(); track $index) {
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="theme.tocItem"
-                  [ngStyle]="{ 'padding-inline-start': tocIndent(heading.level) }"
-                  (clickEvent)="scrollToHeading(heading.slug)"
-                >
-                  {{ heading.title }}
-                </ngx-decaf-button>
-              }
-            </details>
-          }
-          @for (run of markdownRuns(); track $index) {
-            @if (run.blocks) {
+          @if (titleBlock(); as title) {
+            <div [class]="theme.titleRow" data-testid="harness-file-preview-title">
               <ngx-decaf-harness-markdown
-                class="contents"
-                [blocks]="run.blocks"
+                class="min-w-0 max-w-full"
+                [blocks]="[title]"
                 [theme]="markdownTheme"
                 [headingLevels]="5"
                 [anchors]="true"
@@ -79,8 +63,21 @@
                 [codeTemplate]="codeTpl"
                 [imageTemplate]="imageTpl"
               />
-            } @else {
-              <div [class]="theme.html" [innerHTML]="htmlOf(run.html)"></div>
+              @if (headings().length) {
+                <ng-container [ngTemplateOutlet]="navTpl" [ngTemplateOutletContext]="{ offset: true }" />
+              }
+            </div>
+            @for (run of restRuns(); track $index) {
+              <ng-container [ngTemplateOutlet]="runTpl" [ngTemplateOutletContext]="{ $implicit: run }" />
+            }
+          } @else {
+            @if (headings().length) {
+              <div [class]="theme.titleRow" data-testid="harness-file-preview-nav-row">
+                <ng-container [ngTemplateOutlet]="navTpl" [ngTemplateOutletContext]="{ offset: false }" />
+              </div>
+            }
+            @for (run of markdownRuns(); track $index) {
+              <ng-container [ngTemplateOutlet]="runTpl" [ngTemplateOutletContext]="{ $implicit: run }" />
             }
           }
         </div>
@@ -127,6 +124,55 @@
     }
   </div>
 </section>
+
+<ng-template #navTpl let-offset="offset">
+  <span class="inline-flex shrink-0" [class.pt-4]="!!offset">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      class="inline-flex size-7 shrink-0"
+      data-testid="harness-file-preview-toc-toggle"
+      [className]="theme.navButton"
+      [ariaLabel]="'harness.workspaces.preview.contents' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.workspaces.preview.contents' | translate), limit: 0, position: 'bottom' }"
+      [ariaHasPopup]="'menu'"
+      [ariaExpanded]="navOpen()"
+      [attr.aria-haspopup]="'menu'"
+      [attr.aria-expanded]="navOpen()"
+      [attr.aria-controls]="navUid()"
+      (clickEvent)="toggleNav($event)"
+    >
+      <ngx-decaf-icon name="list" [size]="14" aria-hidden="true" />
+    </ngx-decaf-button>
+  </span>
+  <ngx-decaf-harness-menu
+    [open]="navOpen()"
+    [anchor]="navAnchor()"
+    [uid]="navUid()"
+    [items]="navItems()"
+    label="harness.workspaces.preview.contents"
+    testId="harness-file-preview-nav"
+    (selectEvent)="chooseHeading($event)"
+    (closeEvent)="navOpen.set(false)"
+  />
+</ng-template>
+
+<ng-template #runTpl let-run>
+  @if (run.blocks) {
+    <ngx-decaf-harness-markdown
+      class="contents"
+      [blocks]="run.blocks"
+      [theme]="markdownTheme"
+      [headingLevels]="5"
+      [anchors]="true"
+      [enableDarkMode]="enableDarkMode()"
+      [codeTemplate]="codeTpl"
+      [imageTemplate]="imageTpl"
+    />
+  } @else {
+    <div [class]="theme.html" [innerHTML]="htmlOf(run.html)"></div>
+  }
+</ng-template>
 
 <ng-template #codeTpl let-block>
   @if (block.lang === 'mermaid' && mermaid(); as component) {

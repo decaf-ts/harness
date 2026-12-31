@@ -111,6 +111,7 @@
         [attr.data-level]="level"
         [attr.data-row]="item.id"
         [attr.data-testid]="testId() + '-' + item.id"
+        [style.padding-inline-start]="indentStyle(item.indent)"
         [disabled]="!!item.disabled"
         (click)="handleSelect(item, level, $event)"
         (keydown)="handleKeydown($event, item, level)"

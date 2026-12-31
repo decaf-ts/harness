@@ -54,6 +54,8 @@ export interface IHarnessMenuItem {
   readonly key?: string;
   /** Muted text at the end of the row: a shortcut or the current value, shown as it is. */
   readonly hint?: string;
+  /** Indentation step of the row (0 or absent for no indent), for a flat list with levels such as document headings. */
+  readonly indent?: number;
 }
 
 /**
