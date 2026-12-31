@@ -11,6 +11,8 @@ import {
   UseGuards,
 } from "@nestjs/common";
 import { DecafRequestContext, Service } from "@decaf-ts/for-nest";
+import { Service as CoreService } from "@decaf-ts/core";
+import type { ProjectService } from "../../core/project/ProjectService";
 import { WorkspaceDirectoryPicker } from "../../core/workspace/WorkspaceDirectoryPicker";
 import { HostAccessGuard } from "./access";
 import {
@@ -44,6 +46,10 @@ function requireString(value: unknown, field: string): string {
   }
   return value;
 }
+
+function projects(): ProjectService {
+  return CoreService.get<ProjectService>("harness-projects");
+}
 @Controller("host")
 @UseGuards(HostAccessGuard)
 export class HostController {
@@ -62,6 +68,18 @@ export class HostController {
   @Get("directory/list")
   directoryList(@Query("path") path?: string) {
     return this.picker.list(path, this.context);
+  }
+
+  /**
+   * @description The project the server suggests for a folder
+   * @summary `GET /host/directory/project-suggest?path=` answers
+   * `{ projectId, reason }` (`reason` `"folder"` or `"repository"`) or `null`;
+   * same guard as the folder listing routes the folder field uses.
+   * @param {string} [path] - folder path on disk.
+   */
+  @Get("directory/project-suggest")
+  projectSuggest(@Query("path") path?: string) {
+    return projects().suggestFor(typeof path === "string" ? path : "", this.context);
   }
 
   @Post("directory/create")
