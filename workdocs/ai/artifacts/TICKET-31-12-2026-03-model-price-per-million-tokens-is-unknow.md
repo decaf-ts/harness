@@ -21,11 +21,17 @@ Asked by the owner on 2026-12-31, while reviewing the Prompt Studio specs.
 
 ## Done looks like
 
-- A registered model can carry an input and an output price per 1M tokens and a currency, both optional.
-- `CostService.priceFor` answers that price for that provider and model.
-- A price typed by the person wins over any automatic source. Without a price the model stays "unknown", never 0.
-- An automatic source is used when one is confirmed: the owner points at the library DSH uses to list models.
-  Findings: `workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md`.
+- The model registration has three **optional** fields: input price per 1M tokens, output price per 1M tokens and currency.
+- A field left empty means **unknown**, never 0 (owner, 2026-12-31). The call records `priceKnown: false`.
+- `CostService.priceFor` answers the typed price for that provider and model.
+- A price typed by the person wins over any automatic source.
+
+## Possible default source
+
+DSH lists models with `@earendil-works/pi-ai` (MIT), which bundles USD prices per 1M tokens and the context
+window. It does not know custom or router models, and DSH itself ignores its prices. The harness does not
+depend on it. Adopting it as a default is not decided.
+Findings: `workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md`.
 
 ## Related
 
