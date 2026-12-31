@@ -23,6 +23,8 @@ classes in `theme.ts`; below 480 px the Commit label is `sr-only` and the button
 Menus are `ngx-decaf-harness-menu` panels (`git-branch-menu`, `git-filter-menu`) anchored to their button.
 The branch button truncates inside its `max-w-[16rem]` host: the host is `overflow-hidden` and
 shrinks its inner wrapper (`[&>div]:min-w-0`), and the inner button is `max-w-full`, so the button
-never paints over the neighbouring filter control.
+never paints over the neighbouring filter control. Below 480 px of the panel (`@container` of
+`git-changes`) the base branch and arrow are hidden so only the current branch name uses the
+width; the base stays in the button `title` and `aria-label` (`base → branch`, plus upstream).
 
 Spec: `header.component.spec.ts`.

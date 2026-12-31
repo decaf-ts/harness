@@ -31,8 +31,8 @@ export const harnessGitHeaderTheme = {
   iconButtonPressed: "bg-[var(--dcf-harness-interactive-hover)] text-[var(--dcf-harness-fg)]",
   branch:
     "inline-flex h-7 min-w-0 max-w-full shrink cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-xs text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
-  base: "min-w-0 truncate text-[var(--dcf-harness-fg-muted)]",
-  arrow: "shrink-0 text-[var(--dcf-harness-fg-muted)]",
+  base: "min-w-0 truncate text-[var(--dcf-harness-fg-muted)] @max-[480px]:hidden",
+  arrow: "shrink-0 text-[var(--dcf-harness-fg-muted)] @max-[480px]:hidden",
   branchName: "min-w-0 truncate font-medium",
   ahead: "shrink-0 font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   chip: "ml-1 inline-flex shrink-0 items-center rounded-full border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] px-2 py-0.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)] @max-[390px]:hidden",

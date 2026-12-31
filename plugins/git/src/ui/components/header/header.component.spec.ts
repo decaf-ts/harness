@@ -82,7 +82,11 @@ describe("DcfHarnessGitHeaderComponent", () => {
     fixture.detectChanges();
     const select = one("git-branch-select");
     expect(one("git-branch-base").textContent?.trim()).toBe("main");
+    expect(one("git-branch-base").classList.contains("@max-[480px]:hidden")).toBe(true);
+    expect(select.querySelector("span[aria-hidden='true']")!.classList.contains("@max-[480px]:hidden")).toBe(true);
     expect(one("git-branch-name").textContent?.trim()).toBe("feature/x");
+    expect(select.getAttribute("title")).toContain("main → feature/x");
+    expect(select.getAttribute("aria-label")).toContain("main → feature/x");
     expect(select.textContent).toContain("→");
     expect(select.textContent).toContain("↑2 ↓1");
     select.click();

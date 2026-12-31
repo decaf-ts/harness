@@ -38,7 +38,8 @@
       [ariaExpanded]="branchOpen()"
       [attr.aria-haspopup]="'menu'"
       [attr.aria-expanded]="branchOpen()"
-      [title]="upstream() ?? branchLabel()"
+      [title]="branchTitle()"
+      [attr.aria-label]="branchTitle()"
       (clickEvent)="openBranch($event)"
     >
       @if (baseLabel(); as base) {

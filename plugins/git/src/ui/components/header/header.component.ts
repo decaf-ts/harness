@@ -70,6 +70,14 @@ export class DcfHarnessGitHeaderComponent {
     return base && base.name && base.name !== branch ? base.name : null;
   });
 
+  /** Tooltip and accessible name of the branch button; keeps the base branch even when it is hidden at narrow widths. */
+  protected readonly branchTitle = computed(() => {
+    const base = this.baseLabel();
+    const route = base ? `${base} → ${this.branchLabel()}` : this.branchLabel();
+    const upstream = this.upstream();
+    return upstream ? `${route} · ${upstream}` : route;
+  });
+
   protected readonly aheadBehind = computed(() => {
     const ahead = this.ahead() ?? 0;
     const behind = this.behind() ?? 0;

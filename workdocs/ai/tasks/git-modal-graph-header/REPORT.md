@@ -190,4 +190,36 @@ name).
 No browser interaction with Commit, Commit and push, Push or Generate; owner server not restarted; the
 Playwright session was closed after the measurements.
 
-STATUS: FIX2 DONE
+## Fix round 3
+
+- Header branch selector at narrow widths: `header/theme.ts` hides `base` and `arrow` below 480 px
+  of the panel container (`@max-[480px]:hidden`; the nearest container is the `@container` on
+  `git-changes`), so only the current branch name uses the available width and truncates only when
+  it still does not fit. Wide panels keep `base → current`.
+- Base branch kept in the button `title` and new `aria-label` through `DcfHarnessGitHeaderComponent.branchTitle`
+  (`base → branch`, plus `· upstream` when upstream exists), even while the base span is hidden.
+- Spec `header.component.spec.ts` GP-C14 asserts the `@max-[480px]:hidden` class on base and arrow
+  and the `base → branch` text in `title` and `aria-label`. Header README updated.
+
+Measured live (1400x900, Changes panel):
+
+- narrow panel 319 px: host 1147..1243 (96 px), base `origin/main` display `none`, arrow display
+  `none`, `task/providers-s5` span 1153..1222 (69 px, `ellipsis`), chevron 1226..1237, filter
+  `Unstaged` 1245..1331; host right 1243 vs filter left 1245 (2 px gap). `title` and `aria-label`
+  are `origin/main → task/providers-s5`.
+- wide panel (700 px): base 1153..1222 (69 px, visible), arrow 1226..1234, current branch
+  1238..1341 (103 px, full), host 1147..1362 (215 px), filter 1364..1450 (2 px gap).
+
+`evidence/header-branch-fixed.png` retaken and viewed: at 319 px the header reads the current branch
+(`task/provi…` + chevron) then `Unstaged`, with no base/arrow and no overlap.
+
+### Gates (Fix round 3)
+
+- Frontend tsc: `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> no errors (exit 0).
+- Git UI specs: `Test Files  28 passed (28)` / `Tests  187 passed (187)`.
+- Structure tests: `Test Files  2 passed (2)` / `Tests  124 passed (124)`.
+- `node workdocs/ai/skills/harness-ui/scripts/check.mjs` -> only the pre-existing generator-outdated issue (1 issue, environment).
+- ESLint changed TS/spec files: 0 errors.
+- Owner server not restarted; Playwright session closed after the screenshots.
+
+STATUS: FIX3 DONE
