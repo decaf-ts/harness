@@ -65,6 +65,7 @@
       "@decaf-ts/harness-plugin-sdk": ["./harness-plugin-sdk/lib/types/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/skills": ["./harness-plugin-sdk/lib/types/skills/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared": ["./harness-plugin-sdk/lib/types/shared/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/source": ["./harness-plugin-sdk/lib/types/source.d.mts"],
       "@decaf-ts/harness-plugin-sdk/shared/agents": ["./harness-plugin-sdk/lib/types/shared/agents.d.mts"],
       "@decaf-ts/harness-plugin-sdk/testing": ["./harness-plugin-sdk/lib/types/testing/index.d.mts"],
       "@decaf-ts/harness-plugin-sdk/backend": ["./harness-plugin-sdk/lib/types/backend.d.mts"]
