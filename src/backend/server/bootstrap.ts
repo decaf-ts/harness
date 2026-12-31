@@ -240,6 +240,7 @@ import { SessionSource } from "./updates/SessionSource";
 import type { AgenticRunService } from "../core/agentic/AgenticRunService";
 import type { WorkflowService } from "../core/workflow/WorkflowService";
 import { registerCardEvents } from "../core/workflow/cardEvents";
+import { registerTicketEvents } from "../core/workflow/ticketEvents";
 import type { WorkflowTriggerService } from "../core/workflow/WorkflowTriggerService";
 import { sessionEventTypes } from "../../shared/session/models";
 import { HarnessExceptionFilter } from "./exception-filter";
@@ -2889,6 +2890,10 @@ export async function bootstrapHarnessServer(
     "harness-board-sync"
   ) as unknown as BoardSyncService;
   const stopBoardSync = boardSync.start(context);
+  const stopTicketEvents = registerTicketEvents(
+    { sync: boardSync, triggers: workflowTriggers },
+    context
+  );
   const subscriptions = new UpdateSubscriptions(updateSources);
 
   const module = createHarnessServerModule({
@@ -3120,6 +3125,7 @@ export async function bootstrapHarnessServer(
       return server;
     },
     async close(): Promise<void> {
+      stopTicketEvents();
       await stopBoardSync();
       recoveryStopped = true;
       if (recoveryTimer) {

@@ -93,8 +93,10 @@ root. `POST /board/intake/github?projectId=…` reads it at once and
 `POST /board/intake/links` brings the tickets named by 1 to 20 addresses that
 this source knows. A reading writes a masked row per card and refusal to the log
 kept 30 days; `GET /board/sources/github/log?projectId=…&page=1&limit=50`
-answers one page of it. The key is read from the vault or the environment at
-each reading, so a replaced key is used by the next one.
+answers one page of it. A new issue or one whose status changed can start a
+workflow with a ticket trigger; the first reading of a binding starts nothing,
+and an issue brought by address is treated as new. The key is read from the vault
+or the environment at each reading, so a replaced key is used by the next one.
 
 ## Enable and disable
 

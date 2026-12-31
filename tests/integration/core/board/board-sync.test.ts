@@ -663,6 +663,63 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
     ]);
   });
 
+  it("only the first reading is said to be the first", async () => {
+    let items: ExternalTaskInput[] = [
+      { externalId: "J-1", title: "One", externalStatus: "To Do" },
+      { externalId: "J-2", title: "Two", externalStatus: "To Do" },
+    ];
+    register("jira", () => items, {
+      knows: (link: string) => link.includes("/browse/"),
+      pick: async (links: readonly string[]) =>
+        links.map((link) => ({
+          link,
+          item: {
+            externalId: "J-3",
+            title: "Brought",
+            externalStatus: "To Do",
+          },
+        })),
+    });
+    await save("jira", {});
+    const events: Array<Record<string, unknown>> = [];
+    const stop = sync.onTicket((event) => events.push({ ...event }));
+    try {
+      await sync.sync("jira", {});
+      expect(events.map((event) => [event.type, event.first])).toEqual([
+        ["new", true],
+        ["new", true],
+      ]);
+      events.splice(0);
+
+      items = [
+        { externalId: "J-1", title: "One", externalStatus: "In Progress" },
+        { externalId: "J-2", title: "Two", externalStatus: "To Do" },
+      ];
+      await sync.sync("jira", {});
+      expect(events.map((event) => [event.type, event.first])).toEqual([
+        ["moved", false],
+      ]);
+      events.splice(0);
+
+      items = [
+        ...items,
+        { externalId: "J-4", title: "New after", externalStatus: "To Do" },
+      ];
+      await sync.sync("jira", {});
+      expect(events.map((event) => [event.type, event.first])).toEqual([
+        ["new", false],
+      ]);
+      events.splice(0);
+
+      await sync.links({ links: ["https://jira.example/browse/J-3"] });
+      expect(events.map((event) => [event.type, event.first])).toEqual([
+        ["new", false],
+      ]);
+    } finally {
+      stop();
+    }
+  });
+
   it("a ticket that changed does only what was mapped", async () => {
     let items: ExternalTaskInput[] = [
       { externalId: "J-1", title: "Ticket", externalStatus: "To Do" },
