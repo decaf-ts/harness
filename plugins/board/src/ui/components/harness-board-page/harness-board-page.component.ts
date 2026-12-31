@@ -2290,6 +2290,15 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   /**
+   * @description Whether an agent holds the task; the pull request section only shows then
+   * @param {TaskView} task - the task.
+   * @return {boolean} true while a holder is set.
+   */
+  agentWorking(task: TaskView): boolean {
+    return Boolean(task.holder);
+  }
+
+  /**
    * @description Sends one row kept for the person to who works on the task
    * @summary Goes by `requestWithApproval`: the credential is asked only when
    * the server answers `401`. The board reads again after the order.
@@ -2298,7 +2307,7 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {void}
    */
   sendKeptRow(task: TaskView, row: { id: string }): void {
-    if (this.pullRequestBusy()) return;
+    if (this.pullRequestBusy() || this.agentWorking(task)) return;
     this.requestWithApproval(task, (approval) =>
       approval
         ? this.api.sendTaskPullRequest(task.id, [row.id], approval)
@@ -2312,7 +2321,7 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {void}
    */
   checkPullRequest(task: TaskView): void {
-    if (this.pullRequestBusy()) return;
+    if (this.pullRequestBusy() || this.agentWorking(task)) return;
     this.pullRequestBusy.set(true);
     this.actionError.set(null);
     this.api
@@ -2338,7 +2347,7 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {Promise<void>}
    */
   async finishPullRequest(task: TaskView): Promise<void> {
-    if (this.pullRequestBusy()) return;
+    if (this.pullRequestBusy() || this.agentWorking(task)) return;
     if (!(await this.confirmPullRequestFinish(this.translate, this.injector))) return;
     this.pullRequestBusy.set(true);
     this.actionError.set(null);

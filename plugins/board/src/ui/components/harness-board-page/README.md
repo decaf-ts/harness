@@ -304,7 +304,8 @@ address), the read line (`board-pr-read`, `role="status"`: the problem code when
 else the read time, else "Not read yet"), one block per kept row (`board-pr-unsent`: who from,
 the Markdown text, Send to the agent through `requestWithApproval`) and the count of older ones
 (`board-pr-more`), then Finish without waiting (asks first with `HARNESS_BOARD_PR_FINISH`) and
-Check now (`checkTaskPullRequest`), both disabled while one is on its way. The three orders go
+Check now (`checkTaskPullRequest`), both disabled while one is on its way or while an agent holds
+the task (`task.holder`; the section only shows then). The three orders go
 to the server; a failure reads in `board-alert` or in the section alert (`board-pr-error` with
 Retry). `DcfHarnessBoardTaskService` reads `taskPullRequest` when a task with a pull request
 opens and when its `revision` or `pullRequestNow` changes, dropping a late answer of another

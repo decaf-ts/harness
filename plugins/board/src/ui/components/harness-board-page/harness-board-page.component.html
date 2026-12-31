@@ -782,7 +782,7 @@
                           size="small"
                           data-testid="board-pr-send"
                           [ariaLabel]="('harness.board.pr.send' | translate) + ': ' + keptFromText(row)"
-                          [disabled]="busy() || pullRequestBusy()"
+                          [disabled]="busy() || pullRequestBusy() || agentWorking(task)"
                           (clickEvent)="sendKeptRow(task, row)"
                         >
                           {{ 'harness.board.pr.send' | translate }}
@@ -802,7 +802,7 @@
                     fill="outline"
                     size="small"
                     data-testid="board-pr-finish"
-                    [disabled]="pullRequestBusy()"
+                    [disabled]="pullRequestBusy() || agentWorking(task)"
                     (clickEvent)="finishPullRequest(task)"
                   >
                     {{ 'harness.board.pr.finish' | translate }}
@@ -812,7 +812,7 @@
                     fill="outline"
                     size="small"
                     data-testid="board-pr-check"
-                    [disabled]="pullRequestBusy()"
+                    [disabled]="pullRequestBusy() || agentWorking(task)"
                     (clickEvent)="checkPullRequest(task)"
                   >
                     {{ 'harness.board.pr.check' | translate }}

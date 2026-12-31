@@ -3873,6 +3873,27 @@ describe('HarnessBoardPage', () => {
     fixture.destroy();
   });
 
+  it('keeps the orders of the pull request disabled while an agent works', async () => {
+    const task = prTask({ holder: 'agent-1' });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskPullRequest.mockReturnValue(
+      of(
+        prView({
+          unsent: [{ id: 'u1', from: 'alice', text: 'Fix the test', url: 'https://github.com/o/r/pull/42#c1' }],
+          unsentTotal: 1,
+        })
+      )
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(drawerButton(root, 'board-pr-send')?.disabled).toBe(true);
+    expect(drawerButton(root, 'board-pr-finish')?.disabled).toBe(true);
+    expect(drawerButton(root, 'board-pr-check')?.disabled).toBe(true);
+    fixture.destroy();
+  });
+
   it('check now draws the answer', async () => {
     const task = prTask();
     api.board.mockReturnValue(of(viewFor(task)));
