@@ -338,6 +338,8 @@ export class SkillCatalogPublisher extends Service {
   private readonly digests = new Map<string, string>();
   private disposers: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
+  /** Set by dispose: a queued refresh must not touch services after the plugin stopped. */
+  private disposed = false;
 
   constructor() {
     super();
@@ -357,6 +359,7 @@ export class SkillCatalogPublisher extends Service {
   initialize(...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.dispose();
+    this.disposed = false;
     this.disposers = [
       this.bus.register(
         SKILLS_CHANGE_EVENT,
@@ -414,7 +417,9 @@ export class SkillCatalogPublisher extends Service {
       this.refreshAll
     );
     const base = await this.skills.snapshot(...args);
+    if (this.disposed) return;
     for (const sessionId of this.agents.sessionIds(...args)) {
+      if (this.disposed) return;
       const snapshot = this.snapshotOf(
         base,
         await chosenSkills(sessionId, ...args)
@@ -632,6 +637,7 @@ export class SkillCatalogPublisher extends Service {
   }
 
   private dispose(): void {
+    this.disposed = true;
     for (const dispose of this.disposers.splice(0)) dispose();
     this.digests.clear();
   }
