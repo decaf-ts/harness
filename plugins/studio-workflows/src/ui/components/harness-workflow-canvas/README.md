@@ -135,8 +135,9 @@ run again and calls `resumeWorkflowRun(runId, decision, nodeId)` for a gate,
 reads the run again (`reconcileRun`); `openRun(id)` loads a recorded run and follows it, the first
 read replaying its event history. Each gate of `pendingNodeIds` draws its own group
 (`workflow-run-pending-<id>`, label of the block) with one button per option
-(`workflow-run-resume-<id>-<option>`), also while other paths of the run go on; the stage marks
-every gate that waits as held. Events for another run
+(`workflow-run-resume-<id>-<option>`), also while other paths of the run go on, and none while
+the run is `paused` (Go on resumes it); the stage marks every gate that waits as held. Events for
+another run
 are ignored. Validation draws `warnings` (`validation.warnings`, list
 `workflow-validation-warnings`) after the issues without blocking Publish.
 

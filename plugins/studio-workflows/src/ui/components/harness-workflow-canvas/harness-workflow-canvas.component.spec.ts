@@ -1031,7 +1031,16 @@ describe('HarnessWorkflowCanvas', () => {
     expect(normalizeText(goOn.textContent)).toContain('harness.workflow.run.goOn');
 
     api.workflowRun.mockReturnValue(
-      of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'paused' }))
+      of(
+        workflowRunView({
+          id: 'run-1',
+          workflowId: 'wf-1',
+          status: 'paused',
+          pendingNodeIds: ['human'],
+          pendingNodeId: 'human',
+          pendingOptions: ['approve'],
+        })
+      )
     );
     api.resumeWorkflowRun.mockReturnValueOnce(
       throwError(() => ({ status: 409, error: 'Already resumed' }))
@@ -1043,6 +1052,7 @@ describe('HarnessWorkflowCanvas', () => {
     expect(normalizeText(byTestId(fixture, 'workflow-alert')?.textContent)).toContain(
       'Already resumed'
     );
+    expect(byTestId(fixture, 'workflow-run-pending-human')).toBeNull();
 
     api.resumeWorkflowRun.mockReturnValue(
       of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'succeeded' }))

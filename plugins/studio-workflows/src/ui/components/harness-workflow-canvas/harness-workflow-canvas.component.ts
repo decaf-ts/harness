@@ -1793,13 +1793,14 @@ export class HarnessWorkflowCanvas
   /**
    * @description Every gate that waits in the live run, in the order of the document
    * @summary Reads `pendingNodeIds`; a view with only `pendingNodeId` reads as
-   * one gate.
+   * one gate. A paused run draws none: its buttons go on with `resume()` with
+   * no decision, and the gates show again when it goes back to `awaiting_human`.
    * @param {WorkflowLiveRun} live - the live run shown in the detail.
-   * @return {string[]} the ids of the gates that wait.
+   * @return {string[]} the ids of the gates that wait, empty while paused.
    * @method
    */
   pendingGateIds(live: WorkflowLiveRun | undefined): string[] {
-    if (!live) return [];
+    if (!live || live.status === "paused") return [];
     if (live.pendingNodeIds?.length) return live.pendingNodeIds;
     return live.pendingNodeId ? [live.pendingNodeId] : [];
   }
