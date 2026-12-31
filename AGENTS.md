@@ -417,6 +417,7 @@ and pass the same list to any delegated agent:
 | `harness-plugin` | Any plugin: one model shared by server and screen, decaf persistence, porting a feature, UI contributions (`@panel`/`@page`) and their slots |
 | `harness-consumer` | Use the plugins in an Angular app: turn a plugin on, put a plugin component on a page, add its route and menu entry, or wire another Angular app (`app.config`, tokens, styles, tsconfig) |
 | `harness-settings` | Settings page of a plugin: model form or layout, `HarnessPlugin` contract, settings model, saving, components |
+| `harness-git` | Git plugin screens: each component, kit tooltips on icon buttons, diff line marking, open changed file in a modal, flat Changes list |
 | `decaf-angular` | Entry point for any screen, component, form, model or route with the library: read it first, it sends to the others |
 | `decaf-angular-styling` | Any visual change: Tailwind 4, tokens, dark mode |
 | `decaf-angular-component` | Component structure: mandatory `theme.ts` class map, `@Dynamic`, naming |
@@ -430,7 +431,7 @@ and pass the same list to any delegated agent:
 
 A feature with data and a screen loads `harness-plugin` **and** `harness-ui-components`; a settings page also loads `harness-settings`.
 The `decaf-*` skills are exact copies of the library repository: never edit them here, copy
-the folder again when the library changes. What is specific to this repository goes in the three
+the folder again when the library changes. What is specific to this repository goes in the
 `harness-*` skills, which win here where they differ.
 
 Global skills: `frontend-design`, `angular`, `accessibility-audit`.
