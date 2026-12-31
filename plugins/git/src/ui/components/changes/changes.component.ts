@@ -259,6 +259,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   protected readonly graphError = signal<string | undefined>(undefined);
 
   private generation = 0;
+  private graphSeq = 0;
   private sessionGeneration = 0;
   private viewGeneration = 0;
   private reading = false;
@@ -1588,20 +1589,26 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     const workspaceId = this.workspaceId();
     if (!workspaceId || !this.graphOpen() || !this.repository()) return;
     const generation = this.generation;
+    const seq = ++this.graphSeq;
     const count = this.graphCount();
     const branch = this.graphBranch();
+    const current = (): boolean =>
+      generation === this.generation &&
+      seq === this.graphSeq &&
+      count === this.graphCount() &&
+      branch === this.graphBranch();
     this.graphLoading.set(true);
     this.graphError.set(undefined);
     try {
       const page = await this.api().graph(workspaceId, count, branch || undefined, this.target());
-      if (generation !== this.generation || count !== this.graphCount() || branch !== this.graphBranch()) return;
+      if (!current()) return;
       this.graph.set(page.entries);
       this.graphMore.set(page.hasMore);
       this.graphFull.set(count >= GRAPH_MAX || page.entries.length >= GRAPH_MAX);
     } catch (error) {
-      if (generation === this.generation) this.graphError.set(gitFailureText(error));
+      if (current()) this.graphError.set(gitFailureText(error));
     } finally {
-      if (generation === this.generation) this.graphLoading.set(false);
+      if (current()) this.graphLoading.set(false);
     }
   }
 

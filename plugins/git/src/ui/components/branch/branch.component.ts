@@ -408,7 +408,8 @@ export class DcfHarnessGitBranchComponent {
   /** Loads the next graph page (`GRAPH_STEP` more commits, capped at the backend limit). */
   protected loadMoreGraph(): void {
     if (this.graphLoading() || this.graphMaxReached()) return;
-    this.loadGraph(Math.min(this.graphEntries().length + GRAPH_STEP, GRAPH_MAX));
+    const entries = this.graphEntries().length;
+    this.loadGraph(entries === 0 ? GRAPH_INITIAL : Math.min(entries + GRAPH_STEP, GRAPH_MAX));
   }
 
   /** Loads `limit` commits of the graph. */

@@ -146,6 +146,7 @@ describe("DcfHarnessGitHeaderComponent", () => {
       const tokens = one(id)!.className.split(/\s+/);
       for (const name of classes) expect(tokens).toContain(name);
     }
+    expect(one("git-branch-select")!.querySelector("button")!.className).toContain("max-w-full");
   });
 
   it("labels a detached HEAD as HEAD", async () => {

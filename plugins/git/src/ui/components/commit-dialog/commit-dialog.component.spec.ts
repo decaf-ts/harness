@@ -111,6 +111,9 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     expect(one("git-commit-and-push")?.textContent).toContain("Commit and push");
     expect(one("git-commit-push")?.textContent).toContain("Push");
     expect(one("git-commit-dialog")).toBeTruthy();
+    expect(one("git-commit-body")!.classList.contains("@container")).toBe(true);
+    toggleInclude();
+    expect(all("git-commit-file")[0].textContent).toContain("src");
   });
 
   it("[GP-C30] lists every file when the checkbox is off, adds 100 on scroll and sends the checked paths", async () => {
@@ -256,6 +259,7 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     for (const name of ["inline-flex", "h-7", "min-w-0", "max-w-[14rem]", "shrink"]) {
       expect(branch.classList.contains(name)).toBe(true);
     }
+    expect(branch.querySelector("button")!.className).toContain("max-w-full");
     const generate = one("git-commit-generate")!;
     for (const name of ["absolute", "right-1", "top-1", "inline-flex", "size-7"]) {
       expect(generate.classList.contains(name)).toBe(true);
@@ -268,6 +272,43 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     );
     expect(actions).toEqual(["git-commit-push", "git-commit-and-push", "git-commit-action"]);
     expect(one("git-commit-action")!.querySelector("button")!.className).toContain("bg-");
+  });
+
+  it("commits with Ctrl+Enter from the body and a footer button, once while busy", async () => {
+    let release: (() => void) | undefined;
+    transport.commit.mockImplementationOnce(
+      () => new Promise<void>((resolve) => (release = resolve)) as never
+    );
+    await mount();
+    await typeMessage("keyboard commit");
+    const key = (target: EventTarget): void => {
+      target.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      fixture.detectChanges();
+    };
+    key(one("git-commit-body")!);
+    await until(() => expect(transport.commit).toHaveBeenCalledTimes(1));
+    key(one("git-commit-body")!);
+    key(one("git-commit-action")!.querySelector("button")!);
+    expect(transport.commit).toHaveBeenCalledTimes(1);
+    expect(transport.commit).toHaveBeenCalledWith(
+      "w1",
+      "keyboard commit",
+      { repo: undefined, worktree: undefined },
+      { includeUnstaged: true }
+    );
+    release?.();
+    await until(() => expect(toastSuccess).toHaveBeenCalledWith("Committed"));
+
+    await mount();
+    await typeMessage("footer commit");
+    key(one("git-commit-action")!.querySelector("button")!);
+    await until(() => expect(transport.commit).toHaveBeenCalledTimes(2));
+    expect(transport.commit).toHaveBeenLastCalledWith(
+      "w1",
+      "footer commit",
+      { repo: undefined, worktree: undefined },
+      { includeUnstaged: true }
+    );
   });
 
   it("[GP-C29] draws the framed modal header instead of a headless body", async () => {

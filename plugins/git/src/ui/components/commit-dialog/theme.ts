@@ -28,10 +28,10 @@ export interface IHarnessGitCommitDialogTheme {
 }
 
 export const harnessGitCommitDialogTheme = {
-  body: "flex min-w-0 flex-col gap-3 text-xs text-[var(--dcf-harness-fg)]",
+  body: "@container flex min-w-0 flex-col gap-3 text-xs text-[var(--dcf-harness-fg)]",
   top: "flex min-w-0 items-center justify-between gap-2",
   branch:
-    "inline-flex h-7 min-w-0 max-w-[14rem] cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+    "inline-flex h-7 min-w-0 max-w-full cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   branchCurrent: "min-w-0 truncate font-medium",
   totals: "inline-flex shrink-0 items-center gap-2 font-mono text-[length:calc(var(--dcf-font-size)*11/14)]",
   added: "text-[var(--dcf-harness-color-text-success)]",

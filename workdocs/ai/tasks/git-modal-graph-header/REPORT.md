@@ -95,4 +95,40 @@ Updated doc comments: `DcfHarnessGitGraphComponent` (class summary + new `listen
 - Implementer: not available (this harness exposes no token counts for the run).
 - Planner: not available (no planner run for this prompt).
 
-STATUS: DONE
+## Fix round 1
+
+Review `REVIEW.md` (CHANGES REQUESTED) addressed:
+
+- **Major 1 — commit modal file list hid folders**: `commit-dialog/theme.ts` gives `body` `@container`, so `fileFolder`'s `@max-[390px]:hidden` resolves against the dialog body (about 470 px) instead of the 319 px Changes panel. The theme `branch` cap became `max-w-full` (the host `ngx-decaf-button` keeps `max-w-[14rem]`), matching the other constrained branch buttons. Spec GP-C29 asserts `@container` and that a file row shows its folder (`src`) when the unstaged list is shown.
+- **Major 2 — first-page graph error had no Retry**: `graph.component.html` draws the same error row (`git-graph-more-error` + `git-graph-retry` wired to `retry()`) when `entries()` is empty and `error()` is set; the plain empty text stays only with no error. Spec: "offers Retry on a first-page error with no entries and does not loop". `DcfHarnessGitBranchComponent.loadMoreGraph` now asks `GRAPH_INITIAL` (200) when `graphEntries().length === 0`, otherwise `Math.min(entries + GRAPH_STEP, GRAPH_MAX)`; spec "retries a failed first graph page with the initial page size" asserts `("w1", 200)` on the retry.
+- **Header overlap**: `header/theme.ts` branch slot `max-w-[16rem]` -> `max-w-full` (host keeps the `max-w-[16rem]` cap in `header.component.html`); header spec asserts the inner button carries `max-w-full`.
+- **Branch graph columns clipped**: branch graph dialog now uses `size="xlarge"` (896 px) and `graph/theme.ts` root is `@container` (so the `@max-[560px]:hidden` date/author rules resolve against the graph itself); `subject` is capped at `max-w-[20rem]` so the description cell does not push the table wider than the dialog. Verified in the browser: table width 854 inside the 896 dialog, all five columns visible, no horizontal overflow.
+- **Changes graph stale-response guard**: `changes.component.ts` `loadGraph()` uses a per-call `graphSeq` plus the existing generation/count/branch check (`current()`) in success, catch and finally, so a superseded request neither writes an error nor clears `graphLoading`.
+- **Ctrl+Enter spec**: `commit-dialog.component.spec.ts` adds "commits with Ctrl+Enter from the body and a footer button, once while busy": Ctrl+Enter dispatched on the modal body commits, repeated presses and a footer-button press while the commit promise is pending still call `transport.commit` once, then Ctrl+Enter on the footer button commits after a fresh mount.
+- **`lastCommitFill` reset**: `file-list.component.ts` keys the fill guard by `${length}:${first hashFull}:${last hashFull}` instead of length alone, so a replaced list of the same length (e.g. workspace switch) is re-checked. Spec: "re-checks the commits fill when the list is replaced with another of the same length".
+- READMEs updated: graph (first-page error row with Retry), branch (Retry asks 200; modal `xlarge`), commit-dialog (`@container` body and inner `max-w-full` branch button), file-list (fill keyed by length and first/last hash), header (inner `max-w-full` inside the host cap).
+
+### Gates (Fix round 1)
+
+- Frontend tsc: `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> `No errors found` (exit 0).
+- Git UI specs: `npm run test:frontend -- '../../../plugins/git/src/ui/**/*.spec.ts'` -> `Test Files  28 passed (28)` / `Tests  187 passed (187)`.
+- Structure tests: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts` -> `Test Files  2 passed (2)` / `Tests  124 passed (124)`.
+- `node workdocs/ai/skills/harness-ui/scripts/check.mjs` -> only the pre-existing generator-outdated issue: `../decaf/decaf-ts/for-angular/bin/build-ui-skill.mjs: generator is too old: it exports no loadConfig; update the @decaf-ts/for-angular checkout or installed package, then run npm run ui-skill` / `harness-ui check failed: 1 issue(s)`.
+- ESLint changed files: `ESLint: No issues found` (exit 0; `branch.component.html` ignored by config as before).
+
+### Visual verification (Fix round 1, owner server, dark theme, 1400x900)
+
+Screenshots retaken into `workdocs/ai/tasks/git-modal-graph-header/evidence/` and viewed:
+
+- `commit-modal-checkbox-off.png`: checkbox off, file list now shows each file's folder (`workdocs/ai/specs/features/providers-grok-build`, `.agent-tmp/automation-tasks-...`) next to the basename; branch label `origin/main → task/providers-s5` fits; footer unchanged.
+- `graph-branch-dialog.png`: branch selector > Git Graph at `xlarge`, 200 rows loaded, all columns Graph, Description, Date, Author, Commit visible with no clipping; scrolled twice and row count reached 400 (200 -> 300 -> 400).
+- `graph-changes-dialog.png`: Changes > Git Graph reopened and scrolled three times to 700 rows, all columns visible, no Load more button or footer.
+- `header-branch-fixed.png`: Changes panel top bar shows `origin/main → task/providers-s` truncated inside the branch button with the chevron and adjacent controls clear (no paint-over by Unstaged).
+
+Never clicked Commit, Commit and push, Push or Generate; no staging, discarding or deleting; the owner server was not stopped or restarted. Playwright session closed at the end (a dedicated session, since the default/nv sessions belonged to other work).
+
+### Documented symbols (Fix round 1)
+
+No public signature changed. Comment/README updates: `DcfHarnessGitBranchComponent.loadMoreGraph` (first-page retry uses `GRAPH_INITIAL`), `DcfHarnessGitFileListComponent.checkCommitsFill`/`lastCommitFill` (key by length + first/last hash), the component READMEs listed above; the commit-dialog, graph and header theme entries carry no JSDoc.
+
+STATUS: FIX1 DONE

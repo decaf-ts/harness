@@ -51,6 +51,7 @@ const TRANSLATIONS = {
           subtitle: "{count} commits across {lanes} lanes",
           loading: "Loading…",
           loadMore: "Load more",
+          retry: "Retry",
           empty: "No commits",
         },
         error: {
@@ -654,6 +655,35 @@ describe("DcfHarnessGitBranchComponent", () => {
     expect(one("modal-footer")).toBeUndefined();
     scrollGraphToBottom();
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
+  });
+
+  it("retries a failed first graph page with the initial page size", async () => {
+    transport.graph.mockRejectedValueOnce(new Error("boom"));
+    await mount();
+    press("git-branch-trigger");
+    press("git-branch-graph");
+    await until(() => expect(one("git-graph-more-error")).toBeTruthy());
+    expect(transport.graph).toHaveBeenCalledWith("w1", 200);
+    transport.graph.mockResolvedValue({
+      root: "/w",
+      branch: "main",
+      entries: [
+        {
+          hash: "abc1234",
+          hashFull: "abc1234def",
+          parents: [],
+          subject: "first commit",
+          message: "",
+          author: "someone",
+          authorTime: 1000,
+          refs: ["HEAD -> main"],
+        },
+      ],
+      hasMore: false,
+    });
+    press("git-graph-retry");
+    await until(() => expect(all("git-graph-row")).toHaveLength(1));
+    expect(transport.graph).toHaveBeenLastCalledWith("w1", 200);
   });
 
   it("[GP-F2] draws no graph footer when there are no more commits", async () => {

@@ -39,7 +39,7 @@ export interface IHarnessGitGraphTheme {
 }
 
 export const harnessGitGraphTheme = {
-  root: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-xs text-[var(--dcf-harness-fg)]",
+  root: "@container flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden text-xs text-[var(--dcf-harness-fg)]",
   toolbar: "flex min-h-9 shrink-0 items-center gap-2 border-b border-[var(--dcf-harness-color-border)] px-2 py-1",
   refresh:
     "inline-flex size-7 cursor-pointer items-center justify-center rounded-md border-0 bg-transparent text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
@@ -57,7 +57,7 @@ export const harnessGitGraphTheme = {
   ref: "inline-flex shrink-0 items-center rounded border border-[var(--dcf-harness-color-border)] px-1 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]",
   refCurrent: "border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-color-brand-primary)] text-white",
   refTag: "text-amber-700 dark:text-amber-300",
-  subject: "block max-w-[28rem] truncate text-xs",
+  subject: "block max-w-[20rem] truncate text-xs",
   dateCellBody: "whitespace-nowrap px-2 py-1 align-middle text-[var(--dcf-harness-fg-muted)] @max-[560px]:hidden",
   authorCell: "max-w-32 truncate px-2 py-1 align-middle text-[var(--dcf-harness-fg-muted)] @max-[560px]:hidden",
   hashCell: "whitespace-nowrap px-2 py-1 align-middle font-mono text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",

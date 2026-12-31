@@ -261,6 +261,27 @@ describe("DcfHarnessGitGraphComponent", () => {
     expect(root().textContent).toContain("No commits");
   });
 
+  it("offers Retry on a first-page error with no entries and does not loop", () => {
+    let more = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitGraphComponent);
+    fixture.componentInstance.more.subscribe(() => (more += 1));
+    for (const [name, value] of Object.entries({
+      entries: [],
+      currentBranch: "main",
+      hasMore: true,
+      error: "failed to read",
+    })) {
+      fixture.componentRef.setInput(name, value);
+    }
+    fixture.detectChanges();
+    expect(one("git-graph-more-error")?.textContent).toContain("failed to read");
+    expect(all("git-graph-row")).toHaveLength(0);
+    expect(more).toBe(0);
+    one("git-graph-retry")!.click();
+    fixture.detectChanges();
+    expect(more).toBe(1);
+  });
+
   it("[GP-F1] draws its toolbar and detail actions with the kit button", () => {
     mount({ toolbar: true, hasMore: true });
     expect(one("git-graph-refresh")?.tagName.toLowerCase()).toBe("ngx-decaf-button");

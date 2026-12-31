@@ -21,5 +21,7 @@ the fixed order file list, graph, branch, filter, Commit and more, and owns the 
 The header never wraps. The branch label, base, arrow, branch name, ahead/behind and chip have theme
 classes in `theme.ts`; below 480 px the Commit label is `sr-only` and the button becomes icon only.
 Menus are `ngx-decaf-harness-menu` panels (`git-branch-menu`, `git-filter-menu`) anchored to their button.
+The branch button truncates inside its `max-w-[16rem]` host (`max-w-full` on the inner button) so it
+never paints over the neighbouring controls.
 
 Spec: `header.component.spec.ts`.

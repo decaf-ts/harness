@@ -111,7 +111,7 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
     },
   });
   private loadRequested = false;
-  private lastCommitFill = -1;
+  private lastCommitFill = "";
   private readonly commitsObserver = new VirtualRowObserver({
     height: (key, height) => {
       const current = this.commitHeights();
@@ -255,11 +255,12 @@ export class DcfHarnessGitFileListComponent implements OnDestroy {
   /** Keeps loading while the commits do not fill their scroll; once per commits change, no loop. */
   private checkCommitsFill(): void {
     const commits = this.commits();
-    if (!this.commitsOpen() || !commits.length || commits.length === this.lastCommitFill) return;
+    const key = `${commits.length}:${commits[0]?.hashFull ?? ""}:${commits[commits.length - 1]?.hashFull ?? ""}`;
+    if (!this.commitsOpen() || !commits.length || key === this.lastCommitFill) return;
     if (!this.hasMoreCommits() || this.loadingMore() || this.commitsError()) return;
     const section = this.commitsSection()?.nativeElement;
     if (!section || section.clientHeight === 0) return;
-    this.lastCommitFill = commits.length;
+    this.lastCommitFill = key;
     if (section.scrollHeight <= section.clientHeight + 1) this.requestLoadMore();
   }
 

@@ -130,6 +130,25 @@ describe("DcfHarnessGitFileListComponent", () => {
     expect(links).toEqual([1]);
   });
 
+  it("re-checks the commits fill when the list is replaced with another of the same length", () => {
+    let more = 0;
+    fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);
+    fixture.componentInstance.loadMore.subscribe(() => (more += 1));
+    fixture.componentRef.setInput("files", FILES);
+    fixture.componentRef.setInput("commits", COMMITS);
+    fixture.componentRef.setInput("hasMoreCommits", true);
+    fixture.detectChanges();
+    const section = one("git-commits-scroll")!;
+    Object.defineProperty(section, "clientHeight", { value: 100, configurable: true });
+    Object.defineProperty(section, "scrollHeight", { value: 200, configurable: true });
+    fixture.detectChanges();
+    expect(more).toBe(0);
+    Object.defineProperty(section, "scrollHeight", { value: 100, configurable: true });
+    fixture.componentRef.setInput("commits", [{ ...COMMITS[0], hash: "zzz9999", hashFull: "zzz9999abc" }]);
+    fixture.detectChanges();
+    expect(more).toBe(1);
+  });
+
   it("shows the commits error row with a Retry button and stops asking on error", () => {
     let more = 0;
     fixture = TestBed.createComponent(DcfHarnessGitFileListComponent);

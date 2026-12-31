@@ -10,7 +10,7 @@ by the panel graph dialog and, read-only, by the footer branch selector.
 | `toolbar` | input | draws the branch filter select and refresh button |
 | `actions` | input | enables the row menu (View diff, copies, Revert, Cherry-pick); false is read-only |
 | `branches`, `branch` | input | filter options and current filter (`""` all branches) |
-| `loading`, `loadingMore`, `error` | input | first-page loading text, loading row of the next page, and error text (with entries, a Retry row; without, the message alone) |
+| `loading`, `loadingMore`, `error` | input | first-page loading text, loading row of the next page, and error text with a Retry row (also when there are no entries yet) |
 | `hasMore`, `maxReached` | input | asks the next page while `hasMore` and not at the 1000-commit backend cap |
 | `accepted`, `pick` | output | row pressed (also opens/closes its details) |
 | `viewDiff`, `revert`, `cherryPick` | output | row menu actions (only when `actions` is true) |
@@ -26,8 +26,8 @@ Behavior:
   within 80 px of the bottom, when the first page does not fill the viewport, and when Retry is
   pressed. One request at a time (`loading`/`loadingMore` guards it); the table stays mounted while
   the next page loads (a small loading row appears under it) so the scroll position is kept. A
-  failed page keeps the rows and shows an error row with Retry instead of repeating the request.
-  There is no Load more button. The backend caps one request at 1000 entries and has no offset, so
+  failed page keeps the rows and shows an error row with Retry instead of repeating the request; a
+  failed first page with no rows draws the same error row and Retry. There is no Load more button. The backend caps one request at 1000 entries and has no offset, so
   the list stops at 1000 commits (`maxReached`).
 - Each row is reachable by Tab (`tabindex="0"`), named by its subject; Enter or Space toggles
   its details under the table: subject, author, date, parents, full hash, message and copy hash.

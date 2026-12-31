@@ -32,7 +32,20 @@
       <p [class]="t.empty" role="status">{{ 'harness.git.selector.graphDialog.loading' | translate }}</p>
     } @else if (!entries().length) {
       @if (error(); as message) {
-        <p [class]="t.error" role="alert">{{ message }}</p>
+        <div [class]="t.moreRow" role="alert" data-testid="git-graph-more-error">
+          <span [class]="t.moreError">{{ message }}</span>
+          <ngx-decaf-button
+            type="button"
+            color="default"
+            fill="outline"
+            size="small"
+            data-testid="git-graph-retry"
+            [disabled]="loading() || loadingMore()"
+            (clickEvent)="retry()"
+          >
+            {{ 'harness.git.graph.retry' | translate }}
+          </ngx-decaf-button>
+        </div>
       } @else {
         <p [class]="t.empty">{{ 'harness.git.selector.graphDialog.empty' | translate }}</p>
       }

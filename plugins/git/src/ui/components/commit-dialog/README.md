@@ -34,6 +34,8 @@ Behavior:
 - While an action runs all controls and Escape/mask closing are locked (`closeDisabled`); Ctrl/Cmd+Enter
   commits. The modal uses the shared framed `ngx-decaf-harness-modal` (title and close button from the
   modal, size `default`); Commit, Commit and push and Push are kit buttons in the modal footer, primary
-  Commit last, with a small `Ctrl+⏎` hint on it.
+  Commit last, with a small `Ctrl+⏎` hint on it. The dialog body is a `@container`, so the file folder
+shows unless the dialog body itself is narrower than 390 px; the branch button fills its host cap
+(`max-w-full` inside the header row button).
 
 Spec: `commit-dialog.component.spec.ts`.

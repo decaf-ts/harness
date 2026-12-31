@@ -29,7 +29,7 @@ are drawn with spacer divs, row heights are measured as they render, and the est
 
 The Commits list is infinite: there is no Load more button. `loadMore` is emitted when its scroll
 section comes within 80 px of the bottom, when the first page does not fill it (once per commits
-change), and from the Retry button of an error row (`commitsError`). One request at a time while
+list, keyed by length and first/last hash), and from the Retry button of an error row (`commitsError`). One request at a time while
 `loadingMore`; a loading row is shown under the list; an error stops the requests and shows the
 message and Retry.
 
