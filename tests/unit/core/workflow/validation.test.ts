@@ -456,4 +456,92 @@ describe("workflow validation (unit)", () => {
       expect(result.order).not.toContain("__proto__");
     });
   });
+
+  describe("the edge failed", () => {
+    it("accepts one failed edge from an llm, agent or command block", () => {
+      for (const kind of ["llm", "agent", "command"] as const) {
+        const document: WorkflowDocument = {
+          nodes: [
+            block("trigger", "trigger"),
+            block("work", kind, kind === "command" ? { command: "true" } : kind === "agent" ? { agentId: "a1", prompt: "go" } : { prompt: "go" }),
+            block("ok", "notify", { message: "{{last}}" }),
+            block("bad", "notify", { message: "{{last}}" }),
+          ],
+          edges: [
+            edge("trigger", "work"),
+            edge("work", "ok"),
+            edge("work", "bad", { branch: "failed" }),
+          ],
+          entry: "trigger",
+        };
+        const result = validateWorkflowDocument(document);
+        expect(result.issues.map((entry) => entry.code), kind).not.toContain("edge.failed");
+        expect(result.valid, kind).toBe(true);
+      }
+    });
+
+    it("refuses a failed edge from another kind and a second one from one block", () => {
+      const fromOther: WorkflowDocument = {
+        nodes: [
+          block("trigger", "trigger"),
+          block("branch", "branch", { condition: "true" }),
+          block("ok", "notify", { message: "{{last}}" }),
+          block("bad", "notify", { message: "{{last}}" }),
+        ],
+        edges: [
+          edge("trigger", "branch"),
+          edge("branch", "ok", { branch: "true" }),
+          edge("branch", "bad", { branch: "failed" }),
+        ],
+        entry: "trigger",
+      };
+      expect(codes(fromOther)).toContain("edge.failed");
+
+      const twice: WorkflowDocument = {
+        nodes: [
+          block("trigger", "trigger"),
+          block("work", "llm", { prompt: "go" }),
+          block("ok", "notify", { message: "{{last}}" }),
+          block("bad", "notify", { message: "{{last}}" }),
+        ],
+        edges: [
+          edge("trigger", "work"),
+          edge("work", "ok"),
+          edge("work", "bad", { branch: "failed" }),
+          edge("work", "trigger", { branch: "failed" }),
+        ],
+        entry: "trigger",
+      };
+      expect(codes(twice).filter((code) => code === "edge.failed").length).toBeGreaterThan(0);
+    });
+
+    it("does not count as the way out of a block, but reaches its target", () => {
+      const onlyFailed: WorkflowDocument = {
+        nodes: [
+          block("trigger", "trigger"),
+          block("work", "llm", { prompt: "go" }),
+          block("bad", "notify", { message: "{{last}}" }),
+        ],
+        edges: [edge("trigger", "work"), edge("work", "bad", { branch: "failed" })],
+        entry: "trigger",
+      };
+      expect(codes(onlyFailed)).toContain("node.terminal");
+
+      const reached: WorkflowDocument = {
+        nodes: [
+          block("trigger", "trigger"),
+          block("work", "llm", { prompt: "go" }),
+          block("ok", "notify", { message: "ok" }),
+          block("bad", "notify", { message: "{{last}}" }),
+        ],
+        edges: [
+          edge("trigger", "work"),
+          edge("work", "ok"),
+          edge("work", "bad", { branch: "failed" }),
+        ],
+        entry: "trigger",
+      };
+      expect(codes(reached)).not.toContain("node.unreachable");
+    });
+  });
 });

@@ -75,6 +75,15 @@ import type { TriggerKind } from "../block-mix";
 import type { IHarnessBlockInspectorTheme } from "./theme";
 import { harnessBlockInspectorTheme } from "./theme";
 
+function parseLimit(value: unknown): number | undefined {
+  const cleaned = String(value ?? "")
+    .trim()
+    .replace(/[$,\s]/g, "");
+  if (!cleaned || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(cleaned)) return undefined;
+  const parsed = Number(cleaned);
+  return Number.isFinite(parsed) ? parsed : undefined;
+}
+
 /**
  * @description Block inspector (`ngx-decaf-harness-block-inspector`).
  * @summary Renders kind-specific editors for the bound `block` input (prompt/model for LLM blocks, condition for branches, options for human gates, agent selection for agent blocks) and emits {@link HarnessBlockInspector.change} patches or {@link HarnessBlockInspector.remove}.
@@ -144,6 +153,8 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly result = input<WorkflowBlockResult | undefined>(undefined);
   /** Name of the project of the workflow; empty when it has none or could not be read. */
   readonly projectName = input("");
+  /** Name of the block an edge `failed` of this block leads to, when it has one. */
+  readonly failureTarget = input<string | undefined>(undefined);
   // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
@@ -277,10 +288,18 @@ export class HarnessBlockInspector implements IDecafComponent {
     const config = (this.block()?.config ?? {}) as Record<string, unknown>;
     const text = (value: unknown): string =>
       value === undefined || value === null ? "" : String(value);
+    const limit = (value: unknown, fallback = ""): string => {
+      if (value === undefined || value === null) return fallback;
+      const parsed = parseLimit(value);
+      return parsed === undefined ? text(value) : String(parsed);
+    };
     return {
-      maxOut: text(config["maxOutputTokens"]),
+      maxOut: limit(config["maxOutputTokens"]),
       exit: text(config["exit"]),
-      cap: text(config["cap"]),
+      cap: limit(config["cap"]),
+      retries: limit(config["retries"], "0"),
+      retrySeconds: limit(config["retrySeconds"], "30"),
+      timeout: limit(config["timeoutMinutes"]),
       tools: Array.isArray(config["tools"])
         ? (config["tools"] as unknown[]).map(String).join(", ")
         : text(config["tools"]),
@@ -289,10 +308,21 @@ export class HarnessBlockInspector implements IDecafComponent {
     };
   });
 
-  /** Text of the command time limit, empty when none is set. */
-  readonly timeoutMinutes = computed(() => {
-    const raw = (this.block()?.config ?? {})["timeoutMinutes"];
-    return raw === undefined || raw === null ? "" : String(raw);
+  /** Text of the time limit, empty when none is set. */
+  readonly timeoutMinutes = computed(() => this.exec().timeout);
+
+  /** Text and parameters of the sentence that says where a failure goes. */
+  readonly failureText = computed(() => {
+    const target = this.failureTarget();
+    return target
+      ? {
+          key: "harness.workflow.inspector.exec.onFailure",
+          params: { name: target },
+        }
+      : {
+          key: "harness.workflow.inspector.exec.onFailureEnds",
+          params: {},
+        };
   });
 
   /** Options of the agent select: the unselected placeholder plus one entry per agent profile. */
@@ -394,16 +424,33 @@ export class HarnessBlockInspector implements IDecafComponent {
   }
 
   /**
+   * @description Write one numeric limit of the block, dropping an empty value.
+   * @summary A readable number is stored as a number; other text is stored as
+   * written so the validation can name the problem.
+   * @param {"maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds"} field - the config field to write.
+   * @param {unknown} value - the number field event detail or bare value.
+   * @return {void}
+   */
+  setLimit(
+    field: "maxOutputTokens" | "cap" | "timeoutMinutes" | "retries" | "retrySeconds",
+    value: unknown
+  ): void {
+    const raw = this.valueOf(value).trim();
+    if (!raw.length) {
+      this.patchConfig({ [field]: "" });
+      return;
+    }
+    const parsed = parseLimit(raw);
+    this.patchConfig({ [field]: parsed !== undefined ? parsed : raw });
+  }
+
+  /**
    * @description Write the time limit of a command in minutes, dropping an empty or unreadable value.
    * @param {unknown} value - the number field event detail or bare value.
    * @return {void}
    */
   setTimeoutMinutes(value: unknown): void {
-    const raw = this.valueOf(value).trim();
-    const minutes = raw.length ? Number(raw) : NaN;
-    this.patchConfig({
-      timeoutMinutes: Number.isFinite(minutes) ? Math.trunc(minutes) : "",
-    });
+    this.setLimit("timeoutMinutes", value);
   }
 
   patchOptions(value: string): void {

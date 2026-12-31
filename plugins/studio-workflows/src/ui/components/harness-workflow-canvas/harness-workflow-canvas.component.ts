@@ -401,11 +401,12 @@ export class HarnessWorkflowCanvas
   readonly edgeToOptions = computed<{ value: string; text: string }[]>(() =>
     this.edgeNodeOptions("harness.workflow.edges.to")
   );
-  /** Options of the edge branch select: always, `true`, or `false`. */
+  /** Options of the edge branch select: always, `true`, `false` or `failed`. */
   readonly edgeBranchOptions: { value: string; text: string }[] = [
     { value: "", text: "harness.workflow.edges.always" },
     { value: "true", text: "true" },
     { value: "false", text: "false" },
+    { value: "failed", text: "harness.workflow.edges.failed" },
   ];
   /** Latest validation result for the document. */
   readonly validation = signal<WorkflowValidationResponse | undefined>(
@@ -429,8 +430,8 @@ export class HarnessWorkflowCanvas
   readonly edgeFrom = signal("");
   /** Edge-form target node id. */
   readonly edgeTo = signal("");
-  /** Edge-form branch condition: empty, `"true"`, or `"false"`. */
-  readonly edgeBranch = signal<"" | "true" | "false">("");
+  /** Edge-form branch condition: empty, `"true"`, `"false"` or `"failed"`. */
+  readonly edgeBranch = signal<"" | "true" | "false" | "failed">("");
   private readonly requestedId = signal<string | undefined>(undefined);
   private readonly nowTick = signal(Date.now());
   private stopLive: (() => void) | undefined;
@@ -485,41 +486,82 @@ export class HarnessWorkflowCanvas
   /** Header counts: node total, human gates, and the per-run budget cap. */
   readonly meta = computed(() => {
     const nodes = this.doc().nodes;
+    const cap = this.capUsdOf(this.doc());
     return {
       nodes: nodes.length,
       gates: nodes.filter((node) => node.kind === "human").length,
-      cap: this.capValue(),
+      cap: cap === undefined ? "" : `$${cap.toFixed(2)}`,
     };
   });
 
+  /** Value of the run cap field: the document cap, else the older declared one. */
+  readonly capField = computed(() => {
+    const cap = this.capUsdOf(this.doc());
+    return cap === undefined ? "" : String(cap);
+  });
+
+  /** Label of the block the failed edge of the selected node leads to, when it has one. */
+  readonly selectedFailureTarget = computed<string | undefined>(() => {
+    const node = this.selectedNode();
+    if (!node) return undefined;
+    const edge = this.doc().edges.find(
+      (entry) => entry.from === node.id && entry.branch === "failed"
+    );
+    if (!edge) return undefined;
+    const target = this.doc().nodes.find((entry) => entry.id === edge.to);
+    return target?.label || edge.to;
+  });
+
   /**
-   * @description Derive the per-run budget cap label from the document.
-   * @summary Prefers a declared `cap`/`perRunCap`/`budgetCap` variable, then
-   * sums per-node `config.cap` values; returns an empty string when no cap is
-   * declared.
-   * @return {string} a `$0.00`-formatted cap, or `""`.
-   * @method
+   * @description Read the run cap of a document, including the older ways it was declared.
+   * @summary Prefers `capUsd`; a document without it falls back to the
+   * `cap`/`perRunCap`/`budgetCap` variables or the sum of the block caps, so
+   * its value shows in the field and Save writes it.
+   * @param {WorkflowDocument} document - the document to read.
+   * @return {number | undefined} the run cap, when one is declared.
    */
-  private capValue(): string {
+  private capUsdOf(document: WorkflowDocument): number | undefined {
+    if (typeof document.capUsd === "number" && Number.isFinite(document.capUsd)) {
+      return document.capUsd;
+    }
     const asNumber = (value: unknown): number | undefined => {
       if (typeof value === "number" && Number.isFinite(value)) return value;
       if (typeof value === "string") {
-        const parsed = Number(value.replace(/[^0-9.]/g, ""));
+        const parsed = Number(value.replace(/[$,\s]/g, ""));
         return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
       }
       return undefined;
     };
-    const variables = this.doc().variables ?? {};
+    const variables = document.variables ?? {};
     const declared =
       asNumber(variables["cap"]) ??
       asNumber(variables["perRunCap"]) ??
       asNumber(variables["budgetCap"]);
-    if (declared !== undefined) return `$${declared.toFixed(2)}`;
-    const summed = this.doc().nodes.reduce(
+    if (declared !== undefined) return declared;
+    const summed = document.nodes.reduce(
       (total, node) => total + (asNumber((node.config ?? {})["cap"]) ?? 0),
       0
     );
-    return summed > 0 ? `$${summed.toFixed(2)}` : "";
+    return summed > 0 ? summed : undefined;
+  }
+
+  /**
+   * @description Write the run cap of the document from the number field.
+   * @param {unknown} value - the number field event detail or bare value.
+   * @return {void}
+   */
+  setCapUsd(value: unknown): void {
+    const raw = this.valueOf(value).trim();
+    this.doc.update((document) => {
+      if (!raw.length) {
+        const next = { ...document };
+        delete next.capUsd;
+        return next;
+      }
+      const parsed = Number(raw.replace(/[$,\s]/g, ""));
+      if (!Number.isFinite(parsed)) return document;
+      return { ...document, capUsd: parsed };
+    });
   }
 
   /** Live run merged with the persisted run view, when both exist. */
@@ -1313,7 +1355,9 @@ export class HarnessWorkflowCanvas
    */
   setEdgeBranch(value: unknown): void {
     const raw = this.valueOf(value);
-    this.edgeBranch.set(raw === "true" || raw === "false" ? raw : "");
+    this.edgeBranch.set(
+      raw === "true" || raw === "false" || raw === "failed" ? raw : ""
+    );
   }
 
   /**
@@ -1436,9 +1480,15 @@ export class HarnessWorkflowCanvas
   save(): void {
     this.error.set(undefined);
     this.message.set(undefined);
+    const currentDocument = this.doc();
+    const cap = this.capUsdOf(currentDocument);
+    const document =
+      currentDocument.capUsd === undefined && cap !== undefined
+        ? { ...currentDocument, capUsd: cap }
+        : currentDocument;
     const body = {
       name: this.name(),
-      document: this.doc(),
+      document,
       projectId: this.projectId() || null,
     };
     const created = !this.selected();

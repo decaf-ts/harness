@@ -110,6 +110,7 @@ function themeWorkflow(): ReturnType<typeof workflowView> {
         { from: 'trigger', to: 'llm' },
         { from: 'llm', to: 'agent', branch: 'true' },
         { from: 'agent', to: 'human', branch: 'false' },
+        { from: 'agent', to: 'notify', branch: 'failed' },
       ],
       entry: 'trigger',
     },
@@ -402,6 +403,98 @@ describe('HarnessWorkflowCanvas', () => {
 
     expect(harnessRoot(fixture).querySelector('[data-testid="workflow-meta"]')).toBeTruthy();
     expect(harnessRoot(fixture).querySelector('[data-testid="workflow-meta-cap"]')).toBeNull();
+  });
+
+  it('writes the cap of a run', async () => {
+    const capped = workflowView({
+      id: 'wf-cap',
+      name: 'Cap flow',
+      document: {
+        nodes: [workflowBlock('trigger', 'trigger'), workflowBlock('notify', 'notify')],
+        edges: [{ from: 'trigger', to: 'notify' }],
+        entry: 'trigger',
+        variables: { cap: 25 },
+      },
+    });
+    api.workflows.mockReturnValue(of([capped]));
+    api.updateWorkflow.mockImplementation((id: string, body: Record<string, unknown>) =>
+      of(workflowView({ id, name: 'Cap flow', document: body['document'] as never }))
+    );
+    const fixture = mount();
+    await settleFixture(fixture);
+    fixture.componentInstance.select(capped);
+    await settleFixture(fixture);
+
+    const input = byTestId(fixture, 'workflow-cap-input')?.querySelector('input') as HTMLInputElement;
+    expect(input.type).toBe('number');
+    expect(input.value).toBe('25');
+
+    input.value = '2.5';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect(fixture.componentInstance.doc().capUsd).toBe(2.5);
+
+    buttonByText(fixture, 'harness.workflow.action.save')!.click();
+    await settleFixture(fixture);
+    const saved = api.updateWorkflow.mock.calls.at(-1)?.[1] as { document: { capUsd?: number } };
+    expect(saved.document.capUsd).toBe(2.5);
+
+    // A document with only an older declared cap shows it and Save writes it.
+    const legacy = workflowView({
+      id: 'wf-legacy',
+      name: 'Legacy cap',
+      document: {
+        nodes: [workflowBlock('trigger', 'trigger'), workflowBlock('notify', 'notify')],
+        edges: [{ from: 'trigger', to: 'notify' }],
+        entry: 'trigger',
+        variables: { perRunCap: '$6.50' },
+      },
+    });
+    fixture.componentInstance.select(legacy);
+    await settleFixture(fixture);
+    const legacyInput = byTestId(fixture, 'workflow-cap-input')?.querySelector('input') as HTMLInputElement;
+    expect(legacyInput.value).toBe('6.5');
+    buttonByText(fixture, 'harness.workflow.action.save')!.click();
+    await settleFixture(fixture);
+    const legacySaved = api.updateWorkflow.mock.calls.at(-1)?.[1] as { document: { capUsd?: number } };
+    expect(legacySaved.document.capUsd).toBe(6.5);
+  });
+
+  it('shows the try and an unknown price', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await selectFirst(fixture);
+    api.workflowRunEvents.mockReturnValue(of([]));
+    api.workflowRun.mockReturnValue(
+      of(
+        workflowRunView({
+          id: 'run-attempts',
+          workflowId: 'wf-1',
+          status: 'failed',
+          results: [
+            {
+              nodeId: 'llm',
+              kind: 'llm',
+              status: 'failed',
+              attempts: 2,
+              error: 'provider exploded',
+            },
+          ],
+          capUnknown: true,
+        })
+      )
+    );
+    fixture.componentInstance.openRun('run-attempts');
+    await settleLive(fixture);
+
+    const badge = byTestId(fixture, 'workflow-block-attempts-llm');
+    expect(badge).not.toBeNull();
+    expect(normalizeText(badge?.textContent)).toContain('harness.workflow.run.attempts');
+    expect(normalizeText(badge?.textContent)).toContain('n=2');
+
+    const alert = byTestId(fixture, 'workflow-run-cap-unknown');
+    expect(alert).not.toBeNull();
+    expect(normalizeText(alert?.textContent)).toContain('harness.workflow.run.capUnknown');
   });
 
   it('derives and renders the mix badge as blocks are added', async () => {

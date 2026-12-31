@@ -348,6 +348,7 @@ function normalizeDocument(value: WorkflowDocument): WorkflowDocument {
     edges: Array.isArray(value.edges) ? value.edges : [],
     ...(value.entry ? { entry: value.entry } : {}),
     ...(value.variables ? { variables: { ...value.variables } } : {}),
+    ...(value.capUsd !== undefined ? { capUsd: value.capUsd } : {}),
   };
 }
 
@@ -2400,6 +2401,13 @@ export class WorkflowService extends Service {
                   ...(blockRequest.signal
                     ? { signal: blockRequest.signal }
                     : {}),
+                  ...(blockRequest.maxOutputTokens !== undefined
+                    ? {
+                        budget: {
+                          maxOutputTokensPerCall: blockRequest.maxOutputTokens,
+                        },
+                      }
+                    : {}),
                   onChunk,
                   ...(run.approved
                     ? {}
@@ -2564,12 +2572,15 @@ export class WorkflowService extends Service {
         output: result.output,
         branch: result.branch,
         error: result.error,
+        ...(result.attempts !== undefined ? { attempts: result.attempts } : {}),
+        ...(result.routed ? { routed: true } : {}),
         ...(result.cards ? { cards: result.cards } : {}),
       })),
       costByBlock: execution.costByBlock,
       totalCost: execution.totalCost,
       totalTokens: execution.totalTokens,
       currency: execution.currency,
+      ...(execution.capUnknown || run.capUnknown ? { capUnknown: true } : {}),
       updatedAt: Date.now(),
       ...(finished ? { finishedAt: Date.now() } : {}),
     });
@@ -2724,6 +2735,7 @@ export class WorkflowService extends Service {
         ? { variables: { ...state.variables } }
         : {}),
       ...(row.draft ? { draft: true } : {}),
+      ...(row.capUnknown ? { capUnknown: true } : {}),
       startedAt: row.startedAt,
       updatedAt: row.updatedAt,
       finishedAt: row.finishedAt,

@@ -794,6 +794,11 @@
         "default": "true",
         "required": false
       },
+      "failureTarget": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "listsFailed": {
         "type": "boolean",
         "default": "false",

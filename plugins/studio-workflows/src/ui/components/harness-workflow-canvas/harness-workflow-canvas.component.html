@@ -291,6 +291,22 @@
           ></ngx-decaf-select>
         </div>
 
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('cap')"
+            [label]="'harness.workflow.field.cap'"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            [for]="fieldId('cap')"
+            [name]="'cap'"
+            [className]="theme.input"
+            data-testid="workflow-cap-input"
+            [value]="capField()"
+            (inputEvent)="setCapUsd($event)"
+          ></ngx-decaf-input>
+        </div>
+
         <div [class]="theme.bar" data-testid="workflow-canvas-bar">
           <p [class]="theme.meta" data-testid="workflow-meta">
             <span>{{ meta().nodes }} {{ 'harness.workflow.meta.nodes' | translate }}</span>
@@ -687,6 +703,16 @@
               @if (live.error) {
                 <p [class]="theme.alert" data-testid="workflow-run-error">{{ live.error }}</p>
               }
+              @if (live.capUnknown) {
+                <ngx-decaf-alert
+                  data-testid="workflow-run-cap-unknown"
+                  color="warning"
+                  [closable]="false"
+                  [animated]="false"
+                  [translatable]="false"
+                  [message]="'harness.workflow.run.capUnknown' | translate"
+                ></ngx-decaf-alert>
+              }
 
               <table [class]="theme.costs" data-testid="workflow-run-blocks">
                 <caption class="sr-only">
@@ -718,6 +744,14 @@
                         <span [class]="$any(theme.state)[block.status] ?? theme.state.pending" [attr.data-status]="block.status">
                           {{ block.status }}
                         </span>
+                        @if ((block.attempts ?? 0) >= 2) {
+                          <ngx-decaf-badge
+                            color="light"
+                            size="small"
+                            [attr.data-testid]="'workflow-block-attempts-' + block.nodeId"
+                            [content]="'harness.workflow.run.attempts' | translate: { n: block.attempts }"
+                          ></ngx-decaf-badge>
+                        }
                       </td>
                       <td>{{ durationOf(block.startedAt, block.endedAt) ?? '—' }}</td>
                       <td>{{ blockTokens(block.nodeId) }}</td>
@@ -848,6 +882,7 @@
         [listsFailed]="listsFailed()"
         [result]="selectedBlockResult()"
         [projectName]="selectedProjectName()"
+        [failureTarget]="selectedFailureTarget()"
         (change)="patchBlock($event)"
         (remove)="removeBlock($event)"
         (limits)="saveTriggerLimits($event)"

@@ -19,12 +19,17 @@ import {
   type WorkflowRunState,
   type WorkflowRunStatus,
   edgeKey,
-  isLlmBlock,
 } from "./types";
 import { validateWorkflowDocument } from "./validation";
+import {
+  DEFAULT_COMMAND_MINUTES,
+  DEFAULT_RETRY_SECONDS,
+  limitsOf,
+} from "./limits";
 import { WorkflowRunError, WorkflowValidationError } from "./errors";
 import {
   WORKFLOW_BLOCK_END_EVENT,
+  WORKFLOW_BLOCK_RETRY_EVENT,
   WORKFLOW_BLOCK_START_EVENT,
   WORKFLOW_CANCEL_EVENT,
   WORKFLOW_CHUNK_EVENT,
@@ -226,6 +231,8 @@ export interface WorkflowExecutorOptions {
     prompt: string;
     signal?: AbortSignal;
     onChunk: LlmChunkHandler;
+    /** Output limit of the turn asked by the block, never above the agent's. */
+    maxOutputTokens?: number;
   }) => Promise<{ output: string; usage: LlmUsage; costs: WorkflowCostRowLike[] }>;
   /**
    * @description Awaited right before each model call of an `llm` or `agent`
@@ -277,6 +284,8 @@ export interface WorkflowExecutionResult {
   totalTokens: number;
   currency: string;
   output?: string;
+  /** A call had no known price while a cap of the block or of the run was set. */
+  capUnknown?: boolean;
 }
 
 const APPROVE = new Set([
@@ -508,6 +517,28 @@ function messageText(content: unknown): string {
     .join("");
 }
 
+
+function runCostOf(costByBlock: Record<string, WorkflowBlockCost>): number {
+  let total = 0;
+  for (const entry of Object.values(costByBlock)) total += entry.totalCost;
+  return total;
+}
+
+function waitForRetry(seconds: number, signal?: AbortSignal): Promise<boolean> {
+  if (signal?.aborted) return Promise.resolve(false);
+  if (!seconds || seconds <= 0) return Promise.resolve(true);
+  return new Promise((resolve) => {
+    const finish = (ok: boolean): void => {
+      clearTimeout(timer);
+      signal?.removeEventListener("abort", onAbort);
+      resolve(ok);
+    };
+    const onAbort = (): void => finish(false);
+    const timer = setTimeout(() => finish(true), seconds * 1000);
+    signal?.addEventListener("abort", onAbort, { once: true });
+  });
+}
+
 /**
  * @description Execute a validated workflow document.
  * @summary Walks the topological order, running each reachable block by kind,
@@ -584,6 +615,7 @@ export async function executeWorkflow(
   let pendingOptions: string[] | undefined;
   let runError: string | undefined;
   let cancelled = false;
+  let capUnknown = false;
 
   const entry = validation.entry;
 
@@ -619,7 +651,7 @@ export async function executeWorkflow(
           runError = previous.error ?? "Workflow blocked";
           break;
         }
-        if (previous.status === "failed") {
+        if (previous.status === "failed" && !previous.routed) {
           runError = previous.error ?? "Workflow failed";
           break;
         }
@@ -642,17 +674,20 @@ export async function executeWorkflow(
     let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
+    let attempts = 0;
+    const kind = node.kind as BlockKind;
+    const looped = kind === "llm" || kind === "agent" || kind === "command";
+    const limits = looped ? limitsOf(node) : undefined;
+    const tries = looped ? 1 + (limits?.retries ?? 0) : 1;
+    const caps = Boolean(limits?.capUsd !== undefined || document.capUsd !== undefined);
+    const notePrice = (row: WorkflowCostRowLike): void => {
+      if (!row.priceKnown && caps) capUnknown = true;
+    };
 
-    try {
-      const kind = node.kind as BlockKind;
-      if (kind === "trigger") {
-        output = input;
-        for (const [key, value] of Object.entries(node.config ?? {})) {
-          if (FORBIDDEN_PATH_SEGMENTS.has(key)) continue;
-          if (Object.prototype.hasOwnProperty.call(variables, key)) continue;
-          variables[key] = value;
-        }
-      } else if (kind === "command") {
+    const runAttempt = async (
+      trySignal: AbortSignal | undefined
+    ): Promise<void> => {
+      if (kind === "command") {
         const handler = node.command
           ? options.commands?.get(node.command)
           : undefined;
@@ -673,7 +708,7 @@ export async function executeWorkflow(
             input,
             ...(lastOutput !== undefined ? { lastOutput } : {}),
             variables,
-            ...(options.signal ? { signal: options.signal } : {}),
+            ...(trySignal ? { signal: trySignal } : {}),
           });
           output = result.output;
         } else {
@@ -683,6 +718,331 @@ export async function executeWorkflow(
             input,
             lastOutput
           );
+        }
+        return;
+      }
+      const agent =
+        kind === "agent" && node.agentId
+          ? options.resolveAgent?.(node.agentId)
+          : undefined;
+      const provider =
+        node.provider ??
+        agent?.provider ??
+        options.provider ??
+        (options.llm as { provider?: string } | undefined)?.provider ??
+        "unknown";
+      const model =
+        node.model ??
+        agent?.model ??
+        options.model ??
+        (options.llm as { modelName?: string } | undefined)?.modelName ??
+        "unknown";
+      const systemPrompt =
+        kind === "agent" && agent?.systemPrompt !== undefined
+          ? agent.systemPrompt
+          : kind === "agent" && agent?.persona
+            ? agent.persona
+            : interpolate(node.prompt, variables, input, lastOutput);
+      if (kind === "agent" && agent && !node.model && options.runAgent) {
+        const template = node.prompt ?? "";
+        const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
+          template
+        );
+        const interpolated = interpolate(template, variables, input, lastOutput);
+        let prompt = hasReference
+          ? interpolated
+          : interpolated
+            ? `${interpolated}\n\n${lastOutput ?? input}`
+            : `${lastOutput ?? input}`;
+        if (!prompt.trim()) prompt = "Do your work.";
+        // The whole keeps its last 400,000 characters, the limit of a task request.
+        if (prompt.length > MAX_TASK_PROMPT_CHARS) {
+          prompt = prompt.slice(-MAX_TASK_PROMPT_CHARS);
+        }
+        const onChunk: LlmChunkHandler = (chunk) => {
+          if (chunk.type === "text-delta") {
+            emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
+          }
+        };
+        const result = await options.runAgent({
+          agent,
+          blockId: node.id,
+          prompt,
+          ...(trySignal ? { signal: trySignal } : {}),
+          onChunk,
+          ...(limits?.maxOutputTokens !== undefined
+            ? { maxOutputTokens: limits.maxOutputTokens }
+            : {}),
+        });
+        usage = result.usage;
+        for (const row of result.costs) {
+          addCost(cost, row);
+          notePrice(row);
+        }
+        output = result.output || lastOutput;
+        return;
+      }
+      if (options.llm) {
+        const onChunk: LlmChunkHandler = (chunk) => {
+          if (chunk.type === "text-delta") {
+            emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
+          }
+        };
+        const blockLimit = limits?.maxOutputTokens;
+        const maxTokens =
+          blockLimit !== undefined
+            ? kind === "agent"
+              ? Math.min(blockLimit, agentOutputLimit(agent?.maxTokens))
+              : blockLimit
+            : kind === "agent"
+              ? agentOutputLimit(agent?.maxTokens)
+              : undefined;
+        const buildRequest = (modelId: string): LlmRequest => ({
+          model: modelId,
+          ...(trySignal ? { signal: trySignal } : {}),
+          ...(kind === "agent" && agent?.effort
+            ? { reasoning: { effort: agent.effort } }
+            : {}),
+          ...(maxTokens !== undefined ? { maxTokens } : {}),
+          messages: [
+            ...(systemPrompt
+              ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
+              : []),
+            {
+              id: `user-${node.id}`,
+              role: "user" as const,
+              content: lastOutput ?? input,
+            },
+          ],
+        });
+        let streamed = "";
+        let response: LlmResponse;
+        let answeredProvider = provider;
+        let answeredModel = model;
+        const selector = options.llm as WorkflowSelectorLike;
+        const routing = options.routing;
+        const canRoute =
+          kind === "agent" &&
+          Boolean(agent) &&
+          Boolean(routing) &&
+          typeof selector.clientFor === "function";
+        if (canRoute) {
+          const replaced =
+            selector.replacedSelection?.({ provider, model }) ?? {
+              provider,
+              model,
+            };
+          const primary: LlmSelection = {
+            provider: replaced.provider || provider,
+            model: replaced.model || model,
+            role: "primary",
+          };
+          const reserves =
+            agent?.reserves !== undefined
+              ? agent.reserves
+              : [
+                  ...(agent?.cheapModel
+                    ? [
+                        {
+                          provider: agent.provider ?? provider,
+                          model: agent.cheapModel,
+                        },
+                      ]
+                    : []),
+                  ...(agent?.fallbackModel
+                    ? [
+                        {
+                          provider: agent.provider ?? provider,
+                          model: agent.fallbackModel,
+                        },
+                      ]
+                    : []),
+                ];
+          let failedText = false;
+          const outcome = await routing!.executeWithFallback<{
+            response: LlmResponse;
+            text: string;
+          }>({
+            requestedRole: "primary",
+            agentId: kind === "agent" ? node.agentId : undefined,
+            blockId: node.id,
+            selection: primary,
+            reserves,
+            execute: async (selection) => {
+              await options.beforeCall?.({
+                blockId: node.id,
+                provider: selection.provider,
+                model: selection.model,
+                ...(kind === "agent" && node.agentId
+                  ? { agentId: node.agentId }
+                  : {}),
+              });
+              const client = await selector.clientFor!(
+                selection.provider,
+                selection.model
+              );
+              if (failedText) {
+                // What the failed model wrote is not part of this answer.
+                emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: "", restart: true });
+                failedText = false;
+              }
+              let text = "";
+              const result = await client.stream(
+                buildRequest(selection.model),
+                (chunk) => {
+                  if (chunk.type === "text-delta") {
+                    text += chunk.text;
+                    failedText = true;
+                  }
+                  onChunk(chunk);
+                }
+              );
+              return {
+                response: result,
+                text: text || messageText(result.message.content),
+              };
+            },
+          });
+          response = outcome.result.response;
+          streamed = outcome.result.text;
+          answeredProvider = outcome.selection.provider;
+          answeredModel = outcome.selection.model;
+        } else {
+          await options.beforeCall?.({
+            blockId: node.id,
+            provider,
+            model,
+            ...(kind === "agent" && node.agentId
+              ? { agentId: node.agentId }
+              : {}),
+          });
+          response = await options.llm.stream(buildRequest(model), (chunk) => {
+            if (chunk.type === "text-delta") streamed += chunk.text;
+            onChunk(chunk);
+          });
+        }
+        usage = response.usage;
+        output = streamed || messageText(response.message.content) || lastOutput;
+        if (options.cost) {
+          const row = options.cost.record({
+            provider: answeredProvider,
+            model: answeredModel,
+            usage: response.usage,
+            runId: options.runId,
+            projectId: options.projectId,
+            agentId: kind === "agent" ? node.agentId : undefined,
+            blockId: node.id,
+          });
+          addCost(cost, row);
+          notePrice(row);
+          costByBlock[node.id] = { ...cost };
+        }
+        return;
+      }
+      if (node.response !== undefined) {
+        output = interpolate(node.response, variables, input, lastOutput);
+        return;
+      }
+      throw new WorkflowRunError(
+        `Block "${node.id}" needs an LLM or a canned response`
+      );
+    };
+
+    try {
+      if (looped) {
+        for (let attempt = 1; attempt <= tries; attempt++) {
+          if (options.signal?.aborted) {
+            throw new WorkflowRunError("Workflow cancelled");
+          }
+          if (
+            (kind === "llm" || kind === "agent") &&
+            document.capUsd !== undefined &&
+            runCostOf(costByBlock) >= document.capUsd
+          ) {
+            throw new WorkflowRunError(
+              `The run reached its cap of ${document.capUsd}`
+            );
+          }
+          attempts = attempt;
+          output = undefined;
+          usage = undefined;
+          branchLabel = undefined;
+          const minutes =
+            limits?.minutes ??
+            (kind === "command" ? DEFAULT_COMMAND_MINUTES : undefined);
+          let tryTimer: ReturnType<typeof setTimeout> | undefined;
+          let trySignal: AbortSignal | undefined = options.signal;
+          let timeoutPromise: Promise<never> | undefined;
+          let timeoutMessage: string | undefined;
+          if (minutes !== undefined) {
+            const controller = new AbortController();
+            const timeoutError = `This block took more than ${minutes} minutes`;
+            timeoutPromise = new Promise<never>((_resolve, reject) => {
+              tryTimer = setTimeout(() => {
+                timeoutMessage = timeoutError;
+                controller.abort(new WorkflowRunError(timeoutError));
+                reject(new WorkflowRunError(timeoutError));
+              }, minutes * 60_000);
+            });
+            timeoutPromise.catch(() => undefined);
+            trySignal = options.signal
+              ? AbortSignal.any([options.signal, controller.signal])
+              : controller.signal;
+          }
+          let attemptError: string | undefined;
+          try {
+            const work = runAttempt(trySignal);
+            await (timeoutPromise ? Promise.race([work, timeoutPromise]) : work);
+            if (limits?.exit !== undefined) {
+              if (!evaluateCondition(limits.exit, variables, input, output)) {
+                throw new WorkflowRunError("The exit condition was not met");
+              }
+            }
+          } catch (error) {
+            if (options.signal?.aborted) {
+              throw new WorkflowRunError("Workflow cancelled");
+            }
+            attemptError =
+              timeoutMessage ??
+              (error instanceof Error ? error.message : String(error));
+          } finally {
+            if (tryTimer !== undefined) clearTimeout(tryTimer);
+          }
+          if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+          let noMoreTries = false;
+          if (
+            limits?.capUsd !== undefined &&
+            cost.totalCost > limits.capUsd
+          ) {
+            attemptError = `The block reached its cap of ${limits.capUsd}`;
+            noMoreTries = true;
+          }
+          if (attemptError === undefined) break;
+          if (attempt < tries && !noMoreTries) {
+            emit(WORKFLOW_BLOCK_RETRY_EVENT, {
+              nodeId,
+              attempt,
+              of: tries,
+              error: attemptError,
+              waitSeconds: limits?.retrySeconds ?? DEFAULT_RETRY_SECONDS,
+            });
+            const waited = await waitForRetry(
+              limits?.retrySeconds ?? DEFAULT_RETRY_SECONDS,
+              options.signal
+            );
+            if (!waited) {
+              throw new WorkflowRunError("Workflow cancelled");
+            }
+            continue;
+          }
+          throw new WorkflowRunError(attemptError);
+        }
+      } else if (kind === "trigger") {
+        output = input;
+        for (const [key, value] of Object.entries(node.config ?? {})) {
+          if (FORBIDDEN_PATH_SEGMENTS.has(key)) continue;
+          if (Object.prototype.hasOwnProperty.call(variables, key)) continue;
+          variables[key] = value;
         }
       } else if (kind === "branch") {
         const decision = evaluateCondition(
@@ -733,214 +1093,6 @@ export async function executeWorkflow(
           break;
         }
         output = decision;
-      } else if (isLlmBlock(kind)) {
-        const agent =
-          kind === "agent" && node.agentId
-            ? options.resolveAgent?.(node.agentId)
-            : undefined;
-        const provider =
-          node.provider ??
-          agent?.provider ??
-          options.provider ??
-          (options.llm as { provider?: string } | undefined)?.provider ??
-          "unknown";
-        const model =
-          node.model ??
-          agent?.model ??
-          options.model ??
-          (options.llm as { modelName?: string } | undefined)?.modelName ??
-          "unknown";
-        const systemPrompt =
-          kind === "agent" && agent?.systemPrompt !== undefined
-            ? agent.systemPrompt
-            : kind === "agent" && agent?.persona
-              ? agent.persona
-              : interpolate(node.prompt, variables, input, lastOutput);
-        if (kind === "agent" && agent && !node.model && options.runAgent) {
-          const template = node.prompt ?? "";
-          const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
-            template
-          );
-          const interpolated = interpolate(template, variables, input, lastOutput);
-          let prompt = hasReference
-            ? interpolated
-            : interpolated
-              ? `${interpolated}\n\n${lastOutput ?? input}`
-              : `${lastOutput ?? input}`;
-          if (!prompt.trim()) prompt = "Do your work.";
-          // The whole keeps its last 400,000 characters, the limit of a task request.
-          if (prompt.length > MAX_TASK_PROMPT_CHARS) {
-            prompt = prompt.slice(-MAX_TASK_PROMPT_CHARS);
-          }
-          const onChunk: LlmChunkHandler = (chunk) => {
-            if (chunk.type === "text-delta") {
-              emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
-            }
-          };
-          const result = await options.runAgent({
-            agent,
-            blockId: node.id,
-            prompt,
-            ...(options.signal ? { signal: options.signal } : {}),
-            onChunk,
-          });
-          usage = result.usage;
-          for (const row of result.costs) addCost(cost, row);
-          output = result.output || lastOutput;
-        } else if (options.llm) {
-          const onChunk: LlmChunkHandler = (chunk) => {
-            if (chunk.type === "text-delta") {
-              emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: chunk.text });
-            }
-          };
-          const buildRequest = (modelId: string): LlmRequest => ({
-            model: modelId,
-            ...(options.signal ? { signal: options.signal } : {}),
-            ...(kind === "agent" && agent?.effort
-              ? { reasoning: { effort: agent.effort } }
-              : {}),
-            ...(kind === "agent"
-              ? { maxTokens: agentOutputLimit(agent?.maxTokens) }
-              : {}),
-            messages: [
-              ...(systemPrompt
-                ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
-                : []),
-              {
-                id: `user-${node.id}`,
-                role: "user" as const,
-                content: lastOutput ?? input,
-              },
-            ],
-          });
-          let streamed = "";
-          let response: LlmResponse;
-          let answeredProvider = provider;
-          let answeredModel = model;
-          const selector = options.llm as WorkflowSelectorLike;
-          const routing = options.routing;
-          const canRoute =
-            kind === "agent" &&
-            Boolean(agent) &&
-            Boolean(routing) &&
-            typeof selector.clientFor === "function";
-          if (canRoute) {
-            const replaced =
-              selector.replacedSelection?.({ provider, model }) ?? {
-                provider,
-                model,
-              };
-            const primary: LlmSelection = {
-              provider: replaced.provider || provider,
-              model: replaced.model || model,
-              role: "primary",
-            };
-            const reserves =
-              agent?.reserves !== undefined
-                ? agent.reserves
-                : [
-                    ...(agent?.cheapModel
-                      ? [
-                          {
-                            provider: agent.provider ?? provider,
-                            model: agent.cheapModel,
-                          },
-                        ]
-                      : []),
-                    ...(agent?.fallbackModel
-                      ? [
-                          {
-                            provider: agent.provider ?? provider,
-                            model: agent.fallbackModel,
-                          },
-                        ]
-                      : []),
-                  ];
-            let failedText = false;
-            const outcome = await routing!.executeWithFallback<{
-              response: LlmResponse;
-              text: string;
-            }>({
-              requestedRole: "primary",
-              agentId: kind === "agent" ? node.agentId : undefined,
-              blockId: node.id,
-              selection: primary,
-              reserves,
-              execute: async (selection) => {
-                await options.beforeCall?.({
-                  blockId: node.id,
-                  provider: selection.provider,
-                  model: selection.model,
-                  ...(kind === "agent" && node.agentId
-                    ? { agentId: node.agentId }
-                    : {}),
-                });
-                const client = await selector.clientFor!(
-                  selection.provider,
-                  selection.model
-                );
-                if (failedText) {
-                  // What the failed model wrote is not part of this answer.
-                  emit(WORKFLOW_CHUNK_EVENT, { nodeId, text: "", restart: true });
-                  failedText = false;
-                }
-                let text = "";
-                const result = await client.stream(
-                  buildRequest(selection.model),
-                  (chunk) => {
-                    if (chunk.type === "text-delta") {
-                      text += chunk.text;
-                      failedText = true;
-                    }
-                    onChunk(chunk);
-                  }
-                );
-                return {
-                  response: result,
-                  text: text || messageText(result.message.content),
-                };
-              },
-            });
-            response = outcome.result.response;
-            streamed = outcome.result.text;
-            answeredProvider = outcome.selection.provider;
-            answeredModel = outcome.selection.model;
-          } else {
-            await options.beforeCall?.({
-              blockId: node.id,
-              provider,
-              model,
-              ...(kind === "agent" && node.agentId
-                ? { agentId: node.agentId }
-                : {}),
-            });
-            response = await options.llm.stream(buildRequest(model), (chunk) => {
-              if (chunk.type === "text-delta") streamed += chunk.text;
-              onChunk(chunk);
-            });
-          }
-          usage = response.usage;
-          output = streamed || messageText(response.message.content) || lastOutput;
-          if (options.cost) {
-            const row = options.cost.record({
-              provider: answeredProvider,
-              model: answeredModel,
-              usage: response.usage,
-              runId: options.runId,
-              projectId: options.projectId,
-              agentId: kind === "agent" ? node.agentId : undefined,
-              blockId: node.id,
-            });
-            addCost(cost, row);
-            costByBlock[node.id] = { ...cost };
-          }
-        } else if (node.response !== undefined) {
-          output = interpolate(node.response, variables, input, lastOutput);
-        } else {
-          throw new WorkflowRunError(
-            `Block "${node.id}" needs an LLM or a canned response`
-          );
-        }
       } else {
         throw new WorkflowRunError(`Unsupported block kind "${kind}"`);
       }
@@ -952,6 +1104,7 @@ export async function executeWorkflow(
         status: "succeeded",
         output,
         ...(usage ? { usage } : {}),
+        ...(attempts > 0 ? { attempts } : {}),
         ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
         ...(branchLabel ? { branch: branchLabel } : {}),
         startedAt,
@@ -959,7 +1112,9 @@ export async function executeWorkflow(
       };
       if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
       lastOutput = output;
-      const outgoingForNode = outgoing.get(nodeId) ?? [];
+      const outgoingForNode = (outgoing.get(nodeId) ?? []).filter(
+        (edge) => edge.branch !== "failed"
+      );
       if (branchLabel) {
         const labelled = outgoingForNode.filter(
           (edge) => edge.branch === branchLabel
@@ -983,6 +1138,7 @@ export async function executeWorkflow(
           kind: node.kind as BlockKind,
           status: "failed",
           error: "Workflow cancelled",
+          ...(attempts > 0 ? { attempts } : {}),
           startedAt,
           endedAt: nowOf(),
           ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
@@ -996,11 +1152,39 @@ export async function executeWorkflow(
         });
         break;
       }
+      const failedEdge = (outgoing.get(nodeId) ?? []).find(
+        (edge) => edge.branch === "failed"
+      );
+      if (failedEdge) {
+        results[nodeId] = {
+          nodeId,
+          kind: node.kind as BlockKind,
+          status: "failed",
+          error: message,
+          output: message,
+          routed: true,
+          ...(attempts > 0 ? { attempts } : {}),
+          startedAt,
+          endedAt: nowOf(),
+          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        };
+        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        taken.add(edgeKey(failedEdge));
+        lastOutput = message;
+        emit(WORKFLOW_BLOCK_END_EVENT, {
+          nodeId,
+          status: "failed",
+          error: message,
+          routed: true,
+        });
+        continue;
+      }
       results[nodeId] = {
         nodeId,
         kind: node.kind as BlockKind,
         status: "failed",
         error: message,
+        ...(attempts > 0 ? { attempts } : {}),
         startedAt,
         endedAt: nowOf(),
         ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
@@ -1028,7 +1212,8 @@ export async function executeWorkflow(
   if (cancelled) status = "cancelled";
   else if (pendingNodeId) status = "awaiting_human";
   else if (resultList.some((entry) => entry.status === "blocked")) status = "blocked";
-  else if (resultList.some((entry) => entry.status === "failed")) status = "failed";
+  else if (resultList.some((entry) => entry.status === "failed" && !entry.routed))
+    status = "failed";
   else if (runError) status = "failed";
 
   let totalCost = 0;
@@ -1060,5 +1245,6 @@ export async function executeWorkflow(
     totalTokens,
     currency,
     ...(lastOutput !== undefined ? { output: lastOutput } : {}),
+    ...(capUnknown ? { capUnknown: true } : {}),
   };
 }

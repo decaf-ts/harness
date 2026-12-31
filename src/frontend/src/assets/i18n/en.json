@@ -1144,7 +1144,13 @@
           "label": "Execution & governance",
           "maxOut": "Max output tokens",
           "exit": "Exit condition",
-          "cap": "Budget cap / run",
+          "cap": "Most this block may cost",
+          "onCap": "At the cap it stops and says so.",
+          "exitHelp": "For example: last != \"\"",
+          "retries": "Tries again",
+          "retrySeconds": "Seconds between tries",
+          "onFailure": "On failure it goes to \"{name}\".",
+          "onFailureEnds": "On failure the run ends. Connect it with \"Failed\" to change that.",
           "tools": "Tools (comma separated)",
           "runner": "Runner",
           "persona": "Persona"
@@ -1212,6 +1218,7 @@
       "edges": {
         "add": "Connect",
         "always": "Always",
+        "failed": "Failed",
         "from": "From block",
         "remove": "Remove",
         "title": "Connections",
@@ -1220,7 +1227,8 @@
       "field": {
         "name": "Name",
         "project": "Project",
-        "noProject": "No project"
+        "noProject": "No project",
+        "cap": "Most one run may cost"
       },
       "palette": {
         "add": "Add block",
@@ -1264,8 +1272,10 @@
         }
       },
       "run": {
+        "attempts": "try {n}",
         "block": "Block",
         "cancel": "Cancel",
+        "capUnknown": "A price is not known, so the cap could not be held.",
         "cancelling": "Cancelling…",
         "cost": "Cost",
         "duration": "Duration",

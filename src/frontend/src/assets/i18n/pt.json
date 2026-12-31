@@ -1144,7 +1144,13 @@
           "label": "Execução e governação",
           "maxOut": "Máximo de tokens de saída",
           "exit": "Condição de saída",
-          "cap": "Teto de orçamento / execução",
+          "cap": "Máximo que este bloco pode custar",
+          "onCap": "No máximo, para e avisa.",
+          "exitHelp": "Por exemplo: last != \"\"",
+          "retries": "Novas tentativas",
+          "retrySeconds": "Segundos entre tentativas",
+          "onFailure": "Se falhar, segue para \"{name}\".",
+          "onFailureEnds": "Se falhar, a execução termina. Ligue com \"Falhou\" para mudar isso.",
           "tools": "Ferramentas (separadas por vírgulas)",
           "runner": "Executor",
           "persona": "Persona"
@@ -1212,6 +1218,7 @@
       "edges": {
         "add": "Ligar",
         "always": "Sempre",
+        "failed": "Falhou",
         "from": "Bloco de origem",
         "remove": "Remover",
         "title": "Ligações",
@@ -1220,7 +1227,8 @@
       "field": {
         "name": "Nome",
         "project": "Projeto",
-        "noProject": "Sem projeto"
+        "noProject": "Sem projeto",
+        "cap": "Máximo que uma execução pode custar"
       },
       "palette": {
         "add": "Adicionar bloco",
@@ -1264,8 +1272,10 @@
         }
       },
       "run": {
+        "attempts": "tentativa {n}",
         "block": "Bloco",
         "cancel": "Cancelar",
+        "capUnknown": "Um preço não é conhecido, por isso o máximo não pôde ser garantido.",
         "cancelling": "A cancelar…",
         "cost": "Custo",
         "duration": "Duração",

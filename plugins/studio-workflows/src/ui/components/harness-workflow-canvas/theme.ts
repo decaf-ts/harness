@@ -16,12 +16,12 @@ import type { WorkflowStageTone } from '../workflow-stage';
 
 /**
  * @description Wire branch keys of the stage edges.
- * @summary `default` paints an unconditional wire; `true`/`false` paint the
- * two conditional branches.
- * @typedef {('default'|'true'|'false')} WireBranchKey
+ * @summary `default` paints an unconditional wire; `true`/`false`/`failed`
+ * paint the conditional branches.
+ * @typedef {('default'|'true'|'false'|'failed')} WireBranchKey
  * @memberOf module:harness-ui/workflow/harness-workflow-canvas/theme
  */
-export type WireBranchKey = 'default' | 'true' | 'false';
+export type WireBranchKey = 'default' | 'true' | 'false' | 'failed';
 
 /**
  * @description Swatch keys of the stage legend.
@@ -370,6 +370,7 @@ export const harnessWorkflowCanvasTheme = {
     default: 'fill-none stroke-2 stroke-gray-300 dark:stroke-gray-600',
     true: 'fill-none stroke-2 stroke-success-500 dark:stroke-success-400',
     false: 'fill-none stroke-2 stroke-error-500 dark:stroke-error-400',
+    failed: 'fill-none stroke-2 stroke-error-500 dark:stroke-error-400',
   },
   nodeTone: {
     control: 'border-l-gray-400 dark:border-l-gray-500',

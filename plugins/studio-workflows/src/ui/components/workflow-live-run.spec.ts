@@ -394,4 +394,44 @@ describe('workflow live-run reducer', () => {
       expect(merged.pendingOptions).toEqual(['approve', 'reject']);
     });
   });
+
+  describe('block retries', () => {
+    it('records the try from a block-retry event and keeps an event it does not know', () => {
+      let live = seed();
+      live = applyWorkflowRunEvent(live, event(1, 'workflow/block-start', { nodeId: 'llm', kind: 'llm' }));
+      live = applyWorkflowRunEvent(
+        live,
+        event(2, 'workflow/block-retry', {
+          nodeId: 'llm',
+          attempt: 1,
+          of: 3,
+          error: 'boom',
+          waitSeconds: 30,
+        })
+      );
+      expect(live.blocks[0]).toMatchObject({ nodeId: 'llm', attempts: 1 });
+      expect(live.logs.at(-1)?.type).toBe('workflow/block-retry');
+
+      live = applyWorkflowRunEvent(
+        live,
+        event(3, 'workflow/block-retry', {
+          nodeId: 'llm',
+          attempt: 2,
+          of: 3,
+          error: 'boom',
+          waitSeconds: 30,
+        })
+      );
+      expect(live.blocks[0].attempts).toBe(2);
+
+      const unknown = {
+        ...event(4, 'workflow/block-start', { nodeId: 'llm' }),
+        type: 'workflow/future' as WorkflowRunEventType,
+        payload: { nodeId: 'llm' },
+      };
+      live = applyWorkflowRunEvent(live, unknown);
+      expect(live.lastSeq).toBe(4);
+      expect(live.logs.at(-1)?.type).toBe('workflow/future');
+    });
+  });
 });
