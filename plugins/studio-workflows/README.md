@@ -10,9 +10,12 @@ The workflow canvas is the authoring surface and the workflow page: workflows an
 runs at the left, the canvas in the middle, the block inspector at the right. Blocks
 can mix agent, tool, and control steps; the canvas scrolls, adds nodes from its
 `+ node` menu, lists what started each run by page, shows the runs waiting for the
-person and restores published versions. The workflow engine, run persistence, and
-streaming live in `src/backend/core/workflow` and the workflow capability plugin, not
-in this package.
+person and restores published versions. The first block editor chooses how a workflow
+starts (manual, schedule, card, ticket or GitHub trigger) and the bar holds its switch
+with the on/off/paused badge, next time, stop note and the window of what the trigger
+received; the switch turns on only for a published workflow. The workflow engine, run
+persistence, and streaming live in `src/backend/core/workflow` and the workflow
+capability plugin, not in this package.
 
 ## What it contributes
 

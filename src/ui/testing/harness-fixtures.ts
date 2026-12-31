@@ -62,6 +62,8 @@ import type {
   WorkflowDocument,
   WorkflowRunEvent,
   WorkflowRunView,
+  WorkflowTriggerEventRow,
+  WorkflowTriggerView,
   WorkflowValidationIssue,
   WorkflowVersionView,
   WorkflowView,
@@ -217,6 +219,9 @@ export type HarnessApiMethod =
   | 'workflowVersions'
   | 'restoreWorkflowVersion'
   | 'workflowTriggers'
+  | 'workflowTrigger'
+  | 'setWorkflowTrigger'
+  | 'workflowTriggerEvents'
   | 'runWorkflow'
   | 'workflowRuns'
   | 'workflowRunsPage'
@@ -1122,6 +1127,52 @@ export function workflowVersion(
 }
 
 /**
+ * @description a fake {@link WorkflowTriggerView} for tests and stories.
+ * @summary Merges `overrides` onto a by-hand trigger that is off; any field may be overridden.
+ * @param {Partial<WorkflowTriggerView>} [overrides] The fields to replace.
+ * @return {WorkflowTriggerView} The assembled trigger view.
+ * @function workflowTriggerView
+ */
+export function workflowTriggerView(
+  overrides: Partial<WorkflowTriggerView> = {}
+): WorkflowTriggerView {
+  return {
+    workflowId: 'wf-1',
+    name: 'Workflow',
+    trigger: { kind: 'manual' },
+    on: false,
+    atOnce: 3,
+    perHour: 20,
+    waiting: 0,
+    ...overrides,
+  };
+}
+
+/**
+ * @description a fake {@link WorkflowTriggerEventRow} for tests and stories.
+ * @summary Merges `overrides` onto a started event with a run; any field may be overridden.
+ * @param {Partial<WorkflowTriggerEventRow>} [overrides] The fields to replace.
+ * @return {WorkflowTriggerEventRow} The assembled event row.
+ * @function workflowTriggerEventRow
+ */
+export function workflowTriggerEventRow(
+  overrides: Partial<WorkflowTriggerEventRow> = {}
+): WorkflowTriggerEventRow {
+  return {
+    id: 'trg-1',
+    workflowId: 'wf-1',
+    kind: 'task',
+    eventId: 'event-1',
+    text: 'A card was created',
+    data: {},
+    outcome: 'started',
+    runId: 'run-1',
+    createdAt: NOW,
+    ...overrides,
+  };
+}
+
+/**
  * @description a fake {@link WorkflowRunView} for tests and stories.
  * @summary Merges `overrides` onto a succeeded run; `id` and `workflowId` are required.
  * @returns {WorkflowRunView}
@@ -1606,6 +1657,13 @@ export function createHarnessApi<S = HarnessApiStub>(
     cancelWorkflowRun: spy(() => of({ runId: 'run-1', cancelled: true, status: 'cancelled' as const })),
     workflowRunEvents: spy(() => of([])),
     workflowTriggers: spy(() => of({ triggers: [], waitingRuns: [] })),
+    workflowTrigger: spy(() =>
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Workflow' }))
+    ),
+    setWorkflowTrigger: spy(() =>
+      of(workflowTriggerView({ workflowId: 'wf-1', name: 'Workflow' }))
+    ),
+    workflowTriggerEvents: spy(() => of({ rows: [], total: 0 })),
     startAgenticRun: spy(() => of(agenticRunView())),
     agenticRun: spy(() => of(agenticRunView())),
     cancelAgenticRun: spy(() => of({ runId: 'run-1', cancelled: true })),

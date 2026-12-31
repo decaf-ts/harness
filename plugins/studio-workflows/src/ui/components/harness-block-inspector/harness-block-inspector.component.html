@@ -29,6 +29,394 @@
       ></ngx-decaf-input>
     </div>
 
+    @if (block()!.kind === 'trigger') {
+      @let draft = currentTrigger();
+      <div [class]="theme.field">
+        <ngx-decaf-label
+          [for]="fieldId('trigger-kind')"
+          [label]="'harness.workflow.trigger.kind.label'"
+          [className]="theme.label"
+        ></ngx-decaf-label>
+        <ngx-decaf-select
+          [for]="fieldId('trigger-kind')"
+          [name]="'trigger-kind'"
+          [className]="theme.input"
+          data-testid="inspector-trigger-kind"
+          [options]="kindOptions"
+          [value]="triggerKind()"
+          [placeholder]="'harness.workflow.trigger.kind.label'"
+          (changeEvent)="setTriggerKind($event)"
+        ></ngx-decaf-select>
+      </div>
+
+      @if (draft.kind === 'schedule') {
+        <div [class]="theme.field" data-testid="inspector-trigger-schedule">
+          <ngx-decaf-cron-builder
+            [value]="cronValue()"
+            [describeCron]="true"
+            [compact]="true"
+            (changeEvent)="setCron($event)"
+          ></ngx-decaf-cron-builder>
+          <p [class]="theme.hint" data-testid="inspector-trigger-zone">
+            {{ 'harness.workflow.trigger.zone' | translate: { zone: zone } }}
+          </p>
+        </div>
+      }
+
+      @if (draft.kind === 'task') {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-task-event')"
+            [label]="'harness.workflow.trigger.task.event'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('trigger-task-event')"
+            [name]="'trigger-task-event'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-task-event"
+            [options]="taskEventOptions"
+            [value]="draft.event"
+            [placeholder]="'harness.workflow.trigger.task.event'"
+            (changeEvent)="setTaskEvent($event)"
+          ></ngx-decaf-select>
+        </div>
+        @if (draft.event === 'moved') {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('trigger-task-column')"
+              [label]="'harness.workflow.trigger.task.column'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-select
+              [for]="fieldId('trigger-task-column')"
+              [name]="'trigger-task-column'"
+              [className]="theme.input"
+              data-testid="inspector-trigger-task-column"
+              [required]="true"
+              [options]="columnOptions()"
+              [value]="draft.columnId ?? ''"
+              [placeholder]="'harness.workflow.trigger.task.column'"
+              (changeEvent)="setTaskColumn($event)"
+            ></ngx-decaf-select>
+          </div>
+        }
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-task-source')"
+            [label]="'harness.workflow.trigger.task.source'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('trigger-task-source')"
+            [name]="'trigger-task-source'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-task-source"
+            [options]="sourceOptions()"
+            [value]="draft.source ?? ''"
+            [placeholder]="'harness.workflow.trigger.task.source'"
+            (changeEvent)="setTaskSource($event)"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-task-label')"
+            [label]="'harness.workflow.trigger.task.label'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('trigger-task-label')"
+            [name]="'trigger-task-label'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-task-label"
+            [value]="draft.label ?? ''"
+            (inputEvent)="setTaskLabel($event)"
+          ></ngx-decaf-input>
+        </div>
+      }
+
+      @if (draft.kind === 'ticket') {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-ticket-source')"
+            [label]="'harness.workflow.trigger.ticket.source'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('trigger-ticket-source')"
+            [name]="'trigger-ticket-source'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-ticket-source"
+            [required]="true"
+            [options]="ticketSourceOptions()"
+            [value]="draft.source"
+            [placeholder]="'harness.workflow.trigger.ticket.source'"
+            (changeEvent)="setTicketSource($event)"
+          ></ngx-decaf-select>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-ticket-event')"
+            [label]="'harness.workflow.trigger.ticket.event'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-select
+            [for]="fieldId('trigger-ticket-event')"
+            [name]="'trigger-ticket-event'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-ticket-event"
+            [options]="ticketEventOptions"
+            [value]="draft.event"
+            [placeholder]="'harness.workflow.trigger.ticket.event'"
+            (changeEvent)="setTicketEvent($event)"
+          ></ngx-decaf-select>
+        </div>
+        @if (draft.event === 'moved') {
+          <div [class]="theme.field">
+            <ngx-decaf-label
+              [for]="fieldId('trigger-ticket-status')"
+              [label]="'harness.workflow.trigger.ticket.status'"
+              [className]="theme.label"
+            ></ngx-decaf-label>
+            <ngx-decaf-input
+              type="text"
+              [for]="fieldId('trigger-ticket-status')"
+              [name]="'trigger-ticket-status'"
+              [className]="theme.input"
+              data-testid="inspector-trigger-ticket-status"
+              [value]="draft.status ?? ''"
+              (inputEvent)="setTicketStatus($event)"
+            ></ngx-decaf-input>
+          </div>
+        }
+      }
+
+      @if (draft.kind === 'github') {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-github-event')"
+            [label]="'harness.workflow.trigger.github.event'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('trigger-github-event')"
+            [name]="'trigger-github-event'"
+            [className]="theme.input"
+            [required]="true"
+            data-testid="inspector-trigger-github-event"
+            [value]="draft.event"
+            (inputEvent)="setGithub('event', $event)"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-github-action')"
+            [label]="'harness.workflow.trigger.github.action'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('trigger-github-action')"
+            [name]="'trigger-github-action'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-github-action"
+            [value]="draft.action ?? ''"
+            (inputEvent)="setGithub('action', $event)"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-github-repository')"
+            [label]="'harness.workflow.trigger.github.repository'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('trigger-github-repository')"
+            [name]="'trigger-github-repository'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-github-repository"
+            [value]="draft.repository ?? ''"
+            (inputEvent)="setGithub('repository', $event)"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-github-branch')"
+            [label]="'harness.workflow.trigger.github.branch'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="text"
+            [for]="fieldId('trigger-github-branch')"
+            [name]="'trigger-github-branch'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-github-branch"
+            [value]="draft.branch ?? ''"
+            (inputEvent)="setGithub('branch', $event)"
+          ></ngx-decaf-input>
+        </div>
+      }
+
+      <p [class]="theme.hint" data-testid="inspector-trigger-says">
+        {{ sentence().key | translate: sentence().params }}
+      </p>
+
+      @if (nextAtText(); as next) {
+        <p [class]="theme.hint" data-testid="inspector-trigger-next">
+          {{ 'harness.workflow.trigger.next' | translate: { time: next } }}
+        </p>
+      }
+
+      @if (stopMessage()) {
+        <ngx-decaf-alert
+          data-testid="inspector-trigger-stop"
+          color="warning"
+          [closable]="false"
+          [animated]="false"
+          [translatable]="false"
+          [message]="stopMessage()"
+        ></ngx-decaf-alert>
+      }
+
+      @if (listsFailed()) {
+        <p [class]="theme.hint" data-testid="inspector-trigger-lists-failed">
+          {{ 'harness.workflow.trigger.listsFailed' | translate }}
+        </p>
+      }
+
+      @if (published()) {
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="inspector-events-open"
+          (clickEvent)="openEvents()"
+        >
+          {{ 'harness.workflow.trigger.events.open' | translate }}
+        </ngx-decaf-button>
+      }
+
+      @if (trigger(); as view) {
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-at-once')"
+            [label]="'harness.workflow.trigger.atOnce'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            [for]="fieldId('trigger-at-once')"
+            [name]="'trigger-at-once'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-at-once"
+            [value]="atOnceDraft()"
+            (inputEvent)="atOnceDraft.set(valueOf($event))"
+            (blurEvent)="saveLimits()"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="theme.field">
+          <ngx-decaf-label
+            [for]="fieldId('trigger-per-hour')"
+            [label]="'harness.workflow.trigger.perHour'"
+            [className]="theme.label"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            type="number"
+            [for]="fieldId('trigger-per-hour')"
+            [name]="'trigger-per-hour'"
+            [className]="theme.input"
+            data-testid="inspector-trigger-per-hour"
+            [value]="perHourDraft()"
+            (inputEvent)="perHourDraft.set(valueOf($event))"
+            (blurEvent)="saveLimits()"
+          ></ngx-decaf-input>
+          <p [class]="theme.hint" data-testid="inspector-trigger-per-hour-help">
+            {{ 'harness.workflow.trigger.perHourHelp' | translate }}
+          </p>
+        </div>
+      }
+
+      @if (publishFirst()) {
+        <p [class]="theme.hint" data-testid="inspector-trigger-publish-first">
+          {{ 'harness.workflow.trigger.publishFirst' | translate }}
+        </p>
+      }
+
+      @if (eventsOpen()) {
+        <ngx-decaf-harness-modal
+          [(open)]="eventsOpen"
+          [title]="'harness.workflow.trigger.events.title' | translate"
+          size="large"
+          data-testid="inspector-events-modal"
+        >
+          @if (eventsRows().length) {
+            <ngx-decaf-harness-settings-rows
+              #eventsList
+              [rows]="eventsRows()"
+              [total]="eventsTotal()"
+              [moreError]="eventsMoreError()"
+              (moreEvent)="moreEvents()"
+              data-testid="inspector-events-list"
+            >
+              @for (row of eventsRows() | slice: 0 : eventsList.count(); track row.id) {
+                <div role="listitem" [attr.data-testid]="'inspector-event-' + row.id">
+                  <ngx-decaf-harness-settings-item [literal]="true" [label]="row.text" [helperText]="row.why ?? ''">
+                    <div [class]="theme.event">
+                      <ngx-decaf-badge
+                        size="small"
+                        [color]="outcomeColor(row.outcome)"
+                        [content]="('harness.workflow.trigger.events.' + row.outcome) | translate"
+                      ></ngx-decaf-badge>
+                      @if (row.runId) {
+                        <ngx-decaf-button
+                          type="button"
+                          fill="outline"
+                          size="small"
+                          [attr.data-testid]="'inspector-event-run-' + row.id"
+                          (clickEvent)="openEventRun(row.runId!)"
+                        >
+                          {{ 'harness.workflow.trigger.events.run' | translate }}
+                        </ngx-decaf-button>
+                      }
+                    </div>
+                  </ngx-decaf-harness-settings-item>
+                </div>
+              }
+            </ngx-decaf-harness-settings-rows>
+          } @else if (!eventsLoading()) {
+            @if (eventsMoreError()) {
+              <ngx-decaf-alert
+                color="danger"
+                [closable]="false"
+                [animated]="false"
+                [translatable]="false"
+                [message]="eventsMoreError() ?? ''"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="inspector-events-retry"
+                  (clickEvent)="retryEvents()"
+                >
+                  {{ 'harness.common.retry' | translate }}
+                </ngx-decaf-button>
+              </ngx-decaf-alert>
+            } @else {
+              <ngx-decaf-harness-settings-empty
+                icon="history"
+                [title]="'harness.workflow.trigger.events.empty'"
+                data-testid="inspector-events-empty"
+              ></ngx-decaf-harness-settings-empty>
+            }
+          }
+        </ngx-decaf-harness-modal>
+      }
+    }
+
     @if (block()!.kind === 'llm' || block()!.kind === 'agent') {
       <div [class]="theme.field">
         <ngx-decaf-label

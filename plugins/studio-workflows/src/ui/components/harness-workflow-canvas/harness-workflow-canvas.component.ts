@@ -41,6 +41,7 @@ import {
   DcfAlertComponent,
   DcfBadgeComponent,
   DcfButtonComponent,
+  DcfCheckboxComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
   DcfSelectComponent,
@@ -50,13 +51,14 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { firstValueFrom } from "rxjs";
+import { firstValueFrom, forkJoin } from "rxjs";
 import { UPDATES_LIMITS, WORKFLOWS_UPDATES, WORKFLOW_RUN_UPDATES } from "@decaf-ts/harness/shared";
 import { DcfHarnessApprovalService, harnessErrorMessage, isRefusedRead } from "@decaf-ts/harness-core/ui/common";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessUiApi,
+  type BoardColumnView,
   type WorkflowRunPage,
   type WorkflowTriggerOverview,
   type WorkflowTriggerView,
@@ -82,7 +84,12 @@ import {
 import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { HarnessBlockInspector } from "../harness-block-inspector/harness-block-inspector.component";
 import { HARNESS_WORKFLOW_CONFIRM } from "./confirm";
-import { defaultDocument, deriveBlockMix, newBlock } from "../block-mix";
+import {
+  defaultDocument,
+  deriveBlockMix,
+  newBlock,
+  triggerSentence as triggerSentenceOf,
+} from "../block-mix";
 import {
   applyWorkflowRunEvent,
   isWorkflowRunTerminal,
@@ -141,6 +148,7 @@ const LAST_WORKFLOW_KEY = "decaf.harness.workflow.last";
     DcfAlertComponent,
     DcfBadgeComponent,
     DcfButtonComponent,
+    DcfCheckboxComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessMenuComponent,
     DcfHarnessSettingsCardComponent,
@@ -203,6 +211,14 @@ export class HarnessWorkflowCanvas
           isDark
         )
       );
+    });
+    effect(() => {
+      const node = this.selectedNode();
+      const workflow = this.selected();
+      if (!node || node.kind !== "trigger" || !workflow) return;
+      const key = `${workflow.id}:${workflow.projectId ?? ""}`;
+      if (this.loadedListsKey === key) return;
+      untracked(() => this.loadTriggerLists(workflow.projectId, key));
     });
   }
 
@@ -321,6 +337,17 @@ export class HarnessWorkflowCanvas
   readonly versionsMenuOpen = signal(false);
   /** Triggers of the workflows, as read from `workflowTriggers()`. */
   readonly triggers = signal<WorkflowTriggerView[]>([]);
+  /** Trigger of the selected workflow, as read from `workflowTrigger(id)`. */
+  readonly triggerView = signal<WorkflowTriggerView | undefined>(undefined);
+  /** Whether a change of the trigger is on its way. */
+  readonly savingTrigger = signal(false);
+  /** Board columns of the workflow's project, read when the trigger block is chosen. */
+  readonly boardColumns = signal<readonly BoardColumnView[]>([]);
+  /** Board sources of the workflow's project, read when the trigger block is chosen. */
+  readonly boardSources = signal<readonly { id: string; title: string }[]>([]);
+  /** Whether the columns and sources lists could not be read. */
+  readonly listsFailed = signal(false);
+  private loadedListsKey: string | undefined;
   /** Runs that wait for the person, oldest first as the server sends them. */
   readonly waitingRuns = signal<WorkflowTriggerOverview["waitingRuns"]>([]);
   /** Total number of runs of the selected workflow, for "Show more". */
@@ -380,6 +407,20 @@ export class HarnessWorkflowCanvas
   /** The stage node currently selected for the inspector, if any. */
   readonly selectedNode = computed(() =>
     this.doc().nodes.find((node) => node.id === this.selectedNodeId())
+  );
+  /** Trigger of the selected workflow when it does not start by hand; absent hides the switch. */
+  readonly triggerSwitch = computed(() => {
+    const view = this.triggerView();
+    if (!view || view.workflowId !== this.selected()?.id) return undefined;
+    return view.trigger.kind === "manual" ? undefined : view;
+  });
+  /** Whether the trigger switch can be moved: the workflow has a published version and no save is in flight. */
+  readonly canToggleTrigger = computed(
+    () => !!this.selected()?.publishedRevision && !this.savingTrigger()
+  );
+  /** Whether the workflow has a published version. */
+  readonly hasPublished = computed(
+    () => this.selected()?.publishedRevision !== undefined
   );
   /** Laid-out stage view (positions, edges, tones, run status) for the canvas. */
   readonly stage = computed(() =>
@@ -591,10 +632,17 @@ export class HarnessWorkflowCanvas
     this.runsPage.set(1);
     this.starting.set(false);
     this.cancelling.set(false);
+    this.savingTrigger.set(false);
+    this.triggerView.set(undefined);
+    this.loadedListsKey = undefined;
+    this.boardColumns.set([]);
+    this.boardSources.set([]);
+    this.listsFailed.set(false);
     this.error.set(undefined);
     this.message.set(undefined);
     this.loadRuns(workflow.id);
     this.loadVersions(workflow.id);
+    this.loadTrigger(workflow.id);
   }
 
   /**
@@ -765,15 +813,87 @@ export class HarnessWorkflowCanvas
   }
 
   /**
+   * @description Read the trigger of one workflow, with its state, next time and note.
+   * @param {string} id - the workflow id.
+   * @return {void}
+   * @method
+   */
+  private loadTrigger(id: string): void {
+    this.api
+      .workflowTrigger(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          if (this.selected()?.id === id) this.triggerView.set(view);
+        },
+        error: () => undefined,
+      });
+  }
+
+  /**
+   * @description Read the board columns and sources of the workflow's project for the trigger editor.
+   * @summary A failure of either list leaves both empty and marks `listsFailed`.
+   * @param {string | undefined} projectId - the project of the workflow, when it has one.
+   * @param {string} key - the workflow and project the lists are loaded for.
+   * @return {void}
+   * @method
+   */
+  private loadTriggerLists(projectId: string | undefined, key: string): void {
+    this.loadedListsKey = key;
+    this.listsFailed.set(false);
+    this.boardColumns.set([]);
+    this.boardSources.set([]);
+    forkJoin([
+      this.api.boardColumns(projectId),
+      this.api.boardSourceSettings(projectId),
+    ])
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: ([columns, sources]) => {
+          if (this.loadedListsKey !== key) return;
+          this.boardColumns.set(
+            (columns ?? []).map((column) => ({
+              id: column.id,
+              title: column.title,
+              status: column.status,
+              statuses: [column.status],
+              origin: column.origin,
+              total: 0,
+              tasks: [],
+              ...(column.revision !== undefined
+                ? { revision: column.revision }
+                : {}),
+            }))
+          );
+          this.boardSources.set(
+            (sources ?? []).map((source) => ({
+              id: source.sourceId,
+              title: source.title,
+            }))
+          );
+        },
+        error: () => {
+          if (this.loadedListsKey !== key) return;
+          this.listsFailed.set(true);
+          this.boardColumns.set([]);
+          this.boardSources.set([]);
+        },
+      });
+  }
+
+  /**
    * @description Refresh what an update of the workflows item can change: the
-   * triggers, the waiting runs and the first page of the selected workflow's runs.
+   * triggers, the waiting runs, the selected trigger and the first page of the selected workflow's runs.
    * @return {void}
    * @method
    */
   private refreshFromUpdates(): void {
     this.loadTriggers();
     const workflow = this.selected();
-    if (workflow) this.refreshFirstRunsPage(workflow.id);
+    if (workflow) {
+      this.refreshFirstRunsPage(workflow.id);
+      this.loadTrigger(workflow.id);
+    }
   }
 
   /**
@@ -1047,6 +1167,12 @@ export class HarnessWorkflowCanvas
     this.creating.set(false);
     this.starting.set(false);
     this.cancelling.set(false);
+    this.savingTrigger.set(false);
+    this.triggerView.set(undefined);
+    this.loadedListsKey = undefined;
+    this.boardColumns.set([]);
+    this.boardSources.set([]);
+    this.listsFailed.set(false);
   }
 
   /**
@@ -1314,6 +1440,94 @@ export class HarnessWorkflowCanvas
           );
         },
       });
+  }
+
+  /**
+   * @description Turn the trigger on or off from the switch of the bar.
+   * @summary Sends the position chosen with the two limits of the trigger, through the
+   * approval question on a `401`.
+   * @param {unknown} event - the checkbox change detail.
+   * @return {void}
+   * @method
+   */
+  toggleTrigger(event: unknown): void {
+    const view = this.triggerView();
+    if (!view || !this.canToggleTrigger()) return;
+    const on = this.valueOf(event) === "true";
+    if (on === view.on) return;
+    this.saveTrigger(on, view.atOnce, view.perHour);
+  }
+
+  /**
+   * @description Save the two limits changed in the inspector, keeping the trigger position.
+   * @param {{ atOnce: number; perHour: number }} limits - the limits to store.
+   * @return {void}
+   * @method
+   */
+  saveTriggerLimits(limits: { atOnce: number; perHour: number }): void {
+    const view = this.triggerView();
+    if (!view) return;
+    this.saveTrigger(view.on, limits.atOnce, limits.perHour);
+  }
+
+  /**
+   * @description Send the trigger position and limits through the approval flow of a run.
+   * @summary A `401` opens the approval question and sends the same body again; any other failure
+   * shows its text in the page alert.
+   * @param {boolean} on - the new position.
+   * @param {number} atOnce - most runs at the same time.
+   * @param {number} perHour - most starts in one hour.
+   * @return {void}
+   * @method
+   */
+  private saveTrigger(on: boolean, atOnce: number, perHour: number): void {
+    const workflow = this.selected();
+    if (!workflow || this.savingTrigger()) return;
+    this.error.set(undefined);
+    this.message.set(undefined);
+    this.savingTrigger.set(true);
+    const body = { on, atOnce, perHour };
+    const approval = this.approval.headers();
+    const request =
+      approval.pin || approval.token
+        ? this.api.setWorkflowTrigger(workflow.id, body, approval)
+        : this.api.setWorkflowTrigger(workflow.id, body);
+    request
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.savingTrigger.set(false);
+          if (this.selected()?.id === workflow.id) this.triggerView.set(view);
+          this.loadTriggers();
+        },
+        error: (error: unknown) => {
+          this.savingTrigger.set(false);
+          this.error.set(harnessErrorMessage(error));
+          void this.approval.request(
+            error,
+            () => firstValueFrom(this.api.approvalAccess()),
+            () => this.saveTrigger(on, atOnce, perHour)
+          );
+        },
+      });
+  }
+
+  /**
+   * @description Say in words when a block starts, for the trigger block of the stage.
+   * @param {WorkflowBlock} block - the stage block.
+   * @return {string} the translated sentence.
+   * @method
+   */
+  nodeTriggerText(block: WorkflowBlock): string {
+    this.langVersion();
+    const sentence = triggerSentenceOf(block.trigger, {
+      columns: this.boardColumns(),
+      sources: this.boardSources(),
+      listsFailed: this.listsFailed(),
+    });
+    return (
+      this.translate?.instant(sentence.key, sentence.params) ?? sentence.key
+    );
   }
 
   /**

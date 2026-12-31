@@ -784,9 +784,19 @@
         "default": "\"\"",
         "required": false
       },
+      "columns": {
+        "type": "readonly BoardColumnView[]",
+        "default": "[]",
+        "required": false
+      },
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",
+        "required": false
+      },
+      "listsFailed": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "locale": {
@@ -794,9 +804,24 @@
         "default": "\"\"",
         "required": false
       },
+      "published": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
+        "required": false
+      },
+      "sources": {
+        "type": "readonly { id: string; title: string }[]",
+        "default": "[]",
+        "required": false
+      },
+      "trigger": {
+        "type": "WorkflowTriggerView | undefined",
+        "default": "undefined",
         "required": false
       },
       "uid": {
@@ -809,7 +834,13 @@
       "change": {
         "type": "{ id: string; patch: Partial<WorkflowBlock> }"
       },
+      "limits": {
+        "type": "{ atOnce: number; perHour: number }"
+      },
       "localeChange": {
+        "type": "string"
+      },
+      "openRun": {
         "type": "string"
       },
       "refreshingChange": {
