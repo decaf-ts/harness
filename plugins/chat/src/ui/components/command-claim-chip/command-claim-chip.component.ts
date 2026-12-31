@@ -26,6 +26,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { harnessCommandClaimChipTheme } from './theme';
@@ -47,6 +48,7 @@ import type { IHarnessCommandClaimChipTheme } from './theme';
     DcfButtonComponent,
     DcfIconComponent,
     DcfTranslatePipe,
+    DcfTooltipDirective,
   ],
   templateUrl: './command-claim-chip.component.html',
   styleUrl: './command-claim-chip.component.scss',

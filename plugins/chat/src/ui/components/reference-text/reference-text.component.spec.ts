@@ -402,10 +402,16 @@ describe('DcfHarnessChatReferenceTextComponent', () => {
     expect(rendered).toHaveLength(5);
     expect(buttons).toHaveLength(1);
     expect(buttons[0].getAttribute('data-interactive')).toBe('true');
-    expect(buttons[0].getAttribute('title')).toBe('/review-pr');
+    expect(buttons[0].hasAttribute('title')).toBe(false);
+    expect(buttons[0].classList.contains('dcf-tooltip-parent')).toBe(true);
     const control = buttons[0].querySelector('button') as HTMLButtonElement;
     expect(control).not.toBeNull();
     expect(control.getAttribute('aria-label')).toBe('/review-pr');
+    buttons[0].dispatchEvent(new MouseEvent('mouseenter'));
+    fixture.detectChanges();
+    expect(buttons[0].querySelector('.dcf-tooltip')?.textContent).toBe('/review-pr');
+    buttons[0].dispatchEvent(new MouseEvent('mouseleave'));
+    fixture.detectChanges();
     expect(buttons[0].textContent).toContain('/review-pr');
     expect(transport.catalog).toHaveBeenCalled();
     expectSlotRendered(host, chatReferenceTextTheme.chipAction, 'chipAction');

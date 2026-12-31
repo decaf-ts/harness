@@ -21,6 +21,7 @@ import {
   DcfInputFieldComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
 import { FormControl } from "@angular/forms";
@@ -83,6 +84,7 @@ const PACKAGE_NAME = "@decaf-ts/harness-voice";
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfTranslatePipe,
+    DcfTooltipDirective,
   ],
   templateUrl: "./panel.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

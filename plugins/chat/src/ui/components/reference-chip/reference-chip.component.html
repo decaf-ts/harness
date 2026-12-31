@@ -18,7 +18,7 @@
               [unstyled]="true"
               [className]="theme.rowRemove"
               [ariaLabel]="'harness.workspace.composer.reference.remove' | translate: { n: $index + 1 }"
-              [attr.title]="'harness.workspace.composer.reference.remove' | translate: { n: $index + 1 }"
+              [ngx-decaf-tooltip]="{ text: ('harness.workspace.composer.reference.remove' | translate: { n: $index + 1 }), limit: 0, position: 'bottom' }"
               (clickEvent)="removeRowEvent.emit($index)"
             >
               <ngx-decaf-icon name="trash" [size]="14" aria-hidden="true" />
@@ -52,7 +52,7 @@
       [unstyled]="true"
       [className]="theme.pillRemove"
       [ariaLabel]="'harness.workspace.composer.reference.removeChip' | translate: { label: fullLabel() || label() }"
-      [attr.title]="'harness.workspace.composer.reference.removeChip' | translate: { label: fullLabel() || label() }"
+      [ngx-decaf-tooltip]="{ text: ('harness.workspace.composer.reference.removeChip' | translate: { label: fullLabel() || label() }), limit: 0, position: 'bottom' }"
       data-testid="composer-reference-remove"
       (focusin)="$event.stopPropagation()"
       (clickEvent)="removeEvent.emit()"

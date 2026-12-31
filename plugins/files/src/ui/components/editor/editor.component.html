@@ -66,7 +66,7 @@
         [unstyled]="true"
         [className]="theme.save"
         [ariaLabel]="'harness.workspaces.files.editor.save' | translate"
-        [attr.title]="'harness.workspaces.files.editor.save' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.workspaces.files.editor.save' | translate), limit: 0, position: 'bottom' }"
         [disabled]="!dirty() || status() === 'saving'"
         data-testid="workspace-files-save"
         (clickEvent)="save()"

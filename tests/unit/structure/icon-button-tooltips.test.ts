@@ -15,25 +15,8 @@ const ROOT = resolve(__dirname, "../../..");
  * the templates move to `ngx-decaf-tooltip`; none may be added.
  */
 const PENDING: Readonly<Record<string, number>> = {
-  "plugins/chat/src/ui/components/at-file-picker/at-file-picker.component.html": 1,
-  "plugins/chat/src/ui/components/attachment-preview/attachment-preview.component.html": 2,
-  "plugins/chat/src/ui/components/chat/chat.component.html": 1,
-  "plugins/chat/src/ui/components/command-claim-chip/command-claim-chip.component.html": 1,
-  "plugins/chat/src/ui/components/goal-bar/goal-bar.component.html": 5,
-  "plugins/chat/src/ui/components/message-actions/message-actions.component.html": 6,
-  "plugins/chat/src/ui/components/model-selector/model-selector.component.html": 5,
-  "plugins/chat/src/ui/components/reference-chip/reference-chip.component.html": 2,
-  "plugins/chat/src/ui/components/reference-text/reference-text.component.html": 1,
-  "plugins/core/src/ui/components/artifact-diff/artifact-diff.component.html": 1,
-  "plugins/core/src/ui/components/code-block/code-block.component.html": 1,
-  "plugins/files/src/ui/components/editor/editor.component.html": 1,
-  "plugins/files/src/ui/components/tab/tab.component.html": 9,
-  "plugins/side-panel/src/ui/components/tabs/tabs.component.html": 1,
-  "plugins/voice/src/ui/components/capture-bar/capture-bar.component.html": 2,
-  "plugins/voice/src/ui/components/panel/panel.component.html": 1,
-  "plugins/workspaces/src/ui/components/info/info.component.html": 1,
-  "plugins/workspaces/src/ui/components/list/list.component.html": 1,
-  "plugins/workspaces/src/ui/components/panes/panes.component.html": 2,
+  // The file view controls must not carry a tooltip: the directive would widen its scroll box.
+  "plugins/files/src/ui/components/tab/tab.component.html": 3,
 };
 
 function templates(folder: string): string[] {

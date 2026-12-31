@@ -22,6 +22,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { HarnessInnerAriaDirective } from '../../directives/harness-inner-aria.directive';
@@ -282,7 +283,7 @@ export function tokenizeAgentChatCode(code: string, language: string | null, hig
   selector: 'ngx-decaf-harness-chat-code-block',
   templateUrl: './code-block.component.html',
   styleUrl: './code-block.component.scss',
-  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, HarnessInnerAriaDirective],
+  imports: [CommonModule, TranslatePipe, DcfButtonComponent, DcfIconComponent, HarnessInnerAriaDirective, DcfTooltipDirective],
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

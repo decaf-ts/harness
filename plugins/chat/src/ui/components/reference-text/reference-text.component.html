@@ -9,7 +9,7 @@
           [unstyled]="true"
           [className]="theme.chip + ' ' + theme.skill + ' ' + theme.chipAction"
           [ariaLabel]="asReference(token).raw"
-          [attr.title]="asReference(token).raw"
+          [ngx-decaf-tooltip]="{ text: (asReference(token).raw), limit: 0, position: 'bottom' }"
           data-slot="chip"
           data-interactive="true"
           data-reference-kind="skill"

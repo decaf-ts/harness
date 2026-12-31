@@ -32,6 +32,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { GoalActivation, GoalSnapshot } from '@decaf-ts/harness/shared';
@@ -83,6 +84,7 @@ function errorText(error: unknown): string {
     DcfTextAreaComponent,
     DcfTranslatePipe,
     DcfHarnessChatIconComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: './goal-bar.component.html',
   host: { class: 'contents' },

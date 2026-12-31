@@ -9,7 +9,7 @@
     [attr.aria-controls]="open() ? panelId : null"
     [disabled]="!sessionId()"
     [attr.aria-label]="'harness.workspace.info.label' | translate"
-    [attr.title]="sessionId() ? ('harness.workspace.info.label' | translate) : null"
+    [ngx-decaf-tooltip]="{ text: (sessionId() ? ('harness.workspace.info.label' | translate) : null), limit: 0, position: 'bottom' }"
     (click)="handleToggle()"
   >
     <ngx-decaf-icon name="list" size="small" aria-hidden="true" />

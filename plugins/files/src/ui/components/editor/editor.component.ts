@@ -37,6 +37,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   presentModalConfirm,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslateService } from "@ngx-translate/core";
@@ -91,6 +92,7 @@ interface FileEditorView {
     HarnessFilePreviewComponent,
     NgStyle,
     NgTemplateOutlet,
+    DcfTooltipDirective,
   ],
   templateUrl: "./editor.component.html",
   styleUrl: "./editor.component.scss",

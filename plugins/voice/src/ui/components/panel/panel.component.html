@@ -135,7 +135,7 @@
   <footer [class]="theme.footer">
     <ngx-decaf-button type="button" fill="clear" color="medium" shape="round" size="small"
       [className]="theme.quitButton" [ariaLabel]="'voice.panel.close' | translate"
-      [attr.title]="'voice.panel.close' | translate" data-testid="panel-close" (clickEvent)="closePanel()">
+      [ngx-decaf-tooltip]="{ text: ('voice.panel.close' | translate), limit: 0, position: 'bottom' }" data-testid="panel-close" (clickEvent)="closePanel()">
       <ngx-decaf-icon name="power" [size]="15" />
     </ngx-decaf-button>
   </footer>

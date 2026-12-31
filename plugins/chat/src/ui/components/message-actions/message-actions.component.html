@@ -1,7 +1,7 @@
 @let t = resolvedTheme();
 <div [class]="elementClass()" role="toolbar" [attr.data-persistent]="persistent() ? 'true' : null" [attr.aria-label]="'component.agent.messageActions.label' | translate">
   @if (canCopyNow()) {
-    <ngx-decaf-button data-action="copy" [unstyled]="true" [attr.data-copied]="copied() ? 'true' : null" [className]="t.action + ' ' + (copied() ? t.state.active : '')" [aria-label]="copyLabel() | translate" [attr.title]="copyLabel() | translate" [disabled]="running()" (clickEvent)="copyMessage()">
+    <ngx-decaf-button data-action="copy" [unstyled]="true" [attr.data-copied]="copied() ? 'true' : null" [className]="t.action + ' ' + (copied() ? t.state.active : '')" [aria-label]="copyLabel() | translate" [ngx-decaf-tooltip]="{ text: (copyLabel() | translate), limit: 0, position: 'bottom' }" [disabled]="running()" (clickEvent)="copyMessage()">
       <ngx-decaf-harness-chat-icon [name]="copied() ? 'check' : 'copy'" [size]="15" />
     </ngx-decaf-button>
   }
@@ -16,14 +16,14 @@
     </ngx-decaf-button>
   }
   @if (canVoteNow()) {
-    <ngx-decaf-button data-action="vote-up" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'up' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteUp' | translate" [attr.title]="'component.agent.messageActions.voteUp' | translate" [ariaPressed]="activeVote() === 'up'" [disabled]="running()" (clickEvent)="toggleVote('up')"><ngx-decaf-harness-chat-icon name="vote-up" [size]="15" /></ngx-decaf-button>
-    <ngx-decaf-button data-action="vote-down" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'down' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteDown' | translate" [attr.title]="'component.agent.messageActions.voteDown' | translate" [ariaPressed]="activeVote() === 'down'" [disabled]="running()" (clickEvent)="toggleVote('down')"><ngx-decaf-harness-chat-icon name="vote-down" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="vote-up" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'up' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteUp' | translate" [ngx-decaf-tooltip]="{ text: ('component.agent.messageActions.voteUp' | translate), limit: 0, position: 'bottom' }" [ariaPressed]="activeVote() === 'up'" [disabled]="running()" (clickEvent)="toggleVote('up')"><ngx-decaf-harness-chat-icon name="vote-up" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="vote-down" [unstyled]="true" [className]="t.action + ' ' + (activeVote() === 'down' ? t.state.active : '')" [aria-label]="'component.agent.messageActions.voteDown' | translate" [ngx-decaf-tooltip]="{ text: ('component.agent.messageActions.voteDown' | translate), limit: 0, position: 'bottom' }" [ariaPressed]="activeVote() === 'down'" [disabled]="running()" (clickEvent)="toggleVote('down')"><ngx-decaf-harness-chat-icon name="vote-down" [size]="15" /></ngx-decaf-button>
   }
   @if (canEditNow()) {
-    <ngx-decaf-button data-action="edit" [unstyled]="true" [className]="t.action" [aria-label]="'component.agent.messageActions.edit' | translate" [attr.title]="'component.agent.messageActions.edit' | translate" [disabled]="running()" (clickEvent)="editMessage()"><ngx-decaf-harness-chat-icon name="pencil" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="edit" [unstyled]="true" [className]="t.action" [aria-label]="'component.agent.messageActions.edit' | translate" [ngx-decaf-tooltip]="{ text: ('component.agent.messageActions.edit' | translate), limit: 0, position: 'bottom' }" [disabled]="running()" (clickEvent)="editMessage()"><ngx-decaf-harness-chat-icon name="pencil" [size]="15" /></ngx-decaf-button>
   }
   @if (canDeleteNow()) {
-    <ngx-decaf-button data-action="delete" [unstyled]="true" [className]="t.action + ' ' + t.danger" [aria-label]="'component.agent.messageActions.delete' | translate" [attr.title]="'component.agent.messageActions.delete' | translate" [disabled]="running()" (clickEvent)="removeMessage()"><ngx-decaf-harness-chat-icon name="trash" [size]="15" /></ngx-decaf-button>
+    <ngx-decaf-button data-action="delete" [unstyled]="true" [className]="t.action + ' ' + t.danger" [aria-label]="'component.agent.messageActions.delete' | translate" [ngx-decaf-tooltip]="{ text: ('component.agent.messageActions.delete' | translate), limit: 0, position: 'bottom' }" [disabled]="running()" (clickEvent)="removeMessage()"><ngx-decaf-harness-chat-icon name="trash" [size]="15" /></ngx-decaf-button>
   }
 
   @if (visibleMessageActions().length) {
@@ -36,7 +36,7 @@
         [ariaLabel]="'component.agent.messageActions.more' | translate"
         [ariaHasPopup]="'menu'"
         [ariaExpanded]="menuOpen()"
-        [attr.title]="'component.agent.messageActions.more' | translate"
+        [ngx-decaf-tooltip]="{ text: ('component.agent.messageActions.more' | translate), limit: 0, position: 'bottom' }"
         [harnessInnerAria]="{ 'data-action': 'more' }"
         (clickEvent)="toggleMenu()"
       >

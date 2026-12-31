@@ -38,6 +38,7 @@ import {
   NgxTranslateService,
   getNgxToast,
   generateRandomValue,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessPinComponent } from "@decaf-ts/harness-core/ui";
 import { AgentChatService } from "../../services/AgentChatService";
@@ -183,6 +184,7 @@ function loadWidth(): number | null {
     DcfTranslatePipe,
     DcfHarnessChatAtFilePickerComponent,
     ShellResizeHandleComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: "./chat.component.html",
   styleUrl: "./chat.component.scss",

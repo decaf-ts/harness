@@ -279,7 +279,8 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
     expect(buttons.length).toBe(4);
     expect(buttons[0].textContent!.trim()).toBe("+");
     expect(buttons[0].getAttribute("aria-label")).toBe("Add comment");
-    expect(buttons[0].getAttribute("title")).toBe("Add comment");
+    expect(buttons[0].hasAttribute("title")).toBe(false);
+    expect(buttons[0].classList.contains("dcf-tooltip-parent")).toBe(true);
     buttons[1].click();
     fixture.detectChanges();
     const footer = html.querySelector('[data-slot="line-footer"]')!;
@@ -394,7 +395,8 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
       const button = action.querySelector("button");
       expect(button).toBeTruthy();
       expect(button?.getAttribute("aria-label")).toBe("Add comment");
-      expect(action.getAttribute("title")).toBe("Add comment");
+      expect(action.hasAttribute("title")).toBe(false);
+      expect(action.classList.contains("dcf-tooltip-parent")).toBe(true);
       for (const name of ["inline-flex", "size-4", "shrink-0", "self-start"]) {
         expect(action.classList.contains(name)).toBe(true);
       }

@@ -32,7 +32,7 @@ first and take the first flat `activeIndex` positions; file and folder rows foll
 Methods `pickActive()` and `navigateActive()` let the host forward the composer's `atPick` and ArrowRight
 intents; `pickActive` emits `pick` for the active row and `navigateActive` emits `navigate` only for
 directory rows. A folder row ends with a Browse folder button (accessible name `Browse folder {name}` /
-`Explorar pasta {name}`, title in the same text) that stops the row click and emits `navigate`; the
+`Explorar pasta {name}`, kit tooltip in the same text) that stops the row click and emits `navigate`; the
 highlighted folder row shows the `Browse folder` hint and the `Tab` keycap. There is no double click: a
 single click (or Enter) attaches the folder as before, and repeated clicks with `event.detail > 1` on a
 row or Browse are ignored so a second tap never hits the row that moved under the pointer. Browse carries

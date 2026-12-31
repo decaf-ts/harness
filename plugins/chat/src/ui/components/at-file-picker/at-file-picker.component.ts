@@ -28,6 +28,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { IHarnessAtFilePickerTheme } from "./theme";
@@ -88,7 +89,7 @@ interface PickerGroup {
   selector: "ngx-decaf-harness-chat-at-file-picker",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfIconComponent, DcfTranslatePipe, NgTemplateOutlet],
+  imports: [DcfIconComponent, DcfTranslatePipe, NgTemplateOutlet, DcfTooltipDirective],
   templateUrl: "./at-file-picker.component.html",
   styleUrl: "./at-file-picker.component.scss",
 })

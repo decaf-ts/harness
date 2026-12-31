@@ -176,7 +176,7 @@
       [ariaLabel]="label"
       [ariaExpanded]="activeLine() === lineKey(side, line.number)"
       [attr.aria-label]="label"
-      [title]="label"
+      [ngx-decaf-tooltip]="{ text: (label), limit: 0, position: 'bottom' }"
       [attr.aria-expanded]="activeLine() === lineKey(side, line.number)"
       [attr.data-testid]="'artifact-diff-action-' + side + '-' + line.number"
       (clickEvent)="toggleLine(side, line, $event)"

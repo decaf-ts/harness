@@ -115,7 +115,7 @@
               type="button"
               [class]="resolvedTheme().drill"
               [attr.aria-label]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
-              [attr.title]="'harness.atFile.drill.aria' | translate: { name: candidate.name }"
+              [ngx-decaf-tooltip]="{ text: ('harness.atFile.drill.aria' | translate: { name: candidate.name }), limit: 0, position: 'bottom' }"
               tabindex="-1"
               [attr.data-testid]="'harness-at-file-picker-browse-' + index"
               (mousedown)="$event.preventDefault(); $event.stopPropagation()"

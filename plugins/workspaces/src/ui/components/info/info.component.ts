@@ -18,7 +18,7 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { DcfIconComponent, DcfOverlayPanelDirective, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
+import { DcfIconComponent, DcfOverlayPanelDirective, Dynamic, generateRandomValue, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { WorkspaceService } from "../../services/workspace.service";
 import { TranslatePipe } from "@ngx-translate/core";
@@ -40,6 +40,7 @@ import { harnessWorkspacesInfoTheme } from "./theme";
     DcfOverlayPanelDirective,
     TranslatePipe,
     DcfHarnessWorkspacesInfoEntriesComponent,
+    DcfTooltipDirective,
   ],
   providers: [{ provide: INFO_BOX, useExisting: DcfHarnessWorkspacesInfoComponent }],
   templateUrl: "./info.component.html",

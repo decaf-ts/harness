@@ -47,6 +47,7 @@ import {
   Dynamic,
   generateRandomValue,
   presentModalConfirm,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import {
   HARNESS_SHORTCUTS,
@@ -140,6 +141,7 @@ const ROOT_PANE: PaneLeaf = { id: "root", tabs: [], active: null };
     DcfSearchbarComponent,
     DcfHarnessMenuComponent,
     ShellResizeHandleComponent,
+    DcfTooltipDirective,
   ],
   templateUrl: "./tabs.component.html",
   changeDetection: ChangeDetectionStrategy.OnPush,

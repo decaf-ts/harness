@@ -29,6 +29,7 @@ import {
   generateRandomValue,
   mergeTheme,
   NgxMediaService,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatModel, AgentChatModelEffort, AgentChatModelFavorite } from '../../../shared/types';
@@ -58,6 +59,7 @@ import type { IChatModelSelectorTheme } from './theme';
     DcfHarnessChatIconComponent,
     DcfHarnessMenuComponent,
     HarnessInnerAriaDirective,
+    DcfTooltipDirective,
   ],
   templateUrl: './model-selector.component.html',
   styleUrl: './model-selector.component.scss',

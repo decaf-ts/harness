@@ -440,7 +440,7 @@
           [ariaLabel]="'harness.commands.add' | translate"
           [ariaHasPopup]="'listbox'"
           [ariaExpanded]="slash.commandMenuOpen()"
-          [attr.title]="'harness.commands.add' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.commands.add' | translate), limit: 0, position: 'bottom' }"
           data-testid="workspace-composer-plus"
           data-action="command-menu"
           (clickEvent)="slash.handlePlus()"

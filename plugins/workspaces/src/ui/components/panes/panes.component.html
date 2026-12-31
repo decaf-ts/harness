@@ -17,7 +17,7 @@
               [unstyled]="true"
               [className]="theme.action"
               [ariaLabel]="text('harness.workspace.split.showOther')"
-              [attr.title]="text('harness.workspace.split.showOther')"
+              [ngx-decaf-tooltip]="{ text: (text('harness.workspace.split.showOther')), limit: 0, position: 'bottom' }"
               data-testid="workspace-panes-show-other"
               (clickEvent)="showOther()"
             >
@@ -29,7 +29,7 @@
             [unstyled]="true"
             [className]="theme.action"
             [ariaLabel]="text('harness.workspace.split.close') + ': ' + pane.title"
-            [attr.title]="closeHint()"
+            [ngx-decaf-tooltip]="{ text: (closeHint()), limit: 0, position: 'bottom' }"
             [attr.data-testid]="'workspace-pane-close-' + pane.index"
             (clickEvent)="closePane(pane.index)"
           >

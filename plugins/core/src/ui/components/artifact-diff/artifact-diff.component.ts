@@ -25,6 +25,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   mergeTheme,
+  DcfTooltipDirective,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
@@ -223,7 +224,7 @@ export function diffArtifactText(
 @Component({
   selector: "ngx-decaf-harness-git-artifact-diff",
   standalone: true,
-  imports: [NgTemplateOutlet, TranslatePipe, DcfButtonComponent, DcfHarnessSettingsEmptyComponent, DcfIconComponent],
+  imports: [NgTemplateOutlet, TranslatePipe, DcfButtonComponent, DcfHarnessSettingsEmptyComponent, DcfIconComponent, DcfTooltipDirective],
   templateUrl: "./artifact-diff.component.html",
   styleUrl: "./artifact-diff.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

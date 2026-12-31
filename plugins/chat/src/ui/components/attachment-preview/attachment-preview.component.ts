@@ -26,6 +26,7 @@ import {
   generateRandomValue,
   mergeTheme,
   NgxMediaService,
+  DcfTooltipDirective,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import type { AgentChatStagedAttachment } from '../../../shared/types';
@@ -41,7 +42,7 @@ const DEFAULT_TEXT_PREVIEW = 100;
 @Component({
   selector: 'ngx-decaf-harness-chat-attachment-preview',
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfImageComponent, DcfTranslatePipe, DcfHarnessChatIconComponent],
+  imports: [CommonModule, DcfButtonComponent, DcfImageComponent, DcfTranslatePipe, DcfHarnessChatIconComponent, DcfTooltipDirective],
   templateUrl: './attachment-preview.component.html',
   styleUrl: './attachment-preview.component.scss',
   changeDetection: ChangeDetectionStrategy.OnPush,
