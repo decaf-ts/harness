@@ -1193,11 +1193,11 @@
         "formHelp": "A branch reads its fields as last.name. Example: {example}",
         "gate": {
           "help": "The run waits here until somebody decides.",
-          "deadline": "Hours it may wait",
+          "deadline": "Hours to answer, empty is no limit",
           "onDeadline": "When the time passes",
-          "remind": "Remind me",
-          "reject": "Refuse it",
-          "approvals": "How many approvals",
+          "remind": "Remind me and go on waiting",
+          "reject": "Refuse",
+          "approvals": "Approvals needed",
           "approvalsHelp": "Each one from another device: this computer and the devices of the remote control."
         }
       },

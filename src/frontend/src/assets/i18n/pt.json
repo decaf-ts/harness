@@ -1193,12 +1193,12 @@
         "formHelp": "Uma decisão lê os campos como last.nome. Exemplo: {example}",
         "gate": {
           "help": "A execução espera aqui até alguém decidir.",
-          "deadline": "Horas que pode esperar",
+          "deadline": "Horas para responder, vazio é sem limite",
           "onDeadline": "Quando o tempo passa",
-          "remind": "Lembrar",
+          "remind": "Lembrar-me e continuar à espera",
           "reject": "Recusar",
-          "approvals": "Quantas aprovações",
-          "approvalsHelp": "Cada uma de outro lugar: este computador e os dispositivos do controle remoto."
+          "approvals": "Aprovações necessárias",
+          "approvalsHelp": "Cada uma de outro dispositivo: este computador e os dispositivos do controlo remoto."
         }
       },
       "stage": {
@@ -1313,10 +1313,10 @@
         "error": "Erro",
         "finished": "Fim",
         "gate": "À espera de decisão em",
-        "gateDue": "{time} restantes",
-        "gateLate": "atrasado há {time}",
-        "gateApprovals": "{done} de {needed} aprovados: {names}",
-        "gateMine": "Você aprovou aqui. Aprove em outro dispositivo também.",
+        "gateDue": "faltam {time}",
+        "gateLate": "atrasado desde {time}",
+        "gateApprovals": "{done} de {needed} aprovaram: {names}",
+        "gateMine": "Já aprovou aqui. Aprove também noutro dispositivo.",
         "input": "Entrada da execução",
         "live": "Em direto",
         "logs": "Registos dos blocos",
