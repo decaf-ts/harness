@@ -382,7 +382,22 @@
         "forgetQuestion": "Remover a ligação com {name}? A chave é apagada. Os cartões ficam.",
         "refused": "{n} tickets ficaram de fora. Veja o motivo nas configurações.",
         "failed": "Não foi possível ler as origens",
-        "moreActions": "Mais ações para {name}"
+        "moreActions": "Mais ações para {name}",
+        "group": {
+          "tickets": "Tickets",
+          "code": "Código",
+          "other": "Outras"
+        },
+        "search": "Procurar uma integração",
+        "searchNone": "Nenhuma com este nome.",
+        "notConnectedShort": "não ligada",
+        "projectPath": "Projeto (grupo/nome)",
+        "gitlabBaseUrl": "Endereço, só para um servidor próprio",
+        "onlyLabels": "Só com estas etiquetas",
+        "onlyLabelsHelp": "Separadas por vírgulas. Uma issue entra quando tem todas.",
+        "network": "Este servidor está na minha rede",
+        "networkHelp": "Sem isto, só são aceites endereços da internet.",
+        "unsavedQuestion": "Sair sem salvar as alterações de {name}?"
       },
       "links": {
         "menu": "Trazer por endereço",

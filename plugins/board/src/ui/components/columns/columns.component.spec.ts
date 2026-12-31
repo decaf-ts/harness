@@ -406,6 +406,29 @@ describe("DcfHarnessBoardColumnsComponent", () => {
     ]);
   });
 
+  it("a column can receive the cards of GitLab", async () => {
+    api.boardSources.mockReturnValue(
+      of([...SOURCES, { id: "gitlab", title: "GitLab", provider: "gitlab", pluginId: "board-gitlab" }])
+    );
+    await mount();
+    const state = TestBed.inject(DcfHarnessBoardColumnsService);
+    state.openNew();
+    await until(() => expect(field("title")).not.toBeNull());
+    const selects = all('[data-testid="board-column-form"] ngx-decaf-select');
+    expect(selects).toHaveLength(2);
+    await pickOption(selects[1], "GitLab");
+    expect(selects[1].textContent).toContain("GitLab");
+    await type(field("title"), "GitLab intake");
+    await click(byId("board-column-save"));
+    await until(() => expect(api.createBoardColumn).toHaveBeenCalledTimes(1));
+    expect(api.createBoardColumn).toHaveBeenCalledWith({
+      title: "GitLab intake",
+      status: "backlog",
+      source: "gitlab",
+    });
+    await until(() => expect(byId("board-column-form")).toBeNull());
+  });
+
   it("says why a hidden column is shown", async () => {
     await mount();
     const blocked = row("blocked");

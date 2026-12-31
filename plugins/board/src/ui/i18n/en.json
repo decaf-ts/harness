@@ -382,7 +382,22 @@
         "forgetQuestion": "Remove the connection with {name}? The key is deleted. The cards stay.",
         "refused": "{n} tickets were left out. See why in the settings.",
         "failed": "The source settings could not be read",
-        "moreActions": "More actions for {name}"
+        "moreActions": "More actions for {name}",
+        "group": {
+          "tickets": "Tickets",
+          "code": "Code",
+          "other": "Others"
+        },
+        "search": "Find an integration",
+        "searchNone": "None with this name.",
+        "notConnectedShort": "not connected",
+        "projectPath": "Project (group/name)",
+        "gitlabBaseUrl": "Address, only for a server of your own",
+        "onlyLabels": "Only with these labels",
+        "onlyLabelsHelp": "Separated by commas. An issue enters when it has all of them.",
+        "network": "This server is inside my network",
+        "networkHelp": "Without this, only addresses of the internet are accepted.",
+        "unsavedQuestion": "Leave without saving the changes of {name}?"
       },
       "links": {
         "menu": "Bring by address",

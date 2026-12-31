@@ -8,8 +8,8 @@ and registers the server-side provider that pulls GitHub issues into board tasks
 With the board enabled, this plugin contributes the **GitHub** source to
 Settings > Board sources (`/settings/board-sources`, `ngx-decaf-harness-board-sources`)
 and the Sync menu of the board bar. The person connects GitHub there: owner,
-repository, optional own server address, key, reading rules (direction, interval,
-create tasks), status mapping and the log; the key is stored in the secret vault.
+repository, optional own server address, network switch, key, reading rules (direction, interval,
+create tasks, only labels), status mapping and the log; the key is stored in the secret vault.
 A reading lists issue rows through `@decaf-ts/integrations/devops/github` and
 normalizes each issue into a board task (external id, title, description, status,
 priority, assignee). Disabling the plugin removes only the GitHub source; the
@@ -33,9 +33,11 @@ binding falls back to the `devops.github` environment slice.
 
 | Setting | Meaning |
 |:--|:--|
-| `baseUrl` | GitHub API base. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
+| `baseUrl` | GitHub API base. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts; `network: true` allows loopback and private addresses (never link-local or metadata hosts). |
 | `owner`, `repo` | Repository to read. |
 | `state` | `open`, `closed`, or `all` (default in the source settings). |
+| `labels` | Labels an issue must carry (0 to 10 names, no comma), joined by commas in the request; only issues with all of them are read. Default `[]`. |
+| `network` | The person said the server is inside their own network; private and loopback addresses pass the guard. Default `false`. |
 | `limit` | Maximum issues for the legacy single-page path; capped at 100. |
 | `direction` | `both`, `pull` or `push`. |
 | `everyMinutes` | Reading interval in minutes; 0 reads only when asked. |

@@ -103,7 +103,8 @@ export class BoardSourceRulesForm extends Model {
 
 /**
  * @description Fields of the reading rules of a GitHub source
- * @summary The same rules as Jira, without the project keys and the JQL filter.
+ * @summary The same rules as Jira, without the project keys and the JQL filter. GitHub and GitLab
+ * share it: `onlyLabels` keeps only the issues that carry every label named.
  * @class BoardGithubRulesForm
  * @extends Model
  */
@@ -113,6 +114,14 @@ export class BoardGithubRulesForm extends Model {
   constructor(data?: ModelArg<BoardGithubRulesForm>) {
     super(data);
   }
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.onlyLabels",
+    helperText: "harness.board.sources.onlyLabelsHelp",
+    type: "text",
+    autocomplete: "off",
+  })
+  onlyLabels?: string;
 
   @uielement("ngx-decaf-crud-field", {
     label: "harness.board.sources.direction",

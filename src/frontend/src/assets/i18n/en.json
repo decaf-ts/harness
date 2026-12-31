@@ -1963,7 +1963,8 @@
       "source": {
         "local": "Local",
         "jira": "Jira",
-        "github": "GitHub"
+        "github": "GitHub",
+        "gitlab": "GitLab"
       },
       "card": {
         "running": "running",

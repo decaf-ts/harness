@@ -1,378 +1,433 @@
-@if (state.actionError(); as message) {
-  <ngx-decaf-alert
-    data-testid="board-sources-alert"
-    color="danger"
-    [closable]="true"
-    [animated]="false"
-    [translatable]="false"
-    [message]="message"
-    (closeEvent)="state.actionError.set('')"
-  ></ngx-decaf-alert>
-}
-
-@if (state.notice(); as notice) {
-  <ngx-decaf-alert
-    data-testid="board-sources-notice"
-    [color]="notice.tone === 'success' ? 'success' : 'danger'"
-    [closable]="true"
-    [animated]="false"
-    [translatable]="false"
-    [message]="notice.key | translate: (notice.params ?? {})"
-    (closeEvent)="state.notice.set(null)"
-  ></ngx-decaf-alert>
-}
-
-@if (state.loading() || state.failed()) {
-  <ngx-decaf-harness-settings-card
-    data-testid="board-sources-first"
-    title="harness.board.sources.connection"
-    [loading]="state.loading()"
-    [error]="state.failed() ? readError() : ''"
-    errorTitle="harness.board.sources.failed"
-    (retryEvent)="state.load()"
-  ></ngx-decaf-harness-settings-card>
-} @else if (state.activeSource(); as source) {
-  <ngx-decaf-tab
-    [items]="state.tabs()"
-    [activeIndex]="state.activeIndex()"
-    (activeIndexChange)="state.setActiveIndex($event)"
-  >
-    <ng-template let-item>
-      @if (state.draft(); as draft) {
-        <div data-testid="board-source-panel" [attr.data-source]="source.sourceId">
-          <ngx-decaf-harness-settings-card
-            data-testid="board-sources-first"
-            title="harness.board.sources.connection"
+@if (part() === "list") {
+  <div [class]="theme.list" data-testid="board-source-list">
+    <div [class]="theme.search">
+      <ngx-decaf-input
+        type="search"
+        [for]="uid() + '-search'"
+        [name]="'sourceSearch'"
+        [placeholder]="'harness.board.sources.search'"
+        data-testid="board-source-search"
+        [value]="state.search()"
+        (inputEvent)="typeSearch($event)"
+      ></ngx-decaf-input>
+    </div>
+    @if (state.search().trim() && !state.filteredSources().length) {
+      <ngx-decaf-harness-settings-empty
+        data-testid="board-source-search-none"
+        icon="search"
+        title="harness.board.sources.searchNone"
+      />
+    }
+    @for (group of state.sourceGroups(); track group.id) {
+      <ngx-decaf-harness-settings-card
+        data-testid="board-source-group"
+        [attr.data-group]="group.id"
+        [title]="'harness.board.sources.group.' + group.id"
+      >
+        @for (source of group.sources; track source.sourceId) {
+          @let selected = source.sourceId === state.activeSource()?.sourceId;
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            color="default"
+            size="small"
+            expand="block"
+            flex="start"
+            [className]="theme.sourceButton + (selected ? ' ' + theme.sourceSelected : '')"
+            [harnessInnerAria]="{ 'aria-current': selected ? 'true' : null }"
+            [attr.data-testid]="'board-source-row-' + source.sourceId"
+            (clickEvent)="pickSource(source)"
           >
             <ngx-decaf-harness-settings-item
-              data-testid="board-source-state-row"
               [theme]="rowTheme"
-              [label]="'harness.board.sources.enabled'"
+              [literal]="true"
+              [label]="source.title"
+              [helperText]="helperOf(source)"
             >
-              <div [class]="theme.keyActions">
-                <ngx-decaf-badge
-                  data-testid="board-source-state"
-                  size="small"
-                  shape="rounded"
-                  fill="light"
-                  [color]="stateColor(source)"
-                >
-                  {{ stateKey(source) | translate }}
-                </ngx-decaf-badge>
-                <ngx-decaf-checkbox
-                  [for]="uid() + '-enabled'"
-                  [name]="'enabled'"
-                  [switcher]="true"
-                  [checked]="source.on ? draft.enabled : false"
-                  data-testid="board-source-enabled"
-                  (changeEvent)="toggleSource($event)"
-                ></ngx-decaf-checkbox>
-              </div>
-            </ngx-decaf-harness-settings-item>
-            @if (unplacedFieldError(); as message) {
-              <div [class]="theme.cardContent">
-                <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
-              </div>
-            }
-
-            @if (!source.on) {
-              <div [class]="theme.cardContent">
-                <p [class]="theme.help" data-testid="board-source-plugin-off">
-                  {{ "harness.board.sources.pluginOff" | translate }}
-                </p>
-              </div>
-            } @else {
-              @if (!connected(source)) {
-                <div [class]="theme.cardContent">
-                  <p [class]="theme.help" data-testid="board-source-not-connected">
-                    {{ "harness.board.sources.notConnected" | translate }}
-                  </p>
-                </div>
-              }
-              <div data-testid="board-source-connection">
-                @if (connectionModel(); as model) {
-                  <ngx-decaf-renderer
-                    #connectionRenderer
-                    [model]="model"
-                    [globals]="formGlobals"
-                    [handlers]="handlers"
-                  />
-                }
-              </div>
-              <ngx-decaf-harness-settings-item
-                data-testid="board-source-key-row"
-                [theme]="rowTheme"
-                [label]="'harness.board.sources.key'"
-                [helperText]="'harness.board.sources.keyHelp'"
+              <ngx-decaf-badge
+                data-testid="board-source-row-state"
+                size="small"
+                shape="rounded"
+                fill="light"
+                [color]="stateColor(source)"
               >
-                @if (source.binding?.keySaved && !draft.replaceKey) {
-                  <div [class]="theme.keyRow">
-                    <span data-testid="board-source-key-saved">{{ "harness.board.sources.keySaved" | translate }}</span>
-                    <ngx-decaf-button
-                      type="button"
-                      fill="outline"
+                {{ stateKey(source) | translate }}
+              </ngx-decaf-badge>
+            </ngx-decaf-harness-settings-item>
+          </ngx-decaf-button>
+        }
+      </ngx-decaf-harness-settings-card>
+    }
+  </div>
+} @else {
+  @if (state.actionError(); as message) {
+    <ngx-decaf-alert
+      data-testid="board-sources-alert"
+      color="danger"
+      [closable]="true"
+      [animated]="false"
+      [translatable]="false"
+      [message]="message"
+      (closeEvent)="state.actionError.set('')"
+    ></ngx-decaf-alert>
+  }
+
+  @if (state.notice(); as notice) {
+    <ngx-decaf-alert
+      data-testid="board-sources-notice"
+      [color]="notice.tone === 'success' ? 'success' : 'danger'"
+      [closable]="true"
+      [animated]="false"
+      [translatable]="false"
+      [message]="notice.key | translate: (notice.params ?? {})"
+      (closeEvent)="state.notice.set(null)"
+    ></ngx-decaf-alert>
+  }
+
+  @if (state.loading() || state.failed()) {
+    <ngx-decaf-harness-settings-card
+      data-testid="board-sources-first"
+      title="harness.board.sources.connection"
+      [loading]="state.loading()"
+      [error]="state.failed() ? readError() : ''"
+      errorTitle="harness.board.sources.failed"
+      (retryEvent)="state.load()"
+    ></ngx-decaf-harness-settings-card>
+  } @else if (state.activeSource(); as source) {
+    @if (state.draft(); as draft) {
+            <div data-testid="board-source-panel" [attr.data-source]="source.sourceId">
+              <ngx-decaf-harness-settings-card
+                data-testid="board-sources-first"
+                title="harness.board.sources.connection"
+              >
+                <ngx-decaf-harness-settings-item
+                  data-testid="board-source-state-row"
+                  [theme]="rowTheme"
+                  [label]="'harness.board.sources.enabled'"
+                >
+                  <div [class]="theme.keyActions">
+                    <ngx-decaf-badge
+                      data-testid="board-source-state"
                       size="small"
-                      data-testid="board-source-key-replace"
-                      (clickEvent)="state.replaceKey()"
+                      shape="rounded"
+                      fill="light"
+                      [color]="stateColor(source)"
                     >
-                      {{ "harness.board.sources.replace" | translate }}
-                    </ngx-decaf-button>
+                      {{ stateKey(source) | translate }}
+                    </ngx-decaf-badge>
+                    <ngx-decaf-checkbox
+                      [for]="uid() + '-enabled'"
+                      [name]="'enabled'"
+                      [switcher]="true"
+                      [checked]="source.on ? draft.enabled : false"
+                      data-testid="board-source-enabled"
+                      (changeEvent)="toggleSource($event)"
+                    ></ngx-decaf-checkbox>
+                  </div>
+                </ngx-decaf-harness-settings-item>
+                @if (unplacedFieldError(); as message) {
+                  <div [class]="theme.cardContent">
+                    <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
+                  </div>
+                }
+
+                @if (!source.on) {
+                  <div [class]="theme.cardContent">
+                    <p [class]="theme.help" data-testid="board-source-plugin-off">
+                      {{ "harness.board.sources.pluginOff" | translate }}
+                    </p>
                   </div>
                 } @else {
-                  <ngx-decaf-input
-                    type="password"
-                    [for]="uid() + '-key'"
-                    [name]="'key'"
-                    autocomplete="off"
-                    data-testid="board-source-key"
-                    [value]="draft.key"
-                    (inputEvent)="typeKey($event)"
-                  ></ngx-decaf-input>
-                }
-              </ngx-decaf-harness-settings-item>
-              @if (fieldErrorAt("key"); as message) {
-                <div [class]="theme.cardContent">
-                  <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
-                </div>
-              }
-              @if (source.binding) {
-                <div [class]="theme.cardContent">
-                  <div [class]="theme.rowActions">
-                    <ngx-decaf-button
-                      type="button"
-                      color="danger"
-                      fill="outline"
-                      size="small"
-                      data-testid="board-source-forget"
-                      [disabled]="state.busy()"
-                      (clickEvent)="forget(source)"
-                    >
-                      {{ "harness.board.sources.forget" | translate }}
-                    </ngx-decaf-button>
+                  @if (!connected(source)) {
+                    <div [class]="theme.cardContent">
+                      <p [class]="theme.help" data-testid="board-source-not-connected">
+                        {{ "harness.board.sources.notConnected" | translate }}
+                      </p>
+                    </div>
+                  }
+                  <div data-testid="board-source-connection">
+                    @if (connectionModel(); as model) {
+                      <ngx-decaf-renderer
+                        #connectionRenderer
+                        [model]="model"
+                        [globals]="formGlobals"
+                        [handlers]="handlers"
+                      />
+                    }
                   </div>
-                </div>
-              }
-            }
-          </ngx-decaf-harness-settings-card>
-
-          @if (source.on) {
-            <ngx-decaf-harness-settings-card
-              data-testid="board-source-rules"
-              title="harness.board.sources.rules"
-            >
-              <div data-testid="board-source-rules-form">
-                @if (rulesModel(); as model) {
-                  <ngx-decaf-renderer #rulesRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
+                  <ngx-decaf-harness-settings-item
+                    data-testid="board-source-key-row"
+                    [theme]="rowTheme"
+                    [label]="'harness.board.sources.key'"
+                    [helperText]="'harness.board.sources.keyHelp'"
+                  >
+                    @if (source.binding?.keySaved && !draft.replaceKey) {
+                      <div [class]="theme.keyRow">
+                        <span data-testid="board-source-key-saved">{{ "harness.board.sources.keySaved" | translate }}</span>
+                        <ngx-decaf-button
+                          type="button"
+                          fill="outline"
+                          size="small"
+                          data-testid="board-source-key-replace"
+                          (clickEvent)="state.replaceKey()"
+                        >
+                          {{ "harness.board.sources.replace" | translate }}
+                        </ngx-decaf-button>
+                      </div>
+                    } @else {
+                      <ngx-decaf-input
+                        type="password"
+                        [for]="uid() + '-key'"
+                        [name]="'key'"
+                        autocomplete="off"
+                        data-testid="board-source-key"
+                        [value]="draft.key"
+                        (inputEvent)="typeKey($event)"
+                      ></ngx-decaf-input>
+                    }
+                  </ngx-decaf-harness-settings-item>
+                  @if (fieldErrorAt("key"); as message) {
+                    <div [class]="theme.cardContent">
+                      <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
+                    </div>
+                  }
+                  @if (source.binding) {
+                    <div [class]="theme.cardContent">
+                      <div [class]="theme.rowActions">
+                        <ngx-decaf-button
+                          type="button"
+                          color="danger"
+                          fill="outline"
+                          size="small"
+                          data-testid="board-source-forget"
+                          [disabled]="state.busy()"
+                          (clickEvent)="forget(source)"
+                        >
+                          {{ "harness.board.sources.forget" | translate }}
+                        </ngx-decaf-button>
+                      </div>
+                    </div>
+                  }
                 }
-              </div>
-              @if (draft.rules.direction === "pull") {
-                <div [class]="theme.cardContent">
-                  <p [class]="theme.help" data-testid="board-source-write-off">
-                    {{ "harness.board.sources.writeOff" | translate }}
-                  </p>
-                </div>
-              }
-            </ngx-decaf-harness-settings-card>
+              </ngx-decaf-harness-settings-card>
 
-            @if (showsMapping(source)) {
-              <ngx-decaf-harness-settings-card
-                data-testid="board-source-status-map"
-                title="harness.board.sources.statusMap"
-              >
-                <div [class]="theme.cardContent">
-                  <p [class]="theme.help" data-testid="board-source-status-help">
-                    {{ "harness.board.sources.statusMapHelp" | translate }}
-                  </p>
-                </div>
-                @for (row of draft.statusMap; track $index) {
-                  <div role="listitem" data-testid="board-source-status-row" [attr.data-status]="row.from">
-                    <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="row.from">
-                      <div [class]="theme.statusControls">
-                        <ngx-decaf-select
-                          [for]="uid() + '-column-' + $index"
-                          [name]="'column-' + $index"
-                          data-testid="board-source-status-column"
-                          [options]="state.columnOptions()"
-                          [value]="row.columnId"
-                          [placeholder]="'harness.board.sources.column'"
-                          (changeEvent)="pickColumn($index, $event)"
-                        ></ngx-decaf-select>
-                        <ngx-decaf-select
-                          [for]="uid() + '-action-' + $index"
-                          [name]="'action-' + $index"
-                          data-testid="board-source-status-action"
-                          [options]="actionOptionList()"
-                          [value]="row.action"
-                          [placeholder]="'harness.board.sources.actionLabel'"
-                          (changeEvent)="pickAction($index, $event)"
-                        ></ngx-decaf-select>
-                        <div #statusMenuAnchor>
+              @if (source.on) {
+                <ngx-decaf-harness-settings-card
+                  data-testid="board-source-rules"
+                  title="harness.board.sources.rules"
+                >
+                  <div data-testid="board-source-rules-form">
+                    @if (rulesModel(); as model) {
+                      <ngx-decaf-renderer #rulesRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
+                    }
+                  </div>
+                  @if (draft.rules.direction === "pull") {
+                    <div [class]="theme.cardContent">
+                      <p [class]="theme.help" data-testid="board-source-write-off">
+                        {{ "harness.board.sources.writeOff" | translate }}
+                      </p>
+                    </div>
+                  }
+                </ngx-decaf-harness-settings-card>
+
+                @if (showsMapping(source)) {
+                  <ngx-decaf-harness-settings-card
+                    data-testid="board-source-status-map"
+                    title="harness.board.sources.statusMap"
+                  >
+                    <div [class]="theme.cardContent">
+                      <p [class]="theme.help" data-testid="board-source-status-help">
+                        {{ "harness.board.sources.statusMapHelp" | translate }}
+                      </p>
+                    </div>
+                    @for (row of draft.statusMap; track $index) {
+                      <div role="listitem" data-testid="board-source-status-row" [attr.data-status]="row.from">
+                        <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="row.from">
+                          <div [class]="theme.statusControls">
+                            <ngx-decaf-select
+                              [for]="uid() + '-column-' + $index"
+                              [name]="'column-' + $index"
+                              data-testid="board-source-status-column"
+                              [options]="state.columnOptions()"
+                              [value]="row.columnId"
+                              [placeholder]="'harness.board.sources.column'"
+                              (changeEvent)="pickColumn($index, $event)"
+                            ></ngx-decaf-select>
+                            <ngx-decaf-select
+                              [for]="uid() + '-action-' + $index"
+                              [name]="'action-' + $index"
+                              data-testid="board-source-status-action"
+                              [options]="actionOptionList()"
+                              [value]="row.action"
+                              [placeholder]="'harness.board.sources.actionLabel'"
+                              (changeEvent)="pickAction($index, $event)"
+                            ></ngx-decaf-select>
+                            <div #statusMenuAnchor>
+                              <ngx-decaf-button
+                                type="button"
+                                fill="outline"
+                                color="default"
+                                size="small"
+                                [className]="rowButtonClass"
+                                data-testid="board-source-status-more"
+                                [ariaLabel]="('harness.board.sources.moreActions' | translate: { name: row.from })"
+                                [ariaHasPopup]="'menu'"
+                                [ariaExpanded]="openStatusMenu()?.index === $index"
+                                [ariaControls]="uid() + '-status-menu-' + $index"
+                                (clickEvent)="toggleStatusMenu($index, statusMenuAnchor)"
+                              >
+                                <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+                              </ngx-decaf-button>
+                              <ngx-decaf-harness-menu
+                                [open]="openStatusMenu()?.index === $index"
+                                [anchor]="openStatusMenu()?.anchor ?? null"
+                                [uid]="uid() + '-status-menu-' + $index"
+                                label="harness.board.sources.moreActions"
+                                [labelParams]="{ name: row.from }"
+                                testId="board-source-status-menu"
+                                [items]="statusMenuItems()"
+                                (selectEvent)="selectStatusMenu($event)"
+                                (closeEvent)="closeStatusMenu()"
+                              />
+                            </div>
+                          </div>
+                        </ngx-decaf-harness-settings-item>
+                      </div>
+                    }
+                    <div [class]="theme.addRow">
+                      <ngx-decaf-input
+                        type="text"
+                        [className]="theme.addField"
+                        [for]="uid() + '-new-status'"
+                        [name]="'newStatus'"
+                        autocomplete="off"
+                        data-testid="board-source-status-input"
+                        [placeholder]="'harness.board.sources.addStatus'"
+                        [value]="draft.newStatus"
+                        (inputEvent)="typeNewStatus($event)"
+                      ></ngx-decaf-input>
+                      <ngx-decaf-button
+                        type="button"
+                        fill="outline"
+                        size="small"
+                        data-testid="board-source-status-add"
+                        (clickEvent)="addStatus()"
+                      >
+                        {{ "harness.board.sources.add" | translate }}
+                      </ngx-decaf-button>
+                    </div>
+                    @if (source.statuses.length) {
+                      <div [class]="theme.suggestions" data-testid="board-source-status-suggestions">
+                        @for (status of source.statuses; track status) {
                           <ngx-decaf-button
                             type="button"
                             fill="outline"
                             color="default"
                             size="small"
-                            [className]="rowButtonClass"
-                            data-testid="board-source-status-more"
-                            [ariaLabel]="('harness.board.sources.moreActions' | translate: { name: row.from })"
-                            [ariaHasPopup]="'menu'"
-                            [ariaExpanded]="openStatusMenu()?.index === $index"
-                            [ariaControls]="uid() + '-status-menu-' + $index"
-                            (clickEvent)="toggleStatusMenu($index, statusMenuAnchor)"
+                            data-testid="board-source-status-suggestion"
+                            (clickEvent)="pickSuggestion(status)"
                           >
-                            <ngx-decaf-icon name="dots" size="small" aria-hidden="true" />
+                            {{ status }}
                           </ngx-decaf-button>
-                          <ngx-decaf-harness-menu
-                            [open]="openStatusMenu()?.index === $index"
-                            [anchor]="openStatusMenu()?.anchor ?? null"
-                            [uid]="uid() + '-status-menu-' + $index"
-                            label="harness.board.sources.moreActions"
-                            [labelParams]="{ name: row.from }"
-                            testId="board-source-status-menu"
-                            [items]="statusMenuItems()"
-                            (selectEvent)="selectStatusMenu($event)"
-                            (closeEvent)="closeStatusMenu()"
-                          />
-                        </div>
-                      </div>
-                    </ngx-decaf-harness-settings-item>
-                  </div>
-                }
-                <div [class]="theme.addRow">
-                  <ngx-decaf-input
-                    type="text"
-                    [className]="theme.addField"
-                    [for]="uid() + '-new-status'"
-                    [name]="'newStatus'"
-                    autocomplete="off"
-                    data-testid="board-source-status-input"
-                    [placeholder]="'harness.board.sources.addStatus'"
-                    [value]="draft.newStatus"
-                    (inputEvent)="typeNewStatus($event)"
-                  ></ngx-decaf-input>
-                  <ngx-decaf-button
-                    type="button"
-                    fill="outline"
-                    size="small"
-                    data-testid="board-source-status-add"
-                    (clickEvent)="addStatus()"
-                  >
-                    {{ "harness.board.sources.add" | translate }}
-                  </ngx-decaf-button>
-                </div>
-                @if (source.statuses.length) {
-                  <div [class]="theme.suggestions" data-testid="board-source-status-suggestions">
-                    @for (status of source.statuses; track status) {
-                      <ngx-decaf-button
-                        type="button"
-                        fill="outline"
-                        color="default"
-                        size="small"
-                        data-testid="board-source-status-suggestion"
-                        (clickEvent)="pickSuggestion(status)"
-                      >
-                        {{ status }}
-                      </ngx-decaf-button>
-                    }
-                  </div>
-                }
-                @if (fieldErrorAt("statusMap"); as message) {
-                  <div [class]="theme.cardContent">
-                    <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
-                  </div>
-                }
-                @if (draft.rules.writeStatus) {
-                  <div [class]="theme.cardContent">
-                    <p [class]="theme.help" data-testid="board-source-status-back-help">
-                      {{ "harness.board.sources.statusBackHelp" | translate }}
-                    </p>
-                  </div>
-                  @for (column of state.visibleColumns(); track column.id) {
-                    <div data-testid="board-source-status-back-row" [attr.data-column]="column.id">
-                      <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="state.columnLabel(column)">
-                        @if (source.sourceId === "github") {
-                          <ngx-decaf-select
-                            [for]="uid() + '-status-back-' + column.id"
-                            [name]="'statusBack-' + column.id"
-                            data-testid="board-source-status-back"
-                            [options]="state.statusBackOptions()"
-                            [value]="draft.statusBack[column.id] ?? ''"
-                            (changeEvent)="pickStatusBack(column.id, $event)"
-                          ></ngx-decaf-select>
-                        } @else {
-                          <ngx-decaf-input
-                            type="text"
-                            [for]="uid() + '-status-back-' + column.id"
-                            [name]="'statusBack-' + column.id"
-                            autocomplete="off"
-                            data-testid="board-source-status-back"
-                            [placeholder]="'harness.board.sources.statusBack'"
-                            [value]="draft.statusBack[column.id] ?? ''"
-                            (inputEvent)="typeStatusBack(column.id, $event)"
-                          ></ngx-decaf-input>
                         }
-                      </ngx-decaf-harness-settings-item>
-                    </div>
-                  }
-                }
-              </ngx-decaf-harness-settings-card>
-
-              @if (fieldsModel(); as model) {
-                <ngx-decaf-harness-settings-card
-                  data-testid="board-source-field-map"
-                  title="harness.board.sources.fieldMap"
-                >
-                  <div data-testid="board-source-fields-form">
-                    <ngx-decaf-renderer #fieldsRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
-                  </div>
-                  @if (!fieldErrorApplied() && fieldErrorAt("fieldMap"); as message) {
-                    <div [class]="theme.cardContent">
-                      <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
-                    </div>
-                  }
-                </ngx-decaf-harness-settings-card>
-              }
-
-              <ngx-decaf-harness-settings-card data-testid="board-source-log" title="harness.board.sources.log">
-                @if (state.logRows().length) {
-                  <ngx-decaf-harness-settings-rows
-                    #logList
-                    [rows]="state.logRows()"
-                    [total]="state.logTotal()"
-                    [moreError]="state.logMoreError()"
-                    (moreEvent)="state.moreLog()"
-                  >
-                    @for (row of state.logRows() | slice: 0 : logList.count(); track row.id) {
-                      <div role="listitem" data-testid="board-source-log-row" [attr.data-outcome]="row.outcome">
-                        <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="row.text">
-                          <div [class]="theme.logRow">
-                            <ngx-decaf-badge
-                              data-testid="board-source-log-outcome"
-                              size="small"
-                              shape="rounded"
-                              fill="light"
-                              [color]="outcomeColor(row)"
-                            >
-                              {{ "harness.board.sources.outcome." + row.outcome | translate }}
-                            </ngx-decaf-badge>
-                            <span [class]="theme.muted">{{ relative(row.createdAt) }}</span>
-                          </div>
-                        </ngx-decaf-harness-settings-item>
                       </div>
                     }
-                  </ngx-decaf-harness-settings-rows>
-                } @else {
-                  <ngx-decaf-harness-settings-empty
-                    data-testid="board-source-log-empty"
-                    icon="history"
-                    title="harness.board.sources.logEmpty"
-                  />
+                    @if (fieldErrorAt("statusMap"); as message) {
+                      <div [class]="theme.cardContent">
+                        <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
+                      </div>
+                    }
+                    @if (draft.rules.writeStatus) {
+                      <div [class]="theme.cardContent">
+                        <p [class]="theme.help" data-testid="board-source-status-back-help">
+                          {{ "harness.board.sources.statusBackHelp" | translate }}
+                        </p>
+                      </div>
+                      @for (column of state.visibleColumns(); track column.id) {
+                        <div data-testid="board-source-status-back-row" [attr.data-column]="column.id">
+                          <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="state.columnLabel(column)">
+                            @if (source.sourceId === "github" || source.sourceId === "gitlab") {
+                              <ngx-decaf-select
+                                [for]="uid() + '-status-back-' + column.id"
+                                [name]="'statusBack-' + column.id"
+                                data-testid="board-source-status-back"
+                                [options]="state.statusBackOptions()"
+                                [value]="draft.statusBack[column.id] ?? ''"
+                                (changeEvent)="pickStatusBack(column.id, $event)"
+                              ></ngx-decaf-select>
+                            } @else {
+                              <ngx-decaf-input
+                                type="text"
+                                [for]="uid() + '-status-back-' + column.id"
+                                [name]="'statusBack-' + column.id"
+                                autocomplete="off"
+                                data-testid="board-source-status-back"
+                                [placeholder]="'harness.board.sources.statusBack'"
+                                [value]="draft.statusBack[column.id] ?? ''"
+                                (inputEvent)="typeStatusBack(column.id, $event)"
+                              ></ngx-decaf-input>
+                            }
+                          </ngx-decaf-harness-settings-item>
+                        </div>
+                      }
+                    }
+                  </ngx-decaf-harness-settings-card>
+
+                  @if (fieldsModel(); as model) {
+                    <ngx-decaf-harness-settings-card
+                      data-testid="board-source-field-map"
+                      title="harness.board.sources.fieldMap"
+                    >
+                      <div data-testid="board-source-fields-form">
+                        <ngx-decaf-renderer #fieldsRenderer [model]="model" [globals]="formGlobals" [handlers]="handlers" />
+                      </div>
+                      @if (!fieldErrorApplied() && fieldErrorAt("fieldMap"); as message) {
+                        <div [class]="theme.cardContent">
+                          <p role="alert" data-testid="board-source-field-error" [class]="theme.fieldError">{{ message }}</p>
+                        </div>
+                      }
+                    </ngx-decaf-harness-settings-card>
+                  }
+
+                  <ngx-decaf-harness-settings-card data-testid="board-source-log" title="harness.board.sources.log">
+                    @if (state.logRows().length) {
+                      <ngx-decaf-harness-settings-rows
+                        #logList
+                        [rows]="state.logRows()"
+                        [total]="state.logTotal()"
+                        [moreError]="state.logMoreError()"
+                        (moreEvent)="state.moreLog()"
+                      >
+                        @for (row of state.logRows() | slice: 0 : logList.count(); track row.id) {
+                          <div role="listitem" data-testid="board-source-log-row" [attr.data-outcome]="row.outcome">
+                            <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="row.text">
+                              <div [class]="theme.logRow">
+                                <ngx-decaf-badge
+                                  data-testid="board-source-log-outcome"
+                                  size="small"
+                                  shape="rounded"
+                                  fill="light"
+                                  [color]="outcomeColor(row)"
+                                >
+                                  {{ "harness.board.sources.outcome." + row.outcome | translate }}
+                                </ngx-decaf-badge>
+                                <span [class]="theme.muted">{{ relative(row.createdAt) }}</span>
+                              </div>
+                            </ngx-decaf-harness-settings-item>
+                          </div>
+                        }
+                      </ngx-decaf-harness-settings-rows>
+                    } @else {
+                      <ngx-decaf-harness-settings-empty
+                        data-testid="board-source-log-empty"
+                        icon="history"
+                        title="harness.board.sources.logEmpty"
+                      />
+                    }
+                  </ngx-decaf-harness-settings-card>
                 }
-              </ngx-decaf-harness-settings-card>
-            }
-          }
-        </div>
-      }
-    </ng-template>
-  </ngx-decaf-tab>
+              }
+            </div>
+    }
+  }
 }

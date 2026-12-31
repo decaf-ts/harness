@@ -38,4 +38,13 @@ export class BoardGithubConnectionForm extends Model {
     autocomplete: "off",
   })
   baseUrl?: string;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.network",
+    helperText: "harness.board.sources.networkHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  network?: boolean;
 }

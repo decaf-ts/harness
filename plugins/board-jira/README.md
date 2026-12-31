@@ -8,8 +8,8 @@ registers the server-side provider that pulls Jira issues into board tasks.
 With the board enabled, this plugin contributes the **Jira** source to
 Settings > Board sources (`/settings/board-sources`, `ngx-decaf-harness-board-sources`)
 and the Sync menu of the board bar. The person connects Jira there: site address,
-account e-mail, key, reading rules (project keys, JQL, direction, interval, create
-tasks), status mapping, field mapping and the log; the key is stored in the secret
+account e-mail, network switch, key, reading rules (project keys, JQL, direction, interval,
+create tasks), status mapping, field mapping and the log; the key is stored in the secret
 vault. A reading searches Jira through `@decaf-ts/integrations/io/jira` and
 normalizes each issue into a board task (external id, title, description, status,
 priority, assignee). Jira description fields are flattened from Atlassian Document
@@ -34,8 +34,9 @@ binding falls back to the `io.jira` environment slice.
 
 | Setting | Meaning |
 |:--|:--|
-| `baseUrl` / `siteUrl` | Jira site. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
+| `baseUrl` / `siteUrl` | Jira site. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts; `network: true` allows loopback and private addresses (never link-local or metadata hosts). |
 | `username` | Jira account for the token. |
+| `network` | The person said the server is inside their own network; private and loopback addresses pass the guard. Default `false`. |
 | `jql` | Explicit JQL query. |
 | `projectKey` / `projectKeys` | Project keys used to derive a `project = … order by updated DESC` clause. Keys are validated and escaped. |
 | `direction` | `both`, `pull` or `push`. |

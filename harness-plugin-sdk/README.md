@@ -39,6 +39,13 @@ It re-exports the generic plugin API from `@decaf-ts/ui-decorators/plugin` and
 `@decaf-ts/integrations/plugins/sdk`, and adds the harness contribution models,
 endpoint-shaped catalog re-exports, a test mock context and harness assertions.
 
+The `@decaf-ts/harness-plugin-sdk/source` sub-entry holds the shared guard of
+board source addresses (`safeBaseUrl(value, { service, allowHttp?, network? })`,
+`canonicalHost`) and the secret naming/resolution helpers (`secretName`,
+`environmentSecretResolver(prefixes, service)`). With `network: true`, loopback
+and private IPv4/IPv6 ranges pass; link-local, metadata hosts and unspecified
+addresses never do, and `https` is always required unless `allowHttp` is set.
+
 ```bash
 npm install @decaf-ts/harness-plugin-sdk
 ```
