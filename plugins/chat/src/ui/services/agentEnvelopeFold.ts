@@ -29,6 +29,7 @@ import type {
   AgentChatRoundtripTelemetry,
   AgentChatStructuredObjectView,
 } from '../../shared/types';
+import { agentAuthorOf } from '../../shared/author';
 
 /**
  * Conversation state produced by folding a run's envelopes: the transcript
@@ -366,13 +367,7 @@ function stringMemberOf(value: unknown, member: string): string | undefined {
 
 /** Reads the agent that wrote the answer from an envelope payload, when it names one. */
 function authorOf(value: unknown): { id: string; name: string; taskId?: string } | undefined {
-  const record = recordOf(recordOf(value)?.['author']);
-  if (!record) return undefined;
-  const id = stringMemberOf(record, 'id');
-  const name = stringMemberOf(record, 'name');
-  if (id === undefined || name === undefined) return undefined;
-  const taskId = stringMemberOf(record, 'taskId');
-  return { id, name, ...(taskId !== undefined ? { taskId } : {}) };
+  return agentAuthorOf(recordOf(value)?.['author']);
 }
 
 /** Normalizes an `actions` payload (string or `{ name }` entries) to a list of action names. */

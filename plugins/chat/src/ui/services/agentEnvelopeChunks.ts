@@ -31,6 +31,7 @@ import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 import type { UIMessageChunk } from 'ai';
 import { agentChatFoldEnvelope, emptyAgentChatFoldState, type AgentChatFoldState } from './agentEnvelopeFold';
 import type { AgentChatApprovalStatus, AgentChatMessagePart, AgentChatSideChannelHandlers } from '../../shared/types';
+import { agentAuthorOf } from '../../shared/author';
 
 /** Options accepted by {@link AgentChatEnvelopeChunkProducer}. */
 export interface AgentChatChunkProducerOptions {
@@ -519,11 +520,5 @@ function stringMemberOf(value: unknown, member: string): string | undefined {
 
 /** Reads the agent that wrote the answer from an envelope payload, when it names one. */
 function authorOf(value: unknown): { id: string; name: string; taskId?: string } | undefined {
-  const record = recordOf(recordOf(value)?.['author']);
-  if (!record) return undefined;
-  const id = stringMemberOf(record, 'id');
-  const name = stringMemberOf(record, 'name');
-  if (id === undefined || name === undefined) return undefined;
-  const taskId = stringMemberOf(record, 'taskId');
-  return { id, name, ...(taskId !== undefined ? { taskId } : {}) };
+  return agentAuthorOf(recordOf(value)?.['author']);
 }

@@ -30,6 +30,8 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
+import { toSignal } from "@angular/core/rxjs-interop";
+import { EMPTY } from "rxjs";
 import {
   DcfBadgeComponent,
   DcfButtonComponent,
@@ -307,8 +309,11 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const headline = this.preferences.branding().heroHeadline;
     return headline.trim().length > 0 ? headline : null;
   });
+  /** The language of the interface; the empty-conversation title is translated again when it changes. */
+  private readonly language = toSignal(this.translateService?.onLangChange ?? EMPTY);
   /** Title of the greeting of an empty conversation: the text key of the host, the hero headline, or nothing for the default. */
   protected readonly emptyGreetingTitle = computed(() => {
+    this.language();
     const key = this.host().emptyText?.() ?? null;
     return key ? (this.translateService?.instant(key) ?? key) : this.greetingTitle();
   });

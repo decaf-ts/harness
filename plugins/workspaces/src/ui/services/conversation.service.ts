@@ -2255,13 +2255,25 @@ export class DcfHarnessConversationService {
       this.persistQueue(sessionId, current);
       const selection = next.modelSelection ?? this.modelSelection();
       this.rememberModel(selection);
-      void this.chat.send(next.text, attachments, [], selection).catch((error) => {
+      const refusedRoom = (error: unknown): boolean => {
+        if (!this.activeSession()?.room || error === undefined || !isRoomRefusal(error)) return false;
+        this.keepDraft(sessionId ?? this.sendKey(), { text: next.text, attachments });
+        this.chat.error.set(refusalTextOf(error));
+        return true;
+      };
+      const outcome =
+        this.chat.tracksSendOutcome === true ? { onRefused: (error?: unknown) => void refusedRoom(error) } : undefined;
+      const sending = outcome
+        ? this.chat.send(next.text, attachments, [], selection, outcome)
+        : this.chat.send(next.text, attachments, [], selection);
+      void sending.catch((error) => {
         // The message stays queued for another try; the reason is shown.
         const kept = { ...next, attachments };
         if (this.destroyed) {
           if (sessionId) this.handOver(sessionId, kept, true);
           return;
         }
+        if (refusedRoom(error)) return;
         this.queued.update((queued) => [kept, ...queued.filter((entry) => entry.id !== next.id)]);
         this.persistQueue(sessionId, this.queued());
         this.chat.error.set(errorMessageOf(error));

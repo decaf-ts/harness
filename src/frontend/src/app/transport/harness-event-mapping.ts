@@ -3,6 +3,7 @@ import {
   isGraphRunTerminalEventType,
 } from "@decaf-ts/as-graph/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
+import { agentAuthorOf } from "@decaf-ts/harness-chat/shared";
 import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 
 /** One tool call tracked while a step streams. */
@@ -384,15 +385,7 @@ export class HarnessTurnFolder {
 
   /** Agent that wrote the message, when the event names one: its `source.kind` is `agent`. */
   private authorOf(data: Record<string, unknown>): { id: string; name: string; taskId?: string } | undefined {
-    const source = data["source"];
-    if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
-    const record = source as Record<string, unknown>;
-    if (record["kind"] !== "agent") return undefined;
-    const id = record["agentProfileId"];
-    const name = record["name"];
-    if (typeof id !== "string" || !id.length || typeof name !== "string" || !name.length) return undefined;
-    const taskId = record["taskId"];
-    return { id, name, ...(typeof taskId === "string" && taskId.length ? { taskId } : {}) };
+    return agentAuthorOf(data["source"]);
   }
 
   private parts(

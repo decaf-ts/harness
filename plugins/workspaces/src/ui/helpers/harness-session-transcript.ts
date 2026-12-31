@@ -1,5 +1,6 @@
 import type { UIMessage } from "ai";
 import { eventTurnId, projectSessionCommands } from "@decaf-ts/harness/shared";
+import { agentAuthorOf } from "@decaf-ts/harness-chat/shared";
 import type {
   SessionCommandProjection,
   SessionEvent,
@@ -49,15 +50,7 @@ function commandTranscriptMessage(
 function transcriptAuthorOf(
   payload: Record<string, any>
 ): { id: string; name: string; taskId?: string } | undefined {
-  const source = payload?.["source"];
-  if (!source || typeof source !== "object" || Array.isArray(source)) return undefined;
-  const record = source as Record<string, unknown>;
-  if (record["kind"] !== "agent") return undefined;
-  const id = record["agentProfileId"];
-  const name = record["name"];
-  if (typeof id !== "string" || !id.length || typeof name !== "string" || !name.length) return undefined;
-  const taskId = record["taskId"];
-  return { id, name, ...(typeof taskId === "string" && taskId.length ? { taskId } : {}) };
+  return agentAuthorOf(payload?.["source"]);
 }
 
 /** Recorded non-human producer of a user message, shown as a turn-trigger notice. */

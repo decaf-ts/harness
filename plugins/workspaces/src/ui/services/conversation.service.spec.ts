@@ -2894,6 +2894,30 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
       }
     });
 
+    it('a refused queued message of a room keeps its text and shows the server reason', async () => {
+      const pending = pendingTransport();
+      build('ws-1', null, pending.transport);
+      page.sessions.set([
+        { ...row('room-1', 'New room'), room: { members: [] }, model: '', createdAt: 1, updatedAt: 1 } as never,
+      ]);
+      localStorage.setItem(
+        workspaceQueueStorageKey('room-1'),
+        JSON.stringify([{ id: 'queued:1', text: 'anyone here?', attachments: [] }])
+      );
+      await service.openSession('room-1', 'New room', 'ws-1');
+      await vi.waitFor(() => expect(pending.transport.send).toHaveBeenCalled(), { timeout: 4000 });
+      const serverText = 'Name an agent with @ to bring it into the room.';
+      pending.reject(
+        Object.assign(
+          new Error(`Harness REST POST /sessions/room-1/messages failed: ${serverText} (RoomEmptyError) (HTTP 400)`),
+          { code: 400, status: 400 }
+        )
+      );
+      await vi.waitFor(() => expect(TestBed.inject(HARNESS_CHAT_ENGINE).error()).toBe(serverText));
+      expect(service.queued()).toEqual([]);
+      expect(service.takeComposerDraft()?.text).toBe('anyone here?');
+    });
+
     it('keeps a message the server never stored after a reload, and drops one already stored while the page was closed', async () => {
       for (const stored of [false, true]) {
         const pending = pendingTransport();
