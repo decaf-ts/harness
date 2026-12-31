@@ -1,9 +1,9 @@
-# /home/demerson/development/pdm/harness/workdocs/ai/specs/features/model-price proofs
+# model-price proofs
 
-**HEAD**: beedb86d4
-**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
+**HEAD**: 9a6c42011
+**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/model-price/proofs.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md
 **Shell**: /bin/sh
-**Result**: 19 pass, 0 fail
+**Result**: 21 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -21,6 +21,8 @@
 | C12 | `run node / ✓ PriceCatalog asks once, only for an address it could know, and not when turned off` | pass |
 | C13 | `run node / ✓ prices of the registered models is not saved by a limited device` | pass |
 | C14 | `run node / ✓ keeps the built-in price behind a price typed before the bundle started` | pass |
+| C15 | `run node / ✓ prices of the registered models prices cache tokens at the input rate when the typed or catalog p` | pass |
+| C16 | `run node / ✓ PriceCatalog refreshes after 24 hours, and after 1 hour when a download fails` | pass |
 | Build | `npx tsc -p tsconfig.json --noEmit` | pass |
 | Build | `npm run build` | pass |
 | Build | `npm --prefix plugins/providers run build` | pass |
@@ -32,21 +34,21 @@
 `Run node` - exit 0
 
 ```
- ✓ |main| plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > is not saved by a limited device 2ms
+
 stdout | plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > refuses half a price, a bad rate and a bad currency, and stores nothing
-INFO ram adapter - Created providers-unit-9b2cd117-eba0-4a5d-8fc2-58635365e5ba persistence adapter (ram) persistence adapter
+INFO ram adapter - Created providers-unit-fc5ec203-8d44-4032-8bad-ede5dc41caa0 persistence adapter (ram) persistence adapter
 
 stdout | plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > refuses half a price, a bad rate and a bad currency, and stores nothing
 INFO ProvidersService.attach - Attached providers plugin {"customProviders":0,"enabled":0}
 
- ✓ |main| plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > answers no price while the provider or the plugin is off 208ms
+ ✓ |main| plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > answers no price while the provider or the plugin is off 371ms
  ✓ |main| plugins/providers/tests/unit/model-price.test.ts > prices of the registered models > refuses half a price, a bad rate and a bad currency, and stores nothing 8ms
- ✓ |main| tests/integration/server/model-price.test.ts > the price of a registered model in the built server > prices a call with the saved price, keeps it across a restart and falls back when cleared 2763ms
+ ✓ |main| tests/integration/server/model-price.test.ts > the price of a registered model in the built server > prices a call with the saved price, keeps it across a restart and falls back when cleared 2980ms
 
  Test Files  5 passed (5)
-      Tests  23 passed (23)
-   Start at  19:31:42
-   Duration  6.93s (transform 532ms, setup 51ms, import 2.07s, tests 7.38s, environment 0ms)
+      Tests  25 passed (25)
+   Start at  20:14:50
+   Duration  7.42s (transform 812ms, setup 79ms, import 2.77s, tests 8.14s, environment 0ms)
 ```
 
 `Run screen` - exit 0
