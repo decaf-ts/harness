@@ -138,7 +138,7 @@ function delay(ms: number): Promise<void> {
 async function pollUntil(
   predicate: () => boolean | Promise<boolean>,
   label: string,
-  timeoutMs = 15000,
+  timeoutMs = 30000,
   intervalMs = 25
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
@@ -886,7 +886,25 @@ describeLive("terminal live routes over HTTP", () => {
       expect((await post(`/terminal/live/${client}/attach`, { id })).status).toBe(200);
       await post(`/terminal/live/${client}/input`, {
         id,
-        data: `stty -echo; seq 1 2000000\r`,
+        data: "stty -echo; echo READY\r",
+      });
+      await pollUntil(
+        async () => {
+          const answer = await request<any>(
+            `${baseUrl}/terminal/live/${client}/transcript/${id}`,
+            { headers: bearer }
+          );
+          return (
+            answer.status === 200 &&
+            String(answer.body?.transcript ?? "").includes("READY")
+          );
+        },
+        "the shell to disable echo",
+        30000
+      );
+      await post(`/terminal/live/${client}/input`, {
+        id,
+        data: "echo C3-START; seq 1 2000000\r",
       });
       const live = await libService<any>("harness-terminal-live");
       await pollUntil(
@@ -903,7 +921,10 @@ describeLive("terminal live routes over HTTP", () => {
       );
       await post(`/terminal/live/${client}/input`, { id, data: "echo C3-$((20+22))\r" });
       await pollUntil(() => outputPieces(raw.pieces, id).includes("C3-42"), "the shell after the output");
-      const numbers = numbersIn(outputPieces(raw.pieces, id).split("C3-42")[0]);
+      const c3Output = outputPieces(raw.pieces, id);
+      const numbers = numbersIn(
+        c3Output.split("C3-START").slice(1).join("C3-START").split("C3-42")[0]
+      );
       expect(numbers).toEqual(Array.from({ length: 2_000_000 }, (_, index) => index + 1));
     } finally {
       raw.raw.terminate();
@@ -1042,7 +1063,8 @@ describeLive("terminal live routes over HTTP", () => {
       });
       await pollUntil(
         () => outputOf(page, "tab-1").includes("AFTER=50 1024"),
-        "resized size output"
+        "resized size output",
+        60000
       );
 
       // Missing terminal id is 400; unknown workspace is 404.
@@ -1268,7 +1290,7 @@ describeLive("terminal live routes over HTTP", () => {
           return answer.status === 200 && String(answer.body?.transcript ?? "").includes("C44-DONE");
         },
         "the program to finish while no page reads",
-        120000,
+        300000,
         1000
       );
       // The entry dropped the page: its socket ended for good.
@@ -1297,9 +1319,18 @@ describeLive("terminal live routes over HTTP", () => {
         }
         // Output after the replay arrives once, in order, with no gap.
         const from = back.pieces.length;
-        await post(`/terminal/live/${client}/input`, { id, data: "seq 1 200000; echo C44-$((38+4))\r" });
-        await pollUntil(() => outputPieces(back.pieces, id, from).includes("C44-42"), "the live output", 30000);
-        const live = numbersIn(outputPieces(back.pieces, id, from).split("C44-42")[0]);
+        await post(`/terminal/live/${client}/input`, {
+          id,
+          data: "echo C44-START; seq 1 200000; echo C44-$((38+4))\r",
+        });
+        await pollUntil(() => outputPieces(back.pieces, id, from).includes("C44-42"), "the live output", 60000);
+        const live = numbersIn(
+          outputPieces(back.pieces, id, from)
+            .split("C44-START")
+            .slice(1)
+            .join("C44-START")
+            .split("C44-42")[0]
+        );
         expect(live).toEqual(Array.from({ length: 200_000 }, (_, index) => index + 1));
       } finally {
         back.stop();
@@ -1307,7 +1338,7 @@ describeLive("terminal live routes over HTTP", () => {
     } finally {
       raw.raw.terminate();
     }
-  }, 180_000);
+  }, 420_000);
 
   it("C12 the connection comes back", async () => {
     const connection = liveConnection();

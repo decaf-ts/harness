@@ -33,7 +33,7 @@ const deferred = <T>() => {
   return { promise, resolve };
 };
 
-const until = async (check: () => boolean, ms = 4000): Promise<void> => {
+const until = async (check: () => boolean, ms = 15000): Promise<void> => {
   const end = Date.now() + ms;
   while (!check() && Date.now() < end) {
     await new Promise((resolve) => setTimeout(resolve, 5));

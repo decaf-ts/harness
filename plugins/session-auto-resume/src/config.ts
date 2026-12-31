@@ -144,3 +144,17 @@ export const SessionAutoResumeEnvironment =
   Environment.accumulate<SessionAutoResumeEnvironmentShape>({
     sessionAutoResume: { ...SESSION_AUTO_RESUME_DESCRIPTOR.defaults },
   });
+
+/**
+ * @description Re-read the auto-resume configuration from the current environment
+ * @summary Used at plugin registration so a changed process environment is
+ * honored even when the module was imported earlier.
+ * @return {SessionAutoResumeConfig} the normalized configuration.
+ * @function loadSessionAutoResumeConfig
+ * @category Plugins
+ */
+export function loadSessionAutoResumeConfig(): SessionAutoResumeConfig {
+  return Environment.accumulate<SessionAutoResumeEnvironmentShape>({
+    sessionAutoResume: { ...SESSION_AUTO_RESUME_DESCRIPTOR.defaults },
+  }).sessionAutoResume;
+}

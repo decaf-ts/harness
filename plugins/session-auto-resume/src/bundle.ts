@@ -6,7 +6,7 @@ import {
   SESSION_AUTO_RESUME_SERVICE_KEY,
   SESSION_AUTO_RESUME_TRACKING_KEY,
 } from "./contracts";
-import { SessionAutoResumeEnvironment } from "./config";
+import { loadSessionAutoResumeConfig } from "./config";
 import {
   AutoResumeMarker,
   AutoResumeRun,
@@ -67,7 +67,7 @@ export const sessionAutoResumeBundle = {
     const service = Service.get<SessionAutoResumeService>(
       SESSION_AUTO_RESUME_SERVICE_KEY
     );
-    service.configure(SessionAutoResumeEnvironment.sessionAutoResume);
+    service.configure(loadSessionAutoResumeConfig());
 
     ctx.effect(ctx.registerModel(AutoResumeState));
     ctx.effect(ctx.registerModel(AutoResumeMarker));
