@@ -145,8 +145,8 @@ describe("executeWorkflow human gate is fail-closed (M-1)", () => {
     expect(resumed.state.results.human.status).toBe("succeeded");
     expect(resumed.state.results.command.status).toBe("succeeded");
     expect(resumed.state.results.notify.status).toBe("succeeded");
-    expect(resumed.state.results.command.output).toBe("ran approve");
-    expect(resumed.state.results.notify.output).toBe("done: ran approve");
+    expect(resumed.state.results.command.output).toBe("ran llm-output");
+    expect(resumed.state.results.notify.output).toBe("done: ran llm-output");
     expect(cost.record).not.toHaveBeenCalled();
     expect(resumed.totalCost).toBeCloseTo(0.25);
   });
@@ -283,7 +283,7 @@ describe("executeWorkflow reserved node ids (F-1)", () => {
     expect(resumed.state.results.gate).toBeDefined();
     expect(resumed.state.results.gate.status).toBe("succeeded");
     expect(resumed.state.results.notify.status).toBe("succeeded");
-    expect(resumed.state.results.notify.output).toBe("approved: approve");
+    expect(resumed.state.results.notify.output).toBe("approved: x");
   });
 
   it.each(["constructor", "__proto__", "toString", "hasOwnProperty"])(

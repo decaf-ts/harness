@@ -16400,7 +16400,7 @@ export class TaskFlowService extends Service {
             waiting: {
               on: "person",
               who: "person",
-              why: `The workflow waits at "${view.pendingNodeId ?? "a block"}"`,
+              why: `The workflow waits at "${view.pendingNodeIds?.[0] ?? view.pendingNodeId ?? "a block"}"`,
             },
           },
           ...args

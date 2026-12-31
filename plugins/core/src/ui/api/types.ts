@@ -2236,6 +2236,8 @@ export interface WorkflowRunView {
   output?: string;
   pendingNodeId?: string;
   pendingOptions?: string[];
+  /** Every gate that still waits, in the order of the document. */
+  pendingNodeIds?: string[];
   error?: string;
   results: WorkflowBlockResult[];
   costByBlock: Record<string, WorkflowBlockCost>;

@@ -22,10 +22,12 @@ import {
 } from "./types";
 import { validateWorkflowDocument } from "./validation";
 import {
+  atOnceOf,
   DEFAULT_COMMAND_MINUTES,
   DEFAULT_RETRY_SECONDS,
   limitsOf,
 } from "./limits";
+import { pathsOf } from "./paths";
 import { WorkflowRunError, WorkflowValidationError } from "./errors";
 import {
   WORKFLOW_BLOCK_END_EVENT,
@@ -271,6 +273,37 @@ export interface WorkflowExecutorOptions {
    * live block as `pending`, and the resume accumulates onto that spend.
    */
   pauseAsked?: () => boolean;
+  /**
+   * @description Source of gate answers while the run goes on
+   * @summary A listener receives `(nodeId, decision)` for each answer given
+   * while the loop waits; an answer is taken when that gate is waiting and no
+   * answer was taken for it before.
+   */
+  answers?: {
+    onAnswer(listener: (nodeId: string, decision: string) => void): () => void;
+  };
+  /**
+   * @description Called when a gate begins to wait or is answered while the
+   * loop goes on, with the state as it is
+   * @summary Lets the service store the `pendingNodeIds` of a run that is
+   * still `running`, together with its state at that moment.
+   */
+  onGates?: (snapshot: WorkflowGateSnapshot) => void | Promise<void>;
+}
+
+/**
+ * @description State of a run at the moment a gate waits or is answered
+ * @summary Carries the run state and its waiting gates in the order of the
+ * document, so a service can store them while the run is still `running`.
+ * @interface WorkflowGateSnapshot
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+export interface WorkflowGateSnapshot {
+  state: WorkflowRunState;
+  pendingNodeIds: string[];
+  pendingNodeId?: string;
+  pendingOptions?: string[];
 }
 
 /**
@@ -287,6 +320,8 @@ export interface WorkflowExecutionResult {
   state: WorkflowRunState;
   pendingNodeId?: string;
   pendingOptions?: string[];
+  /** Every gate that still waits, in the order of the document. */
+  pendingNodeIds?: string[];
   error?: string;
   costByBlock: Record<string, WorkflowBlockCost>;
   totalCost: number;
@@ -567,6 +602,16 @@ function waitForRetry(
 }
 
 /**
+ * @description Internal error marking a block aborted because another path failed
+ * @summary Never leaves the executor; it lets the block record the stop text
+ * without taking its route `failed` and without a new try.
+ * @class BlockStoppedError
+ * @extends WorkflowRunError
+ * @category Workflow
+ */
+class BlockStoppedError extends WorkflowRunError {}
+
+/**
  * @description Execute a validated workflow document.
  * @summary Walks the topological order, running each reachable block by kind,
  * interpolating `{{...}}` templates, recording per-block cost through the
@@ -608,6 +653,7 @@ export async function executeWorkflow(
   for (const node of document.nodes) byId.set(node.id, node);
   const incoming = incomingEdges(document);
   const outgoing = outgoingEdges(document);
+  const paths = pathsOf(document);
   const prior = options.prior;
   const results: Record<string, WorkflowBlockResult> = Object.assign(
     Object.create(null),
@@ -619,7 +665,6 @@ export async function executeWorkflow(
     ...(prior?.variables ?? {}),
     ...(options.variables ?? {}),
   };
-  let lastOutput = prior?.lastOutput;
   const approvals = Object.assign(
     Object.create(null),
     options.approvals ?? {}
@@ -638,98 +683,220 @@ export async function executeWorkflow(
     }
   };
 
-  let pendingNodeId: string | undefined;
-  let pendingOptions: string[] | undefined;
-  let runError: string | undefined;
   let cancelled = false;
   let paused = false;
+  let pausedInRetry = false;
   let capUnknown = false;
+  let firstStop:
+    | { status: "failed" | "blocked"; error: string; nodeId: string }
+    | undefined;
+  let stopReason: string | undefined;
 
   const entry = validation.entry;
+  const memoPassed = new Map<string, string>();
+  const memoEntered = new Map<string, string>();
 
-  for (const nodeId of validation.order) {
-    if (options.signal?.aborted) {
-      cancelled = true;
-      break;
+  const passedOf = (nodeId: string): string => {
+    const cached = memoPassed.get(nodeId);
+    if (cached !== undefined) return cached;
+    const result = results[nodeId];
+    if (!result) return "";
+    let passed: string;
+    if (result.kind === "branch" || result.kind === "human") {
+      passed =
+        result.status === "succeeded" ? enteredOf(nodeId) : result.output ?? "";
+    } else {
+      passed = result.output ?? "";
     }
-    if (options.pauseAsked?.()) {
-      paused = true;
-      break;
+    if (
+      result.status !== "awaiting_human" &&
+      result.status !== "pending" &&
+      result.status !== "running"
+    ) {
+      memoPassed.set(nodeId, passed);
     }
-    const node = byId.get(nodeId);
-    if (!node) continue;
-    const previous = results[nodeId];
-    const edgesIn = incoming.get(nodeId) ?? [];
-    const reachable =
-      nodeId === entry ||
-      (edgesIn.length > 0 && edgesIn.some((edge) => taken.has(edgeKey(edge))));
+    return passed;
+  };
 
-    if (previous && previous.status !== "pending" && previous.status !== "running") {
-      if (previous.status === "awaiting_human" && !approvals[nodeId]) {
-        pendingNodeId = nodeId;
-        pendingOptions = gateOptions(node);
-        emit(WORKFLOW_GATE_EVENT, {
-          nodeId,
-          options: gateOptions(node),
-        });
-        break;
+  const enteredOf = (nodeId: string): string => {
+    const cached = memoEntered.get(nodeId);
+    if (cached !== undefined) return cached;
+    const takenIn = (incoming.get(nodeId) ?? []).filter((edge) =>
+      taken.has(edgeKey(edge))
+    );
+    let value: string;
+    if (!takenIn.length) {
+      value = input;
+    } else if (takenIn.length === 1) {
+      value = passedOf(takenIn[0].from);
+    } else {
+      value = takenIn
+        .map((edge) => {
+          const source = byId.get(edge.from);
+          const label = source?.label?.trim() || edge.from;
+          return `## ${label}\n${passedOf(edge.from)}`;
+        })
+        .join("\n\n");
+    }
+    memoEntered.set(nodeId, value);
+    return value;
+  };
+
+  const lastPassedOutput = (): string | undefined => {
+    let last: string | undefined = prior?.lastOutput;
+    for (const nodeId of validation.order) {
+      if (results[nodeId]?.status === "succeeded") {
+        last = passedOf(nodeId);
       }
-      if (previous.status === "awaiting_human" && approvals[nodeId]) {
-        delete results[nodeId];
-      } else {
-        if (previous.cost) costByBlock[nodeId] = { ...previous.cost };
-        if (previous.output !== undefined) lastOutput = previous.output;
-        if (previous.status === "blocked") {
-          runError = previous.error ?? "Workflow blocked";
-          break;
-        }
-        if (previous.status === "failed" && !previous.routed) {
-          runError = previous.error ?? "Workflow failed";
-          break;
-        }
-        continue;
+    }
+    return last;
+  };
+
+  const waitingGateIds = (): string[] =>
+    (document.nodes ?? [])
+      .filter((node) => results[node.id]?.status === "awaiting_human")
+      .map((node) => node.id);
+
+  const snapshotGates = async (): Promise<void> => {
+    if (!options.onGates) return;
+    const pendingNodeIds = waitingGateIds();
+    const first = pendingNodeIds[0];
+    const lastOutput = lastPassedOutput();
+    try {
+      await options.onGates({
+        state: {
+          variables: { ...variables },
+          ...(lastOutput !== undefined ? { lastOutput } : {}),
+          results: Object.fromEntries(
+            Object.entries(results).map(([key, value]) => [key, { ...value }])
+          ),
+          takenEdges: [...taken],
+        },
+        pendingNodeIds,
+        ...(first
+          ? {
+              pendingNodeId: first,
+              pendingOptions: gateOptions(byId.get(first)!),
+            }
+          : {}),
+      });
+    } catch {
+      void 0;
+    }
+  };
+
+  type BlockOutcome =
+    | { type: "succeeded" }
+    | { type: "failed-routed" }
+    | { type: "failed"; error: string }
+    | { type: "blocked"; error: string }
+    | { type: "gate" }
+    | { type: "paused" }
+    | { type: "cancelled" }
+    | { type: "stopped"; error: string };
+
+  const atWork = new Map<string, AbortController>();
+
+  const triggerStop = (
+    node: WorkflowBlock,
+    status: "failed" | "blocked",
+    error: string
+  ): void => {
+    if (firstStop) return;
+    firstStop = { status, error, nodeId: node.id };
+    const label = node.label?.trim() || node.id;
+    stopReason = `Stopped: "${label}" failed`;
+    for (const controller of atWork.values()) {
+      if (!controller.signal.aborted) {
+        controller.abort(new WorkflowRunError(stopReason));
       }
     }
+  };
 
-    if (!reachable) {
+  const stopText = (controller: AbortController): string | undefined =>
+    stopReason && controller.signal.aborted ? stopReason : undefined;
+
+  const resolveGate = async (
+    node: WorkflowBlock,
+    decision: string,
+    startedAt: number | undefined
+  ): Promise<BlockOutcome> => {
+    const nodeId = node.id;
+    delete approvals[nodeId];
+    if (!isApprovedGateDecision(node, decision)) {
+      const error = `Human gate "${nodeId}" was not approved`;
       results[nodeId] = {
         nodeId,
-        kind: node.kind as BlockKind,
-        status: "skipped",
+        kind: "human",
+        status: "blocked",
+        output: decision,
+        error,
+        ...(startedAt !== undefined ? { startedAt } : {}),
+        endedAt: nowOf(),
       };
-      continue;
+      emit(WORKFLOW_BLOCK_END_EVENT, { nodeId, status: "blocked" });
+      return { type: "blocked", error };
     }
+    results[nodeId] = {
+      nodeId,
+      kind: "human",
+      status: "succeeded",
+      output: decision,
+      ...(startedAt !== undefined ? { startedAt } : {}),
+      endedAt: nowOf(),
+    };
+    for (const edge of (outgoing.get(nodeId) ?? []).filter(
+      (edge) => edge.branch !== "failed"
+    )) {
+      taken.add(edgeKey(edge));
+    }
+    emit(WORKFLOW_BLOCK_END_EVENT, {
+      nodeId,
+      status: "succeeded",
+      kind: "human",
+    });
+    return { type: "succeeded" };
+  };
 
+  const runBlock = async (
+    node: WorkflowBlock,
+    controller: AbortController
+  ): Promise<BlockOutcome> => {
+    const nodeId = node.id;
+    const kind = node.kind as BlockKind;
     const startedAt = nowOf();
-    emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind: node.kind });
+    const entered = enteredOf(nodeId);
+    emit(WORKFLOW_BLOCK_START_EVENT, { nodeId, kind });
+    const previous = results[nodeId];
     const resumingPending = previous?.status === "pending";
     const cost =
-      resumingPending && previous?.cost
-        ? { ...previous.cost }
-        : emptyCost();
+      resumingPending && previous?.cost ? { ...previous.cost } : emptyCost();
     let output: string | undefined;
     let branchLabel: BranchLabel | undefined;
     let usage: LlmUsage | undefined;
     let attempts = resumingPending ? previous?.attempts ?? 0 : 0;
-    const kind = node.kind as BlockKind;
     const looped = kind === "llm" || kind === "agent" || kind === "command";
     const limits = looped ? limitsOf(node) : undefined;
     const tries = looped ? 1 + (limits?.retries ?? 0) : 1;
-    const caps = Boolean(limits?.capUsd !== undefined || document.capUsd !== undefined);
+    const caps = Boolean(
+      limits?.capUsd !== undefined || document.capUsd !== undefined
+    );
     const notePrice = (row: WorkflowCostRowLike): void => {
       if (!row.priceKnown && caps) capUnknown = true;
     };
+    const blockSignal = (): AbortSignal =>
+      options.signal
+        ? AbortSignal.any([controller.signal, options.signal])
+        : controller.signal;
 
-    const runAttempt = async (
-      trySignal: AbortSignal | undefined
-    ): Promise<void> => {
+    const runAttempt = async (trySignal: AbortSignal): Promise<void> => {
       if (kind === "command") {
         const handler = node.command
           ? options.commands?.get(node.command)
           : undefined;
         if (handler) {
           const resolved = await handler({
-            input: lastOutput ?? input,
+            input: entered,
             variables,
             block: node,
           });
@@ -742,9 +909,9 @@ export async function executeWorkflow(
         ) {
           const result = await options.runCommand(node, {
             input,
-            ...(lastOutput !== undefined ? { lastOutput } : {}),
+            lastOutput: entered,
             variables,
-            ...(trySignal ? { signal: trySignal } : {}),
+            signal: trySignal,
           });
           output = result.output;
         } else {
@@ -752,7 +919,7 @@ export async function executeWorkflow(
             node.message ?? node.command ?? "{{last}}",
             variables,
             input,
-            lastOutput
+            entered
           );
         }
         return;
@@ -778,18 +945,18 @@ export async function executeWorkflow(
           ? agent.systemPrompt
           : kind === "agent" && agent?.persona
             ? agent.persona
-            : interpolate(node.prompt, variables, input, lastOutput);
+            : interpolate(node.prompt, variables, input, entered);
       if (kind === "agent" && agent && !node.model && options.runAgent) {
         const template = node.prompt ?? "";
         const hasReference = /\{\{\s*(?:input|last|lastOutput)\s*\}\}/.test(
           template
         );
-        const interpolated = interpolate(template, variables, input, lastOutput);
+        const interpolated = interpolate(template, variables, input, entered);
         let prompt = hasReference
           ? interpolated
           : interpolated
-            ? `${interpolated}\n\n${lastOutput ?? input}`
-            : `${lastOutput ?? input}`;
+            ? `${interpolated}\n\n${entered}`
+            : `${entered}`;
         if (!prompt.trim()) prompt = "Do your work.";
         // The whole keeps its last 400,000 characters, the limit of a task request.
         if (prompt.length > MAX_TASK_PROMPT_CHARS) {
@@ -804,7 +971,7 @@ export async function executeWorkflow(
           agent,
           blockId: node.id,
           prompt,
-          ...(trySignal ? { signal: trySignal } : {}),
+          signal: trySignal,
           onChunk,
           ...(limits?.maxOutputTokens !== undefined
             ? { maxOutputTokens: limits.maxOutputTokens }
@@ -815,7 +982,7 @@ export async function executeWorkflow(
           addCost(cost, row);
           notePrice(row);
         }
-        output = result.output || lastOutput;
+        output = result.output || entered;
         return;
       }
       if (options.llm) {
@@ -835,19 +1002,25 @@ export async function executeWorkflow(
               : undefined;
         const buildRequest = (modelId: string): LlmRequest => ({
           model: modelId,
-          ...(trySignal ? { signal: trySignal } : {}),
+          signal: trySignal,
           ...(kind === "agent" && agent?.effort
             ? { reasoning: { effort: agent.effort } }
             : {}),
           ...(maxTokens !== undefined ? { maxTokens } : {}),
           messages: [
             ...(systemPrompt
-              ? [{ id: `system-${node.id}`, role: "system" as const, content: systemPrompt }]
+              ? [
+                  {
+                    id: `system-${node.id}`,
+                    role: "system" as const,
+                    content: systemPrompt,
+                  },
+                ]
               : []),
             {
               id: `user-${node.id}`,
               role: "user" as const,
-              content: lastOutput ?? input,
+              content: entered,
             },
           ],
         });
@@ -958,7 +1131,7 @@ export async function executeWorkflow(
           });
         }
         usage = response.usage;
-        output = streamed || messageText(response.message.content) || lastOutput;
+        output = streamed || messageText(response.message.content) || entered;
         if (options.cost) {
           const row = options.cost.record({
             provider: answeredProvider,
@@ -976,7 +1149,7 @@ export async function executeWorkflow(
         return;
       }
       if (node.response !== undefined) {
-        output = interpolate(node.response, variables, input, lastOutput);
+        output = interpolate(node.response, variables, input, entered);
         return;
       }
       throw new WorkflowRunError(
@@ -990,6 +1163,8 @@ export async function executeWorkflow(
           if (options.signal?.aborted) {
             throw new WorkflowRunError("Workflow cancelled");
           }
+          const stopped = stopText(controller);
+          if (stopped) throw new BlockStoppedError(stopped);
           if (
             (kind === "llm" || kind === "agent") &&
             document.capUsd !== undefined &&
@@ -1007,28 +1182,28 @@ export async function executeWorkflow(
             limits?.minutes ??
             (kind === "command" ? DEFAULT_COMMAND_MINUTES : undefined);
           let tryTimer: ReturnType<typeof setTimeout> | undefined;
-          let trySignal: AbortSignal | undefined = options.signal;
+          let trySignal: AbortSignal = blockSignal();
           let timeoutPromise: Promise<never> | undefined;
           let timeoutMessage: string | undefined;
           if (minutes !== undefined) {
-            const controller = new AbortController();
+            const timeoutController = new AbortController();
             const timeoutError = `This block took more than ${minutes} minutes`;
             timeoutPromise = new Promise<never>((_resolve, reject) => {
               tryTimer = setTimeout(() => {
                 timeoutMessage = timeoutError;
-                controller.abort(new WorkflowRunError(timeoutError));
+                timeoutController.abort(new WorkflowRunError(timeoutError));
                 reject(new WorkflowRunError(timeoutError));
               }, minutes * 60_000);
             });
             timeoutPromise.catch(() => undefined);
-            trySignal = options.signal
-              ? AbortSignal.any([options.signal, controller.signal])
-              : controller.signal;
+            trySignal = AbortSignal.any([trySignal, timeoutController.signal]);
           }
           let attemptError: string | undefined;
           try {
             const work = runAttempt(trySignal);
             await (timeoutPromise ? Promise.race([work, timeoutPromise]) : work);
+            const stoppedAfter = stopText(controller);
+            if (stoppedAfter) throw new BlockStoppedError(stoppedAfter);
             if (limits?.exit !== undefined) {
               if (!evaluateCondition(limits.exit, variables, input, output)) {
                 throw new WorkflowRunError("The exit condition was not met");
@@ -1038,6 +1213,8 @@ export async function executeWorkflow(
             if (options.signal?.aborted) {
               throw new WorkflowRunError("Workflow cancelled");
             }
+            const stoppedAfter = stopText(controller);
+            if (stoppedAfter) throw new BlockStoppedError(stoppedAfter);
             attemptError =
               timeoutMessage ??
               (error instanceof Error ? error.message : String(error));
@@ -1064,14 +1241,18 @@ export async function executeWorkflow(
             });
             const waited = await waitForRetry(
               limits?.retrySeconds ?? DEFAULT_RETRY_SECONDS,
-              options.signal,
+              blockSignal(),
               options.pauseAsked
             );
             if (waited === "aborted") {
+              if (options.signal?.aborted) {
+                throw new WorkflowRunError("Workflow cancelled");
+              }
+              const stoppedAfter = stopText(controller);
+              if (stoppedAfter) throw new BlockStoppedError(stoppedAfter);
               throw new WorkflowRunError("Workflow cancelled");
             }
             if (waited === "paused") {
-              paused = true;
               results[nodeId] = {
                 nodeId,
                 kind: node.kind as BlockKind,
@@ -1086,15 +1267,14 @@ export async function executeWorkflow(
                 status: "pending",
                 kind: node.kind,
               });
-              break;
+              return { type: "paused" };
             }
             continue;
           }
           throw new WorkflowRunError(attemptError);
         }
-        if (paused) break;
       } else if (kind === "trigger") {
-        output = input;
+        output = entered;
         for (const [key, value] of Object.entries(node.config ?? {})) {
           if (FORBIDDEN_PATH_SEGMENTS.has(key)) continue;
           if (Object.prototype.hasOwnProperty.call(variables, key)) continue;
@@ -1105,50 +1285,35 @@ export async function executeWorkflow(
           node.condition,
           variables,
           input,
-          lastOutput
+          entered
         );
         branchLabel = decision ? "true" : "false";
         output = String(decision);
       } else if (kind === "parallel" || kind === "merge") {
-        output = lastOutput ?? input;
+        output = entered;
       } else if (kind === "notify") {
-        output = interpolate(node.message ?? "{{last}}", variables, input, lastOutput);
+        output = interpolate(
+          node.message ?? "{{last}}",
+          variables,
+          input,
+          entered
+        );
         emit(WORKFLOW_NOTIFY_EVENT, { nodeId, message: output });
       } else if (kind === "human") {
         const decision = approvals[nodeId];
-        if (!decision) {
+        if (decision === undefined) {
           results[nodeId] = {
             nodeId,
             kind,
             status: "awaiting_human",
             startedAt,
           };
-          pendingNodeId = nodeId;
-          pendingOptions = gateOptions(node);
-          emit(WORKFLOW_GATE_EVENT, {
-            nodeId,
-            options: pendingOptions,
-          });
-          break;
+          const gate = gateOptions(node);
+          emit(WORKFLOW_GATE_EVENT, { nodeId, options: gate });
+          await snapshotGates();
+          return { type: "gate" };
         }
-        if (!isApprovedGateDecision(node, decision)) {
-          results[nodeId] = {
-            nodeId,
-            kind,
-            status: "blocked",
-            output: decision,
-            error: `Human gate "${nodeId}" was not approved`,
-            startedAt,
-            endedAt: nowOf(),
-          };
-          emit(WORKFLOW_BLOCK_END_EVENT, {
-            nodeId,
-            status: "blocked",
-          });
-          runError = `Human gate "${nodeId}" was not approved`;
-          break;
-        }
-        output = decision;
+        return await resolveGate(node, decision, startedAt);
       } else {
         throw new WorkflowRunError(`Unsupported block kind "${kind}"`);
       }
@@ -1167,7 +1332,6 @@ export async function executeWorkflow(
         endedAt,
       };
       if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
-      lastOutput = output;
       const outgoingForNode = (outgoing.get(nodeId) ?? []).filter(
         (edge) => edge.branch !== "failed"
       );
@@ -1185,10 +1349,10 @@ export async function executeWorkflow(
         status: "succeeded",
         kind: node.kind,
       });
+      return { type: "succeeded" };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       if (options.signal?.aborted) {
-        cancelled = true;
         results[nodeId] = {
           nodeId,
           kind: node.kind as BlockKind,
@@ -1206,7 +1370,28 @@ export async function executeWorkflow(
           kind: node.kind,
           error: "Workflow cancelled",
         });
-        break;
+        return { type: "cancelled" };
+      }
+      const stopped = stopText(controller);
+      if (error instanceof BlockStoppedError || stopped) {
+        const text = stopped ?? (error instanceof Error ? error.message : String(error));
+        results[nodeId] = {
+          nodeId,
+          kind: node.kind as BlockKind,
+          status: "failed",
+          error: text,
+          ...(attempts > 0 ? { attempts } : {}),
+          startedAt,
+          endedAt: nowOf(),
+          ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
+        };
+        if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
+        emit(WORKFLOW_BLOCK_END_EVENT, {
+          nodeId,
+          status: "failed",
+          error: text,
+        });
+        return { type: "stopped", error: text };
       }
       const failedEdge = (outgoing.get(nodeId) ?? []).find(
         (edge) => edge.branch === "failed"
@@ -1226,14 +1411,13 @@ export async function executeWorkflow(
         };
         if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
         taken.add(edgeKey(failedEdge));
-        lastOutput = message;
         emit(WORKFLOW_BLOCK_END_EVENT, {
           nodeId,
           status: "failed",
           error: message,
           routed: true,
         });
-        continue;
+        return { type: "failed-routed" };
       }
       results[nodeId] = {
         nodeId,
@@ -1246,14 +1430,181 @@ export async function executeWorkflow(
         ...(cost.calls > 0 ? { cost: { ...cost } } : {}),
       };
       if (cost.calls > 0) costByBlock[nodeId] = { ...cost };
-      runError = message;
       emit(WORKFLOW_BLOCK_END_EVENT, {
         nodeId,
         status: "failed",
         error: message,
       });
+      return { type: "failed", error: message };
+    }
+  };
+
+  let wakeResolve: (() => void) | undefined;
+  let wakePending = false;
+  const wake = (): void => {
+    if (wakeResolve) {
+      const resolve = wakeResolve;
+      wakeResolve = undefined;
+      resolve();
+    } else {
+      wakePending = true;
+    }
+  };
+  const waitWake = (): Promise<void> => {
+    if (wakePending) {
+      wakePending = false;
+      return Promise.resolve();
+    }
+    return new Promise<void>((resolve) => {
+      wakeResolve = resolve;
+    });
+  };
+
+  const isEnded = (result: WorkflowBlockResult): boolean =>
+    result.status === "succeeded" ||
+    result.status === "skipped" ||
+    result.status === "failed" ||
+    result.status === "blocked";
+
+  const canStart = (nodeId: string): boolean => {
+    for (const other of atWork.keys()) {
+      if (!paths.together(nodeId, other)) return false;
+    }
+    for (const gateId of waitingGateIds()) {
+      if (gateId === nodeId) continue;
+      if (!paths.together(nodeId, gateId)) return false;
+    }
+    for (const parallelId of paths.above(nodeId)) {
+      const limit = atOnceOf(byId.get(parallelId));
+      let count = 0;
+      for (const other of atWork.keys()) {
+        if (paths.above(other).includes(parallelId)) count += 1;
+      }
+      if (count >= limit) return false;
+    }
+    return true;
+  };
+
+  const applyOutcome = (node: WorkflowBlock, outcome: BlockOutcome): void => {
+    if (outcome.type === "failed") {
+      triggerStop(node, "failed", outcome.error);
+    } else if (outcome.type === "blocked") {
+      triggerStop(node, "blocked", outcome.error);
+    } else if (outcome.type === "paused") {
+      pausedInRetry = true;
+    }
+  };
+
+  const launch = (node: WorkflowBlock): void => {
+    const controller = new AbortController();
+    atWork.set(node.id, controller);
+    void runBlock(node, controller)
+      .catch(
+        (error: unknown): BlockOutcome => ({
+          type: "failed",
+          error: error instanceof Error ? error.message : String(error),
+        })
+      )
+      .then((outcome) => {
+        atWork.delete(node.id);
+        applyOutcome(node, outcome);
+        wake();
+      });
+  };
+
+  const onAbort = (): void => {
+    cancelled = true;
+    wake();
+  };
+  if (options.signal) {
+    if (options.signal.aborted) cancelled = true;
+    else options.signal.addEventListener("abort", onAbort, { once: true });
+  }
+  const stopAnswers = options.answers?.onAnswer((nodeId, decision) => {
+    const result = results[nodeId];
+    if (result?.status !== "awaiting_human") return;
+    if (approvals[nodeId] !== undefined) return;
+    approvals[nodeId] = decision;
+    wake();
+  });
+
+  try {
+    for (;;) {
+      if (options.signal?.aborted) cancelled = true;
+
+      for (const nodeId of validation.order) {
+        const result = results[nodeId];
+        if (
+          result?.status === "awaiting_human" &&
+          approvals[nodeId] !== undefined
+        ) {
+          const node = byId.get(nodeId);
+          if (!node) continue;
+          const outcome = await resolveGate(
+            node,
+            approvals[nodeId],
+            result.startedAt
+          );
+          if (outcome.type === "blocked") {
+            triggerStop(node, "blocked", outcome.error);
+          } else {
+            await snapshotGates();
+          }
+        }
+      }
+
+      const stopping =
+        cancelled ||
+        !!firstStop ||
+        pausedInRetry ||
+        !!options.pauseAsked?.();
+      if (!stopping) {
+        for (const nodeId of validation.order) {
+          if (options.pauseAsked?.()) break;
+          const node = byId.get(nodeId);
+          if (!node) continue;
+          if (atWork.has(nodeId)) continue;
+          const result = results[nodeId];
+          if (result && result.status === "awaiting_human") continue;
+          if (result && isEnded(result)) continue;
+          const edgesIn = incoming.get(nodeId) ?? [];
+          const ready = edgesIn.every((edge) => {
+            const source = results[edge.from];
+            return !!source && isEnded(source);
+          });
+          if (!ready) continue;
+          const takenIn = edgesIn.filter((edge) => taken.has(edgeKey(edge)));
+          if (nodeId !== entry && takenIn.length === 0) {
+            results[nodeId] = {
+              nodeId,
+              kind: node.kind as BlockKind,
+              status: "skipped",
+            };
+            continue;
+          }
+          if (!canStart(nodeId)) continue;
+          launch(node);
+        }
+      }
+
+      if (atWork.size > 0) {
+        await waitWake();
+        continue;
+      }
+
+      if (cancelled) break;
+      if (firstStop) break;
+      const gates = waitingGateIds();
+      if (gates.length > 0) break;
+      if (pausedInRetry || options.pauseAsked?.()) {
+        paused = true;
+        break;
+      }
       break;
     }
+  } finally {
+    if (options.signal) options.signal.removeEventListener("abort", onAbort);
+    stopAnswers?.();
   }
 
   const cancelReason = cancelled ? cancellationReason(options.signal) : undefined;
@@ -1263,15 +1614,45 @@ export async function executeWorkflow(
     });
   }
 
+  if (!firstStop) {
+    for (const nodeId of validation.order) {
+      const result = results[nodeId];
+      if (!result) continue;
+      if (result.status === "blocked") {
+        firstStop = {
+          status: "blocked",
+          error: result.error ?? "Workflow blocked",
+          nodeId,
+        };
+        break;
+      }
+      if (result.status === "failed" && !result.routed) {
+        firstStop = {
+          status: "failed",
+          error: result.error ?? "Workflow failed",
+          nodeId,
+        };
+        break;
+      }
+    }
+  }
+
+  const pendingNodeIds = waitingGateIds();
+  const pendingNodeId = pendingNodeIds[0];
+  const pendingOptions = pendingNodeId
+    ? gateOptions(byId.get(pendingNodeId)!)
+    : undefined;
+
   const resultList = Object.values(results);
   let status: WorkflowRunStatus = "succeeded";
   if (cancelled) status = "cancelled";
-  else if (paused) status = "paused";
-  else if (pendingNodeId) status = "awaiting_human";
-  else if (resultList.some((entry) => entry.status === "blocked")) status = "blocked";
+  else if (firstStop) status = firstStop.status;
+  else if (pendingNodeIds.length) status = "awaiting_human";
+  else if (paused || pausedInRetry) status = "paused";
+  else if (resultList.some((entry) => entry.status === "blocked"))
+    status = "blocked";
   else if (resultList.some((entry) => entry.status === "failed" && !entry.routed))
     status = "failed";
-  else if (runError) status = "failed";
 
   let totalCost = 0;
   let totalTokens = 0;
@@ -1281,6 +1662,9 @@ export async function executeWorkflow(
     totalTokens += entry.inputTokens + entry.outputTokens;
     currency = entry.currency || currency;
   }
+
+  const lastOutput = lastPassedOutput();
+  const runError = firstStop?.error;
 
   return {
     status,
@@ -1292,6 +1676,7 @@ export async function executeWorkflow(
     },
     ...(pendingNodeId ? { pendingNodeId } : {}),
     ...(pendingOptions ? { pendingOptions } : {}),
+    ...(pendingNodeIds.length ? { pendingNodeIds } : {}),
     ...(runError
       ? { error: runError }
       : cancelled

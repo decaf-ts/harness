@@ -127,6 +127,7 @@ export class WorkflowVersion extends Model {
  * @summary Keeps the document revision that was executed, the current
  * {@link WorkflowRunStatus}, the per-block results, and aggregated cost/token
  * totals. A run paused at a human gate stores `pendingNodeId`/`pendingOptions`
+ * (and `pendingNodeIds`, every gate that waits, in the order of the document)
  * and is resumed via {@link WorkflowService.resume}. `version` is the
  * optimistic-concurrency token the resume claim compares, and `claimedAt` is the
  * lease timestamp that lets a later resume reclaim a run orphaned by a crashed
@@ -223,6 +224,11 @@ export class WorkflowRun extends Model {
   @list(() => String)
   @column("pending_options")
   pendingOptions?: string[];
+
+  /** Every gate that still waits, in the order of the document. */
+  @list(() => String)
+  @column("pending_node_ids")
+  pendingNodeIds?: string[];
 
   @column("error")
   error?: string;

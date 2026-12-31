@@ -480,7 +480,9 @@ describe("WorkflowService resume atomic CAS (SAA-3344 / F-3)", () => {
         await sleep(250);
         const stored = JSON.parse(readFileSync(recordFile, "utf8")).record;
         expect(stored.status).toBe("awaiting_human");
-        expect(stored.version).toBe(observed + 1);
+        // The gate stored the running snapshot first (observed + 1), so the
+        // stale winner lost there and the terminal write is the next version.
+        expect(stored.version).toBe(observed + 2);
       } finally {
         await unit.dispose();
         await removeDir(root);

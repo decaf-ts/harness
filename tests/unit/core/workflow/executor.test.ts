@@ -164,8 +164,8 @@ describe("executeWorkflow (unit)", () => {
     expect(resumed.state.results.human.status).toBe("succeeded");
     expect(resumed.state.results.command.status).toBe("succeeded");
     expect(resumed.state.results.notify.status).toBe("succeeded");
-    expect(resumed.state.results.command.output).toBe("ran approve");
-    expect(resumed.state.results.notify.output).toBe("done: ran approve");
+    expect(resumed.state.results.command.output).toBe("ran llm-output");
+    expect(resumed.state.results.notify.output).toBe("done: ran llm-output");
     expect(llm.stream).toHaveBeenCalledTimes(1);
     expect(cost.record).not.toHaveBeenCalled();
     expect(resumed.totalCost).toBeCloseTo(0.25);
