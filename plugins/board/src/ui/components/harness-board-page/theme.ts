@@ -82,6 +82,9 @@
  * @property {string} drawerText - Drawer description body text.
  * @property {string} mono - Monospace value text.
  * @property {string} drawerActions - Bottom action row of the drawer.
+ * @property {string} sectionActions - Action row at the right of a drawer section, without `mt-auto`.
+ * @property {string} budgetRow - Row of the state of the pull request and its address.
+ * @property {string} link - Inline link of the drawer.
  * @property {Readonly<Record<'agent' | 'workflow' | 'chat', string>>} routeTone - Colour-only
  * route-kind chip per `routeKind` result, composed over the colourless `routeChip` base.
  * @property {Readonly<Record<'done' | 'in_progress', string>>} nodeTone - Complete subtask graph
@@ -151,6 +154,9 @@ export interface IHarnessBoardPageTheme {
   readonly drawerText: string;
   readonly mono: string;
   readonly drawerActions: string;
+  readonly sectionActions: string;
+  readonly budgetRow: string;
+  readonly link: string;
   readonly routeTone: Readonly<Record<'agent' | 'workflow' | 'chat', string>>;
   readonly nodeTone: Readonly<Record<'done' | 'in_progress', string>>;
   readonly nodeIcon: Readonly<Record<'done' | 'in_progress', string>>;
@@ -241,6 +247,9 @@ export const harnessBoardPageTheme = {
     'm-0 text-xs leading-normal text-gray-500 dark:text-gray-400',
   mono: 'font-mono text-gray-500 dark:text-gray-400',
   drawerActions: 'mt-auto flex flex-wrap justify-end gap-1.5',
+  sectionActions: 'flex flex-wrap justify-end gap-1.5',
+  budgetRow: 'flex items-center justify-between gap-2',
+  link: 'underline',
   routeTone: {
     agent:
       'bg-secondary-light-100 text-secondary-light-700 dark:bg-secondary-light-500/15 dark:text-secondary-light-300',

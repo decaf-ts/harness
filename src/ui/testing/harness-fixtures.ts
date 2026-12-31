@@ -50,6 +50,7 @@ import type {
   SessionSummary,
   TaskGraphView,
   TaskPriority,
+  TaskPullRequestView,
   TaskRouteCurrentView,
   TaskRouteView,
   TaskStatus,
@@ -122,6 +123,10 @@ export type HarnessApiMethod =
   | 'taskDependencies'
   | 'taskThread'
   | 'taskEvidence'
+  | 'taskPullRequest'
+  | 'checkTaskPullRequest'
+  | 'sendTaskPullRequest'
+  | 'finishTaskPullRequest'
   | 'taskCostLeft'
   | 'requestTaskChanges'
   | 'messageTask'
@@ -1296,6 +1301,34 @@ export function createHarnessApi<S = HarnessApiStub>(
     taskDependencies: spy(() => of([])),
     taskThread: spy(() => of({ rows: [], more: false })),
     taskEvidence: spy(() => of({ checks: [], verdicts: [] })),
+    taskPullRequest: spy(() =>
+      of({
+        host: 'github.com',
+        repository: 'o/r',
+        number: 42,
+        url: 'https://github.com/o/r/pull/42',
+        checks: 'none',
+        conflict: false,
+        failed: [],
+        unsentTotal: 0,
+        unsent: [],
+      } satisfies TaskPullRequestView)
+    ),
+    checkTaskPullRequest: spy(() =>
+      of({
+        host: 'github.com',
+        repository: 'o/r',
+        number: 42,
+        url: 'https://github.com/o/r/pull/42',
+        checks: 'none',
+        conflict: false,
+        failed: [],
+        unsentTotal: 0,
+        unsent: [],
+      } satisfies TaskPullRequestView)
+    ),
+    sendTaskPullRequest: spy(() => of(taskView({ id: 'task-1', title: 'Task', status: 'in_review' }))),
+    finishTaskPullRequest: spy(() => of(taskView({ id: 'task-1', title: 'Task', status: 'done' }))),
     taskCostLeft: spy(() => of({ known: false, spent: 0, counted: 0, uncounted: 0 })),
     requestTaskChanges: spy(() => of(taskView({ id: 'changes', title: 'Changes asked', status: 'in_progress' }))),
     answerTaskQuestion: spy(() => of({ answered: true })),

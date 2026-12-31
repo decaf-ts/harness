@@ -62,6 +62,7 @@ import type {
   TaskEvidence,
   TaskGraphView,
   TaskMessageView,
+  TaskPullRequestView,
   TaskThreadPage,
   TaskRouteCurrentView,
   TaskRouteView,
@@ -714,6 +715,62 @@ export class HarnessUiApi {
    */
   taskEvidence(id: string): Observable<TaskEvidence> {
     return this.http.get<TaskEvidence>(this.url(`/tasks/${encodeURIComponent(id)}/evidence`));
+  }
+
+  /**
+   * @description Read the pull request of a task as the drawer shows it
+   * @param {string} id - the task id.
+   * @return {Observable<TaskPullRequestView>} the last reading and what is kept for the person.
+   * @method
+   */
+  taskPullRequest(id: string): Observable<TaskPullRequestView> {
+    return this.http.get<TaskPullRequestView>(this.url(`/tasks/${encodeURIComponent(id)}/pull-request`));
+  }
+
+  /**
+   * @description Read the pull request of a task now
+   * @param {string} id - the task id.
+   * @return {Observable<TaskPullRequestView>} the view after the reading.
+   * @method
+   */
+  checkTaskPullRequest(id: string): Observable<TaskPullRequestView> {
+    return this.http.post<TaskPullRequestView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/pull-request/check`),
+      {}
+    );
+  }
+
+  /**
+   * @description Send the rows kept for the person to who works on the task
+   * @param {string} id - the task id.
+   * @param {readonly string[]} ids - ids of the rows kept for the person.
+   * @param {HarnessApprovalHeaders} [approval] - human approval headers.
+   * @return {Observable<TaskView>} the task after the sending.
+   * @method
+   */
+  sendTaskPullRequest(
+    id: string,
+    ids: readonly string[],
+    approval?: HarnessApprovalHeaders
+  ): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/pull-request/send`),
+      { ids },
+      this.approvalOptions(approval)
+    );
+  }
+
+  /**
+   * @description Finish a task in review without waiting for its pull request
+   * @param {string} id - the task id.
+   * @return {Observable<TaskView>} the done task.
+   * @method
+   */
+  finishTaskPullRequest(id: string): Observable<TaskView> {
+    return this.http.post<TaskView>(
+      this.url(`/tasks/${encodeURIComponent(id)}/pull-request/finish`),
+      {}
+    );
   }
 
   /**

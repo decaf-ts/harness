@@ -13,7 +13,12 @@ work, with canonical columns and a local board source.
   `/orchestration/<workspace>?sessionId=<id>`.
 - Contributes the board page (`HarnessBoardPage`), its new-task window
   (`DcfHarnessBoardNewTaskComponent`) and the orchestration views
-  (`DcfHarnessBoardViewsComponent`).
+  (`DcfHarnessBoardViewsComponent`). A card whose task has `pullRequest` shows
+  how it stands (`pullRequestTone` of `src/ui/helpers/pull-request.ts`, from
+  `pullRequestNow`); the drawer (`DcfHarnessBoardTaskService`) reads
+  `GET /tasks/:id/pull-request` and shows the state, the failed checks, when it
+  was read or why not, the rows kept for the person ("Send to the agent") and
+  the orders "Check now" and "Finish without waiting".
 - Announces a task that waits for the person outside the page: `DcfHarnessBoardWaitingNoticesService`
   (`src/ui/services/waiting-notices.service.ts`, started and stopped by `BoardPlugin.start()`) does
   nothing while the page is in front; when it leaves the front, with `Notification.permission === "granted"`

@@ -50,6 +50,36 @@
         "note": "{time}: {text}",
         "model": "On {model}"
       },
+      "pr": {
+        "title": "Pull request",
+        "openSite": "Open on the site",
+        "details": "Details",
+        "readAt": "Read {time}",
+        "never": "Not read yet",
+        "keptFrom": "From {name}, not sent to the agent",
+        "keptProgram": "Not sent to the agent",
+        "keptMore": "{n} older ones are in \"What was said\".",
+        "send": "Send to the agent",
+        "check": "Check now",
+        "finish": "Finish without waiting",
+        "finishQuestion": "Finish this task? The pull request stays open on the site, and nothing more of it is followed.",
+        "loadError": "The pull request could not be loaded.",
+        "merged": "PR #{n} merged",
+        "closed": "PR #{n} closed",
+        "conflict": "PR #{n} conflicts",
+        "failed": "PR #{n} checks failed",
+        "pending": "PR #{n} checks running",
+        "changes": "PR #{n} changes asked",
+        "approved": "PR #{n} approved",
+        "open": "PR #{n} open",
+        "problem": {
+          "no-program": "It cannot be read: the program gh is not installed.",
+          "signed-out": "It cannot be read: sign in with gh auth login.",
+          "unreachable": "The site did not answer. It tries again by itself.",
+          "not-found": "It was not found, or your account does not see it.",
+          "git-off": "The Git plugin is off. Turn it on to follow it."
+        }
+      },
       "route": {
         "noWorkspace": "This task has no workspace, so its conversation cannot be opened."
       },

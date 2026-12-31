@@ -32,8 +32,12 @@ import { TaskRoutingService } from "../../../src/backend/core/task/TaskRoutingSe
 import type { TaskService } from "../../../src/backend/core/task/TaskService";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import type { WorkspaceRegistry } from "../../../src/backend/core/workspace/WorkspaceRegistry";
-import { DEVICE_ROUTES } from "../../../src/shared/remote/device-routes";
-import { BOARD_UPDATES, CONNECTION_TYPE } from "../../../src/shared/updates";
+import {
+  DEVICE_ROUTES,
+  assertDeviceRoute,
+  deviceMayObserveTopic,
+} from "../../../src/shared/remote/device-routes";
+import { BOARD_UPDATES, CONNECTION_TYPE, updateTopic } from "../../../src/shared/updates";
 import { ConnectionAdapter } from "../../../plugins/core/src/ui/connection/ConnectionAdapter";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../src/backend/core/config";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
@@ -927,6 +931,10 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/decompose", { items: [{ title: "x" }] }],
       ["GET", "/tasks/missing/thread"],
       ["GET", "/tasks/missing/evidence"],
+      ["GET", "/tasks/missing/pull-request"],
+      ["POST", "/tasks/missing/pull-request/check"],
+      ["POST", "/tasks/missing/pull-request/send", { ids: ["x"] }],
+      ["POST", "/tasks/missing/pull-request/finish"],
       ["GET", "/tasks/missing/dependencies"],
       ["POST", "/tasks/missing/dependencies", { dependsOnTaskIds: [] }],
       ["GET", "/tasks/missing/route"],
@@ -963,6 +971,10 @@ describe("the lead of a team on the real server", () => {
       ["POST", "/tasks/missing/decompose", { items: [{ title: "x" }] }],
       ["GET", "/tasks/missing/thread"],
       ["GET", "/tasks/missing/evidence"],
+      ["GET", "/tasks/missing/pull-request"],
+      ["POST", "/tasks/missing/pull-request/check"],
+      ["POST", "/tasks/missing/pull-request/send", { ids: ["x"] }],
+      ["POST", "/tasks/missing/pull-request/finish"],
       ["GET", "/tasks/missing/dependencies"],
       ["POST", "/tasks/missing/dependencies", { dependsOnTaskIds: [] }],
       ["GET", "/tasks/missing/route"],
@@ -997,6 +1009,8 @@ describe("the lead of a team on the real server", () => {
       ["POST", `/tasks/${todo.body.id}/questions/missing-row/answer`, {}],
       ["POST", "/tasks/missing/request-changes", { text: "" }],
       ["POST", "/tasks/missing/request-changes", { text: "x".repeat(20_001) }],
+      ["POST", `/tasks/${todo.body.id}/pull-request/send`, { ids: [] }],
+      ["POST", `/tasks/${todo.body.id}/pull-request/send`, { ids: "x" }],
       ["GET", "/tasks/missing/thread?limit=0"],
       ["GET", "/tasks/missing/thread?limit=500"],
       ["POST", `/tasks/${todo.body.id}/plan/preview`, {}],
@@ -1149,11 +1163,70 @@ describe("the lead of a team on the real server", () => {
         "POST /tasks/:id/plan/apply",
         () => taskController.applyPlan(todo.body.id, { tasks: [], token: "x" }, headers),
       ],
+      [
+        "POST /tasks/:id/pull-request/check",
+        () => taskController.checkPullRequest(todo.body.id, headers),
+      ],
+      [
+        "POST /tasks/:id/pull-request/send",
+        () =>
+          taskController.sendPullRequest(
+            todo.body.id,
+            { ids: ["x"] },
+            headers
+          ),
+      ],
+      [
+        "POST /tasks/:id/pull-request/finish",
+        () => taskController.finishPullRequest(todo.body.id, headers),
+      ],
     ];
     for (const [label, run] of refused) {
       const error = await rejection(Promise.resolve().then(run));
       expect(error?.code, label).toBe(403);
     }
+    expect(
+      DEVICE_ROUTES.some(
+        (rule) =>
+          rule.method === "GET" && rule.path === "/tasks/:id/pull-request"
+      )
+    ).toBe(true);
+    expect(
+      deviceMayObserveTopic(limited, updateTopic(BOARD_UPDATES, "all"))
+    ).toBe(true);
+    expect(() =>
+      assertDeviceRoute(limited, "GET", "/tasks/any-id/pull-request")
+    ).not.toThrow();
+    for (const [method, path] of [
+      ["POST", "/tasks/any-id/pull-request/check"],
+      ["POST", "/tasks/any-id/pull-request/send"],
+      ["POST", "/tasks/any-id/pull-request/finish"],
+    ] as const) {
+      expect(() => assertDeviceRoute(limited, method, path)).toThrow();
+    }
+    const followed = await tasks.create({
+      title: "Follow the pull request",
+      status: "in_review",
+      kind: "work",
+    });
+    await tasks.settle(followed.id, {
+      pullRequest: {
+        host: "github.com",
+        repository: "o/r",
+        number: 42,
+        url: "https://github.com/o/r/pull/42",
+      },
+    });
+    const reading = await flow.pullRequestView(followed.id);
+    expect(reading).toMatchObject({
+      host: "github.com",
+      repository: "o/r",
+      number: 42,
+      unsentTotal: 0,
+    });
+    const readRoute = await call("GET", `/tasks/${followed.id}/pull-request`);
+    expect(readRoute.status, readRoute.text).toBe(200);
+    expect(readRoute.body.number).toBe(42);
   });
 
   it("GET /graph gives the cost of a task and of its branch", async () => {

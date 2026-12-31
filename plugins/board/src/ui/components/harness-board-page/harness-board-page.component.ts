@@ -88,6 +88,8 @@ import type {
   HarnessCostTotals,
   TaskFinished,
   TaskMessageView,
+  TaskPullRequestBrief,
+  TaskPullRequestView,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
   BoardColumnView,
@@ -108,8 +110,14 @@ import type {
 import { BOARD_UPDATES } from "@decaf-ts/harness/shared";
 import type { AgentProfileView } from "@decaf-ts/harness/shared";
 import { DcfHarnessBoardNewTaskComponent } from "../new-task/new-task.component";
-import { HARNESS_BOARD_CONFIRM } from "../../helpers/confirm";
+import { HARNESS_BOARD_CONFIRM, HARNESS_BOARD_PR_FINISH } from "../../helpers/confirm";
 import { shortId, relativeTime } from "../../helpers/format";
+import {
+  pullRequestTone,
+  safeCheckLink,
+  safePullRequestLink,
+  type PullRequestTone,
+} from "../../helpers/pull-request";
 import { taskReason } from "../../helpers/reason";
 import { taskActions, type TaskAction } from "../../helpers/actions";
 import { conversationEntries } from "../../services/conversation.registry";
@@ -211,6 +219,7 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(EnvironmentInjector);
   private readonly confirmBoard = inject(HARNESS_BOARD_CONFIRM);
+  private readonly confirmPullRequestFinish = inject(HARNESS_BOARD_PR_FINISH);
   private readonly mediaService = inject(NgxMediaService);
   private readonly api = inject(HarnessUiApi);
   /** The shared approval question flow for a wide route. */
@@ -285,6 +294,8 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly changesText = signal("");
   /** Whether the request for changes is in flight. */
   readonly changesBusy = signal(false);
+  /** Whether an order on the pull request of the open task (check, send, finish) is in flight. */
+  readonly pullRequestBusy = signal(false);
   /** Message to the agent being written. */
   readonly messageText = signal("");
   /** Dollar limit typed in the drawer of the task. */
@@ -703,6 +714,7 @@ export class HarnessBoardPage implements IDecafComponent {
       this.budgetBusy.set(false);
       this.afterMergeValue.set(task?.afterMerge ?? "");
       this.afterMergeBusy.set(false);
+      this.pullRequestBusy.set(false);
     });
     effect(() => {
       this.drawer.open(this.selectedTask());
@@ -1591,6 +1603,98 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   /**
+   * @description Tone of the pull request badge of a card
+   * @param {TaskView} task - the card.
+   * @return {PullRequestTone | null} the tone, or `null` when the task has no pull request.
+   */
+  cardPullRequestTone(task: TaskView): PullRequestTone | null {
+    if (!task.pullRequest) return null;
+    return pullRequestTone(task.pullRequest.number, task.pullRequestNow);
+  }
+
+  /**
+   * @description Tone of the pull request badge of the drawer, from the view when it was read
+   * @summary The view of the drawer answers after "Check now" also before the board reads
+   * again; without it the brief of the task is used.
+   * @param {TaskView} task - the open task.
+   * @return {PullRequestTone | null} the tone, or `null` when the task has no pull request.
+   */
+  drawerPullRequestTone(task: TaskView): PullRequestTone | null {
+    if (!task.pullRequest) return null;
+    const view = this.drawer.pullRequest();
+    const number = view?.number ?? task.pullRequest.number;
+    const brief: TaskPullRequestBrief = view ?? task.pullRequestNow ?? { checks: "none", conflict: false };
+    return pullRequestTone(number, brief);
+  }
+
+  /**
+   * @description Text of a pull request tone in the current language
+   * @param {PullRequestTone} tone - badge colour, key and parameters.
+   * @return {string} the translated text.
+   */
+  pullRequestText(tone: PullRequestTone): string {
+    return this.translate.instant(tone.key, tone.params);
+  }
+
+  /**
+   * @description Safe link of the pull request of the open task
+   * @param {TaskView} task - the open task.
+   * @return {string | null} the address when it is https on the host of the pull request, else `null`.
+   */
+  pullRequestHref(task: TaskView): string | null {
+    const view = this.drawer.pullRequest();
+    const url = view?.url ?? task.pullRequest?.url;
+    const host = view?.host ?? task.pullRequest?.host ?? "";
+    return safePullRequestLink(url, host) ?? null;
+  }
+
+  /**
+   * @description Safe link of a failed check
+   * @param {string | undefined} url - the address of the check.
+   * @return {string | null} the address when it is https, else `null`.
+   */
+  checkHref(url: string | undefined): string | null {
+    return safeCheckLink(url) ?? null;
+  }
+
+  /**
+   * @description When the pull request was read, or why it cannot be read
+   * @param {TaskPullRequestView} view - the view of the drawer.
+   * @return {string} the translated line.
+   */
+  pullRequestReadText(view: TaskPullRequestView): string {
+    if (view.problem) {
+      return this.translate.instant(`harness.board.pr.problem.${view.problem}`);
+    }
+    if (view.readAt !== undefined) {
+      return this.translate.instant("harness.board.pr.readAt", {
+        time: relativeTime(view.readAt, this.translate),
+      });
+    }
+    return this.translate.instant("harness.board.pr.never");
+  }
+
+  /**
+   * @description Who kept a row of the pull request for the person
+   * @param {{ from?: string }} row - the kept row.
+   * @return {string} the translated line.
+   */
+  keptFromText(row: { from?: string }): string {
+    return row.from
+      ? this.translate.instant("harness.board.pr.keptFrom", { name: row.from })
+      : this.translate.instant("harness.board.pr.keptProgram");
+  }
+
+  /**
+   * @description Count of kept rows older than the ones the drawer lists, when there are any
+   * @param {TaskPullRequestView} view - the view of the drawer.
+   * @return {number} how many older rows exist.
+   */
+  keptMoreCount(view: TaskPullRequestView): number {
+    return Math.max(0, view.unsentTotal - view.unsent.length);
+  }
+
+  /**
    * @description Record the scope chosen in the board scope select.
    * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
    * @return {void}
@@ -2179,6 +2283,75 @@ export class HarnessBoardPage implements IDecafComponent {
         },
         error: (error: unknown) => {
           this.busy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+          this.reload();
+        },
+      });
+  }
+
+  /**
+   * @description Sends one row kept for the person to who works on the task
+   * @summary Goes by `requestWithApproval`: the credential is asked only when
+   * the server answers `401`. The board reads again after the order.
+   * @param {TaskView} task - the task.
+   * @param {{ id: string }} row - the kept row.
+   * @return {void}
+   */
+  sendKeptRow(task: TaskView, row: { id: string }): void {
+    if (this.pullRequestBusy()) return;
+    this.requestWithApproval(task, (approval) =>
+      approval
+        ? this.api.sendTaskPullRequest(task.id, [row.id], approval)
+        : this.api.sendTaskPullRequest(task.id, [row.id])
+    );
+  }
+
+  /**
+   * @description Reads the pull request of the task now and draws its answer
+   * @param {TaskView} task - the task.
+   * @return {void}
+   */
+  checkPullRequest(task: TaskView): void {
+    if (this.pullRequestBusy()) return;
+    this.pullRequestBusy.set(true);
+    this.actionError.set(null);
+    this.api
+      .checkTaskPullRequest(task.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (view) => {
+          this.pullRequestBusy.set(false);
+          this.drawer.setPullRequest(task.id, view);
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.pullRequestBusy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+          this.reload();
+        },
+      });
+  }
+
+  /**
+   * @description Asks before finishing the task without waiting for its pull request
+   * @param {TaskView} task - the task.
+   * @return {Promise<void>}
+   */
+  async finishPullRequest(task: TaskView): Promise<void> {
+    if (this.pullRequestBusy()) return;
+    if (!(await this.confirmPullRequestFinish(this.translate, this.injector))) return;
+    this.pullRequestBusy.set(true);
+    this.actionError.set(null);
+    this.api
+      .finishTaskPullRequest(task.id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.pullRequestBusy.set(false);
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.pullRequestBusy.set(false);
           this.actionError.set(harnessErrorMessage(error));
           this.reload();
         },
