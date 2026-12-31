@@ -1,4 +1,5 @@
 import "reflect-metadata";
+import { Logging } from "@decaf-ts/logging";
 import { chmodSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { mkdir } from "node:fs/promises";
@@ -1046,7 +1047,9 @@ describe("pull-request view against GitHub (unit)", () => {
     process.env.DEBUG = "1";
     process.env.GH_TOKEN = "ghp_secret_token_value";
     const savedLevel = process.env.LEVEL;
+    const savedConfigLevel = Logging.getConfig().level;
     process.env.LEVEL = "debug";
+    Logging.setConfig({ level: "debug" });
     const ctx = await setup();
     try {
       const secret = "fake-secret-pw";
@@ -1170,6 +1173,7 @@ describe("pull-request view against GitHub (unit)", () => {
       }
       if (savedLevel === undefined) delete process.env.LEVEL;
       else process.env.LEVEL = savedLevel;
+      Logging.setConfig({ level: savedConfigLevel });
     }
   });
 });

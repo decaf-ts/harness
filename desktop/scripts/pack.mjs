@@ -76,7 +76,7 @@ const EXCLUDED_PLUGINS = new Set(["dummy", "creator"]);
 const PINNED_DEPENDENCIES = Object.freeze({
   "node-pty": "1.2.0-beta.19",
   "@anthropic-ai/claude-agent-sdk": "0.3.358",
-  "@decaf-ts/for-os": "^1.2.0",
+  "@decaf-ts/for-os": "^1.2.1-0",
 });
 
 /** Root dependencies that belong to the browser page only and never travel in the pack. */
