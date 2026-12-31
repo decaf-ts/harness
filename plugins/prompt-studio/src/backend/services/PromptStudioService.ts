@@ -1071,6 +1071,121 @@ export class PromptStudioService extends Service {
     };
   }
 
+  /** Store the variables of a prompt (used by spec 2 and by tests). */
+  async setPromptVariables(
+    promptId: string,
+    variables: Record<string, string>,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioPromptView> {
+    await this.logCtx(args, "setPromptVariables", true);
+    const prompt = await this.requirePromptRow(promptId, ...args);
+    return this.withProjectQueue(prompt.projectId, async () => {
+      const current = await this.requirePromptRow(promptId, ...args);
+      const updated = await this.repo(PromptStudioPrompt).update(
+        new PromptStudioPrompt({
+          ...current,
+          variables: cloneJson(variables ?? {}),
+          updatedAt: Date.now(),
+        }),
+        ...(args as [])
+      );
+      return this.view(updated as PromptStudioPrompt, ...args);
+    });
+  }
+
+  /** Store the variables of a project. */
+  async setProjectVariables(
+    projectId: string,
+    variables: Record<string, string>,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioProject> {
+    await this.logCtx(args, "setProjectVariables", true);
+    await this.ensureProject(projectId, ...args);
+    return this.withProjectQueue(projectId, async () => {
+      const current = await this.readRow<PromptStudioProject>(
+        PromptStudioProject,
+        projectId,
+        ...args
+      );
+      const now = Date.now();
+      const row = new PromptStudioProject({
+        id: projectId,
+        variables: cloneJson(variables ?? {}),
+        createdAt: current?.createdAt ?? now,
+        updatedAt: now,
+      });
+      return current
+        ? this.repo(PromptStudioProject).update(row, ...(args as []))
+        : this.repo(PromptStudioProject).create(row, ...(args as []));
+    });
+  }
+
+  /** Create an evaluator with its first config version (used by spec 5 and by tests). */
+  async createEvaluator(
+    promptId: string,
+    input: {
+      name: string;
+      description?: string;
+      kind: string;
+      enabled?: boolean;
+      order?: number;
+      body?: string;
+    },
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioEvaluator> {
+    await this.logCtx(args, "createEvaluator", true);
+    const prompt = await this.requirePromptRow(promptId, ...args);
+    return this.withProjectQueue(prompt.projectId, async () => {
+      const id = `evaluator-${identifier()}`;
+      const now = Date.now();
+      const created = await this.repo(PromptStudioEvaluator).create(
+        new PromptStudioEvaluator({
+          id,
+          promptId,
+          name: input.name,
+          description: input.description ?? "",
+          kind: input.kind,
+          enabled: input.enabled !== false,
+          order: input.order ?? 0,
+          createdAt: now,
+          updatedAt: now,
+        }),
+        ...(args as [])
+      );
+      await this.saveVersionRow(id, input.body ?? "", ...(args as []));
+      return created as PromptStudioEvaluator;
+    });
+  }
+
+  /** Read the evaluators of a prompt with their latest config text. */
+  async listEvaluators(
+    promptId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<Array<Record<string, any>>> {
+    await this.logCtx(args, "listEvaluators", true);
+    const rows = (
+      await this.select<PromptStudioEvaluator>(PromptStudioEvaluator, ...args)
+    )
+      .filter((row) => row.promptId === promptId)
+      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
+    const versions = await this.latestVersions(
+      rows.map((row) => row.id),
+      ...args
+    );
+    return rows.map((row) => ({
+      id: row.id,
+      promptId: row.promptId,
+      name: row.name,
+      description: row.description,
+      kind: row.kind,
+      enabled: row.enabled,
+      order: row.order,
+      createdAt: row.createdAt,
+      updatedAt: row.updatedAt,
+      ...(versions.get(row.id) ? { text: versions.get(row.id)!.body } : {}),
+    }));
+  }
+
   /** Compose a prompt inside the project queue and freeze the completion fields. */
   async composeAndCreate(
     promptId: string,

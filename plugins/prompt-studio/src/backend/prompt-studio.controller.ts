@@ -105,6 +105,7 @@ export class PromptStudioController {
   }
 
   @Post("completions/:id/cancel")
+  @HttpCode(200)
   cancel(@Param("id") id: string): Promise<PromptStudioCompletionView> {
     return runs().cancel(id);
   }
