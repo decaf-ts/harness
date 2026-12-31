@@ -16,7 +16,9 @@ import { Service } from "@decaf-ts/core";
 import type { ApprovalAccessHeaders } from "@decaf-ts/harness-plugin-sdk/shared";
 import { BoardService } from "../../core/board/BoardService";
 import type { BoardColumnService } from "../../core/board/BoardColumnService";
-import type { BoardColumnDefinition } from "../../core/board/columns";
+import { placeOf, type BoardColumnDefinition } from "../../core/board/columns";
+import { ProjectService } from "../../core/project/ProjectService";
+import { TaskError } from "../../core/task/errors";
 import { BoardColumnRow } from "../../core/board/models";
 import { BoardSourceRegistry } from "../../core/board/BoardSourceRegistry";
 import type { SessionLogService } from "../../core/session/SessionLogService";
@@ -32,7 +34,12 @@ import { taskMovable } from "../../core/task/moveTask";
 import { orchestrationUsage } from "../../core/task/usage";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import { TaskService } from "../../core/task/TaskService";
-import { TASK_KINDS, type BoardView, type TaskStatus } from "../../core/task/types";
+import {
+  TASK_KINDS,
+  type BoardFilter,
+  type BoardView,
+  type TaskStatus,
+} from "../../core/task/types";
 import { requestIsLimitedDevice } from "../auth/approval-access";
 import { assertComputerOnly } from "../auth/limited-device";
 import {
@@ -92,6 +99,37 @@ async function boardWithApprovals(
   };
 }
 
+function parseNumber(value: unknown): number | undefined {
+  if (value === undefined || value === null || value === "") return undefined;
+  return Number(value);
+}
+
+function parseArchived(value: unknown): boolean {
+  return value === "true" || value === "1";
+}
+
+function boardFilter(query: {
+  projectId?: string;
+  workspaceId?: string;
+  sessionId?: string;
+  agentId?: string;
+  source?: string;
+  label?: string;
+  text?: string;
+  archived?: string;
+}): BoardFilter {
+  return {
+    projectId: query.projectId,
+    workspaceId: query.workspaceId,
+    sessionId: query.sessionId,
+    agentId: query.agentId,
+    source: query.source,
+    label: query.label,
+    text: query.text,
+    archived: parseArchived(query.archived),
+  };
+}
+
 function sources(): BoardSourceRegistry {
   return Service.get<BoardSourceRegistry>("harness-board-sources");
 }
@@ -119,18 +157,154 @@ export class BoardController {
 
   /**
    * @description Aggregate board view for the optional project, workspace or conversation.
+   * @summary Accepts the filters `agentId`, `source`, `label` and `text`, `archived` for the
+   * cards put away and `limit` from 1 to 200 (50 when absent).
    */
   @Get("board")
   async view(
     @Query("projectId") projectId?: string,
     @Query("workspaceId") workspaceId?: string,
-    @Query("sessionId") sessionId?: string
+    @Query("sessionId") sessionId?: string,
+    @Query("agentId") agentId?: string,
+    @Query("source") source?: string,
+    @Query("label") label?: string,
+    @Query("text") text?: string,
+    @Query("archived") archived?: string,
+    @Query("limit") limit?: string
   ) {
+    const filter = boardFilter({
+      projectId,
+      workspaceId,
+      sessionId,
+      agentId,
+      source,
+      label,
+      text,
+      archived,
+    });
     return boardWithApprovals(
-      await board().view({ projectId, workspaceId, sessionId }, this.context),
+      await board().view(
+        filter,
+        { limit: parseNumber(limit) },
+        this.context
+      ),
       sessionId,
       this.context
     );
+  }
+
+  /**
+   * @description Read one page of the cards of a column
+   * @summary The same filters as `GET /board`, with `page` from 1 (1 when absent) and
+   * `limit` from 1 to 200 (50 when absent). `404` for a column that does not exist in the scope.
+   */
+  @Get("board/columns/:columnId/tasks")
+  async columnTasks(
+    @Param("columnId") columnId: string,
+    @Query("projectId") projectId?: string,
+    @Query("workspaceId") workspaceId?: string,
+    @Query("sessionId") sessionId?: string,
+    @Query("agentId") agentId?: string,
+    @Query("source") source?: string,
+    @Query("label") label?: string,
+    @Query("text") text?: string,
+    @Query("archived") archived?: string,
+    @Query("page") page?: string,
+    @Query("limit") limit?: string
+  ) {
+    return board().columnTasks(
+      columnId,
+      boardFilter({
+        projectId,
+        workspaceId,
+        sessionId,
+        agentId,
+        source,
+        label,
+        text,
+        archived,
+      }),
+      { page: parseNumber(page), limit: parseNumber(limit) },
+      this.context
+    );
+  }
+
+  /**
+   * @description Put finished cards away from the board, or bring them back
+   * @summary `archived` is the new state; names either `taskIds` (1 to 200) or
+   * `columnId` with the scope (`projectId`, `workspaceId`, `sessionId`), both
+   * or none is `400`. Only finished cards go, with every finished subtask
+   * below them; a card with an open subcard is left. A limited remote device
+   * gets `403`.
+   */
+  @Post("board/archive")
+  async archive(
+    @Body()
+    body: {
+      archived?: boolean;
+      taskIds?: string[];
+      columnId?: string;
+      projectId?: string;
+      workspaceId?: string;
+      sessionId?: string;
+    },
+    @Headers() headers?: ApprovalAccessHeaders
+  ): Promise<{ count: number }> {
+    assertComputerOnly(headers);
+    if (typeof body?.archived !== "boolean") {
+      throw new TaskError("archived must be a boolean");
+    }
+    const hasIds = body.taskIds !== undefined;
+    const hasColumn = body.columnId !== undefined;
+    if (hasIds === hasColumn) {
+      throw new TaskError("Give taskIds or columnId, not both");
+    }
+    if (hasIds) {
+      const ids = body.taskIds;
+      if (
+        !Array.isArray(ids) ||
+        ids.length < 1 ||
+        ids.length > 200 ||
+        ids.some((id) => typeof id !== "string" || !id.trim())
+      ) {
+        throw new TaskError("taskIds must be 1 to 200 ids");
+      }
+      const count = await tasks().archive(ids, body.archived, this.context);
+      return { count };
+    }
+    const columnId =
+      typeof body.columnId === "string" ? body.columnId.trim() : "";
+    if (!columnId) throw new TaskError("columnId is required");
+    const projectId =
+      body.projectId ??
+      (body.workspaceId
+        ? await Service.get<ProjectService>("harness-projects").projectOf(
+            { workspaceId: body.workspaceId },
+            this.context
+          )
+        : undefined);
+    const definitions = await columns().list({ projectId }, this.context);
+    if (!definitions.some((column) => column.id === columnId)) {
+      return { count: 0 };
+    }
+    const listed = await tasks().list(
+      {
+        projectId: body.projectId,
+        workspaceId: body.workspaceId,
+        sessionId: body.sessionId,
+      },
+      this.context
+    );
+    const ids = listed
+      .filter((task) => placeOf(task, definitions) === columnId)
+      .filter((task) =>
+        body.archived
+          ? task.archivedAt === undefined || task.archivedAt === null
+          : task.archivedAt !== undefined && task.archivedAt !== null
+      )
+      .map((task) => task.id);
+    const count = await tasks().archive(ids, body.archived, this.context);
+    return { count };
   }
 
   /**

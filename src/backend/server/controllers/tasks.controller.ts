@@ -51,6 +51,7 @@ const CREATE_TASK_FIELDS: readonly (keyof CreateTaskRequest)[] = [
   "kind",
   "acceptance",
   "writeScopes",
+  "labels",
   "budgetUsd",
   "budgetTokens",
 ];
@@ -65,6 +66,7 @@ const UPDATE_TASK_FIELDS: readonly (keyof UpdateTaskRequest)[] = [
   "status",
   "branch",
   "acceptance",
+  "labels",
   "budgetUsd",
   "budgetTokens",
   "afterMerge",

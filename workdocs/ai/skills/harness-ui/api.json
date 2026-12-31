@@ -851,6 +851,11 @@
         "default": "false",
         "required": false
       },
+      "parent": {
+        "type": "TaskView | null",
+        "default": "null",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",

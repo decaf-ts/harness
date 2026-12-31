@@ -4,6 +4,9 @@ import type { BoardColumnService } from "../../../../src/backend/core/board/Boar
 import type { BoardColumnDefinition } from "../../../../src/backend/core/board/columns";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
+import { EventBus } from "../../../../src/backend/core/events/EventBus";
+import { CostService } from "../../../../src/backend/core/cost/CostService";
+import "../../../../src/backend/core/cost/CostService";
 import { TASK_STATUSES } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -721,6 +724,183 @@ describe("board columns over a RAM adapter (integration)", () => {
     expect(view.columns.find((c) => c.id === "todo")).toBeUndefined();
     expect(view.columns.find((c) => c.id === "acme:planned")?.total).toBe(1);
     expect((await unit.tasks.get(card.id)).status).toBe("todo");
+  });
+
+  it("the cost of today is of the scope", async () => {
+    const cost = Service.get<CostService>("harness-cost");
+    const bus = new EventBus();
+    bus.clear();
+    const dispose = cost.initialize({ alias: unit.alias, bus });
+    try {
+      const main = await unit.tasks.create({ title: "Lead", status: "todo" });
+      await unit.tasks.settle(main.id, { sessionId: "session-lead" });
+      const other = await unit.tasks.create({ title: "Other", status: "todo" });
+      await unit.tasks.settle(other.id, { sessionId: "session-other" });
+      const price = { inputPerMillion: 1_000_000, outputPerMillion: 0, currency: "USD" };
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 10, outputTokens: 0 },
+        sessionId: "session-lead",
+        pricing: price,
+        createdAt: Date.now(),
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 99, outputTokens: 0 },
+        sessionId: "session-other",
+        pricing: price,
+        createdAt: Date.now(),
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 50, outputTokens: 0 },
+        sessionId: "session-lead",
+        pricing: price,
+        createdAt: Date.now() - 48 * 60 * 60 * 1000,
+      });
+      const view = await unit.board.view({ sessionId: "session-lead" });
+      expect(view.costToday).toEqual({
+        amounts: [{ amount: 10, currency: "USD" }],
+        priceKnown: true,
+      });
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("two currencies are two amounts", async () => {
+    const cost = Service.get<CostService>("harness-cost");
+    const bus = new EventBus();
+    bus.clear();
+    const dispose = cost.initialize({ alias: unit.alias, bus });
+    try {
+      const task = await unit.tasks.create({ title: "Spend", status: "todo" });
+      await unit.tasks.settle(task.id, { sessionId: "session-currencies" });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 5, outputTokens: 0 },
+        sessionId: "session-currencies",
+        pricing: { inputPerMillion: 1_000_000, outputPerMillion: 0, currency: "USD" },
+        createdAt: Date.now(),
+      });
+      cost.record({
+        provider: "mock",
+        model: "m",
+        usage: { inputTokens: 3, outputTokens: 0 },
+        sessionId: "session-currencies",
+        pricing: { inputPerMillion: 1_000_000, outputPerMillion: 0, currency: "EUR" },
+        createdAt: Date.now(),
+      });
+      cost.record({
+        provider: "mock",
+        model: "unpriced",
+        usage: { inputTokens: 4, outputTokens: 0 },
+        sessionId: "session-currencies",
+        createdAt: Date.now(),
+      });
+      const view = await unit.board.view({ sessionId: "session-currencies" });
+      expect(view.costToday).toEqual({
+        amounts: [
+          { amount: 3, currency: "EUR" },
+          { amount: 5, currency: "USD" },
+        ],
+        priceKnown: false,
+      });
+    } finally {
+      await dispose();
+    }
+  });
+
+  it("the card has its subtasks and its start", async () => {
+    const parent = await unit.tasks.create({ title: "Parent", status: "todo" });
+    await unit.tasks.create({ title: "Child done", status: "done", parentId: parent.id });
+    await unit.tasks.create({ title: "Child todo", status: "todo", parentId: parent.id });
+    const started = await unit.tasks.transition(parent.id, "in_progress");
+    expect(typeof started.startedAt).toBe("number");
+    expect(started.startedAt).toBeGreaterThan(0);
+    const listed = await unit.tasks.list({ status: "in_progress" });
+    const view = listed.find((task) => task.id === parent.id);
+    expect(view?.subtasks).toEqual({ done: 1, total: 2 });
+    const left = await unit.tasks.transition(parent.id, "todo");
+    expect(left.startedAt).toBeUndefined();
+    const settled = await unit.tasks.settle(parent.id, { status: "in_progress" });
+    expect(typeof settled.startedAt).toBe("number");
+    const cleared = await unit.tasks.settle(parent.id, { status: "todo" });
+    expect(cleared.startedAt).toBeUndefined();
+  });
+
+  it("labels are limited and kept", async () => {
+    const created = await unit.tasks.create({
+      title: "Labeled",
+      labels: [" qa ", "ui", "qa"],
+    });
+    expect(created.labels).toEqual(["qa", "ui"]);
+    const updated = await unit.tasks.update(created.id, { labels: [" ui ", "a11y"] });
+    expect(updated.labels).toEqual(["ui", "a11y"]);
+    expect((await failure(() =>
+      unit.tasks.create({
+        title: "Too many",
+        labels: Array.from({ length: 21 }, (_, index) => `l${index}`),
+      })
+    )).code).toBe(400);
+    expect((await failure(() =>
+      unit.tasks.create({ title: "Too long", labels: ["x".repeat(61)] })
+    )).code).toBe(400);
+    expect((await failure(() =>
+      unit.tasks.create({ title: "Blank", labels: ["  "] })
+    )).code).toBe(400);
+  });
+
+  it("finished cards are put away with what is below them, and come back", async () => {
+    const done1 = await unit.tasks.create({ title: "Done one", status: "done" });
+    const doneChild = await unit.tasks.create({
+      title: "Done child",
+      status: "done",
+      parentId: done1.id,
+    });
+    const done2 = await unit.tasks.create({ title: "Done two", status: "done" });
+    const done3 = await unit.tasks.create({ title: "Cancelled three", status: "cancelled" });
+    const openParent = await unit.tasks.create({ title: "Open parent", status: "done" });
+    const openChild = await unit.tasks.create({
+      title: "Open child",
+      status: "todo",
+      parentId: openParent.id,
+    });
+    const count = await unit.tasks.archive(
+      [done1.id, done2.id, done3.id, openParent.id],
+      true
+    );
+    expect(count).toBe(4);
+    const onBoard = await unit.board.view({});
+    const onBoardIds = onBoard.columns.flatMap((column) => column.tasks.map((task) => task.id));
+    expect(onBoardIds).not.toContain(done1.id);
+    expect(onBoardIds).not.toContain(doneChild.id);
+    expect(onBoardIds).not.toContain(done2.id);
+    expect(onBoardIds).not.toContain(done3.id);
+    expect(onBoardIds).toContain(openParent.id);
+    expect(onBoardIds).toContain(openChild.id);
+    expect(await unit.tasks.archive([openParent.id], true)).toBe(0);
+
+    const away = await unit.board.view({ archived: true });
+    const awayIds = away.columns.flatMap((column) => column.tasks.map((task) => task.id));
+    expect(awayIds).toEqual(expect.arrayContaining([done1.id, doneChild.id, done2.id]));
+    expect(awayIds).not.toContain(openParent.id);
+    expect((await unit.tasks.get(done3.id)).archivedAt).toBeDefined();
+
+    expect(await unit.tasks.archive([done1.id], false)).toBe(2);
+    const back = await unit.board.view({});
+    const backIds = back.columns.flatMap((column) => column.tasks.map((task) => task.id));
+    expect(backIds).toEqual(expect.arrayContaining([done1.id, doneChild.id]));
+    const stillAway = await unit.board.view({ archived: true });
+    const stillAwayIds = stillAway.columns.flatMap((column) => column.tasks.map((task) => task.id));
+    expect(stillAwayIds).not.toContain(done1.id);
+    expect(stillAwayIds).not.toContain(doneChild.id);
+    expect(stillAwayIds).toContain(done2.id);
+    expect((await unit.tasks.get(done3.id)).archivedAt).toBeDefined();
   });
 
   it("a row over a column of a plugin that is off waits for it", async () => {

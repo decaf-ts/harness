@@ -82,6 +82,9 @@ const NOW = 1700000000000;
  */
 export type HarnessApiMethod =
   | 'board'
+  | 'boardColumnTasks'
+  | 'boardArchive'
+  | 'task'
   | 'boardUsage'
   | 'orchestrations'
   | 'boardSources'
@@ -277,6 +280,7 @@ export function taskView(overrides: Partial<TaskView> & { id: string; title: str
     externalUrl: undefined,
     branch: undefined,
     order: 0,
+    labels: [],
     createdAt: NOW,
     updatedAt: NOW,
     ...overrides,
@@ -319,7 +323,7 @@ export function boardColumn(id: string, statuses: TaskStatus[], tasks: TaskView[
  * @function boardView
  */
 export function boardView(columns: BoardColumnView[] = [], sources: BoardSourceDescriptor[] = []): BoardView {
-  return { columns, sources };
+  return { columns, sources, labels: [], costToday: { amounts: [], priceKnown: true } };
 }
 
 /**
@@ -1201,6 +1205,9 @@ export function createHarnessApi<S = HarnessApiStub>(
   const apiRef: { base?: Record<HarnessApiMethod, S> } = {};
   const base: Record<HarnessApiMethod, S> = {
     board: spy(() => of(boardView())),
+    boardColumnTasks: spy(() => of({ tasks: [], total: 0 })),
+    boardArchive: spy(() => of({ count: 0 })),
+    task: spy(() => of(taskView({ id: 'task-1', title: 'Task', status: 'todo' }))),
     boardUsage: spy(() => of({ rows: [], tasks: [], finished: 0 })),
     orchestrations: spy(() => of({ rows: [], total: 0 })),
     boardSources: spy(() => of([])),

@@ -1,6 +1,6 @@
 <ngx-decaf-harness-modal
   [(open)]="open"
-  [title]="'harness.board.form.title' | translate"
+  [title]="modalTitle()"
   (closeEvent)="requestClose()"
   data-testid="board-new-task-modal"
 >
@@ -61,6 +61,22 @@
         (changeEvent)="onAgent($event)"
       ></ngx-decaf-select>
     </div>
+    <div [class]="resolvedTheme().field">
+      <ngx-decaf-label [for]="labelsId()" [label]="'harness.board.form.labels'"></ngx-decaf-label>
+      <ngx-decaf-input
+        type="text"
+        [for]="labelsId()"
+        [name]="'labels'"
+        [className]="resolvedTheme().input"
+        data-testid="board-new-task-labels"
+        autocomplete="off"
+        [value]="labels()"
+        (inputEvent)="labels.set(textOf($event))"
+      ></ngx-decaf-input>
+    </div>
+    @if (added()) {
+      <p [class]="resolvedTheme().added" role="status" data-testid="board-new-task-added">{{ added() }}</p>
+    }
     @if (error()) {
       <p [class]="resolvedTheme().error" role="alert" data-testid="board-new-task-error">{{ error() }}</p>
     }
@@ -74,7 +90,7 @@
       [disabled]="busy()"
       (clickEvent)="close()"
     >
-      {{ "harness.common.cancel" | translate }}
+      {{ (parent() ? "harness.common.close" : "harness.common.cancel") | translate }}
     </ngx-decaf-button>
     <ngx-decaf-button
       type="button"

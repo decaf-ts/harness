@@ -271,6 +271,8 @@ export interface CreateTaskRequest {
   acceptance?: string[];
   /** Paths the task may write, when narrowed. */
   writeScopes?: string[];
+  /** Labels of the card: 0 to 20 texts of 1 to 60 characters, trimmed, each once. */
+  labels?: string[];
   budgetUsd?: number;
   budgetTokens?: number;
 }
@@ -316,6 +318,8 @@ export interface UpdateTaskRequest {
   externalId?: string;
   /** Criteria the task is done by. */
   acceptance?: string[];
+  /** Labels of the card: 0 to 20 texts of 1 to 60 characters, trimmed, each once. */
+  labels?: string[];
   /** Limit in USD; `null` clears it. */
   budgetUsd?: number | null;
   /** Limit in input plus output tokens; `null` clears it. */
@@ -369,6 +373,14 @@ export interface TaskView {
   updatedAt: number;
   /** Column of the board the card is drawn in, when one was chosen. */
   columnId?: string;
+  /** Labels of the card; `[]` when the card has none. */
+  labels: string[];
+  /** When the card entered `in_progress`, while it is there. */
+  startedAt?: number;
+  /** When the card was put away from the board; absent while on the board. */
+  archivedAt?: number;
+  /** Subtasks of the card counted over every task, done of total; absent when it has none. */
+  subtasks?: { done: number; total: number };
   /** What the task asks for. */
   kind: TaskKind;
   /** Increases by one on every change of the task. */
@@ -534,11 +546,58 @@ export interface BoardSourceDescriptor {
 export interface BoardView {
   columns: BoardColumnView[];
   sources: BoardSourceDescriptor[];
+  /** Labels of the cards of the scope, before the filters, in alphabetical order, at most 100. */
+  labels: string[];
+  /** Spend of today of the cards of the scope, one amount for each currency. */
+  costToday: BoardCostToday;
   /** Model that really runs in the lead conversation, only when the board reads one. */
   lead?: {
     model?: { provider: string; model: string };
     agentModel?: { provider: string; model: string };
   };
+}
+
+/**
+ * @description Spend of today on the cards of one board scope.
+ * @summary One amount for each currency, by its name; `priceKnown` is false when a call of that spend had no known price.
+ * @interface BoardCostToday
+ * @category Board
+ */
+export interface BoardCostToday {
+  amounts: { amount: number; currency: string }[];
+  priceKnown: boolean;
+}
+
+/**
+ * @description Filters and scope of a board read.
+ * @summary `archived` selects the cards put away from the board instead of the ones on it; `limit` is 1 to 200, 50 when absent.
+ * @interface BoardFilter
+ * @category Board
+ */
+export interface BoardFilter {
+  projectId?: string;
+  workspaceId?: string;
+  sessionId?: string;
+  /** Agent profile id; `none` is the cards with no agent. */
+  agentId?: string;
+  source?: string;
+  /** Label of the card. */
+  label?: string;
+  /** Text in the title, the description or the external id, with no difference of case. */
+  text?: string;
+  /** Ask the cards put away instead of the ones on the board. */
+  archived?: boolean;
+}
+
+/**
+ * @description One page of the cards of a column.
+ * @interface BoardColumnTasks
+ * @category Board
+ */
+export interface BoardColumnTasks {
+  tasks: TaskView[];
+  /** Cards of the column after the filters, before the cut. */
+  total: number;
 }
 
 /**

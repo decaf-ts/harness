@@ -1,10 +1,13 @@
 /**
  * @module harness-board/ui/components/new-task
- * @description Window that creates a task on the board: title, description, acceptance criteria and agent.
+ * @description Window that creates a task on the board: title, description, acceptance criteria, agent and labels.
  * @summary The window asks for the title, what has to be done, how to know that it is done (one in
- * each line) and, when the board has them, an agent. An empty title is refused beside the field and
- * nothing is sent; a failure of the server keeps what was typed and shows the reason in the window.
- * The criteria travel as the `acceptance` list of the request, one item per line.
+ * each line), when the board has them an agent, and labels separated by commas. An empty title is
+ * refused beside the field and nothing is sent; a failure of the server keeps what was typed and
+ * shows the reason in the window. The criteria travel as the `acceptance` list of the request, one
+ * item per line, and the labels as `labels`, trimmed and each once. With a parent the window adds a
+ * subtask of it: the request carries `parentId`, the fields are cleared after a creation, the window
+ * stays and says that the subtask was added.
  */
 import {
   ChangeDetectionStrategy,
@@ -86,6 +89,8 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
   workspaceId = input<string | null>(null);
   /** Agent profiles offered by the agent select. */
   agents = input<readonly AgentProfileView[]>([]);
+  /** Parent task whose subtask is being created; `null` creates a main task. */
+  parent = input<TaskView | null>(null);
   /** The task created by the server. */
   createdEvent = output<TaskView>();
 
@@ -97,14 +102,25 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
   protected readonly description = signal("");
   protected readonly acceptance = signal("");
   protected readonly agentProfileId = signal("");
+  protected readonly labels = signal("");
   protected readonly titleError = signal<string | null>(null);
   protected readonly error = signal<string | null>(null);
+  protected readonly added = signal<string | null>(null);
   protected readonly busy = signal(false);
 
   protected readonly titleId = computed(() => this.fieldId("title"));
   protected readonly descriptionId = computed(() => this.fieldId("description"));
   protected readonly acceptanceId = computed(() => this.fieldId("acceptance"));
   protected readonly agentId = computed(() => this.fieldId("agent"));
+  protected readonly labelsId = computed(() => this.fieldId("labels"));
+  protected readonly modalTitle = computed(() => {
+    const parent = this.parent();
+    return parent
+      ? this.translate.instant("harness.board.form.subtaskTitle", {
+          title: parent.title,
+        })
+      : this.translate.instant("harness.board.form.title");
+  });
 
   /** Agent select options: the empty entry plus one agent per profile. */
   protected readonly agentOptions = computed<{ value: string; text: string }[]>(
@@ -126,12 +142,18 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
   }
 
   private reset(): void {
+    this.clearFields();
+    this.titleError.set(null);
+    this.error.set(null);
+    this.added.set(null);
+  }
+
+  private clearFields(): void {
     this.title.set("");
     this.description.set("");
     this.acceptance.set("");
     this.agentProfileId.set("");
-    this.titleError.set(null);
-    this.error.set(null);
+    this.labels.set("");
   }
 
   /**
@@ -164,25 +186,43 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
       .filter(Boolean);
   }
 
+  /** The labels typed, separated by commas, trimmed and each once. */
+  private labelList(): string[] {
+    const seen = new Set<string>();
+    const labels: string[] = [];
+    for (const part of this.labels().split(",")) {
+      const label = part.trim();
+      if (!label || seen.has(label)) continue;
+      seen.add(label);
+      labels.push(label);
+    }
+    return labels;
+  }
+
   protected submit(): void {
     if (this.busy()) return;
     const title = this.title().trim();
     this.titleError.set(null);
     this.error.set(null);
+    this.added.set(null);
     if (!title) {
       this.titleError.set(this.translate.instant("harness.board.form.titleRequired"));
       return;
     }
     const description = this.description().trim();
     const acceptance = this.acceptanceLines();
+    const labels = this.labelList();
     const workspaceId = this.workspaceId();
     const agentProfileId = this.agentProfileId();
+    const parent = this.parent();
     const body: CreateTaskRequest = {
       title,
       ...(description ? { description } : {}),
       ...(acceptance.length ? { acceptance } : {}),
       ...(workspaceId ? { workspaceId } : {}),
       ...(agentProfileId ? { agentProfileId } : {}),
+      ...(labels.length ? { labels } : {}),
+      ...(parent ? { parentId: parent.id } : {}),
     };
     this.busy.set(true);
     this.api
@@ -191,7 +231,18 @@ export class DcfHarnessBoardNewTaskComponent implements IDecafComponent {
       .subscribe({
         next: (task) => {
           this.busy.set(false);
-          this.open.set(false);
+          if (this.parent()) {
+            this.clearFields();
+            this.titleError.set(null);
+            this.error.set(null);
+            this.added.set(
+              this.translate.instant("harness.board.form.subtaskAdded", {
+                title: task.title,
+              })
+            );
+          } else {
+            this.open.set(false);
+          }
           this.createdEvent.emit(task);
         },
         error: (failure: unknown) => {

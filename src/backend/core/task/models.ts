@@ -137,6 +137,19 @@ export class Task extends Model {
   @column()
   columnId?: string;
 
+  /** Labels of the card, trimmed and each once. */
+  @prop()
+  @list(() => String)
+  labels?: string[];
+
+  /** When the card entered `in_progress`; cleared when it leaves. */
+  @prop()
+  startedAt?: number;
+
+  /** When the card was put away from the board; absent while on the board. */
+  @prop()
+  archivedAt?: number;
+
   /** Who holds the task for a run. */
   @prop()
   @column()

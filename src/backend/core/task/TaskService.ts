@@ -420,6 +420,30 @@ function stringList(value: unknown, field: string): string[] {
   return [...(value as string[])];
 }
 
+/** Most labels a card may carry. */
+const MAX_LABELS = 20;
+/** Most characters one label may have. */
+const MAX_LABEL_CHARS = 60;
+
+function labelsValue(value: unknown): string[] {
+  if (!Array.isArray(value) || value.some((item) => typeof item !== "string")) {
+    throw new TaskError("labels must be a list of strings");
+  }
+  if (value.length > MAX_LABELS) {
+    throw new TaskError(`labels must be at most ${MAX_LABELS} items`);
+  }
+  const trimmed = (value as string[]).map((item) => {
+    const label = item.trim();
+    if (!label.length || label.length > MAX_LABEL_CHARS) {
+      throw new TaskError(
+        `each label must be 1 to ${MAX_LABEL_CHARS} characters`
+      );
+    }
+    return label;
+  });
+  return [...new Set(trimmed)];
+}
+
 function budgetUsd(value: unknown): number | undefined {
   if (value === null) return undefined;
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0) {
@@ -863,6 +887,16 @@ export class TaskService extends Service {
       .select()
       .execute(...args)) as TaskDependency[];
     const statusById = new Map(rows.map((row) => [row.id, row.status]));
+    const subtasks = new Map<string, { done: number; total: number }>();
+    for (const row of rows) {
+      if (!row.parentId) continue;
+      const kind = row.kind ?? "work";
+      if (OFF_BOARD_KINDS.includes(kind)) continue;
+      const entry = subtasks.get(row.parentId) ?? { done: 0, total: 0 };
+      entry.total += 1;
+      if (row.status === "done") entry.done += 1;
+      subtasks.set(row.parentId, entry);
+    }
     const openNeeds = new Map<string, number>();
     for (const dependency of dependencies) {
       const target = statusById.get(dependency.dependsOnTaskId);
@@ -922,7 +956,10 @@ export class TaskService extends Service {
         return left.createdAt - right.createdAt;
       })
       .map((row) =>
-        this.view(row, openNeeds.get(row.id) ?? 0, { finished: false })
+        this.view(row, openNeeds.get(row.id) ?? 0, {
+          finished: false,
+          ...(subtasks.has(row.id) ? { subtasks: subtasks.get(row.id) } : {}),
+        })
       );
   }
 
@@ -1032,6 +1069,8 @@ export class TaskService extends Service {
       request.writeScopes === undefined
         ? undefined
         : stringList(request.writeScopes, "writeScopes");
+    const labels =
+      request.labels === undefined ? undefined : labelsValue(request.labels);
     const usd =
       request.budgetUsd === undefined
         ? undefined
@@ -1070,6 +1109,8 @@ export class TaskService extends Service {
       revision: 0,
       acceptance,
       writeScopes,
+      labels,
+      startedAt: statusValue === "in_progress" ? now : undefined,
       waiting: statusValue === "blocked" ? { ...DEFAULT_WAITING } : undefined,
       budgetUsd: usd,
       budgetTokens: tokens,
@@ -2193,6 +2234,8 @@ export class TaskService extends Service {
         patch.acceptance === undefined
           ? current.acceptance
           : stringList(patch.acceptance, "acceptance"),
+      labels:
+        patch.labels === undefined ? current.labels : labelsValue(patch.labels),
       budgetUsd: clearedValue(
         current.budgetUsd,
         patch.budgetUsd === undefined
@@ -2520,14 +2563,22 @@ export class TaskService extends Service {
     if (nextStatus === "blocked" && !waiting?.who) {
       throw new TaskError("A blocked task names who unblocks it");
     }
+    const now = Date.now();
+    const startedAt =
+      current.status === nextStatus
+        ? current.startedAt
+        : nextStatus === "in_progress"
+          ? now
+          : undefined;
     const next = new Task({
       ...current,
       status: nextStatus,
       columnId: keptColumn(current, nextStatus),
+      startedAt: clearedValue(current.startedAt, startedAt),
       waiting: clearedValue(current.waiting, waiting),
       holder: clearedValue(current.holder, holder),
       revision: this.nextRevision(current),
-      updatedAt: Date.now(),
+      updatedAt: now,
     });
     const updated = await this.write(next, ...args);
     return this.view(updated);
@@ -2598,6 +2649,89 @@ export class TaskService extends Service {
       });
       await this.write(next, ...args);
       return true;
+    });
+  }
+
+  /**
+   * @description Put finished cards away from the board, or bring them back
+   * @summary Only cards `done` or `cancelled` go, with every finished subtask below them; a card with an open card below it is left. Bringing back clears the stamp of the cards named and of the cards below them. Answers how many cards changed.
+   * @param {string[]} ids - cards to put away or bring back.
+   * @param {boolean} archived - `true` puts away, `false` brings back.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<number>} how many cards changed.
+   * @throws {TaskError} (400) when `archived` is not a boolean.
+   */
+  async archive(
+    ids: string[],
+    archived: boolean,
+    ...args: MaybeContextualArg<any>
+  ): Promise<number> {
+    if (typeof archived !== "boolean") {
+      throw new TaskError("archived must be a boolean");
+    }
+    return this.enqueue(async () => {
+      const wanted = Array.isArray(ids)
+        ? [...new Set(ids.map((id) => String(id ?? "").trim()).filter(Boolean))]
+        : [];
+      if (!wanted.length) return 0;
+      const rows = (await this.tasks().select().execute(...args)) as Task[];
+      const byId = new Map(rows.map((row) => [row.id, row]));
+      const children = new Map<string, Task[]>();
+      for (const row of rows) {
+        if (!row.parentId) continue;
+        const entry = children.get(row.parentId) ?? [];
+        entry.push(row);
+        children.set(row.parentId, entry);
+      }
+      const changed = new Set<string>();
+      const now = Date.now();
+      const collectFinished = (row: Task, target: Set<string>): boolean => {
+        if (row.status !== "done" && row.status !== "cancelled") return false;
+        for (const child of children.get(row.id) ?? []) {
+          if (!collectFinished(child, target)) return false;
+        }
+        target.add(row.id);
+        return true;
+      };
+      const collectBelow = (row: Task): void => {
+        changed.add(row.id);
+        for (const child of children.get(row.id) ?? []) collectBelow(child);
+      };
+      if (archived) {
+        for (const id of wanted) {
+          const row = byId.get(id);
+          if (!row) continue;
+          if (row.archivedAt !== undefined && row.archivedAt !== null) continue;
+          const trial = new Set<string>();
+          if (collectFinished(row, trial)) {
+            for (const card of trial) changed.add(card);
+          }
+        }
+      } else {
+        for (const id of wanted) {
+          const row = byId.get(id);
+          if (row) collectBelow(row);
+        }
+      }
+      let count = 0;
+      for (const id of changed) {
+        const row = byId.get(id);
+        if (!row) continue;
+        if (archived) {
+          if (row.archivedAt !== undefined && row.archivedAt !== null) continue;
+        } else if (row.archivedAt === undefined || row.archivedAt === null) {
+          continue;
+        }
+        const next = new Task({
+          ...row,
+          archivedAt: archived ? now : (null as unknown as undefined),
+          revision: this.nextRevision(row),
+          updatedAt: now,
+        });
+        await this.write(next, ...args);
+        count += 1;
+      }
+      return count;
     });
   }
 
@@ -2815,10 +2949,18 @@ export class TaskService extends Service {
       if (nextStatus === "blocked" && !waiting?.who) {
         throw new TaskError("A blocked task names who unblocks it");
       }
+      const now = Date.now();
+      const startedAt =
+        current.status === nextStatus
+          ? current.startedAt
+          : nextStatus === "in_progress"
+            ? now
+            : undefined;
       const next = new Task({
         ...current,
         status: nextStatus,
         columnId: keptColumn(current, nextStatus),
+        startedAt: clearedValue(current.startedAt, startedAt),
         waiting: clearedValue(current.waiting, waiting),
         holder: clearedValue(current.holder, holder),
         runId: clearedValue(current.runId, runId),
@@ -2846,7 +2988,7 @@ export class TaskService extends Service {
         rounds: clearedValue(current.rounds, rounds),
         kind: clearedValue(current.kind, nextKind),
         revision: this.nextRevision(current),
-        updatedAt: Date.now(),
+        updatedAt: now,
       });
       return this.view(await this.write(next, ...args));
     });
@@ -3441,7 +3583,10 @@ export class TaskService extends Service {
   private view(
     row: Task,
     openNeeds?: number,
-    options: { finished?: boolean } = {}
+    options: {
+      finished?: boolean;
+      subtasks?: { done: number; total: number };
+    } = {}
   ): TaskView {
     const hasSummary = row.finished !== undefined && row.finished !== null;
     return {
@@ -3466,6 +3611,14 @@ export class TaskService extends Service {
       ...(row.columnId !== undefined && row.columnId !== null
         ? { columnId: row.columnId }
         : {}),
+      labels: row.labels ?? [],
+      ...(row.startedAt !== undefined && row.startedAt !== null
+        ? { startedAt: row.startedAt }
+        : {}),
+      ...(row.archivedAt !== undefined && row.archivedAt !== null
+        ? { archivedAt: row.archivedAt }
+        : {}),
+      ...(options.subtasks ? { subtasks: options.subtasks } : {}),
       order: row.order,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,

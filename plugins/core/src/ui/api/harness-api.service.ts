@@ -12,10 +12,15 @@ import type {
   AgenticRunView,
   AgenticSessionEvent,
   BindingScopeSelector,
+  BoardArchiveRequest,
+  BoardArchiveResult,
   BoardColumn,
   BoardColumnList,
   BoardColumnRemoval,
+  BoardColumnTasks,
+  BoardColumnTasksQuery,
   BoardIntakeResult,
+  BoardQuery,
   BoardSourceDescriptor,
   BoardView,
   ChangeBoardColumnRequest,
@@ -193,19 +198,55 @@ export class HarnessUiApi {
     return headers.keys().length ? { headers } : undefined;
   }
 
+  private boardParams(query: BoardColumnTasksQuery = {}): HttpParams {
+    let params = withParam(new HttpParams(), 'projectId', query.projectId);
+    params = withParam(params, 'workspaceId', query.workspaceId);
+    params = withParam(params, 'sessionId', query.sessionId);
+    params = withParam(params, 'agentId', query.agentId);
+    params = withParam(params, 'source', query.source);
+    params = withParam(params, 'label', query.label);
+    params = withParam(params, 'text', query.text);
+    if (query.archived === true) params = params.set('archived', 'true');
+    if (query.page !== undefined && query.page !== null) {
+      params = params.set('page', String(query.page));
+    }
+    if (query.limit !== undefined && query.limit !== null) {
+      params = params.set('limit', String(query.limit));
+    }
+    return params;
+  }
+
   /**
-   * @description Read the aggregate board, optionally scoped to one project, one workspace or one conversation.
-   * @param {string} [projectId] - project scope; omitted or empty leaves the board unscoped.
-   * @param {string} [workspaceId] - workspace scope; omitted or empty leaves the board unscoped.
-   * @param {string} [sessionId] - conversation scope: its main tasks and everything below them.
-   * @return {Observable<BoardView>} the board columns and sources.
+   * @description Read the aggregate board with its scope and filters.
+   * @param {BoardQuery} [query] - project, workspace or conversation scope, the filters of agent, source, label and text, the archived view and the limit of cards of each column.
+   * @return {Observable<BoardView>} the board columns, sources, labels and the cost of today.
    * @method
    */
-  board(projectId?: string | null, workspaceId?: string | null, sessionId?: string | null): Observable<BoardView> {
-    let params = withParam(new HttpParams(), 'projectId', projectId);
-    params = withParam(params, 'workspaceId', workspaceId);
-    params = withParam(params, 'sessionId', sessionId);
-    return this.http.get<BoardView>(this.url('/board'), { params });
+  board(query: BoardQuery = {}): Observable<BoardView> {
+    return this.http.get<BoardView>(this.url('/board'), { params: this.boardParams(query) });
+  }
+
+  /**
+   * @description Read one page of the cards of a column, with the scope and filters of the board.
+   * @param {string} id - the column id.
+   * @param {BoardColumnTasksQuery} [query] - the scope, filters, page and limit.
+   * @return {Observable<BoardColumnTasks>} the cards of the page and the total before the cut.
+   * @method
+   */
+  boardColumnTasks(id: string, query: BoardColumnTasksQuery = {}): Observable<BoardColumnTasks> {
+    return this.http.get<BoardColumnTasks>(this.url(`/board/columns/${encodeURIComponent(id)}/tasks`), {
+      params: this.boardParams(query),
+    });
+  }
+
+  /**
+   * @description Put finished cards away from the board, or bring them back.
+   * @param {BoardArchiveRequest} body - the new state and the cards or the column with its scope.
+   * @return {Observable<BoardArchiveResult>} how many cards changed.
+   * @method
+   */
+  boardArchive(body: BoardArchiveRequest): Observable<BoardArchiveResult> {
+    return this.http.post<BoardArchiveResult>(this.url('/board/archive'), body);
   }
 
   boardSources(): Observable<BoardSourceDescriptor[]> {
@@ -295,6 +336,16 @@ export class HarnessUiApi {
     return this.http.delete<BoardColumnRemoval>(this.url(`/board/columns/${encodeURIComponent(id)}`), {
       params: withParam(new HttpParams(), 'projectId', projectId),
     });
+  }
+
+  /**
+   * @description Read one task.
+   * @param {string} id - the task id.
+   * @return {Observable<TaskView>} the task.
+   * @method
+   */
+  task(id: string): Observable<TaskView> {
+    return this.http.get<TaskView>(this.url(`/tasks/${encodeURIComponent(id)}`));
   }
 
   tasks(

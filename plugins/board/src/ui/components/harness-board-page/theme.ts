@@ -31,7 +31,10 @@
  * @property {string} board - Scrollable board host; forces the kanban column widths above 641 px.
  * @property {string} filterScope - Width of the scope select of the bar.
  * @property {string} filterAgent - Width of the agent filter select of the bar.
+ * @property {string} filterLabel - Width of the label filter select of the bar.
  * @property {string} filterSource - Width of the source filter select of the bar.
+ * @property {string} filterText - Width of the text filter input of the bar.
+ * @property {string} filterShown - Width of the shown select of the bar.
  * @property {string} noResultActions - Row of the clear-filters action under the empty search state.
  * @property {string} columnHead - Head of a kanban column: name, number and the menu button in one row.
  * @property {string} columnName - Name of a kanban column, same typography as `cardTitle`.
@@ -43,6 +46,7 @@
  * @property {string} spacer - Flex spacer inside rows.
  * @property {string} cardTitle - Card title typography.
  * @property {string} cardMeta - Card meta line (last activity or updated time, try, subtask count), cut to one line.
+ * @property {string} labels - Row of the labels of a card.
  * @property {string} subs - Subtask progress row.
  * @property {string} cardFoot - Card footer with the assignee, open needs and cost.
  * @property {string} avatarSm - Small card avatar, repeating the avatar base at 20 px; the dark primary fill flips its initials to `dark:text-gray-950`.
@@ -100,7 +104,10 @@ export interface IHarnessBoardPageTheme {
   readonly board: string;
   readonly filterScope: string;
   readonly filterAgent: string;
+  readonly filterLabel: string;
   readonly filterSource: string;
+  readonly filterText: string;
+  readonly filterShown: string;
   readonly noResultActions: string;
   readonly columnHead: string;
   readonly columnName: string;
@@ -112,6 +119,7 @@ export interface IHarnessBoardPageTheme {
   readonly spacer: string;
   readonly cardTitle: string;
   readonly cardMeta: string;
+  readonly labels: string;
   readonly subs: string;
   readonly cardFoot: string;
   readonly avatarSm: string;
@@ -169,7 +177,10 @@ export const harnessBoardPageTheme = {
     'min-h-0 min-w-0 flex-1 overflow-x-auto min-[641px]:[&_ngx-decaf-kanban-column]:flex-[0_0_16.5rem] min-[641px]:[&_ngx-decaf-kanban-column]:min-w-[15rem] min-[641px]:[&_ngx-decaf-kanban-column]:max-w-[18rem]',
   filterScope: 'w-44',
   filterAgent: 'w-44',
+  filterLabel: 'w-44',
   filterSource: 'w-40',
+  filterText: 'w-44',
+  filterShown: 'w-40',
   noResultActions: 'flex justify-end',
   columnHead: 'flex items-center gap-2 px-1 pb-2',
   columnName:
@@ -186,6 +197,7 @@ export const harnessBoardPageTheme = {
   cardTitle:
     'text-[length:calc(var(--dcf-font-size)*12.5/14)] leading-[1.4] font-semibold text-gray-900 dark:text-white',
   cardMeta: 'truncate text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
+  labels: 'flex flex-wrap gap-1',
   subs: 'flex items-center gap-1.5 text-[length:calc(var(--dcf-font-size)*10.5/14)] text-gray-500 dark:text-gray-400',
   cardFoot:
     'flex items-center gap-1.5 border-t border-gray-200 pt-2 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400',
