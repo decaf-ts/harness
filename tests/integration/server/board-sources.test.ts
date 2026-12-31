@@ -250,6 +250,8 @@ describe("board sources on the real server", () => {
     expect(listed.status, listed.text).toBe(200);
     expect(listed.body.map((entry: any) => entry.sourceId)).toEqual([
       "jira",
+      "linear",
+      "zendesk",
       "github",
       "gitlab",
     ]);
@@ -667,11 +669,29 @@ describe("board sources on the real server", () => {
         entry,
       ])
     );
-    expect([...byId.keys()]).toEqual(["jira", "github", "gitlab"]);
+    expect([...byId.keys()]).toEqual([
+      "jira",
+      "linear",
+      "zendesk",
+      "github",
+      "gitlab",
+    ]);
     expect(byId.get("jira")).toMatchObject({
       title: "Jira",
       group: "tickets",
       plugin: "@decaf-ts/harness-board-jira",
+    });
+    expect(byId.get("linear")).toMatchObject({
+      title: "Linear",
+      group: "tickets",
+      plugin: "@decaf-ts/harness-board-linear",
+      on: false,
+    });
+    expect(byId.get("zendesk")).toMatchObject({
+      title: "Zendesk",
+      group: "tickets",
+      plugin: "@decaf-ts/harness-board-zendesk",
+      on: false,
     });
     expect(byId.get("github")).toMatchObject({
       title: "GitHub",

@@ -31,6 +31,7 @@ export interface SourceConnectionValues {
   owner: string;
   repo: string;
   projectPath: string;
+  teamKeys: string;
   network: boolean;
 }
 
@@ -38,6 +39,7 @@ export interface SourceConnectionValues {
 export interface SourceRulesValues {
   projectKeys: string;
   jql: string;
+  zendeskQuery: string;
   onlyLabels: string;
   direction: "pull" | "both" | "push";
   everyMinutes: string;
@@ -128,21 +130,24 @@ function defaultConfig(): BoardSourceConfig {
 function draftOf(view: BoardSourceSettingsView): SourceDraft {
   const config: BoardSourceConfig = { ...defaultConfig(), ...(view.binding?.config ?? {}) };
   const isJira = view.sourceId === "jira";
+  const takesUsername = isJira || view.sourceId === "zendesk";
   const takesLabels = view.sourceId === "github" || view.sourceId === "gitlab";
   const map = config.fieldMap ?? {};
   return {
     enabled: view.binding?.enabled ?? false,
     connection: {
       baseUrl: text(config.baseUrl),
-      username: isJira ? text(config.username) : "",
+      username: takesUsername ? text(config.username) : "",
       owner: text(config.owner),
       repo: text(config.repo),
       projectPath: text(config.projectPath),
+      teamKeys: (config.teamKeys ?? []).join(", "),
       network: config.network === true,
     },
     rules: {
       projectKeys: (config.projectKeys ?? []).join(", "),
       jql: text(config.jql),
+      zendeskQuery: text(config.query),
       onlyLabels: takesLabels ? (config.labels ?? []).join(", ") : "",
       direction: config.direction ?? "pull",
       everyMinutes: text(config.everyMinutes ?? 0),
@@ -176,6 +181,14 @@ function projectKeysOf(value: string): string[] {
     .filter(Boolean);
 }
 
+/** Team keys of the Linear field, separated by commas. */
+function teamKeysOf(value: string): string[] {
+  return value
+    .split(",")
+    .map((key) => key.trim())
+    .filter(Boolean);
+}
+
 /** Host of an address, for the line of a source in the list. */
 function hostOf(value: string | undefined): string {
   if (!value?.trim()) return "";
@@ -198,8 +211,8 @@ function put(target: Record<string, unknown>, key: string, value: string): void 
 function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourceConfig {
   const saved: BoardSourceConfig = view.binding?.config ?? defaultConfig();
   const config: Record<string, unknown> = {};
-  put(config, "baseUrl", draft.connection.baseUrl);
   if (view.sourceId === "jira") {
+    put(config, "baseUrl", draft.connection.baseUrl);
     put(config, "username", draft.connection.username);
     const keys = projectKeysOf(draft.rules.projectKeys);
     if (keys.length) config["projectKeys"] = keys;
@@ -211,21 +224,34 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
       if (value) fields[field] = value;
     }
     config["fieldMap"] = fields;
+    config["network"] = draft.connection.network === true;
   } else if (view.sourceId === "github") {
+    put(config, "baseUrl", draft.connection.baseUrl);
     put(config, "owner", draft.connection.owner);
     put(config, "repo", draft.connection.repo);
     config["labels"] = labelsOf(draft.rules.onlyLabels);
     if (saved.state !== undefined) config["state"] = saved.state;
+    config["network"] = draft.connection.network === true;
   } else if (view.sourceId === "gitlab") {
+    put(config, "baseUrl", draft.connection.baseUrl);
     put(config, "projectPath", draft.connection.projectPath);
     config["labels"] = labelsOf(draft.rules.onlyLabels);
     if (saved.state !== undefined) config["state"] = saved.state;
+    config["network"] = draft.connection.network === true;
+  } else if (view.sourceId === "linear") {
+    const keys = teamKeysOf(draft.connection.teamKeys);
+    if (keys.length) config["teamKeys"] = keys;
+    else delete config["teamKeys"];
+  } else if (view.sourceId === "zendesk") {
+    put(config, "baseUrl", draft.connection.baseUrl);
+    put(config, "username", draft.connection.username);
+    put(config, "query", draft.rules.zendeskQuery);
   } else {
     // A registered source the screen does not know: keep every saved field it had.
     Object.assign(config, saved);
     put(config, "baseUrl", draft.connection.baseUrl);
+    config["network"] = draft.connection.network === true;
   }
-  config["network"] = draft.connection.network === true;
   config["direction"] = draft.rules.direction;
   const minutes = Number(draft.rules.everyMinutes);
   config["everyMinutes"] = Number.isFinite(minutes) ? Math.trunc(minutes) : 0;
@@ -350,14 +376,28 @@ export class DcfHarnessBoardSourcesService {
     }))
   );
 
-  /** Options of the status select of a GitHub or GitLab column of the write-back. */
+  /** Options of the status select of a GitHub, GitLab or Zendesk column of the write-back. */
   readonly statusBackOptions = computed(() => {
+    const none = {
+      value: "",
+      text: this.translate.instant("harness.board.sources.state.none"),
+    };
+    const source = this.activeSource()?.sourceId;
+    if (source === "zendesk") {
+      return [
+        none,
+        ...["open", "pending", "hold", "solved"].map((value) => ({
+          value,
+          text: this.translate.instant(`harness.board.sources.state.${value}`),
+        })),
+      ];
+    }
     const options = [
-      { value: "", text: this.translate.instant("harness.board.sources.state.none") },
+      none,
       { value: "open", text: this.translate.instant("harness.board.sources.state.open") },
       { value: "closed", text: this.translate.instant("harness.board.sources.state.closed") },
     ];
-    if (this.activeSource()?.sourceId === "github") {
+    if (source === "github") {
       options.push({
         value: "not planned",
         text: this.translate.instant("harness.board.sources.state.notPlanned"),
@@ -437,6 +477,7 @@ export class DcfHarnessBoardSourcesService {
     if (!config) return this.translate.instant("harness.board.sources.notConnectedShort");
     let value: string;
     if (source.sourceId === "gitlab") value = text(config.projectPath) || hostOf(config.baseUrl);
+    else if (source.sourceId === "linear") value = (config.teamKeys ?? []).join(", ");
     else if (source.sourceId === "github") {
       const owner = text(config.owner);
       const repo = text(config.repo);

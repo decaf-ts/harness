@@ -346,7 +346,7 @@
                       @for (column of state.visibleColumns(); track column.id) {
                         <div data-testid="board-source-status-back-row" [attr.data-column]="column.id">
                           <ngx-decaf-harness-settings-item [theme]="rowTheme" [literal]="true" [label]="state.columnLabel(column)">
-                            @if (source.sourceId === "github" || source.sourceId === "gitlab") {
+                            @if (source.sourceId === "github" || source.sourceId === "gitlab" || source.sourceId === "zendesk") {
                               <ngx-decaf-select
                                 [for]="uid() + '-status-back-' + column.id"
                                 [name]="'statusBack-' + column.id"

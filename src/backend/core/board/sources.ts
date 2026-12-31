@@ -56,9 +56,9 @@ export interface BoardSourceStatusBack {
  */
 export interface BoardSourceConfig {
   // Jira
-  /** Base address of the Jira site. */
+  /** Base address of the Jira site, of a GitHub or GitLab server of your own, or of the Zendesk site. */
   baseUrl?: string;
-  /** Account of the Jira site. */
+  /** Account of the Jira site or e-mail of the Zendesk account. */
   username?: string;
   /** Project keys read by the source. */
   projectKeys?: string[];
@@ -76,6 +76,12 @@ export interface BoardSourceConfig {
   labels?: string[];
   /** The person said the server is inside their own network. Default false. */
   network: boolean;
+  // Linear
+  /** Team keys read by the Linear source (1 to 20 keys). */
+  teamKeys?: string[];
+  // Zendesk
+  /** Words of the Zendesk search; empty is every ticket. */
+  query?: string;
   /** Issue states read; defaults to `"all"`. */
   state?: "open" | "all";
   /** 0 reads only by hand; else 1 to 1440. Default 0. */
@@ -106,6 +112,8 @@ export const BOARD_SOURCE_CONFIG_KEYS: readonly string[] = [
   "projectPath",
   "labels",
   "network",
+  "teamKeys",
+  "query",
   "state",
   "everyMinutes",
   "direction",
@@ -128,6 +136,8 @@ export const BOARD_SOURCE_CONFIG_KEYS: readonly string[] = [
  */
 export const BOARD_SOURCES = [
   { id: "jira", title: "Jira", group: "tickets", plugin: "@decaf-ts/harness-board-jira", secret: "JIRA_BOARD_" },
+  { id: "linear", title: "Linear", group: "tickets", plugin: "@decaf-ts/harness-board-linear", secret: "LINEAR_BOARD_" },
+  { id: "zendesk", title: "Zendesk", group: "tickets", plugin: "@decaf-ts/harness-board-zendesk", secret: "ZENDESK_BOARD_" },
   { id: "github", title: "GitHub", group: "code", plugin: "@decaf-ts/harness-board-github", secret: "GITHUB_BOARD_" },
   { id: "gitlab", title: "GitLab", group: "code", plugin: "@decaf-ts/harness-board-gitlab", secret: "GITLAB_BOARD_" },
 ] as const;
@@ -162,6 +172,8 @@ export const BOARD_SOURCE_FIELDS: Readonly<Record<string, readonly string[]>> = 
   jira: ["baseUrl", "username", "projectKeys", "jql", "fieldMap", "network", ...COMMON_SOURCE_FIELDS],
   github: ["baseUrl", "owner", "repo", "state", "labels", "network", ...COMMON_SOURCE_FIELDS],
   gitlab: ["baseUrl", "projectPath", "state", "labels", "network", ...COMMON_SOURCE_FIELDS],
+  linear: ["teamKeys", ...COMMON_SOURCE_FIELDS],
+  zendesk: ["baseUrl", "username", "query", ...COMMON_SOURCE_FIELDS],
 };
 
 const STATUS_ACTIONS: readonly BoardSourceStatusAction[] = [
@@ -269,6 +281,37 @@ function projectPathOf(value: unknown): string | undefined {
     throw invalid("projectPath", "must be a project path like group/sub/name");
   }
   return text;
+}
+
+const TEAM_KEY = /^[A-Z][A-Z0-9]{0,9}$/;
+
+function teamKeysOf(value: unknown): string[] | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (!Array.isArray(value)) {
+    throw invalid("teamKeys", "must be a list of team keys");
+  }
+  const keys: string[] = [];
+  for (const entry of value) {
+    if (typeof entry !== "string") {
+      throw invalid("teamKeys", "must contain strings");
+    }
+    const key = entry.trim();
+    if (!key.length) continue;
+    if (!TEAM_KEY.test(key)) {
+      throw invalid(
+        "teamKeys",
+        "must contain team keys of a capital letter and capital letters or digits, at most 10 characters"
+      );
+    }
+    if (!keys.includes(key)) keys.push(key);
+  }
+  if (keys.length < 1) {
+    throw invalid("teamKeys", "must have 1 to 20 keys");
+  }
+  if (keys.length > 20) {
+    throw invalid("teamKeys", "must have at most 20 keys");
+  }
+  return keys;
 }
 
 function statusMapOf(value: unknown): BoardSourceStatusMapRow[] {
@@ -389,7 +432,8 @@ function statusBackOf(value: unknown): BoardSourceStatusBack[] {
 /**
  * @description Validate and normalize the config of one board source.
  * @summary Fills every default (`labels: []`, `network: false`, `state: "all"`, `everyMinutes: 0`,
- * `direction: "pull"`, `createTasks: true`, `statusMap: []`, `fieldMap: {}`,
+ * `direction: "pull"`, `createTasks: true`, `statusMap: []`, `fieldMap: {}`, team keys and
+ * Zendesk query absent when blank,
  * `writeStatus: false`, `statusBack: []`, `writeEvidence: false`,
  * `writeChange: false`). `writeChange` is read only with `writeEvidence`. An unknown
  * key or a field of the wrong shape is refused with a
@@ -473,6 +517,8 @@ function parseSourceConfig(
   const projectPath = projectPathOf(value.projectPath);
   const labels = labelsOf(value.labels);
   const network = booleanOf(value.network, "network", false);
+  const teamKeys = teamKeysOf(value.teamKeys);
+  const query = optionalText(value.query, "query", 500);
   let state: "open" | "all" = "all";
   if (value.state !== undefined && value.state !== null) {
     if (value.state !== "open" && value.state !== "all") {
@@ -511,6 +557,8 @@ function parseSourceConfig(
     ...(projectPath !== undefined ? { projectPath } : {}),
     labels: labels ?? [],
     network,
+    ...(teamKeys !== undefined ? { teamKeys } : {}),
+    ...(query !== undefined ? { query } : {}),
     state,
     everyMinutes,
     direction,

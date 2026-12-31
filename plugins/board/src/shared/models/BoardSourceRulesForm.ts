@@ -178,3 +178,148 @@ export class BoardGithubRulesForm extends Model {
   })
   writeChange?: boolean;
 }
+
+/**
+ * @description Fields of the reading rules of a Linear source
+ * @summary The common rules without the project keys, the JQL filter or the labels of the other sources.
+ * @class BoardLinearRulesForm
+ * @extends Model
+ */
+@uimodel("ngx-decaf-crud-form")
+@model()
+export class BoardLinearRulesForm extends Model {
+  constructor(data?: ModelArg<BoardLinearRulesForm>) {
+    super(data);
+  }
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.direction",
+    type: "select",
+    required: true,
+    startEmpty: false,
+    // The options are translated names, not translation keys.
+    translatable: false,
+    options: () => [...directions],
+  })
+  direction!: string;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.everyMinutes",
+    helperText: "harness.board.sources.everyMinutesHelp",
+    type: "number",
+    min: 0,
+    max: 1440,
+  })
+  everyMinutes!: number;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.createTasks",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  createTasks!: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeStatus",
+    helperText: "harness.board.sources.writeStatusHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeStatus?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeEvidence",
+    helperText: "harness.board.sources.writeEvidenceHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeEvidence?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeChange",
+    helperText: "harness.board.sources.writeChangeHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeChange?: boolean;
+}
+
+/**
+ * @description Fields of the reading rules of a Zendesk source
+ * @summary The common rules with the Zendesk search filter and the help of a private note for the result comment.
+ * @class BoardZendeskRulesForm
+ * @extends Model
+ */
+@uimodel("ngx-decaf-crud-form")
+@model()
+export class BoardZendeskRulesForm extends Model {
+  constructor(data?: ModelArg<BoardZendeskRulesForm>) {
+    super(data);
+  }
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.zendeskQuery",
+    type: "text",
+    autocomplete: "off",
+  })
+  query?: string;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.direction",
+    type: "select",
+    required: true,
+    startEmpty: false,
+    // The options are translated names, not translation keys.
+    translatable: false,
+    options: () => [...directions],
+  })
+  direction!: string;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.everyMinutes",
+    helperText: "harness.board.sources.everyMinutesHelp",
+    type: "number",
+    min: 0,
+    max: 1440,
+  })
+  everyMinutes!: number;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.createTasks",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  createTasks!: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeStatus",
+    helperText: "harness.board.sources.writeStatusHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeStatus?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeEvidence",
+    helperText: "harness.board.sources.writeEvidenceZendesk",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeEvidence?: boolean;
+
+  @uielement("ngx-decaf-crud-field", {
+    label: "harness.board.sources.writeChange",
+    helperText: "harness.board.sources.writeChangeHelp",
+    type: "checkbox",
+    switcher: true,
+    readonly: false,
+  })
+  writeChange?: boolean;
+}

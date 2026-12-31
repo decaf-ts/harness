@@ -16,6 +16,8 @@ export const PLUGIN_ICONS = {
   core: "ti-settings",
   "board.github": "ti-brand-github",
   "board.gitlab": "ti-brand-gitlab",
+  "board.linear": "ti-ticket",
+  "board.zendesk": "ti-headset",
   "board.jira": "ti-brand-jira",
   cost: "ti-coin",
   creator: "ti-wand",

@@ -313,7 +313,10 @@
           "none": "Não fazer nada",
           "open": "Aberta",
           "closed": "Fechada",
-          "notPlanned": "Não planejada"
+          "notPlanned": "Não planejada",
+          "pending": "Pendente",
+          "hold": "Em espera",
+          "solved": "Resolvido"
         },
         "enabled": "Ler e escrever nesta origem",
         "notConnected": "Preencha o endereço e a chave e salve.",
@@ -331,6 +334,8 @@
         "keySaved": "Há uma chave salva.",
         "projectKeys": "Chaves dos projetos, separadas por vírgulas",
         "jql": "Filtro próprio (JQL)",
+        "teamKeys": "Equipes, pelas chaves, separadas por vírgulas",
+        "zendeskQuery": "Só os tickets que correspondem (pesquisa do Zendesk)",
         "direction": "Direção",
         "both": "Ler e escrever",
         "pull": "Só ler",
@@ -342,6 +347,7 @@
         "writeStatusHelp": "Quem segue o ticket vê a mudança.",
         "writeEvidence": "Escrever o resultado como comentário",
         "writeEvidenceHelp": "Verificações, número de arquivos, custo e o início do relatório.",
+        "writeEvidenceZendesk": "Uma nota da equipe: o cliente não a vê.",
         "writeChange": "Com a alteração e as últimas linhas das verificações",
         "writeChangeHelp": "Quem vê o ticket vê este código. As chaves reconhecidas são ocultadas.",
         "writeOff": "Escolha uma direção que escreva.",

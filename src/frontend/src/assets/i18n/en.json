@@ -925,6 +925,8 @@
         "board": "Task board, intake sources, and agent/workflow routing.",
         "board-github": "Imports GitHub issues into board tasks and mirrors progress.",
         "board-gitlab": "Imports GitLab issues into board tasks and mirrors agent progress.",
+        "board-linear": "Imports Linear issues into board tasks and mirrors agent progress.",
+        "board-zendesk": "Imports Zendesk tickets into board tasks and mirrors agent progress.",
         "board-jira": "Imports Jira issues into board tasks and mirrors agent progress.",
         "cost": "Cost attribution and budget meters per project, task, and agent.",
         "creator": "Request, plan, approve, apply, and roll back plugin changes.",
@@ -1974,7 +1976,9 @@
         "local": "Local",
         "jira": "Jira",
         "github": "GitHub",
-        "gitlab": "GitLab"
+        "gitlab": "GitLab",
+        "linear": "Linear",
+        "zendesk": "Zendesk"
       },
       "card": {
         "running": "running",

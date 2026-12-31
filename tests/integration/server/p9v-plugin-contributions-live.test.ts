@@ -47,6 +47,8 @@ const ALL_PLUGINS = [
   "@decaf-ts/harness-board-github",
   "@decaf-ts/harness-board-gitlab",
   "@decaf-ts/harness-board-jira",
+  "@decaf-ts/harness-board-linear",
+  "@decaf-ts/harness-board-zendesk",
   "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",
   "@decaf-ts/harness-dummy",
