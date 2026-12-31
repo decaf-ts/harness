@@ -9,7 +9,7 @@ import { childEnvironment } from "../../core/tools/childEnvironment";
 import { HostError } from "./errors";
 import { resolveExecutableOnPath } from "./open-in-app/resolver";
 
-/** Names of the environment a graphical folder chooser needs. */
+/** Names of the environment a graphical folder chooser needs, language included. */
 const GUI_ENVIRONMENT_ALLOWLIST = [
   "DISPLAY",
   "WAYLAND_DISPLAY",
@@ -21,6 +21,11 @@ const GUI_ENVIRONMENT_ALLOWLIST = [
   "TEMP",
   "TMP",
   "HOME",
+  "LANG",
+  "LANGUAGE",
+  "LC_ALL",
+  "LC_CTYPE",
+  "LC_MESSAGES",
 ] as const;
 
 /** Environment variable that carries the start folder to the Windows chooser script as data. */
@@ -43,6 +48,7 @@ const MAC_SCRIPT_WITH_START = `on run argv
 end run`;
 
 const WINDOWS_SCRIPT = [
+  "[Console]::OutputEncoding = [System.Text.Encoding]::UTF8",
   "Add-Type -AssemblyName System.Windows.Forms",
   "$d = New-Object System.Windows.Forms.FolderBrowserDialog",
   `if ($env:${PICK_START_ENV}) { $d.SelectedPath = $env:${PICK_START_ENV} }`,
@@ -325,23 +331,23 @@ export class DirectoryPickerService extends Service {
         "Another folder chooser is already open"
       );
     }
-    const plan = await this.plan(start);
-    if (!plan) {
-      throw new HostError(
-        "HOST_UNAVAILABLE",
-        "No folder chooser is available on this computer"
-      );
-    }
     this.active = true;
     const controller = new AbortController();
     const abort = (): void => controller.abort();
-    if (signal) {
-      if (signal.aborted) controller.abort();
-      else signal.addEventListener("abort", abort, { once: true });
-    }
     const stop = (): void => controller.abort();
-    openPickers.add(stop);
     try {
+      const plan = await this.plan(start);
+      if (!plan) {
+        throw new HostError(
+          "HOST_UNAVAILABLE",
+          "No folder chooser is available on this computer"
+        );
+      }
+      if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener("abort", abort, { once: true });
+      }
+      openPickers.add(stop);
       const run =
         this.options.run ??
         ((chosenPlan: DirectoryPickerPlan, runSignal: AbortSignal) =>
@@ -378,7 +384,7 @@ export class DirectoryPickerService extends Service {
           `The folder chooser failed with exit code ${outcome.code ?? "unknown"}`
         );
       }
-      const chosen = outcome.stdout.trim();
+      const chosen = outcome.stdout.replace(/\r?\n$/, "");
       if (!chosen || !isAbsoluteFor(chosen, platform)) {
         return { path: null };
       }
@@ -438,8 +444,9 @@ export class DirectoryPickerService extends Service {
           return;
         }
         signal.addEventListener("abort", onAbort, { once: true });
-        child.stdout?.on("data", (chunk: Buffer | string) => {
-          if (stdout.length < 4096) stdout += chunk.toString();
+        child.stdout?.setEncoding("utf8");
+        child.stdout?.on("data", (chunk: string) => {
+          if (stdout.length < 4096) stdout += chunk;
         });
         child.once("error", (error: Error) => {
           settle(

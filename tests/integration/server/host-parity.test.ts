@@ -1,5 +1,5 @@
 import "reflect-metadata";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
@@ -119,6 +119,11 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
     directoryPick = Service.get(
       "harness-host-directory-pick"
     ) as unknown as DirectoryPickSeam;
+    configureDefaultPicker();
+  });
+
+  function configureDefaultPicker(): void {
+    directoryPick.reset();
     directoryPick.configure({
       platform: "linux",
       env: { DISPLAY: ":99", PATH: "/usr/bin:/bin", HOME: workspace },
@@ -131,7 +136,7 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
         signal: AbortSignal
       ): Promise<DirectoryPickerOutcome> => pickRun(plan, signal),
     });
-  });
+  }
 
   afterAll(async () => {
     await server?.close();
@@ -361,6 +366,102 @@ describe("harness host parity: static shell, auth, directory picker, open-in-app
     );
     expect(again.status).toBe(200);
     expect(again.body).toEqual({ path: workspace });
+  });
+
+  it("passes the language environment to the chooser child process", async () => {
+    const script = join(workspace, "fake-zenity.sh");
+    const envFile = join(workspace, "picker-env.txt");
+    await writeFile(
+      script,
+      `#!/bin/sh\nprintf '%s\\n' "$LANG" "$LC_ALL" "$LANGUAGE" "$LC_CTYPE" "$LC_MESSAGES" > '${envFile}'\nprintf '%s\\n' '${workspace}'\n`,
+      "utf8"
+    );
+    await chmod(script, 0o755);
+    directoryPick.reset();
+    directoryPick.configure({
+      platform: "linux",
+      env: {
+        DISPLAY: ":99",
+        PATH: "/usr/bin:/bin",
+        HOME: workspace,
+        LANG: "xx_LANG.UTF-8",
+        LC_ALL: "xx_ALL.UTF-8",
+        LANGUAGE: "xx_LANGUAGE",
+        LC_CTYPE: "xx_CTYPE.UTF-8",
+        LC_MESSAGES: "xx_MESSAGES.UTF-8",
+      },
+      resolveExecutable: async (name: string) =>
+        name === "zenity" ? script : null,
+      isDirectory: async (path: string) => path === workspace,
+    });
+    try {
+      const picked = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {});
+      expect(picked.status).toBe(200);
+      expect(picked.body).toEqual({ path: workspace });
+      const written = await readFile(envFile, "utf8");
+      expect(written).toContain("xx_LANG.UTF-8");
+      expect(written).toContain("xx_ALL.UTF-8");
+      expect(written).toContain("xx_LANGUAGE");
+      expect(written).toContain("xx_CTYPE.UTF-8");
+      expect(written).toContain("xx_MESSAGES.UTF-8");
+    } finally {
+      configureDefaultPicker();
+    }
+  });
+
+  it("answers 409 to a second chooser request while the first prepares", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let resolving!: () => void;
+    const resolvingStarted = new Promise<void>((resolve) => {
+      resolving = resolve;
+    });
+    directoryPick.configure({
+      resolveExecutable: async (name: string) => {
+        if (name === "zenity") {
+          resolving();
+          await gate;
+          return "/usr/bin/zenity";
+        }
+        return null;
+      },
+    });
+    try {
+      pickRun = async () => ({ code: 1, stdout: "" });
+      const first = jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {});
+      await resolvingStarted;
+      const second = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {});
+      expect(second.status).toBe(409);
+      release();
+      const firstAnswer = await first;
+      expect(firstAnswer.status).toBe(200);
+    } finally {
+      release();
+      configureDefaultPicker();
+    }
+  });
+
+  it("frees the chooser place when the preparation fails", async () => {
+    directoryPick.configure({
+      resolveExecutable: async () => null,
+    });
+    try {
+      const unavailable = await jsonRequest(
+        `${baseUrl}/host/directory/pick`,
+        "POST",
+        {}
+      );
+      expect(unavailable.status).toBe(503);
+      pickRun = async () => ({ code: 0, stdout: `${workspace}\n` });
+      configureDefaultPicker();
+      const next = await jsonRequest(`${baseUrl}/host/directory/pick`, "POST", {});
+      expect(next.status).toBe(200);
+      expect(next.body).toEqual({ path: workspace });
+    } finally {
+      configureDefaultPicker();
+    }
   });
 
   it("resolves the injected open-in-app catalog and opens a path in dry-run mode", async () => {
