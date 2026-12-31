@@ -2359,6 +2359,11 @@
         "default": "null",
         "required": false
       },
+      "canOpenTalk": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "className": {
         "type": "string",
         "default": "''",
@@ -2482,6 +2487,9 @@
     },
     "outputs": {
       "localeChange": {
+        "type": "string"
+      },
+      "openTalk": {
         "type": "string"
       },
       "refreshingChange": {
@@ -3484,6 +3492,11 @@
     "entry": "chat",
     "file": "plugins/chat/src/ui/components/tool/tool.component.ts",
     "inputs": {
+      "canOpenTalk": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "className": {
         "type": "string",
         "default": "''",
@@ -3557,6 +3570,9 @@
     },
     "outputs": {
       "localeChange": {
+        "type": "string"
+      },
+      "openTalk": {
         "type": "string"
       },
       "refreshingChange": {
