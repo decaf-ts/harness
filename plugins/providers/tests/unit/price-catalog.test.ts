@@ -15,11 +15,12 @@ const CATALOG = {
       "vendor/m": row({ input: 2, output: 6, cache_write: 3 }),
       free: row({ input: 0, output: 0 }),
       broken: row({ input: -1, output: 2 }),
+      str: row({ input: "1", output: 2 }),
       bare: row(),
     },
   },
-  "plan-a": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 1, output: 1 }), solo: row({ input: 5, output: 5 }) } },
-  "plan-b": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 0, output: 0 }) } },
+  "plan-a": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 1, output: 1 }), diff: row({ input: 1, output: 2 }), solo: row({ input: 5, output: 5 }) } },
+  "plan-b": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 0, output: 0 }), diff: row({ input: 1, output: 3 }) } },
   local: { api: "http://localhost:1234/v1", models: { m: row({ input: 1, output: 1 }) } },
 };
 
@@ -71,8 +72,8 @@ describe("PriceCatalog", () => {
 
   it("leaves unknown an all-zero row, a bad rate, no cost, and a disagreement at one address", async () => {
     const { catalog } = await loaded();
-    expect(catalog.pricesFor("https://router.ai/api/v1", ["free", "broken", "bare", "toString"])).toEqual({});
-    expect(Object.keys(catalog.pricesFor("https://twin.ai/v1", ["same", "other", "solo"]))).toEqual(["same", "solo"]);
+    expect(catalog.pricesFor("https://router.ai/api/v1", ["free", "broken", "str", "bare", "toString"])).toEqual({});
+    expect(Object.keys(catalog.pricesFor("https://twin.ai/v1", ["same", "other", "diff", "solo"]))).toEqual(["same", "solo"]);
   });
 
   it("keeps the last good copy when a download fails, and has none before one", async () => {
