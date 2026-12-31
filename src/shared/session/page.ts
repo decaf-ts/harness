@@ -75,6 +75,6 @@ export interface SessionListPage<Row> extends SessionPage<Row & { readonly linea
   readonly pinned: (Row & { readonly lineage: SessionLineage })[];
   /** Orchestrations, with page 1 only and never in `rows` nor in `total`. A search gives them in `rows`. */
   readonly orchestrations: (Row & { readonly lineage: SessionLineage })[];
-  /** Main conversations of agents, with page 1 only and never in `rows` nor in `total`. A pinned one is only in `pinned`; a search gives them in `rows`. */
+  /** Main conversations of agents and rooms, with page 1 only and never in `rows` nor in `total`. A pinned one is only in `pinned`; a search gives them in `rows`. */
   readonly agents: (Row & { readonly lineage: SessionLineage })[];
 }

@@ -411,6 +411,8 @@ export interface TaskView {
   chainDepth?: number;
   /** When it became done. */
   doneAt?: number;
+  /** Whether the talk comes from a message of a limited device. */
+  fromDevice?: boolean;
   /** How many messages wait for the agent of a task with `stoppedBy: "person"` (not stored). */
   held?: number;
   /** When the run, review or lead turn of the task last moved, in memory (not stored). */

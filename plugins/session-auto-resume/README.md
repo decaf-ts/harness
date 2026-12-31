@@ -73,7 +73,7 @@ reading the session log. When a session is restored, the core turn-tracking hook
 projects its latest turn from the append-only log: it continues the session only
 when the tail is **open** (a `turn/start` with no `turn/end`) or was explicitly
 sealed as **interrupted**. A stale marker whose turn ended normally is forgotten
-without a message. A session already running in this process is skipped.
+without a message. A session already running in this process is skipped. A room (`Session.room`), like an orchestration or a task run, is not resumed and gets no marker.
 
 Restoration runs at most `concurrency` at a time. A continuation that crashes the
 process leaves the next start **unsettled**, so `unsettledPolicy` (default `ask`)

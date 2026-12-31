@@ -266,7 +266,11 @@ export class AgentCallService extends Service {
     const session = await sessions
       .getSession(sessionId, ...args)
       .catch(() => undefined);
-    if (!session || DELEGATED_SESSION_ORIGINS.has(session.origin ?? "")) {
+    if (
+      !session ||
+      session.room ||
+      DELEGATED_SESSION_ORIGINS.has(session.origin ?? "")
+    ) {
       return;
     }
     const source = payload?.source;

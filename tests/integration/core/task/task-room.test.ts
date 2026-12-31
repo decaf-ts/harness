@@ -1,0 +1,431 @@
+/**
+ * @module harness/tests/integration/core/task/task-room.test
+ * @summary A room in the real server: the agents answer in turn, read what was said,
+ * call one another, fail, are stopped and recover after a restart.
+ */
+import "reflect-metadata";
+import { mkdirSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Service } from "@decaf-ts/core";
+import { DEFAULT_ENABLED_PLUGINS } from "../../../../src/backend/core/config";
+import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
+import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
+import type { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";
+import type { TaskService } from "../../../../src/backend/core/task/TaskService";
+import type { TaskView } from "../../../../src/backend/core/task/types";
+import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
+import {
+  bootHarness,
+  request,
+  serverUrl,
+} from "../../server/server-support";
+import { removeDir, sleep, waitFor } from "../../../unit/core/tools/support";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+
+vi.setConfig({ testTimeout: 180_000, hookTimeout: 180_000 });
+
+const root = mkdtempSync(join(tmpdir(), "harness-task-room-"));
+const workspaceRoot = join(root, "workspace-root");
+const harnessHome = join(root, "home");
+for (const dir of [workspaceRoot, harnessHome]) mkdirSync(dir, { recursive: true });
+
+const TOKEN = "task-room-token";
+process.env.HARNESS__LLM__PROVIDER = "mock";
+process.env.HARNESS__GUARD = "auto";
+process.env.HARNESS__TOOLS__WORKSPACE_ROOT = workspaceRoot;
+process.env.HARNESS__HOME = harnessHome;
+process.env.HARNESS__AUTH__TOKEN = TOKEN;
+for (const key of Object.keys(process.env)) {
+  if (/^PLUGINS__(ENABLED|DISABLED)(__|$)/.test(key)) delete process.env[key];
+}
+
+describe("a room in the server", () => {
+  let server: HarnessServer;
+  let baseUrl = "";
+  let mock: MockLlmService;
+  let profiles: AgentProfileService;
+  let sessions: SessionLogService;
+  let tasks: TaskService;
+  let workspaceId: string;
+  let counter = 0;
+
+  async function call(
+    method: string,
+    path: string,
+    body?: unknown
+  ): Promise<{ status: number; body: any; text: string }> {
+    const headers: Record<string, string> = {
+      authorization: `Bearer ${TOKEN}`,
+    };
+    if (body !== undefined) headers["content-type"] = "application/json";
+    return request(`${baseUrl}${path}`, {
+      method,
+      headers,
+      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+    });
+  }
+
+  async function newProfile(prefix: string): Promise<any> {
+    counter += 1;
+    const name = `${prefix} ${counter}`;
+    return profiles.create({
+      name,
+      description: `${prefix} description`,
+      persona: `${prefix.toUpperCase()}_${counter}_PERSONA`,
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+  }
+
+  async function newRoom(members: string[], title = "New room"): Promise<any> {
+    const created = await call("POST", "/rooms", { workspaceId, title });
+    expect(created.status, created.text).toBe(201);
+    const room = created.body;
+    if (members.length) {
+      const patched = await call("PATCH", `/rooms/${room.sessionId}`, {
+        add: members,
+      });
+      expect(patched.status, patched.text).toBe(200);
+    }
+    return room;
+  }
+
+  async function send(roomId: string, content: string): Promise<any> {
+    const sent = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(roomId)}/messages`,
+      { content }
+    );
+    expect(sent.status, sent.text).toBe(201);
+    return sent.body;
+  }
+
+  const history = async (sessionId: string): Promise<any[]> =>
+    sessions.history(sessionId);
+
+  const talksOf = async (roomId: string): Promise<TaskView[]> =>
+    (await tasks.list({ kinds: ["talk"] })).filter(
+      (task) => task.requesterSessionId === roomId
+    );
+
+  const settled = async (roomId: string, count: number): Promise<void> => {
+    await waitFor(
+      async () => {
+        const talks = await talksOf(roomId);
+        const open = talks.filter(
+          (task) => task.status !== "done" && task.status !== "cancelled"
+        );
+        const due = talks.filter((task) => task.notice === "due");
+        const events = await history(roomId);
+        const starts = events.filter((event) => event.type === "turn/start");
+        const ends = events.filter((event) => event.type === "turn/end");
+        return open.length === 0 && due.length === 0 && talks.length >= count
+          ? { done: starts.length === ends.length, ends: ends.length }
+          : { done: false, ends: -1 };
+      },
+      (value) => value.done,
+      60_000,
+      50
+    );
+  };
+
+  const answers = async (roomId: string): Promise<any[]> =>
+    (await history(roomId)).filter(
+      (event) => event.type === "assistant/message"
+    );
+
+  beforeAll(async () => {
+    server = await bootHarness({
+      persistence: { adapter: "ram", alias: "task-room" },
+      port: 0,
+      host: "127.0.0.1",
+      profile: "web",
+      patchPath: false,
+      pluginRoots: [join(process.cwd(), "node_modules")],
+      enabledPlugins: [...DEFAULT_ENABLED_PLUGINS],
+    });
+    baseUrl = serverUrl(server);
+    const selector = Service.get<LlmSelector>("harness-llm");
+    await selector.ensureReady();
+    mock = selector.providerService as unknown as MockLlmService;
+    profiles = Service.get<AgentProfileService>("harness-agent-profiles");
+    sessions = Service.get<SessionLogService>("harness-sessions");
+    tasks = Service.get<TaskService>("harness-tasks");
+    const dir = join(root, `workspace-${Date.now()}`);
+    mkdirSync(dir, { recursive: true });
+    const created = await call("POST", "/workspaces", {
+      path: dir,
+      title: "main",
+    });
+    expect(created.status, created.text).toBe(201);
+    workspaceId =
+      created.body.workspace?.workspaceId ?? created.body.workspaceId;
+  });
+
+  afterEach(async () => {
+    const client = mock.mockClient as unknown as {
+      responses?: unknown[];
+      cursor?: number;
+    };
+    if (client.responses) client.responses.length = 0;
+    if (typeof client.cursor === "number") client.cursor = 0;
+    await call("PUT", "/agents/settings", { chainDepth: 4 });
+    await sleep(20);
+  });
+
+  afterAll(async () => {
+    delete process.env.HARNESS__AUTH__TOKEN;
+    await server?.close();
+    await removeDir(root);
+  });
+
+  it("each one named answers in turn", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ text: "first answer" });
+    mock.enqueue({ text: "second answer" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} @agent:beta-${counter} go`);
+    await settled(room.sessionId, 2);
+    const list = await answers(room.sessionId);
+    expect(list.map((event) => event.payload.message.content[0].text)).toEqual([
+      "first answer",
+      "second answer",
+    ]);
+    expect(list[0].payload.source.agentProfileId).toBe(a.id);
+    expect(list[1].payload.source.agentProfileId).toBe(b.id);
+    const events = await history(room.sessionId);
+    expect(events.filter((event) => event.type === "turn/start")).toHaveLength(2);
+    expect(events.filter((event) => event.type === "turn/end")).toHaveLength(2);
+    expect(events.some((event) => event.type === "user/message")).toBe(true);
+  });
+
+  it("nobody named: the first member answers", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([b.id, a.id]);
+    mock.enqueue({ text: "from the first" });
+    await send(room.sessionId, "hello room");
+    await settled(room.sessionId, 1);
+    const list = await answers(room.sessionId);
+    expect(list).toHaveLength(1);
+    expect(list[0].payload.source.agentProfileId).toBe(b.id);
+    const stored = await sessions.getSession(room.sessionId);
+    expect(stored.title).toBe("hello room");
+  });
+
+  it("one agent calls another, and the depth limit becomes a notice", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    const bName = `@agent:beta-${counter}`;
+    mock.enqueue({ text: `calling ${bName}` });
+    mock.enqueue({ text: "called answer" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} start`);
+    await settled(room.sessionId, 2);
+    const list = await answers(room.sessionId);
+    expect(list.map((event) => event.payload.source.agentProfileId)).toEqual([
+      a.id,
+      b.id,
+    ]);
+    const talks = await talksOf(room.sessionId);
+    expect(talks).toHaveLength(2);
+    const called = talks.find((talk) => talk.agentProfileId === b.id);
+    expect(called?.chainDepth).toBe(2);
+
+    const limited = await call("PUT", "/agents/settings", { chainDepth: 1 });
+    expect(limited.status, limited.text).toBe(200);
+    mock.enqueue({ text: `again ${bName}` });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} again`);
+    await settled(room.sessionId, 3);
+    const events = await history(room.sessionId);
+    const notice = events.find(
+      (event) =>
+        event.type === "user/message" &&
+        event.payload?.source?.kind === "task" &&
+        String(event.payload?.content ?? "").includes("line of requests")
+    );
+    expect(notice).toBeTruthy();
+    expect((await talksOf(room.sessionId)).length).toBe(3);
+  });
+
+  it("two messages while one answers wait their turn", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ text: "slow first", delayMs: 500 });
+    mock.enqueue({ text: "second message answer" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} one`);
+    await send(room.sessionId, `@agent:beta-${counter} two`);
+    await settled(room.sessionId, 2);
+    const talks = await talksOf(room.sessionId);
+    const inProgress = talks.filter((talk) => talk.status === "in_progress");
+    expect(inProgress).toHaveLength(0);
+    const events = await history(room.sessionId);
+    const starts = events.filter((event) => event.type === "turn/start");
+    const ends = events.filter((event) => event.type === "turn/end");
+    expect(starts).toHaveLength(2);
+    expect(ends).toHaveLength(2);
+    for (let index = 1; index < starts.length; index += 1) {
+      expect(starts[index].seq).toBeGreaterThan(ends[index - 1].seq);
+    }
+  });
+
+  it("one fails three times and the next answers", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ error: "first boom" });
+    mock.enqueue({ error: "second boom" });
+    mock.enqueue({ error: "third boom" });
+    mock.enqueue({ text: "the next one" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} @agent:beta-${counter} try`);
+    await settled(room.sessionId, 2);
+    const events = await history(room.sessionId);
+    const failed = events.find(
+      (event) =>
+        event.type === "turn/end" && event.payload?.status === "failed"
+    );
+    expect(failed).toBeTruthy();
+    expect(failed.payload.error.name).toBe("RoomAnswerError");
+    expect(String(failed.payload.error.message)).toContain("third boom");
+    const list = await answers(room.sessionId);
+    expect(list).toHaveLength(1);
+    expect(list[0].payload.source.agentProfileId).toBe(b.id);
+  });
+
+  it("an agent of the room that was deleted", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    await profiles.remove(a.id);
+    mock.enqueue({ text: "still here" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} @agent:beta-${counter} hi`);
+    await settled(room.sessionId, 1);
+    const list = await answers(room.sessionId);
+    expect(list).toHaveLength(1);
+    expect(list[0].payload.source.agentProfileId).toBe(b.id);
+
+    const gone = await newProfile("gamma");
+    const empty = await newRoom([gone.id]);
+    await profiles.remove(gone.id);
+    const before = (await history(empty.sessionId)).length;
+    const refused = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(empty.sessionId)}/messages`,
+      { content: "nobody" }
+    );
+    expect(refused.status).toBe(404);
+    expect(refused.text).toContain("This agent does not exist any more");
+    expect((await history(empty.sessionId)).length).toBe(before);
+  });
+
+  it("a paused agent is refused before the message is stored", async () => {
+    const a = await newProfile("alpha");
+    const room = await newRoom([a.id]);
+    await profiles.pause(a.id, "test pause");
+    const before = (await history(room.sessionId)).length;
+    const refused = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(room.sessionId)}/messages`,
+      { content: "hello" }
+    );
+    expect(refused.status).toBe(409);
+    expect((await history(room.sessionId)).length).toBe(before);
+    await profiles.resume(a.id);
+  });
+
+  it("the stop ends the round while one answers", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ text: "never seen", delayMs: 1500 });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} @agent:beta-${counter} long`);
+    await waitFor(
+      async () => (await talksOf(room.sessionId)).length,
+      (value) => value === 2,
+      15_000,
+      25
+    );
+    await waitFor(
+      () => sessions.isTurnRunning(room.sessionId),
+      (value) => value === true,
+      15_000,
+      25
+    );
+    const cancelled = await call(
+      "POST",
+      `/sessions/${encodeURIComponent(room.sessionId)}/turns/current/cancel`,
+      {}
+    );
+    expect(cancelled.status, cancelled.text).toBe(201);
+    await waitFor(
+      () => sessions.isTurnRunning(room.sessionId),
+      (value) => value === false,
+      15_000,
+      25
+    );
+    const events = await history(room.sessionId);
+    const ends = events.filter(
+      (event) => event.type === "turn/end" && event.payload?.status === "cancelled"
+    );
+    expect(ends).toHaveLength(1);
+    expect(
+      (await talksOf(room.sessionId)).every(
+        (talk) => talk.status === "cancelled"
+      )
+    ).toBe(true);
+  });
+
+  it("the first answer is in the room before the second agent starts", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ text: "answer A" });
+    mock.enqueue({ text: "answer B" });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} @agent:beta-${counter} go`);
+    await settled(room.sessionId, 2);
+    const events = await history(room.sessionId);
+    const firstAnswer = events.find(
+      (event) =>
+        event.type === "assistant/message" &&
+        event.payload?.source?.agentProfileId === a.id
+    );
+    const bTalk = (await talksOf(room.sessionId)).find(
+      (talk) => talk.agentProfileId === b.id
+    );
+    const secondStart = events.find(
+      (event) =>
+        event.type === "turn/start" &&
+        event.payload?.turnId === `room-${bTalk?.id}`
+    );
+    expect(firstAnswer).toBeTruthy();
+    expect(secondStart).toBeTruthy();
+    expect(firstAnswer.seq).toBeLessThan(secondStart.seq);
+  });
+
+  it("an agent taken out ends its answer and is called no more", async () => {
+    const a = await newProfile("alpha");
+    const b = await newProfile("beta");
+    const room = await newRoom([a.id, b.id]);
+    mock.enqueue({ text: "later", delayMs: 800 });
+    await send(room.sessionId, `@agent:alpha-${counter - 1} go`);
+    await waitFor(
+      () => sessions.isTurnRunning(room.sessionId),
+      (value) => value === true,
+      15_000,
+      25
+    );
+    const patched = await call("PATCH", `/rooms/${room.sessionId}`, {
+      remove: [a.id],
+    });
+    expect(patched.status, patched.text).toBe(200);
+    await sleep(1200);
+    expect(sessions.isTurnRunning(room.sessionId)).toBe(false);
+    const stored = await sessions.getSession(room.sessionId);
+    expect(stored.room?.members).toEqual([b.id]);
+  });
+});

@@ -17,7 +17,11 @@ import {
 import type { Constructor } from "@decaf-ts/decoration";
 import { Model } from "@decaf-ts/decorator-validation";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { asHarnessError, SessionNotFoundError } from "../../../shared/errors";
+import {
+  asHarnessError,
+  HarnessError,
+  SessionNotFoundError,
+} from "../../../shared/errors";
 import { ScheduleError } from "./errors";
 import { ScheduleDeliveryHandler, setScheduleDeliveryRunner } from "./handler";
 import {
@@ -1289,8 +1293,20 @@ export class ScheduleService extends Service {
     const getSession = this.deps.sessions?.getSession;
     if (typeof getSession !== "function") return;
     try {
-      await getSession.call(this.deps.sessions, sessionId, ...args);
+      const session = await getSession.call(
+        this.deps.sessions,
+        sessionId,
+        ...args
+      );
+      if (session?.room) {
+        throw new HarnessError(
+          "A room answers through its agents: name one with @.",
+          "RoomTurnError",
+          409
+        );
+      }
     } catch (error: unknown) {
+      if (error instanceof HarnessError) throw error;
       if (error instanceof NotFoundError) {
         throw new SessionNotFoundError(`Session "${sessionId}" was not found`);
       }

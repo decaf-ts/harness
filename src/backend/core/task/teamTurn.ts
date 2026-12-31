@@ -419,22 +419,33 @@ export function registerTeamTurn(
         }
         const profiles = await profilesOf();
         const callNames = agentCallNames(profiles);
-        const reach = await reachOf(
-          flow,
-          payload.sessionId,
-          payload.turnId,
-          payload.input
-        );
+        const requester = task.requesterSessionId
+          ? await deps.sessions
+              .getSession(task.requesterSessionId, ...args)
+              .catch(() => undefined)
+          : undefined;
+        const inRoom = Boolean(requester?.room);
+        const reach = inRoom
+          ? []
+          : await reachOf(
+              flow,
+              payload.sessionId,
+              payload.turnId,
+              payload.input
+            );
         const agentId = task.agentProfileId ?? session.agentProfileId ?? "";
         const me = profiles.find((profile) => profile.id === agentId);
         const name = me?.name ?? agentId;
         const selfCall = callNames.get(agentId) ?? agentId;
-        const askCode = await askCodeOf(
-          flow,
-          payload.sessionId,
-          agentId,
-          me?.askCode
-        );
+        const askCode =
+          task.fromDevice === true
+            ? false
+            : await askCodeOf(
+                flow,
+                payload.sessionId,
+                agentId,
+                me?.askCode
+              );
         const nextTools = [...filtered];
         if (reach.length > 0) {
           const talk = talkDefinition(
@@ -461,16 +472,11 @@ export function registerTeamTurn(
           if (code) nextTools.push(code);
         }
         let from: string | undefined;
-        if (task.requesterSessionId) {
-          const requester = await deps.sessions
-            .getSession(task.requesterSessionId, ...args)
-            .catch(() => undefined);
-          if (requester?.agentProfileId) {
-            const requesterProfile = profiles.find(
-              (profile) => profile.id === requester.agentProfileId
-            );
-            from = requesterProfile?.name ?? requester.agentProfileId;
-          }
+        if (requester?.agentProfileId) {
+          const requesterProfile = profiles.find(
+            (profile) => profile.id === requester.agentProfileId
+          );
+          from = requesterProfile?.name ?? requester.agentProfileId;
         }
         const text = talkText({
           kind: "talk",

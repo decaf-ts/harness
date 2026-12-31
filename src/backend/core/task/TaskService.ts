@@ -171,6 +171,8 @@ export interface TaskTalkInput {
   chain?: string;
   /** How many agents were asked, one by the other, up to this one. */
   chainDepth?: number;
+  /** Whether the talk comes from a message of a limited device. */
+  fromDevice?: boolean;
 }
 
 /**
@@ -1271,6 +1273,7 @@ export class TaskService extends Service {
       ).length,
       kind: "talk",
       answerOnly: input.answerOnly === true ? true : undefined,
+      ...(input.fromDevice ? { fromDevice: true } : {}),
       ...(chain ? { chain } : {}),
       ...(chainDepth !== undefined ? { chainDepth } : {}),
       revision: 0,
@@ -3605,6 +3608,9 @@ export class TaskService extends Service {
         : {}),
       ...(row.doneAt !== undefined && row.doneAt !== null
         ? { doneAt: row.doneAt }
+        : {}),
+      ...(row.fromDevice !== undefined && row.fromDevice !== null
+        ? { fromDevice: row.fromDevice }
         : {}),
       ...(row.worktrees !== undefined && row.worktrees !== null
         ? { worktrees: row.worktrees }

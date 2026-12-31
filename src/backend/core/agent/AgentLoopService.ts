@@ -827,6 +827,16 @@ export class AgentLoopService extends Service {
     if (!sessionId) {
       throw new HarnessError("Agent turn requires a session id");
     }
+    const target = await this.sessions
+      .getSession(sessionId, ...args)
+      .catch(() => undefined);
+    if (target?.room) {
+      throw new HarnessError(
+        "A room answers through its agents: name one with @.",
+        "RoomTurnError",
+        409
+      );
+    }
     // Whoever starts it, the turn can be stopped from its session, by the id of its input.
     const inputId =
       (typeof input === "string" ? undefined : input.message?.id ?? input.id) ??

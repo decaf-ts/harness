@@ -126,6 +126,27 @@ export interface SessionOrchestration {
 }
 
 /**
+ * @description What makes a conversation a room
+ * @summary A conversation of the person with several agents: each one answers in turn, reads what
+ * was said before and may call another of the room. A fork and a rewind both copy it.
+ * @interface SessionRoom
+ * @category Session
+ */
+export interface SessionRoom {
+  /** Agents of the room, in the order they entered; up to 12. */
+  members: string[];
+  /** The one that answers when nobody is named; absent is the first of `members`. */
+  lead?: string;
+}
+
+/**
+ * @description Title of a room until the first message names its text
+ * @const ROOM_DEFAULT_TITLE
+ * @category Session
+ */
+export const ROOM_DEFAULT_TITLE = "New room";
+
+/**
  * @description A durable harness session
  * @summary Persisted through the decaf model stack and renderable by
  * for-angular. The primary key is the session id; the log itself lives in
@@ -284,6 +305,10 @@ export class Session extends Model {
   /** The one conversation of its agent with the person in this workspace. */
   @prop()
   agentMain?: boolean;
+
+  /** What makes this conversation a room, when it is one. */
+  @prop()
+  room?: SessionRoom;
 }
 
 /**
