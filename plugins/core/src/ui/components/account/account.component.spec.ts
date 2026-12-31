@@ -121,6 +121,10 @@ describe("account block [C28]", () => {
     };
     const { root, api, app } = await open(() => session);
     await until(() => expect(find(root, '[data-testid="account-create-form"]')).not.toBeNull());
+    expect(find(root, '[data-testid="account-block"]')?.className).toContain("px-6 py-4");
+    expect(find(root, '[data-testid="account-create-form"] > div:last-child')?.className).toContain(
+      "justify-end"
+    );
 
     type(root, "account-username", "owner");
     type(root, "account-password", "correct-horse-9");
@@ -176,6 +180,10 @@ describe("account block [C28]", () => {
     const { root, api, app } = await open(() => session);
     await until(() => expect(find(root, '[data-testid="account-password-form"]')).not.toBeNull());
     expect(find(root, '[data-testid="account-signed-in"]')?.textContent).toContain("owner");
+    expect(find(root, '[data-testid="account-block"]')?.className).toContain("px-6 py-4");
+    const actions = find(root, '[data-testid="account-password-form"] > div:last-child');
+    expect(actions?.className).toContain("justify-end");
+    expect(actions?.lastElementChild?.getAttribute("data-testid")).toBe("account-change-password");
 
     type(root, "account-current", "old-password-1");
     type(root, "account-new-password", "new-password-1");

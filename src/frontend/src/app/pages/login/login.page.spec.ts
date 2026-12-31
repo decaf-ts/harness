@@ -25,6 +25,7 @@ const EN = {
   login: {
     title: "Sign in",
     subtitle: "Use the account of this computer or an access token.",
+    subtitleAccount: "Use the account of this computer.",
     username: "User name",
     password: "Password",
     token: "Access token",
@@ -208,6 +209,25 @@ describe("login screen [C24]", () => {
     await until(() => expect(find(withToken.root, '[data-testid="login-token-button"]')).not.toBeNull());
     expect(find(withToken.root, '[data-testid="login-token-button"]')?.textContent).toContain(
       "Sign in with a token"
+    );
+  });
+
+  it("[C24] says only the account without a token and keeps the token sentence with one", async () => {
+    const without = await open({
+      session: { admitted: false, account: true, session: false, token: false },
+    });
+    expect(find(without.root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
+      "Use the account of this computer."
+    );
+
+    fixture?.destroy();
+    fixture = undefined;
+    document.body.replaceChildren();
+    const withToken = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    expect(find(withToken.root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
+      "Use the account of this computer or an access token."
     );
   });
 

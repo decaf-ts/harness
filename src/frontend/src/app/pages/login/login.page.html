@@ -5,7 +5,9 @@
       <h1 id="login-title" [class]="theme.title" data-testid="login-title">
         {{ "login.title" | translate }}
       </h1>
-      <p [class]="theme.subtitle">{{ "login.subtitle" | translate }}</p>
+      <p [class]="theme.subtitle" data-testid="login-subtitle">
+        {{ (tokenShown() ? "login.subtitle" : "login.subtitleAccount") | translate }}
+      </p>
     </header>
 
     @if (unreadable()) {
