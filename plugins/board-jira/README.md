@@ -52,6 +52,18 @@ before `since` less 5 minutes. `check` runs one search with `maxResults: 1`;
 addresses of another host with "Not a Jira issue address" and searches
 `key in (...)` for the addresses given.
 
+## Readings, intervals and the log
+
+Each enabled binding of `Jira` with `everyMinutes > 0` in its source settings
+is read by the server at that interval while the board plugin is on; one
+`SchedulerLease` per armed binding keeps a single server reading a shared data
+root. `POST /board/intake/jira?projectId=…` reads it at once and
+`POST /board/intake/links` brings the tickets named by 1 to 20 addresses that
+this source knows. A reading writes a masked row per card and refusal to the log
+kept 30 days; `GET /board/sources/jira/log?projectId=…&page=1&limit=50`
+answers one page of it. The key is read from the vault or the environment at
+each reading, so a replaced key is used by the next one.
+
 ## Enable and disable
 
 The package is a `plugins/*` npm-workspace package with a `decaf.plugin` v2

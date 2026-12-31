@@ -25,9 +25,32 @@ import type { BoardIntakeScope, BoardSourceProvider } from "./types";
 @service("harness-board-sources")
 export class BoardSourceRegistry extends Service {
   private readonly providers = new Map<string, BoardSourceProvider>();
+  private readonly listeners = new Set<() => void>();
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Listen when a source is registered or removed
+   * @param {function(): void} listener - called after each registration and removal.
+   * @returns {function(): void} stops listening.
+   */
+  onChange(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  private changed(): void {
+    for (const listener of [...this.listeners]) {
+      try {
+        listener();
+      } catch {
+        // A listener that throws never breaks the registration.
+      }
+    }
   }
 
   /**
@@ -61,6 +84,7 @@ export class BoardSourceRegistry extends Service {
     );
     const previous = this.providers.get(id);
     this.providers.set(id, normalized);
+    this.changed();
     let disposed = false;
     return () => {
       if (disposed) return;
@@ -68,6 +92,7 @@ export class BoardSourceRegistry extends Service {
       if (this.providers.get(id) !== normalized) return;
       if (previous) this.providers.set(id, previous);
       else this.providers.delete(id);
+      this.changed();
     };
   }
 

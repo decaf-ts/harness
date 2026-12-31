@@ -393,6 +393,193 @@ describe("board sources on the real server", () => {
     expect(again.body).toEqual({ removed: false });
   });
 
+  it("the reading routes answer each status and search the key again after a failure", async () => {
+    const projectId = await newProject("Reading", "READ");
+    const key1 = "reading-vault-secret-0001";
+    const key2 = "reading-vault-secret-0002";
+    const saved = await call(
+      "PUT",
+      `/board/sources/jira/settings?projectId=${projectId}`,
+      {
+        enabled: true,
+        config: { baseUrl: "https://jira.example.test", projectKeys: ["READ"] },
+        key: key1,
+      }
+    );
+    expect(saved.status, saved.text).toBe(200);
+
+    let failing = true;
+    const tokens: Array<string | undefined> = [];
+    const registry = Service.get<BoardSourceRegistry>("harness-board-sources");
+    const dispose = registry.register(
+      new JiraBoardSourceProvider(undefined, {
+        createClient(config) {
+          tokens.push(config?.token);
+          return {
+            async search(input: { jql: string }) {
+              if (failing) {
+                throw new Error(`The reading failed with ${config?.token}`);
+              }
+              if (input.jql.startsWith("key in")) {
+                return { issues: [] };
+              }
+              return {
+                issues: [
+                  {
+                    key: "READ-1",
+                    fields: {
+                      summary: "Read issue",
+                      status: { name: "To Do" },
+                    },
+                  },
+                ],
+              };
+            },
+          };
+        },
+      })
+    );
+    try {
+      expect(
+        (
+          await call(
+            "POST",
+            `/board/intake/jira?projectId=${projectId}`,
+            undefined,
+            {}
+          )
+        ).status
+      ).toBe(401);
+      expect((await call("POST", "/board/intake/ghost")).status).toBe(404);
+
+      const failed = await call(
+        "POST",
+        `/board/intake/jira?projectId=${projectId}`
+      );
+      expect(failed.status, failed.text).toBe(502);
+      expect(failed.text).toContain("***");
+      expect(failed.text).not.toContain(key1);
+      expect(tokens[0]).toBe(key1);
+
+      const again = await call(
+        "PUT",
+        `/board/sources/jira/settings?projectId=${projectId}`,
+        {
+          enabled: true,
+          config: {
+            baseUrl: "https://jira.example.test",
+            projectKeys: ["READ"],
+          },
+          key: key2,
+        }
+      );
+      expect(again.status, again.text).toBe(200);
+      failing = false;
+      const read = await call(
+        "POST",
+        `/board/intake/jira?projectId=${projectId}`
+      );
+      expect(read.status, read.text).toBe(201);
+      expect(tokens[1]).toBe(key2);
+      expect(read.body.imported).toHaveLength(1);
+      expect(read.body.imported[0]).toMatchObject({
+        source: "jira",
+        externalId: "READ-1",
+        title: "Read issue",
+      });
+      expect(read.text).not.toContain(key1);
+      expect(read.text).not.toContain(key2);
+
+      const log = await call(
+        "GET",
+        `/board/sources/jira/log?projectId=${projectId}`
+      );
+      expect(log.status, log.text).toBe(200);
+      expect(log.body.total).toBeGreaterThanOrEqual(2);
+      const failedRow = log.body.rows.find(
+        (row: any) => row.outcome === "failed"
+      );
+      expect(failedRow.text).toContain("***");
+      expect(log.text).not.toContain(key1);
+      expect(log.text).not.toContain(key2);
+
+      expect(
+        (
+          await asLimited(() =>
+            call("GET", `/board/sources/jira/log?projectId=${projectId}`)
+          )
+        ).status
+      ).toBe(200);
+      expect(
+        (await call("GET", `/board/sources/jira/log?projectId=${projectId}`, undefined, {}))
+          .status
+      ).toBe(401);
+      expect((await call("GET", "/board/sources/ghost/log")).status).toBe(404);
+      expect(
+        (
+          await call(
+            "GET",
+            `/board/sources/jira/log?projectId=${projectId}&page=0&limit=10`
+          )
+        ).status
+      ).toBe(400);
+      expect(
+        (
+          await call(
+            "GET",
+            `/board/sources/jira/log?projectId=${projectId}&page=1&limit=500`
+          )
+        ).status
+      ).toBe(400);
+
+      const links = await call("POST", "/board/intake/links", {
+        projectId,
+        links: ["https://other.example/nothing"],
+      });
+      expect(links.status, links.text).toBe(201);
+      expect(links.body.imported).toEqual([]);
+      expect(links.body.refused).toEqual([
+        {
+          link: "https://other.example/nothing",
+          why: "No connected source knows this address",
+        },
+      ]);
+      expect(
+        (
+          await call(
+            "POST",
+            "/board/intake/links",
+            { projectId, links: [] }
+          )
+        ).status
+      ).toBe(400);
+      expect(
+        (
+          await call(
+            "POST",
+            "/board/intake/links",
+            {
+              projectId,
+              links: Array.from({ length: 21 }, (_, i) => `l${i}`),
+            }
+          )
+        ).status
+      ).toBe(400);
+      expect(
+        (await call("POST", "/board/intake/links", { links: [] }, {})).status
+      ).toBe(401);
+      expect(
+        (
+          await asLimited(() =>
+            call("POST", "/board/intake/links", { links: [] })
+          )
+        ).status
+      ).toBe(403);
+    } finally {
+      dispose();
+    }
+  });
+
   it("the environment of today goes on working", async () => {
     const envName = "HARNESS_JIRA_SERVER_TEST_TOKEN";
     const envToken = "env-jira-server-token-value";

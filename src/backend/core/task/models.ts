@@ -142,6 +142,11 @@ export class Task extends Model {
   @list(() => String)
   labels?: string[];
 
+  /** Name of the status of the ticket in its source, as last read. */
+  @prop()
+  @column()
+  externalStatus?: string;
+
   /** When the card entered `in_progress`; cleared when it leaves. */
   @prop()
   startedAt?: number;

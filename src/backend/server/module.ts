@@ -40,7 +40,7 @@ import { LastUsedModel } from "./models/LastUsedModel";
 import { Attachment } from "../core/attachment/models";
 import { Secret, SecretPepper } from "@decaf-ts/integrations/secrets";
 import { Task, TaskDependency, TaskMessage } from "../core/task/models";
-import { BoardColumnRow } from "../core/board/models";
+import { BoardColumnRow, BoardSyncRow } from "../core/board/models";
 import { WorkspaceCheckRun, WorkspaceChecks } from "../core/task/checks/models";
 import { Project } from "../core/project/models";
 import {
@@ -176,6 +176,7 @@ export const HARNESS_SERVER_MODELS = [
   TaskDependency,
   TaskMessage,
   BoardColumnRow,
+  BoardSyncRow,
   WorkspaceChecks,
   WorkspaceCheckRun,
   Project,
@@ -346,6 +347,7 @@ export function resolveHarnessControllerExposure(
     TaskDependency: false,
     TaskMessage: false,
     BoardColumnRow: false,
+    BoardSyncRow: false,
     WorkspaceChecks: false,
     WorkspaceCheckRun: false,
     Project: false,

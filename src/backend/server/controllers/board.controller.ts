@@ -460,23 +460,6 @@ export class BoardController {
   }
 
   /**
-   * @description Pull external items from one board source and upsert them by `(source, externalId)`.
-   */
-  @Post("board/intake/:sourceId")
-  intake(
-    @Param("sourceId") sourceId: string,
-    @Query("organizationId") organizationId?: string,
-    @Query("projectId") projectId?: string,
-    @Query("workspaceId") workspaceId?: string
-  ) {
-    return board().intake(
-      sourceId,
-      { organizationId, projectId, workspaceId },
-      this.context
-    );
-  }
-
-  /**
    * @description Resolve the effective integration binding for a board source.
    */
   @Get("board/sources/:sourceId/effective")

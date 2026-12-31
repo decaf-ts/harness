@@ -307,6 +307,12 @@ export interface CreateTaskRequest {
   writeScopes?: string[];
   /** Labels of the card: 0 to 20 texts of 1 to 60 characters, trimmed, each once. */
   labels?: string[];
+  /** Id of the card, only from a caller of the server; otherwise a new uuid. */
+  id?: string;
+  /** Column of the board the card starts in, only from a caller of the server. */
+  columnId?: string;
+  /** Name of the status of the ticket in its source, as last read. */
+  externalStatus?: string;
   budgetUsd?: number;
   budgetTokens?: number;
 }
@@ -350,6 +356,8 @@ export interface UpdateTaskRequest {
   branch?: string;
   /** External id of the imported ticket, reconciled by board intake. */
   externalId?: string;
+  /** Name of the status of the ticket in its source, as last read. */
+  externalStatus?: string;
   /** Criteria the task is done by. */
   acceptance?: string[];
   /** Labels of the card: 0 to 20 texts of 1 to 60 characters, trimmed, each once. */
@@ -409,6 +417,8 @@ export interface TaskView {
   columnId?: string;
   /** Labels of the card; `[]` when the card has none. */
   labels: string[];
+  /** Name of the status of the ticket in its source, as last read. */
+  externalStatus?: string;
   /** When the card entered `in_progress`, while it is there. */
   startedAt?: number;
   /** When the card was put away from the board; absent while on the board. */
@@ -652,6 +662,8 @@ export interface BoardIntakeResult {
   sourceId: string;
   imported: TaskView[];
   skipped: number;
+  /** Reason of each ticket left out, by its external id when it had one. */
+  refused: { externalId?: string; why: string }[];
 }
 
 /**

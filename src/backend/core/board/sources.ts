@@ -306,6 +306,38 @@ function statusBackOf(value: unknown): BoardSourceStatusBack[] {
  * @category Board
  */
 export function readSourceConfig(value: unknown): BoardSourceConfig {
+  return parseSourceConfig(value);
+}
+
+/**
+ * @description Safely read the settings of a source binding
+ * @summary Keeps only the known keys of a stored config, dropping any older
+ * or unrecognized field, and falls back to the defaults when nothing usable
+ * is left.
+ * @param {unknown} raw - stored binding config.
+ * @returns {BoardSourceConfig} the validated config with its defaults.
+ * @function sourceConfigOf
+ * @category Board
+ */
+export function sourceConfigOf(raw: unknown): BoardSourceConfig {
+  try {
+    return parseSourceConfig(raw);
+  } catch {
+    const source = isRecord(raw) ? raw : {};
+    const known = Object.fromEntries(
+      Object.entries(source).filter(([key]) =>
+        BOARD_SOURCE_CONFIG_KEYS.includes(key)
+      )
+    );
+    try {
+      return parseSourceConfig(known);
+    } catch {
+      return parseSourceConfig({});
+    }
+  }
+}
+
+function parseSourceConfig(value: unknown): BoardSourceConfig {
   if (value === undefined || value === null) {
     value = {};
   }

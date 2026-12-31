@@ -292,6 +292,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("GET", "/board/sources", "read board sources"),
   r("GET", "/board/sources/settings", "read board source settings"),
   r("GET", "/board/sources/:sourceId/effective", "read board source settings"),
+  r("GET", "/board/sources/:sourceId/log", "read board source log"),
   r("GET", "/graph", "read graph"),
   r("POST", "/graph/validate", "validate graph"),
   r("GET", "/ai/providers", "list model providers for the selector"),
