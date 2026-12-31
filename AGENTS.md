@@ -169,6 +169,11 @@ design; update it with every token or menu change.
     stop, archive, delete of who asked or a rewind cancels its talks silent; cancelling a card cancels the talks below it.
     An agent whose `AgentProfile.askCode` allows it (absent: on when it leads others in a team, else off) asks for code with `task_code` from its main conversation or a talk; `TaskFlowService.askCode` makes a Teams code card (subtask of the open card above or main task); who asked rests and is woken once; Stop quiets its open cards until the person writes again; deleting the asking conversation leaves the card running.
     A chain starts at a message of the person (`TaskFlowService.chainOf`) and ends at its five limits (`AgentsSettings.chainDepth`, `chainRequests`, `chainTurns`, `chainTotal`, `chainFailures`): `task/chain.ts` holds the pure `countChain` and `chainStop`, and one queue per chain refuses the next `talk`, `askCode` or `plan` with the literal text; a goal round waits while `TaskFlowService.waitsForAgents` sees a talk or card that can still move by itself.
+    The pull request of a task reaches the board: each card carries `pullRequestNow` (the state, checks,
+    conflict and decision of the last reading, stamped by `withApprovalWaiting`) and the drawer reads
+    `GET /tasks/:id/pull-request` (`TaskFlowService.pullRequestView`, 20 newest kept rows and `unsentTotal`),
+    then orders with `POST /tasks/:id/pull-request/check`, `/send` and `/finish` (person only, refused to a
+    limited device and while an agent holds the task); `Board` is the update source.
 
 ## Upstream reference
 
