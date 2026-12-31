@@ -1,7 +1,7 @@
 import { Component, ElementRef, signal } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
-import { AngularEngineKeys, NgxMediaService } from "@decaf-ts/for-angular";
-import { provideTranslateService } from "@ngx-translate/core";
+import { AngularEngineKeys, I18nParser, NgxMediaService } from "@decaf-ts/for-angular";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { DcfHarnessGitArtifactDiffComponent, diffArtifactText } from "./artifact-diff.component";
 import { artifactDiffTheme } from "./theme";
 
@@ -46,7 +46,9 @@ describe("DcfHarnessGitArtifactDiffComponent", () => {
     !!element && classes.split(" ").every((token) => element.classList.contains(token));
 
   it("draws each side of a row through the template, with both line numbers", () => {
-    const drawn = lines(mount()).map((line) => [
+    const fixture = mount();
+    expect((fixture.nativeElement as HTMLElement).querySelector('[data-slot="line-number"]')).toBeNull();
+    const drawn = lines(fixture).map((line) => [
       line.dataset["lineKind"],
       [...line.children].slice(0, 2).map((number) => number.textContent),
       line.children[3].textContent,
@@ -169,8 +171,9 @@ describe("DcfHarnessGitArtifactDiffComponent", () => {
   imports: [DcfHarnessGitArtifactDiffComponent],
   template: `
     <ng-template #draw let-line let-side="side">{{ side }}:{{ line.text }}</ng-template>
-    <ng-template #footer let-line let-side="side" let-close="close">
+    <ng-template #footer let-line let-side="side" let-close="close" let-range="range">
       <span data-slot="footer-line">{{ side }}:{{ line.number }}:{{ line.text }}</span>
+      <span data-slot="footer-range">{{ side }}:{{ range.from }}-{{ range.to }}</span>
       <button type="button" data-slot="footer-close" (click)="close()">close</button>
     </ng-template>
     <ngx-decaf-harness-git-artifact-diff
@@ -200,7 +203,7 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
   function mountOptions(): ComponentFixture<OptionsHostComponent> {
     TestBed.configureTestingModule({
       providers: [
-        provideTranslateService(),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
         {
           provide: NgxMediaService,
           useValue: {
@@ -211,6 +214,11 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
         },
       ],
     });
+    const translate = TestBed.inject(TranslateService);
+    translate.setTranslation("en", {
+      component: { agent: { artifact_diff: { label: "Differences", mark_line: "Mark line {n}" } } },
+    });
+    translate.use("en");
     const fixture = TestBed.createComponent(OptionsHostComponent);
     fixture.detectChanges();
     return fixture;
@@ -282,6 +290,96 @@ describe("DcfHarnessGitArtifactDiffComponent options", () => {
     fixture.detectChanges();
     expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
     expect(fixture.componentInstance.active()).toBeNull();
+  });
+
+  it("[GP-C49] marks a line from its number, extends the mark with Shift and opens the footer for the range", () => {
+    const fixture = mountOptions();
+    const html = root(fixture);
+    const numbers = (): HTMLElement[] => [...html.querySelectorAll<HTMLElement>('[data-slot="line-number"]')];
+    expect(numbers()).toHaveLength(4);
+    const [first, , currentTwo, currentThree] = numbers();
+    expect(first.tagName.toLowerCase()).toBe("ngx-decaf-button");
+    expect(first.getAttribute("aria-label")).toBe("Mark line 1");
+    expect(first.querySelector("button")?.getAttribute("aria-label")).toBe("Mark line 1");
+    first.querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
+    expect(fixture.componentInstance.active()).toBeNull();
+    expect(first.getAttribute("aria-pressed")).toBe("true");
+    const equalRow = html.querySelector<HTMLElement>('[data-line-kind="equal"]')!;
+    expect(equalRow.getAttribute("data-line-selected")).toBe("true");
+    expect(artifactDiffTheme.lineRange.split(" ").every((token) => equalRow.classList.contains(token))).toBe(true);
+    currentThree.querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(currentTwo.querySelector("button")!.getAttribute("aria-pressed")).toBe("true");
+    expect(currentThree.querySelector("button")!.getAttribute("aria-pressed")).toBe("true");
+    expect(html.querySelectorAll('[data-line-selected="true"]')).toHaveLength(3);
+    fixture.componentInstance.action.set("Add comment");
+    fixture.detectChanges();
+    const actions = [...html.querySelectorAll<HTMLElement>('[data-slot="line-action"]')];
+    actions[2].querySelector("button")!.click();
+    fixture.detectChanges();
+    const footer = html.querySelector('[data-slot="line-footer"]')!;
+    expect(footer).not.toBeNull();
+    expect(footer.querySelector('[data-slot="footer-line"]')!.textContent).toBe("current:1:same");
+    expect(footer.querySelector('[data-slot="footer-range"]')!.textContent).toBe("current:1-3");
+    expect(fixture.componentInstance.active()).toBe("current:1");
+    (html.querySelector('[data-slot="footer-close"]') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(html.querySelector('[data-slot="line-footer"]')).toBeNull();
+    expect(html.querySelectorAll('[data-line-selected="true"]')).toHaveLength(0);
+  });
+
+  it("[GP-C49] marks below the anchor, resets on the other side and clears on Escape", () => {
+    const fixture = mountOptions();
+    const html = root(fixture);
+    const numbers = (): HTMLElement[] => [...html.querySelectorAll<HTMLElement>('[data-slot="line-number"]')];
+    // [0] current:1 (equal), [1] previous:2 (removed), [2] current:2, [3] current:3
+    numbers()[3].querySelector("button")!.click();
+    numbers()[2].querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(numbers()[2].getAttribute("aria-pressed")).toBe("true");
+    expect(numbers()[3].getAttribute("aria-pressed")).toBe("true");
+    // a shift-click on the other side starts a new single-line mark there
+    numbers()[1].querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(numbers()[1].getAttribute("aria-pressed")).toBe("true");
+    expect(numbers()[2].getAttribute("aria-pressed")).toBe("false");
+    expect(numbers()[3].getAttribute("aria-pressed")).toBe("false");
+    numbers()[1].querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    expect(html.querySelectorAll('[data-line-selected="true"]')).toHaveLength(0);
+  });
+
+  it("[GP-C49] marks and extends from the keyboard and keeps the + Shift-click range", () => {
+    const fixture = mountOptions();
+    fixture.componentInstance.action.set("Add comment");
+    fixture.detectChanges();
+    const html = root(fixture);
+    const numbers = (): HTMLElement[] => [...html.querySelectorAll<HTMLElement>('[data-slot="line-number"]')];
+    // inline rows: [0] equal current 1, [1] removed previous 2, [2] added current 2, [3] added current 3
+    numbers()[0].querySelector("button")!.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+    fixture.detectChanges();
+    expect(numbers()[0].getAttribute("aria-pressed")).toBe("true");
+    numbers()[2].querySelector("button")!.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", shiftKey: true, bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(numbers()[2].getAttribute("aria-pressed")).toBe("true");
+    const actions = [...html.querySelectorAll<HTMLElement>('[data-slot="line-action"]')];
+    actions[0].querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.active()).toBe("current:1");
+    expect(html.querySelector('[data-slot="footer-range"]')!.textContent).toBe("current:1-2");
+    // the + way still works: open on one line and shift-click another +
+    actions[0].querySelector("button")!.click();
+    fixture.detectChanges();
+    actions[2].querySelector("button")!.click();
+    fixture.detectChanges();
+    expect(fixture.componentInstance.active()).toBe("current:2");
+    actions[3].querySelector("button")!.dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(html.querySelector('[data-slot="footer-range"]')!.textContent).toBe("current:2-3");
   });
 
   it("[GP-F1] draws the line action with the kit button and keeps its name and tooltip", () => {

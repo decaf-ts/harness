@@ -2871,7 +2871,8 @@
         "current": "Atual",
         "no_changes": "Sem alterações",
         "added_line": "adicionada",
-        "removed_line": "removida"
+        "removed_line": "removida",
+        "mark_line": "Marcar linha {n}"
       },
       "chat_reasoning": {
         "streaming": "A pensar…",

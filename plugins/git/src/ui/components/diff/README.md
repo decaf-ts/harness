@@ -32,7 +32,9 @@ Contracts:
   comment box (`commentFooter`, `activeLine`) when `comments !== false`. `closeFooter` refocuses
   the line's `+` button. Shift+click or Shift+Enter/Shift+Space on another line of the same side
   extends the box to a contiguous range ("Lines n–m"; removed and added lines never share a range,
-  a shift-click on the other side starts a single-line selection there). Send submits `` `path` line n: text ``,
+  a shift-click on the other side starts a single-line selection there). A line number marks its line
+  without opening the box (Shift on another line number marks the range above or below; Escape clears
+  it); `+` on a marked line then opens the box already showing "Lines n–m". Send submits `` `path` line n: text ``,
   `` `path` lines n-m: text `` or `` `path`: text `` through `DcfHarnessComposerInsertService.submit`; the pencil
   adds the comment to `DcfHarnessGitCommentsService` (composer chip).
 - Embedded state lives outside the row (`helpers/diff-state.ts`, `DcfHarnessGitDiffStateStore`,

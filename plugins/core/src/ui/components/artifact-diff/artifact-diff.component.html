@@ -1,5 +1,5 @@
 @let t = slots();
-<section [class]="elementClass()" [attr.aria-label]="'component.agent.artifact_diff.label' | translate">
+<section [class]="elementClass()" [attr.aria-label]="'component.agent.artifact_diff.label' | translate" (keydown.escape)="clearMark()">
   @if (showHeader()) {
     <header [class]="t.header" data-slot="header">
       <span [class]="t.caption">{{ 'component.agent.artifact_diff.caption' | translate }}</span>
@@ -33,7 +33,7 @@
               [attr.data-line-selected]="inRange('previous', line.number) ? 'true' : null"
             >
               <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'previous' }" />
-              <span [class]="t.number">{{ line.number }}</span>
+              <ng-container *ngTemplateOutlet="numberTpl; context: { $implicit: line, side: 'previous' }" />
               <span [class]="t.sign" aria-hidden="true">{{ previousKind === 'removed' ? '−' : ' ' }}</span>
               <span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'previous' }" />} @else {{{ line.text }}}</span>
               @if (previousKind === 'removed') {
@@ -57,7 +57,7 @@
               [attr.data-line-selected]="inRange('current', line.number) ? 'true' : null"
             >
               <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'current' }" />
-              <span [class]="t.number">{{ line.number }}</span>
+              <ng-container *ngTemplateOutlet="numberTpl; context: { $implicit: line, side: 'current' }" />
               <span [class]="t.sign" aria-hidden="true">{{ currentKind === 'added' ? '+' : ' ' }}</span>
               <span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'current' }" />} @else {{{ line.text }}}</span>
               @if (currentKind === 'added') {
@@ -90,7 +90,7 @@
         @if (row.kind === 'equal') {
           @if (row.current; as line) {
             <div [class]="lineClass('equal', 'current', line.number)" data-slot="line" data-line-kind="equal" role="listitem" [attr.data-line-selected]="inRange('current', line.number) ? 'true' : null">
-              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.number">{{ row.previous?.number }}</span><span [class]="t.number">{{ line.number }}</span><span [class]="t.sign" aria-hidden="true"> </span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'current' }" />} @else {{{ line.text }}}</span>
+              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.number">{{ row.previous?.number }}</span><ng-container *ngTemplateOutlet="numberTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.sign" aria-hidden="true"> </span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'current' }" />} @else {{{ line.text }}}</span>
             </div>
             @if (lineFooter(); as footer) {
               @if (activeLine() === lineKey('current', line.number)) {
@@ -106,7 +106,7 @@
         } @else {
           @if (row.previous; as line) {
             <div [class]="lineClass('removed', 'previous', line.number)" data-slot="line" data-line-kind="removed" role="listitem" [attr.data-line-selected]="inRange('previous', line.number) ? 'true' : null">
-              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'previous' }" /><span [class]="t.number">{{ line.number }}</span><span [class]="t.number"></span><span [class]="t.sign" aria-hidden="true">−</span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'previous' }" />} @else {{{ line.text }}}</span><span [class]="t.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
+              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'previous' }" /><ng-container *ngTemplateOutlet="numberTpl; context: { $implicit: line, side: 'previous' }" /><span [class]="t.number"></span><span [class]="t.sign" aria-hidden="true">−</span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'previous' }" />} @else {{{ line.text }}}</span><span [class]="t.sr" data-slot="sr">{{ 'component.agent.artifact_diff.removed_line' | translate }}</span>
             </div>
             @if (lineFooter(); as footer) {
               @if (activeLine() === lineKey('previous', line.number)) {
@@ -121,7 +121,7 @@
           }
           @if (row.current; as line) {
             <div [class]="lineClass('added', 'current', line.number)" data-slot="line" data-line-kind="added" role="listitem" [attr.data-line-selected]="inRange('current', line.number) ? 'true' : null">
-              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.number"></span><span [class]="t.number">{{ line.number }}</span><span [class]="t.sign" aria-hidden="true">+</span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'current' }" />} @else {{{ line.text }}}</span><span [class]="t.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
+              <ng-container *ngTemplateOutlet="actionTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.number"></span><ng-container *ngTemplateOutlet="numberTpl; context: { $implicit: line, side: 'current' }" /><span [class]="t.sign" aria-hidden="true">+</span><span [class]="t.text">@if (lineTemplate(); as draw) {<ng-container *ngTemplateOutlet="draw; context: { $implicit: line, side: 'current' }" />} @else {{{ line.text }}}</span><span [class]="t.sr" data-slot="sr">{{ 'component.agent.artifact_diff.added_line' | translate }}</span>
             </div>
             @if (lineFooter(); as footer) {
               @if (activeLine() === lineKey('current', line.number)) {
@@ -139,6 +139,31 @@
     </div>
   }
 </section>
+
+<ng-template #numberTpl let-line let-side="side">
+  @if (commentable()) {
+    <ngx-decaf-button
+      class="block w-full min-w-0"
+      type="button"
+      [unstyled]="true"
+      data-slot="line-number"
+      [attr.data-side]="side"
+      [attr.data-line]="line.number"
+      [attr.data-testid]="'artifact-diff-number-' + side + '-' + line.number"
+      [className]="slots().numberButton + (selected(side, line.number) ? ' ' + slots().numberSelected : '')"
+      [ariaLabel]="numberLabel(line.number)"
+      [attr.aria-label]="numberLabel(line.number)"
+      [ariaPressed]="selected(side, line.number)"
+      [attr.aria-pressed]="selected(side, line.number)"
+      (clickEvent)="markLine(side, line, $event)"
+      (keydown)="handleLineNumberKeydown($event, side, line)"
+    >
+      {{ line.number }}
+    </ngx-decaf-button>
+  } @else {
+    <span [class]="slots().number">{{ line.number }}</span>
+  }
+</ng-template>
 
 <ng-template #actionTpl let-line let-side="side">
   @if (lineAction(); as label) {

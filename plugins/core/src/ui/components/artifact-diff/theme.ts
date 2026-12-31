@@ -44,6 +44,10 @@ export interface IArtifactDiffTheme {
   readonly action: string;
   readonly actionActive: string;
   readonly number: string;
+  /** Line number button when the diff has line comments. */
+  readonly numberButton: string;
+  /** Line number button inside the marked range. */
+  readonly numberSelected: string;
   readonly sign: string;
   readonly text: string;
   readonly sr: string;
@@ -85,6 +89,9 @@ export const artifactDiffTheme = {
     "inline-flex size-4 shrink-0 cursor-pointer items-center justify-center self-start rounded-full border-0 bg-[var(--dcf-harness-color-brand-primary)] p-0 text-white opacity-0 outline-hidden hover:opacity-100 focus-visible:opacity-100 focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-1 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] group-hover:opacity-100 group-focus-within:opacity-100",
   actionActive: "opacity-100",
   number: "select-none text-right text-[var(--dcf-harness-fg-muted)] forced-colors:text-[CanvasText]",
+  numberButton:
+    "w-full min-w-0 cursor-pointer truncate rounded-sm border-0 bg-transparent p-0 text-right text-[var(--dcf-harness-fg-muted)] outline-hidden hover:text-[var(--dcf-harness-fg)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)] forced-colors:text-[CanvasText]",
+  numberSelected: "font-semibold text-[var(--dcf-harness-color-brand-primary)] forced-colors:text-[Highlight]",
   sign: "text-center font-semibold",
   text: "min-w-0 break-words",
   sr: "sr-only",

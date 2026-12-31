@@ -14,6 +14,7 @@ import {
   input,
   model,
   output,
+  signal,
   untracked,
 } from "@angular/core";
 import {
@@ -26,7 +27,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { TranslatePipe } from "@ngx-translate/core";
+import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import { DcfHarnessSettingsEmptyComponent } from "../empty/empty.component";
 import { artifactDiffTheme, type IArtifactDiffTheme } from "./theme";
 
@@ -230,6 +231,7 @@ export function diffArtifactText(
 export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly mediaService = inject(NgxMediaService);
+  private readonly translate = inject(TranslateService);
   /** Optional theme override merged over {@link artifactDiffTheme}. */
   readonly theme = input<Partial<IArtifactDiffTheme>>();
   /** Effective class slots. */
@@ -263,6 +265,10 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
   readonly activeLine = model<string | null>(null);
   /** Key (`<side>:<number>`) of the last line of the range, on the side of `activeLine`; `null` for one line. */
   readonly rangeEnd = model<string | null>(null);
+  /** Key (`<side>:<number>`) of the first marked line; marks are shown while no footer is open. */
+  private readonly markAnchor = signal<string | null>(null);
+  /** Key (`<side>:<number>`) of the last marked line on the anchor's side; `null` for one marked line. */
+  private readonly markEnd = signal<string | null>(null);
   /** The line action was pressed. */
   readonly lineActionEvent = output<ArtifactDiffLineAction>();
 
@@ -321,20 +327,115 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
     return { side, from: Math.min(from, to), to: Math.max(from, to) };
   });
 
-  /** Whether a line of one side is inside the marked range. */
+  /** Whether the diff offers line comments: only then are line numbers controls and marks drawn. */
+  protected readonly commentable = computed(() => !!this.lineFooter());
+
+  /** Range of the marked lines: anchor to the shift-clicked line number on the same side. */
+  protected readonly markedRange = computed<ArtifactDiffLineRange | null>(() =>
+    this.toRange(this.markAnchor(), this.markEnd())
+  );
+
+  /** Range between a first key and a last key on the same side, or `null` when the first is invalid. */
+  private toRange(first: string | null, last: string | null): ArtifactDiffLineRange | null {
+    if (!first) return null;
+    const [side, number] = first.split(":");
+    if (side !== "previous" && side !== "current") return null;
+    const from = Number(number);
+    if (!Number.isFinite(from)) return null;
+    const [endSide, endNumber] = (last ?? first).split(":");
+    const to = endSide === side && Number.isFinite(Number(endNumber)) ? Number(endNumber) : from;
+    return { side, from: Math.min(from, to), to: Math.max(from, to) };
+  }
+
+  /** Whether a line of one side is inside the open range or the marked range. */
   protected inRange(side: "previous" | "current", number: number): boolean {
     const range = this.range();
-    return !!range && range.side === side && number >= range.from && number <= range.to;
+    if (range && range.side === side && number >= range.from && number <= range.to) return true;
+    const mark = this.markedRange();
+    return !!mark && mark.side === side && number >= mark.from && number <= mark.to;
+  }
+
+  /** Whether a line number is inside the marked range (no footer open). */
+  protected selected(side: "previous" | "current", number: number): boolean {
+    const mark = this.markedRange();
+    return !!mark && mark.side === side && number >= mark.from && number <= mark.to;
+  }
+
+  /** Accessible name of a line-number button. */
+  protected numberLabel(number: number): string {
+    return this.translate.instant("component.agent.artifact_diff.mark_line", { n: number });
+  }
+
+  /**
+   * Marks one line, extends the mark to that line when Shift is held and the mark is on the same
+   * side, and closes any open footer first. Shift on the other side starts a new mark there.
+   */
+  protected markLine(side: "previous" | "current", line: GitDiffLine, event?: unknown): void {
+    const key = this.lineKey(side, line.number);
+    const shift = (event as { shiftKey?: boolean } | undefined)?.shiftKey === true;
+    const anchor = this.markAnchor();
+    this.activeLine.set(null);
+    this.rangeEnd.set(null);
+    if (shift && anchor?.startsWith(`${side}:`)) {
+      this.markEnd.set(key);
+      return;
+    }
+    this.markAnchor.set(key);
+    this.markEnd.set(null);
+  }
+
+  /** Clears the marked lines (Escape). */
+  protected clearMark(): void {
+    this.markAnchor.set(null);
+    this.markEnd.set(null);
+  }
+
+  /** Enter or Space marks the line (Shift extends the mark); Escape clears the mark. */
+  protected handleLineNumberKeydown(event: KeyboardEvent, side: "previous" | "current", line: GitDiffLine): void {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      event.stopPropagation();
+      this.clearMark();
+      return;
+    }
+    if (event.key !== "Enter" && event.key !== " ") return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.markLine(side, line, event);
+  }
+
+  /** The line of one side with that number, when it is drawn in this diff. */
+  private lineOf(side: "previous" | "current", number: number): GitDiffLine | undefined {
+    for (const row of this.rows()) {
+      const line = side === "previous" ? row.previous : row.current;
+      if (line?.number === number) return line;
+    }
+    return undefined;
   }
 
   /**
    * Opens the footer of that line, closes it when it is the open anchor, or extends the open
    * range to that line when Shift is held and the line is on the same side. A shift-click on the
-   * other side starts a new single-line selection there.
+   * other side starts a new single-line selection there. When the pressed line is inside a mark,
+   * the footer opens for the marked range instead.
    */
   protected toggleLine(side: "previous" | "current", line: GitDiffLine, event?: unknown): void {
     const key = this.lineKey(side, line.number);
     const shift = (event as { shiftKey?: boolean } | undefined)?.shiftKey === true;
+    const mark = this.markedRange();
+    if (mark && mark.side === side && line.number >= mark.from && line.number <= mark.to) {
+      const anchorKey = this.lineKey(side, mark.from);
+      this.activeLine.set(anchorKey);
+      this.rangeEnd.set(mark.to !== mark.from ? this.lineKey(side, mark.to) : null);
+      this.clearMark();
+      this.lineActionEvent.emit({
+        key: anchorKey,
+        side,
+        line: this.lineOf(side, mark.from) ?? { ...line, number: mark.from },
+      });
+      return;
+    }
+    this.clearMark();
     const anchor = this.activeLine();
     if (shift && anchor?.startsWith(`${side}:`)) {
       this.rangeEnd.set(key);
@@ -358,6 +459,7 @@ export class DcfHarnessGitArtifactDiffComponent implements IDecafComponent {
     const key = this.activeLine();
     this.activeLine.set(null);
     this.rangeEnd.set(null);
+    this.clearMark();
     if (!key) return;
     const [side, number] = key.split(":");
     const host = this.host.nativeElement.querySelector<HTMLElement>(
