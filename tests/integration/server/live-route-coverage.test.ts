@@ -402,8 +402,8 @@ describe("SAA-3800 live route coverage (real built backend, all plugins)", () =>
     });
     await hit("API-BoardController-25", "POST", `/board/intake/${sourceId}`, {
       body: {},
-      expected: [200, 201, 400, 404, 409],
-      note: "requires a real external integration; route is live and fail-closed",
+      expected: [200, 201, 400, 404, 409, 502],
+      note: "requires a real external integration; route is live and fail-closed (502 when the source integration fails)",
     });
 
     await hit("API-ProjectController-99", "GET", `/projects/${ctx.projectId}`);
