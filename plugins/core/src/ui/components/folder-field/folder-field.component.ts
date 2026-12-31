@@ -34,6 +34,7 @@ import {
   parentFolder,
 } from "@decaf-ts/for-angular";
 import type {
+  CallbackRegistry,
   IFolderInputEntry,
   IFolderInputFolder,
   IFolderInputListing,
@@ -136,8 +137,8 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
   });
 
   /** Handlers of the library folder input: host directory routes and the computer chooser. */
-  protected readonly folderHandlers = computed(() => {
-    const pick = this.pickAvailable()
+  protected readonly folderHandlers = computed<CallbackRegistry>(() => {
+    const pick: CallbackRegistry = this.pickAvailable()
       ? {
           [FOLDER_INPUT_PICK_FOLDER_HANDLER]: (value: string) =>
             this.pickFolder(value),
