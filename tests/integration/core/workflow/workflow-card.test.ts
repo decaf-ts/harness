@@ -415,6 +415,33 @@ describe("cards that start the workflows that wait for them", () => {
     await runsOf(u, second, 1);
   });
 
+  it("a workflow with no project accepts a column of a project", async () => {
+    const u = await unit("card-projectless");
+    const qa = await u.columns.create({
+      projectId: u.projectId,
+      title: "QA",
+      status: "in_review",
+    });
+    const id = await on(
+      u,
+      notifyDoc({ kind: "task", event: "moved", columnId: qa.id })
+    );
+    await u.columns.changed();
+    await sleep(100);
+    expect((await u.triggers.view(id)).paused).toBeUndefined();
+    const card = await u.tasks.create({
+      title: "Elsewhere",
+      projectId: u.projectId,
+      status: "in_progress",
+    });
+    await u.tasks.transition(card.id, "in_review");
+    await u.tasks.place(card.id, { columnId: qa.id, status: "in_review" });
+    const runs = await runsOf(u, id, 1);
+    expect(runs).toHaveLength(1);
+    expect((runs[0].variables as any)?.event?.columnId).toBe(qa.id);
+    expect((await u.triggers.view(id)).paused).toBeUndefined();
+  });
+
   it("a column that is gone pauses it", async () => {
     const u = await unit("card-gone");
     const qa = await u.columns.create({
@@ -520,7 +547,7 @@ describe("cards that start the workflows that wait for them", () => {
       projectId: u.projectId,
       status: "in_progress",
     });
-    let release!: () => void;
+    let release: () => void = () => undefined;
     const barrier = new Promise<void>((resolve) => {
       release = resolve;
     });

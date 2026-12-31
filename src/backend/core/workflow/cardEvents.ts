@@ -162,8 +162,10 @@ async function handleTaskEvent(
  * A move waits for the task queue (`flow.settled`) first and is passed over when
  * the final place is another column. A trigger on by a card whose column is gone
  * pauses with "The column of this trigger does not exist any more" when the
- * columns change and before the trigger starts twice. The work of each event
- * runs after the listener returned, in order, and a failure is logged. Kinds
+ * columns change and before the trigger starts a run; a workflow with no project
+ * skips the check, because its column can only be judged per project. The work
+ * of each event runs after the listener returned, in order, and a failure is
+ * logged. Kinds
  * `consult` and `list` start nothing.
  * @param {CardEventDependencies} deps - the task service, the flow, the columns and the triggers.
  * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -190,15 +192,15 @@ export function registerCardEvents(
     });
   });
   const stopCheck = deps.triggers.useTakeCheck(async (trigger, projectId) => {
-    if (trigger.kind !== "task" || trigger.columnId === undefined) {
+    if (
+      trigger.kind !== "task" ||
+      trigger.columnId === undefined ||
+      projectId === undefined
+    ) {
       return undefined;
     }
     try {
-      await deps.columns.find(
-        trigger.columnId,
-        projectId !== undefined ? { projectId } : {},
-        ...args
-      );
+      await deps.columns.find(trigger.columnId, { projectId }, ...args);
       return undefined;
     } catch (error: unknown) {
       if (error instanceof TaskError && error.code === 404) return COLUMN_GONE;
