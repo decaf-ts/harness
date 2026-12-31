@@ -107,6 +107,53 @@ describe('DcfHarnessBoardNewTaskComponent', () => {
     expect(fixture.componentInstance.open()).toBe(false);
   });
 
+  it('sends the labels, trimmed and each once', async () => {
+    const root = mount();
+    const created = taskView({ id: 'task-labeled', title: 'Labeled', status: 'todo' });
+    api.createTask.mockReturnValue(of(created));
+
+    await typeInto(field(root, 'board-new-task-title'), 'Labeled');
+    await typeInto(field(root, 'board-new-task-labels'), ' qa , ui,qa,  ');
+    fixture.detectChanges();
+
+    button(root, 'board-new-task-create').click();
+    await settle();
+
+    expect(api.createTask).toHaveBeenCalledWith({
+      title: 'Labeled',
+      workspaceId: 'workspace-7',
+      labels: ['qa', 'ui'],
+    });
+  });
+
+  it('adds a subtask of its parent and keeps the window open', async () => {
+    fixture = TestBed.createComponent(DcfHarnessBoardNewTaskComponent);
+    const parent = taskView({ id: 'task-parent', title: 'Parent card', status: 'todo' });
+    fixture.componentRef.setInput('open', true);
+    fixture.componentRef.setInput('parent', parent);
+    fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const added = taskView({ id: 'task-child', title: 'Child card', status: 'todo', parentId: parent.id });
+    api.createTask.mockReturnValue(of(added));
+
+    await typeInto(field(root, 'board-new-task-title'), 'Child card');
+    fixture.detectChanges();
+    button(root, 'board-new-task-create').click();
+    await settle();
+
+    expect(api.createTask).toHaveBeenCalledWith({
+      title: 'Child card',
+      parentId: parent.id,
+    });
+    expect(fixture.componentInstance.open()).toBe(true);
+    expect(field(root, 'board-new-task-title').value).toBe('');
+    const message = byId(root, 'board-new-task-added');
+    expect(message).not.toBeNull();
+    expect(normalizeText(message?.textContent)).toContain('harness.board.form.subtaskAdded');
+    expect(normalizeText(message?.textContent)).toContain('Child card');
+    expect(normalizeText(button(root, 'board-new-task-cancel').textContent)).toBe('harness.common.close');
+  });
+
   it('keeps the text when the server refuses', async () => {
     const root = mount();
     api.createTask.mockReturnValue(throwError(() => ({ status: 422, error: 'Refused by server' })));

@@ -2,7 +2,7 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Component, ElementRef, EnvironmentInjector, input, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import type { Mock } from 'vitest';
-import { Router } from '@angular/router';
+import { ActivatedRoute, Router, convertToParamMap, type ParamMap } from '@angular/router';
 import { TranslateService } from '@ngx-translate/core';
 import { Subject, of, throwError } from 'rxjs';
 
@@ -13,7 +13,7 @@ import { HARNESS_PAGE_UPDATES, setActivePlugins } from '@decaf-ts/harness-core/u
 import type { HarnessPageUpdates } from '@decaf-ts/harness-core/ui/common';
 import { BOARD_UPDATES } from '@decaf-ts/harness/shared';
 import { HarnessBoardPage } from './harness-board-page.component';
-import type { BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskPullRequestView, TaskView } from '@decaf-ts/harness-core/ui/common';
+import type { BoardQuery, BoardView, ChecksView, TaskEvidence, TaskMessageView, TaskPullRequestView, TaskView } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessCostRow } from '@decaf-ts/harness-core/ui/common';
 import { agentProfileView, boardColumn, boardView, taskRouteView, taskView, workflowRunView, workflowView } from '@harness/testing/harness-fixtures';
 import {
@@ -117,6 +117,7 @@ function richBoardView(): BoardView {
     source: 'jira',
     externalId: 'SAA-1',
     projectId: 'project-ops',
+    labels: ['qa', 'ui'],
   });
   const run = taskView({
     id: 'task-run',
@@ -127,6 +128,7 @@ function richBoardView(): BoardView {
     parentId: 'task-parent',
     agentProfileId: 'agent-1',
     branch: 'feature/board',
+    subtasks: { done: 1, total: 2 },
   });
   const childDone = taskView({ id: 'task-child-done', title: 'Child done', status: 'done', parentId: 'task-run' });
   const childRun = taskView({
@@ -136,16 +138,23 @@ function richBoardView(): BoardView {
     parentId: 'task-run',
   });
   const childTodo = taskView({ id: 'task-child-todo', title: 'Child todo', status: 'todo', parentId: 'task-run' });
-  return boardView(
-    [
-      boardColumn('done', ['done'], [done, childDone]),
-      boardColumn('in_progress', ['in_progress'], [run, childRun, childTodo]),
-      boardColumn('blocked', ['blocked'], [taskView({ id: 'task-blocked', title: 'Blocked task', status: 'blocked' })]),
-      boardColumn('in_review', ['in_review'], [taskView({ id: 'task-review', title: 'Review task', status: 'in_review' })]),
-      boardColumn('todo', ['todo'], [taskView({ id: 'task-todo', title: 'Todo task', status: 'todo' })]),
-    ],
-    [{ id: 'jira-1', title: 'Jira', provider: 'jira' }]
-  );
+  return {
+    ...boardView(
+      [
+        boardColumn('done', ['done'], [done, childDone]),
+        boardColumn('in_progress', ['in_progress'], [run, childRun, childTodo]),
+        boardColumn('blocked', ['blocked'], [taskView({ id: 'task-blocked', title: 'Blocked task', status: 'blocked' })]),
+        boardColumn('in_review', ['in_review'], [taskView({ id: 'task-review', title: 'Review task', status: 'in_review' })]),
+        boardColumn('todo', ['todo'], [taskView({ id: 'task-todo', title: 'Todo task', status: 'todo' })]),
+      ],
+      [
+        { id: 'local', title: 'Harness board', provider: 'local' },
+        { id: 'jira-1', title: 'Jira', provider: 'jira' },
+      ]
+    ),
+    labels: ['qa', 'ui'],
+    costToday: { amounts: [{ amount: 1, currency: 'USD' }], priceKnown: true },
+  };
 }
 
 let mediaDark: WritableSignal<boolean>;
@@ -753,7 +762,7 @@ describe('HarnessBoardPage', () => {
     const fixture = mount({ workspaceId: 'workspace-1' });
     const root = harnessRoot(fixture);
 
-    expect(api.board).toHaveBeenCalledWith(null, 'workspace-1', null);
+    expect(api.board).toHaveBeenCalledWith(expect.objectContaining({ workspaceId: 'workspace-1' }));
     expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
     expect(drawerOptionLabels(fixture, root, 'board-scope')).toEqual([
       'harness.board.scope.workspace',
@@ -763,7 +772,7 @@ describe('HarnessBoardPage', () => {
     pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
     fixture.detectChanges();
 
-    expect(api.board).toHaveBeenLastCalledWith('project-1', null, null);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'project-1' }));
 
     api.board.mockReturnValue(of(boardView([])));
     TestBed.resetTestingModule();
@@ -835,7 +844,7 @@ describe('HarnessBoardPage', () => {
     const fixture = mount({ workspaceId: 'workspace-1', sessionId: 'session-1' });
     const root = harnessRoot(fixture);
 
-    expect(api.board).toHaveBeenLastCalledWith(null, null, 'session-1');
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ sessionId: 'session-1' }));
     expect(fixture.componentInstance.scope()).toBe('conversation');
     expect(root.querySelector('[data-testid="board-scope"]')).not.toBeNull();
     expect(drawerOptionLabels(fixture, root, 'board-scope')).toEqual([
@@ -851,7 +860,7 @@ describe('HarnessBoardPage', () => {
 
     expect(fixture.componentInstance.scope()).toBe('conversation');
     expect(api.board).toHaveBeenCalledTimes(1);
-    expect(api.board).toHaveBeenCalledWith(null, null, 'session-1');
+    expect(api.board).toHaveBeenCalledWith(expect.objectContaining({ sessionId: 'session-1' }));
   });
 
   it('an ordinary conversation in the address leaves the scope of the workspace', () => {
@@ -870,7 +879,7 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
 
     expect(fixture.componentInstance.scope()).toBe('workspace');
-    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-1', null);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceId: 'workspace-1' }));
   });
 
   it('offers the scope when only the second task has a project', () => {
@@ -905,7 +914,7 @@ describe('HarnessBoardPage', () => {
 
     pickDrawerOption(fixture, root, 'board-scope', 'harness.board.scope.project');
     fixture.detectChanges();
-    expect(api.board).toHaveBeenLastCalledWith('project-1', null, null);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ projectId: 'project-1' }));
 
     const pending = new Subject<BoardView>();
     api.board.mockReturnValue(pending.asObservable());
@@ -914,7 +923,7 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
 
     expect(api.board).toHaveBeenCalledTimes(1);
-    expect(api.board).toHaveBeenLastCalledWith(null, 'workspace-2', null);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ workspaceId: 'workspace-2' }));
     expect(fixture.componentInstance.scope()).toBe('workspace');
     expect(fixture.componentInstance.knownProjectId()).toBeNull();
     pending.next(viewFor(taskView({ id: 't2', title: 'Other', status: 'todo' })));
@@ -1948,17 +1957,28 @@ describe('HarnessBoardPage', () => {
       source: 'jira',
       projectId: 'p-1',
       agentProfileId: 'agent-1',
+      labels: ['qa'],
     });
-    const local = taskView({ id: 't-local', title: 'Local task', status: 'todo', source: 'local' });
+    const local = taskView({ id: 't-local', title: 'Local task', status: 'todo', source: 'local', labels: ['ui'] });
     api.board.mockReturnValue(
-      of(
-        boardView(
+      of({
+        ...boardView(
           [boardColumn('todo', ['todo'], [jira, local])],
-          [{ id: 'jira-1', title: 'Jira', provider: 'jira' }]
-        )
-      )
+          [
+            { id: 'local', title: 'Harness board', provider: 'local' },
+            { id: 'jira-1', title: 'Jira', provider: 'jira' },
+          ]
+        ),
+        labels: ['qa', 'ui'],
+        costToday: { amounts: [{ amount: 6.42, currency: 'USD' }], priceKnown: true },
+      })
     );
-    api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Reviewer' })]));
+    api.agents.mockReturnValue(
+      of([
+        agentProfileView({ id: 'agent-1', name: 'Reviewer' }),
+        agentProfileView({ id: 'agent-2', name: 'Unused Agent' }),
+      ])
+    );
 
     const fixture = mount({ workspaceId: 'workspace-1' });
     fixture.detectChanges();
@@ -1967,8 +1987,11 @@ describe('HarnessBoardPage', () => {
     const order = [
       'board-title',
       'board-scope',
+      'board-label-filter',
       'board-agent-filter',
       'board-source-filter',
+      'board-text-filter',
+      'board-shown',
       'board-cost-today',
       'board-intake-jira-1',
       'board-new-task',
@@ -1982,9 +2005,10 @@ describe('HarnessBoardPage', () => {
       ).toBeTruthy();
     }
     expect(root.querySelector('[data-testid="board-title"]')!.tagName).toBe('H1');
-    for (const id of ['board-scope', 'board-agent-filter', 'board-source-filter']) {
+    for (const id of ['board-scope', 'board-label-filter', 'board-agent-filter', 'board-source-filter', 'board-shown']) {
       expect(root.querySelector(`[data-testid="${id}"]`)!.tagName, id).toBe('NGX-DECAF-SELECT');
     }
+    expect(root.querySelector('[data-testid="board-text-filter"]')!.tagName).toBe('NGX-DECAF-INPUT');
     expect(root.querySelector('[data-testid="board-cost-today"]')!.tagName).toBe('NGX-DECAF-BADGE');
     expect(root.querySelector('[data-testid="board-intake-jira-1"]')!.tagName).toBe('NGX-DECAF-BUTTON');
     expect(root.querySelector('[data-testid="board-new-task"]')!.tagName).toBe('NGX-DECAF-BUTTON');
@@ -1992,19 +2016,66 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(root.querySelector('[data-testid="board-intake-jira-1"]')!.textContent)).toBe(
       'harness.board.toolbar.sync Jira'
     );
+    expect(drawerOptionLabels(fixture, root, 'board-label-filter')).toEqual([
+      'harness.board.filter.allLabels',
+      'qa',
+      'ui',
+    ]);
+    expect(drawerOptionLabels(fixture, root, 'board-agent-filter')).toEqual([
+      'harness.board.filter.allAgents',
+      'harness.board.filter.noAgent',
+      'Reviewer',
+      'Unused Agent',
+    ]);
+    expect(drawerOptionLabels(fixture, root, 'board-shown')).toEqual([
+      'harness.board.filter.onBoard',
+      'harness.board.filter.putAway',
+    ]);
   });
 
-  it('the filters narrow the cards and can be cleared', () => {
+  it('keeps the filters in the address and clears them', () => {
+    const routeParams = new Subject<ParamMap>();
+    const emptyParams = convertToParamMap({});
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          params: {},
+          queryParams: {},
+          paramMap: emptyParams,
+          queryParamMap: emptyParams,
+        },
+        paramMap: of(emptyParams),
+        queryParamMap: routeParams.asObservable(),
+      },
+    });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const routed = taskView({
       id: 't-routed',
       title: 'Routed',
       status: 'todo',
       agentProfileId: 'agent-1',
       source: 'jira',
-      projectId: 'p-1',
+      labels: ['qa'],
     });
-    const loose = taskView({ id: 't-loose', title: 'Loose', status: 'todo', source: 'local' });
-    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [routed, loose])])));
+    const loose = taskView({ id: 't-loose', title: 'Loose', status: 'todo', source: 'local', labels: ['ui'] });
+    api.board.mockImplementation((query: BoardQuery = {}) => {
+      let tasks = [routed, loose];
+      if (query.agentId === 'none') tasks = tasks.filter((task) => !task.agentProfileId);
+      if (query.source) tasks = tasks.filter((task) => task.source === query.source);
+      if (query.label) tasks = tasks.filter((task) => (task.labels ?? []).includes(query.label!));
+      if (query.text) tasks = tasks.filter((task) => task.title.toLowerCase().includes(query.text!.toLowerCase()));
+      return of({
+        ...boardView(
+          [boardColumn('todo', ['todo'], tasks)],
+          [
+            { id: 'local', title: 'Harness board', provider: 'local' },
+            { id: 'jira', title: 'Jira', provider: 'jira' },
+          ]
+        ),
+        labels: ['qa', 'ui'],
+      });
+    });
     api.agents.mockReturnValue(
       of([
         agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' }),
@@ -2012,7 +2083,7 @@ describe('HarnessBoardPage', () => {
       ])
     );
 
-    const fixture = mount();
+    const fixture = mount({ workspaceId: 'workspace-1' });
     const root = harnessRoot(fixture);
     const cards = (): Array<string | null> =>
       Array.from(root.querySelectorAll('[data-testid^="board-card-t-"]')).map((card) =>
@@ -2023,23 +2094,50 @@ describe('HarnessBoardPage', () => {
       'harness.board.filter.allAgents',
       'harness.board.filter.noAgent',
       'Routing Reviewer',
+      'Unused Agent',
     ]);
     expect(drawerOptionLabels(fixture, root, 'board-source-filter')).toEqual([
       'harness.board.filter.allSources',
       'harness.board.source.jira',
       'harness.board.source.local',
     ]);
-    const calls = api.board.mock.calls.length;
+    expect(drawerOptionLabels(fixture, root, 'board-label-filter')).toEqual([
+      'harness.board.filter.allLabels',
+      'qa',
+      'ui',
+    ]);
 
     pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
     fixture.detectChanges();
     expect(fixture.componentInstance.agentFilter()).toBe('none');
     expect(cards()).toEqual(['board-card-t-loose']);
-    expect(api.board.mock.calls.length).toBe(calls);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { agent: 'none' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    expect(api.board).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceId: 'workspace-1', agentId: 'none' })
+    );
 
-    pickDrawerOption(fixture, root, 'board-source-filter', 'harness.board.source.jira');
+    routeParams.next(convertToParamMap({ agent: 'none', source: 'local', label: 'ui', q: 'loose' }));
     fixture.detectChanges();
-    expect(cards()).toEqual([]);
+    expect(fixture.componentInstance.sourceFilter()).toBe('local');
+    expect(fixture.componentInstance.labelFilter()).toBe('ui');
+    expect(fixture.componentInstance.textFilter()).toBe('loose');
+    expect(api.board).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        workspaceId: 'workspace-1',
+        agentId: 'none',
+        source: 'local',
+        label: 'ui',
+        text: 'loose',
+      })
+    );
+    expect(cards()).toEqual(['board-card-t-loose']);
+
+    routeParams.next(convertToParamMap({ agent: 'none', source: 'local', label: 'ui', q: 'nothing' }));
+    fixture.detectChanges();
     expect(root.querySelector('ngx-decaf-harness-settings-card[data-testid="board-no-result"]')).not.toBeNull();
     expect(normalizeText(root.querySelector('[data-testid="board-no-result"]')!.textContent)).toContain(
       'harness.board.filter.none'
@@ -2049,39 +2147,41 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
     expect(fixture.componentInstance.agentFilter()).toBe('');
     expect(fixture.componentInstance.sourceFilter()).toBe('');
-    expect(cards()).toEqual(['board-card-t-routed', 'board-card-t-loose']);
-
-    pickDrawerOption(fixture, root, 'board-agent-filter', 'Routing Reviewer');
-    fixture.detectChanges();
-    expect(cards()).toEqual(['board-card-t-routed']);
-
-    const withoutRouted = taskView({ id: 't-loose', title: 'Loose', status: 'todo', source: 'local' });
-    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [withoutRouted])])));
-    boardChanged();
-    fixture.detectChanges();
-    expect(fixture.componentInstance.agentFilter()).toBe('');
-    expect(cards()).toEqual(['board-card-t-loose']);
-    expect(root.querySelector('[data-testid="board-source-filter"]')).toBeNull();
+    expect(fixture.componentInstance.labelFilter()).toBe('');
+    expect(fixture.componentInstance.textFilter()).toBe('');
+    expect(navigate).toHaveBeenLastCalledWith([], {
+      queryParams: { agent: null, source: null, label: null, q: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+    const lastQuery = api.board.mock.calls.at(-1)?.[0] as BoardQuery;
+    expect(lastQuery.workspaceId).toBe('workspace-1');
+    expect(lastQuery.agentId).toBeUndefined();
+    expect(lastQuery.source).toBeUndefined();
+    expect(lastQuery.label).toBeUndefined();
+    expect(lastQuery.text).toBeUndefined();
   });
 
   it('a filter keeps the progress of the subtasks whole', () => {
-    const parent = taskView({ id: 't-parent', title: 'Parent', status: 'in_progress', source: 'local' });
-    const childDone = taskView({
-      id: 't-child-done',
-      title: 'Done child',
-      status: 'done',
-      parentId: 't-parent',
-      agentProfileId: 'agent-1',
+    const parent = taskView({
+      id: 't-parent',
+      title: 'Parent',
+      status: 'in_progress',
+      source: 'local',
+      subtasks: { done: 1, total: 2 },
     });
-    const childTodo = taskView({
-      id: 't-child-todo',
-      title: 'Todo child',
-      status: 'todo',
-      parentId: 't-parent',
-      agentProfileId: 'agent-1',
-    });
-    api.board.mockReturnValue(
-      of(boardView([boardColumn('in_progress', ['in_progress'], [parent, childDone, childTodo])]))
+    const childDone = taskView({ id: 't-child-done', title: 'Done child', status: 'done', parentId: 't-parent' });
+    const childTodo = taskView({ id: 't-child-todo', title: 'Todo child', status: 'todo', parentId: 't-parent' });
+    api.board.mockImplementation((query: BoardQuery = {}) =>
+      of(
+        boardView([
+          boardColumn(
+            'in_progress',
+            ['in_progress'],
+            query.agentId === 'none' ? [parent] : [parent, childDone, childTodo]
+          ),
+        ])
+      )
     );
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
 
@@ -2090,6 +2190,7 @@ describe('HarnessBoardPage', () => {
     pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
     fixture.detectChanges();
 
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ agentId: 'none' }));
     const card = root.querySelector('[data-testid="board-card-t-parent"]');
     expect(card).not.toBeNull();
     expect(root.querySelector('[data-testid="board-card-t-child-done"]')).toBeNull();
@@ -2110,10 +2211,17 @@ describe('HarnessBoardPage', () => {
       source: 'jira',
       agentProfileId: 'agent-1',
       openNeeds: 2,
+      labels: ['qa', 'ui', 'a11y', 'extra'],
+      subtasks: { done: 1, total: 2 },
     });
-    const child = taskView({ id: 't-child', title: 'Child', status: 'done', parentId: 't-card' });
+    const dividable = taskView({ id: 't-divide', title: 'Split me', status: 'todo' });
     api.board.mockReturnValue(
-      of(boardView([boardColumn('in_progress', ['in_progress'], [task, child])]))
+      of(
+        boardView([
+          boardColumn('in_progress', ['in_progress'], [task]),
+          boardColumn('todo', ['todo'], [dividable]),
+        ])
+      )
     );
     api.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Routing Reviewer' })]));
     api.aiCostRows.mockReturnValue(
@@ -2142,6 +2250,7 @@ describe('HarnessBoardPage', () => {
       '[data-slot="status-pill"]',
       '[data-slot="card-title"]',
       '[data-slot="card-meta"]',
+      '[data-testid="board-card-labels"]',
       '[data-testid="board-card-progress"]',
       '[data-slot="avatar"]',
       '[data-slot="card-assignee"]',
@@ -2163,12 +2272,21 @@ describe('HarnessBoardPage', () => {
     expect(card.querySelector('[data-testid="board-card-progress"] ngx-decaf-progress')).not.toBeNull();
     expect(card.querySelector('[data-testid="board-card-needs"]')!.tagName).toBe('NGX-DECAF-BADGE');
     expect(card.querySelector('[data-testid="board-card-cost"]')!.tagName).toBe('NGX-DECAF-BADGE');
+    const labels = Array.from(card.querySelectorAll('[data-testid="board-card-labels"] ngx-decaf-badge')).map((badge) =>
+      normalizeText(badge.textContent)
+    );
+    expect(labels).toEqual(['qa', 'ui', 'a11y', '+1']);
+    expect(normalizeText(card.querySelector('[data-testid="board-card-labels"]')!.textContent)).toContain('+1');
     const money = new Intl.NumberFormat([], { style: 'currency', currency: 'USD' }).format(1.5);
     expect(normalizeText(card.querySelector('[data-testid="board-card-cost"]')!.textContent)).toBe(money);
     expect(normalizeText(card.querySelector('[data-slot="card-meta"]')!.textContent)).toContain(
       'harness.board.card.subtasks'
     );
-    expect(root.querySelector('[data-testid="board-card-t-child"] [data-source]')).toBeNull();
+    const divideCard = root.querySelector('[data-testid="board-card-t-divide"]')!;
+    const divide = divideCard.querySelector('[data-testid="board-card-divide"]');
+    expect(divide).not.toBeNull();
+    expect(divide!.tagName).toBe('NGX-DECAF-BUTTON');
+    expect(divideCard.querySelector('[data-slot="card-assignee"]')).not.toBeNull();
   });
 
   it('a card that waits has one badge of state', () => {
@@ -2233,32 +2351,19 @@ describe('HarnessBoardPage', () => {
     expect(normalizeText(personBadge!.textContent)).toContain('harness.board.waiting.person');
   });
 
-  it('the cost of today leaves out yesterday, and says when a price is not known', () => {
+  it('the cost of today comes from the server and says when a price is not known', () => {
     const task = taskView({ id: 't-cost', title: 'Cost task', status: 'todo' });
-    api.board.mockReturnValue(of(viewFor(task)));
-    const now = new Date();
-    const earlierToday = new Date(now.getFullYear(), now.getMonth(), now.getDate(), 0, 30).getTime();
-    const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1, 12).getTime();
-    const row = (overrides: Partial<HarnessCostRow>): HarnessCostRow =>
-      ({
-        provider: 'mock',
-        model: 'm',
-        inputTokens: 1,
-        outputTokens: 1,
-        totalCost: 0,
-        currency: 'USD',
-        createdAt: earlierToday,
-        priceKnown: true,
-        ...overrides,
-      }) as HarnessCostRow;
-    api.aiCostRows.mockReturnValue(
-      of([
-        row({ totalCost: 1.5, taskId: 't-cost' }),
-        row({ totalCost: 0.5, taskId: 't-cost', priceKnown: false }),
-        row({ totalCost: 0.25, taskId: 't-cost', currency: 'EUR' }),
-        row({ totalCost: 9.99, taskId: 't-cost', createdAt: yesterday }),
-        row({ totalCost: 7, taskId: 'other-task' }),
-      ])
+    api.board.mockReturnValue(
+      of({
+        ...viewFor(task),
+        costToday: {
+          amounts: [
+            { amount: 0.25, currency: 'EUR' },
+            { amount: 2, currency: 'USD' },
+          ],
+          priceKnown: false,
+        },
+      })
     );
 
     const fixture = mount();
@@ -2270,10 +2375,9 @@ describe('HarnessBoardPage', () => {
     const text = normalizeText(badge!.textContent);
     expect(text).toContain('harness.board.filter.today');
     expect(text).toContain(`${eur} · ${usd} harness.board.budget.priceUnknown`);
-    expect(text).not.toContain('9.99');
-    expect(text).not.toContain('7.00');
 
-    fixture.componentInstance.costRows.set([]);
+    api.board.mockReturnValue(of({ ...viewFor(task), costToday: { amounts: [], priceKnown: true } }));
+    boardChanged();
     fixture.detectChanges();
     expect(normalizeText(root.querySelector('[data-testid="board-cost-today"]')!.textContent)).toContain(
       'amount=0'
@@ -2375,7 +2479,10 @@ describe('HarnessBoardPage', () => {
       theme.board,
       theme.filterScope,
       theme.filterAgent,
+      theme.filterLabel,
       theme.filterSource,
+      theme.filterText,
+      theme.filterShown,
       theme.card,
       theme.cardBusy,
       theme.cardSelected,
@@ -2384,6 +2491,7 @@ describe('HarnessBoardPage', () => {
       theme.spacer,
       theme.cardTitle,
       theme.cardMeta,
+      theme.labels,
       theme.subs,
       theme.cardFoot,
       theme.avatarSm,
@@ -2421,8 +2529,10 @@ describe('HarnessBoardPage', () => {
     fixture.detectChanges();
     expectSlotRendered(fixture, theme.select);
 
+    api.board.mockReturnValue(of(boardView([])));
     fixture.componentInstance.agentFilter.set('none');
     fixture.componentInstance.sourceFilter.set('github');
+    fixture.componentInstance.reload();
     fixture.detectChanges();
     expectSlotRendered(fixture, theme.noResultActions);
   });
@@ -3672,6 +3782,426 @@ describe('HarnessBoardPage', () => {
     expect(disabled('left')).toBe(false);
     expect(disabled('right')).toBe(true);
     fixture.destroy();
+  });
+
+  it('shows more of one column and keeps what is on screen after an update', async () => {
+    const allDone = Array.from({ length: 120 }, (_, index) =>
+      taskView({ id: `done-${index + 1}`, title: `Done ${index + 1}`, status: 'done' })
+    );
+    const todo = taskView({ id: 'todo-1', title: 'Todo', status: 'todo' });
+    api.board.mockImplementation((query: BoardQuery = {}) =>
+      of(
+        boardView([
+          boardColumn('done', ['done'], allDone.slice(0, query.limit && query.limit > 50 ? query.limit : 50)),
+          boardColumn('todo', ['todo'], [todo]),
+        ])
+      )
+    );
+    api.board.mockReturnValue(
+      of(
+        boardView([
+          { ...boardColumn('done', ['done'], allDone.slice(0, 50)), total: 120 },
+          boardColumn('todo', ['todo'], [todo]),
+        ])
+      )
+    );
+    api.boardColumnTasks.mockImplementation((_id: string, query: { page?: number } = {}) => {
+      const page = query.page ?? 1;
+      const start = (page - 1) * 50;
+      return of({ tasks: allDone.slice(start, start + 50), total: 120 });
+    });
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const cardsInDone = (): number =>
+      root.querySelectorAll('[data-testid^="board-card-done-"]').length;
+    expect(cardsInDone()).toBe(50);
+    const badge = root.querySelector('[data-column-id="done"] [data-testid="board-card-done-1"]');
+    expect(badge).not.toBeNull();
+    const more = (): HTMLButtonElement | null =>
+      root.querySelector('[data-testid="board-column-more-done"] button') as HTMLButtonElement | null;
+    expect(more()).not.toBeNull();
+    expect(normalizeText(more()!.textContent)).toContain('harness.board.column.more');
+    expect(normalizeText(root.querySelector('[data-column-id="done"]')!.textContent)).toContain('120');
+
+    more()!.click();
+    await flushBoard(fixture);
+    expect(api.boardColumnTasks).toHaveBeenCalledWith(
+      'done',
+      expect.objectContaining({ page: 2, limit: 50, workspaceId: 'workspace-1' })
+    );
+    expect(cardsInDone()).toBe(100);
+    expect(normalizeText(more()!.textContent)).toContain('100');
+    expect(normalizeText(more()!.textContent)).toContain('120');
+
+    api.board.mockImplementation(() =>
+      of(
+        boardView([
+          { ...boardColumn('done', ['done'], allDone.slice(0, 50)), total: 120 },
+          boardColumn('todo', ['todo'], [todo]),
+        ])
+      )
+    );
+    api.boardColumnTasks.mockClear();
+    boardChanged();
+    await flushBoard(fixture);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ limit: 100 }));
+    expect(api.boardColumnTasks).toHaveBeenCalledWith(
+      'done',
+      expect.objectContaining({ page: 2, limit: 50, workspaceId: 'workspace-1' })
+    );
+    expect(cardsInDone()).toBe(100);
+  });
+
+  it('opens the drawer of a card that is not on screen', async () => {
+    const params = convertToParamMap({ task: 'off-screen' });
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { params: {}, queryParams: { task: 'off-screen' }, paramMap: convertToParamMap({}), queryParamMap: params },
+        paramMap: of(convertToParamMap({})),
+        queryParamMap: of(params),
+      },
+    });
+    api.board.mockReturnValue(of(boardView([])));
+    api.task.mockReturnValue(
+      of(taskView({ id: 'off-screen', title: 'Hidden card', status: 'todo' }))
+    );
+
+    const fixture = mount();
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+
+    expect(api.task).toHaveBeenCalledTimes(1);
+    expect(api.task).toHaveBeenCalledWith('off-screen');
+    expect(fixture.componentInstance.selectedTask()?.id).toBe('off-screen');
+    expect(normalizeText(root.querySelector('[data-testid="board-drawer-title"]')?.textContent)).toBe('Hidden card');
+
+    boardChanged();
+    await flushBoard(fixture);
+    expect(api.task).toHaveBeenCalledTimes(1);
+  });
+
+  it('a card that is gone says so', async () => {
+    const params = convertToParamMap({ task: 'ghost' });
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { params: {}, queryParams: { task: 'ghost' }, paramMap: convertToParamMap({}), queryParamMap: params },
+        paramMap: of(convertToParamMap({})),
+        queryParamMap: of(params),
+      },
+    });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+    api.board.mockReturnValue(of(boardView([])));
+    api.task.mockReturnValue(throwError(() => ({ status: 404, error: 'missing' })));
+
+    const fixture = mount();
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const alert = root.querySelector('ngx-decaf-alert[data-testid="board-alert"]');
+    expect(alert).not.toBeNull();
+    expect(normalizeText(alert?.textContent)).toContain('harness.board.taskGone');
+    expect(fixture.componentInstance.selectedId()).toBeNull();
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { task: null },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+  });
+
+  it('puts the finished away after asking, and brings one back', async () => {
+    confirmBoard.mockResolvedValue(true);
+    const doneA = taskView({ id: 'done-a', title: 'Done A', status: 'done' });
+    const doneB = taskView({ id: 'done-b', title: 'Done B', status: 'done' });
+    api.board.mockImplementation((query: BoardQuery = {}) =>
+      of(
+        boardView([
+          boardColumn(
+            'done',
+            ['done'],
+            query.archived ? [doneA] : [doneA, doneB]
+          ),
+        ])
+      )
+    );
+    api.boardArchive.mockReturnValue(of({ count: 1 }));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const menuButton = root
+      .querySelector<HTMLElement>('[data-testid="board-column-menu-done"]')!
+      .querySelector<HTMLButtonElement>('button')!;
+    menuButton.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const putAwayRow = root.querySelector<HTMLButtonElement>('[data-testid="board-column-menu-putAway"]');
+    expect(putAwayRow).not.toBeNull();
+    putAwayRow!.click();
+    await flushBoard(fixture);
+
+    expect(confirmBoard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        titleKey: 'harness.board.columnMenu.putAway',
+        messageKey: 'harness.board.putAway.question',
+        params: { n: 2 },
+      })
+    );
+    expect(api.boardArchive).toHaveBeenCalledWith({
+      archived: true,
+      columnId: 'done',
+      workspaceId: 'workspace-1',
+    });
+
+    pickDrawerOption(fixture, root, 'board-shown', 'harness.board.filter.putAway');
+    await flushBoard(fixture);
+    expect(api.board).toHaveBeenLastCalledWith(expect.objectContaining({ archived: true }));
+    expect(root.querySelector('[data-testid="board-card-done-a"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="board-card-done-b"]')).toBeNull();
+
+    fixture.componentInstance.selectedId.set('done-a');
+    fixture.detectChanges();
+    const bringBack = drawerButton(root, 'board-action-bringBack');
+    expect(bringBack).not.toBeNull();
+    expect(normalizeText(bringBack!.textContent)).toBe('harness.board.action.bringBack');
+    expect(root.querySelector('[data-testid="board-actions-more"]')).toBeNull();
+    api.boardArchive.mockReturnValue(of({ count: 1 }));
+    bringBack!.click();
+    await flushBoard(fixture);
+    expect(api.boardArchive).toHaveBeenLastCalledWith({ archived: false, taskIds: ['done-a'] });
+  });
+
+  it('Divide adds subtasks one after the other', async () => {
+    const parent = taskView({ id: 'parent-1', title: 'Parent card', status: 'todo' });
+    api.board.mockReturnValue(of(boardView([boardColumn('todo', ['todo'], [parent])])));
+    const first = taskView({ id: 'child-1', title: 'Child one', status: 'todo', parentId: parent.id });
+    const second = taskView({ id: 'child-2', title: 'Child two', status: 'todo', parentId: parent.id });
+    api.createTask.mockReturnValueOnce(of(first)).mockReturnValueOnce(of(second));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    fixture.detectChanges();
+    const root = harnessRoot(fixture);
+    const divide = root.querySelector<HTMLElement>('[data-testid="board-card-divide"]');
+    expect(divide).not.toBeNull();
+    expect(divide!.tagName).toBe('NGX-DECAF-BUTTON');
+    divide!.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    await flushBoard(fixture);
+
+    expect(fixture.componentInstance.creating()).toBe(true);
+    expect(fixture.componentInstance.divideParent()?.id).toBe(parent.id);
+    expect(fixture.componentInstance.selectedId()).toBeNull();
+    const titleInput = root.querySelector<HTMLInputElement>('[data-testid="board-new-task-title"] input')!;
+    titleInput.value = 'Child one';
+    titleInput.dispatchEvent(new Event('input', { bubbles: true }));
+    titleInput.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="board-new-task-create"] button') as HTMLButtonElement).click();
+    await flushBoard(fixture);
+
+    expect(api.createTask).toHaveBeenNthCalledWith(1, {
+      title: 'Child one',
+      workspaceId: 'workspace-1',
+      parentId: parent.id,
+    });
+    expect(fixture.componentInstance.creating()).toBe(true);
+    expect(root.querySelector('[data-testid="board-new-task-form"]')).not.toBeNull();
+    expect(root.querySelector<HTMLInputElement>('[data-testid="board-new-task-title"] input')!.value).toBe('');
+    expect(normalizeText(root.querySelector('[data-testid="board-new-task-added"]')?.textContent)).toContain(
+      'harness.board.form.subtaskAdded'
+    );
+
+    const again = root.querySelector<HTMLInputElement>('[data-testid="board-new-task-title"] input')!;
+    again.value = 'Child two';
+    again.dispatchEvent(new Event('input', { bubbles: true }));
+    again.dispatchEvent(new Event('change', { bubbles: true }));
+    fixture.detectChanges();
+    (root.querySelector('[data-testid="board-new-task-create"] button') as HTMLButtonElement).click();
+    await flushBoard(fixture);
+
+    expect(api.createTask).toHaveBeenNthCalledWith(2, {
+      title: 'Child two',
+      workspaceId: 'workspace-1',
+      parentId: parent.id,
+    });
+    expect(fixture.componentInstance.creating()).toBe(true);
+  });
+
+  it('types a two-word text filter with a space and reads once after the debounce', async () => {
+    const routeParams = new Subject<ParamMap>();
+    const emptyParams = convertToParamMap({});
+    const current = new Map<string, string>();
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: {
+          params: {},
+          queryParams: {},
+          paramMap: emptyParams,
+          queryParamMap: emptyParams,
+        },
+        paramMap: of(emptyParams),
+        queryParamMap: routeParams.asObservable(),
+      },
+    });
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockImplementation(((...args: unknown[]) => {
+      const extras = args[1] as { queryParams?: Record<string, string | null> } | undefined;
+      for (const [key, value] of Object.entries(extras?.queryParams ?? {})) {
+        if (value === null || value === undefined || value === '') current.delete(key);
+        else current.set(key, String(value));
+      }
+      routeParams.next(convertToParamMap(Object.fromEntries(current)));
+      return Promise.resolve(true);
+    }) as never);
+    api.board.mockReturnValue(of(boardView([])));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+    expect(api.board).toHaveBeenCalledTimes(1);
+
+    const input = root.querySelector<HTMLInputElement>('[data-testid="board-text-filter"] input')!;
+    input.value = 'login ';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.textFilter()).toBe('login ');
+    expect(current.get('q')).toBe('login');
+    expect(api.board).toHaveBeenCalledTimes(1);
+    expect(navigate).toHaveBeenCalledWith([], {
+      queryParams: { q: 'login' },
+      queryParamsHandling: 'merge',
+      replaceUrl: true,
+    });
+
+    input.value = 'login crash';
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.textFilter()).toBe('login crash');
+    expect(current.get('q')).toBe('login crash');
+    expect(api.board).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(api.board).toHaveBeenCalledTimes(2), { timeout: 1500 });
+    expect(api.board).toHaveBeenLastCalledWith(
+      expect.objectContaining({ workspaceId: 'workspace-1', text: 'login crash' })
+    );
+    fixture.destroy();
+  });
+
+  it('a running card shows its elapsed time', () => {
+    const task = taskView({
+      id: 't-elapsed',
+      title: 'Running card',
+      status: 'in_progress',
+      startedAt: Date.now() - 14 * 60_000,
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const meta = harnessRoot(fixture).querySelector('[data-testid="board-card-t-elapsed"] [data-slot="card-meta"]');
+    expect(meta).not.toBeNull();
+    const text = normalizeText(meta?.textContent);
+    expect(text).toContain('harness.board.card.elapsed');
+    expect(text).toContain('14harness.board.time.minutes');
+    fixture.destroy();
+  });
+
+  it('a card brought from a source with no run shows when it came', () => {
+    const task = taskView({
+      id: 't-imported',
+      title: 'Imported card',
+      status: 'todo',
+      source: 'jira',
+      createdAt: Date.now() - 8 * 60_000,
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+
+    const fixture = mount();
+    const meta = harnessRoot(fixture).querySelector('[data-testid="board-card-t-imported"] [data-slot="card-meta"]');
+    expect(meta).not.toBeNull();
+    const text = normalizeText(meta?.textContent);
+    expect(text).toContain('harness.board.card.imported');
+    expect(text).toContain('8harness.board.time.minutes');
+    fixture.destroy();
+  });
+
+  it('the put-away question counts the whole column, not the filtered cards', async () => {
+    confirmBoard.mockResolvedValue(true);
+    const doneA = taskView({ id: 'done-a', title: 'Done A', status: 'done' });
+    const doneB = taskView({ id: 'done-b', title: 'Done B', status: 'done' });
+    api.board.mockImplementation((query: BoardQuery = {}) =>
+      of(
+        boardView([
+          boardColumn(
+            'done',
+            ['done'],
+            query.agentId === 'none' ? [doneA] : [doneA, doneB]
+          ),
+        ])
+      )
+    );
+    api.boardColumnTasks.mockReturnValue(of({ tasks: [], total: 5 }));
+
+    const fixture = mount({ workspaceId: 'workspace-1' });
+    const root = harnessRoot(fixture);
+    pickDrawerOption(fixture, root, 'board-agent-filter', 'harness.board.filter.noAgent');
+    await flushBoard(fixture);
+    expect(fixture.componentInstance.agentFilter()).toBe('none');
+    const menuButton = root
+      .querySelector<HTMLElement>('[data-testid="board-column-menu-done"]')!
+      .querySelector<HTMLButtonElement>('button')!;
+    menuButton.click();
+    fixture.detectChanges();
+    await Promise.resolve();
+    fixture.detectChanges();
+    const putAwayRow = root.querySelector<HTMLButtonElement>('[data-testid="board-column-menu-putAway"]');
+    expect(putAwayRow).not.toBeNull();
+    putAwayRow!.click();
+    await flushBoard(fixture);
+
+    expect(api.boardColumnTasks).toHaveBeenCalledWith(
+      'done',
+      expect.objectContaining({ workspaceId: 'workspace-1', page: 1, limit: 1 })
+    );
+    expect(confirmBoard).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({
+        messageKey: 'harness.board.putAway.question',
+        params: { n: 5 },
+      })
+    );
+  });
+
+  it('reads again a selected off-screen card after a transient failure', async () => {
+    const params = convertToParamMap({ task: 'flaky' });
+    TestBed.overrideProvider(ActivatedRoute, {
+      useValue: {
+        snapshot: { params: {}, queryParams: { task: 'flaky' }, paramMap: convertToParamMap({}), queryParamMap: params },
+        paramMap: of(convertToParamMap({})),
+        queryParamMap: of(params),
+      },
+    });
+    api.board.mockImplementation(() => of(boardView([])));
+    api.task
+      .mockReturnValueOnce(throwError(() => ({ status: 500, error: 'temporary' })))
+      .mockReturnValueOnce(of(taskView({ id: 'flaky', title: 'Fetched card', status: 'todo' })));
+
+    const fixture = mount();
+    await flushBoard(fixture);
+    expect(api.task).toHaveBeenCalledTimes(1);
+    expect(fixture.componentInstance.selectedTask()).toBeNull();
+
+    boardChanged();
+    await flushBoard(fixture);
+    expect(api.task).toHaveBeenCalledTimes(2);
+    expect(fixture.componentInstance.selectedTask()?.id).toBe('flaky');
+    expect(normalizeText(harnessRoot(fixture).querySelector('[data-testid="board-drawer-title"]')?.textContent)).toBe(
+      'Fetched card'
+    );
   });
 
   it('with the plugin of the workflows off there is no link', async () => {

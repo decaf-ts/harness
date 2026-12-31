@@ -412,6 +412,72 @@ describe("board columns on the real server", () => {
       'Something must hold the cards that are "todo"'
     );
 
+    const page = await request<any>(
+      `${baseUrl}/board/columns/todo/tasks?projectId=routes-tasks`,
+      { headers: AUTH }
+    );
+    expect(page.status, page.text).toBe(200);
+    expect(page.body).toEqual({ tasks: [], total: 0 });
+    expect(
+      (
+        await request(`${baseUrl}/board/columns/todo/tasks?projectId=routes-tasks`, {
+          headers: {},
+        })
+      ).status
+    ).toBe(401);
+    expect(
+      (
+        await request(
+          `${baseUrl}/board/columns/ghost/tasks?projectId=routes-tasks`,
+          { headers: AUTH }
+        )
+      ).status
+    ).toBe(404);
+    for (const query of [
+      "page=0",
+      "page=1.5",
+      "page=abc",
+      "limit=0",
+      "limit=201",
+      "limit=abc",
+    ]) {
+      const refused = await request(
+        `${baseUrl}/board/columns/todo/tasks?projectId=routes-tasks&${query}`,
+        { headers: AUTH }
+      );
+      expect(refused.status, query).toBe(400);
+    }
+    for (const body of [
+      { archived: true },
+      { archived: true, taskIds: [], columnId: "todo" },
+      { archived: true, taskIds: ["x"], columnId: "todo" },
+      { archived: true, taskIds: [] },
+      { archived: "yes", taskIds: ["x"] },
+    ]) {
+      const refused = await postJson("/board/archive", body);
+      expect(refused.status, JSON.stringify(body)).toBe(400);
+    }
+    expect(
+      (await postJson("/board/archive", { archived: true, taskIds: ["x"] }, {})).status
+    ).toBe(401);
+    const archivedTask = await postJson("/tasks", {
+      title: "Archive route",
+      status: "done",
+    });
+    expect(archivedTask.status, archivedTask.text).toBe(201);
+    const archived = await postJson("/board/archive", {
+      archived: true,
+      taskIds: [archivedTask.body.id],
+    });
+    expect(archived.status, archived.text).toBe(201);
+    expect(archived.body).toEqual({ count: 1 });
+    const brought = await postJson("/board/archive", {
+      archived: false,
+      taskIds: [archivedTask.body.id],
+    });
+    expect(brought.status, brought.text).toBe(201);
+    expect(brought.body).toEqual({ count: 1 });
+
     const limited: RemoteVisitor = {
       id: "device-columns",
       label: "Phone",
@@ -449,8 +515,171 @@ describe("board columns on the real server", () => {
         "/board/columns/todo?projectId=routes-limited"
       );
       expect(deniedDelete.status, deniedDelete.text).toBe(403);
+      const readPage = await request<any>(
+        `${baseUrl}/board/columns/todo/tasks?projectId=routes-limited`,
+        { headers: AUTH }
+      );
+      expect(readPage.status, readPage.text).toBe(200);
+      const deniedArchive = await postJson("/board/archive", {
+        archived: true,
+        columnId: "done",
+        projectId: "routes-limited",
+      });
+      expect(deniedArchive.status, deniedArchive.text).toBe(403);
     } finally {
       server.app.getHttpServer().removeListener("request", injectLimited);
+    }
+  });
+
+  it("the filters are applied in the server", async () => {
+    const workspaceId = await newWorkspace("filters");
+    const first = await postJson("/agents", {
+      name: "Filter One",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    const second = await postJson("/agents", {
+      name: "Filter Two",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    expect(first.status, first.text).toBe(201);
+    expect(second.status, second.text).toBe(201);
+    const t1 = await postJson("/tasks", {
+      title: "Login crash",
+      description: "Crashes on submit",
+      workspaceId,
+      source: "jira",
+      externalId: "SAA-77",
+      labels: ["qa", "ui"],
+      agentProfileId: first.body.id,
+    });
+    const t2 = await postJson("/tasks", {
+      title: "Beta card",
+      description: "Nothing here",
+      workspaceId,
+      source: "local",
+      labels: ["ui"],
+    });
+    const t3 = await postJson("/tasks", {
+      title: "Gamma card",
+      workspaceId,
+      source: "github",
+      externalId: "acme#7",
+      labels: ["qa"],
+      agentProfileId: second.body.id,
+    });
+    for (const created of [t1, t2, t3]) {
+      expect(created.status, created.text).toBe(201);
+    }
+    const read = async (query: string) => {
+      const response = await request<any>(
+        `${baseUrl}/board?workspaceId=${encodeURIComponent(workspaceId)}&${query}`,
+        { headers: AUTH }
+      );
+      expect(response.status, response.text).toBe(200);
+      const ids = response.body.columns.flatMap((column: any) =>
+        column.tasks.map((task: any) => task.id)
+      );
+      return { body: response.body, ids };
+    };
+    const all = await read("");
+    expect(all.ids).toEqual(expect.arrayContaining([t1.body.id, t2.body.id, t3.body.id]));
+    expect(all.body.labels).toEqual(["qa", "ui"]);
+
+    const noAgent = await read("agentId=none");
+    expect(noAgent.ids).toEqual([t2.body.id]);
+    expect(noAgent.body.labels).toEqual(["qa", "ui"]);
+
+    const byAgent = await read(`agentId=${encodeURIComponent(first.body.id)}`);
+    expect(byAgent.ids).toEqual([t1.body.id]);
+
+    const jira = await read("source=jira");
+    expect(jira.ids).toEqual([t1.body.id]);
+
+    const qa = await read("label=qa");
+    expect(qa.ids).toEqual(expect.arrayContaining([t1.body.id, t3.body.id]));
+    expect(qa.ids).not.toContain(t2.body.id);
+
+    const text = await read("text=saa-7");
+    expect(text.ids).toEqual([t1.body.id]);
+    const description = await read(`text=${encodeURIComponent("CRASHES ON")}`);
+    expect(description.ids).toEqual([t1.body.id]);
+    const title = await read(`text=${encodeURIComponent("gamma")}`);
+    expect(title.ids).toEqual([t3.body.id]);
+
+    const combined = await read(
+      `source=jira&label=ui&agentId=${encodeURIComponent(first.body.id)}&text=login`
+    );
+    expect(combined.ids).toEqual([t1.body.id]);
+  });
+
+  it("a long column is answered by page", async () => {
+    const workspaceId = await newWorkspace("long");
+    const ids: string[] = [];
+    for (let index = 0; index < 120; index += 1) {
+      const created = await postJson("/tasks", {
+        title: `Done ${index}`,
+        workspaceId,
+        status: "done",
+      });
+      expect(created.status, created.text).toBe(201);
+      ids.push(created.body.id);
+    }
+    const view = await request<any>(
+      `${baseUrl}/board?workspaceId=${encodeURIComponent(workspaceId)}`,
+      { headers: AUTH }
+    );
+    expect(view.status, view.text).toBe(200);
+    const done = view.body.columns.find((column: any) => column.id === "done");
+    expect(done.total).toBe(120);
+    expect(done.tasks).toHaveLength(50);
+    const seen: string[] = [];
+    const pages: Array<{ page: number; length: number }> = [];
+    for (const page of [1, 2, 3, 4]) {
+      const answer = await request<any>(
+        `${baseUrl}/board/columns/done/tasks?workspaceId=${encodeURIComponent(workspaceId)}&limit=50&page=${page}`,
+        { headers: AUTH }
+      );
+      expect(answer.status, answer.text).toBe(200);
+      expect(answer.body.total).toBe(120);
+      pages.push({ page, length: answer.body.tasks.length });
+      seen.push(...answer.body.tasks.map((task: any) => task.id));
+      for (let index = 1; index < answer.body.tasks.length; index += 1) {
+        expect(
+          answer.body.tasks[index - 1].updatedAt >=
+            answer.body.tasks[index].updatedAt
+        ).toBe(true);
+      }
+    }
+    expect(pages).toEqual([
+      { page: 1, length: 50 },
+      { page: 2, length: 50 },
+      { page: 3, length: 20 },
+      { page: 4, length: 0 },
+    ]);
+    expect(new Set(seen).size).toBe(120);
+    expect(seen.sort()).toEqual([...ids].sort());
+  });
+
+  it("a wrong page or limit is 400", async () => {
+    for (const path of [
+      "/board?limit=0",
+      "/board?limit=201",
+      "/board?limit=abc",
+      "/board?limit=1.5",
+      "/board/columns/todo/tasks?page=0",
+      "/board/columns/todo/tasks?page=1.5",
+      "/board/columns/todo/tasks?limit=0",
+      "/board/columns/todo/tasks?limit=201",
+      "/board/columns/todo/tasks?limit=abc",
+    ]) {
+      const response = await request(`${baseUrl}${path}`, { headers: AUTH });
+      expect(response.status, path).toBe(400);
     }
   });
 

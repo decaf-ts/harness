@@ -15,6 +15,19 @@
         (changeEvent)="onScopePick($event)"
       ></ngx-decaf-select>
     }
+    @if (labelFilterVisible()) {
+      <ngx-decaf-select
+        [for]="fieldId('label-filter')"
+        [name]="'labelFilter'"
+        [className]="theme.filterLabel"
+        data-testid="board-label-filter"
+        [options]="labelFilterOptions()"
+        [value]="labelFilter()"
+        [placeholder]="'harness.board.filter.label'"
+        [disableClear]="true"
+        (changeEvent)="onLabelFilterPick($event)"
+      ></ngx-decaf-select>
+    }
     <ngx-decaf-select
       [for]="fieldId('agent-filter')"
       [name]="'agentFilter'"
@@ -39,6 +52,27 @@
         (changeEvent)="onSourceFilterPick($event)"
       ></ngx-decaf-select>
     }
+    <ngx-decaf-input
+      type="search"
+      [for]="fieldId('text-filter')"
+      [name]="'textFilter'"
+      [className]="theme.filterText"
+      data-testid="board-text-filter"
+      [value]="textFilter()"
+      [placeholder]="'harness.board.filter.text'"
+      (inputEvent)="onTextFilterInput($event)"
+    ></ngx-decaf-input>
+    <ngx-decaf-select
+      [for]="fieldId('shown')"
+      [name]="'shown'"
+      [className]="theme.filterShown"
+      data-testid="board-shown"
+      [options]="shownOptions()"
+      [value]="shown()"
+      [placeholder]="'harness.board.filter.shown'"
+      [disableClear]="true"
+      (changeEvent)="onShownPick($event)"
+    ></ngx-decaf-select>
     <div [class]="theme.toolbar" role="toolbar" [attr.aria-label]="'harness.board.title' | translate">
       <ngx-decaf-badge
         color="light"
@@ -139,11 +173,11 @@
       } @else {
       <div [class]="theme.board" data-testid="board-columns">
         <ngx-decaf-kanban-board
-          [items]="shownTasks()"
+          [items]="tasks()"
           [config]="kanbanConfig()"
           [selectedId]="selectedId()"
           [loading]="loading()"
-          [disabled]="busy()"
+          [disabled]="busy() || shown() === 'putAway'"
           [emptyMessage]="'harness.board.empty' | translate"
           [loadingMessage]="'harness.board.loading' | translate"
           [label]="'harness.board.title' | translate"
@@ -155,7 +189,20 @@
           <ng-template ngx-decaf-kanban-column-header let-column let-count="count">
             <div [class]="theme.columnHead">
               <h2 [class]="theme.columnName">{{ column.title }}</h2>
-              <ngx-decaf-badge color="light" size="small">{{ count }}</ngx-decaf-badge>
+              <ngx-decaf-badge color="light" size="small">{{ columnTotal(column.id) }}</ngx-decaf-badge>
+              @if (columnHasMore(column.id)) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  color="default"
+                  size="small"
+                  [attr.data-testid]="'board-column-more-' + column.id"
+                  [disabled]="moreBusy() === column.id"
+                  (clickEvent)="showMore(column.id)"
+                >
+                  {{ 'harness.board.column.more' | translate: { shown: columnShown(column.id), total: columnTotal(column.id) } }}
+                </ngx-decaf-button>
+              }
               <span [class]="theme.spacer"></span>
               <div #columnMenuAnchor>
                 <ngx-decaf-button
@@ -230,6 +277,28 @@
                 data-slot="card-meta"
                 [attr.data-activity]="activityKind($any(task))"
               >{{ cardMeta($any(task)) }}</span>
+              @if ($any(task).labels?.length) {
+                <div [class]="theme.labels" data-testid="board-card-labels">
+                  @for (label of cardLabels($any(task)); track label) {
+                    <ngx-decaf-badge
+                      color="light"
+                      fill="light"
+                      size="small"
+                      [attr.data-label]="label"
+                      [content]="label"
+                    ></ngx-decaf-badge>
+                  }
+                  @if (moreLabels($any(task)); as more) {
+                    <ngx-decaf-badge
+                      color="light"
+                      fill="light"
+                      size="small"
+                      data-testid="board-card-labels-more"
+                      [content]="more"
+                    ></ngx-decaf-badge>
+                  }
+                </div>
+              }
               @if (noteVisible($any(task))) {
                 @if (noteText($any(task)); as note) {
                   <span
@@ -306,6 +375,18 @@
                     data-testid="board-card-cost"
                     [content]="cost"
                   ></ngx-decaf-badge>
+                }
+                @if (canDivide($any(task))) {
+                  <ngx-decaf-button
+                    type="button"
+                    fill="outline"
+                    color="default"
+                    size="small"
+                    data-testid="board-card-divide"
+                    (clickEvent)="divide($any(task), $event)"
+                  >
+                    {{ 'harness.board.card.divide' | translate }}
+                  </ngx-decaf-button>
                 }
               </div>
             </div>
@@ -1125,64 +1206,77 @@
           }
 
           <div [class]="theme.drawerActions">
-            <span #moreAnchor>
-              <ngx-decaf-button
-                type="button"
-                fill="clear"
-                color="default"
-                size="small"
-                data-testid="board-actions-more"
-                [ariaLabel]="'harness.board.action.more'"
-                [ariaHasPopup]="'menu'"
-                [ariaExpanded]="menuOpen()"
-                (clickEvent)="menuOpen.set(!menuOpen())"
-              >
-                <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true"></ngx-decaf-icon>
-              </ngx-decaf-button>
-            </span>
-            <ngx-decaf-harness-menu
-              [open]="menuOpen()"
-              [anchor]="moreAnchor"
-              label="harness.board.action.more"
-              testId="board"
-              panelTestId="board-actions-menu"
-              [items]="menuItems()"
-              (selectEvent)="onMenuSelect($event)"
-              (closeEvent)="menuOpen.set(false)"
-            />
-            @if (conversationButtonVisible(task)) {
-              <ngx-decaf-button
-                type="button"
-                fill="outline"
-                size="small"
-                data-testid="board-open-session"
-                (clickEvent)="openConversation(task)"
-              >
-                {{ 'harness.board.action.conversation' | translate }}
-              </ngx-decaf-button>
-            }
-            @if (workflowButtonVisible(task)) {
-              <ngx-decaf-button
-                type="button"
-                fill="outline"
-                size="small"
-                data-testid="board-action-workflow"
-                (clickEvent)="openWorkflow(task)"
-              >
-                {{ 'harness.board.workflow.open' | translate }}
-              </ngx-decaf-button>
-            }
-            @if (actions().main; as main) {
+            @if (shown() === 'putAway') {
               <ngx-decaf-button
                 type="button"
                 color="primary"
                 size="small"
-                [attr.data-testid]="'board-action-' + main.name"
+                data-testid="board-action-bringBack"
                 [disabled]="busy()"
-                (clickEvent)="runAction(task, main)"
+                (clickEvent)="bringBack(task)"
               >
-                {{ main.labelKey | translate }}
+                {{ 'harness.board.action.bringBack' | translate }}
               </ngx-decaf-button>
+            } @else {
+              <span #moreAnchor>
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  color="default"
+                  size="small"
+                  data-testid="board-actions-more"
+                  [ariaLabel]="'harness.board.action.more'"
+                  [ariaHasPopup]="'menu'"
+                  [ariaExpanded]="menuOpen()"
+                  (clickEvent)="menuOpen.set(!menuOpen())"
+                >
+                  <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true"></ngx-decaf-icon>
+                </ngx-decaf-button>
+              </span>
+              <ngx-decaf-harness-menu
+                [open]="menuOpen()"
+                [anchor]="moreAnchor"
+                label="harness.board.action.more"
+                testId="board"
+                panelTestId="board-actions-menu"
+                [items]="menuItems()"
+                (selectEvent)="onMenuSelect($event)"
+                (closeEvent)="menuOpen.set(false)"
+              />
+              @if (conversationButtonVisible(task)) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="board-open-session"
+                  (clickEvent)="openConversation(task)"
+                >
+                  {{ 'harness.board.action.conversation' | translate }}
+                </ngx-decaf-button>
+              }
+              @if (workflowButtonVisible(task)) {
+                <ngx-decaf-button
+                  type="button"
+                  fill="outline"
+                  size="small"
+                  data-testid="board-action-workflow"
+                  (clickEvent)="openWorkflow(task)"
+                >
+                  {{ 'harness.board.workflow.open' | translate }}
+                </ngx-decaf-button>
+              }
+              @if (actions().main; as main) {
+                <ngx-decaf-button
+                  type="button"
+                  color="primary"
+                  size="small"
+                  [attr.data-testid]="'board-action-' + main.name"
+                  [disabled]="busy()"
+                  (clickEvent)="runAction(task, main)"
+                >
+                  {{ main.labelKey | translate }}
+                </ngx-decaf-button>
+              }
             }
           </div>
         </aside>
@@ -1194,6 +1288,7 @@
     [(open)]="creating"
     [workspaceId]="workspaceId()"
     [agents]="agentProfiles()"
+    [parent]="divideParent()"
     (createdEvent)="onCreated()"
   ></ngx-decaf-harness-board-new-task>
 

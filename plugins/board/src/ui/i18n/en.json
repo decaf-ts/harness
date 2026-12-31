@@ -29,7 +29,13 @@
         "allSources": "All sources",
         "none": "No task with these filters.",
         "clear": "Clear filters",
-        "today": "{amount} today"
+        "today": "{amount} today",
+        "label": "Label",
+        "allLabels": "All labels",
+        "text": "Find a card",
+        "shown": "Which cards",
+        "onBoard": "On the board",
+        "putAway": "Put away"
       },
       "budget": {
         "priceUnknown": "Price not known",
@@ -48,7 +54,10 @@
         "tool": "{tool} running for {n} min",
         "silent": "No activity for {n} min",
         "note": "{time}: {text}",
-        "model": "On {model}"
+        "model": "On {model}",
+        "elapsed": "running for {time}",
+        "imported": "brought {time} ago",
+        "divide": "Divide"
       },
       "pr": {
         "title": "Pull request",
@@ -91,7 +100,10 @@
         "agent": "Agent",
         "create": "Create task",
         "titleRequired": "Write a title.",
-        "failed": "The task was not created: {reason}"
+        "failed": "The task was not created: {reason}",
+        "labels": "Labels, separated by commas",
+        "subtaskTitle": "New subtask of \"{title}\"",
+        "subtaskAdded": "\"{title}\" was added."
       },
       "view": {
         "board": "Board"
@@ -122,7 +134,8 @@
         "toReview": "Send to review",
         "start": "Start",
         "run": "Run",
-        "removeFolder": "Remove the folder"
+        "removeFolder": "Remove the folder",
+        "bringBack": "Bring back"
       },
       "cancel": {
         "question": "Cancel this task? Its agent stops, and the open tasks below it are cancelled too."
@@ -259,8 +272,16 @@
         "left": "Move left",
         "right": "Move right",
         "hide": "Hide",
-        "all": "All columns"
-      }
+        "all": "All columns",
+        "putAway": "Put the finished away"
+      },
+      "putAway": {
+        "question": "Put {n} finished cards away? You find them in the bar, in \"Put away\"."
+      },
+      "column": {
+        "more": "Show more ({shown} of {total})"
+      },
+      "taskGone": "This card does not exist any more."
     }
   }
 }

@@ -80,19 +80,20 @@ import {
   DcfHarnessModalComponent,
   HARNESS_PAGE_UPDATES,
   harnessErrorMessage,
-  summarizeCostRows,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
   CostProjection,
   HarnessCostRow,
-  HarnessCostTotals,
   TaskFinished,
   TaskMessageView,
   TaskPullRequestBrief,
   TaskPullRequestView,
 } from "@decaf-ts/harness-core/ui/common";
 import type {
+  BoardArchiveRequest,
+  BoardColumnTasks,
   BoardColumnView,
+  BoardQuery,
   BoardSourceDescriptor,
   BoardView,
   ChecksView,
@@ -161,6 +162,15 @@ const NEXT_ACTIONS: Partial<Record<TaskStatus, TransitionAction[]>> = {
 
 /** Most files listed in the summary of a finished task. */
 const SUMMARY_FILES_SHOWN = 20;
+
+/** Cards of a column in one page. */
+const PAGE_SIZE = 50;
+
+/** Most cards of a column the board answers in one read. */
+const MAX_PAGE_SIZE = 200;
+
+/** Time after the last key before the text filter is sent. */
+const TEXT_FILTER_DELAY = 250;
 
 /**
  * @description Harness board page (`ngx-decaf-harness-board-page`).
@@ -280,6 +290,18 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly agentFilter = signal("");
   /** Source filter of the bar: `""` all, else a source id. */
   readonly sourceFilter = signal("");
+  /** Label filter of the bar: `""` all, else one label. */
+  readonly labelFilter = signal("");
+  /** Text filter of the bar, as typed. */
+  readonly textFilter = signal("");
+  /** Whether the board shows the cards on it or the finished cards put away. */
+  readonly shown = signal<"onBoard" | "putAway">("onBoard");
+  /** Task read through the API when the selected id is not among the cards on screen. */
+  private readonly fetchedTask = signal<TaskView | null>(null);
+  /** Whether the next page of a column is being read. */
+  protected readonly moreBusy = signal<string | null>(null);
+  /** Parent task of the subtask the new-task window is adding; `null` creates a main task. */
+  readonly divideParent = signal<TaskView | null>(null);
   /** Whether the actions menu of the drawer is open. */
   readonly menuOpen = signal(false);
   /** The open menu of a column and the button it hangs from. */
@@ -337,6 +359,8 @@ export class HarnessBoardPage implements IDecafComponent {
   private request = 0;
   private lastWorkspaceId: string | null | undefined = undefined;
   private lastSessionId: string | null | undefined = undefined;
+  private textTimer: ReturnType<typeof setTimeout> | null = null;
+  private readonly requestedTaskIds = new Set<string>();
 
   readonly sources = computed<readonly BoardSourceDescriptor[]>(
     () => this.view()?.sources ?? []
@@ -348,66 +372,69 @@ export class HarnessBoardPage implements IDecafComponent {
     this.columns().flatMap((column) => column.tasks)
   );
 
-  /** Cards that pass the agent and source filters of the bar. */
-  readonly shownTasks = computed<readonly TaskView[]>(() =>
-    this.tasks().filter((task) => this.matchesFilters(task))
-  );
-
-  /** Options of the agent filter: all, no agent, and each profile that some card of the board has. */
+  /** Options of the agent filter: all, no agent, and every agent profile. */
   readonly agentFilterOptions = computed<{ value: string; text: string }[]>(() => [
     { value: "", text: "harness.board.filter.allAgents" },
     { value: "none", text: "harness.board.filter.noAgent" },
-    ...this.agentProfiles()
-      .filter((profile) => this.tasks().some((task) => task.agentProfileId === profile.id))
-      .map((profile) => ({ value: profile.id, text: profile.name })),
+    ...this.agentProfiles().map((profile) => ({ value: profile.id, text: profile.name })),
   ]);
 
-  /** Options of the source filter: all, and each source of the cards on the board. */
+  /** Options of the source filter: all, and each source of the answer. */
   readonly sourceFilterOptions = computed<{ value: string; text: string }[]>(() => {
-    const sources = [...new Set(this.tasks().map((task) => task.source))].sort();
+    const sources = [...new Set(this.sources().map((source) => source.id))].sort();
     return [
       { value: "", text: "harness.board.filter.allSources" },
       ...sources.map((source) => ({ value: source, text: `harness.board.source.${source}` })),
     ];
   });
 
-  /** The source filter is drawn only with cards of two sources or more. */
+  /** The source filter is drawn only with two sources or more. */
   readonly sourceFilterVisible = computed(() => this.sourceFilterOptions().length > 2);
 
-  /** Whether the filters are on and leave no card of a board that has tasks. */
-  readonly filtersLeaveNone = computed(
-    () => !this.loading() && this.tasks().length > 0 && this.shownTasks().length === 0
+  /** Labels of the answer, before the filters. */
+  readonly labels = computed<readonly string[]>(() => this.view()?.labels ?? []);
+
+  /** Options of the label filter: all, then each label of the answer. */
+  readonly labelFilterOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: "", text: "harness.board.filter.allLabels" },
+    ...this.labels().map((label) => ({ value: label, text: label })),
+  ]);
+
+  /** The label filter is drawn only with labels in the answer. */
+  readonly labelFilterVisible = computed(() => this.labels().length > 0);
+
+  /** Options of the shown select. */
+  protected readonly shownOptions = computed<{ value: string; text: string }[]>(() => [
+    { value: "onBoard", text: "harness.board.filter.onBoard" },
+    { value: "putAway", text: "harness.board.filter.putAway" },
+  ]);
+
+  /** Whether a filter of the bar is on. */
+  readonly filtersActive = computed(
+    () =>
+      Boolean(this.agentFilter()) ||
+      Boolean(this.sourceFilter()) ||
+      Boolean(this.labelFilter()) ||
+      Boolean(this.textFilter().trim())
   );
 
-  /**
-   * Spend of the present local day of the tasks on the board, one total for each currency.
-   *
-   * ponytail: `new Date()` is read only when `tasks()` or `costRows()` change, so a tab left
-   * open across midnight keeps yesterday's day until the next reload or task change.
-   */
-  readonly todayCost = computed<readonly HarnessCostTotals[]>(() => {
-    const tasks = this.tasks();
-    const now = new Date();
-    const rows = this.costRows().filter(
-      (row) =>
-        this.inToday(row.createdAt, now) &&
-        tasks.some((task) => this.rowForTask(row, task))
-    );
-    return summarizeCostRows(rows);
-  });
+  /** Whether the filters are on and leave no card. */
+  readonly filtersLeaveNone = computed(
+    () => !this.loading() && this.filtersActive() && this.tasks().length === 0
+  );
 
   /** Text of the cost-of-today badge: the amounts of today, or `0` when nothing was spent. */
   readonly costTodayText = computed(() => {
-    const totals = this.todayCost();
+    const cost = this.view()?.costToday;
+    const amounts = cost?.amounts ?? [];
     const unknown = this.translate.instant("harness.board.budget.priceUnknown");
-    const amount = totals.length
-      ? totals
-          .map((total) => {
-            const money = this.formatMoney(total.totalCost, total.currency);
-            return total.hasUnknownPrice ? `${money} ${unknown}` : money;
-          })
+    const money = amounts.length
+      ? amounts
+          .map((entry) => this.formatMoney(entry.amount, entry.currency))
           .join(" · ")
       : "0";
+    const amount =
+      cost?.priceKnown === false ? `${money} ${unknown}` : money;
     return this.translate.instant("harness.board.filter.today", { amount });
   });
 
@@ -434,9 +461,14 @@ export class HarnessBoardPage implements IDecafComponent {
     };
   });
 
-  readonly selectedTask = computed<TaskView | null>(
-    () => this.tasks().find((task) => task.id === this.selectedId()) ?? null
-  );
+  readonly selectedTask = computed<TaskView | null>(() => {
+    const id = this.selectedId();
+    if (!id) return null;
+    const onScreen = this.tasks().find((task) => task.id === id);
+    if (onScreen) return onScreen;
+    const fetched = this.fetchedTask();
+    return fetched && fetched.id === id ? fetched : null;
+  });
 
   /** Whether a limit of the drawer of the open task changed and can be sent. */
   readonly budgetDirty = computed<boolean>(() => {
@@ -538,6 +570,9 @@ export class HarnessBoardPage implements IDecafComponent {
     if (!open) return [];
     const columns = this.columns();
     const index = columns.findIndex((column) => column.id === open.column.id);
+    const finished = (open.column.statuses ?? [open.column.status]).some(
+      (status) => status === "done" || status === "cancelled"
+    );
     return [
       { id: "rename", label: "harness.board.columnMenu.rename" },
       { id: "left", label: "harness.board.columnMenu.left", disabled: index <= 0 },
@@ -546,6 +581,9 @@ export class HarnessBoardPage implements IDecafComponent {
         label: "harness.board.columnMenu.right",
         disabled: index < 0 || index >= columns.length - 1,
       },
+      ...(finished
+        ? [{ id: "putAway", label: "harness.board.columnMenu.putAway" }]
+        : []),
       { id: "hide", label: "harness.board.columnMenu.hide" },
       { id: "all", label: "harness.board.columnMenu.all", separatorBefore: true },
     ];
@@ -658,6 +696,13 @@ export class HarnessBoardPage implements IDecafComponent {
         const taskId = params.get("taskId");
         if (taskId) this.selectedId.set(taskId);
       });
+    this.applyAddress(this.route?.snapshot?.queryParamMap ?? null);
+    this.route?.queryParamMap
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((params) => {
+        if (this.applyAddress(params)) this.load(false);
+      });
+    this.destroyRef.onDestroy(() => this.cancelTextTimer());
     effect(() => {
       const selected = this.selectedTaskId();
       if (selected) this.selectedId.set(selected);
@@ -686,16 +731,7 @@ export class HarnessBoardPage implements IDecafComponent {
       });
     });
     effect(() => {
-      const agents = this.agentFilterOptions();
-      const agent = this.agentFilter();
-      if (agent && !agents.some((option) => option.value === agent)) {
-        this.agentFilter.set("");
-      }
-      const sources = this.sourceFilterOptions();
-      const source = this.sourceFilter();
-      if (source && !sources.some((option) => option.value === source)) {
-        this.sourceFilter.set("");
-      }
+      if (!this.creating()) untracked(() => this.divideParent.set(null));
     });
     effect(() => {
       const task = this.selectedTask();
@@ -718,6 +754,24 @@ export class HarnessBoardPage implements IDecafComponent {
     });
     effect(() => {
       this.drawer.open(this.selectedTask());
+    });
+    effect(() => {
+      const id = this.selectedId();
+      const loading = this.loading();
+      const tasks = this.tasks();
+      const hasView = Boolean(this.view());
+      untracked(() => {
+        if (!id) {
+          this.fetchedTask.set(null);
+          return;
+        }
+        if (loading || !hasView) return;
+        if (tasks.some((task) => task.id === id)) {
+          this.fetchedTask.set(null);
+          return;
+        }
+        this.fetchSelectedTask(id);
+      });
     });
     effect(() => {
       const entry = this.conversationEntry();
@@ -883,20 +937,66 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   subtaskProgress(task: TaskView): SubtaskProgress | null {
-    const children = this.childTasks(task);
-    if (!children.length) return null;
-    const done = children.filter((child) => child.status === "done").length;
+    const subtasks = task.subtasks;
+    if (!subtasks || subtasks.total <= 0) return null;
+    const done = Math.max(0, Math.min(subtasks.done, subtasks.total));
     return {
       done,
-      total: children.length,
-      percent: Math.round((done / children.length) * 100),
+      total: subtasks.total,
+      percent: Math.round((done / subtasks.total) * 100),
     };
+  }
+
+  /** First labels of a card drawn on it, at most three. */
+  cardLabels(task: TaskView): readonly string[] {
+    return (task.labels ?? []).slice(0, 3);
+  }
+
+  /** Text of the badge that counts the labels not drawn; empty when all fit. */
+  moreLabels(task: TaskView): string {
+    const extra = (task.labels ?? []).length - 3;
+    return extra > 0 ? `+${extra}` : "";
+  }
+
+  /** Whether the card offers Divide: in backlog or todo, with no agent, no workflow and no subtask. */
+  canDivide(task: TaskView): boolean {
+    return (
+      (task.status === "backlog" || task.status === "todo") &&
+      !task.agentProfileId &&
+      !task.workflowId &&
+      !(task.subtasks?.total ?? 0)
+    );
+  }
+
+  /**
+   * @description Open the new-task window to add a subtask of a card.
+   * @param {TaskView} task - the parent card.
+   * @param {Event} [event] - the click that stops at the card.
+   * @return {void}
+   */
+  divide(task: TaskView, event?: Event): void {
+    event?.stopPropagation();
+    if (this.busy()) return;
+    this.divideParent.set(task);
+    this.creating.set(true);
   }
 
   cardMeta(task: TaskView): string {
     const activity = task.activity;
     let line: string;
-    if (activity?.state === "tool") {
+    if (task.status === "in_progress" && task.startedAt !== undefined) {
+      line = String(
+        this.translate.instant("harness.board.card.elapsed", {
+          time: this.relativeTime(task.startedAt),
+        })
+      );
+    } else if (task.source !== "local" && !task.runId) {
+      line = String(
+        this.translate.instant("harness.board.card.imported", {
+          time: this.relativeTime(task.createdAt),
+        })
+      );
+    } else if (activity?.state === "tool") {
       line = String(
         this.translate.instant("harness.board.card.tool", {
           tool: activity.tool ?? "",
@@ -932,10 +1032,10 @@ export class HarnessBoardPage implements IDecafComponent {
         })
       );
     }
-    const children = this.childTasks(task).length;
-    if (children) {
+    const subtasks = task.subtasks?.total ?? 0;
+    if (subtasks) {
       parts.push(
-        `${children} ${this.translate.instant("harness.board.card.subtasks")}`
+        `${subtasks} ${this.translate.instant("harness.board.card.subtasks")}`
       );
     }
     return parts.join(" · ");
@@ -1529,30 +1629,6 @@ export class HarnessBoardPage implements IDecafComponent {
     );
   }
 
-  /** Whether an instant falls on the present local day. */
-  private inToday(value: HarnessCostRow["createdAt"], now: Date): boolean {
-    const date = new Date(value);
-    return (
-      date.getFullYear() === now.getFullYear() &&
-      date.getMonth() === now.getMonth() &&
-      date.getDate() === now.getDate()
-    );
-  }
-
-  /** Whether a task passes the chosen agent filter. */
-  private matchesAgent(task: TaskView): boolean {
-    const chosen = this.agentFilter();
-    if (!chosen) return true;
-    return chosen === "none" ? !task.agentProfileId : task.agentProfileId === chosen;
-  }
-
-  /** Whether a task passes the agent and source filters of the bar. */
-  private matchesFilters(task: TaskView): boolean {
-    if (!this.matchesAgent(task)) return false;
-    const source = this.sourceFilter();
-    return !source || task.source === source;
-  }
-
   tokenSummary(task: TaskView): string {
     const cost = this.taskCost(task);
     if (!cost) return "—";
@@ -1704,31 +1780,161 @@ export class HarnessBoardPage implements IDecafComponent {
     this.scope.set(
       picked === "project" ? "project" : picked === "conversation" ? "conversation" : "workspace"
     );
-    this.load();
+    this.load(false);
   }
 
   /**
-   * @description Record the agent chosen in the bar filter.
+   * @description Record the agent chosen in the bar filter, put it in the address and read the board.
    * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
    * @return {void}
    */
   onAgentFilterPick(value: unknown): void {
-    this.agentFilter.set(this.valueOf(value));
+    this.applyBarFilter("agent", value, (picked) => this.agentFilter.set(picked));
   }
 
   /**
-   * @description Record the source chosen in the bar filter.
+   * @description Record the source chosen in the bar filter, put it in the address and read the board.
    * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
    * @return {void}
    */
   onSourceFilterPick(value: unknown): void {
-    this.sourceFilter.set(this.valueOf(value));
+    this.applyBarFilter("source", value, (picked) => this.sourceFilter.set(picked));
   }
 
-  /** Clears both filters of the bar. */
+  /**
+   * @description Record the label chosen in the bar filter, put it in the address and read the board.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onLabelFilterPick(value: unknown): void {
+    this.applyBarFilter("label", value, (picked) => this.labelFilter.set(picked));
+  }
+
+  /**
+   * @description Record the shown chosen in the bar, put it in the address and read the board.
+   * @param {unknown} value - the library select event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onShownPick(value: unknown): void {
+    const picked = this.valueOf(value) === "putAway" ? "putAway" : "onBoard";
+    this.cancelTextTimer();
+    this.shown.set(picked);
+    this.navigateQuery({ shown: picked === "putAway" ? "putAway" : null });
+    this.load(false);
+  }
+
+  /**
+   * @description Record the text typed in the bar, and send it 250 ms after the last key.
+   * @param {unknown} value - the library input event detail (`{ value }`) or bare value.
+   * @return {void}
+   */
+  onTextFilterInput(value: unknown): void {
+    this.textFilter.set(this.valueOf(value));
+    this.cancelTextTimer();
+    this.navigateQuery({ q: this.textFilter().trim() || null });
+    this.textTimer = setTimeout(() => {
+      this.textTimer = null;
+      this.load(false);
+    }, TEXT_FILTER_DELAY);
+  }
+
+  /** Clears every filter of the bar, puts it in the address and reads the board. */
   clearFilters(): void {
+    this.cancelTextTimer();
     this.agentFilter.set("");
     this.sourceFilter.set("");
+    this.labelFilter.set("");
+    this.textFilter.set("");
+    this.navigateQuery({ agent: null, source: null, label: null, q: null });
+    this.load(false);
+  }
+
+  private applyBarFilter(
+    param: string,
+    value: unknown,
+    set: (picked: string) => void
+  ): void {
+    this.cancelTextTimer();
+    const picked = this.valueOf(value);
+    set(picked);
+    this.navigateQuery({ [param]: picked || null });
+    this.load(false);
+  }
+
+  private cancelTextTimer(): boolean {
+    if (this.textTimer === null) return false;
+    clearTimeout(this.textTimer);
+    this.textTimer = null;
+    return true;
+  }
+
+  private navigateQuery(queryParams: Record<string, string | null>): void {
+    void Promise.resolve(
+      this.router.navigate([], {
+        queryParams,
+        queryParamsHandling: "merge",
+        replaceUrl: true,
+      })
+    ).catch(() => undefined);
+  }
+
+  /** Reads the filters and the selected task from the address; true when a filter changed. */
+  private applyAddress(params: { get(key: string): string | null } | null): boolean {
+    if (!params) return false;
+    const agent = params.get("agent") ?? "";
+    const source = params.get("source") ?? "";
+    const label = params.get("label") ?? "";
+    const q = params.get("q") ?? "";
+    const shown = params.get("shown") === "putAway" ? "putAway" : "onBoard";
+    const task = params.get("task");
+    const qChanged = q !== this.textFilter().trim();
+    const changed =
+      agent !== this.agentFilter() ||
+      source !== this.sourceFilter() ||
+      label !== this.labelFilter() ||
+      qChanged ||
+      shown !== this.shown();
+    if (changed) {
+      this.agentFilter.set(agent);
+      this.sourceFilter.set(source);
+      this.labelFilter.set(label);
+      if (qChanged) this.textFilter.set(q);
+      this.shown.set(shown);
+    }
+    if (task) this.selectedId.set(task);
+    return changed;
+  }
+
+  /** Scope parameters of the board reads and of the archive request. */
+  private scopeParams(): Partial<Pick<BoardQuery, "projectId" | "workspaceId" | "sessionId">> {
+    const scope = this.scope();
+    if (scope === "project") {
+      return this.knownProjectId() ? { projectId: this.knownProjectId() } : {};
+    }
+    if (scope === "conversation") {
+      return this.sessionId() ? { sessionId: this.sessionId() } : {};
+    }
+    return this.workspaceId() ? { workspaceId: this.workspaceId() } : {};
+  }
+
+  /** Query of a board read with the scope, the filters and, when kept, the cards on screen. */
+  private boardQuery(preserve: boolean): BoardQuery {
+    const query: BoardQuery = { ...this.scopeParams() };
+    const agent = this.agentFilter();
+    if (agent) query.agentId = agent;
+    const source = this.sourceFilter();
+    if (source) query.source = source;
+    const label = this.labelFilter();
+    if (label) query.label = label;
+    const text = this.textFilter().trim();
+    if (text) query.text = text;
+    if (this.shown() === "putAway") query.archived = true;
+    if (preserve) {
+      const counts = this.columns().map((column) => column.tasks.length);
+      const largest = counts.length ? Math.max(...counts) : 0;
+      if (largest > 0) query.limit = Math.min(MAX_PAGE_SIZE, largest);
+    }
+    return query;
   }
 
   reload(): void {
@@ -1736,21 +1942,25 @@ export class HarnessBoardPage implements IDecafComponent {
   }
 
   /**
-   * @description Read the board for the current scope without dropping the columns already shown.
-   * @summary Answers and errors of an older read that arrive late are dropped.
+   * @description Read the board for the current scope and filters without dropping the columns already shown.
+   * @summary Keeps on screen as many cards of each column as it had; an update answers with the filters and
+   * the largest count, up to 200, and columns that had more ask their next page. Answers and errors of an
+   * older read that arrive late are dropped.
+   * @param {boolean} [preserve] - keep the cards on screen; false reads a fresh page of each column.
    * @return {void}
    */
-  load(): void {
+  load(preserve = true): void {
     if (!this.view()) this.loading.set(true);
     this.error.set(null);
     this.loadCosts();
     const request = ++this.request;
     const scope = this.scope();
-    const projectId = scope === "project" ? this.knownProjectId() : null;
-    const workspaceId = scope === "workspace" ? this.workspaceId() : null;
-    const sessionId = scope === "conversation" ? this.sessionId() : null;
+    const previous = new Map<string, number>(
+      preserve ? this.columns().map((column) => [column.id, column.tasks.length]) : []
+    );
+    const query = this.boardQuery(preserve);
     this.api
-      .board(projectId, workspaceId, sessionId)
+      .board(query)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (view) => {
@@ -1763,11 +1973,133 @@ export class HarnessBoardPage implements IDecafComponent {
             this.knownProjectId.set(first?.projectId ?? null);
           }
           this.loading.set(false);
+          if (previous.size) void this.restoreShown(request, previous, query);
         },
         error: (error: unknown) => {
           if (request !== this.request) return;
           this.error.set(harnessErrorMessage(error));
           this.loading.set(false);
+        },
+      });
+  }
+
+  private async restoreShown(
+    request: number,
+    previous: Map<string, number>,
+    query: BoardQuery
+  ): Promise<void> {
+    const base: BoardQuery = { ...query };
+    delete base.limit;
+    for (const [columnId, target] of previous) {
+      while (this.request === request) {
+        const column = this.columns().find((candidate) => candidate.id === columnId);
+        if (!column || column.tasks.length >= target || column.tasks.length >= column.total) {
+          break;
+        }
+        const page = Math.floor(column.tasks.length / PAGE_SIZE) + 1;
+        let result: BoardColumnTasks;
+        try {
+          result = await firstValueFrom(
+            this.api.boardColumnTasks(columnId, { ...base, page, limit: PAGE_SIZE })
+          );
+        } catch {
+          return;
+        }
+        if (this.request !== request) return;
+        const before = this.columns().find((candidate) => candidate.id === columnId)?.tasks.length ?? 0;
+        this.mergeColumn(columnId, result.tasks, result.total);
+        const after = this.columns().find((candidate) => candidate.id === columnId)?.tasks.length ?? 0;
+        if (after === before) break;
+      }
+    }
+  }
+
+  /** Total of a column before the cut of the page. */
+  columnTotal(columnId: string): number {
+    return this.columns().find((column) => column.id === columnId)?.total ?? 0;
+  }
+
+  /** Cards of a column on screen. */
+  columnShown(columnId: string): number {
+    return this.columns().find((column) => column.id === columnId)?.tasks.length ?? 0;
+  }
+
+  /** Whether a column has more cards than the ones on screen. */
+  columnHasMore(columnId: string): boolean {
+    const column = this.columns().find((candidate) => candidate.id === columnId);
+    return Boolean(column) && column!.total > column!.tasks.length;
+  }
+
+  /**
+   * @description Read the next page of a column and join its cards by id.
+   * @param {string} columnId - the column id.
+   * @return {void}
+   */
+  showMore(columnId: string): void {
+    if (this.moreBusy()) return;
+    const column = this.columns().find((candidate) => candidate.id === columnId);
+    if (!column) return;
+    const page = Math.floor(column.tasks.length / PAGE_SIZE) + 1;
+    const base = this.boardQuery(false);
+    this.moreBusy.set(columnId);
+    this.api
+      .boardColumnTasks(columnId, { ...base, page, limit: PAGE_SIZE })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.moreBusy.set(null);
+          this.mergeColumn(columnId, result.tasks, result.total);
+        },
+        error: (error: unknown) => {
+          this.moreBusy.set(null);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  private mergeColumn(columnId: string, tasks: readonly TaskView[], total: number): void {
+    this.view.update((view) => {
+      if (!view) return view;
+      return {
+        ...view,
+        columns: view.columns.map((column) => {
+          if (column.id !== columnId) return column;
+          const seen = new Set(column.tasks.map((task) => task.id));
+          const joined = [
+            ...column.tasks,
+            ...tasks.filter((task) => !seen.has(task.id)),
+          ];
+          return { ...column, tasks: joined, total };
+        }),
+      };
+    });
+  }
+
+  /** Reads a selected task that is not among the cards on screen, once for each id. */
+  private fetchSelectedTask(id: string): void {
+    if (this.requestedTaskIds.has(id)) return;
+    this.requestedTaskIds.add(id);
+    this.api
+      .task(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (task) => {
+          if (this.selectedId() === id) {
+            this.fetchedTask.set(task);
+            this.actionError.set(null);
+          }
+        },
+        error: (error: unknown) => {
+          const status = (error as { status?: number } | null)?.status;
+          if (status === 404) {
+            this.actionError.set(this.translate.instant("harness.board.taskGone"));
+            if (this.selectedId() === id) this.selectedId.set(null);
+            this.fetchedTask.set(null);
+            this.navigateQuery({ task: null });
+            return;
+          }
+          this.requestedTaskIds.delete(id);
+          this.actionError.set(harnessErrorMessage(error));
         },
       });
   }
@@ -2106,12 +2438,13 @@ export class HarnessBoardPage implements IDecafComponent {
 
   newTask(): void {
     if (this.busy()) return;
+    this.divideParent.set(null);
     this.creating.set(true);
   }
 
-  /** Closes the new-task window and reads the board after the task was created. */
+  /** Reads the board after the task was created; keeps the window open while adding subtasks. */
   onCreated(): void {
-    this.creating.set(false);
+    if (!this.divideParent()) this.creating.set(false);
     this.reload();
   }
 
@@ -2451,6 +2784,10 @@ export class HarnessBoardPage implements IDecafComponent {
    * @return {void}
    */
   onMoved(event: TaskMoveEvent<TaskView>): void {
+    if (this.shown() === "putAway") {
+      this.reload();
+      return;
+    }
     const column = this.columns().find(
       (candidate) => candidate.id === event.toColumn
     );
@@ -2530,6 +2867,9 @@ export class HarnessBoardPage implements IDecafComponent {
       case "right":
         this.moveColumn(column, 1);
         break;
+      case "putAway":
+        void this.askPutAway(column);
+        break;
       case "hide":
         this.hideColumn(column);
         break;
@@ -2537,6 +2877,79 @@ export class HarnessBoardPage implements IDecafComponent {
         void this.router.navigate(["/settings/board"]);
         break;
     }
+  }
+
+  /** Asks before putting the finished cards of a column away, with the number of the column. */
+  private async askPutAway(column: BoardColumnView): Promise<void> {
+    if (this.busy()) return;
+    let count = column.total;
+    if (this.filtersActive()) {
+      try {
+        const answer = await firstValueFrom(
+          this.api.boardColumnTasks(column.id, {
+            ...this.scopeParams(),
+            page: 1,
+            limit: 1,
+          })
+        );
+        count = answer.total;
+      } catch (error: unknown) {
+        this.actionError.set(harnessErrorMessage(error));
+        return;
+      }
+    }
+    const confirmed = await this.confirmBoard(this.translate, this.injector, {
+      titleKey: "harness.board.columnMenu.putAway",
+      messageKey: "harness.board.putAway.question",
+      params: { n: count },
+    });
+    if (!confirmed) return;
+    this.archive({ archived: true, columnId: column.id, ...this.scopeParams() });
+  }
+
+  /**
+   * @description Bring a card put away back to the board.
+   * @param {TaskView} task - the card.
+   * @return {void}
+   */
+  bringBack(task: TaskView): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api
+      .boardArchive({ archived: false, taskIds: [task.id] })
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.selectedId.set(null);
+          this.fetchedTask.set(null);
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  private archive(body: BoardArchiveRequest): void {
+    if (this.busy()) return;
+    this.busy.set(true);
+    this.actionError.set(null);
+    this.api
+      .boardArchive(body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: () => {
+          this.busy.set(false);
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.busy.set(false);
+          this.actionError.set(harnessErrorMessage(error));
+        },
+      });
   }
 
   /** Hides a column in the project of the board, or in all projects when it has none. */

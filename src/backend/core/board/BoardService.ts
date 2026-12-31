@@ -2,14 +2,23 @@ import "reflect-metadata";
 import { Service, service } from "@decaf-ts/core";
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { ProjectService } from "../project/ProjectService";
-import { BoardSourceError } from "../task/errors";
+import { CostService } from "../cost/CostService";
+import type { CostRow } from "../cost/CostRow";
+import { localDay } from "../cost/days";
+import { BoardSourceError, TaskError, TaskNotFoundError } from "../task/errors";
 import type { Task } from "../task/models";
 import { TaskService } from "../task/TaskService";
+import { taskOfRow } from "../task/cost";
+import { TASK_KINDS } from "../task/types";
 import type {
+  BoardColumnTasks,
+  BoardCostToday,
   BoardColumnView,
+  BoardFilter,
   BoardIntakeResult,
   BoardView,
   ExternalTaskInput,
+  TaskStatus,
   TaskView,
 } from "../task/types";
 import type { EffectiveBindingResolver } from "../scoping/EffectiveBindingResolver";
@@ -33,6 +42,82 @@ import { LOCAL_BOARD_SOURCE, type BoardIntakeScope } from "./types";
  * @memberOf module:harness
  */
 export type BoardIntakeOptions = BindingScope;
+
+const DEFAULT_PAGE_LIMIT = 50;
+const MAX_PAGE_LIMIT = 200;
+
+function validateLimit(value: unknown): number {
+  if (value === undefined || value === null) return DEFAULT_PAGE_LIMIT;
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > MAX_PAGE_LIMIT
+  ) {
+    throw new TaskError(
+      `limit must be a whole number from 1 to ${MAX_PAGE_LIMIT}`
+    );
+  }
+  return value;
+}
+
+function validatePage(value: unknown): number {
+  if (value === undefined || value === null) return 1;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 1) {
+    throw new TaskError("page must be a whole number from 1");
+  }
+  return value;
+}
+
+function scopeOf(filter: BoardFilter): {
+  projectId?: string;
+  workspaceId?: string;
+  sessionId?: string;
+} {
+  return {
+    projectId: filter.projectId,
+    workspaceId: filter.workspaceId,
+    sessionId: filter.sessionId,
+  };
+}
+
+function archivedOf(task: TaskView): boolean {
+  return task.archivedAt !== undefined && task.archivedAt !== null;
+}
+
+function matchesFilter(task: TaskView, filter: BoardFilter): boolean {
+  if (filter.agentId) {
+    if (filter.agentId === "none") {
+      if (task.agentProfileId) return false;
+    } else if (task.agentProfileId !== filter.agentId) {
+      return false;
+    }
+  }
+  if (filter.source && task.source !== filter.source) return false;
+  if (filter.label && !(task.labels ?? []).includes(filter.label)) {
+    return false;
+  }
+  if (filter.text) {
+    const needle = filter.text.toLowerCase();
+    const haystack = [task.title, task.description ?? "", task.externalId ?? ""]
+      .join("\n")
+      .toLowerCase();
+    if (!haystack.includes(needle)) return false;
+  }
+  return true;
+}
+
+function columnOrder(status: TaskStatus) {
+  if (status === "done" || status === "cancelled") {
+    return (left: TaskView, right: TaskView): number =>
+      right.updatedAt - left.updatedAt ||
+      left.id.localeCompare(right.id);
+  }
+  return (left: TaskView, right: TaskView): number =>
+    left.order - right.order ||
+    left.createdAt - right.createdAt ||
+    left.id.localeCompare(right.id);
+}
 
 /**
  * @description Board aggregation service.
@@ -83,30 +168,36 @@ export class BoardService extends Service {
    * @summary The columns are the visible ones of the project — the one asked,
    * else the one of the workspace, else every column — ordered by the column
    * service. Each card goes to the column {@link placeOf} answers; a card no
-   * visible column holds is left out. `total` is the number of cards of the
-   * column and `revision` is the revision of its scope row (`0` when the scope
-   * has none), the value a change of the column sends as `expectedRevision`.
-   * @param {object} [filter] - optional project, workspace and conversation scope.
-   * @param {string} [filter.projectId] - restrict the board to one project.
-   * @param {string} [filter.workspaceId] - restrict the board to one workspace.
-   * @param {string} [filter.sessionId] - restrict the board to the main tasks of one conversation and everything below them.
+   * visible column holds is left out. The cards pass the filters of
+   * `agentId`, `source`, `label` and `text`; cards put away leave the board
+   * unless `archived` is true. `limit` is 1 to 200, 50 when absent. `total` is
+   * the number of cards of the column before the cut; a column that holds
+   * `done` or `cancelled` lists its newest first by `updatedAt`, the others by
+   * `order` and `createdAt`. `revision` is the revision of its scope row (`0`
+   * when the scope has none), the value a change of the column sends as
+   * `expectedRevision`. The answer also carries the labels of the scope before
+   * the filters (alphabetical, at most 100) and the cost of today of the cards
+   * of the scope.
+   * @param {BoardFilter} [filter] - scope and filters of the read.
+   * @param {{ limit?: number }} [page] - how many cards each column draws, 1 to 200, 50 when absent.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @returns {Promise<BoardView>} columns plus the available board sources.
+   * @returns {Promise<BoardView>} columns, sources, labels and the cost of today.
    */
   async view(
-    filter: { projectId?: string; workspaceId?: string; sessionId?: string } = {},
+    filter: BoardFilter = {},
+    page: { limit?: number } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<BoardView> {
-    const projectId =
-      filter.projectId ??
-      (filter.workspaceId
-        ? await this.projects().projectOf(
-            { workspaceId: filter.workspaceId },
-            ...args
-          )
-        : undefined);
+    const limit = validateLimit(page?.limit);
+    const projectId = await this.projectOf(filter, ...args);
     const definitions = await this.columns().list({ projectId }, ...args);
-    const tasks = await this.tasks().list(filter, ...args);
+    const scopeTasks = await this.tasks().list(scopeOf(filter), ...args);
+    const labels = [
+      ...new Set(scopeTasks.flatMap((task) => task.labels ?? [])),
+    ]
+      .sort()
+      .slice(0, 100);
+    const costToday = await this.costTodayOf(scopeTasks, ...args);
     const views: BoardColumnView[] = definitions.map((column) => ({
       id: column.id,
       title: column.title,
@@ -118,7 +209,12 @@ export class BoardService extends Service {
       revision: column.revision ?? 0,
     }));
     const byId = new Map(views.map((column) => [column.id, column]));
-    for (const task of tasks) {
+    const cards = scopeTasks.filter(
+      (task) =>
+        archivedOf(task) === Boolean(filter.archived) &&
+        matchesFilter(task, filter)
+    );
+    for (const task of cards) {
       const columnId = placeOf(task, definitions);
       if (!columnId) continue;
       const column = byId.get(columnId);
@@ -126,10 +222,111 @@ export class BoardService extends Service {
       column.tasks.push(task);
       column.total += 1;
     }
+    for (const column of views) {
+      column.tasks.sort(columnOrder(column.status));
+      // ponytail: cut after the place is known, in memory; a store query when a project has many thousands of cards
+      column.tasks = column.tasks.slice(0, limit);
+    }
     return {
       columns: views,
       sources: [LOCAL_BOARD_SOURCE, ...this.sources().list()],
+      labels,
+      costToday,
     };
+  }
+
+  /**
+   * @description Read one page of the cards of a column
+   * @summary The column must exist in the scope or a `404` is thrown; the
+   * filters are those of {@link view}, and `page` is a whole number from 1
+   * (1 when absent) and `limit` from 1 to 200 (50 when absent). A page after
+   * the last one has no cards and the same total.
+   * @param {string} columnId - the column asked.
+   * @param {BoardFilter} [filter] - scope and filters of the read.
+   * @param {{ page?: number; limit?: number }} [page] - page and cards of it.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<BoardColumnTasks>} the cards of the page and the total before the cut.
+   * @throws {TaskNotFoundError} (404) when the column does not exist in the scope.
+   * @throws {TaskError} (400) when `page` or `limit` is not valid.
+   */
+  async columnTasks(
+    columnId: string,
+    filter: BoardFilter = {},
+    page: { page?: number; limit?: number } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardColumnTasks> {
+    const limit = validateLimit(page?.limit);
+    const number = validatePage(page?.page);
+    const projectId = await this.projectOf(filter, ...args);
+    const definitions = await this.columns().list({ projectId }, ...args);
+    const column = definitions.find((entry) => entry.id === columnId);
+    if (!column) {
+      throw new TaskNotFoundError(`Column "${String(columnId)}" was not found`);
+    }
+    const scopeTasks = await this.tasks().list(scopeOf(filter), ...args);
+    const cards = scopeTasks
+      .filter(
+        (task) =>
+          archivedOf(task) === Boolean(filter.archived) &&
+          placeOf(task, definitions) === columnId &&
+          matchesFilter(task, filter)
+      )
+      .sort(columnOrder(column.status));
+    const total = cards.length;
+    const start = (number - 1) * limit;
+    return { tasks: cards.slice(start, start + limit), total };
+  }
+
+  private async projectOf(
+    filter: BoardFilter,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    return (
+      filter.projectId ??
+      (filter.workspaceId
+        ? await this.projects().projectOf(
+            { workspaceId: filter.workspaceId },
+            ...args
+          )
+        : undefined)
+    );
+  }
+
+  private async costTodayOf(
+    scopeTasks: readonly TaskView[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<BoardCostToday> {
+    const today = localDay(Date.now());
+    let service: CostService | undefined;
+    try {
+      service = Service.get<CostService>("harness-cost");
+    } catch {
+      service = undefined;
+    }
+    const rows: CostRow[] = service
+      ? await service.saved(today, today, undefined, ...args)
+      : [];
+    const all = await this.tasks().list({ kinds: TASK_KINDS }, ...args);
+    const scopeIds = new Set(scopeTasks.map((task) => task.id));
+    const included = rows.filter((row) => {
+      const id = taskOfRow(row, all);
+      return id !== undefined && scopeIds.has(id);
+    });
+    const totals = new Map<string, number>();
+    let priceKnown = true;
+    for (const row of included) {
+      const currency = row.currency || "USD";
+      totals.set(
+        currency,
+        (totals.get(currency) ?? 0) +
+          (Number.isFinite(row.totalCost) ? row.totalCost : 0)
+      );
+      if (row.priceKnown === false) priceKnown = false;
+    }
+    const amounts = [...totals.entries()]
+      .sort(([left], [right]) => (left < right ? -1 : left > right ? 1 : 0))
+      .map(([currency, amount]) => ({ amount, currency }));
+    return { amounts, priceKnown };
   }
 
   /**

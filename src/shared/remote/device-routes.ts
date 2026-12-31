@@ -285,6 +285,7 @@ export const DEVICE_ROUTES: readonly DeviceRouteRule[] = [
   r("DELETE", "/evals/:id", "remove an eval"),
   r("GET", "/board", "read board"),
   r("GET", "/board/columns", "read board columns"),
+  r("GET", "/board/columns/:columnId/tasks", "read the cards of a board column"),
   r("GET", "/board/usage", "read what an orchestration spent"),
   r("GET", "/orchestrations", "read the past orchestrations"),
   r("GET", "/agent-conversations", "read the agents of a workspace"),

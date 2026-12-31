@@ -327,7 +327,7 @@ export class DcfHarnessAgentsTeamGraphComponent {
     request: number
   ): void {
     forkJoin({
-      board: this.api.board(null, null, sessionId),
+      board: this.api.board({ sessionId }),
       agents: this.api.agents().pipe(catchError(() => of([] as AgentProfileView[]))),
       hierarchy: this.api.hierarchy(teamId).pipe(
         map((hierarchy) => ({ hierarchy }) as const),

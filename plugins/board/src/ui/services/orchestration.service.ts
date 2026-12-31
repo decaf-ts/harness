@@ -286,7 +286,7 @@ export class DcfHarnessBoardOrchestrationService {
     const sessionId = this.open()?.sessionId ?? null;
     const workspaceId = sessionId ? null : this.page?.activeWorkspaceId() ?? null;
     try {
-      const view = await firstValueFrom(this.api.board(null, workspaceId, sessionId));
+      const view = await firstValueFrom(this.api.board({ workspaceId, sessionId }));
       if (turn !== this.waitingTurn) return;
       const tasks = (view?.columns ?? []).flatMap((column) => column.tasks ?? []);
       const waiting = tasks.filter(waitsForPerson);

@@ -6,8 +6,8 @@ touching the component internals.
 ## What it is
 
 Task board page of the board plugin (`plugins/board/src/ui/components/harness-board-page`, entry
-`@decaf-ts/harness-board/ui`). It renders a page bar (title, scope chip, agent and source filters,
-the cost of today, one Sync button for each source and New task), the workspace- or
+`@decaf-ts/harness-board/ui`). It renders a page bar (title, scope chip, label, agent, source and text filters, the shown
+select, the cost of today, one Sync button for each source and New task), the workspace- or
 project-scoped kanban columns and a right-hand task drawer with, in the order of its map: head
 (identifier, priority, state, close), title, meta, why it waits or was stopped, description,
 criteria, assigned agent (with who is above and a live badge while it runs), the agent/workflow
@@ -22,11 +22,29 @@ the message to the agent and the actions (menu, Open conversation, Open the work
 `/studio/workflows/<workflowId>` — and the main button last). A task of a workflow has no Stop
 the agent action; the server refuses it too. A card also shows the one line of `taskReason` under its
 meta line (`board-card-reason`). The second budget block and the Close button at the foot are
-gone: the head carries Close. The agent and source filters act on the
-cards in the browser only. The bar, filters, card badges, progress, action alert, failure alert
-and clear-filters state are the kit pieces (`ngx-decaf-select`, `ngx-decaf-badge`,
-`ngx-decaf-button`, `ngx-decaf-progress`, `ngx-decaf-alert`, `ngx-decaf-harness-settings-card`
-with `ngx-decaf-harness-settings-empty`); the board itself hosts the already-ported kanban entry
+gone: the head carries Close. The filters (label, agent, source, text and the shown select
+`board-shown`) are applied by the server and live in the address (`agent`, `source`, `label`, `q`,
+`shown`), read through `ActivatedRoute.queryParamMap` and written with
+`router.navigate([], { queryParams, queryParamsHandling: "merge", replaceUrl: true })`; the text
+filter is sent 250 ms after the last key. The agent filter offers every agent profile and `none` is
+the cards with no agent. The label filter is drawn only with `labels` in the answer; the source
+filter only with two sources or more. The cost of today comes from `costToday` of the answer. A card
+shows its labels (`board-card-labels`, first three then `+n`), its subtask progress from
+`task.subtasks`, its start while running (`harness.board.card.elapsed`) or its import
+(`harness.board.card.imported`), and Divide (`board-card-divide`) when it is in backlog or todo with
+no agent, no workflow and no subtask: Divide opens the new-task window with `parent`. A column head
+shows its `total`, offers Show more (`board-column-more-<column id>`,
+`harness.board.column.more`) while it has more than the cards on screen and its menu carries "Put
+the finished away" before Hide for columns holding done or cancelled (asks with
+`harness.board.putAway.question` and the column total, read unfiltered when filters are active, then
+`boardArchive` with the column and the scope). With Put away shown the kanban is disabled and the drawer offers Bring back
+(`board-action-bringBack`, `boardArchive` with `archived: false`) in place of its actions. A board
+update reads again with the filters and, for each column, as many cards as are on screen (`limit`
+is the largest, up to 200; columns with more ask `boardColumnTasks` again). The bar, filters, card
+badges, progress, action alert, failure alert and clear-filters state are the kit pieces
+(`ngx-decaf-select`, `ngx-decaf-badge`, `ngx-decaf-button`, `ngx-decaf-progress`,
+`ngx-decaf-alert`, `ngx-decaf-harness-settings-card` with
+`ngx-decaf-harness-settings-empty`); the board itself hosts the already-ported kanban entry
 (`ngx-decaf-kanban-board` with the `ngx-decaf-kanban-card` template) by tag. Styling comes from
 `harnessBoardPageTheme` (`theme.ts`); the component implements `IDecafComponent`, carries
 `@Dynamic()` and OnPush, and follows the media service's dark palette. It follows the `Board`
@@ -99,12 +117,14 @@ branch for `branchKept`. For `folderKept: "folder"` the actions menu carries
 with its reason, `403` of a limited device) is the page alert.
 
 Each column head is the template `ngx-decaf-kanban-column-header`: its name in an `h2` (slot
-`columnName`), the count in an `ngx-decaf-badge` and, at the right, the button `...`
+`columnName`), the total in an `ngx-decaf-badge`, Show more for a column with more cards than the
+ones on screen and, at the right, the button `...`
 (`data-testid="board-column-menu-<column id>"`, `harness.board.columnMenu.label` with the column
 name) that opens one `ngx-decaf-harness-menu` of the page (`testId="board-column-menu"`). Its rows,
 in order: Rename (`rename`, opens `/settings/board?edit=<id>&projectId=<project>`), Move left
-(`left`, disabled in the first column), Move right (`right`, disabled in the last column), Hide
-(`hide`) and All columns (`all`, goes to `/settings/board`). Hide sends
+(`left`, disabled in the first column), Move right (`right`, disabled in the last column), Put the
+finished away (`putAway`, only for a column holding done or cancelled), Hide (`hide`) and All
+columns (`all`, goes to `/settings/board`). Hide sends
 `changeBoardColumn` with `hidden: true` and `expectedRevision` (the column revision read with) and
 Move sends the whole new list of visible ids to `orderBoardColumns`, both scoped to
 `knownProjectId()` when the board has one; a refusal or `403` shows in `board-alert` and the board
@@ -132,10 +152,14 @@ and observes the `Board` item `all`.
 | `projectId` | `null` | Input; scopes the intake and the workflow catalog requests; the board reads it only when its scope is `project`. |
 | `workspaceId` | `null` | Input; workspace the board reads when its scope is `workspace`. |
 | `sessionId` | `null` | Input; orchestration conversation the board reads when its scope is `conversation`; a new value sets that scope, and `null` returns it to `workspace`. |
-| `selectedTaskId` | `null` | Input; task whose drawer opens when set. |
+| `selectedTaskId` | `null` | Input; task whose drawer opens when set. A selected id not among the cards reads `HarnessUiApi.task(id)` once for each id; a `404` shows `harness.board.taskGone` in `board-alert` and drops `task` from the address. |
 | `scope` | `"workspace"` | Signal; `conversation` sends only `sessionId`, `workspace` sends only `workspaceId`, `project` sends only the project of the tasks shown (`knownProjectId`). |
-| `agentFilter` | `""` | Signal; agent filter of the bar, browser only: `""` all, `none` the cards without an agent, else a profile id; never sent to the server. |
-| `sourceFilter` | `""` | Signal; source filter of the bar, browser only: `""` all, else a source id; never sent to the server. |
+| `agentFilter` | `""` | Signal; agent filter of the bar, sent as `agentId`: `""` all, `none` the cards without an agent, else a profile id; lives in the address `agent`. |
+| `sourceFilter` | `""` | Signal; source filter of the bar, sent as `source`: `""` all, else a source id; lives in the address `source`. |
+| `labelFilter` | `""` | Signal; label filter of the bar, sent as `label`; lives in the address `label`. |
+| `textFilter` | `""` | Signal; text typed in the bar, sent as `text` 250 ms after the last key; lives in the address `q`. |
+| `shown` | `"onBoard"` | Signal; `onBoard` reads the cards on the board, `putAway` sends `archived: true`; lives in the address `shown`. |
+| `divideParent` | `null` | Signal; parent card of the subtask the new-task window adds; `null` creates a main task. |
 | `knownProjectId` | `null` | Signal; while the scope is `workspace` or `conversation`, the project of the first task shown that has one (`null` when none does), reset to `null` when `workspaceId` changes. |
 | `creating` | `false` | Signal; whether the new-task window (`ngx-decaf-harness-board-new-task`) is open. |
 | `checksOpen` | `false` | Signal; whether the checks window is open. |
@@ -160,16 +184,22 @@ and observes the `Board` item `all`.
 | `routeError` | `null` | Signal; failure feedback of the last route action. |
 | `sources` | Computed | Source descriptors of the board. |
 | `columns` | Computed | Board columns. |
-| `tasks` | Computed | Every task of every column. |
-| `shownTasks` | Computed | Tasks of `tasks()` that pass both filters; the kanban takes it in `[items]`, while subtask progress and the drawer read `tasks()`. |
-| `agentFilterOptions` | Computed | All, No agent, and each profile of `agentProfiles()` that some card of `tasks()` has. |
-| `sourceFilterOptions` | Computed | All, and each source of the cards of the board, by their `harness.board.source.*` keys. |
-| `sourceFilterVisible` | Computed | Whether the source select is drawn (cards of two sources or more). |
-| `filtersLeaveNone` | Computed | Whether the board has tasks, is not loading and the filters leave no card; the clear-filters state takes the kanban's place. |
-| `todayCost` | Computed | `summarizeCostRows` of the cost rows created today (local day) that belong to a task of the board, one total for each currency. |
-| `costTodayText` | Computed | Text of the cost-of-today badge: the amounts joined by ` · `, `Price not known` after an amount with `priceKnown === false`, `0` when nothing was spent, by `harness.board.filter.today`. |
+| `tasks` | Computed | Every task of every column; the kanban takes it in `[items]`. |
+| `agentFilterOptions` | Computed | All, No agent, and every profile of `agentProfiles()`. |
+| `sourceFilterOptions` | Computed | All, and each source of `sources()`, by their `harness.board.source.*` keys. |
+| `sourceFilterVisible` | Computed | Whether the source select is drawn (two sources or more). |
+| `labels` | Computed | Labels of the answer, before the filters. |
+| `labelFilterOptions`, `labelFilterVisible` | Computed | All labels then each label; drawn only with labels in the answer. |
+| `shownOptions` | Computed | On the board and Put away. |
+| `filtersActive`, `filtersLeaveNone` | Computed | Whether a filter is on, and whether it leaves no card while not loading; the clear-filters state takes the kanban's place. |
+| `costTodayText` | Computed | Text of the cost-of-today badge from `view().costToday`: the amounts joined by ` · `, `Price not known` after them when `priceKnown === false`, `0` when nothing was spent, by `harness.board.filter.today`. |
 | `kanbanConfig` | Computed | Kanban id/title/status/columns config; `status` is the column the server placed the card in (`columnOfTask`), else the task status, and each column title comes from `columnTitle`. |
-| `selectedTask` | Computed | Task behind `selectedId`, or `null`. |
+| `selectedTask` | Computed | Task behind `selectedId` among the cards, else the one read with `HarnessUiApi.task(id)`, or `null`. |
+| `showMore(columnId)` | method | Reads the next page of the column with `boardColumnTasks` and joins it by id; a refusal shows in `board-alert` and keeps the cards on screen. |
+| `bringBack(task)` | method | Calls `boardArchive({ archived: false, taskIds: [task.id] })` and reads the board again. |
+| `divide(task, event)` | method | Stops the card click and opens the new-task window with `divideParent` set to the card. |
+| `columnTotal/columnShown/columnHasMore` | methods | Numbers of a column on screen and before the cut. |
+| `clearFilters()` | method | Clears `agent`, `source`, `label` and `q` in the address and reads the board again. |
 | `nextActions` | Computed | Legacy board actions of the selected status for a card with no team: move to `todo`, `in_progress` (named `in_review`, label `harness.board.action.toReview`). |
 | `actions` | Computed | `taskActions(task, own)` (`helpers/actions.ts`): the main action and the menu rows of the open card. |
 | `menuItems` | Computed | Rows of `ngx-decaf-harness-menu`: the card actions, Chat about this task for a card with no team, Clear routing when routed, Cancel last. |
@@ -240,17 +270,28 @@ for the question card and the free answer (a failure sets `actionError` and read
 again), and `approveTask`/`retryTask`/`cancelTask` as before.
 The page persists nothing locally (no `localStorage`).
 
-The bar filters are browser only: `shownTasks` feeds the kanban and is never sent to the server
-nor kept in the address. A chosen filter value that is no longer an option after a board read
-returns to all. The cost-of-today badge sums the rows of `costRows()` created on the present local
-day that match a task of the board (`taskId`, or the task's `sessionId`/`runId`), one amount for
-each currency joined by ` · `, and appends the `harness.board.budget.priceUnknown` text to an
-amount that has a `priceKnown === false` row; with nothing spent it reads `0`. The failure alert
-draws its Retry button inside the alert; closing the action alert clears `actionError`.
+The bar filters (`agent`, `source`, `label`, `q`, `shown`) live in the address and are applied by
+the server: selecting one writes it with `router.navigate([], { queryParams, queryParamsHandling:
+"merge", replaceUrl: true })` and reads the board again; the address is read from
+`ActivatedRoute.queryParamMap` (snapshot first) and a change there reads again. The text filter
+sends 250 ms after the last key (`onTextFilterInput`). `clearFilters` clears `agent`, `source`,
+`label` and `q` and reads again. The cost-of-today badge reads `view().costToday` from the server
+(amounts joined by ` · `, `harness.board.budget.priceUnknown` after them when `priceKnown` is
+false, `0` when none). A board update (`reload`) sends the filters and `limit` equal to the largest
+number of cards on screen, up to 200; a column with more on screen than the answer asks
+`boardColumnTasks` for its next page. `showMore` reads the next page of a column and joins by id;
+its failure sets `actionError` and keeps the cards. The failure alert draws its Retry button inside
+the alert; closing the action alert clears `actionError`.
 
-`newTask` opens the new-task window (`ngx-decaf-harness-board-new-task`) with the workspace and
-the agent profiles; `onCreated` closes it and reads the board again. `chatAboutTask` routes the
-task to `chat` and, like `openSession`, navigates to
+`selectedTask` falls back to `HarnessUiApi.task(id)` once for each selected id not among the cards;
+a `404` sets `harness.board.taskGone` in the alert and removes `task` from the address.
+`newTask` opens the new-task window (`ngx-decaf-harness-board-new-task`) with the workspace, the
+agent profiles and `parent: null`; `divide` opens it with `parent: task` (stops the card click);
+`onCreated` keeps the window open while a subtask is being added and reads the board again. The
+column menu's `putAway` asks with `confirmBoard` (`harness.board.putAway.question` with the column
+total, read unfiltered when filters are active) and calls `boardArchive` with `archived: true` and the column and scope; with `putAway`
+shown the kanban is disabled and the drawer offers `bringBack` (`action.bringBack`) instead of its
+actions. `chatAboutTask` routes the task to `chat` and, like `openSession`, navigates to
 `/workspace/<workspace>?sessionId=<id>` where the workspace is `task.workspaceId ?? workspaceId()`;
 when neither exists it sets `routeError` to `harness.board.route.noWorkspace`.
 
@@ -266,8 +307,11 @@ keys stay in the application catalogue.
 
 ## data-testid contract (do not regress)
 
-Static: `board-page`, `board-title`, `board-new-task`, `board-agent-filter`,
-`board-source-filter`, `board-cost-today`, `board-no-result`, `board-filter-clear`,
+Static: `board-page`, `board-title`, `board-new-task`, `board-label-filter`, `board-agent-filter`,
+`board-source-filter`, `board-text-filter`, `board-shown`, `board-cost-today`, `board-no-result`,
+`board-filter-clear`, `board-card-labels`, `board-card-labels-more`, `board-card-divide`,
+`board-action-bringBack`, `board-column-more-<column id>`, `board-new-task-labels`,
+`board-new-task-added`,
 `board-alert`, `board-retry`, `board-error`, `board-columns`,
 `board-card-progress`, `board-card-cost`, `board-card-reason`, `board-drawer`, `board-drawer-close`,
 `board-drawer-state`, `board-drawer-title`, `board-drawer-meta`, `board-drawer-assignee`,

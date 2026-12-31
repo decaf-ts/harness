@@ -484,6 +484,14 @@ export interface TaskView {
   status: TaskStatus;
   /** Board column the task was placed in, when one was chosen; absent reads the column of its status. */
   columnId?: string;
+  /** Labels of the card; `[]` when the card has none. */
+  labels?: string[];
+  /** When the card entered `in_progress`, while it is there. */
+  startedAt?: number;
+  /** When the card was put away from the board; absent while on the board. */
+  archivedAt?: number;
+  /** Subtasks of the card counted by the server, done of total; absent when it has none. */
+  subtasks?: { done: number; total: number };
   priority: TaskPriority;
   projectId?: string;
   /** Workspace the task belongs to, inside its project. */
@@ -591,6 +599,8 @@ export interface CreateTaskRequest {
   acceptance?: string[];
   /** Paths the task may write, when narrowed. */
   writeScopes?: string[];
+  /** Labels of the card, trimmed and each once. */
+  labels?: string[];
   budgetUsd?: number;
   budgetTokens?: number;
 }
@@ -1025,11 +1035,89 @@ export interface BoardSourceDescriptor {
 export interface BoardView {
   columns: BoardColumnView[];
   sources: BoardSourceDescriptor[];
+  /** Labels of the cards of the scope, before the filters, in alphabetical order, at most 100. */
+  labels?: string[];
+  /** Spend of today of the cards of the scope, one amount for each currency. */
+  costToday?: BoardCostToday;
   /** Model that really runs in the lead conversation, only when the board reads one. */
   lead?: {
     model?: { provider: string; model: string };
     agentModel?: { provider: string; model: string };
   };
+}
+
+/**
+ * @description Spend of today on the cards of one board scope, one amount for each currency.
+ * @interface BoardCostToday
+ * @category Harness UI
+ */
+export interface BoardCostToday {
+  amounts: { amount: number; currency: string }[];
+  priceKnown: boolean;
+}
+
+/**
+ * @description Scope and filters of a board read.
+ * @interface BoardQuery
+ * @category Harness UI
+ */
+export interface BoardQuery {
+  projectId?: string | null;
+  workspaceId?: string | null;
+  sessionId?: string | null;
+  /** Agent profile id; `none` is the cards with no agent. */
+  agentId?: string | null;
+  source?: string | null;
+  label?: string | null;
+  /** Text in the title, the description or the external id. */
+  text?: string | null;
+  /** Ask the cards put away instead of the ones on the board. */
+  archived?: boolean | null;
+  /** Cards of each column drawn, 1 to 200, 50 when absent. */
+  limit?: number | null;
+}
+
+/**
+ * @description Scope, filters and page of the cards of one column.
+ * @interface BoardColumnTasksQuery
+ * @category Harness UI
+ */
+export interface BoardColumnTasksQuery extends BoardQuery {
+  /** Page from 1; 1 when absent. */
+  page?: number | null;
+}
+
+/**
+ * @description One page of the cards of a column and the total before the cut.
+ * @interface BoardColumnTasks
+ * @category Harness UI
+ */
+export interface BoardColumnTasks {
+  tasks: TaskView[];
+  total: number;
+}
+
+/**
+ * @description Request that puts finished cards away, or brings them back.
+ * @interface BoardArchiveRequest
+ * @category Harness UI
+ */
+export interface BoardArchiveRequest {
+  archived: boolean;
+  taskIds?: string[];
+  columnId?: string;
+  projectId?: string | null;
+  workspaceId?: string | null;
+  sessionId?: string | null;
+}
+
+/**
+ * @description How many cards were put away or brought back.
+ * @interface BoardArchiveResult
+ * @category Harness UI
+ */
+export interface BoardArchiveResult {
+  count: number;
 }
 
 /**

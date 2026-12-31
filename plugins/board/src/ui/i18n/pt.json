@@ -29,7 +29,13 @@
         "allSources": "Todas as origens",
         "none": "Nenhuma tarefa com estes filtros.",
         "clear": "Limpar filtros",
-        "today": "{amount} hoje"
+        "today": "{amount} hoje",
+        "label": "Etiqueta",
+        "allLabels": "Todas as etiquetas",
+        "text": "Procurar um cartão",
+        "shown": "Quais cartões",
+        "onBoard": "No quadro",
+        "putAway": "Guardados"
       },
       "budget": {
         "priceUnknown": "Preço desconhecido",
@@ -48,7 +54,10 @@
         "tool": "{tool} em execução há {n} min",
         "silent": "Sem atividade há {n} min",
         "note": "{time}: {text}",
-        "model": "Em {model}"
+        "model": "Em {model}",
+        "elapsed": "em curso há {time}",
+        "imported": "trazido há {time}",
+        "divide": "Dividir"
       },
       "pr": {
         "title": "Pull request",
@@ -91,7 +100,10 @@
         "agent": "Agente",
         "create": "Criar tarefa",
         "titleRequired": "Escreva um título.",
-        "failed": "A tarefa não foi criada: {reason}"
+        "failed": "A tarefa não foi criada: {reason}",
+        "labels": "Etiquetas, separadas por vírgulas",
+        "subtaskTitle": "Nova subtarefa de \"{title}\"",
+        "subtaskAdded": "\"{title}\" foi adicionada."
       },
       "view": {
         "board": "Quadro"
@@ -122,7 +134,8 @@
         "toReview": "Enviar para revisão",
         "start": "Iniciar",
         "run": "Executar",
-        "removeFolder": "Remover a pasta"
+        "removeFolder": "Remover a pasta",
+        "bringBack": "Trazer de volta"
       },
       "cancel": {
         "question": "Cancelar esta tarefa? O agente para, e as tarefas abertas abaixo dela também são canceladas."
@@ -259,8 +272,16 @@
         "left": "Mover para a esquerda",
         "right": "Mover para a direita",
         "hide": "Ocultar",
-        "all": "Todas as colunas"
-      }
+        "all": "Todas as colunas",
+        "putAway": "Guardar os concluídos"
+      },
+      "putAway": {
+        "question": "Guardar {n} cartões concluídos? Você os encontra na barra, em \"Guardados\"."
+      },
+      "column": {
+        "more": "Mostrar mais ({shown} de {total})"
+      },
+      "taskGone": "Este cartão já não existe."
     }
   }
 }

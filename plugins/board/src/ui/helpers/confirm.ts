@@ -6,23 +6,45 @@ import { InjectionToken, type EnvironmentInjector } from "@angular/core";
 import { presentModalConfirm } from "@decaf-ts/for-angular";
 import type { TranslateService } from "@ngx-translate/core";
 
+/** Question of a board confirmation, by translation keys. */
+export interface BoardConfirmQuestion {
+  /** Key of the title of the question. */
+  readonly titleKey: string;
+  /** Key of the message of the question. */
+  readonly messageKey: string;
+  /** Parameters given to both texts. */
+  readonly params?: Record<string, unknown>;
+  /** Role of the confirming button; `delete` when absent. */
+  readonly role?: string;
+  /** Colour of the confirming button; `error` when absent. */
+  readonly buttonColor?: string;
+}
+
 /**
- * @description Ask the person before cancelling a task.
+ * @description Ask the person before cancelling a task, or before another board action.
  * @param {TranslateService} translate - the translation service.
  * @param {EnvironmentInjector} injector - the injector of the board page.
+ * @param {BoardConfirmQuestion} [question] - keys and parameters of another question; the cancellation question when absent.
  * @return {Promise<boolean>} true when the person confirmed.
  */
 export async function confirmBoardCancel(
   translate: TranslateService,
-  injector: EnvironmentInjector
+  injector: EnvironmentInjector,
+  question?: BoardConfirmQuestion
 ): Promise<boolean> {
   const modal = await presentModalConfirm(
     {
-      title: translate.instant("harness.board.action.cancel"),
-      message: translate.instant("harness.board.cancel.question"),
+      title: translate.instant(
+        question?.titleKey ?? "harness.board.action.cancel",
+        question?.params
+      ),
+      message: translate.instant(
+        question?.messageKey ?? "harness.board.cancel.question",
+        question?.params
+      ),
       translatable: false,
-      role: "delete",
-      buttonColor: "error",
+      role: question?.role ?? "delete",
+      buttonColor: question?.buttonColor ?? "error",
     } as unknown as Parameters<typeof presentModalConfirm>[0],
     undefined,
     injector
@@ -34,7 +56,11 @@ export async function confirmBoardCancel(
 
 /** Injection token of the cancellation question, overridden in tests. */
 export const HARNESS_BOARD_CONFIRM = new InjectionToken<
-  (translate: TranslateService, injector: EnvironmentInjector) => Promise<boolean>
+  (
+    translate: TranslateService,
+    injector: EnvironmentInjector,
+    question?: BoardConfirmQuestion
+  ) => Promise<boolean>
 >("HARNESS_BOARD_CONFIRM", {
   providedIn: "root",
   factory: () => confirmBoardCancel,
