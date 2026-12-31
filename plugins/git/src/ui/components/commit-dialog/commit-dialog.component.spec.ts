@@ -261,11 +261,20 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
       expect(generate.classList.contains(name)).toBe(true);
     }
     expect(generate.querySelector("button")!.className).not.toContain("absolute");
-    for (const id of ["git-commit-action", "git-commit-and-push", "git-commit-push"]) {
-      const host = one(id)!;
-      expect(host.getAttribute("class")).toContain("block!");
-      expect(host.classList.contains("w-full")).toBe(true);
-      expect(host.classList.contains("shrink-0")).toBe(true);
-    }
+    const footer = root().querySelector<HTMLElement>('[data-testid="modal-footer"]')!;
+    expect(footer).toBeTruthy();
+    const actions = Array.from(footer.querySelectorAll<HTMLElement>("ngx-decaf-button")).map((host) =>
+      host.getAttribute("data-testid")
+    );
+    expect(actions).toEqual(["git-commit-push", "git-commit-and-push", "git-commit-action"]);
+    expect(one("git-commit-action")!.querySelector("button")!.className).toContain("bg-");
+  });
+
+  it("[GP-C29] draws the framed modal header instead of a headless body", async () => {
+    await mount();
+    expect(one("modal-header")?.textContent).toContain("Commit");
+    expect(root().querySelector('[data-testid="git-commit-body"]')?.closest('[data-testid="modal-body"]')).toBeTruthy();
+    expect(root().querySelector("h2.sr-only")).toBeNull();
+    expect(root().querySelector('[data-testid="git-commit-dialog"] .sr-only')).toBeNull();
   });
 });

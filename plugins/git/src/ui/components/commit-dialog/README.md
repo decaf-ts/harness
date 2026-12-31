@@ -32,6 +32,8 @@ Behavior:
   with Committed, Committed and pushed or Pushed. A commit followed by a failing push keeps the
   dialog open with "Committed. Push failed: {reason}", message cleared and Push enabled.
 - While an action runs all controls and Escape/mask closing are locked (`closeDisabled`); Ctrl/Cmd+Enter
-  commits. The modal is `headless`, size `small`, accessible name "Commit".
+  commits. The modal uses the shared framed `ngx-decaf-harness-modal` (title and close button from the
+  modal, size `default`); Commit, Commit and push and Push are kit buttons in the modal footer, primary
+  Commit last, with a small `Ctrl+⏎` hint on it.
 
 Spec: `commit-dialog.component.spec.ts`.

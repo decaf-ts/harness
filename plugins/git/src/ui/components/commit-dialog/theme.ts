@@ -24,15 +24,11 @@ export interface IHarnessGitCommitDialogTheme {
   readonly fileMeta: string;
   readonly notice: string;
   readonly error: string;
-  readonly divider: string;
-  readonly action: string;
-  readonly actionDanger: string;
-  readonly actionRunning: string;
   readonly hint: string;
 }
 
 export const harnessGitCommitDialogTheme = {
-  body: "flex min-w-[22rem] max-w-full flex-col gap-3 text-xs text-[var(--dcf-harness-fg)] @max-[480px]:min-w-0",
+  body: "flex min-w-0 flex-col gap-3 text-xs text-[var(--dcf-harness-fg)]",
   top: "flex min-w-0 items-center justify-between gap-2",
   branch:
     "inline-flex h-7 min-w-0 max-w-[14rem] cursor-pointer items-center gap-1 rounded-md border-0 bg-transparent px-1.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
@@ -53,11 +49,6 @@ export const harnessGitCommitDialogTheme = {
   fileMeta: "ml-auto inline-flex shrink-0 items-center gap-1 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]",
   notice: "text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]",
   error: "m-0 text-[var(--dcf-harness-color-text-danger)]",
-  divider: "h-px w-full bg-[var(--dcf-harness-color-border)]",
-  action:
-    "flex min-h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-md border-0 bg-transparent px-2 text-left text-xs text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
-  actionDanger: "text-[var(--dcf-harness-color-text-danger)]",
-  actionRunning: "animate-pulse",
   hint:
-    "inline-flex shrink-0 items-center rounded border border-[var(--dcf-harness-color-border)] px-1 text-[length:calc(var(--dcf-font-size)*10/14)] text-[var(--dcf-harness-fg-muted)]",
+    "inline-flex shrink-0 items-center rounded border border-current/30 px-1 font-mono text-[length:calc(var(--dcf-font-size)*10/14)] opacity-80",
 } as const satisfies IHarnessGitCommitDialogTheme;

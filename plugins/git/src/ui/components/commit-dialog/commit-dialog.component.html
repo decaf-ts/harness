@@ -4,13 +4,11 @@
   (openChange)="handleOpen($event)"
   (closeEvent)="close()"
   [title]="'harness.git.commitDialog.title' | translate"
-  [headless]="true"
-  size="small"
+  size="default"
   [closeDisabled]="busy() !== null"
   data-testid="git-commit-dialog"
 >
   <div [class]="t.body" data-testid="git-commit-body" (keydown)="handleKey($event)">
-    <h2 class="sr-only">{{ 'harness.git.commitDialog.title' | translate }}</h2>
     <div [class]="t.top">
       <ngx-decaf-button
         class="inline-flex h-7 min-w-0 max-w-[14rem] shrink"
@@ -56,7 +54,7 @@
           type="button"
           [unstyled]="true"
           data-testid="git-commit-generate"
-          [className]="t.generate + (suggesting() ? ' ' + t.actionRunning : '')"
+          [className]="t.generate + (suggesting() ? ' animate-pulse' : '')"
           [disabled]="busy() !== null || suggesting()"
           [ariaLabel]="'harness.git.commitDialog.generate' | translate"
           [attr.aria-busy]="suggesting()"
@@ -115,45 +113,43 @@
     @if (failure(); as error) {
       <p [class]="t.error" role="alert" data-testid="git-commit-error">{{ error }}</p>
     }
+  </div>
 
-    <div [class]="t.divider"></div>
+  <div dcfModalFooter>
     <ngx-decaf-button
-      class="block! w-full shrink-0"
       type="button"
-      [unstyled]="true"
-      data-testid="git-commit-action"
-      [className]="t.action + (busy() === 'commit' ? ' ' + t.actionRunning : '')"
-      [disabled]="commitDisabled()"
-      [attr.aria-busy]="busy() === 'commit'"
-      (clickEvent)="run('commit')"
-    >
-      <span>{{ 'harness.git.commitDialog.commit' | translate }}</span>
-      <span [class]="t.hint">Ctrl+⏎</span>
-    </ngx-decaf-button>
-    <ngx-decaf-button
-      class="block! w-full shrink-0"
-      type="button"
-      [unstyled]="true"
-      data-testid="git-commit-and-push"
-      [className]="t.action + (busy() === 'commitPush' ? ' ' + t.actionRunning : '')"
-      [disabled]="commitPushDisabled()"
-      [attr.aria-busy]="busy() === 'commitPush'"
-      (clickEvent)="run('commitPush')"
-    >
-      <span>{{ 'harness.git.commitDialog.commitAndPush' | translate }}</span>
-    </ngx-decaf-button>
-    <ngx-decaf-button
-      class="block! w-full shrink-0"
-      type="button"
-      [unstyled]="true"
+      color="default"
+      fill="outline"
       data-testid="git-commit-push"
-      [className]="t.action + (busy() === 'push' ? ' ' + t.actionRunning : '')"
       [disabled]="pushDisabled()"
       [title]="pushTitle() ?? ''"
       [attr.aria-busy]="busy() === 'push'"
       (clickEvent)="run('push')"
     >
-      <span>{{ 'harness.git.commitDialog.push' | translate }}</span>
+      {{ 'harness.git.commitDialog.push' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="default"
+      fill="outline"
+      data-testid="git-commit-and-push"
+      [disabled]="commitPushDisabled()"
+      [attr.aria-busy]="busy() === 'commitPush'"
+      (clickEvent)="run('commitPush')"
+    >
+      {{ 'harness.git.commitDialog.commitAndPush' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      fill="solid"
+      data-testid="git-commit-action"
+      [disabled]="commitDisabled()"
+      [attr.aria-busy]="busy() === 'commit'"
+      (clickEvent)="run('commit')"
+    >
+      <span>{{ 'harness.git.commitDialog.commit' | translate }}</span>
+      <span [class]="t.hint" aria-hidden="true">Ctrl+⏎</span>
     </ngx-decaf-button>
   </div>
 </ngx-decaf-harness-modal>
