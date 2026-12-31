@@ -135,5 +135,5 @@ None - the reference ships no code evaluator; adding it is an owner decision.
 ## Sources
 
 - `workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md` - binding - decision 4 and "To prove in the code evaluator spec"
-- `src/backend/core/tools/SandboxPolicy.ts:601` and `plugins/sandbox-bwrap` - candidate runner
+- `src/backend/core/tools/SandboxPolicy.ts:604-605` and `plugins/sandbox-bwrap` - candidate runner
 - `isolated-vm` 6.2.0 package from npm (`package.json`, `isolated-vm.js`, `prebuilds/`, `README.md`) and `node_modules/@decaf-ts/as-graph/lib/cjs` - candidate evaluator

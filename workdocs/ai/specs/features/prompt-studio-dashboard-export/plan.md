@@ -15,7 +15,7 @@ and a project file is loaded back.
 This reuses the stored completions, the charts of `@decaf-ts/for-angular/charts` and `fflate` to write XLSX.
 `fflate` is a dev and optional peer dependency of the root (`package.json:307`, `:325`), is in the packed
 desktop server (`desktop/server/package-lock.json`) and is loaded on demand with a `501` when absent
-(`src/backend/core/session/export.ts:21-33`); the plugin declares it an optional peer and does the same. Totals and file contents are built in the service and
+(`src/backend/core/session/export.ts:31-41`); the plugin declares it an optional peer and does the same. Totals and file contents are built in the service and
 tested from `tests/`.
 
 1. Dashboard open -> `PromptStudioController` (exists) - project id.
