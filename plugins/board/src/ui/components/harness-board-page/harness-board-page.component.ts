@@ -97,6 +97,7 @@ import type {
   BoardColumnView,
   BoardQuery,
   BoardSourceDescriptor,
+  BoardSourceSettingsView,
   BoardView,
   ChecksView,
   HarnessApprovalHeaders,
@@ -389,6 +390,66 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly sources = computed<readonly BoardSourceDescriptor[]>(
     () => this.view()?.sources ?? []
   );
+
+  /** Settings of the board sources of the project, read once and after a sync of this board. */
+  readonly sourceSettings = signal<readonly BoardSourceSettingsView[]>([]);
+  /** Whether a sync of this page ran and its update has not come yet. */
+  private ownSync = false;
+  /** Whether the menu of Sync is open. */
+  protected readonly syncMenuOpen = signal(false);
+  /** Whether the window of Bring by address is open. */
+  readonly linksOpen = signal(false);
+  /** Addresses typed in the window of Bring by address, one in each line. */
+  readonly linksText = signal("");
+  /** Addresses refused by the last Bring, with their reasons. */
+  readonly linksRefused = signal<readonly { link: string; why: string }[]>([]);
+  /** Whether a Bring is in flight. */
+  readonly linksBusy = signal(false);
+  /** Failure of the last Bring. */
+  readonly linksError = signal("");
+
+  /** Sources connected and on, offered by the Sync button of the bar. */
+  readonly connectedSources = computed<readonly BoardSourceSettingsView[]>(() =>
+    this.sourceSettings().filter(
+      (source) => source.on && source.binding?.keySaved === true && source.binding?.enabled === true
+    )
+  );
+
+  /** Label of the Sync button of the bar. */
+  protected readonly syncLabel = computed(() => {
+    const connected = this.connectedSources();
+    if (connected.length === 1) {
+      return this.translate.instant("harness.board.toolbar.syncOne", { name: connected[0].title });
+    }
+    return this.translate.instant("harness.board.toolbar.syncMany");
+  });
+
+  /** Tooltip of the Sync button of the bar: the last sync, when there was one. */
+  protected readonly syncTitle = computed(() => {
+    const times = this.connectedSources()
+      .map((source) => source.last?.at)
+      .filter((at): at is number => typeof at === "number");
+    if (!times.length) return this.translate.instant("harness.board.sources.never");
+    const last = Math.max(...times);
+    return this.translate.instant("harness.board.toolbar.lastSync", {
+      time: this.relativeTime(last),
+    });
+  });
+
+  /** Rows of the menu of the Sync button. */
+  protected readonly syncMenuItems = computed<readonly IHarnessMenuItem[]>(() => {
+    const connected = this.connectedSources();
+    const rows: IHarnessMenuItem[] =
+      connected.length === 1
+        ? [{ id: "sync", label: "harness.board.toolbar.syncNow" }]
+        : connected.map((source) => ({
+            id: `sync:${source.sourceId}`,
+            label: this.translate.instant("harness.board.toolbar.syncOne", { name: source.title }),
+            literal: true,
+          }));
+    rows.push({ id: "links", label: "harness.board.links.menu", separatorBefore: true });
+    return rows;
+  });
 
   readonly columns = computed(() => this.view()?.columns ?? []);
 
@@ -711,8 +772,18 @@ export class HarnessBoardPage implements IDecafComponent {
 
   constructor() {
     this.destroyRef.onDestroy(() => this.approval.release());
+    effect(() => {
+      const projectId = this.projectId();
+      untracked(() => this.loadSourceSettings(projectId));
+    });
     const updates = inject(HARNESS_PAGE_UPDATES);
-    const stopUpdates = updates.observe(BOARD_UPDATES, "all", () => this.reload());
+    const stopUpdates = updates.observe(BOARD_UPDATES, "all", () => {
+      this.reload();
+      if (this.ownSync) {
+        this.ownSync = false;
+        this.loadSourceSettings(this.projectId());
+      }
+    });
     this.destroyRef.onDestroy(stopUpdates);
     this.route?.paramMap
       .pipe(takeUntilDestroyed(this.destroyRef))
@@ -2526,14 +2597,14 @@ export class HarnessBoardPage implements IDecafComponent {
   /**
    * @description Trigger source intake for the board page's active project.
    * @summary Calls {@link HarnessUiApi.boardIntake} with the current
-   * `projectId()` (or `undefined` when the page is not project-scoped), then
-   * reloads the board on success. Guards concurrent actions via `busy()` and
-   * surfaces failures through `actionError`.
+   * `projectId()` (or `undefined` when the page is not project-scoped), says how
+   * many tickets were left out, then reloads the board on success. Guards
+   * concurrent actions via `busy()` and surfaces failures through `actionError`.
    * @param {string} sourceId - identifier of the board source to import from.
    * @return {void}
    * @method
    */
-  intake(sourceId: string): void {
+  sync(sourceId: string): void {
     if (this.busy()) return;
     this.busy.set(true);
     this.actionError.set(null);
@@ -2541,13 +2612,116 @@ export class HarnessBoardPage implements IDecafComponent {
       .boardIntake(sourceId, this.projectId() ?? undefined)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: () => {
+        next: (result) => {
           this.busy.set(false);
+          this.ownSync = true;
+          const leftOut = result.refused?.length ?? result.skipped ?? 0;
+          if (leftOut > 0) {
+            this.actionError.set(
+              this.translate.instant("harness.board.sources.refused", { n: leftOut })
+            );
+          }
           this.reload();
         },
         error: (error: unknown) => {
           this.busy.set(false);
+          this.ownSync = false;
           this.actionError.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /** Reads the settings of the board sources of the project. */
+  private loadSourceSettings(projectId: string | null | undefined): void {
+    this.api
+      .boardSourceSettings(projectId ?? undefined)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (rows) => this.sourceSettings.set(rows ?? []),
+        error: () => undefined,
+      });
+  }
+
+  /** Leads to the settings of the board sources. */
+  connectSource(): void {
+    void this.router.navigateByUrl("/settings/board-sources");
+  }
+
+  /** Runs the chosen row of the Sync menu. */
+  protected onSyncMenu(item: IHarnessMenuItem): void {
+    this.syncMenuOpen.set(false);
+    if (item.id === "links") {
+      this.openLinks();
+      return;
+    }
+    if (item.id === "sync") {
+      const first = this.connectedSources()[0];
+      if (first) this.sync(first.sourceId);
+      return;
+    }
+    if (item.id.startsWith("sync:")) this.sync(item.id.slice("sync:".length));
+  }
+
+  /** Opens the window of Bring by address. */
+  openLinks(): void {
+    this.linksText.set("");
+    this.linksRefused.set([]);
+    this.linksError.set("");
+    this.linksBusy.set(false);
+    this.linksOpen.set(true);
+  }
+
+  /** Closes the window of Bring by address. */
+  closeLinks(): void {
+    if (this.linksBusy()) return;
+    this.linksOpen.set(false);
+    this.linksText.set("");
+    this.linksRefused.set([]);
+    this.linksError.set("");
+  }
+
+  /**
+   * @description Brings the addresses typed as cards
+   * @summary One address in each line. When all enter the window closes; else it
+   * stays and lists what was refused, and the addresses that entered leave the text.
+   * @return {void}
+   */
+  bringLinks(): void {
+    const addresses = this.linksText()
+      .split(/\r?\n/)
+      .map((line) => line.trim())
+      .filter(Boolean);
+    if (!addresses.length || this.linksBusy()) return;
+    this.linksBusy.set(true);
+    this.linksError.set("");
+    this.linksRefused.set([]);
+    const projectId = this.projectId();
+    const workspaceId = this.workspaceId();
+    const body = {
+      links: addresses,
+      ...(projectId ? { projectId } : {}),
+      ...(!projectId && workspaceId ? { workspaceId } : {}),
+    };
+    this.api
+      .boardLinks(body)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (result) => {
+          this.linksBusy.set(false);
+          const refused = result.refused ?? [];
+          if (!refused.length) {
+            this.linksOpen.set(false);
+            this.linksText.set("");
+            this.linksRefused.set([]);
+          } else {
+            this.linksRefused.set(refused);
+            this.linksText.set(refused.map((row) => row.link).join("\n"));
+          }
+          this.reload();
+        },
+        error: (error: unknown) => {
+          this.linksBusy.set(false);
+          this.linksError.set(harnessErrorMessage(error));
         },
       });
   }

@@ -286,7 +286,97 @@
       "column": {
         "more": "Mostrar mais ({shown} de {total})"
       },
-      "taskGone": "Este cartão já não existe."
+      "taskGone": "Este cartão já não existe.",
+      "sources": {
+        "menu": "Origens do quadro",
+        "title": "Origens do quadro",
+        "last": "Última leitura há {time}",
+        "never": "Ainda não foi lida",
+        "lastFailed": "A última leitura falhou: {why}",
+        "test": "Testar ligação",
+        "testOk": "A ligação responde.",
+        "testFailed": "Não respondeu: {why}",
+        "save": "Salvar alterações",
+        "saved": "Salvo.",
+        "state": {
+          "on": "Ligada",
+          "off": "Desligada",
+          "failed": "Com falha"
+        },
+        "enabled": "Ler e escrever nesta origem",
+        "notConnected": "Preencha o endereço e a chave e salve.",
+        "pluginOff": "Esta origem está desligada.",
+        "connection": "Ligação",
+        "rules": "Regras de leitura",
+        "baseUrl": "Endereço do site",
+        "username": "E-mail da conta",
+        "owner": "Dono",
+        "repo": "Repositório",
+        "githubBaseUrl": "Endereço, só para um servidor próprio",
+        "key": "Chave de acesso",
+        "replace": "Substituir",
+        "keyHelp": "Guardada no cofre. Nunca volta a ser mostrada.",
+        "keySaved": "Há uma chave salva.",
+        "projectKeys": "Chaves dos projetos, separadas por vírgulas",
+        "jql": "Filtro próprio (JQL)",
+        "direction": "Direção",
+        "both": "Ler e escrever",
+        "pull": "Só ler",
+        "push": "Só escrever",
+        "everyMinutes": "Ler a cada (minutos)",
+        "everyMinutesHelp": "0 lê só quando você pede.",
+        "createTasks": "Criar um cartão para cada ticket novo",
+        "statusMap": "Estados",
+        "column": "Coluna",
+        "action": {
+          "none": "Nada",
+          "run": "Iniciar",
+          "stop": "Parar",
+          "archive": "Guardar"
+        },
+        "actionLabel": "Agente",
+        "statusMapHelp": "Sem nenhuma linha a coluna é deduzida. Com linhas, um estado que não esteja aqui fica de fora.",
+        "addStatus": "Estado na origem",
+        "add": "Adicionar",
+        "remove": "Remover",
+        "fieldMap": "Campos do ticket",
+        "field": {
+          "title": "Título",
+          "description": "Descrição",
+          "priority": "Prioridade",
+          "labels": "Etiquetas",
+          "sprint": "Sprint"
+        },
+        "log": "O que foi feito há pouco",
+        "logEmpty": "Ainda nada foi feito.",
+        "outcome": {
+          "created": "novo",
+          "updated": "alterado",
+          "skipped": "de fora",
+          "failed": "falhou",
+          "pending": "por escrever",
+          "written": "escrito"
+        },
+        "forget": "Remover a ligação",
+        "forgetQuestion": "Remover a ligação com {name}? A chave é apagada. Os cartões ficam.",
+        "refused": "{n} tickets ficaram de fora. Veja o motivo nas configurações.",
+        "failed": "Não foi possível ler as origens",
+        "moreActions": "Mais ações para {name}"
+      },
+      "links": {
+        "menu": "Trazer por endereço",
+        "title": "Trazer tickets",
+        "field": "Endereços, um por linha",
+        "bring": "Trazer",
+        "refused": "Estes não entraram:"
+      },
+      "toolbar": {
+        "syncOne": "Sincronizar {name}",
+        "syncMany": "Sincronizar",
+        "syncNow": "Sincronizar agora",
+        "lastSync": "Última leitura há {time}",
+        "connect": "Ligar uma origem"
+      }
     }
   }
 }

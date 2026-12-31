@@ -82,18 +82,46 @@
         data-testid="board-cost-today"
         [content]="costTodayText()"
       ></ngx-decaf-badge>
-      @for (source of sources(); track source.id) {
+      @if (connectedSources().length === 0) {
         <ngx-decaf-button
           type="button"
           fill="outline"
           color="default"
           size="small"
-          [attr.data-testid]="'board-intake-' + source.id"
-          [disabled]="busy()"
-          (clickEvent)="intake(source.id)"
+          data-testid="board-sync-connect"
+          (clickEvent)="connectSource()"
         >
-          {{ 'harness.board.toolbar.sync' | translate }} {{ source.title }}
+          {{ 'harness.board.toolbar.connect' | translate }}
         </ngx-decaf-button>
+      } @else {
+        <span #syncAnchor>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            color="default"
+            size="small"
+            data-testid="board-sync"
+            [attr.title]="syncTitle()"
+            [disabled]="busy()"
+            [ariaHasPopup]="'menu'"
+            [ariaExpanded]="syncMenuOpen()"
+            [ariaControls]="fieldId('sync-menu')"
+            (clickEvent)="syncMenuOpen.set(!syncMenuOpen())"
+          >
+            {{ syncLabel() }}
+          </ngx-decaf-button>
+          <ngx-decaf-harness-menu
+            [open]="syncMenuOpen()"
+            [anchor]="syncAnchor"
+            [uid]="fieldId('sync-menu')"
+            label="harness.board.toolbar.syncMany"
+            testId="board-sync"
+            panelTestId="board-sync-menu"
+            [items]="syncMenuItems()"
+            (selectEvent)="onSyncMenu($event)"
+            (closeEvent)="syncMenuOpen.set(false)"
+          />
+        </span>
       }
       <ngx-decaf-button
         type="button"
@@ -1298,6 +1326,66 @@
       }
     </div>
   }
+
+  <ngx-decaf-harness-modal
+    [(open)]="linksOpen"
+    [title]="'harness.board.links.title' | translate"
+    size="small"
+    (closeEvent)="closeLinks()"
+    data-testid="board-links"
+  >
+    <div [class]="theme.formCol">
+      <ngx-decaf-label
+        [for]="fieldId('links')"
+        [label]="'harness.board.links.field'"
+        [className]="theme.fieldLabel"
+      ></ngx-decaf-label>
+      <ngx-decaf-text-area
+        [rows]="6"
+        [for]="fieldId('links')"
+        [name]="'links'"
+        [className]="theme.textarea"
+        data-testid="board-links-text"
+        [value]="linksText()"
+        (inputEvent)="linksText.set(textOf($event))"
+      ></ngx-decaf-text-area>
+      @if (linksRefused().length) {
+        <div role="alert" data-testid="board-links-refused">
+          <p [class]="theme.routeError">{{ 'harness.board.links.refused' | translate }}</p>
+          <ul [class]="theme.formCol">
+            @for (refused of linksRefused(); track refused.link) {
+              <li data-testid="board-links-refused-row">{{ refused.link }}: {{ refused.why }}</li>
+            }
+          </ul>
+        </div>
+      }
+      @if (linksError()) {
+        <p [class]="theme.routeError" role="alert" data-testid="board-links-error">{{ linksError() }}</p>
+      }
+    </div>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        data-testid="board-links-cancel"
+        [disabled]="linksBusy()"
+        (clickEvent)="closeLinks()"
+      >
+        {{ "harness.common.cancel" | translate }}
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        data-testid="board-links-bring"
+        [disabled]="linksBusy() || !linksText().trim()"
+        (clickEvent)="bringLinks()"
+      >
+        {{ "harness.board.links.bring" | translate }}
+      </ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
 
   <ngx-decaf-harness-board-new-task
     [(open)]="creating"

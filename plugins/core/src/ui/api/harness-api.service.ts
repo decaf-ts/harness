@@ -22,6 +22,12 @@ import type {
   BoardIntakeResult,
   BoardQuery,
   BoardSourceDescriptor,
+  BoardSourceLogPage,
+  BoardSourceSaveRequest,
+  BoardSourceSettingsView,
+  BoardSourceTestResult,
+  BoardLinksRequest,
+  BoardLinksResult,
   BoardView,
   ChangeBoardColumnRequest,
   CreateBoardColumnRequest,
@@ -252,6 +258,96 @@ export class HarnessUiApi {
 
   boardSources(): Observable<BoardSourceDescriptor[]> {
     return this.http.get<BoardSourceDescriptor[]>(this.url('/board/sources'));
+  }
+
+  /**
+   * @description Read the settings of every board source in a scope, never its key.
+   * @param {string} [projectId] - project scope; omitted or empty asks the organization.
+   * @return {Observable<BoardSourceSettingsView[]>} one line for each source.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  boardSourceSettings(projectId?: string | null): Observable<BoardSourceSettingsView[]> {
+    return this.http.get<BoardSourceSettingsView[]>(this.url('/board/sources/settings'), {
+      params: withParam(new HttpParams(), 'projectId', projectId),
+    });
+  }
+
+  /**
+   * @description Save the settings of one board source in a scope.
+   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {BoardSourceSaveRequest} body - enabled, config, optional key and project.
+   * @return {Observable<BoardSourceSettingsView>} the saved line.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  saveBoardSource(sourceId: string, body: BoardSourceSaveRequest): Observable<BoardSourceSettingsView> {
+    return this.http.put<BoardSourceSettingsView>(
+      this.url(`/board/sources/${encodeURIComponent(sourceId)}/settings`),
+      body
+    );
+  }
+
+  /**
+   * @description Forget the connection of one board source in a scope.
+   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} [projectId] - project whose connection is forgotten; omitted is the organization.
+   * @return {Observable<{ removed: boolean }>} whether a binding existed.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  forgetBoardSource(sourceId: string, projectId?: string | null): Observable<{ removed: boolean }> {
+    return this.http.delete<{ removed: boolean }>(
+      this.url(`/board/sources/${encodeURIComponent(sourceId)}/settings`),
+      { params: withParam(new HttpParams(), 'projectId', projectId) }
+    );
+  }
+
+  /**
+   * @description Test the connection of one board source in a scope.
+   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} [projectId] - project whose connection is tested; omitted is the organization.
+   * @return {Observable<BoardSourceTestResult>} whether the source answered, or why not.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  testBoardSource(sourceId: string, projectId?: string | null): Observable<BoardSourceTestResult> {
+    return this.http.post<BoardSourceTestResult>(
+      this.url(`/board/sources/${encodeURIComponent(sourceId)}/test`),
+      {},
+      { params: withParam(new HttpParams(), 'projectId', projectId) }
+    );
+  }
+
+  /**
+   * @description Read one page of the log of a board source.
+   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {{ projectId?: string | null; page?: number; limit?: number }} [query] - scope, page from 1 and rows of the page.
+   * @return {Observable<BoardSourceLogPage>} the rows of the page and the total before the cut.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  boardSourceLog(
+    sourceId: string,
+    query: { projectId?: string | null; page?: number; limit?: number } = {}
+  ): Observable<BoardSourceLogPage> {
+    let params = withParam(new HttpParams(), 'projectId', query.projectId);
+    if (query.page !== undefined && query.page !== null) params = params.set('page', String(query.page));
+    if (query.limit !== undefined && query.limit !== null) params = params.set('limit', String(query.limit));
+    return this.http.get<BoardSourceLogPage>(this.url(`/board/sources/${encodeURIComponent(sourceId)}/log`), {
+      params,
+    });
+  }
+
+  /**
+   * @description Bring tickets named by their addresses as cards.
+   * @param {BoardLinksRequest} body - the addresses and the scope.
+   * @return {Observable<BoardLinksResult>} the cards brought and each address refused with its reason.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  boardLinks(body: BoardLinksRequest): Observable<BoardLinksResult> {
+    return this.http.post<BoardLinksResult>(this.url('/board/intake/links'), body);
   }
 
   /**

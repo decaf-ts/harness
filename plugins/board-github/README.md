@@ -5,15 +5,19 @@ and registers the server-side provider that pulls GitHub issues into board tasks
 
 ## What it does
 
-With the board enabled, this plugin contributes a **GitHub** source chip. Pulling
-from it lists issue rows through `@decaf-ts/integrations/devops/github` and
+With the board enabled, this plugin contributes the **GitHub** source to
+Settings > Board sources (`/settings/board-sources`, `ngx-decaf-harness-board-sources`)
+and the Sync menu of the board bar. The person connects GitHub there: owner,
+repository, optional own server address, key, reading rules (direction, interval,
+create tasks), status mapping and the log; the key is stored in the secret vault.
+A reading lists issue rows through `@decaf-ts/integrations/devops/github` and
 normalizes each issue into a board task (external id, title, description, status,
-priority, assignee). Disabling the plugin removes only the GitHub intake; the
+priority, assignee). Disabling the plugin removes only the GitHub source; the
 local board and the Jira source are untouched.
 
 ## What it contributes
 
-- **Board source** `github` — a catalog entry for the board toolbar.
+- **Board source** `github` — a catalog entry and the Settings > Board sources page of the source.
 - **Server provider** `GithubBoardSourceProvider` — registered with the core
   board-source registry and disposed with the plugin.
 
@@ -22,26 +26,32 @@ this package registers at runtime; this README covers intent and usage.
 
 ## Configuration
 
-An unscoped pull uses the `devops.github` environment slice (the same settings as
-the DevOps GitHub integration). A project- or workspace-scoped pull uses the
-effective integration binding instead:
+The source is configured in Settings > Board sources > GitHub, saved through
+`PUT /board/sources/github/settings` (`BoardSyncService`). A project- or
+workspace-scoped reading uses that saved binding; an unscoped reading without a
+binding falls back to the `devops.github` environment slice.
 
-| Scoped field | Meaning |
+| Setting | Meaning |
 |:--|:--|
 | `baseUrl` | GitHub API base. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
 | `owner`, `repo` | Repository to read. |
 | `state` | `open`, `closed`, or `all` (default in the source settings). |
 | `limit` | Maximum issues for the legacy single-page path; capped at 100. |
+| `direction` | `both`, `pull` or `push`. |
+| `everyMinutes` | Reading interval in minutes; 0 reads only when asked. |
+| `createTasks` | Whether a new issue becomes a card. |
+| `statusMap` | External status to board column and optional agent action (`none`, `run`, `stop`, `archive`). |
 | `timeout` | Request timeout. |
 
-The token comes from `scope.credential.binding.secretRef` (`secretRef:NAME` or
-`${credential:NAME}`). The secret vault is read first (`exists(name)` then
-`retrieve(name)`), and the environment is used when no vault or no such name
-exists. Only provider-namespaced names are accepted: `GITHUB_*`, `GH_*`, or
-`HARNESS_GITHUB_*`. The secret is never returned or logged. `allowHttpBaseUrl`
-and `allowPrivateBaseUrl` widen the URL policy only when explicitly configured.
-The settings routes (`BoardSyncService`) store the key in the vault as
-`GITHUB_BOARD_<8>`.
+The token is the key saved in Settings > Board sources, kept in the secret vault as
+`GITHUB_BOARD_<8>` (`scope.credential.binding.secretRef`). The vault is read first
+(`exists(name)` then `retrieve(name)`), and the environment is used when no vault
+or no such name exists. Only provider-namespaced names are accepted: `GITHUB_*`,
+`GH_*`, or `HARNESS_GITHUB_*`. The secret is never returned or logged, and the
+settings page never shows it again after saving. `allowHttpBaseUrl` and
+`allowPrivateBaseUrl` widen the URL policy only when explicitly configured.
+Test connection (`POST /board/sources/github/test`) answers whether the saved
+connection works.
 
 `BoardGithubService` (in this plugin) adds `issuesPage({ page, state, since })`
 to `GithubService`: `/repos/<owner>/<repo>/issues` sorted by updated desc, 100
@@ -101,9 +111,9 @@ read from `plugins/board-github` in place and needs no npm-workspace symlink.
 
 ## Troubleshooting
 
-- **No GitHub chip on the board** — this plugin is not enabled, or the board
-  plugin itself is disabled.
-- **A pull fails** — the integration binding is missing/disabled, the base URL is
-  rejected by the SSRF policy, or the secret reference is outside the permitted
-  namespace.
+- **GitHub is not listed on the board** — this plugin is not enabled, or the board
+  plugin itself is disabled; a source whose plugin is off says so in its settings.
+- **A pull fails** — no key or connection was saved, the base URL is rejected by
+  the SSRF policy, or the key is outside the permitted namespace; the log and the
+  sync alert say why.
 - **Unscoped pull fails** — check the `devops.github` environment settings.

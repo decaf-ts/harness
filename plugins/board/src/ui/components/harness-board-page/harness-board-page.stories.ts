@@ -65,9 +65,14 @@ export const TaskDrawer: Story = {
 export const Intake: Story = {
   name: 'Intake',
   play: async ({ canvasElement }) => {
-    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"] button') as HTMLButtonElement | null;
-    expect(intake).not.toBeNull();
-    await userEvent.click(intake as HTMLButtonElement);
+    const sync = canvasElement.querySelector('[data-testid="board-sync"] button') as HTMLButtonElement | null;
+    expect(sync).not.toBeNull();
+    await userEvent.click(sync as HTMLButtonElement);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-testid="board-sync-sync:jira"]')).not.toBeNull()
+    );
+    const row = canvasElement.querySelector('[data-testid="board-sync-sync:jira"]') as HTMLButtonElement | null;
+    await userEvent.click(row as HTMLButtonElement);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="board-alert"]')).toBeNull());
     expect(canvasElement.querySelector('[data-testid="board-card-task-ops-1"]')).not.toBeNull();
   },
@@ -85,9 +90,14 @@ export const IntakeError: Story = {
     }),
   ],
   play: async ({ canvasElement }) => {
-    const intake = canvasElement.querySelector('[data-testid="board-intake-jira"] button') as HTMLButtonElement | null;
-    expect(intake).not.toBeNull();
-    await userEvent.click(intake as HTMLButtonElement);
+    const sync = canvasElement.querySelector('[data-testid="board-sync"] button') as HTMLButtonElement | null;
+    expect(sync).not.toBeNull();
+    await userEvent.click(sync as HTMLButtonElement);
+    await waitFor(() =>
+      expect(canvasElement.querySelector('[data-testid="board-sync-sync:jira"]')).not.toBeNull()
+    );
+    const row = canvasElement.querySelector('[data-testid="board-sync-sync:jira"]') as HTMLButtonElement | null;
+    await userEvent.click(row as HTMLButtonElement);
     await waitFor(() => {
       const alert = canvasElement.querySelector('[data-testid="board-alert"]');
       expect(alert?.textContent).toContain('Intake source unavailable.');

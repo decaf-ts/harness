@@ -286,7 +286,97 @@
       "column": {
         "more": "Show more ({shown} of {total})"
       },
-      "taskGone": "This card does not exist any more."
+      "taskGone": "This card does not exist any more.",
+      "sources": {
+        "menu": "Board sources",
+        "title": "Board sources",
+        "last": "Last sync {time} ago",
+        "never": "Not read yet",
+        "lastFailed": "The last sync failed: {why}",
+        "test": "Test connection",
+        "testOk": "The connection answers.",
+        "testFailed": "It did not answer: {why}",
+        "save": "Save changes",
+        "saved": "Saved.",
+        "state": {
+          "on": "Connected",
+          "off": "Off",
+          "failed": "Failing"
+        },
+        "enabled": "Read and write this source",
+        "notConnected": "Fill the address and the key, then save.",
+        "pluginOff": "This source is turned off.",
+        "connection": "Connection",
+        "rules": "Reading rules",
+        "baseUrl": "Address of the site",
+        "username": "Account e-mail",
+        "owner": "Owner",
+        "repo": "Repository",
+        "githubBaseUrl": "Address, only for a server of your own",
+        "key": "Access key",
+        "replace": "Replace",
+        "keyHelp": "Kept in the vault. It is never shown again.",
+        "keySaved": "A key is saved.",
+        "projectKeys": "Project keys, separated by commas",
+        "jql": "Your own filter (JQL)",
+        "direction": "Direction",
+        "both": "Read and write",
+        "pull": "Only read",
+        "push": "Only write",
+        "everyMinutes": "Read every (minutes)",
+        "everyMinutesHelp": "0 reads only when you ask.",
+        "createTasks": "Make a card of each new ticket",
+        "statusMap": "Status",
+        "column": "Column",
+        "action": {
+          "none": "Nothing",
+          "run": "Start",
+          "stop": "Stop",
+          "archive": "Put away"
+        },
+        "actionLabel": "Agent",
+        "statusMapHelp": "With no line here the column is guessed. With lines, a status that is not here is left out.",
+        "addStatus": "Status in the source",
+        "add": "Add",
+        "remove": "Remove",
+        "fieldMap": "Fields of the ticket",
+        "field": {
+          "title": "Title",
+          "description": "Description",
+          "priority": "Priority",
+          "labels": "Labels",
+          "sprint": "Sprint"
+        },
+        "log": "What was done lately",
+        "logEmpty": "Nothing was done yet.",
+        "outcome": {
+          "created": "new",
+          "updated": "changed",
+          "skipped": "left out",
+          "failed": "failed",
+          "pending": "to write",
+          "written": "written"
+        },
+        "forget": "Remove the connection",
+        "forgetQuestion": "Remove the connection with {name}? The key is deleted. The cards stay.",
+        "refused": "{n} tickets were left out. See why in the settings.",
+        "failed": "The source settings could not be read",
+        "moreActions": "More actions for {name}"
+      },
+      "links": {
+        "menu": "Bring by address",
+        "title": "Bring tickets",
+        "field": "Addresses, one in each line",
+        "bring": "Bring",
+        "refused": "These did not enter:"
+      },
+      "toolbar": {
+        "syncOne": "Sync {name}",
+        "syncMany": "Sync",
+        "syncNow": "Sync now",
+        "lastSync": "Last sync {time} ago",
+        "connect": "Connect a source"
+      }
     }
   }
 }

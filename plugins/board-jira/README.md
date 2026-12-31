@@ -5,16 +5,20 @@ registers the server-side provider that pulls Jira issues into board tasks.
 
 ## What it does
 
-With the board enabled, this plugin contributes a **Jira** source chip. Pulling
-from it searches Jira through `@decaf-ts/integrations/io/jira` and normalizes each
-issue into a board task (external id, title, description, status, priority,
-assignee). Jira description fields are flattened from Atlassian Document Format
-to plain text. Disabling the plugin removes only the Jira intake; the local board
-and the GitHub source are untouched.
+With the board enabled, this plugin contributes the **Jira** source to
+Settings > Board sources (`/settings/board-sources`, `ngx-decaf-harness-board-sources`)
+and the Sync menu of the board bar. The person connects Jira there: site address,
+account e-mail, key, reading rules (project keys, JQL, direction, interval, create
+tasks), status mapping, field mapping and the log; the key is stored in the secret
+vault. A reading searches Jira through `@decaf-ts/integrations/io/jira` and
+normalizes each issue into a board task (external id, title, description, status,
+priority, assignee). Jira description fields are flattened from Atlassian Document
+Format to plain text. Disabling the plugin removes only the Jira source; the local
+board and the GitHub source are untouched.
 
 ## What it contributes
 
-- **Board source** `jira` — a catalog entry for the board toolbar.
+- **Board source** `jira` — a catalog entry and the Settings > Board sources page of the source.
 - **Server provider** `JiraBoardSourceProvider` — registered with the core
   board-source registry and disposed with the plugin.
 
@@ -23,25 +27,31 @@ this package registers at runtime; this README covers intent and usage.
 
 ## Configuration
 
-An unscoped pull uses the `io.jira` environment slice (the same settings as the
-Jira integration). A project- or workspace-scoped pull uses the effective
-integration binding instead:
+The source is configured in Settings > Board sources > Jira, saved through
+`PUT /board/sources/jira/settings` (`BoardSyncService`). The same settings are
+used by the project- and workspace-scoped readings; an unscoped reading without a
+binding falls back to the `io.jira` environment slice.
 
-| Scoped field | Meaning |
+| Setting | Meaning |
 |:--|:--|
 | `baseUrl` / `siteUrl` | Jira site. Must be `https` and must not target loopback, private, link-local, or cloud-metadata hosts. |
 | `username` | Jira account for the token. |
 | `jql` | Explicit JQL query. |
 | `projectKey` / `projectKeys` | Project keys used to derive a `project = … order by updated DESC` clause. Keys are validated and escaped. |
+| `direction` | `both`, `pull` or `push`. |
+| `everyMinutes` | Reading interval in minutes; 0 reads only when asked. |
+| `createTasks` | Whether a new ticket becomes a card. |
+| `statusMap` | External status to board column and optional agent action (`none`, `run`, `stop`, `archive`). |
 | `fieldMap` | Paths of `title`, `description`, `priority` (`fields.summary` or `summary`), and field ids of `labels` and `sprint`. `sprint` enters as `sprint: <name>`. |
-| `timeout` | Request timeout. |
+| `fieldMap.timeout` | Request timeout. |
 
-The token comes from `scope.credential.binding.secretRef` (`secretRef:NAME` or
-`${credential:NAME}`). The secret vault is read first (`exists(name)` then
-`retrieve(name)`), and the environment is used when no vault or no such name
-exists. Only provider-namespaced names are accepted: `JIRA_*`, `ATLASSIAN_*`, or
-`HARNESS_JIRA_*`. The secret is never returned or logged. The settings routes
-(`BoardSyncService`) store the key in the vault as `JIRA_BOARD_<8>`.
+The token is the key saved in Settings > Board sources, kept in the secret vault as
+`JIRA_BOARD_<8>` (`scope.credential.binding.secretRef`). The vault is read first
+(`exists(name)` then `retrieve(name)`), and the environment is used when no vault
+or no such name exists. Only provider-namespaced names are accepted: `JIRA_*`,
+`ATLASSIAN_*`, or `HARNESS_JIRA_*`. The secret is never returned or logged, and the
+settings page never shows it again after saving. Test connection (`POST
+/board/sources/jira/test`) answers whether the saved connection works.
 
 Each issue carries `externalStatus` (`fields.status.name`), `labels` (or the
 field named by `fieldMap.labels`), `updatedAt`, and `externalUrl`
@@ -97,10 +107,10 @@ read from `plugins/board-jira` in place and needs no npm-workspace symlink.
 
 ## Troubleshooting
 
-- **No Jira chip on the board** — this plugin is not enabled, or the board plugin
-  itself is disabled.
-- **A pull fails** — the integration binding is missing/disabled, the base URL is
-  rejected by the SSRF policy, or the secret reference is outside the permitted
-  namespace.
+- **Jira is not listed on the board** — this plugin is not enabled, or the board
+  plugin itself is disabled; a source whose plugin is off says so in its settings.
+- **A pull fails** — no key or connection was saved, the base URL is rejected by
+  the SSRF policy, or the key is outside the permitted namespace; the log and the
+  sync alert say why.
 - **No issues returned** — check the JQL/project keys and the token account's
   visibility.

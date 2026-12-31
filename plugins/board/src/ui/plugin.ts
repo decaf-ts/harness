@@ -27,6 +27,15 @@ export class BoardPlugin extends HarnessPlugin {
   override readonly texts = { en, pt };
   override readonly providers = [DcfHarnessBoardWaitingNoticesService];
   override readonly layout = () => import("./layout/BoardLayoutModel").then((m) => m.BoardLayoutModel);
+  override readonly sections = [
+    {
+      key: "board-sources",
+      title: "harness.board.sources.menu",
+      order: 31,
+      group: "agents" as const,
+      layout: () => import("./layout/BoardSourcesLayoutModel").then((m) => m.BoardSourcesLayoutModel),
+    },
+  ];
 
   /** Turned off with its page open, the plugin leaves it: the guard of the route only sees who enters. */
   override start(): void {
