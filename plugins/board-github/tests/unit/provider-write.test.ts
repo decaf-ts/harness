@@ -268,4 +268,37 @@ describe("GitHub board source provider write-back (unit)", () => {
       },
     ]);
   });
+
+
+  it("answers why when the service refuses the issue with 403 or 404", async () => {
+    for (const status of [403, 404]) {
+      const service = new BoardGithubService();
+      await service.initialize({
+        baseUrl: "https://api.github.test",
+        owner: "configured-owner",
+        repo: "configured-repo",
+        token: "github-token",
+      });
+      (service as unknown as { _client: unknown })._client = {
+        async get() {
+          throw { response: { status, data: {} } };
+        },
+      };
+      const provider = new GithubBoardSourceProvider(service, {
+        secretResolver: fixedSecret,
+        allowPrivateBaseUrl: true,
+      });
+
+      const result = await provider.writeStatus(
+        "configured-owner/configured-repo#14",
+        "closed",
+        scope()
+      );
+
+      expect(result).toEqual({
+        done: false,
+        why: "The key may not change issues of this repository",
+      });
+    }
+  });
 });

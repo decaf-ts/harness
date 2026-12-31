@@ -96,8 +96,8 @@ masked and at most 4,000 characters. With `writeChange` on as well, two
 `<details>` blocks follow: `Change (<n> files)` with the patch masked by
 `scrubSensitivePatterns` and cut at 20,000 characters at the end of a line with
 `... cut: the whole change is in the branch <branch>`, a `.env*`, `.pem`, `.key`
-or `.p12` file left out by its name with `(left out)`, and `Checks` with the last
-20 lines of the checks; the code fence grows when the content carries
+or `.p12` file (old or new path, quoted or not) left out by its name with
+`(left out)`, and `Checks` with the last 20 lines of the last row of each check; the code fence grows when the content carries
 backticks. `writeChange` is read only with `writeEvidence`. One comment is stored
 for each run and status, so a repeated trigger writes nothing. Network failures
 are tried again after 1, 5 and 15 minutes; then the row is `failed` with the

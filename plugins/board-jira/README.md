@@ -87,8 +87,9 @@ and the first 1,500 characters of the last report. That text is masked and at mo
 4,000 characters. With `writeChange` on as well, the comment also carries the
 change (patch masked by `scrubSensitivePatterns`, cut at 20,000 characters at the
 end of a line with `... cut: the whole change is in the branch <branch>`, a
-`.env*`, `.pem`, `.key` or `.p12` file left out by its name with `(left out)`)
-and the last 20 lines of the checks. The provider renders them in the Jira wiki
+`.env*`, `.pem`, `.key` or `.p12` file (old or new path, quoted or not) left out
+by its name with `(left out)`) and the last 20 lines of the last row of each
+check. The provider renders them in the Jira wiki
 markup: `Change (<n> files)` and the patch in a `{code:diff}` block, the checks
 in a `{code}` block, no `<details>`, and the whole body cut at 30,000 characters
 (Jira's limit is 32,767). `writeChange` is read only with `writeEvidence`; one

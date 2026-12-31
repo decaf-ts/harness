@@ -1001,6 +1001,19 @@ describe("board write-back over a RAM adapter (integration)", () => {
       "+++ b/.env.local",
       "@@ -0,0 +1 @@",
       "+DB_PASSWORD=env-secret-value",
+      'diff --git "a/docs/renova\\303\\247\\303\\243o/chave.pem" "b/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      '--- "a/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      '+++ "b/docs/renova\\303\\247\\303\\243o/chave.pem"',
+      "@@ -0,0 +1,3 @@",
+      "+-----BEGIN PRIVATE KEY-----",
+      "+MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw",
+      "+-----END PRIVATE KEY-----",
+      "diff --git a/.env.production b/config.ts",
+      "--- a/.env.production",
+      "+++ b/config.ts",
+      "@@ -1 +1 @@",
+      "-API_TOKEN=renamed-secret-value",
+      "+export const config = {};",
       "diff --git a/src/app.ts b/src/app.ts",
       "--- a/src/app.ts",
       "+++ b/src/app.ts",
@@ -1053,6 +1066,13 @@ describe("board write-back over a RAM adapter (integration)", () => {
         taskId: card.id,
         kind: "check",
         author: "program",
+        text: "old-failure-line",
+        facts: { name: "unit", result: "failed", seconds: 2 },
+      });
+      await unit.tasks.say({
+        taskId: card.id,
+        kind: "check",
+        author: "program",
         text: tail,
         facts: { name: "unit", result: "failed", seconds: 1 },
       });
@@ -1081,10 +1101,27 @@ describe("board write-back over a RAM adapter (integration)", () => {
     expect(body).toContain(".env.local (left out)");
     expect(body).not.toContain("env-secret-value");
     expect(body).not.toContain("sk-ant-1234567890abcdef");
+    expect(body).toContain(
+      "docs/renova\\303\\247\\303\\243o/chave.pem (left out)"
+    );
+    expect(body).not.toContain("BEGIN PRIVATE KEY");
+    expect(body).not.toContain("MIIEvQIBADANBgkqhkiG9w0BAQEFAASCBKcw");
+    expect(body).toContain(".env.production (left out)");
+    expect(body).not.toContain("renamed-secret-value");
     expect(body).toContain("... cut: the whole change is in the branch task/branch");
     expect(body).toContain("<details><summary>Checks</summary>");
     expect(body).toContain("unit: line 6");
     expect(body).not.toContain("unit: line 5\n");
     expect(body).not.toContain("unit: line 1\n");
+    expect(body).not.toContain("old-failure-line");
+  });
+
+
+  it("refuses a writeChange that is not true or false even when the comment is off", async () => {
+    const double = githubDouble();
+    registerGithub(double.client);
+    await expect(
+      saveGithub({ writeEvidence: false, writeChange: "yes" })
+    ).rejects.toThrow(/config field "writeChange" must be true or false/);
   });
 });

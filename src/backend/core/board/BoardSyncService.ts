@@ -208,9 +208,32 @@ function sensitiveFile(path: string): boolean {
 }
 
 /**
+ * @description Reads the old and new paths of a `diff --git` section
+ * @summary Accepts each side quoted or unquoted, as git writes they when a path
+ * carries a non-ASCII character, a quote, a tab or a backslash.
+ * @param {string} part - one `diff --git` section of a patch.
+ * @returns {{ oldPath: string; newPath: string } | undefined} the two paths, or `undefined` when the header is not one.
+ * @function diffPaths
+ * @memberOf module:harness
+ */
+function diffPaths(
+  part: string
+): { oldPath: string; newPath: string } | undefined {
+  const header =
+    /^diff --git (?:"a\/(.*?)"|a\/(.+?)) (?:"b\/(.*?)"|b\/(.+?))(?:\n|$)/.exec(
+      part
+    );
+  if (!header) return undefined;
+  const oldPath = (header[1] ?? header[2] ?? "").replace(/"$/, "");
+  const newPath = (header[3] ?? header[4] ?? "").replace(/"$/, "");
+  if (!oldPath || !newPath) return undefined;
+  return { oldPath, newPath };
+}
+
+/**
  * @description Leaves the diff of a sensitive file out of a patch
- * @summary Replaces each `diff --git` section of a `.env*`, `.pem`, `.key` or
- * `.p12` file by `<name> (left out)`.
+ * @summary Replaces each `diff --git` section whose old or new path is a
+ * `.env*`, `.pem`, `.key` or `.p12` file by `<name> (left out)`.
  * @param {string} patch - unified diff.
  * @returns {string} the patch with those sections left out.
  * @function leaveOutSensitive
@@ -222,9 +245,14 @@ function leaveOutSensitive(patch: string): string {
     .split(/(?=^diff --git )/m)
     .map((part) => {
       if (!part.startsWith("diff --git ")) return part;
-      const match = /^diff --git a\/(.+?) b\/(.+?)(?:\n|$)/.exec(part);
-      const name = match?.[2] ?? match?.[1];
-      if (!name || !sensitiveFile(name)) return part;
+      const paths = diffPaths(part);
+      if (!paths) return part;
+      const name = sensitiveFile(paths.newPath)
+        ? paths.newPath
+        : sensitiveFile(paths.oldPath)
+          ? paths.oldPath
+          : undefined;
+      if (!name) return part;
       return `${name} (left out)${part.endsWith("\n") ? "\n" : ""}`;
     })
     .join("");
@@ -283,7 +311,8 @@ function lastLines(text: string | undefined, count: number): string {
 /**
  * @description Builds the change and checks blocks of a result comment
  * @summary Each block is a `<details>` section with a fenced code block; the
- * fence grows when the content carries backticks.
+ * fence grows when the content carries backticks. The checks block keeps the
+ * last row of each check name.
  * @param {TaskEvidence | undefined} evidence - checks and change of the task.
  * @param {string} [branch] - branch that holds the change.
  * @returns {string} the Markdown blocks, empty when there is nothing to add.
@@ -306,10 +335,11 @@ function changeAppendix(
       `<details><summary>Change (${change.files?.length ?? 0} files)</summary>\n\n${fence}\n${patch}\n${fence}\n</details>`
     );
   }
-  const checks = evidence.checks ?? [];
-  if (checks.length) {
+  const latest = new Map<string, TaskEvidence["checks"][number]>();
+  for (const check of evidence.checks ?? []) latest.set(check.name, check);
+  if (latest.size) {
     const content = scrubSensitivePatterns(
-      checks
+      [...latest.values()]
         .map((check) => {
           const tail = lastLines(check.tail, CHECK_TAIL_LINES);
           return tail ? `${check.name}: ${tail}` : check.name;

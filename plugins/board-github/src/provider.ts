@@ -67,7 +67,9 @@ interface SecretVault {
  * @summary `issuesPage` reads `/repos/<owner>/<repo>/issues` ordered by
  * updated desc, 100 per page and with `since` in ISO, drops pull requests and
  * maps each issue with `mapIssue`; `last` is true when the raw answer had
- * fewer than 100 rows before pull requests were taken out.
+ * fewer than 100 rows before pull requests were taken out. `issueState` reads
+ * `/repos/<owner>/<repo>/issues/<number>` for `open` or `closed`, and
+ * `setState` PATCHes that issue with `{ state, state_reason }`.
  * @class BoardGithubService
  * @extends GithubService
  * @category Board

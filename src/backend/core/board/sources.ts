@@ -386,6 +386,7 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
     direction = value.direction as BoardSourceConfig["direction"];
   }
   const writeEvidence = booleanOf(value.writeEvidence, "writeEvidence", false);
+  const writeChange = booleanOf(value.writeChange, "writeChange", false);
   const config: BoardSourceConfig = {
     ...(baseUrl !== undefined ? { baseUrl } : {}),
     ...(username !== undefined ? { username } : {}),
@@ -402,7 +403,7 @@ function parseSourceConfig(value: unknown): BoardSourceConfig {
     writeStatus: booleanOf(value.writeStatus, "writeStatus", false),
     statusBack: statusBackOf(value.statusBack),
     writeEvidence,
-    writeChange: writeEvidence && booleanOf(value.writeChange, "writeChange", false),
+    writeChange: writeEvidence && writeChange,
   };
   return config;
 }
