@@ -20,6 +20,7 @@ import {
   MODLENS_SKILL,
   MODLENS_TOOL,
   modlensPluginDirectory,
+  modlensPluginVersion,
   type LibToolRegistry,
 } from "./modlens-server-support";
 import { ModlensSkillProvider } from "../../../plugins/modlens/src/skill/ModlensSkillProvider";
@@ -63,7 +64,7 @@ describe("harness server integration: modlens plugin discovery and registration"
       const discovered = await server.loader.discover();
       const plugin = discovered.find((entry) => entry.name === MODLENS_PLUGIN);
       report.assertToBeDefined(plugin, "modlens plugin discovered");
-      report.assertToBe("0.2.0", plugin?.version, "modlens version");
+      report.assertToBe(modlensPluginVersion(), plugin?.version, "modlens version");
       report.assertToBe(
         modlensPluginDirectory(),
         plugin?.directory,

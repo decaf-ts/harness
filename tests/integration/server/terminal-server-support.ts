@@ -1,7 +1,26 @@
+import { readFileSync, realpathSync } from "node:fs";
+import { join } from "node:path";
 import type {
   HarnessBootstrapOptions,
   HarnessServer,
 } from "../../../src/backend/server/bootstrap";
+
+/**
+ * Reads the installed terminal plugin's manifest version from its `package.json`.
+ *
+ * The loader surfaces `package.json#version` verbatim, so deriving the expected
+ * value from the same file keeps this suite green across plugin releases
+ * instead of pinning a literal that must be bumped by hand.
+ */
+export function terminalPluginVersion(): string {
+  const directory = realpathSync(
+    join(process.cwd(), "node_modules", "@decaf-ts", "harness-terminal")
+  );
+  const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
+    version?: string;
+  };
+  return pkg.version ?? "0.0.0";
+}
 
 /**
  * Boots the harness from the built `lib/esm` tree.

@@ -1,4 +1,4 @@
-import { realpathSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import "reflect-metadata";
 import { join } from "node:path";
 import {
@@ -16,6 +16,20 @@ export const MODLENS_PROMPT_SECTION = "modlens:vision-bridge";
 
 export function modlensPluginDirectory(): string {
   return realpathSync(join(process.cwd(), "node_modules", "@decaf-ts", "harness-modlens"));
+}
+
+/**
+ * Reads the installed modlens plugin's manifest version from its `package.json`.
+ *
+ * The loader surfaces `package.json#version` verbatim, so deriving the expected
+ * value from the same file keeps this suite green across plugin releases
+ * instead of pinning a literal that must be bumped by hand.
+ */
+export function modlensPluginVersion(): string {
+  const pkg = JSON.parse(
+    readFileSync(join(modlensPluginDirectory(), "package.json"), "utf8")
+  ) as { version?: string };
+  return pkg.version ?? "0.0.0";
 }
 
 export interface LibPromptService {

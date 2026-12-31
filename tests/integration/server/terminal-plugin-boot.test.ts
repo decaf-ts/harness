@@ -14,6 +14,7 @@ import { request, serverUrl } from "./server-support";
 import {
   bootHarnessFromLib,
   libService,
+  terminalPluginVersion,
   type LibToolRegistry,
 } from "./terminal-server-support";
 import { afterAll, beforeAll, describe, vi } from "vitest";
@@ -99,7 +100,7 @@ describe("harness server integration: terminal plugin discovery, activation and 
       const plugin = discovered.find((entry) => entry.name === TERMINAL_PLUGIN);
       report.assertToBeDefined(plugin, "terminal plugin discovered");
       report.assertToBe(
-        "0.2.0",
+        terminalPluginVersion(),
         plugin?.version,
         "terminal plugin manifest version"
       );
