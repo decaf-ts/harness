@@ -41,6 +41,7 @@ export interface SourceRulesValues {
   createTasks: boolean;
   writeStatus: boolean;
   writeEvidence: boolean;
+  writeChange: boolean;
 }
 
 /** Fields of the field mapping card. */
@@ -115,6 +116,7 @@ function defaultConfig(): BoardSourceConfig {
     writeStatus: false,
     statusBack: [],
     writeEvidence: false,
+    writeChange: false,
   };
 }
 
@@ -139,6 +141,7 @@ function draftOf(view: BoardSourceSettingsView): SourceDraft {
       createTasks: config.createTasks !== false,
       writeStatus: config.writeStatus === true,
       writeEvidence: config.writeEvidence === true,
+      writeChange: config.writeChange === true,
     },
     fields: {
       title: text(map.title),
@@ -201,12 +204,11 @@ function configOf(view: BoardSourceSettingsView, draft: SourceDraft): BoardSourc
   config["everyMinutes"] = Number.isFinite(minutes) ? Math.trunc(minutes) : 0;
   config["createTasks"] = draft.rules.createTasks;
   config["writeEvidence"] = draft.rules.writeEvidence;
-  if (isJira) {
-    config["writeStatus"] = draft.rules.writeStatus;
-    config["statusBack"] = Object.entries(draft.statusBack)
-      .map(([columnId, to]) => ({ columnId, to: to.trim() }))
-      .filter((row) => row.to.length > 0);
-  }
+  config["writeChange"] = draft.rules.writeEvidence && draft.rules.writeChange;
+  config["writeStatus"] = draft.rules.writeStatus;
+  config["statusBack"] = Object.entries(draft.statusBack)
+    .map(([columnId, to]) => ({ columnId, to: to.trim() }))
+    .filter((row) => row.to.length > 0);
   config["statusMap"] = draft.statusMap.map((row) => ({ ...row }));
   return config as unknown as BoardSourceConfig;
 }
@@ -309,6 +311,14 @@ export class DcfHarnessBoardSourcesService {
       text: this.columnLabel(column),
     }))
   );
+
+  /** Options of the status select of a GitHub column of the write-back. */
+  readonly statusBackOptions = computed(() => [
+    { value: "", text: this.translate.instant("harness.board.sources.state.none") },
+    { value: "open", text: this.translate.instant("harness.board.sources.state.open") },
+    { value: "closed", text: this.translate.instant("harness.board.sources.state.closed") },
+    { value: "not planned", text: this.translate.instant("harness.board.sources.state.notPlanned") },
+  ]);
 
   /** Options of the action select of a status map. */
   readonly actionOptions = computed<{ value: BoardSourceStatusAction; text: string }[]>(() =>

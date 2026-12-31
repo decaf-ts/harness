@@ -31,6 +31,7 @@ import type { TaskEvent, TaskService } from "../task/TaskService";
 import type {
   BoardIntakeResult,
   ExternalTaskInput,
+  TaskEvidence,
   TaskSource,
   TaskView,
 } from "../task/types";
@@ -167,7 +168,10 @@ const NO_COLUMN_STATUS = /^No column for the status "(.*)"$/;
 const RETRY_DELAYS = [60_000, 300_000, 900_000] as const;
 const MAX_COMMENT_CHARS = 4000;
 const MAX_REPORT_CHARS = 1500;
+const MAX_PATCH_CHARS = 20_000;
+const CHECK_TAIL_LINES = 20;
 const MOVED_AGAIN = "The card moved again";
+const SENSITIVE_FILE_ENDINGS = [".pem", ".key", ".p12"] as const;
 
 type PushKind = "status" | "result";
 
@@ -184,6 +188,140 @@ function pushKindOf(row: BoardSyncRow): PushKind | undefined {
   if (text.startsWith("status: ")) return "status";
   if (text.startsWith("result: ")) return "result";
   return undefined;
+}
+
+/**
+ * @description Whether a changed file must stay out of a comment
+ * @summary A basename that begins with `.env`, or ends in `.pem`, `.key` or
+ * `.p12`, is left out.
+ * @param {string} path - path of the changed file.
+ * @returns {boolean} `true` when only its name may go to the ticket.
+ * @function sensitiveFile
+ * @memberOf module:harness
+ */
+function sensitiveFile(path: string): boolean {
+  const base = (path.split("/").pop() ?? path).toLowerCase();
+  return (
+    base.startsWith(".env") ||
+    SENSITIVE_FILE_ENDINGS.some((ending) => base.endsWith(ending))
+  );
+}
+
+/**
+ * @description Leaves the diff of a sensitive file out of a patch
+ * @summary Replaces each `diff --git` section of a `.env*`, `.pem`, `.key` or
+ * `.p12` file by `<name> (left out)`.
+ * @param {string} patch - unified diff.
+ * @returns {string} the patch with those sections left out.
+ * @function leaveOutSensitive
+ * @memberOf module:harness
+ */
+function leaveOutSensitive(patch: string): string {
+  if (!/^diff --git /m.test(patch)) return patch;
+  return patch
+    .split(/(?=^diff --git )/m)
+    .map((part) => {
+      if (!part.startsWith("diff --git ")) return part;
+      const match = /^diff --git a\/(.+?) b\/(.+?)(?:\n|$)/.exec(part);
+      const name = match?.[2] ?? match?.[1];
+      if (!name || !sensitiveFile(name)) return part;
+      return `${name} (left out)${part.endsWith("\n") ? "\n" : ""}`;
+    })
+    .join("");
+}
+
+/**
+ * @description Prepares a patch for a comment
+ * @summary Sensitive files are left out, the patch is masked by
+ * `scrubSensitivePatterns` and cut at 20,000 characters at the end of a line,
+ * with a line that sends the reader to the branch for the whole change.
+ * @param {string} patch - unified diff.
+ * @param {string} [branch] - branch that holds the change.
+ * @returns {string} the patch for the comment.
+ * @function patchForComment
+ * @memberOf module:harness
+ */
+function patchForComment(patch: string, branch?: string): string {
+  const cleaned = scrubSensitivePatterns(leaveOutSensitive(patch));
+  if (cleaned.length <= MAX_PATCH_CHARS) return cleaned;
+  const head = cleaned.slice(0, MAX_PATCH_CHARS);
+  const end = head.lastIndexOf("\n");
+  const cut = end > 0 ? head.slice(0, end) : head;
+  return `${cut}\n... cut: the whole change is in the branch${branch ? ` ${branch}` : ""}`;
+}
+
+/**
+ * @description Builds an opening fence longer than any backtick run inside
+ * @param {string} language - fence language (`diff`, `text`).
+ * @param {string} content - content inside the fence.
+ * @returns {string} the opening fence line prefix.
+ * @function fenceFor
+ * @memberOf module:harness
+ */
+function fenceFor(language: string, content: string): string {
+  let longest = 0;
+  for (const match of content.matchAll(/`+/g)) {
+    longest = Math.max(longest, match[0].length);
+  }
+  return `${"`".repeat(Math.max(3, longest + 1))}${language}`;
+}
+
+/**
+ * @description Keeps the last lines of a check output
+ * @param {string | undefined} text - output of the check.
+ * @param {number} count - how many lines to keep.
+ * @returns {string} the last lines, trimmed of trailing blank lines.
+ * @function lastLines
+ * @memberOf module:harness
+ */
+function lastLines(text: string | undefined, count: number): string {
+  if (!text) return "";
+  const lines = text.replace(/\r\n/g, "\n").replace(/\n+$/, "").split("\n");
+  return lines.slice(-count).join("\n");
+}
+
+/**
+ * @description Builds the change and checks blocks of a result comment
+ * @summary Each block is a `<details>` section with a fenced code block; the
+ * fence grows when the content carries backticks.
+ * @param {TaskEvidence | undefined} evidence - checks and change of the task.
+ * @param {string} [branch] - branch that holds the change.
+ * @returns {string} the Markdown blocks, empty when there is nothing to add.
+ * @function changeAppendix
+ * @memberOf module:harness
+ */
+function changeAppendix(
+  evidence: TaskEvidence | undefined,
+  branch?: string
+): string {
+  if (!evidence) return "";
+  const blocks: string[] = [];
+  const change = evidence.change;
+  if (change && (change.files?.length || change.patch)) {
+    const patch = change.patch
+      ? patchForComment(change.patch, branch)
+      : "";
+    const fence = fenceFor("diff", patch);
+    blocks.push(
+      `<details><summary>Change (${change.files?.length ?? 0} files)</summary>\n\n${fence}\n${patch}\n${fence}\n</details>`
+    );
+  }
+  const checks = evidence.checks ?? [];
+  if (checks.length) {
+    const content = scrubSensitivePatterns(
+      checks
+        .map((check) => {
+          const tail = lastLines(check.tail, CHECK_TAIL_LINES);
+          return tail ? `${check.name}: ${tail}` : check.name;
+        })
+        .join("\n")
+    );
+    const fence = fenceFor("text", content);
+    blocks.push(
+      `<details><summary>Checks</summary>\n\n${fence}\n${content}\n${fence}\n</details>`
+    );
+  }
+  return blocks.join("\n");
 }
 
 function armingScope(binding: IntegrationBindingView): BindingScope {
@@ -1404,7 +1542,7 @@ export class BoardSyncService extends Service {
           });
           return;
         }
-        await this.markExternalStatus(task.id, to);
+        await this.markExternalStatus(task.id, result.externalStatus ?? to);
         this.retryAttempts.delete(row.id);
         await this.updateRow(row, { outcome: "written" });
         return;
@@ -1417,7 +1555,7 @@ export class BoardSyncService extends Service {
         return;
       }
       const status = row.text.slice("result: ".length).trim();
-      const text = await this.commentFor(task, status);
+      const text = await this.commentFor(task, status, ctx.config);
       await ctx.provider.comment(externalId, text, ctx.scope);
       this.retryAttempts.delete(row.id);
       await this.updateRow(row, { outcome: "written" });
@@ -1474,7 +1612,11 @@ export class BoardSyncService extends Service {
     }
   }
 
-  private async commentFor(task: TaskView, status: string): Promise<string> {
+  private async commentFor(
+    task: TaskView,
+    status: string,
+    config: BoardSourceConfig
+  ): Promise<string> {
     const lines: string[] = [
       `${task.title}: ${status === "done" ? "done" : "ready for review"}`,
     ];
@@ -1514,7 +1656,12 @@ export class BoardSyncService extends Service {
     const text = report.length
       ? `${lines.join("\n")}\n${report}`
       : lines.join("\n");
-    return scrubSensitivePatterns(text).slice(0, MAX_COMMENT_CHARS);
+    const base = scrubSensitivePatterns(text).slice(0, MAX_COMMENT_CHARS);
+    if (!config.writeEvidence || !config.writeChange) return base;
+    const appendix = scrubSensitivePatterns(
+      changeAppendix(evidence, task.worktree?.branch ?? task.branch)
+    );
+    return appendix ? `${base}\n${appendix}` : base;
   }
 
   private async costLine(taskId: string): Promise<string | undefined> {

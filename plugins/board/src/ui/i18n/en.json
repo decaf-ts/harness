@@ -309,7 +309,11 @@
         "state": {
           "on": "Connected",
           "off": "Off",
-          "failed": "Failing"
+          "failed": "Failing",
+          "none": "Do nothing",
+          "open": "Open",
+          "closed": "Closed",
+          "notPlanned": "Not planned"
         },
         "enabled": "Read and write this source",
         "notConnected": "Fill the address and the key, then save.",
@@ -338,6 +342,8 @@
         "writeStatusHelp": "Others who follow the ticket see it.",
         "writeEvidence": "Write the result as a comment",
         "writeEvidenceHelp": "Checks, number of files, cost and the start of the report.",
+        "writeChange": "With the change and the last lines of the checks",
+        "writeChangeHelp": "All who see the ticket see this code. Keys that are recognised are hidden.",
         "writeOff": "Choose a direction that writes.",
         "statusBack": "Name in the source for each column",
         "statusBackHelp": "An empty one writes nothing.",

@@ -115,13 +115,13 @@ export interface BoardSourceProvider {
    * @param {string} externalId - id of the ticket in the source.
    * @param {string} to - name of the status in the source.
    * @param {BoardIntakeScope} [scope] - resolved bindings of the scope.
-   * @returns {Promise<{ done: boolean; why?: string }>} whether the ticket holds the status.
+   * @returns {Promise<{ done: boolean; why?: string; externalStatus?: string }>} whether the ticket holds the status, and the name the card stores as `externalStatus` afterwards (the given `to` when absent).
    */
   writeStatus?(
     externalId: string,
     to: string,
     scope?: BoardIntakeScope
-  ): Promise<{ done: boolean; why?: string }>;
+  ): Promise<{ done: boolean; why?: string; externalStatus?: string }>;
   /**
    * @description Add a comment to a ticket of the source
    * @param {string} externalId - id of the ticket in the source.

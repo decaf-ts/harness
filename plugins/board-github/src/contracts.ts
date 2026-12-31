@@ -145,6 +145,8 @@ export interface BoardSourceConfig {
   writeStatus: boolean;
   statusBack: BoardSourceStatusBack[];
   writeEvidence: boolean;
+  /** Whether the result comment carries the change and the last lines of the checks; only read with `writeEvidence`. */
+  writeChange: boolean;
 }
 
 /**
@@ -243,12 +245,13 @@ export interface BoardSourceProvider {
   knows?(link: string, scope?: BoardIntakeScope): boolean;
   /**
    * Write a status to a ticket; answers `done: false` with the reason when no step leads to it.
+   * `externalStatus`, when given, is the name the card stores afterwards.
    */
   writeStatus?(
     externalId: string,
     to: string,
     scope?: BoardIntakeScope
-  ): Promise<{ done: boolean; why?: string }>;
+  ): Promise<{ done: boolean; why?: string; externalStatus?: string }>;
   /**
    * Add a comment to a ticket.
    */

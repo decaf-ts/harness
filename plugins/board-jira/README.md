@@ -47,6 +47,7 @@ binding falls back to the `io.jira` environment slice.
 | `writeStatus` | Whether a move of the card writes its column back to the ticket (only with direction `both` or `push`). |
 | `statusBack` | Board column id to the Jira status name written on a move; an empty name writes nothing. |
 | `writeEvidence` | Whether the result of a run is written to the ticket as a comment (only with direction `both` or `push`). |
+| `writeChange` | Whether that comment carries the change and the last lines of the checks; only read with `writeEvidence`. |
 
 The token is the key saved in Settings > Board sources, kept in the secret vault as
 `JIRA_BOARD_<8>` (`scope.credential.binding.secretRef`). The vault is read first
@@ -82,8 +83,16 @@ With `writeEvidence` on, a result is written as a comment when the card begins t
 for the person in `in_review` (after the checks and the reviewer work) or reaches
 `done`: `<title>: ready for review` (or `done`), then whichever lines have data —
 `Checks: <name> passed|failed`, `Files changed: <n>`, `Cost: <amount> <currency>` —
-and the first 1,500 characters of the last report. The text is masked and at most
-4,000 characters; one comment is stored for each run and status, so a repeated trigger
+and the first 1,500 characters of the last report. That text is masked and at most
+4,000 characters. With `writeChange` on as well, the comment also carries the
+change (patch masked by `scrubSensitivePatterns`, cut at 20,000 characters at the
+end of a line with `... cut: the whole change is in the branch <branch>`, a
+`.env*`, `.pem`, `.key` or `.p12` file left out by its name with `(left out)`)
+and the last 20 lines of the checks. The provider renders them in the Jira wiki
+markup: `Change (<n> files)` and the patch in a `{code:diff}` block, the checks
+in a `{code}` block, no `<details>`, and the whole body cut at 30,000 characters
+(Jira's limit is 32,767). `writeChange` is read only with `writeEvidence`; one
+comment is stored for each run and status, so a repeated trigger
 writes nothing. Network failures are tried again after 1, 5 and 15 minutes; then the
 row is `failed` with the reason. Pending writes left by a stopped server are taken on
 the next start, oldest first. A status is safe to repeat; a comment cut between the

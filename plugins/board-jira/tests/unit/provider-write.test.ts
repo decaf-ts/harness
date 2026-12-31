@@ -143,4 +143,59 @@ describe("Jira board source provider write-back (unit)", () => {
       { issueKey: "SAA-4", body: "Done in the board." },
     ]);
   });
+
+  it("turns the change and checks blocks into Jira code blocks", async () => {
+    const double = client({});
+    const provider = new JiraBoardSourceProvider(double.client, {
+      secretResolver: fixedSecret,
+    });
+    const text = [
+      "Fix login: done",
+      "<details><summary>Change (1 files)</summary>",
+      "",
+      "```diff",
+      "+const a = 1;",
+      "```",
+      "</details>",
+      "<details><summary>Checks</summary>",
+      "",
+      "```text",
+      "unit: ok",
+      "```",
+      "</details>",
+    ].join("\n");
+
+    await provider.comment("SAA-5", text, scope());
+
+    expect(double.calls.addComment).toEqual([
+      {
+        issueKey: "SAA-5",
+        body: [
+          "Fix login: done",
+          "Change (1 files)",
+          "{code:diff}",
+          "+const a = 1;",
+          "{code}",
+          "Checks",
+          "{code}",
+          "unit: ok",
+          "{code}",
+        ].join("\n"),
+      },
+    ]);
+  });
+
+  it("cuts a long comment at 30,000 characters", async () => {
+    const double = client({});
+    const provider = new JiraBoardSourceProvider(double.client, {
+      secretResolver: fixedSecret,
+    });
+    const long = `Fix login: done\n${"x".repeat(35_000)}`;
+
+    await provider.comment("SAA-6", long, scope());
+
+    const body = double.calls.addComment[0].body;
+    expect(body.length).toBe(30_000);
+    expect(body.startsWith("Fix login: done\n")).toBe(true);
+  });
 });

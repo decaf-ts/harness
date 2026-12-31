@@ -1117,6 +1117,8 @@ export interface BoardSourceConfig {
   writeStatus: boolean;
   statusBack: BoardSourceStatusBack[];
   writeEvidence: boolean;
+  /** Whether the result comment carries the change and the last lines of the checks; only read with `writeEvidence`. */
+  writeChange: boolean;
 }
 
 /**
