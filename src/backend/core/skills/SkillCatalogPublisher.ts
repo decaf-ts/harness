@@ -353,7 +353,7 @@ export class SkillCatalogPublisher extends Service {
    * ensures the initial catalog is appended before the first request, through
    * the same serialized queue, and never throws into the turn.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {function(): void} a disposer that unsubscribes and clears digests.
+   * @return {function(): void} a disposer that unsubscribes, clears digests and stops queued refreshes.
    * @category Skills
    */
   initialize(...args: MaybeContextualArg<any>): () => void {
@@ -409,7 +409,7 @@ export class SkillCatalogPublisher extends Service {
    * event per changed session. A session with no prior digest is seeded
    * silently; a complete empty catalog with no prior catalog event is skipped.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<void>} resolves when every active session is processed.
+   * @return {Promise<void>} resolves when every active session is processed, or as soon as the publisher was disposed.
    * @category Skills
    */
   async refreshAll(...args: MaybeContextualArg<any>): Promise<void> {
