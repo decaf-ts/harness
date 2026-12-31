@@ -46,9 +46,10 @@ The plugin owns the `/agents` routes and the one settings row of agent limits:
   checked by their own table (`AGENTS_SETTINGS_CHOICES`); a wrong value is
   refused `400` naming the field. The team defaults reach
   `AgentHierarchyService.configureTeamDefaults` at the start and after every
-  save, with no restart. The operator ceilings win over the row and, and the `questionCardOnQuestion` switch (on
-  by default, also for old rows) that lets the loop force a question card when an answer ends
-  with a question. The operator ceilings win over the row and  over the defaults at the start and after every save: `HARNESS__AGENTIC__MAX_DEPTH`,
+  save, with no restart. The `questionCardOnQuestion` switch (on by default, also
+  for old rows) lets the loop force a question card when an answer ends with a
+  question. The operator ceilings win over the row and over the defaults at the
+  start and after every save: `HARNESS__AGENTIC__MAX_DEPTH`,
   `HARNESS__AGENTIC__MAX_CHILDREN`, `HARNESS__AGENTIC__MAX_STEPS`,
   `HARNESS__AGENTIC__MAX_TOKENS`, `HARNESS__AGENTIC__MAX_OUTPUT_TOKENS_PER_CALL`,
   `HARNESS__STUDIO__TESTBENCH__MAX_CALLS` and `HARNESS__STUDIO__TESTBENCH__MAX_SPEND`.
