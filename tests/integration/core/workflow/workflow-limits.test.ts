@@ -85,7 +85,7 @@ function llmDocument(
 
 async function until(predicate: () => boolean, limit = 200): Promise<void> {
   for (let i = 0; i < limit && !predicate(); i++) {
-    await new Promise((resolve) => setImmediate(resolve));
+    await vi.advanceTimersByTimeAsync(1);
   }
 }
 
