@@ -41,6 +41,7 @@ export const PLUGIN_ICONS = {
   "sandbox-bwrap": "ti-lock",
   "session-auto-resume": "ti-restore",
   "side-panel": "ti-layout-sidebar-right",
+  slack: "ti-brand-slack",
   skills: "ti-tools",
   "studio.workflows": "ti-route",
   terminal: "ti-terminal",

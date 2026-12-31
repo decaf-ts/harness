@@ -941,6 +941,8 @@
         "projects": "Gestão multi-projeto com âmbito, credenciais e predefinições.",
         "providers": "Provedores de modelos, política de encaminhamento e limites.",
         "runners": "Runners do harness e estado de saúde para execução de agentes.",
+        "runners": "Runners do harness e estado de saúde para execução de agentes.",
+        "slack": "Avisa num canal do Slack quando algo precisa de você.",
         "studio-workflows": "Biblioteca de fluxos e editor único de blocos mistos.",
         "terminal": "Perguntas de agentes, aprovações e a superfície de shell interativa.",
         "workflow": "Skills, modelos, papéis, subagentes, presets e planeamento readonly.",

@@ -105,6 +105,7 @@ const NO_CONVERSATION: Readonly<Record<string, string>> = {
   RemoteSettings: "plugin settings row, not a conversation",
   Settings: "legacy settings singleton, not a conversation",
   SidePanelSettings: "plugin settings row, not a conversation",
+  SlackSettings: "plugin settings row, not a conversation",
   SkillImport: "imported skill metadata, not a conversation",
   SkillRecord: "skill catalogue record, not a conversation",
   SkillSettings: "skill preferences singleton, not a conversation",

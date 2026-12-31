@@ -53,6 +53,9 @@
       "@decaf-ts/harness-side-panel/ui": ["../../plugins/side-panel/src/ui/public-api.ts"],
       "@decaf-ts/harness-side-panel/ui/shell": ["../../plugins/side-panel/src/ui/shell.ts"],
       "@decaf-ts/harness-side-panel/ui/registry": ["../../plugins/side-panel/src/ui/registry.ts"],
+      "@decaf-ts/harness-slack/ui": ["../../plugins/slack/src/ui/public-api.ts"],
+      "@decaf-ts/harness-slack/ui/shell": ["../../plugins/slack/src/ui/shell.ts"],
+      "@decaf-ts/harness-slack/shared": ["../../plugins/slack/src/shared/index.ts"],
       "@decaf-ts/harness-webhook/ui": ["../../plugins/webhook/src/ui/public-api.ts"],
       "@decaf-ts/harness-webhook/ui/shell": ["../../plugins/webhook/src/ui/shell.ts"],
       "@decaf-ts/harness-workflow/ui": ["../../plugins/workflow/src/ui/index.ts"],
@@ -104,7 +107,7 @@
       "@decaf-ts/harness-providers/ui/shell": ["../../plugins/providers/src/ui/shell.ts"],
       "@decaf-ts/harness/shared": ["../shared/index.ts"],
       "@decaf-ts/harness-plugin-sdk": ["../../harness-plugin-sdk/lib/types/index.d.mts"],
-      "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/lib/types/shared/index.d.mts"],
+      "@decaf-ts/harness-plugin-sdk/shared": ["../../harness-plugin-sdk/src/shared/browser.ts"],
       "@decaf-ts/harness-plugin-sdk/shared/agents": ["../../harness-plugin-sdk/src/shared/agents.ts"],
       "@decaf-ts/harness-plugin-sdk/webhook-path": [
         "../../harness-plugin-sdk/src/shared/webhook-path.ts"

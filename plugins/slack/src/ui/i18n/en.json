@@ -1,0 +1,19 @@
+{
+  "slack": {
+    "settings": {
+      "title": "Slack",
+      "description": "Tells a channel when something needs you.",
+      "id": "Id",
+      "enabled": "Send to Slack",
+      "channel": "Channel",
+      "channelHelp": "Its name with #, or its id. Invite the app to it first. Saving sends one message there.",
+      "credential": "Key of the app",
+      "credentialHelp": "It begins with xoxb-. Kept in the vault and never shown again.",
+      "waits": "Something waits for me",
+      "done": "Something ended well",
+      "failed": "Something failed",
+      "notify": "A workflow has something to say",
+      "state": "Last answer of Slack"
+    }
+  }
+}

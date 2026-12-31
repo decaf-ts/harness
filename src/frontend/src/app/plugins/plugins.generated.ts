@@ -24,6 +24,7 @@ import { RunnersPlugin } from "@decaf-ts/harness-runners/ui/shell";
 import { SessionAutoResumePlugin } from "@decaf-ts/harness-session-auto-resume/ui/shell";
 import { SidePanelPlugin } from "@decaf-ts/harness-side-panel/ui/shell";
 import { SkillsPlugin } from "@decaf-ts/harness-skills/ui/shell";
+import { SlackPlugin } from "@decaf-ts/harness-slack/ui/shell";
 import { StudioWorkflowsPlugin } from "@decaf-ts/harness-studio-workflows/ui/shell";
 import { TerminalPlugin } from "@decaf-ts/harness-terminal/ui/shell";
 import { UsagePlugin } from "@decaf-ts/harness-usage/ui/shell";
@@ -32,4 +33,4 @@ import { WebhookPlugin } from "@decaf-ts/harness-webhook/ui/shell";
 import { WorkflowPlugin } from "@decaf-ts/harness-workflow/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new CorePlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new CorePlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new SlackPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];

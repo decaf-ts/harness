@@ -1,0 +1,19 @@
+{
+  "slack": {
+    "settings": {
+      "title": "Slack",
+      "description": "Avisa num canal quando algo precisa de você.",
+      "id": "Id",
+      "enabled": "Enviar para o Slack",
+      "channel": "Canal",
+      "channelHelp": "O nome com #, ou o id. Antes, convide o aplicativo para o canal. Ao salvar, vai uma mensagem para lá.",
+      "credential": "Chave do aplicativo",
+      "credentialHelp": "Começa por xoxb-. Guardada no cofre e nunca mais mostrada.",
+      "waits": "Algo espera por mim",
+      "done": "Algo terminou bem",
+      "failed": "Algo falhou",
+      "notify": "Um fluxo tem algo a dizer",
+      "state": "Última resposta do Slack"
+    }
+  }
+}

@@ -369,6 +369,7 @@ export function resolveHarnessControllerExposure(
     InboxItem: false,
     FilesSettings: false,
     BrowserSettings: false,
+    SlackSettings: false,
     MemoryEntry: false,
     MemorySkillVersion: false,
     MemorySkillAlias: false,

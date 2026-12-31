@@ -205,6 +205,17 @@ export const MARKETPLACE_CATALOG_ENTRIES: readonly MarketplaceCatalogEntry[] =
       tags: ["zendesk", "integrations", "intake"],
     }),
     entry({
+      id: "slack",
+      packageName: "@decaf-ts/harness-slack",
+      name: "Slack",
+      description: "Tells a Slack channel when something needs you.",
+      category: "integrations",
+      npm: "@decaf-ts/harness-slack",
+      source: `${PLUGIN_SOURCE}/slack`,
+      bundled: true,
+      tags: ["slack", "notifications", "integrations"],
+    }),
+    entry({
       id: "projects",
       packageName: "@decaf-ts/harness-projects",
       name: "Projects",
