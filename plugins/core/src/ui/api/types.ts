@@ -104,12 +104,12 @@ export type TaskEdgeKind = 'decomposes' | 'depends';
 export type ProjectVisibility = 'private' | 'team' | 'public';
 
 /**
- * @description What a task asks for. Absent on an older row reads `work`.
- * @typedef {('work'|'code'|'consult')} TaskKind
+ * @description What a task asks for. Absent on an older row reads `work`; `consult` is the call of an agent in an ordinary conversation, `talk` a request of one conversation to an agent, `list` a private task list of a conversation.
+ * @typedef {('work'|'code'|'consult'|'talk'|'list')} TaskKind
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
-export type TaskKind = 'work' | 'code' | 'consult';
+export type TaskKind = 'work' | 'code' | 'consult' | 'talk' | 'list';
 
 /**
  * @description For whom, or for what, a task waits.

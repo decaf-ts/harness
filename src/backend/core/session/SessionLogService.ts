@@ -143,7 +143,7 @@ export interface CreateSessionInput {
   inheritedEventCount?: number;
   /** Agent profile whose conversation this is, when one owns it. */
   agentProfileId?: string;
-  /** Published agent revision frozen for this conversation; absent is the draft. */
+  /** Published agent revision frozen for this conversation (a main conversation refreshes it at each person message); absent is the draft. */
   agentRevision?: number;
   /** Task whose agent works in this conversation. */
   taskId?: string;
