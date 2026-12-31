@@ -3,7 +3,10 @@
  * @description Bundle registration of the webhook plugin.
  * @summary Registers the stored settings model, initializes the `harness-webhooks` runtime with the host session,
  * agent, workspace and preset services, registers the raw GitHub ingress route
- * (`POST /webhooks/github/:segment`) and the local-only settings controller,
+ * (`POST /webhooks/github/:segment`) and the local-only settings controller.
+ * When the host has `harness-workflow-triggers`, it also registers the
+ * `workflow-triggers` rule and the `github` note of that service; without it, the
+ * rule is not registered and one warning is logged.
  * The deployment's configuration and `onConfigChange` set only the values used while no
  * settings row exists.
  */

@@ -47,6 +47,27 @@ process.env.HARNESS__SANDBOX__MODE = "danger-full-access";
 process.env.HOME = harnessHome;
 process.env[WEBHOOK_SECRET_ENV] = WEBHOOK_SECRET;
 
+/**
+ * @description Asserts that a condition keeps holding for a bounded window.
+ * @summary Polls the probe until the window ends; a false result fails at once
+ * with the label. The window bounds how long a late effect can be missed.
+ * @param {() => Promise<boolean>} probe - condition expected to stay true.
+ * @param {number} ms - window length in milliseconds.
+ * @param {string} label - failure message naming the unexpected change.
+ * @return {Promise<void>} resolves when the window ends with the condition true.
+ */
+async function quietFor(
+  probe: () => Promise<boolean>,
+  ms: number,
+  label: string
+): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    expect(await probe(), label).toBe(true);
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+}
+
 function pullRequestPayload(options: {
   action?: string;
   repository: string;
@@ -189,7 +210,13 @@ describe("workflow triggers by GitHub", () => {
       },
     });
     expect(otherBranch.status).toBe(202);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await quietFor(
+      async () =>
+        (await workflows.listRuns(workflowId)).length === 1 &&
+        (await triggers.events(workflowId, {})).total === 1,
+      300,
+      "a repeated or other-branch delivery started another run or event"
+    );
     expect(await workflows.listRuns(workflowId)).toHaveLength(1);
     expect((await triggers.events(workflowId, {})).total).toBe(1);
   });
@@ -216,7 +243,13 @@ describe("workflow triggers by GitHub", () => {
       },
     });
     expect(response.status).toBe(401);
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await quietFor(
+      async () =>
+        (await workflows.listRuns(workflowId)).length === 0 &&
+        (await triggers.events(workflowId, {})).total === 0,
+      300,
+      "a wrongly signed delivery started a run or event"
+    );
     expect(await workflows.listRuns(workflowId)).toHaveLength(0);
     expect((await triggers.events(workflowId, {})).total).toBe(0);
   });
