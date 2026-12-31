@@ -2,6 +2,7 @@
 <div
   [class]="t.root + ' ' + (viewed() ? t.rootViewed : '') + ' ' + (active() ? t.rootActive : '')"
   data-testid="git-file-row"
+  [title]="title()"
   [attr.data-path]="file().path"
   [attr.data-letter]="file().letter"
   [attr.data-viewed]="viewed() || null"

@@ -54,6 +54,8 @@ describe("DcfHarnessGitFileRowComponent", () => {
     const row = one("git-file-row")!;
     expect(row.getAttribute("data-path")).toBe("src/app/new.ts");
     expect(row.getAttribute("data-letter")).toBe("A");
+    expect(row.getAttribute("title")).toBe("src/app/new.ts");
+    expect(one("git-file-name")?.getAttribute("title")).toBe("src/app/new.ts");
     expect(one("git-file-toggle")).toBeTruthy();
     expect(one("git-file-name")?.textContent).toContain("new.ts");
     expect(one("git-file-name")?.textContent).toContain("src/app");

@@ -20,7 +20,8 @@ The row shows chevron, type icon, middle-truncated name with the folder beside i
 `Deleted`, `Renamed`; a plain letter for any other non-modified status; hidden for modified),
 locale counts (`+n −m`) or "binary", then Add comment, viewed, Open (when `canOpen`, disabled for
 a deleted file) and more. Added and untracked names are green, deleted and conflicts red, others
-foreground. The full path (or `old → new` for a rename) is the title and name. Theme classes live
+foreground. The full path (or `old → new` for a rename) is the title of the row and of its name button, so a
+narrow panel with the folder hidden still identifies each row by tooltip. Theme classes live
 in `theme.ts`.
 
 Spec: `file-row.component.spec.ts`.

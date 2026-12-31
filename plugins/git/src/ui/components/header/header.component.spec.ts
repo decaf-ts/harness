@@ -137,7 +137,7 @@ describe("DcfHarnessGitHeaderComponent", () => {
     const layout: Record<string, string[]> = {
       "git-file-list-toggle": ["inline-flex", "size-7", "shrink-0"],
       "git-graph-button": ["inline-flex", "size-7", "shrink-0"],
-      "git-branch-select": ["inline-flex", "h-7", "min-w-0", "max-w-[16rem]", "shrink"],
+      "git-branch-select": ["inline-flex", "h-7", "min-w-0", "max-w-[16rem]", "shrink", "overflow-hidden", "[&>div]:min-w-0"],
       "git-filter-select": ["inline-flex", "h-7", "shrink-0"],
       "git-commit-button": ["inline-flex", "h-7", "shrink-0"],
       "git-more-button": ["inline-flex", "size-7", "shrink-0"],

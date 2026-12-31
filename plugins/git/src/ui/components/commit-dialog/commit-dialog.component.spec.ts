@@ -256,7 +256,7 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
       expect(one(id)?.querySelector("button")).toBeTruthy();
     }
     const branch = one("git-commit-branch")!;
-    for (const name of ["inline-flex", "h-7", "min-w-0", "max-w-[14rem]", "shrink"]) {
+    for (const name of ["inline-flex", "h-7", "min-w-0", "max-w-[14rem]", "shrink", "overflow-hidden", "[&>div]:min-w-0"]) {
       expect(branch.classList.contains(name)).toBe(true);
     }
     expect(branch.querySelector("button")!.className).toContain("max-w-full");

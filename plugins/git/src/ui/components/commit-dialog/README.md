@@ -36,6 +36,7 @@ Behavior:
   modal, size `default`); Commit, Commit and push and Push are kit buttons in the modal footer, primary
   Commit last, with a small `Ctrl+⏎` hint on it. The dialog body is a `@container`, so the file folder
 shows unless the dialog body itself is narrower than 390 px; the branch button fills its host cap
-(`max-w-full` inside the header row button).
+(`max-w-full` inside the header row button, whose wrapper shrinks with `min-w-0` and is clipped by
+`overflow-hidden`).
 
 Spec: `commit-dialog.component.spec.ts`.
