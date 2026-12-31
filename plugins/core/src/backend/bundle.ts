@@ -27,6 +27,11 @@ interface CoreBundleContext {
   effect(disposer: () => void | Promise<void>): void;
 }
 
+/** The account owner as the core bundle reaches it: the stored session limit reader. */
+type AccountSessions = Service & {
+  useSessionDays(reader: () => Promise<string | undefined> | string | undefined): () => void;
+};
+
 /**
  * @description Core harness bundle
  * @const coreBundle
@@ -39,6 +44,15 @@ export const coreBundle = defineBundle({
     ctx.effect(ctx.registerModel(GeneralSettings));
     ctx.effect(ctx.registerController(GeneralSettingsController));
     ctx.effect(ctx.registerController(DesktopIsolationController));
+    const general = Service.get<GeneralSettingsService>("harness-general-settings");
+    try {
+      const accounts = Service.get<AccountSessions>("harness-account");
+      if (accounts && typeof accounts.useSessionDays === "function") {
+        ctx.effect(accounts.useSessionDays(() => general.sessionDays(ctx.context)));
+      }
+    } catch {
+      // The account owner is not registered in an isolated plugin boot: nothing to follow.
+    }
     const configure = ctx.commandEnvironment?.configureFilter;
     const configureRefresh = ctx.commandEnvironment?.configureFilterRefresh;
     if (typeof configure === "function") {

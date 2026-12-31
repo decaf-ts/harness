@@ -662,6 +662,43 @@ describe("session lifetime", () => {
     }
   });
 
+  test("[C29] sessionDays saved 1 survives a restart and refuses a 2 day old open session on its next request", async () => {
+    const dir = freshDir("stored-days");
+    const first = await boot({ dir });
+    const cookie = await createAccount(first.base, {}, USERNAME, PASSWORD);
+    const id = sessionIdOf(cookie);
+    const now = Date.now();
+    writeSession(dir, id, { generation: 1, createdAt: now - 2 * DAY_MS, usedAt: now });
+    const saved = await request<{ sessionDays?: string }>(`${first.base}/general-settings`, {
+      method: "PUT",
+      headers: { ...cookieHeader(cookie), "content-type": "application/json" },
+      body: JSON.stringify({ sessionDays: "1" }),
+    });
+    expect(saved.status).toBe(200);
+    expect(saved.body.sessionDays).toBe("1");
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    expect((await request(`${first.base}/sessions`, { headers: cookieHeader(cookie) })).status).toBe(401);
+    expect(existsSync(sessionFile(dir, id))).toBe(false);
+    await closeServerKeepData(first);
+
+    const restarted = await boot({ dir });
+    const fresh = await login(restarted.base, { username: USERNAME, password: PASSWORD });
+    expect(fresh.status).toBe(200);
+    const freshCookie = cookieOf(fresh);
+    const freshId = sessionIdOf(freshCookie);
+    const read = await request<{ sessionDays?: string }>(`${restarted.base}/general-settings`, {
+      headers: cookieHeader(freshCookie),
+    });
+    expect(read.status).toBe(200);
+    expect(read.body.sessionDays).toBe("1");
+    const later = Date.now();
+    writeSession(dir, freshId, { generation: 1, createdAt: later - 2 * DAY_MS, usedAt: later });
+    await new Promise((resolve) => setTimeout(resolve, 1100));
+    expect((await request(`${restarted.base}/sessions`, { headers: cookieHeader(freshCookie) })).status).toBe(401);
+    expect(existsSync(sessionFile(dir, freshId))).toBe(false);
+    await close(restarted);
+  });
+
   test("[C18] requests inside 24 h write no row and send no cookie; after 24 h one write and one cookie", async () => {
     const dir = freshDir("renew");
     const server = await boot({ dir });

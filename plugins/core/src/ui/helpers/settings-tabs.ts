@@ -13,6 +13,7 @@ import {
   type GeneralSettingsValues,
 } from "../../shared/settings";
 import { HarnessThemeSettingsComponent } from "../components/settings/palette/palette.component";
+import { DcfHarnessAccountComponent } from "../components/account/account.component";
 import { DcfHarnessHomeRowComponent } from "../components/home-row/home-row.component";
 import { isDesktopApplication } from "./desktop";
 
@@ -105,6 +106,14 @@ export const DESKTOP_GROUP: GeneralSettingsGroup = group("desktop", "desktop", [
   "videoAcceleration",
 ]);
 
+/** The account block and how long a login lasts; drawn in the first tab on every installation. */
+export const ACCOUNT_GROUP: GeneralSettingsGroup = group(
+  "account",
+  "account",
+  ["sessionDays"],
+  DcfHarnessAccountComponent
+);
+
 /**
  * @description The tabs of the General section
  * @summary The Desktop app group sits in the first tab only when the page is the local page of
@@ -135,7 +144,7 @@ export function generalSettingsTabs(
         DcfHarnessHomeRowComponent
       ),
       label: "settings.general.tabs.general",
-      blocks: desktop ? [DESKTOP_GROUP] : [],
+      blocks: [ACCOUNT_GROUP, ...(desktop ? [DESKTOP_GROUP] : [])],
     },
     {
       ...group("theme", "appearance", ["fontSize", "wideFontSize"], HarnessThemeSettingsComponent),

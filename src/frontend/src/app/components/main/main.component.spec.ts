@@ -12,8 +12,9 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { Router, provideRouter } from '@angular/router';
 import { provideTranslateService } from '@ngx-translate/core';
+import { of } from 'rxjs';
 import { getNgxToast } from '@decaf-ts/for-angular';
-import { HarnessPreferencesService, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
+import { HarnessPreferencesService, HarnessUiApi, setActivePlugins } from '@decaf-ts/harness-core/ui/common';
 import type { HarnessGeneralValues } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessOnboardingRowComponent, DcfHarnessSettingsFormComponent, HarnessBrandingAssetRowComponent, generalSettingsValues } from '@decaf-ts/harness-core/ui';
 import { DcfHarnessNoticesService, applyPluginStatuses } from '@decaf-ts/harness-core/ui/shell';
@@ -99,6 +100,9 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
+      authSession: vi.fn(() =>
+        of({ admitted: true, account: true, session: true, token: false, limited: false, username: 'owner' })
+      ),
       uiContributions: vi.fn().mockResolvedValue({ settings: [WORKFLOW_SECTION] }),
       // The sections ask the providers plugin over `fetch`, on this address.
       baseUrl: 'http://harness.test' as unknown as Mock,
@@ -155,6 +159,7 @@ describe('settings form save', () => {
         HarnessBrandingAssetRowComponent,
         DcfHarnessOnboardingRowComponent,
         { provide: HarnessApiClient, useValue: api },
+        { provide: HarnessUiApi, useValue: api },
         { provide: DcfHarnessNoticesService, useValue: notices },
         { provide: HarnessPreferencesService, useValue: preferences },
         {
@@ -1260,9 +1265,9 @@ describe('settings form save', () => {
       await open(section, 'fontSize', '14');
       expect(TestBed.inject(Router).url.split('#')[0]).toBe('/settings/general');
       expect(panels().map((panel) => panel.hidden)).toEqual([tab !== 0, tab !== 1]);
-      expect(panels()[0].querySelectorAll('form')).toHaveLength(3);
+      expect(panels()[0].querySelectorAll('form')).toHaveLength(4);
       const group = (name: string): string => `settings.general.sections.${name}`;
-      expect(cards(panels()[0])).toEqual([group('preferences'), group('workspace'), group('files'), 'harness.files.extras.title']);
+      expect(cards(panels()[0])).toEqual([group('preferences'), group('account'), group('workspace'), group('files'), 'harness.files.extras.title']);
       expect(cards(panels()[1])).toEqual([group('appearance'), group('branding'), group('texts')]);
       expect(headings()).toEqual(['settings.menu.general']);
       expect(root().querySelector('[role="tablist"]')!.closest('.dcf-card')).toBeNull();

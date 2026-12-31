@@ -1,0 +1,208 @@
+<div [class]="resolvedTheme().root" data-testid="account-block">
+  @if (unreadable()) {
+    <p [class]="resolvedTheme().notice" role="alert" data-testid="account-unreadable">
+      {{ "settings.general.account.errors.unreadable" | translate }}
+    </p>
+  } @else if (answer()) {
+    @if (limited()) {
+      <p [class]="resolvedTheme().notice" data-testid="account-managed">
+        {{ "settings.general.account.managed" | translate }}
+      </p>
+    } @else if (accountExists()) {
+      <p [class]="resolvedTheme().status" data-testid="account-signed-in">
+        {{ "settings.general.account.signedInAs" | translate: { username: username() } }}
+      </p>
+      <div [class]="resolvedTheme().form" data-testid="account-password-form">
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="changeCurrentId"
+            [label]="'settings.general.account.current'"
+          ></ngx-decaf-label>
+          <ngx-decaf-password-field
+            [for]="changeCurrentId"
+            [name]="changeCurrentId"
+            autocomplete="current-password"
+            data-testid="account-current"
+            [value]="changeCurrent()"
+            [error]="!!changeCurrentError()"
+            [ariaDescribedBy]="changeCurrentError() ? changeCurrentErrorId : undefined"
+            (inputEvent)="setChangeCurrent($event.value)"
+          ></ngx-decaf-password-field>
+          @if (changeCurrentError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="changeCurrentErrorId"
+              data-testid="account-current-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="changePasswordId"
+            [label]="'settings.general.account.newPassword'"
+          ></ngx-decaf-label>
+          <ngx-decaf-password-field
+            [for]="changePasswordId"
+            [name]="changePasswordId"
+            autocomplete="new-password"
+            data-testid="account-new-password"
+            [value]="changePassword()"
+            [error]="!!changePasswordError()"
+            [ariaDescribedBy]="changePasswordError() ? changePasswordErrorId : undefined"
+            (inputEvent)="setChangePassword($event.value)"
+          ></ngx-decaf-password-field>
+          @if (changePasswordError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="changePasswordErrorId"
+              data-testid="account-new-password-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="changeConfirmId"
+            [label]="'settings.general.account.confirm'"
+          ></ngx-decaf-label>
+          <ngx-decaf-password-field
+            [for]="changeConfirmId"
+            [name]="changeConfirmId"
+            autocomplete="new-password"
+            data-testid="account-new-confirm"
+            [value]="changeConfirm()"
+            [error]="!!changeConfirmError()"
+            [ariaDescribedBy]="changeConfirmError() ? changeConfirmErrorId : undefined"
+            (inputEvent)="setChangeConfirm($event.value)"
+          ></ngx-decaf-password-field>
+          @if (changeConfirmError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="changeConfirmErrorId"
+              data-testid="account-new-confirm-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            [className]="resolvedTheme().button"
+            [disabled]="busy()"
+            data-testid="account-change-password"
+            (clickEvent)="change()"
+          >
+            {{ "settings.general.account.changePassword" | translate }}
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            color="default"
+            [className]="resolvedTheme().button"
+            [disabled]="busy()"
+            data-testid="account-sign-out"
+            (clickEvent)="signOut()"
+          >
+            {{ "settings.general.account.signOut" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </div>
+    } @else {
+      <p [class]="resolvedTheme().hint" data-testid="account-create-hint">
+        {{ "settings.general.account.notSignedIn" | translate }}
+      </p>
+      <div [class]="resolvedTheme().form" data-testid="account-create-form">
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="createUsernameId"
+            [label]="'settings.general.account.username'"
+            [required]="true"
+          ></ngx-decaf-label>
+          <ngx-decaf-input
+            [for]="createUsernameId"
+            [name]="createUsernameId"
+            type="text"
+            autocomplete="username"
+            data-testid="account-username"
+            [value]="createUsername()"
+            [required]="true"
+            [error]="!!createUsernameError()"
+            [ariaDescribedBy]="createUsernameError() ? createUsernameErrorId : undefined"
+            (inputEvent)="setCreateUsername($event.value)"
+          ></ngx-decaf-input>
+          @if (createUsernameError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="createUsernameErrorId"
+              data-testid="account-username-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="createPasswordId"
+            [label]="'settings.general.account.password'"
+            [required]="true"
+          ></ngx-decaf-label>
+          <ngx-decaf-password-field
+            [for]="createPasswordId"
+            [name]="createPasswordId"
+            autocomplete="new-password"
+            data-testid="account-password"
+            [value]="createPassword()"
+            [required]="true"
+            [error]="!!createPasswordError()"
+            [ariaDescribedBy]="createPasswordError() ? createPasswordErrorId : undefined"
+            (inputEvent)="setCreatePassword($event.value)"
+          ></ngx-decaf-password-field>
+          @if (createPasswordError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="createPasswordErrorId"
+              data-testid="account-password-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().field">
+          <ngx-decaf-label
+            [for]="createConfirmId"
+            [label]="'settings.general.account.confirm'"
+            [required]="true"
+          ></ngx-decaf-label>
+          <ngx-decaf-password-field
+            [for]="createConfirmId"
+            [name]="createConfirmId"
+            autocomplete="new-password"
+            data-testid="account-confirm"
+            [value]="createConfirm()"
+            [required]="true"
+            [error]="!!createConfirmError()"
+            [ariaDescribedBy]="createConfirmError() ? createConfirmErrorId : undefined"
+            (inputEvent)="setCreateConfirm($event.value)"
+          ></ngx-decaf-password-field>
+          @if (createConfirmError(); as error) {
+            <ngx-decaf-field-error
+              [error]="error | translate"
+              [errorId]="createConfirmErrorId"
+              data-testid="account-confirm-error"
+            ></ngx-decaf-field-error>
+          }
+        </div>
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            [className]="resolvedTheme().button"
+            [disabled]="busy()"
+            data-testid="account-create"
+            (clickEvent)="create()"
+          >
+            {{ "settings.general.account.create" | translate }}
+          </ngx-decaf-button>
+        </div>
+      </div>
+    }
+    @if (formError(); as error) {
+      <p [class]="resolvedTheme().error" role="alert" data-testid="account-error">
+        {{ error.key | translate: (error.params ?? {}) }}
+      </p>
+    }
+  }
+</div>

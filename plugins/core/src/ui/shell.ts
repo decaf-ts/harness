@@ -85,6 +85,7 @@ export {
   ACCOUNT_TOKEN_HANDLERS,
   SignInHandler,
   SignInTokenHandler,
+  changeAccountPassword,
   createAccount,
   signOutAccount,
 } from "./handlers/account.handler";

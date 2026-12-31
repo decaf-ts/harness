@@ -89,6 +89,20 @@ export class GeneralSettingsService extends Service {
   }
 
   /**
+   * @description Stored session limit of the account logins, in days
+   * @summary Reads the row from disk when the filesystem adapter is in use, so a save from
+   * another process or an earlier run is seen. No row gives the empty value (installation
+   * default).
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<string>} the stored value (`""` installation default, `"0"` no limit).
+   * @method
+   */
+  async sessionDays(...args: MaybeContextualArg<any>[]): Promise<string> {
+    const row = await this.row(...args);
+    return generalSettingsValues(row ?? undefined).sessionDays;
+  }
+
+  /**
    * @description Connect the builder filter and apply the stored list now
    * @summary A missing row, or a row stored before the field existed, applies
    * {@link DEFAULT_GENERAL_SETTINGS}'s `commandEnvFilter`; an empty saved list

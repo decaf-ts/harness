@@ -5,10 +5,12 @@
  */
 import { Model } from "@decaf-ts/decorator-validation";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { DcfHarnessAccountComponent } from "../components/account/account.component";
 import { GeneralSettings } from "../../shared/models/GeneralSettings";
 import { generalSettingsValues } from "../../shared/settings";
 import { isDesktopApplication } from "./desktop";
 import {
+  ACCOUNT_GROUP,
   GENERAL_SECTION,
   generalSettingsTabs,
   type GeneralSettingsApi,
@@ -34,7 +36,7 @@ describe("settings-tabs desktop group", () => {
     vi.unstubAllGlobals();
   });
 
-  it("desktop group only in the app", () => {
+  it("desktop group only in the app", async () => {
     vi.stubGlobal("HARNESS_DESKTOP", true);
     expect(isDesktopApplication()).toBe(true);
     const inApp = desktopGroupOf(true);
@@ -44,9 +46,12 @@ describe("settings-tabs desktop group", () => {
       autosave: true,
       fields: ["closeToTray", "startWithComputer", "videoAcceleration"],
     });
-    expect(generalSettingsTabs(true).flatMap(({ blocks }) => blocks.map(({ key }) => key))).toContain(
-      "desktop"
-    );
+    expect(generalSettingsTabs(true).flatMap(({ blocks }) => blocks.map(({ key }) => key))).toEqual([
+      "account",
+      "desktop",
+      "branding",
+      "texts",
+    ]);
     expect(
       generalSettingsTabs(true)
         .find(({ key }) => key === "theme")!
@@ -62,9 +67,29 @@ describe("settings-tabs desktop group", () => {
     expect(
       GENERAL_SECTION.tabs.map(({ key, blocks }) => [key, blocks.map(({ key: block }) => block)])
     ).toEqual([
-      ["general", []],
+      ["general", ["account"]],
       ["theme", ["branding", "texts"]],
     ]);
+    expect(ACCOUNT_GROUP).toMatchObject({
+      key: "account",
+      heading: "settings.general.sections.account",
+      autosave: true,
+      fields: ["sessionDays"],
+    });
+    expect(ACCOUNT_GROUP.above).toBe(DcfHarnessAccountComponent);
+    const sessionDays = uiElementOf(GeneralSettings, "sessionDays");
+    expect(sessionDays?.tag).toBe("ngx-decaf-harness-settings-item");
+    expect(sessionDays?.props).toMatchObject({
+      label: "settings.preferences.sessionDays.label",
+      helperText: "settings.preferences.sessionDays.description",
+    });
+    const loaded = await ACCOUNT_GROUP.load({
+      generalSettings: vi.fn(async () => generalSettingsValues({ sessionDays: "7" })),
+    });
+    expect(loaded["sessionDays"]).toBe("7");
+    const store: GeneralSettingsStore = { saveGeneral: vi.fn(async () => undefined) };
+    await ACCOUNT_GROUP.save({}, { ...loaded, sessionDays: "1" }, store, ["sessionDays"]);
+    expect(store.saveGeneral).toHaveBeenLastCalledWith({ sessionDays: "1" });
 
     const model = new GeneralSettings();
     expect(model.closeToTray).toBe(true);

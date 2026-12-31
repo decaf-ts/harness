@@ -129,8 +129,8 @@ export class AuthController {
 
   /**
    * @description Read the sign-in state
-   * @summary `admitted`, `account`, `session`, `token` and `username` while admitted;
-   * `503` when the account record cannot be read.
+   * @summary `admitted`, `account`, `session`, `token`, `limited` (an admitted device with
+   * limited access) and `username` while admitted; `503` when the account record cannot be read.
    * @param {Request} request - request with marked headers.
    * @param {Response} response - response.
    * @return {Promise<void>} resolves after the answer.
@@ -140,16 +140,17 @@ export class AuthController {
   async session(@Req() request: Request, @Res() response: Response): Promise<void> {
     const accounts = this.accounts();
     const visitor = remoteVisitorOf(request as never);
+    const limited = remoteVisitorIsLimited(visitor);
     const bearerOk = hasBearerToken(request as never);
     const token = accountDoorConfig().token.length > 0;
     if (!accounts) {
-      sendJson(response, 200, { admitted: true, account: false, session: false, token });
+      sendJson(response, 200, { admitted: true, account: false, session: false, token, limited });
       return;
     }
     const state = await accounts.state();
     if (state.kind === "error") {
       if (visitor || bearerOk) {
-        sendJson(response, 200, { admitted: true, account: false, session: false, token });
+        sendJson(response, 200, { admitted: true, account: false, session: false, token, limited });
         return;
       }
       sendError(response, 503, "The account record cannot be read", "Service Unavailable");
@@ -167,6 +168,7 @@ export class AuthController {
       account: state.kind === "account",
       session: Boolean(signedInKey),
       token,
+      limited,
     };
     if (admitted && state.kind === "account") body.username = state.account.username;
     sendJson(response, 200, body);

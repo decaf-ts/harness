@@ -165,6 +165,31 @@
     },
     "rows": {
       "moreError": "Could not read the next rows."
+    },
+    "general": {
+      "account": {
+        "notSignedIn": "Create an account to sign in from a browser or another device.",
+        "username": "User name",
+        "password": "Password",
+        "confirm": "Confirm password",
+        "current": "Current password",
+        "newPassword": "New password",
+        "create": "Create account",
+        "changePassword": "Change password",
+        "signOut": "Sign out",
+        "signedInAs": "Signed in as {username}",
+        "managed": "The account is managed on the computer that runs the harness.",
+        "errors": {
+          "username": "Enter a user name of 1 to 64 characters.",
+          "password": "Use 8 to 200 characters.",
+          "mismatch": "The passwords do not match.",
+          "current": "Enter the current password.",
+          "wrongCurrent": "The current password is wrong.",
+          "limited": "Too many attempts. Wait a few minutes and try again.",
+          "unreadable": "The account cannot be read on this computer.",
+          "failed": "It failed: {reason}"
+        }
+      }
     }
   }
 }

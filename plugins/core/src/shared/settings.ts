@@ -45,6 +45,7 @@ export const DEFAULT_GENERAL_SETTINGS: Readonly<Omit<GeneralSettings, keyof Mode
   closeToTray: true,
   startWithComputer: false,
   videoAcceleration: false,
+  sessionDays: "",
 };
 
 /** Field of the settings the user edits; the id, the upload rows and the timestamp are not. */
@@ -65,7 +66,8 @@ export type GeneralSettingsField =
   | "appTitle"
   | "closeToTray"
   | "startWithComputer"
-  | "videoAcceleration";
+  | "videoAcceleration"
+  | "sessionDays";
 
 /** Values the route answers and the screens read. */
 export type GeneralSettingsValues = Omit<
@@ -109,7 +111,29 @@ const READERS: {
     flag(value, "startWithComputer", DEFAULT_GENERAL_SETTINGS.startWithComputer),
   videoAcceleration: (value) =>
     flag(value, "videoAcceleration", DEFAULT_GENERAL_SETTINGS.videoAcceleration),
+  sessionDays: (value) => sessionDaysLimit(value),
 };
+
+/** Longest accepted session limit, in days. */
+export const MAX_SESSION_DAYS = 3650;
+const SESSION_DAYS_PATTERN = /^\d+$/;
+
+function sessionDaysLimit(value: unknown): string {
+  if (value === undefined || value === null) return DEFAULT_GENERAL_SETTINGS.sessionDays;
+  if (typeof value !== "string") {
+    throw refusal("sessionDays must be empty or a whole number from 0 to 3650");
+  }
+  const text = value.trim();
+  if (text === "") return "";
+  if (!SESSION_DAYS_PATTERN.test(text)) {
+    throw refusal("sessionDays must be empty or a whole number from 0 to 3650");
+  }
+  const days = Number(text);
+  if (!Number.isInteger(days) || days < 0 || days > MAX_SESSION_DAYS) {
+    throw refusal("sessionDays must be empty or a whole number from 0 to 3650");
+  }
+  return String(days);
+}
 
 function flag(value: unknown, field: string, fallback: boolean): boolean {
   if (value === undefined) return fallback;

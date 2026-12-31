@@ -44,6 +44,7 @@ describe("general settings rules", () => {
       closeToTray: true,
       startWithComputer: false,
       videoAcceleration: false,
+      sessionDays: "",
     });
     expect(generalSettingsPatch({ fontSize: "18", busySend: null, harnessName: "  ", other: 1 })).toEqual({
       fontSize: 18,
@@ -51,6 +52,15 @@ describe("general settings rules", () => {
       harnessName: "",
     });
     expect(generalSettingsPatch({ heroHeadline: "a".repeat(80) }).heroHeadline).toHaveLength(80);
+  });
+
+  test("sessionDays accepts an empty value or a whole number from 0 to 3650 and refuses anything else", () => {
+    expect(generalSettingsPatch({ sessionDays: "" }).sessionDays).toBe("");
+    expect(generalSettingsPatch({ sessionDays: "0" }).sessionDays).toBe("0");
+    expect(generalSettingsPatch({ sessionDays: " 3650 " }).sessionDays).toBe("3650");
+    for (const value of ["abc", "-1", "3651", "1.5", 7]) {
+      expect(() => generalSettingsPatch({ sessionDays: value })).toThrow("sessionDays");
+    }
   });
 
   test("C23 an unknown connection is refused with 400 naming it, and a row without the field reads sse", () => {
@@ -432,6 +442,7 @@ describe("GeneralSettings model", () => {
       closeToTray: true,
       startWithComputer: false,
       videoAcceleration: false,
+      sessionDays: "",
     });
     await ModelService.forModel(GeneralSettings).delete("general");
   });

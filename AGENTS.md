@@ -114,7 +114,8 @@ design; update it with every token or menu change.
     resumes it; a pause leaves the work that runs to its review and a task stopped by the pause
     starts again on resume.
     Signing in from the page: `GET /auth/session` answers `token` (whether the server has a token,
-    never its value) with `admitted`, `account` and `session`. The login screen lives in the
+    never its value) with `admitted`, `account`, `session` and `limited` (whether the caller is an
+    admitted remote device with limited access). The login screen lives in the
     application (`src/frontend/src/app/pages/login`, route `/login`): it draws the password form and,
     only when `token` is true, "Sign in with a token" opening the shared modal with the token form;
     both decorated forms, their handlers and the root `DcfHarnessAuthService` live in the core
@@ -126,7 +127,16 @@ design; update it with every token or menu change.
     cached, re-asked on `401` (`harnessAuthInterceptor`) or a dropped updates connection, waits at
     most 5 s (`AUTH_SESSION_TIMEOUT_MS`), and no answer or a network error never sends the person
     to login while `503` opens `/login?reason=unreadable`. `returnTo` accepts only a path starting
-    with one `/` without `\`, else Home; login and sign-out use a full page load. Credentials are
+    with one `/` without `\`, else Home; login and sign-out use a full page load. Settings > General
+    has an Account block (`plugins/core/src/ui/components/account`, first tab, above the `sessionDays`
+    field): with no account it creates one (user name, password and confirmation), with an account it
+    shows the user name, changes the password (current, new and confirmation) and signs out; a
+    mismatch or an out-of-bounds value marks its field and sends nothing; a limited device is told
+    the account is managed on the computer and the server refuses its writes.
+    `GeneralSettings.sessionDays` ("Stay signed in (days)", empty = installation default, 0 = no
+    limit) stores the session lifetime; the core bundle registers `AccountService.useSessionDays`
+    with the reader of that row, a shorter value prunes older sessions and applies to open ones on
+    their next check. Credentials are
     carried in one place: the `fetch` wrapper installed in `main.ts` only when the API origin
     differs from the page origin, `withCredentials` in the API base interceptor, and the page's
     loopback name in `resolveHarnessApiBase` when both sides are loopback. `bin/patch-env.mjs`
@@ -339,7 +349,7 @@ src/
       registry/  HarnessRegistry capability locator
       updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
       home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `HARNESS__DEFAULT_HOME` or `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default and never makes the folder read-only; the record folder is the default folder's name without a leading dot, `decaf-harness-dev` beside `decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `harnessHome.ts` resolves it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
-      account/   the optional account and its login sessions (`AccountService`, `harness-account`): `Account` (`harness_accounts`) and `AccountSession` (`harness_account_sessions`, key `sha256(token)`) through decaf persistence, scrypt passwords, per-address attempt limits, session expiry (`HARNESS__AUTH__SESSION_DAYS` until a stored limit replaces it), renewal and pruning; marks no request itself, the server's account gate does
+      account/   the optional account and its login sessions (`AccountService`, `harness-account`): `Account` (`harness_accounts`) and `AccountSession` (`harness_account_sessions`, key `sha256(token)`) through decaf persistence, scrypt passwords, per-address attempt limits, session expiry (`HARNESS__AUTH__SESSION_DAYS` until the stored `GeneralSettings.sessionDays` replaces it through `useSessionDays`, registered by the core bundle), renewal and pruning; marks no request itself, the server's account gate does
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
                  SessionDataService (sessionData.ts), forks, compaction, titles,

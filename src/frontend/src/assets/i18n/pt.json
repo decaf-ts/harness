@@ -2935,7 +2935,8 @@
         "texts": "Textos da aplicação",
         "workspace": "Workspace",
         "files": "Menções de arquivos",
-        "desktop": "Aplicativo para desktop"
+        "desktop": "Aplicativo para desktop",
+        "account": "Conta"
       }
     },
     "preferences": {
@@ -2999,6 +3000,10 @@
       "commandEnvFilter": {
         "label": "Variáveis de ambiente ocultas dos comandos",
         "description": "Nomes separados por vírgulas, espaços ou pontos e vírgulas. Uma variável cujo nome contém uma destas partes não é entregue aos comandos. Uma parte que corresponde a PATH ou HOME oculta-a dos comandos. Deixe a lista vazia para não ocultar nenhuma. As variáveis internas do harness ficam sempre ocultas."
+      },
+      "sessionDays": {
+        "label": "Continuar conectado (dias)",
+        "description": "Por quantos dias um login dura. Deixe vazio para usar o padrão da instalação; 0 significa sem limite."
       }
     },
     "desktop": {

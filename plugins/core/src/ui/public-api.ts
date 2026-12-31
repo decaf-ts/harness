@@ -87,6 +87,9 @@ export type { IHarnessOnboardingPluginsTheme } from "./components/onboarding-plu
 export { DcfHarnessOnboardingSettingsComponent } from "./components/onboarding-settings/onboarding-settings.component";
 export { onboardingSettingsTheme } from "./components/onboarding-settings/theme";
 export type { IOnboardingSettingsTheme } from "./components/onboarding-settings/theme";
+export { DcfHarnessAccountComponent } from "./components/account/account.component";
+export { harnessAccountTheme } from "./components/account/theme";
+export type { IHarnessAccountTheme } from "./components/account/theme";
 export { DcfHarnessSlotOutletComponent } from "./components/slot-outlet/slot-outlet.component";
 export type { IHarnessSlotOutletTheme } from "./components/slot-outlet/theme";
 export { HarnessSettingsHandler, settingsFailureReason } from "./handlers/settings.handler";

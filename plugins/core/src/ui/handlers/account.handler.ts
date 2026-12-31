@@ -178,3 +178,21 @@ export async function createAccount(injector: Injector, username: string, passwo
   app?.token.clear();
   notifyTokenChanged(injector);
 }
+
+/**
+ * @description Changes the password of the signed-in account
+ * @param {Injector} injector - injector holding the API and what the application gave the plugin.
+ * @param {string} current - current password of the account.
+ * @param {string} password - new password.
+ * @return {Promise<void>} resolves after the password changed and its new cookie arrived.
+ * @function changeAccountPassword
+ */
+export async function changeAccountPassword(
+  injector: Injector,
+  current: string,
+  password: string
+): Promise<void> {
+  const api = injector.get(HarnessUiApi);
+  await firstValueFrom(api.changePassword(current, password));
+  injector.get(DcfHarnessAuthService, null as unknown as DcfHarnessAuthService)?.notifyTokenChanged();
+}

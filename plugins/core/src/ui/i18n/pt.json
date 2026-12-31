@@ -165,6 +165,31 @@
     },
     "rows": {
       "moreError": "Não foi possível ler as próximas linhas."
+    },
+    "general": {
+      "account": {
+        "notSignedIn": "Crie uma conta para entrar pelo navegador ou por outro dispositivo.",
+        "username": "Usuário",
+        "password": "Senha",
+        "confirm": "Confirmar senha",
+        "current": "Senha atual",
+        "newPassword": "Nova senha",
+        "create": "Criar conta",
+        "changePassword": "Alterar senha",
+        "signOut": "Sair",
+        "signedInAs": "Conectado como {username}",
+        "managed": "A conta é gerenciada no computador que executa o harness.",
+        "errors": {
+          "username": "Informe um usuário de 1 a 64 caracteres.",
+          "password": "Use de 8 a 200 caracteres.",
+          "mismatch": "As senhas não coincidem.",
+          "current": "Informe a senha atual.",
+          "wrongCurrent": "A senha atual está errada.",
+          "limited": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+          "unreadable": "Não foi possível ler a conta neste computador.",
+          "failed": "Falhou: {reason}"
+        }
+      }
     }
   }
 }

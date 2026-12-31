@@ -2935,7 +2935,8 @@
         "texts": "Application texts",
         "workspace": "Workspace",
         "files": "File mentions",
-        "desktop": "Desktop app"
+        "desktop": "Desktop app",
+        "account": "Account"
       }
     },
     "preferences": {
@@ -2999,6 +3000,10 @@
       "commandEnvFilter": {
         "label": "Environment variables hidden from commands",
         "description": "Names separated by commas, spaces or semicolons. A variable whose name contains one of these pieces is not given to commands. A piece that matches PATH or HOME hides it from commands. Leave the list empty to hide none. The harness's own internal variables are always hidden."
+      },
+      "sessionDays": {
+        "label": "Stay signed in (days)",
+        "description": "How many days a sign-in lasts. Leave empty to use the installation default; 0 means no limit."
       }
     },
     "desktop": {

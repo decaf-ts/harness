@@ -2951,6 +2951,8 @@ export interface HarnessAuthSessionView {
   readonly session: boolean;
   /** Whether the server has an auth token configured; never the token itself. */
   readonly token: boolean;
+  /** Whether the caller is an admitted remote device with limited access. */
+  readonly limited?: boolean;
   /** User name of the account, while admitted. */
   readonly username?: string;
 }

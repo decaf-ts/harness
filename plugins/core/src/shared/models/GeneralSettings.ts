@@ -280,6 +280,15 @@ export class GeneralSettings extends Model {
   })
   videoAcceleration!: boolean;
 
+  /** Days a login lasts: empty uses the installation default, 0 no limit. */
+  @prop()
+  @uielement("ngx-decaf-harness-settings-item", {
+    label: "settings.preferences.sessionDays.label",
+    helperText: "settings.preferences.sessionDays.description",
+    type: "text",
+  })
+  sessionDays!: string;
+
   /** Millisecond timestamp of the last save. */
   @required()
   @prop()
