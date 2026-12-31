@@ -222,6 +222,25 @@ describe('HarnessWorkflowCanvas', () => {
     return harnessRoot(fixture).querySelector(`[data-testid="workflow-versions-${selector}"]`) as HTMLElement | null;
   }
 
+  function stubBox(fixture: ComponentFixture<HarnessWorkflowCanvas>, width = 300, height = 200): HTMLElement {
+    const scroll = harnessRoot(fixture).querySelector('[data-testid="workflow-stage-scroll"]') as HTMLElement;
+    Object.defineProperty(scroll, 'clientWidth', { configurable: true, value: width });
+    Object.defineProperty(scroll, 'clientHeight', { configurable: true, value: height });
+    scroll.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: width, bottom: height, width, height, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    fixture.componentInstance.refreshBox();
+    fixture.detectChanges();
+    return scroll;
+  }
+
+  function clickButton(fixture: ComponentFixture<HarnessWorkflowCanvas>, testId: string): HTMLButtonElement {
+    const button = harnessRoot(fixture).querySelector(`[data-testid="${testId}"] button`) as HTMLButtonElement | null;
+    expect(button, `button ${testId}`).not.toBeNull();
+    button!.click();
+    fixture.detectChanges();
+    return button!;
+  }
+
   it('shows the loading state while the workflow list is in flight', async () => {
     const pending = new Subject<never>();
     api.workflows.mockReturnValue(pending.asObservable());
@@ -1691,6 +1710,10 @@ describe('HarnessWorkflowCanvas', () => {
       harnessWorkflowCanvasTheme.portIn,
       harnessWorkflowCanvasTheme.portOut,
       harnessWorkflowCanvasTheme.legend,
+      harnessWorkflowCanvasTheme.zoom,
+      harnessWorkflowCanvasTheme.zoomGroup,
+      harnessWorkflowCanvasTheme.toolbarHint,
+      harnessWorkflowCanvasTheme.stageBox,
       harnessWorkflowCanvasTheme.swatch,
       harnessWorkflowCanvasTheme.stageHint,
       harnessWorkflowCanvasTheme.edges,
@@ -2549,6 +2572,38 @@ describe('HarnessWorkflowCanvas', () => {
     );
   });
 
+  it('reads the averages again when an update brings a finished run', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    api.workflowRunsPage.mockReturnValue(of({ runs: [], total: 0 }));
+    const fixture = mount();
+    await selectFirst(fixture);
+    const reads = api.workflowAverages.mock.calls.length;
+    expect(reads).toBeGreaterThanOrEqual(1);
+
+    const workflowsUpdate = updates.observed.find((entry) => entry.name === WORKFLOWS_UPDATES);
+    expect(workflowsUpdate?.id).toBe('all');
+    api.workflowRunsPage.mockReturnValueOnce(
+      of({
+        runs: [workflowRunView({ id: 'run-running', workflowId: 'wf-1', status: 'running', startedAt: Date.now() })],
+        total: 1,
+      })
+    );
+    workflowsUpdate!.changed();
+    await settleFixture(fixture);
+    expect(api.workflowAverages).toHaveBeenCalledTimes(reads);
+
+    api.workflowRunsPage.mockReturnValueOnce(
+      of({
+        runs: [workflowRunView({ id: 'run-ended', workflowId: 'wf-1', status: 'succeeded', startedAt: Date.now() })],
+        total: 1,
+      })
+    );
+    workflowsUpdate!.changed();
+    await settleFixture(fixture);
+    expect(api.workflowAverages).toHaveBeenCalledTimes(reads + 1);
+    expect(api.workflowAverages).toHaveBeenLastCalledWith('wf-1');
+  });
+
   it('shows what the trigger received, by page, and opens its run', async () => {
     const flow = workflowBody();
     api.workflows.mockReturnValue(of([flow]));
@@ -2808,5 +2863,302 @@ describe('HarnessWorkflowCanvas', () => {
     } finally {
       nowSpy.mockRestore();
     }
+  });
+
+
+  it('zooms in steps, by button and keyboard, and fits', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const scroll = stubBox(fixture);
+    const component = fixture.componentInstance;
+    component.select(workflowBody());
+    await settleFixture(fixture);
+
+    expect(component.zoom()).toBe(0.35);
+    expect(scroll.scrollLeft).toBe(0);
+    expect(component.canZoomOut()).toBe(true);
+
+    clickButton(fixture, 'workflow-zoom-reset');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(1);
+
+    clickButton(fixture, 'workflow-zoom-in');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(1.25);
+
+    scroll.scrollLeft = 100;
+    scroll.scrollTop = 50;
+    scroll.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    clickButton(fixture, 'workflow-zoom-in');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(1.5);
+    expect(scroll.scrollLeft).toBeCloseTo(150);
+    expect(scroll.scrollTop).toBeCloseTo(80);
+
+    clickButton(fixture, 'workflow-fit');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(0.35);
+    expect(scroll.scrollLeft).toBe(0);
+    expect(scroll.scrollTop).toBe(0);
+
+    clickButton(fixture, 'workflow-zoom-reset');
+    await settleFixture(fixture);
+    clickButton(fixture, 'workflow-zoom-out');
+    await settleFixture(fixture);
+    expect(component.zoom()).toBe(0.9);
+
+    clickButton(fixture, 'workflow-zoom-reset');
+    await settleFixture(fixture);
+    for (let step = 0; step < 2; step += 1) {
+      clickButton(fixture, 'workflow-zoom-in');
+      await settleFixture(fixture);
+    }
+    expect(component.zoom()).toBe(1.5);
+
+    const key = async (name: string, extra: KeyboardEventInit = {}): Promise<void> => {
+      scroll.dispatchEvent(new KeyboardEvent('keydown', { key: name, bubbles: true, ...extra }));
+      fixture.detectChanges();
+      await settleFixture(fixture);
+    };
+    await key('+');
+    expect(component.zoom()).toBe(2);
+    expect(clickButton(fixture, 'workflow-zoom-in').disabled).toBe(true);
+    await key('-');
+    expect(component.zoom()).toBe(1.5);
+    await key('0');
+    expect(component.zoom()).toBe(0.35);
+    expect(scroll.scrollLeft).toBe(0);
+    expect(scroll.scrollTop).toBe(0);
+    await key('+', { ctrlKey: true });
+    expect(component.zoom()).toBe(0.35);
+    await key('ArrowRight');
+    expect(scroll.scrollLeft).toBeGreaterThan(0);
+    const stage = scroll.firstElementChild as HTMLElement;
+    expect(Number(stage.style.zoom)).toBeCloseTo(0.35);
+  });
+
+  it('the small map shows the place and leads to another', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    const scroll = stubBox(fixture);
+    const component = fixture.componentInstance;
+    component.select(workflowBody());
+    await settleFixture(fixture);
+
+    const mini = byTestId(fixture, 'workflow-mini');
+    expect(mini).not.toBeNull();
+    expect(mini!.classList.contains('absolute')).toBe(true);
+    expect(mini!.getAttribute('aria-hidden')).toBe('true');
+    expectSlotRendered(fixture, harnessWorkflowCanvasTheme.mini);
+    const svg = mini!.querySelector('[data-testid="run-graph-mini-svg"]') as SVGSVGElement;
+    expect(svg).not.toBeNull();
+    expect(svg.querySelectorAll('[data-slot="node"]')).toHaveLength(4);
+    const frameBefore = Number(
+      (svg.querySelector('[data-slot="frame"]') as SVGRectElement).getAttribute('x')
+    );
+    expect(Number.isFinite(frameBefore)).toBe(true);
+
+    scroll.scrollLeft = 150;
+    scroll.scrollTop = 60;
+    scroll.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+    const frameAfter = Number(
+      (svg.querySelector('[data-slot="frame"]') as SVGRectElement).getAttribute('x')
+    );
+    expect(frameAfter).toBeGreaterThan(frameBefore);
+
+    component.resetZoom();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+    svg.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 144, bottom: 96, width: 144, height: 96, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 110, clientY: 50 }));
+    fixture.detectChanges();
+    expect(scroll.scrollLeft).toBeGreaterThan(0);
+    expect(scroll.scrollTop).toBeGreaterThan(0);
+
+    component.zoomIn();
+    fixture.detectChanges();
+    await settleFixture(fixture);
+    expect(byTestId(fixture, 'workflow-mini')).not.toBeNull();
+  });
+
+  it('a small workflow has no map', async () => {
+    const small = workflowView({
+      id: 'wf-small',
+      name: 'One step',
+      document: {
+        nodes: [workflowBlock('trigger', 'trigger')],
+        edges: [],
+        entry: 'trigger',
+      },
+    });
+    api.workflows.mockReturnValue(of([small]));
+    const fixture = mount();
+    await settleFixture(fixture);
+    stubBox(fixture, 100, 100);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workflow-mini')).toBeNull();
+
+    const scroll = stubBox(fixture, 300, 200);
+    fixture.componentInstance.select(workflowBody());
+    await settleFixture(fixture);
+    expect(byTestId(fixture, 'workflow-mini')).not.toBeNull();
+
+    Object.defineProperty(scroll, 'clientWidth', { configurable: true, value: 1000 });
+    Object.defineProperty(scroll, 'clientHeight', { configurable: true, value: 1000 });
+    scroll.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, right: 1000, bottom: 1000, width: 1000, height: 1000, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    window.dispatchEvent(new Event('resize'));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workflow-mini')).toBeNull();
+  });
+
+  it('each block says what it usually costs', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    api.workflowAverages.mockReturnValue(
+      of({
+        llm: {
+          runs: 3,
+          tokens: 2100,
+          cost: { amount: 0.004, currency: 'USD' },
+          price: { inputPerMillion: 0.8, currency: 'USD' },
+        },
+      })
+    );
+    const fixture = mount();
+    await settleFixture(fixture);
+
+    expect(api.workflowAverages).toHaveBeenCalledWith('wf-1');
+    const io = harnessRoot(fixture).querySelector(
+      '[data-testid="workflow-node-llm"] [data-slot="node-io"]'
+    ) as HTMLElement;
+    expect(normalizeText(io.textContent)).toContain('harness.workflow.stage.usualTokens n=2.1k');
+    expect(normalizeText(io.textContent)).toContain('harness.workflow.stage.usualCost amount=$0.004');
+
+    api.workflowAverages.mockReturnValue(throwError(() => ({ status: 500 })));
+    fixture.componentInstance.select(workflowBody());
+    await settleFixture(fixture);
+    fixture.detectChanges();
+    const hiddenIo = harnessRoot(fixture).querySelector(
+      '[data-testid="workflow-node-llm"] [data-slot="node-io"]'
+    ) as HTMLElement;
+    expect(hiddenIo).not.toBeNull();
+    expect(normalizeText(hiddenIo.textContent)).not.toContain('harness.workflow.stage.usualCost');
+    expect(harnessRoot(fixture).querySelector('[data-testid="workflow-meta"]')).not.toBeNull();
+  });
+
+  it('lists the agents and the last run', async () => {
+    const flow = workflowView({
+      ...workflowBody(),
+      updatedAt: Date.now() - 120_000,
+    });
+    api.workflows.mockReturnValue(of([flow]));
+    api.agents.mockReturnValue(
+      of(
+        Array.from({ length: 6 }, (_, index) =>
+          agentProfileView({
+            id: `a${index}`,
+            name: index === 0 ? 'Release Reviewer' : `Agent Builder ${index}`,
+            description: `Does thing ${index}`,
+            role: 'role',
+          })
+        )
+      )
+    );
+    api.workflowRunsPage.mockReturnValue(
+      of({
+        runs: [workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'succeeded' })],
+        total: 1,
+      })
+    );
+    const fixture = mount();
+    await settleFixture(fixture);
+    const root = harnessRoot(fixture);
+
+    const agentsSection = root.querySelector('[data-testid="workflow-agents"]') as HTMLElement;
+    expect(agentsSection).not.toBeNull();
+    expect(normalizeText(agentsSection.textContent)).toContain('harness.workflow.list.agents');
+    const rows = Array.from(root.querySelectorAll('[data-testid^="workflow-agent-a"]'));
+    expect(rows).toHaveLength(5);
+    for (const slot of [
+      harnessWorkflowCanvasTheme.agentRow,
+      harnessWorkflowCanvasTheme.agentName,
+      harnessWorkflowCanvasTheme.agentMeta,
+    ]) {
+      expectSlotRendered(fixture, slot);
+    }
+    const first = root.querySelector('[data-testid="workflow-agent-a0"]') as HTMLElement;
+    expect(normalizeText(first.textContent)).toContain('RR');
+    expect(normalizeText(first.textContent)).toContain('Release Reviewer');
+    expect(normalizeText(first.textContent)).toContain('Does thing 0');
+    const more = byTestId(fixture, 'workflow-agents-more') as HTMLElement;
+    expect(normalizeText(more.textContent)).toContain('harness.workflow.list.moreAgents');
+
+    const router = TestBed.inject(Router);
+    (router.navigate as unknown as ReturnType<typeof vi.fn>).mockClear();
+    (first.querySelector('button') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledWith(['/settings/agents']);
+    (more.querySelector('button') as HTMLButtonElement).click();
+    expect(router.navigate).toHaveBeenCalledTimes(2);
+
+    const filter = root.querySelector('[data-testid="workflow-list-filter"] input') as HTMLInputElement;
+    filter.value = 'nothing keeps';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workflow-agents')).toBeNull();
+    filter.value = '';
+    filter.dispatchEvent(new Event('input', { bubbles: true }));
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workflow-agents')).not.toBeNull();
+
+    const badge = byTestId(fixture, 'workflow-last-run') as HTMLElement;
+    expect(normalizeText(badge.textContent)).toContain('harness.workflow.lastRun.succeeded');
+    fixture.componentInstance.runs.set([
+      workflowRunView({ id: 'run-2', workflowId: 'wf-1', status: 'failed' }),
+    ]);
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'workflow-last-run')!.textContent)).toContain(
+      'harness.workflow.lastRun.failed'
+    );
+    fixture.componentInstance.runs.set([
+      workflowRunView({ id: 'run-3', workflowId: 'wf-1', status: 'running' }),
+    ]);
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'workflow-last-run')!.textContent)).toContain(
+      'harness.workflow.lastRun.other state=running'
+    );
+    expect(normalizeText(byTestId(fixture, 'workflow-saved-ago')!.textContent)).toContain(
+      'harness.workflow.savedAgo'
+    );
+    expect(normalizeText(byTestId(fixture, 'workflow-saved-ago')!.textContent)).toMatch(/time=\d+m/);
+
+    fixture.componentInstance.agents.set([]);
+    fixture.detectChanges();
+    expect(byTestId(fixture, 'workflow-agents')).toBeNull();
+  });
+
+  it('says whether it calls a model', async () => {
+    api.workflows.mockReturnValue(of([workflowBody()]));
+    const fixture = mount();
+    await settleFixture(fixture);
+
+    const note = byTestId(fixture, 'workflow-note') as HTMLElement;
+    expect(normalizeText(note.textContent)).toBe('harness.workflow.note.models');
+    const side = byTestId(fixture, 'workflow-side') as HTMLElement;
+    expect(side.lastElementChild).toBe(note);
+
+    fixture.componentInstance.doc.set({
+      nodes: [workflowBlock('trigger', 'trigger'), workflowBlock('command', 'command')],
+      edges: [{ from: 'trigger', to: 'command' }],
+      entry: 'trigger',
+    });
+    fixture.detectChanges();
+    expect(normalizeText(byTestId(fixture, 'workflow-note')!.textContent)).toBe(
+      'harness.workflow.note.commands'
+    );
   });
 });

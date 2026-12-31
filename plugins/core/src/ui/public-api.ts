@@ -177,7 +177,7 @@ export type { IPathInputEntry, IPathInputListing, PathInputPickMode, PathInputTa
 export { HarnessRailComponent } from "./undrawn/harness-rail/harness-rail.component";
 export { HarnessScopedCredentialsComponent } from "./undrawn/harness-scoped-credentials/harness-scoped-credentials.component";
 export { HarnessScopedIntegrationsComponent } from "./undrawn/harness-scoped-integrations/harness-scoped-integrations.component";
-export { RunGraphMini } from "./undrawn/run-graph-mini/run-graph-mini.component";
+export { RunGraphMini } from "./components/run-graph-mini/run-graph-mini.component";
 export {
   HIGH_ENTROPY_SECRET,
   MAX_CREDENTIAL_KEY_LENGTH,

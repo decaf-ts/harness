@@ -323,6 +323,18 @@ export class WorkflowController {
   }
 
   /**
+   * @description Read the usual cost, tokens and price of each block of a workflow
+   * @param {string} id - the workflow id.
+   * @return {Promise<WorkflowAverages>} the averages by block id.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Get(":id/averages")
+  averages(@Param("id") id: string) {
+    return workflows().averages(id, this.context);
+  }
+
+  /**
    * @description Fetch a workflow by id.
    * @param {string} id - the workflow id.
    * @return {Promise<WorkflowView>} the workflow.

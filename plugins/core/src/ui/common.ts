@@ -55,6 +55,7 @@ export type {
 } from "./api/eval-types";
 export { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN, HarnessUiApi, asWorkflowRunEvent } from "./api/harness-api.service";
 export type { WorkflowValidationResponse } from "./api/harness-api.service";
+export type { GraphLayout, GraphLayoutEdge, GraphLayoutNode } from "./undrawn/graph-layout";
 export { HARNESS_PAGE_UPDATES } from "./api/page-updates";
 export type { HarnessPageUpdates } from "./api/page-updates";
 export { BLOCK_KINDS, BLOCK_PALETTE, TASK_PRIORITIES, TASK_STATUSES } from "./api/types";
@@ -197,7 +198,9 @@ export type {
   UpdateProjectRequest,
   UpdateTaskRequest,
   UpdateWorkflowRequest,
+  WorkflowAverages,
   WorkflowBlock,
+  WorkflowBlockAverage,
   WorkflowBlockCost,
   WorkflowBlockResult,
   WorkflowDocument,

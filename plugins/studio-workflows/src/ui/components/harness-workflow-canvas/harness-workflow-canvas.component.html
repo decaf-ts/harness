@@ -18,6 +18,9 @@
       </div>
     </div>
     <div [class]="theme.actions">
+      @if (savedAgoText(); as saved) {
+        <span [class]="theme.meta" data-testid="workflow-saved-ago">{{ saved }}</span>
+      }
       <span #versionsAnchor>
         <ngx-decaf-button
           type="button"
@@ -142,6 +145,43 @@
           [value]="listFilter()"
           (inputEvent)="listFilter.set(valueOf($event))"
         ></ngx-decaf-input>
+        @if (shownAgents().length) {
+          <section [class]="theme.list" data-testid="workflow-agents">
+            <h2 [class]="theme.subtitle">
+              {{ 'harness.workflow.list.agents' | translate }}
+            </h2>
+            @for (agent of shownAgents(); track agent.id) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.chip"
+                [attr.data-testid]="'workflow-agent-' + agent.id"
+                (clickEvent)="openAgents()"
+              >
+                <span [class]="theme.agentRow">
+                  <span [class]="theme.chipMeta" data-slot="agent-initials">{{ agentInitials(agent) }}</span>
+                  <span [class]="theme.agentName" data-slot="agent-name">{{ agent.name }}</span>
+                  @if (agent.description || agent.role) {
+                    <span [class]="theme.agentMeta" data-slot="agent-description">{{
+                      agent.description || agent.role
+                    }}</span>
+                  }
+                </span>
+              </ngx-decaf-button>
+            }
+            @if (moreAgents()) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.chip"
+                data-testid="workflow-agents-more"
+                (clickEvent)="openAgents()"
+              >
+                <span [class]="theme.chipMeta">{{ 'harness.workflow.list.moreAgents' | translate }}</span>
+              </ngx-decaf-button>
+            }
+          </section>
+        }
         @if (filteredWorkflows().length) {
           @for (workflow of filteredWorkflows(); track workflow.id) {
             <ngx-decaf-button
@@ -236,6 +276,9 @@
             }
           }
         </section>
+      <p [class]="theme.toolbarHint" data-testid="workflow-note">
+        {{ (mix().llm > 0 ? 'harness.workflow.note.models' : 'harness.workflow.note.commands') | translate }}
+      </p>
     </div>
 
     <div [class]="theme.canvas" data-testid="workflow-canvas-region">
@@ -319,6 +362,14 @@
             }
           </p>
           <div [class]="theme.actions">
+            @if (lastRunBadge(); as runBadge) {
+              <ngx-decaf-badge
+                [color]="runBadge.color"
+                size="small"
+                data-testid="workflow-last-run"
+                [content]="runBadge.key | translate: runBadge.params"
+              ></ngx-decaf-badge>
+            }
             @if (heldCount() > 0) {
               <ngx-decaf-button
                 type="button"
@@ -386,18 +437,31 @@
               (selectEvent)="addBlockFromMenu($event)"
               (closeEvent)="addMenuOpen.set(false)"
             />
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              data-testid="workflow-fit"
+              (clickEvent)="fit()"
+            >
+              {{ 'harness.workflow.zoom.fit' | translate }}
+            </ngx-decaf-button>
           </div>
         </div>
 
         <div [class]="theme.canvasframe">
-          <div
-            [class]="theme.stagescroll"
-            data-testid="workflow-stage-scroll"
-            tabindex="0"
-            role="region"
-            [attr.aria-label]="'harness.workflow.stage.label' | translate"
-          >
-            <div [class]="theme.stage" [ngStyle]="{ width: stage().width + 'px', height: stage().height + 'px' }">
+          <div [class]="theme.stageBox" data-testid="workflow-stage-box">
+            <div
+              [class]="theme.stagescroll"
+              data-testid="workflow-stage-scroll"
+              tabindex="0"
+              role="region"
+              #stageScroll
+              [attr.aria-label]="'harness.workflow.stage.label' | translate"
+              (keydown)="handleStageKey($event)"
+              (scroll)="handleStageScroll()"
+            >
+              <div [class]="theme.stage" [ngStyle]="{ width: stage().width + 'px', height: stage().height + 'px', zoom: zoom() }">
               <svg
                 [class]="theme.wires"
                 [attr.width]="stage().width"
@@ -436,9 +500,9 @@
                     [attr.data-tone]="entry.tone"
                     [ngStyle]="{ left: entry.x + 'px', top: entry.y + 'px', width: entry.width + 'px' }"
                     tabindex="0"
-                    (click)="selectedNodeId.set(entry.node.id)"
-                    (keydown.enter)="selectedNodeId.set(entry.node.id)"
-                    (keydown.space)="selectedNodeId.set(entry.node.id); $event.preventDefault()"
+                    (click)="chooseNode(entry.node.id)"
+                    (keydown.enter)="chooseNode(entry.node.id)"
+                    (keydown.space)="chooseNode(entry.node.id); $event.preventDefault()"
                   >
                     @if (entry.hasIncoming) {
                       <span [class]="theme.portIn" data-slot="port-in" aria-hidden="true"></span>
@@ -469,6 +533,9 @@
                     </span>
                     <span [class]="theme.nodeLabel">{{ entry.node.label || entry.node.id }}</span>
                     <span [class]="theme.nodeIo" data-slot="node-io">
+                      @if (!liveRun() && usualTokens(entry.node.id); as tokens) {
+                        <span data-slot="usual-tokens">{{ 'harness.workflow.stage.usualTokens' | translate: { n: tokens } }}</span>
+                      }
                       @if (entry.node.kind === 'trigger') {
                         <span data-slot="node-says">{{ nodeTriggerText(entry.node) }}</span>
                       } @else if (entry.cost) {
@@ -500,11 +567,27 @@
                       @if (hasForm(entry.node)) {
                         <span data-slot="node-form">{{ 'harness.workflow.stage.form' | translate }}</span>
                       }
+                      @if (!liveRun() && usualCost(entry.node.id); as cost) {
+                        <span data-slot="usual-cost">{{ 'harness.workflow.stage.usualCost' | translate: { amount: cost } }}</span>
+                      }
                     </span>
                   </li>
                 }
-              </ol>
+                </ol>
+              </div>
             </div>
+            @if (miniVisible()) {
+              <ngx-decaf-harness-run-graph-mini
+                [class]="theme.mini"
+                data-testid="workflow-mini"
+                aria-hidden="true"
+                [drawing]="miniDrawing()"
+                [plain]="true"
+                [frame]="miniFrame()"
+                [marked]="selectedNodeId() ?? null"
+                (pointEvent)="handleMiniPoint($event)"
+              ></ngx-decaf-harness-run-graph-mini>
+            }
           </div>
           <ul
             [class]="theme.legend"
@@ -530,6 +613,49 @@
             <li>
               <span [class]="theme.swatchTone.branch" data-slot="swatch"></span
               >{{ 'harness.workflow.stage.tone.branch' | translate }}
+            </li>
+            <li [class]="theme.zoom">
+              <span
+                role="group"
+                [class]="theme.zoomGroup"
+                [attr.aria-label]="'harness.workflow.zoom.group' | translate"
+              >
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  color="default"
+                  size="small"
+                  data-testid="workflow-zoom-out"
+                  [disabled]="!canZoomOut()"
+                  [ariaLabel]="'harness.workflow.zoom.out' | translate"
+                  (clickEvent)="zoomOut()"
+                >
+                  −
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  color="default"
+                  size="small"
+                  data-testid="workflow-zoom-reset"
+                  [ariaLabel]="'harness.workflow.zoom.reset' | translate"
+                  (clickEvent)="resetZoom()"
+                >
+                  {{ zoomLabel() }}
+                </ngx-decaf-button>
+                <ngx-decaf-button
+                  type="button"
+                  fill="clear"
+                  color="default"
+                  size="small"
+                  data-testid="workflow-zoom-in"
+                  [disabled]="!canZoomIn()"
+                  [ariaLabel]="'harness.workflow.zoom.in' | translate"
+                  (clickEvent)="zoomIn()"
+                >
+                  +
+                </ngx-decaf-button>
+              </span>
             </li>
           </ul>
           <p [class]="theme.stageHint" data-testid="workflow-stage-scroll-hint">
@@ -966,6 +1092,8 @@
         [projectName]="selectedProjectName()"
         [failureTarget]="selectedFailureTarget()"
         [formProblem]="selectedFormProblem()"
+        [average]="selectedAverage()"
+        [problems]="selectedProblems()"
         (change)="patchBlock($event)"
         (remove)="removeBlock($event)"
         (limits)="saveTriggerLimits($event)"

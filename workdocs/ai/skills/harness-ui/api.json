@@ -774,6 +774,11 @@
         "default": "[]",
         "required": false
       },
+      "average": {
+        "type": "WorkflowBlockAverage | undefined",
+        "default": "undefined",
+        "required": false
+      },
       "block": {
         "type": "WorkflowBlock | undefined",
         "default": "undefined",
@@ -812,6 +817,11 @@
       "locale": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "problems": {
+        "type": "number",
+        "default": "0",
         "required": false
       },
       "projectName": {
@@ -870,6 +880,20 @@
         "type": "string"
       }
     },
+    "internal": true
+  },
+  "ngx-decaf-harness-board-columns": {
+    "class": "DcfHarnessBoardColumnsComponent",
+    "entry": "board",
+    "file": "plugins/board/src/ui/components/columns/columns.component.ts",
+    "inputs": {
+      "uid": {
+        "type": "string",
+        "default": "\"dcf-harness-board-columns\"",
+        "required": false
+      }
+    },
+    "outputs": {},
     "internal": true
   },
   "ngx-decaf-harness-board-new-task": {
@@ -1003,6 +1027,25 @@
         "type": "boolean"
       }
     },
+    "internal": true
+  },
+  "ngx-decaf-harness-board-sources": {
+    "class": "DcfHarnessBoardSourcesComponent",
+    "entry": "board",
+    "file": "plugins/board/src/ui/components/sources/sources.component.ts",
+    "inputs": {
+      "part": {
+        "type": "\"list\" | \"cards\"",
+        "default": "\"cards\"",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "\"dcf-harness-board-sources\"",
+        "required": false
+      }
+    },
+    "outputs": {},
     "internal": true
   },
   "ngx-decaf-harness-board-views": {
@@ -7122,6 +7165,11 @@
         "default": "\"\"",
         "required": false
       },
+      "projectId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "refreshing": {
         "type": "boolean",
         "default": "false",
@@ -7130,11 +7178,6 @@
       "uid": {
         "type": "string",
         "default": "`dcf-harness-project-settings-${generateRandomValue()}`",
-        "required": false
-      },
-      "projectId": {
-        "type": "string | null",
-        "default": "null",
         "required": false
       },
       "workFailure": {
@@ -7147,17 +7190,17 @@
       "localeChange": {
         "type": "string"
       },
-      "refreshingChange": {
-        "type": "boolean"
-      },
-      "savedEvent": {
-        "type": "void"
-      },
       "pauseEvent": {
         "type": "ProjectLine"
       },
+      "refreshingChange": {
+        "type": "boolean"
+      },
       "resumeEvent": {
         "type": "ProjectLine"
+      },
+      "savedEvent": {
+        "type": "void"
       }
     },
     "internal": true
@@ -8026,6 +8069,90 @@
       }
     },
     "internal": false
+  },
+  "ngx-decaf-harness-run-graph-mini": {
+    "class": "RunGraphMini",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/run-graph-mini/run-graph-mini.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "drawing": {
+        "type": "GraphLayout | null",
+        "default": "null",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "frame": {
+        "type": "{ x: number; y: number; width: number; height: number } | null",
+        "default": "null",
+        "required": false
+      },
+      "graph": {
+        "type": "TaskGraphView | null",
+        "default": "null",
+        "required": false
+      },
+      "label": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "marked": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "plain": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "projectId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "rootTaskId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-run-graph-mini-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "pointEvent": {
+        "type": "{ x: number; y: number }"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
   },
   "ngx-decaf-harness-runners-page": {
     "class": "HarnessRunnersPage",

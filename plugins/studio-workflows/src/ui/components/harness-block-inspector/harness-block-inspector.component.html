@@ -8,7 +8,19 @@
     </p>
   } @else {
     <div [class]="theme.field">
-      <span [class]="theme.kind" data-testid="inspector-kind">{{ block()!.kind }}</span>
+      <div [class]="theme.kindRow">
+        <span [class]="theme.kind" data-testid="inspector-kind">{{ block()!.kind }}</span>
+        <ngx-decaf-badge
+          [color]="problems() > 0 ? 'error' : 'success'"
+          size="small"
+          data-testid="inspector-valid"
+          [content]="
+            problems() > 0
+              ? ('harness.workflow.inspector.problems' | translate: { n: problems() })
+              : ('harness.workflow.inspector.valid' | translate)
+          "
+        ></ngx-decaf-badge>
+      </div>
       <code [class]="theme.id" data-testid="inspector-id">{{ block()!.id }}</code>
     </div>
 
@@ -544,6 +556,11 @@
                     {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
                   </ngx-decaf-badge>
                 }
+                @if (routing().inEffect === 'block' && routing().price; as price) {
+                  <span [class]="theme.routeValue" data-testid="inspector-routing-price">{{
+                    'harness.workflow.inspector.routing.price' | translate: { price: price }
+                  }}</span>
+                }
               </dd>
             </div>
           }
@@ -573,6 +590,11 @@
                     {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
                   </ngx-decaf-badge>
                 }
+                @if (routing().inEffect === 'agent' && routing().price; as price) {
+                  <span [class]="theme.routeValue" data-testid="inspector-routing-price">{{
+                    'harness.workflow.inspector.routing.price' | translate: { price: price }
+                  }}</span>
+                }
               </dd>
             </div>
           }
@@ -585,6 +607,11 @@
                   <ngx-decaf-badge color="success" size="small" data-testid="inspector-route-in-effect">
                     {{ 'harness.workflow.inspector.routing.inEffect' | translate }}
                   </ngx-decaf-badge>
+                }
+                @if (routing().inEffect === 'global' && routing().price; as price) {
+                  <span [class]="theme.routeValue" data-testid="inspector-routing-price">{{
+                    'harness.workflow.inspector.routing.price' | translate: { price: price }
+                  }}</span>
                 }
               </dd>
             </div>
@@ -611,6 +638,38 @@
           (changeEvent)="patch({ agentId: valueOf($event) })"
         ></ngx-decaf-select>
       </div>
+      @if (agentFacts(); as facts) {
+        <dl [class]="theme.routes" data-testid="inspector-agent-facts">
+          <div [class]="theme.route" data-testid="inspector-agent-model">
+            <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.agentFacts.model' | translate }}</dt>
+            <dd [class]="theme.routeValue">{{ facts.model }}</dd>
+          </div>
+          <div [class]="theme.route" data-testid="inspector-agent-output">
+            <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.agentFacts.output' | translate }}</dt>
+            <dd [class]="theme.routeValue">{{ facts.output }}</dd>
+          </div>
+          <div [class]="theme.route" data-testid="inspector-agent-mode">
+            <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.agentFacts.mode' | translate }}</dt>
+            <dd [class]="theme.routeValue">{{ facts.mode }}</dd>
+          </div>
+          <div [class]="theme.route" data-testid="inspector-agent-tools">
+            <dt [class]="theme.routeLabel">{{ 'harness.workflow.inspector.agentFacts.tools' | translate }}</dt>
+            <dd [class]="theme.routeValue">{{ facts.tools }}</dd>
+          </div>
+        </dl>
+        @if (facts.persona) {
+          <p [class]="theme.hint" data-testid="inspector-agent-persona">{{ facts.persona }}</p>
+        }
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          data-testid="inspector-agent-open"
+          (clickEvent)="openAgents()"
+        >
+          {{ 'harness.workflow.inspector.agentFacts.open' | translate }}
+        </ngx-decaf-button>
+      }
       <div [class]="theme.field">
         <ngx-decaf-checkbox
           [name]="fieldId('makes-cards')"

@@ -9,6 +9,7 @@ import { ElementRef, isSignal, signal } from '@angular/core';
 import type { WritableSignal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
+import { Router } from '@angular/router';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { DcfCronBuilderComponent } from '@decaf-ts/for-angular/cron';
 import { HarnessBlockInspector } from './harness-block-inspector.component';
@@ -941,6 +942,7 @@ describe('HarnessBlockInspector', () => {
       harnessBlockInspectorTheme.title,
       harnessBlockInspectorTheme.field,
       harnessBlockInspectorTheme.kind,
+      harnessBlockInspectorTheme.kindRow,
       harnessBlockInspectorTheme.id,
       harnessBlockInspectorTheme.input,
       harnessBlockInspectorTheme.label,
@@ -1217,5 +1219,94 @@ describe('HarnessBlockInspector', () => {
     expect(normalizeText(byTestId(fixture, 'inspector-fallbacks-models-failed')?.textContent)).toBe(
       'harness.workflow.inspector.modelsFailed'
     );
+  });
+
+
+  it('shows the facts of the agent, only to read', async () => {
+    const persona = 'Careful reviewer. '.repeat(40);
+    const fixture = mount(
+      { id: 'agent-1', kind: 'agent', agentId: 'a1', prompt: 'Review {{input}}' },
+      [
+        agentProfileView({
+          id: 'a1',
+          name: 'Reviewer',
+          provider: 'deepseek',
+          model: 'deepseek-chat',
+          maxTokens: 4096,
+          approvalMode: 'edits',
+          tools: ['fs_read', 'shell', 'fs_write'],
+          persona,
+        }),
+      ]
+    );
+    await settleFixture(fixture);
+
+    const facts = byTestId(fixture, 'inspector-agent-facts') as HTMLElement;
+    expect(facts).not.toBeNull();
+    expect(normalizeText(byTestId(fixture, 'inspector-agent-model')?.textContent)).toContain(
+      'harness.workflow.inspector.agentFacts.model'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-agent-model')?.textContent)).toContain(
+      'deepseek/deepseek-chat'
+    );
+    expect(normalizeText(byTestId(fixture, 'inspector-agent-output')?.textContent)).toContain('4096');
+    expect(normalizeText(byTestId(fixture, 'inspector-agent-mode')?.textContent)).toContain('edits');
+    expect(normalizeText(byTestId(fixture, 'inspector-agent-tools')?.textContent)).toContain('3');
+    expect(byTestId(fixture, 'inspector-agent-persona')?.textContent?.length).toBe(300);
+    expect(facts.querySelectorAll('input, select, textarea, button, [role="combobox"]')).toHaveLength(0);
+
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const open = byTestId(fixture, 'inspector-agent-open')?.querySelector('button') as HTMLButtonElement;
+    expect(open).toBeTruthy();
+    expect(normalizeText(open.textContent)).toContain('harness.workflow.inspector.agentFacts.open');
+    open.click();
+    expect(navigate).toHaveBeenCalledWith(['/settings/agents']);
+    navigate.mockRestore();
+  });
+
+  it('says whether the block is valid', async () => {
+    const valid = mount({ id: 'cmd-valid', kind: 'command', command: 'echo' });
+    await settleFixture(valid);
+    const validBadge = byTestId(valid, 'inspector-valid') as HTMLElement;
+    expect(normalizeText(validBadge.textContent)).toBe('harness.workflow.inspector.valid');
+
+    const broken = mount(
+      { id: 'cmd-broken', kind: 'command', command: 'echo' },
+      [],
+      { problems: 2 }
+    );
+    await settleFixture(broken);
+    expect(normalizeText(byTestId(broken, 'inspector-valid')?.textContent)).toBe(
+      'harness.workflow.inspector.problems n=2'
+    );
+  });
+
+  it('shows the price per million tokens read only when known', async () => {
+    const fixture = mount(
+      { id: 'llm-1', kind: 'llm', prompt: 'go', provider: 'deepseek', model: 'deepseek-chat' },
+      [],
+      {
+        average: {
+          runs: 3,
+          tokens: 150,
+          cost: { amount: 0.25, currency: 'USD' },
+          price: { inputPerMillion: 0.8, currency: 'USD' },
+        },
+      }
+    );
+    await settleFixture(fixture);
+    expect(normalizeText(byTestId(fixture, 'inspector-routing-price')?.textContent)).toBe(
+      'harness.workflow.inspector.routing.price price=$0.80'
+    );
+
+    const unknown = mount({
+      id: 'llm-2',
+      kind: 'llm',
+      prompt: 'go',
+      provider: 'deepseek',
+      model: 'deepseek-chat',
+    });
+    await settleFixture(unknown);
+    expect(byTestId(unknown, 'inspector-routing-price')).toBeNull();
   });
 });

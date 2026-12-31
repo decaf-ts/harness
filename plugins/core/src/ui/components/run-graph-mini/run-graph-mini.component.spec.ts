@@ -1,5 +1,5 @@
 /**
- * @module harness-core/ui/undrawn/run-graph-mini/run-graph-mini.component.spec
+ * @module harness-core/ui/components/run-graph-mini/run-graph-mini.component.spec
  * @summary Unit and contract coverage for {@link RunGraphMini}: the loading, error
  * and empty states, the supplied graph and its accessible summary, the `label`
  * override, the focusable viewport, every `theme.ts` slot through the DOM, the
@@ -13,6 +13,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { RunGraphMini } from './run-graph-mini.component';
 import type { TaskGraphView } from '../../api/types';
+import type { GraphLayout } from '../../undrawn/graph-layout';
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,
@@ -23,6 +24,41 @@ import {
 } from '@harness/testing/harness-ui-testing';
 import { graphView } from '@harness/testing/harness-fixtures';
 import { harnessRunGraphMiniTheme } from './theme';
+
+const DRAWING: GraphLayout = {
+  width: 144,
+  height: 96,
+  layers: [['a', 'b']],
+  edges: [{ id: 'e1', from: 'a', to: 'b', kind: 'decomposes', path: 'M 10 10 L 100 80' }],
+  nodes: [
+    {
+      id: 'a',
+      title: 'Alpha',
+      status: 'todo',
+      layer: 0,
+      index: 0,
+      x: 10,
+      y: 10,
+      width: 40,
+      height: 20,
+      lines: ['Alpha'],
+      truncated: false,
+    },
+    {
+      id: 'b',
+      title: 'Beta',
+      status: 'todo',
+      layer: 0,
+      index: 1,
+      x: 80,
+      y: 60,
+      width: 40,
+      height: 20,
+      lines: ['Beta'],
+      truncated: false,
+    },
+  ],
+};
 
 const GRAPH: TaskGraphView = graphView({
   nodes: [
@@ -153,14 +189,18 @@ describe('RunGraphMini', () => {
     expect(viewport?.getAttribute('aria-label')).toBe('harness.graph.miniTitle');
   });
 
-  it('declares exactly the eleven theme slots', () => {
+  it('declares exactly the fifteen theme slots', () => {
     expect(Object.keys(harnessRunGraphMiniTheme).sort()).toEqual(
       [
         'edge',
         'edgeDepends',
+        'frame',
         'node',
         'nodeStatus',
         'nodeTitle',
+        'plainEdge',
+        'plainNode',
+        'plainNodeMarked',
         'root',
         'state',
         'stateError',
@@ -192,6 +232,83 @@ describe('RunGraphMini', () => {
 
     api.graph.mockReturnValue(throwError(() => ({ status: 500, error: 'boom' })));
     expectSlotRendered(mount(), harnessRunGraphMiniTheme.stateError);
+
+    const plain = mount({
+      drawing: DRAWING,
+      plain: true,
+      marked: 'b',
+      frame: { x: 1, y: 2, width: 30, height: 20 },
+    });
+    expectSlotRendered(plain, harnessRunGraphMiniTheme.plainNode);
+    expectSlotRendered(plain, harnessRunGraphMiniTheme.plainNodeMarked);
+    expectSlotRendered(plain, harnessRunGraphMiniTheme.plainEdge);
+    expectSlotRendered(plain, harnessRunGraphMiniTheme.frame);
+  });
+
+  it('draws what it is given and asks the server nothing', () => {
+    const fixture = mount({ drawing: DRAWING, plain: true, marked: 'b', frame: { x: 1, y: 2, width: 30, height: 20 } });
+
+    expect(api.graph).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.loading()).toBe(false);
+    expect(byTestId(fixture, 'run-graph-mini-title')).toBeNull();
+    expect(byTestId(fixture, 'run-graph-mini-viewport')).toBeNull();
+    expect(byTestId(fixture, 'run-graph-mini')?.getAttribute('aria-hidden')).toBe('true');
+    const svg = byTestId<SVGSVGElement>(fixture, 'run-graph-mini-svg');
+    expect(svg?.querySelectorAll('[data-slot="node"]')).toHaveLength(2);
+    expect(svg?.querySelectorAll('text')).toHaveLength(0);
+    expect(svg?.querySelectorAll('title')).toHaveLength(0);
+    expect(svg?.querySelectorAll('[data-slot="frame"]')).toHaveLength(1);
+    const rects = Array.from(svg?.querySelectorAll('[data-slot="node"] rect') ?? []);
+    expect(rects[0].classList.contains('fill-gray-300')).toBe(true);
+    expect(rects[1].classList.contains('fill-primary-500')).toBe(true);
+  });
+
+  it('says where it was pointed', () => {
+    const box = () =>
+      ({ left: 0, top: 0, width: 144, height: 96, right: 144, bottom: 96, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    const fixture = mount({ drawing: DRAWING, plain: true });
+    const svg = byTestId<SVGSVGElement>(fixture, 'run-graph-mini-svg')!;
+    svg.getBoundingClientRect = box;
+    const points: Array<{ x: number; y: number }> = [];
+    fixture.componentInstance.pointEvent.subscribe((point) => points.push(point));
+
+    svg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 72, clientY: 48 }));
+    svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 72, clientY: 48 }));
+    expect(points).toEqual([{ x: 72, y: 48 }]);
+
+    svg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 10, clientY: 20 }));
+    svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 20, clientY: 30 }));
+    svg.dispatchEvent(new MouseEvent('pointermove', { bubbles: true, clientX: 30, clientY: 40 }));
+    svg.dispatchEvent(new MouseEvent('pointerup', { bubbles: true, clientX: 30, clientY: 40 }));
+    svg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 30, clientY: 40 }));
+    expect(points).toEqual([
+      { x: 72, y: 48 },
+      { x: 10, y: 20 },
+      { x: 20, y: 30 },
+      { x: 30, y: 40 },
+    ]);
+
+    const full = mount({ graph: GRAPH });
+    const fullSvg = byTestId<SVGSVGElement>(full, 'run-graph-mini-svg')!;
+    fullSvg.getBoundingClientRect = box;
+    const fullPoints: Array<{ x: number; y: number }> = [];
+    full.componentInstance.pointEvent.subscribe((point) => fullPoints.push(point));
+    fullSvg.dispatchEvent(new MouseEvent('pointerdown', { bubbles: true, clientX: 20, clientY: 30 }));
+    fullSvg.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 20, clientY: 30 }));
+    expect(fullPoints).toHaveLength(1);
+  });
+
+  it('with no new input nothing changed', () => {
+    const fixture = mount({ graph: GRAPH });
+    const svg = byTestId<SVGSVGElement>(fixture, 'run-graph-mini-svg');
+
+    expect(byTestId(fixture, 'run-graph-mini')?.getAttribute('aria-hidden')).toBeNull();
+    expect(byTestId(fixture, 'run-graph-mini-title')).toBeTruthy();
+    expect(byTestId(fixture, 'run-graph-mini-viewport')?.getAttribute('tabindex')).toBe('0');
+    expect(svg?.getAttribute('role')).toBe('img');
+    expect(svg?.querySelectorAll('[data-slot="frame"]')).toHaveLength(0);
+    expect(svg?.querySelectorAll('text')).toHaveLength(4);
+    expect(svg?.querySelectorAll('[data-slot="node"] rect')[0].getAttribute('rx')).toBe('8');
   });
 
   it('exposes the IDecafComponent surface and joins caller classes on the root slot', () => {

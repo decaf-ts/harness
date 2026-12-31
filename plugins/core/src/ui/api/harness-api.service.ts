@@ -93,6 +93,7 @@ import type {
   UpdateProjectRequest,
   UpdateTaskRequest,
   UpdateWorkflowRequest,
+  WorkflowAverages,
   WorkflowDocument,
   WorkflowRunCancelResult,
   WorkflowRunEvent,
@@ -2518,6 +2519,17 @@ export class HarnessUiApi {
     return this.http.get<WorkflowRunEvent[]>(this.url(`/workflows/runs/${encodeURIComponent(runId)}/events`), {
       params: typeof after === 'number' ? new HttpParams().set('after', String(after)) : new HttpParams(),
     });
+  }
+
+  /**
+   * @description Read the usual cost, tokens and price of each block of a workflow
+   * @param {string} id - the workflow id.
+   * @return {Observable<WorkflowAverages>} the averages by block id.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  workflowAverages(id: string): Observable<WorkflowAverages> {
+    return this.http.get<WorkflowAverages>(this.url(`/workflows/${encodeURIComponent(id)}/averages`));
   }
 
   /**

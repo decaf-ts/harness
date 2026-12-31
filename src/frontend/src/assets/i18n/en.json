@@ -1144,7 +1144,8 @@
           "fallback": "Fallback",
           "agent": "Agent",
           "inEffect": "in effect",
-          "global": "Application"
+          "global": "Application",
+          "price": "{price} for a million tokens read"
         },
         "exec": {
           "label": "Execution & governance",
@@ -1199,7 +1200,16 @@
           "reject": "Refuse",
           "approvals": "Approvals needed",
           "approvalsHelp": "Each one from another device: this computer and the devices of the remote control."
-        }
+        },
+        "agentFacts": {
+          "model": "Model",
+          "output": "Most output",
+          "mode": "Mode",
+          "tools": "Tools",
+          "open": "Open the agents"
+        },
+        "valid": "valid",
+        "problems": "{n} to fix"
       },
       "stage": {
         "tone": {
@@ -1220,7 +1230,9 @@
         "selected": "selected",
         "makesCards": "writes on the board",
         "form": "JSON",
-        "maxOut": "up to {n}"
+        "maxOut": "up to {n}",
+        "usualCost": "~{amount}",
+        "usualTokens": "~{n} tokens"
       },
       "meta": {
         "nodes": "nodes",
@@ -1362,7 +1374,9 @@
         "emptyHint": "Make one with New.",
         "filter": "Filter",
         "none": "None with this name.",
-        "title": "Workflows"
+        "title": "Workflows",
+        "agents": "Agents",
+        "moreAgents": "All the agents"
       },
       "trigger": {
         "atOnce": "Runs at the same time",
@@ -1445,6 +1459,23 @@
       },
       "error": {
         "notFound": "This workflow does not exist."
+      },
+      "zoom": {
+        "fit": "Fit",
+        "group": "Zoom",
+        "in": "Closer",
+        "out": "Farther",
+        "reset": "Back to 100%"
+      },
+      "lastRun": {
+        "succeeded": "last run passed",
+        "failed": "last run failed",
+        "other": "last run: {state}"
+      },
+      "savedAgo": "saved {time} ago",
+      "note": {
+        "models": "It may call models and agents, and wait for you, only where a block says so.",
+        "commands": "It calls no model: each step is a command you could run yourself."
       }
     },
     "creator": {

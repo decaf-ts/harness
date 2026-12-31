@@ -1,4 +1,14 @@
-import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '@decaf-ts/harness-core/ui/common';
+import type {
+  BlockKind,
+  GraphLayout,
+  GraphLayoutEdge,
+  GraphLayoutNode,
+  TaskEdgeKind,
+  TaskStatus,
+  WorkflowBlock,
+  WorkflowBlockCost,
+  WorkflowDocument,
+} from '@decaf-ts/harness-core/ui/common';
 import type { WorkflowLiveBlock } from './workflow-live-run';
 
 export type WorkflowStageTone = 'control' | 'llm' | 'agent' | 'human' | 'deterministic';
@@ -200,4 +210,147 @@ export function buildWorkflowStage(document: WorkflowDocument, inputs: WorkflowS
     edges: edgeViews,
     gates: nodes.filter((node) => node.kind === 'human').length,
   };
+}
+
+/** One step of the zoom ladder, from the farthest to the closest. */
+export const ZOOM_STEPS = [0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2] as const;
+
+/** Direction of a zoom step: `'in'`/`1` closer, `'out'`/`-1` farther. */
+export type ZoomDirection = 'in' | 'out' | 1 | -1;
+
+/** Size of the small map drawing, matching its `h-24 w-36` box. */
+export const MINI_WIDTH = 144;
+
+/** Height of the small map drawing, matching its `h-24 w-36` box. */
+export const MINI_HEIGHT = 96;
+
+const MINI_PAD = 8;
+
+/** How stage coordinates map into the small drawing. */
+export interface WorkflowMiniMapping {
+  scale: number;
+  offsetX: number;
+  offsetY: number;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
+}
+
+/**
+ * @description Zoom that fits a stage inside a box.
+ * @summary The smaller of `box.width / stage.width` and `box.height / stage.height`,
+ * clamped between 0.25 and 1 and rounded to two decimals.
+ * @param {{ width: number; height: number }} stage - stage size at 100%.
+ * @param {{ width: number; height: number }} box - size of the scroll box.
+ * @returns {number} zoom factor between 0.25 and 1.
+ */
+export function fitZoom(
+  stage: { width: number; height: number },
+  box: { width: number; height: number },
+): number {
+  const ratios: number[] = [];
+  if (stage.width > 0) ratios.push(box.width / stage.width);
+  if (stage.height > 0) ratios.push(box.height / stage.height);
+  const raw = ratios.length ? Math.min(...ratios) : 1;
+  return round2(Math.min(1, Math.max(0.25, raw)));
+}
+
+/**
+ * @description Next zoom value on the zoom ladder.
+ * @summary Moves from the present zoom to the next step of
+ * {@link ZOOM_STEPS}, stopping at either end.
+ * @param {number} zoom - present zoom.
+ * @param {ZoomDirection} direction - `'in'`/`1` for closer, `'out'`/`-1` for farther.
+ * @returns {number} the next step of the ladder.
+ */
+export function stepZoom(zoom: number, direction: ZoomDirection): number {
+  const closer = direction === 'in' || direction === 1;
+  if (closer) {
+    return ZOOM_STEPS.find((step) => step > zoom + 1e-9) ?? ZOOM_STEPS[ZOOM_STEPS.length - 1];
+  }
+  for (let index = ZOOM_STEPS.length - 1; index >= 0; index -= 1) {
+    if (ZOOM_STEPS[index] < zoom - 1e-9) return ZOOM_STEPS[index];
+  }
+  return ZOOM_STEPS[0];
+}
+
+/**
+ * @description Mapping of the stage coordinates into the small drawing.
+ * @param {{ width: number; height: number }} stage - stage size at 100%.
+ * @returns {WorkflowMiniMapping} uniform scale and centering offsets.
+ */
+export function miniMappingOf(stage: { width: number; height: number }): WorkflowMiniMapping {
+  const width = Math.max(1, stage.width);
+  const height = Math.max(1, stage.height);
+  const scale = Math.min((MINI_WIDTH - MINI_PAD * 2) / width, (MINI_HEIGHT - MINI_PAD * 2) / height);
+  return {
+    scale,
+    offsetX: (MINI_WIDTH - width * scale) / 2,
+    offsetY: (MINI_HEIGHT - height * scale) / 2,
+  };
+}
+
+function miniStatus(status?: string): TaskStatus {
+  if (status === 'running' || status === 'in_progress') return 'in_progress';
+  if (status === 'succeeded' || status === 'done') return 'done';
+  if (status === 'failed' || status === 'blocked') return 'blocked';
+  return 'todo';
+}
+
+function transformPath(path: string, mapping: WorkflowMiniMapping): string {
+  let index = 0;
+  return path.replace(/-?\d+(?:\.\d+)?/g, (token) => {
+    const value = Number(token);
+    const out =
+      index % 2 === 0
+        ? value * mapping.scale + mapping.offsetX
+        : value * mapping.scale + mapping.offsetY;
+    index += 1;
+    return String(round2(out));
+  });
+}
+
+/**
+ * @description Small drawing of a workflow stage.
+ * @summary Turns a laid-out stage into a {@link GraphLayout} of {@link MINI_WIDTH}
+ * by {@link MINI_HEIGHT}: every node keeps its place proportionally, edges keep
+ * their curve, and the status of a live block becomes the node status.
+ * @param {WorkflowStageView} stage - the stage built from a workflow document.
+ * @returns {GraphLayout} a drawing ready for the small map.
+ */
+export function miniOf(stage: WorkflowStageView): GraphLayout {
+  const mapping = miniMappingOf(stage);
+  const xs = [...new Set(stage.nodes.map((node) => round2(node.x)))].sort((left, right) => left - right);
+  const layers: string[][] = xs.map(() => []);
+  const nodes: GraphLayoutNode[] = stage.nodes.map((node) => {
+    const layer = Math.max(0, xs.indexOf(round2(node.x)));
+    const index = layers[layer].length;
+    layers[layer].push(node.node.id);
+    const title = node.node.label || node.node.id;
+    return {
+      id: node.node.id,
+      title,
+      status: miniStatus(node.status),
+      layer,
+      index,
+      x: round2(node.x * mapping.scale + mapping.offsetX),
+      y: round2(node.y * mapping.scale + mapping.offsetY),
+      width: round2(node.width * mapping.scale),
+      height: round2(node.height * mapping.scale),
+      lines: [title],
+      truncated: false,
+    };
+  });
+  const edges: GraphLayoutEdge[] = stage.edges.map((edge, index) => {
+    const kind: TaskEdgeKind = 'decomposes';
+    return {
+      id: edge.id ?? `edge-${index}`,
+      from: edge.from,
+      to: edge.to,
+      kind,
+      path: transformPath(edge.path, mapping),
+    };
+  });
+  return { nodes, edges, layers, width: MINI_WIDTH, height: MINI_HEIGHT };
 }

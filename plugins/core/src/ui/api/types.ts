@@ -2295,6 +2295,29 @@ export interface WorkflowRunPage {
 }
 
 /**
+ * @description Usual cost, tokens and price of one workflow block
+ * @summary `cost` is absent when a price was unknown or the runs used two
+ * currencies; `price` is the input rate of the newest cost row of the block.
+ * @interface WorkflowBlockAverage
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface WorkflowBlockAverage {
+  runs: number;
+  cost?: { amount: number; currency: string };
+  tokens: number;
+  price?: { inputPerMillion: number; currency: string };
+}
+
+/**
+ * @description Usual cost and tokens of every workflow block, by block id
+ * @typedef {Record<string, WorkflowBlockAverage>} WorkflowAverages
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export type WorkflowAverages = Record<string, WorkflowBlockAverage>;
+
+/**
  * @description The trigger of a workflow as the API shows it
  * @summary `trigger` is the one of the published version, or of the draft
  * when there is none; `note` is what keeps it from hearing while it is on.

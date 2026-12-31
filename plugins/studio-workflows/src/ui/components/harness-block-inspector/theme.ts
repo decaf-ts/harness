@@ -17,6 +17,7 @@
  * @property {string} title - Inspector heading typography.
  * @property {string} empty - Empty-state line rendered with `role="status"`.
  * @property {string} field - One label/control column (also the kind row).
+ * @property {string} kindRow - Row holding the kind and its validity badge.
  * @property {string} kind - Uppercase block-kind token.
  * @property {string} id - Block id token next to the kind.
  * @property {string} input - Library text field surface (`ngx-decaf-input`, `ngx-decaf-text-area`, `ngx-decaf-select`), size and focus ring.
@@ -41,6 +42,7 @@ export interface IHarnessBlockInspectorTheme {
   readonly title: string;
   readonly empty: string;
   readonly field: string;
+  readonly kindRow: string;
   readonly kind: string;
   readonly id: string;
   readonly input: string;
@@ -74,6 +76,7 @@ export const harnessBlockInspectorTheme = {
   title: 'm-0 text-[length:calc(var(--dcf-font-size)*15/14)] font-[650] text-gray-900 dark:text-white',
   empty: 'm-0 text-[length:calc(var(--dcf-font-size)*13/14)] text-gray-500 dark:text-gray-400',
   field: 'flex flex-col gap-1 text-[length:calc(var(--dcf-font-size)*13/14)]',
+  kindRow: 'flex flex-wrap items-center gap-1.5',
   kind: 'text-[length:calc(var(--dcf-font-size)*11/14)] tracking-[0.04em] text-gray-500 uppercase dark:text-gray-400',
   id: 'text-xs text-gray-500 dark:text-gray-400',
   input:

@@ -87,6 +87,8 @@ import type {
   ResumeWorkflowRunRequest,
   RunWorkflowRequest,
   UpdateWorkflowRequest,
+  WorkflowAverages,
+  WorkflowBlockAverage,
   WorkflowBlockCost,
   WorkflowBlockResult,
   WorkflowDocument,
@@ -192,6 +194,32 @@ interface AgenticRunsLike {
 interface WorkflowCostRowsLike {
   rows(): Array<
     WorkflowCostRowLike & { id: string; runId?: string; blockId?: string }
+  >;
+}
+
+/** The part of the cost service the averages of a workflow read. */
+interface WorkflowCostAveragesLike {
+  all?(
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<
+    ReadonlyArray<
+      WorkflowCostRowLike & {
+        id?: string;
+        runId?: string;
+        blockId?: string;
+        createdAt?: number;
+        priceSnapshot?: Record<string, unknown>;
+      }
+    >
+  >;
+  rows?(): Array<
+    WorkflowCostRowLike & {
+      id?: string;
+      runId?: string;
+      blockId?: string;
+      createdAt?: number;
+      priceSnapshot?: Record<string, unknown>;
+    }
   >;
 }
 
@@ -1713,6 +1741,111 @@ export class WorkflowService extends Service {
       runs: rows.map((row) => this.runView(row, viewerId)),
       total: pager.count ?? 0,
     };
+  }
+
+  /**
+   * @description Usual cost, tokens and price of each block of a workflow
+   * @summary Reads the last 20 runs that ended `succeeded` and, for each block
+   * that called a model in at least 3 of them, averages its `costByBlock` cost
+   * and its input plus output tokens. `cost` is absent when a price was not
+   * known or the runs used two currencies; `price` comes from the newest cost
+   * row of the block when that row carries a `priceSnapshot`.
+   * @param {string} id - the workflow id.
+   * @param {...MaybeContextualArg<any>} args - contextual arguments.
+   * @returns {Promise<WorkflowAverages>} the averages by block id.
+   * @throws {WorkflowNotFoundError} when no workflow has that id.
+   * @category Workflow
+   */
+  async averages(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<WorkflowAverages> {
+    await this.row(id, ...args);
+    const rows = ((await this.runs().select().execute(...args)) as WorkflowRun[])
+      .filter((row) => row.workflowId === id)
+      .sort(
+        (left, right) =>
+          (right.startedAt ?? 0) - (left.startedAt ?? 0) ||
+          String(left.id ?? "").localeCompare(String(right.id ?? ""))
+      );
+    const succeeded = rows
+      .filter((row) => row.status === "succeeded")
+      .slice(0, 20);
+    const runIds = new Set(succeeded.map((row) => row.id));
+    const byBlock = new Map<string, { costs: WorkflowBlockCost[]; tokens: number }>();
+    for (const run of succeeded) {
+      for (const [blockId, cost] of Object.entries(run.costByBlock ?? {})) {
+        if (!cost || !(cost.calls > 0)) continue;
+        const entry = byBlock.get(blockId) ?? { costs: [], tokens: 0 };
+        entry.costs.push(cost);
+        entry.tokens += (cost.inputTokens ?? 0) + (cost.outputTokens ?? 0);
+        byBlock.set(blockId, entry);
+      }
+    }
+    let costRows: Array<
+      WorkflowCostRowLike & {
+        id?: string;
+        runId?: string;
+        blockId?: string;
+        createdAt?: number;
+        priceSnapshot?: Record<string, unknown>;
+      }
+    > = [];
+    const costService = tryService<WorkflowCostAveragesLike>("harness-cost");
+    if (costService) {
+      try {
+        costRows =
+          typeof costService.all === "function"
+            ? [...(await costService.all(...args))]
+            : (costService.rows?.() ?? []);
+      } catch {
+        costRows = costService.rows?.() ?? [];
+      }
+    }
+    const result: WorkflowAverages = {};
+    for (const [blockId, entry] of byBlock) {
+      const runs = entry.costs.length;
+      if (runs < 3) continue;
+      const currencies = new Set(
+        entry.costs.map((cost) => cost.currency || "USD")
+      );
+      const allKnown = entry.costs.every((cost) => cost.priceKnown !== false);
+      const average: WorkflowBlockAverage = {
+        runs,
+        tokens: Math.round(entry.tokens / runs),
+      };
+      if (allKnown && currencies.size === 1) {
+        const amount =
+          entry.costs.reduce((total, cost) => total + (cost.totalCost ?? 0), 0) /
+          runs;
+        average.cost = { amount, currency: [...currencies][0] };
+      }
+      const newest = costRows
+        .filter(
+          (row) =>
+            row.blockId === blockId &&
+            row.runId !== undefined &&
+            runIds.has(row.runId)
+        )
+        .sort(
+          (left, right) =>
+            (right.createdAt ?? 0) - (left.createdAt ?? 0) ||
+            String(right.id ?? "").localeCompare(String(left.id ?? ""))
+        )[0];
+      const snapshot = newest?.priceSnapshot;
+      if (
+        snapshot &&
+        typeof snapshot["inputPerMillion"] === "number" &&
+        typeof snapshot["currency"] === "string"
+      ) {
+        average.price = {
+          inputPerMillion: snapshot["inputPerMillion"],
+          currency: snapshot["currency"],
+        };
+      }
+      result[blockId] = average;
+    }
+    return result;
   }
 
   /**

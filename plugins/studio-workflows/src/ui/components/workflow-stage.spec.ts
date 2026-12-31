@@ -1,5 +1,13 @@
 import type { BlockKind, WorkflowBlock, WorkflowBlockCost, WorkflowDocument } from '@decaf-ts/harness-core/ui/common';
-import { buildWorkflowStage, workflowStageTone, type WorkflowStageView } from './workflow-stage';
+import {
+  buildWorkflowStage,
+  fitZoom,
+  miniOf,
+  stepZoom,
+  workflowStageTone,
+  type WorkflowStageView,
+  type ZoomDirection,
+} from './workflow-stage';
 
 function block(id: string, kind: BlockKind): WorkflowBlock {
   return { id, kind, label: id };
@@ -245,5 +253,59 @@ describe('workflow stage layout', () => {
     expect(node(view, 'human').status).toBeUndefined();
     expect(node(view, 'llm').cost).toEqual(cost(0.42));
     expect(node(view, 'trigger').cost).toBeUndefined();
+  });
+});
+
+describe('workflow stage zoom and mini map', () => {
+  it.each([
+    ['half of the box', { width: 640, height: 340 }, { width: 320, height: 170 }, 0.5],
+    ['bounded by width', { width: 856, height: 340 }, { width: 400, height: 300 }, 0.47],
+    ['clamped at the low end', { width: 640, height: 340 }, { width: 100, height: 100 }, 0.25],
+    ['clamped at 100%', { width: 640, height: 340 }, { width: 1000, height: 1000 }, 1],
+    ['empty stage stays 100%', { width: 0, height: 0 }, { width: 300, height: 200 }, 1],
+  ])('fitZoom %s', (_label, stage, box, expected) => {
+    expect(fitZoom(stage, box)).toBe(expected);
+  });
+
+  it.each([
+    [1, 'in', 1.25],
+    [1.25, 'in', 1.5],
+    [1.5, 'in', 2],
+    [2, 'in', 2],
+    [1, 'out', 0.9],
+    [0.9, 'out', 0.75],
+    [0.33, 'in', 0.5],
+    [0.8, 'out', 0.75],
+    [0.25, 'out', 0.25],
+    [1, 1, 1.25],
+    [1, -1, 0.9],
+  ])('stepZoom from %s %s is %s', (zoom, direction, expected) => {
+    expect(stepZoom(zoom as number, direction as ZoomDirection)).toBe(expected);
+  });
+
+  it('miniOf turns a stage into a ready drawing of the small map', () => {
+    const stage = buildWorkflowStage(
+      document([block('trigger', 'trigger'), block('llm', 'llm')], [{ from: 'trigger', to: 'llm' }])
+    );
+    const drawing = miniOf(stage);
+
+    expect(drawing.width).toBe(144);
+    expect(drawing.height).toBe(96);
+    expect(drawing.nodes.map((node) => node.id)).toEqual(['trigger', 'llm']);
+    expect(drawing.nodes[0]).toMatchObject({
+      title: 'trigger',
+      status: 'todo',
+      layer: 0,
+      index: 0,
+      x: 13.6,
+      y: 19.6,
+      width: 35.2,
+      height: 18.4,
+    });
+    expect(drawing.nodes[1]).toMatchObject({ layer: 1, index: 0, x: 55.2 });
+    expect(drawing.layers).toEqual([['trigger'], ['llm']]);
+    expect(drawing.edges).toHaveLength(1);
+    expect(drawing.edges[0].path).toBe('M 48.8 28.8 C 52 28.8 52 28.8 55.2 28.8');
+    expect(drawing.edges[0].kind).toBe('decomposes');
   });
 });

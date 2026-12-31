@@ -98,6 +98,14 @@ export type LogEntryEventKey = 'run-end' | 'cancel';
  * @property {string} portIn - Incoming port dot positioned on the left edge.
  * @property {string} portOut - Outgoing port dot positioned on the right edge.
  * @property {string} legend - Stage legend list.
+ * @property {string} zoom - Zoom group inside the legend line, right.
+ * @property {string} mini - Small map over the stage box, right and below.
+ * @property {string} toolbarHint - Note at the bottom of the left column.
+ * @property {string} stageBox - Relative box that holds only the scroll of the stage.
+ * @property {string} zoomGroup - Row of the zoom buttons inside the legend line.
+ * @property {string} agentRow - Row of one agent in the left column.
+ * @property {string} agentName - Name of an agent in the left column.
+ * @property {string} agentMeta - Description of an agent, cut to one line.
  * @property {string} swatch - Legend swatch base.
  * @property {string} stageHint - Stage scroll hint.
  * @property {string} edges - Edge editor section.
@@ -195,6 +203,14 @@ export interface IHarnessWorkflowCanvasTheme {
   readonly portIn: string;
   readonly portOut: string;
   readonly legend: string;
+  readonly zoom: string;
+  readonly mini: string;
+  readonly toolbarHint: string;
+  readonly stageBox: string;
+  readonly zoomGroup: string;
+  readonly agentRow: string;
+  readonly agentName: string;
+  readonly agentMeta: string;
   readonly swatch: string;
   readonly stageHint: string;
   readonly edges: string;
@@ -309,6 +325,16 @@ export const harnessWorkflowCanvasTheme = {
     'absolute top-1/2 -right-[5px] -mt-[4.5px] h-[9px] w-[9px] rounded-full border-2 border-gray-500 bg-white dark:border-gray-400 dark:bg-gray-900',
   legend:
     'm-0 flex list-none flex-wrap gap-x-3.5 gap-y-1.5 border-t border-gray-200 bg-white px-3 py-2 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 *:inline-flex *:items-center *:gap-1 dark:border-gray-700 dark:bg-white/[0.03] dark:text-gray-400',
+  zoom: 'ml-auto inline-flex items-center gap-1',
+  mini: 'absolute right-3 bottom-3 hidden h-24 w-36 overflow-hidden rounded-lg border border-gray-200 bg-white shadow-theme-xs md:block dark:border-gray-700 dark:bg-gray-900',
+  toolbarHint:
+    'm-0 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
+  stageBox: 'relative',
+  zoomGroup: 'inline-flex items-center gap-1',
+  agentRow: 'flex min-w-0 items-center gap-1.5',
+  agentName: 'truncate font-semibold',
+  agentMeta:
+    'truncate text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:text-gray-400',
   swatch: 'inline-block h-[9px] w-[9px] rounded-[2px]',
   stageHint:
     'm-0 border-t border-gray-200 px-3 py-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] text-gray-500 dark:border-gray-700 dark:text-gray-400',
