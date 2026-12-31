@@ -34,8 +34,9 @@ describe("creator scaffold", () => {
     expect(manifest.decaf.plugin).not.toHaveProperty("reference");
     expect(manifest.decaf.plugin).toMatchObject({ id: "harness-notes", settings: { id: "harness-notes.settings" } });
     // What the reference plugin has and a new plugin does not take: an example theme, empty folders, the
-    // documents of the reference itself, and the specs that need the whole workspaces plugin.
-    const notTaken = /^(theme|assets|skills)\/|\.spec\.ts$|^(LICENSE\.md|eslint\.config\.js|\.decaf-scaffold\.json)$|components\/ping\/README\.md$/;
+    // documents of the reference itself, the specs that need the whole workspaces plugin, and the example
+    // button of the board bar (a slot of another plugin, not a part a request asks a new plugin for).
+    const notTaken = /^(theme|assets|skills)\/|\.spec\.ts$|^(LICENSE\.md|eslint\.config\.js|\.decaf-scaffold\.json)$|components\/(ping\/README\.md|board-button\/)/;
     // The list of notes and the settings layout: a plugin made from a prompt has the form of its model only.
     const layoutExample =
       /^src\/(backend\/notes\.|shared\/(models\/DummyNote|notes\.ts)|ui\/(layout|models|handlers|slots\.ts|transport\/notes\.|components\/(notes|guest|ping-card)\/))|^tests\/unit\/notes\.test\.ts$/;
