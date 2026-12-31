@@ -164,9 +164,11 @@ export class WorkflowController {
   }
 
   /**
-   * @description Resume a run paused at a human gate.
+   * @description Resume a run paused at a human gate, or a run a person paused
+   * @summary A run paused by a person takes no `decision` in the body; a run at
+   * a gate still needs it.
    * @param {string} runId - the run id.
-   * @param {ResumeWorkflowRunRequest} body - the gate decision.
+   * @param {ResumeWorkflowRunRequest} body - the gate decision; empty for a paused run.
    * @param {ApprovalAccessHeaders} [headers] - headers of the request.
    * @return {Promise<WorkflowRunView>} the updated run.
    * @throws {HarnessError} `403` for a limited remote device when the workflow has an `agent` block or a command.
@@ -176,7 +178,7 @@ export class WorkflowController {
   @Post("runs/:runId/resume")
   async resume(
     @Param("runId") runId: string,
-    @Body() body: ResumeWorkflowRunRequest,
+    @Body() body: ResumeWorkflowRunRequest = {},
     @Headers() headers?: ApprovalAccessHeaders
   ) {
     if (
@@ -185,7 +187,22 @@ export class WorkflowController {
     ) {
       assertComputerOnly(headers);
     }
-    return workflows().resume(runId, body, {}, this.context);
+    return workflows().resume(runId, body ?? {}, {}, this.context);
+  }
+
+  /**
+   * @description Ask a live run to stop before its next block
+   * @summary The block at work finishes first; the row is stored `paused` and
+   * a later `resume` goes on from there, also after a restart.
+   * @param {string} runId - the run id.
+   * @return {Promise<WorkflowRunView>} the run as it is now, with `pausing: true`.
+   * @throws {HarnessError} `404` for an unknown run, `409` when it is not going.
+   * @method
+   * @memberOf WorkflowController
+   */
+  @Post("runs/:runId/pause")
+  pauseRun(@Param("runId") runId: string) {
+    return workflows().pauseRun(runId, this.context);
   }
 
   /**

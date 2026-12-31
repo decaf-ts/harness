@@ -424,6 +424,8 @@ export class HarnessWorkflowCanvas
   readonly starting = signal(false);
   /** Whether the open run is being cancelled. */
   readonly cancelling = signal(false);
+  /** Whether a pause was asked for the open run and its block has not ended. */
+  readonly pausing = signal(false);
   /** Whether the run is being followed through the updates entry. */
   readonly streaming = signal(false);
   /** Edge-form source node id. */
@@ -585,6 +587,16 @@ export class HarnessWorkflowCanvas
     const status = this.status();
     return status === "running" || status === "pending";
   });
+  /** Whether the open run can be paused before its next block. */
+  readonly canPause = computed(() => {
+    if (!this.liveRun()) return false;
+    const status = this.status();
+    return status === "running" || status === "pending";
+  });
+  /** Whether the open run is paused and can go on. */
+  readonly canGoOn = computed(
+    () => !!this.liveRun() && this.status() === "paused"
+  );
   /** Whether the open run can be cancelled. */
   readonly canCancel = computed(() => {
     if (!this.liveRun()) return false;
@@ -592,7 +604,8 @@ export class HarnessWorkflowCanvas
     return (
       status === "running" ||
       status === "pending" ||
-      status === "awaiting_human"
+      status === "awaiting_human" ||
+      status === "paused"
     );
   });
   /** Elapsed run time in milliseconds, or `undefined` before a start time. */
@@ -749,6 +762,7 @@ export class HarnessWorkflowCanvas
     this.runsPage.set(1);
     this.starting.set(false);
     this.cancelling.set(false);
+    this.pausing.set(false);
     this.savingTrigger.set(false);
     this.triggerView.set(undefined);
     this.loadedListsKey = undefined;
@@ -1050,6 +1064,7 @@ export class HarnessWorkflowCanvas
    */
   openRun(runId: string): void {
     this.error.set(undefined);
+    this.pausing.set(false);
     this.stopStream();
     this.api
       .workflowRun(runId)
@@ -1289,6 +1304,7 @@ export class HarnessWorkflowCanvas
     this.creating.set(false);
     this.starting.set(false);
     this.cancelling.set(false);
+    this.pausing.set(false);
     this.savingTrigger.set(false);
     this.triggerView.set(undefined);
     this.loadedListsKey = undefined;
@@ -1575,6 +1591,7 @@ export class HarnessWorkflowCanvas
     this.stopStream();
     this.run.set(undefined);
     this.live.set(undefined);
+    this.pausing.set(false);
     this.starting.set(true);
     const body = { input: this.runInput(), wait: false };
     const approval = this.approval.headers();
@@ -1693,6 +1710,50 @@ export class HarnessWorkflowCanvas
   }
 
   /**
+   * @description Text of a run status: the translated `run.paused` for a paused
+   * run, the status token otherwise.
+   * @param {string} status - the run status.
+   * @return {string} the text shown in the run head.
+   * @method
+   */
+  statusText(status: string): string {
+    if (status !== "paused") return status;
+    this.langVersion();
+    return this.translate?.instant("harness.workflow.run.paused") ?? "harness.workflow.run.paused";
+  }
+
+  /**
+   * @description Ask the open run to stop before its next block.
+   * @summary No-op without a run id or while a pause was already asked. The
+   * button stays disabled and shows `run.pausing` until the block at work ends;
+   * a refusal shows its reason in the page alert.
+   * @return {void}
+   * @method
+   */
+  pauseRun(): void {
+    const runId = this.liveRun()?.runId ?? this.run()?.id;
+    if (!runId || this.pausing()) return;
+    this.error.set(undefined);
+    this.pausing.set(true);
+    this.api
+      .pauseWorkflowRun(runId)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (next) => {
+          this.run.set(next);
+          this.live.update((live) =>
+            live ? mergeWorkflowRunView(live, next) : liveRunFromView(next)
+          );
+          this.pausing.set(next.pausing === true);
+        },
+        error: (error: unknown) => {
+          this.pausing.set(false);
+          this.error.set(harnessErrorMessage(error));
+        },
+      });
+  }
+
+  /**
    * @description Cancel the open run and reconcile its persisted state.
    * @summary No-op without a run id or while a cancel is already in flight.
    * @return {void}
@@ -1702,6 +1763,7 @@ export class HarnessWorkflowCanvas
     const runId = this.liveRun()?.runId ?? this.run()?.id;
     if (!runId || this.cancelling()) return;
     this.error.set(undefined);
+    this.pausing.set(false);
     this.cancelling.set(true);
     this.api
       .cancelWorkflowRun(runId)
@@ -1728,22 +1790,27 @@ export class HarnessWorkflowCanvas
   }
 
   /**
-   * @description Resume a run parked at a human gate with the chosen decision.
-   * @summary Reopens the live stream before submitting the decision and merges
-   * the returned run view.
-   * @param {string} decision - the gate option to resume with.
+   * @description Resume a run parked at a human gate with the chosen decision,
+   * or a paused run with no decision
+   * @summary Reopens the live stream before submitting and merges the returned
+   * run view. A paused run goes on from its next block.
+   * @param {string} [decision] - the gate option to resume with; absent for a paused run.
    * @return {void}
    * @method
    */
-  resume(decision: string): void {
+  resume(decision?: string): void {
     const runId = this.liveRun()?.runId ?? this.run()?.id;
     if (!runId) return;
     const workflowId =
       this.run()?.workflowId ?? this.liveRun()?.workflowId ?? "";
     this.error.set(undefined);
+    this.pausing.set(false);
     this.beginLive(runId);
-    this.api
-      .resumeWorkflowRun(runId, decision)
+    const request =
+      decision === undefined
+        ? this.api.resumeWorkflowRun(runId)
+        : this.api.resumeWorkflowRun(runId, decision);
+    request
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (next) => {
@@ -1753,7 +1820,11 @@ export class HarnessWorkflowCanvas
           );
           this.loadRuns(next.workflowId ?? workflowId);
         },
-        error: (error: unknown) => this.error.set(harnessErrorMessage(error)),
+        error: (error: unknown) => {
+          this.pausing.set(false);
+          this.stopStream();
+          this.error.set(harnessErrorMessage(error));
+        },
       });
   }
 

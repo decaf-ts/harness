@@ -341,6 +341,26 @@ describe("a task given to a workflow", () => {
     expect(again.holder).toBe(holder);
   });
 
+  it("a paused workflow leaves the card waiting for the person, and it goes back when it goes on", async () => {
+    const task = await workflowTask();
+    const started = await startTask(task);
+    const holder = started.holder;
+    workflows.finish("wf-run-1", { status: "paused" });
+    await until(async () => (await statusOf(task.id)).status === "in_review");
+    const waiting = await statusOf(task.id);
+    expect(waiting.holder).toBe(holder);
+    expect(waiting.waiting).toEqual({
+      on: "person",
+      who: "person",
+      why: "The workflow is paused",
+    });
+    workflows.finish("wf-run-1", { status: "running" });
+    await until(async () => (await statusOf(task.id)).status === "in_progress");
+    const again = await statusOf(task.id);
+    expect(again.waiting).toBeUndefined();
+    expect(again.holder).toBe(holder);
+  });
+
   it("a task at a gate is not approved", async () => {
     const task = await workflowTask();
     await startTask(task);

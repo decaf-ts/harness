@@ -330,7 +330,8 @@ export interface WorkflowValidationIssue {
  * @description Result of validating a workflow document.
  * @summary `valid` is `true` only when `issues` is empty; `order` is the
  * topological execution order, `mix`/`badge` summarise composition, and
- * `entry` is the resolved trigger id.
+ * `entry` is the resolved trigger id. `warnings` are things worth a look that
+ * do not make the document invalid.
  * @interface WorkflowValidationResult
  * @category Workflow
  * @memberOf module:harness/core/workflow
@@ -338,6 +339,7 @@ export interface WorkflowValidationIssue {
 export interface WorkflowValidationResult {
   valid: boolean;
   issues: WorkflowValidationIssue[];
+  warnings: WorkflowValidationIssue[];
   order: string[];
   mix: BlockMix;
   entry?: string;
@@ -354,6 +356,7 @@ export const WORKFLOW_RUN_STATUSES = [
   "pending",
   "running",
   "awaiting_human",
+  "paused",
   "succeeded",
   "failed",
   "blocked",
@@ -362,7 +365,7 @@ export const WORKFLOW_RUN_STATUSES = [
 
 /**
  * @description Union of the run statuses defined by {@link WORKFLOW_RUN_STATUSES}.
- * @typedef {('pending'|'running'|'awaiting_human'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
+ * @typedef {('pending'|'running'|'awaiting_human'|'paused'|'succeeded'|'failed'|'blocked'|'cancelled')} WorkflowRunStatus
  * @category Workflow
  * @memberOf module:harness/core/workflow
  */
@@ -475,6 +478,8 @@ export interface WorkflowRunView {
   workflowId: string;
   workflowRevision: number;
   status: WorkflowRunStatus;
+  /** A pause was asked and the block at work has not ended yet. */
+  pausing?: boolean;
   input: string;
   output?: string;
   pendingNodeId?: string;
@@ -632,6 +637,8 @@ export interface WorkflowView {
   badge: BlockMixBadge;
   valid: boolean;
   issues: WorkflowValidationIssue[];
+  /** Things worth a look that do not make the document invalid. */
+  warnings: WorkflowValidationIssue[];
   createdAt: number;
   updatedAt: number;
   publishedAt?: number;
@@ -692,7 +699,8 @@ export interface RunWorkflowRequest {
  * @memberOf module:harness/core/workflow
  */
 export interface ResumeWorkflowRunRequest {
-  decision: string;
+  /** Gate answer; not needed for a run that was paused. */
+  decision?: string;
   note?: string;
 }
 

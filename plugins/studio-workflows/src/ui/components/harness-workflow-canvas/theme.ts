@@ -397,6 +397,8 @@ export const harnessWorkflowCanvasTheme = {
       'ml-auto rounded-full bg-primary-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     awaiting_human:
       'ml-auto rounded-full bg-warning-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+    paused:
+      'ml-auto rounded-full bg-warning-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     succeeded:
       'ml-auto rounded-full bg-success-50 px-1 text-[length:calc(var(--dcf-font-size)*9/14)] font-bold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',
     failed:
@@ -412,6 +414,8 @@ export const harnessWorkflowCanvasTheme = {
     running:
       'inline-flex items-center rounded-full bg-primary-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-primary-700 lowercase dark:bg-primary-500/[0.12] dark:text-primary-400',
     awaiting_human:
+      'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
+    paused:
       'inline-flex items-center rounded-full bg-warning-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-warning-700 lowercase dark:bg-warning-500/[0.12] dark:text-warning-400',
     succeeded:
       'inline-flex items-center rounded-full bg-success-50 px-1.5 text-[length:calc(var(--dcf-font-size)*11/14)] font-semibold text-success-700 lowercase dark:bg-success-500/[0.12] dark:text-success-400',

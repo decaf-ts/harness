@@ -599,6 +599,16 @@
                 }
               </ul>
             }
+            @if (result.warnings?.length) {
+              <p [class]="theme.hint" data-testid="workflow-validation-warnings-title">
+                {{ 'harness.workflow.validation.warnings' | translate }}
+              </p>
+              <ul role="list" data-testid="workflow-validation-warnings">
+                @for (issue of result.warnings ?? []; track issue.code + issue.message) {
+                  <li>{{ issue.message }}</li>
+                }
+              </ul>
+            }
           </div>
         }
 
@@ -622,6 +632,29 @@
               [placeholder]="'harness.workflow.run.input' | translate"
               (inputEvent)="runInput.set(valueOf($event))"
             ></ngx-decaf-input>
+            @if (canPause()) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="workflow-run-pause"
+                [disabled]="pausing()"
+                (clickEvent)="pauseRun()"
+              >
+                {{ (pausing() ? 'harness.workflow.run.pausing' : 'harness.workflow.run.pause') | translate }}
+              </ngx-decaf-button>
+            }
+            @if (canGoOn()) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="workflow-run-go-on"
+                (clickEvent)="resume()"
+              >
+                {{ 'harness.workflow.run.goOn' | translate }}
+              </ngx-decaf-button>
+            }
             @if (canCancel()) {
               <ngx-decaf-button
                 type="button"
@@ -659,7 +692,7 @@
                     [attr.data-status]="live.status"
                     data-testid="workflow-run-status"
                   >
-                    {{ live.status }}
+                    {{ statusText(live.status) }}
                   </span>
                   @if (elapsedMs(); as elapsed) {
                     <span [class]="theme.hint" data-testid="workflow-run-elapsed">

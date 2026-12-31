@@ -40,8 +40,8 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`
 `selectedNodeId`, `addMenuOpen`, `versions`, `versionsMenuOpen`, `triggers`, `waitingRuns`,
 `triggerView`, `savingTrigger`, `boardColumns`, `boardSources`, `listsFailed`,
 `runsTotal`, `listFilter`, `creating`, `validation`, `run`, `live`, `runs`, `runInput`, `starting`,
-`cancelling`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computed: `mix`, `selectedNode`,
-`stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canCancel`, `elapsedMs`,
+`cancelling`, `pausing`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computed: `mix`, `selectedNode`,
+`stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canPause`, `canGoOn`, `canCancel`, `elapsedMs`,
 `sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
 `versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
 `edgeToOptions`, `triggerSwitch`, `canToggleTrigger`, `hasPublished`, `selectedBlockResult`,
@@ -51,8 +51,8 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`
 `openHeldRun`, `restoreVersion`, `restoreFromMenu`, `retry`, `triggerKind`, `causeLabel`,
 `formatTime`, `formatClock`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`,
 `newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `setCapUsd`, `patchBlock`,
-`removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `cancelRun`,
-`resume`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`.
+`removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `pauseRun`,
+`cancelRun`, `resume`, `statusText`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`.
 
 ## Auto-selection order and address
 
@@ -125,17 +125,23 @@ run and follows the `WorkflowRun` item through `HARNESS_PAGE_UPDATES` when the r
 At each `changed()` it reads `GET /workflows/runs/:id/events?after=<lastSeq>` and applies the events
 that waited meanwhile; `applyWorkflowRunEvent` ignores what it already has. A failed read shows its
 reason and tries again, a refusal ends the follow, and a terminal status stops the ticker and
-streaming and reconciles against `workflowRun`; a run at a human gate goes on. `cancelRun()` calls
-`cancelWorkflowRun` and reconciles; `resume(decision)` follows the run again and calls
-`resumeWorkflowRun`; `openRun(id)` loads a recorded run and follows it, the first read replaying
-its event history. Events for another run are ignored.
+streaming and reconciles against `workflowRun`; a run at a human gate goes on. `pauseRun()` calls
+`pauseWorkflowRun`, keeps the Pause button disabled with `run.pausing` until the block at work
+ends, and lands in `workflow-alert` on refusal; a run status `paused` draws Go on (`resume()` with
+no decision, `resumeWorkflowRun(runId)`) and the state text `run.paused`. `cancelRun()` calls
+`cancelWorkflowRun` and reconciles (also for a paused run); `resume(decision)` follows the run
+again and calls `resumeWorkflowRun(runId, decision)` for a gate, `resumeWorkflowRun(runId)` for a
+paused run; a refusal stops the follow and shows in `workflow-alert`; `openRun(id)` loads a
+recorded run and follows it, the first read replaying its event history. Events for another run
+are ignored. Validation draws `warnings` (`validation.warnings`, list
+`workflow-validation-warnings`) after the issues without blocking Publish.
 
 ## API calls
 
 `workflows`, `agents`, `projects`, `workflow`, `createWorkflow`, `updateWorkflow`, `validateWorkflowDocument`,
 `publishWorkflow`, `workflowVersions`, `restoreWorkflowVersion`, `workflowRunsPage`, `workflowRun`,
 `workflowRunEvents`, `workflowTriggers`, `workflowTrigger`, `setWorkflowTrigger`, `boardColumns`,
-`boardSourceSettings`, `runWorkflow`, `cancelWorkflowRun` and
+`boardSourceSettings`, `runWorkflow`, `pauseWorkflowRun`, `cancelWorkflowRun` and
 `resumeWorkflowRun`, with the request bodies the component declares. The canvas never fetches
 directly; the `HarnessUiApi` token supplies the client, and `HARNESS_PAGE_UPDATES` the updates
 entry. `HARNESS_WORKFLOW_CONFIRM` (`confirm.ts`) is the restore question, overridden in tests.
@@ -146,8 +152,9 @@ carrying the pin/token headers only when present.
 
 Every rendered label resolves through `DcfTranslatePipe` under the `harness.workflow.*` namespace
 (title, badge, meta, action, field, stage, edges, validation, run, runs, list, versions, cause,
-trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards` and
-`run.cards`/`run.moreCards`. The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
+trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards`,
+`run.cards`/`run.moreCards`, `run.pause`/`run.pausing`/`run.goOn`/`run.paused` and
+`validation.warnings`. The keys live in `src/frontend/src/assets/i18n/{en,pt}.json`.
 
 ## data-testid contract
 
@@ -157,11 +164,11 @@ trigger.*, held, error), including `toolbar.addCards`, `stage.makesCards` and
   `workflow-run-start`, `workflow-publish`, `workflow-retry`, `workflow-canvas-bar`,
   `workflow-meta`, `workflow-meta-cap`, `workflow-cap-input`, `workflow-held`, `workflow-add-block`,
   `workflow-empty`, `workflow-empty-new`, `workflow-stage-scroll-hint`, `workflow-add-edge`,
-  `workflow-run-input`, `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`,
+  `workflow-run-input`, `workflow-run-pause`, `workflow-run-go-on`, `workflow-run-cancel`, `workflow-run-live`, `workflow-runs`,
   `workflow-runs-reload`, `workflow-runs-empty`, `workflow-runs-more`, `workflow-run-detail`,
   `workflow-run-id`, `workflow-run-status`, `workflow-run-elapsed`, `workflow-run-total`,
   `workflow-run-pending`, `workflow-run-error`, `workflow-run-cap-unknown`, `workflow-run-blocks`, `workflow-run-logs`,
-  `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`,
+  `workflow-mix`, `workflow-name-input`, `workflow-alert`, `workflow-status`, `workflow-validation`, `workflow-validation-warnings`,
   `workflow-stage-scroll`, `workflow-stage-legend`, `workflow-edges`, `workflow-remove-edge`,
   `workflow-node-selected`, `workflow-trigger-switch`, `workflow-trigger-badge`.
 - Dynamic: `workflow-run-<id>`, `workflow-run-resume-<option>`, `workflow-block-<nodeId>`,

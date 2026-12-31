@@ -300,11 +300,6 @@ export class HarnessBlockInspector implements IDecafComponent {
       retries: limit(config["retries"], "0"),
       retrySeconds: limit(config["retrySeconds"], "30"),
       timeout: limit(config["timeoutMinutes"]),
-      tools: Array.isArray(config["tools"])
-        ? (config["tools"] as unknown[]).map(String).join(", ")
-        : text(config["tools"]),
-      runner: text(config["runner"]),
-      persona: text(config["persona"]),
     };
   });
 
@@ -412,15 +407,6 @@ export class HarnessBlockInspector implements IDecafComponent {
     if (on) next['makesCards'] = true;
     else delete next['makesCards'];
     this.patch({ config: next });
-  }
-
-  patchTools(value: string): void {
-    this.patchConfig({
-      tools: value
-        .split(",")
-        .map((entry) => entry.trim())
-        .filter(Boolean),
-    });
   }
 
   /**

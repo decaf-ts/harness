@@ -1150,10 +1150,7 @@
           "retries": "Tries again",
           "retrySeconds": "Seconds between tries",
           "onFailure": "On failure it goes to \"{name}\".",
-          "onFailureEnds": "On failure the run ends. Connect it with \"Failed\" to change that.",
-          "tools": "Tools (comma separated)",
-          "runner": "Runner",
-          "persona": "Persona"
+          "onFailureEnds": "On failure the run ends. Connect it with \"Failed\" to change that."
         },
         "agent": "Agent",
         "command": "Command",
@@ -1275,6 +1272,7 @@
         "attempts": "try {n}",
         "block": "Block",
         "cancel": "Cancel",
+        "goOn": "Go on",
         "capUnknown": "A price is not known, so the cap could not be held.",
         "cancelling": "Cancelling…",
         "cost": "Cost",
@@ -1287,6 +1285,9 @@
         "live": "Live",
         "logs": "Block logs",
         "output": "Output",
+        "pause": "Pause",
+        "paused": "Paused",
+        "pausing": "Stopping after this block...",
         "start": "Run",
         "started": "Started",
         "starting": "Starting…",
@@ -1403,7 +1404,8 @@
       },
       "validation": {
         "invalid": "Workflow has issues",
-        "valid": "Workflow is valid"
+        "valid": "Workflow is valid",
+        "warnings": "Worth a look"
       },
       "error": {
         "notFound": "This workflow does not exist."

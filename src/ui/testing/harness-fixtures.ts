@@ -229,6 +229,7 @@ export type HarnessApiMethod =
   | 'workflowRunsPage'
   | 'workflowRun'
   | 'resumeWorkflowRun'
+  | 'pauseWorkflowRun'
   | 'cancelWorkflowRun'
   | 'workflowRunEvents'
   | 'startAgenticRun'
@@ -1095,6 +1096,7 @@ export function workflowView(overrides: Partial<WorkflowView> & { id: string; na
     badge: 'deterministic',
     valid: true,
     issues: [],
+    warnings: [],
     createdAt: NOW,
     updatedAt: NOW,
     publishedAt: undefined,
@@ -1229,9 +1231,14 @@ export function workflowValidation(
   overrides: {
     valid?: boolean;
     issues?: WorkflowValidationIssue[];
+    warnings?: WorkflowValidationIssue[];
   } = {}
-): { valid: boolean; issues: WorkflowValidationIssue[] } {
-  return { valid: overrides.valid ?? true, issues: overrides.issues ?? [] };
+): { valid: boolean; issues: WorkflowValidationIssue[]; warnings: WorkflowValidationIssue[] } {
+  return {
+    valid: overrides.valid ?? true,
+    issues: overrides.issues ?? [],
+    warnings: overrides.warnings ?? [],
+  };
 }
 
 /** What a list asks of `sessionsPage`. */
@@ -1679,6 +1686,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     workflowRunsPage: spy(() => of({ runs: [], total: 0 })),
     workflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
     resumeWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1' }))),
+    pauseWorkflowRun: spy(() => of(workflowRunView({ id: 'run-1', workflowId: 'wf-1', status: 'running', pausing: true }))),
     cancelWorkflowRun: spy(() => of({ runId: 'run-1', cancelled: true, status: 'cancelled' as const })),
     workflowRunEvents: spy(() => of([])),
     workflowTriggers: spy(() => of({ triggers: [], waitingRuns: [] })),

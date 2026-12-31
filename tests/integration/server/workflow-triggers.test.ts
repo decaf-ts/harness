@@ -166,6 +166,13 @@ describe("workflow runs, pages and restores over HTTP", () => {
       document: notifyDocument("draft {{input}}"),
     });
 
+    const settled = await call<{ id: string; status: string }>(
+      "POST",
+      `/workflows/${workflowId}/run`,
+      {}
+    );
+    expect(settled.status).toBe(201);
+    expect(settled.body.status).toBe("succeeded");
     const rows: Array<{
       name: string;
       method: string;
@@ -174,6 +181,12 @@ describe("workflow runs, pages and restores over HTTP", () => {
       auth?: boolean;
       status: number;
     }> = [
+      { name: "pause a run that is not going", method: "POST", path: `/workflows/runs/${settled.body.id}/pause`, body: {}, status: 409 },
+      { name: "pause unknown run", method: "POST", path: "/workflows/runs/missing/pause", body: {}, status: 404 },
+      { name: "pause no credential", method: "POST", path: `/workflows/runs/${settled.body.id}/pause`, body: {}, auth: false, status: 401 },
+      { name: "resume a run not waiting", method: "POST", path: `/workflows/runs/${settled.body.id}/resume`, body: {}, status: 409 },
+      { name: "resume unknown run", method: "POST", path: "/workflows/runs/missing/resume", body: {}, status: 404 },
+      { name: "resume no credential", method: "POST", path: `/workflows/runs/${settled.body.id}/resume`, body: {}, auth: false, status: 401 },
       { name: "runs list", method: "GET", path: `/workflows/${workflowId}/runs`, status: 200 },
       { name: "runs page", method: "GET", path: `/workflows/${workflowId}/runs?page=1`, status: 200 },
       { name: "runs bad page", method: "GET", path: `/workflows/${workflowId}/runs?page=abc`, status: 400 },

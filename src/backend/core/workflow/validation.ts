@@ -17,6 +17,7 @@ import {
   type WorkflowDocument,
   type WorkflowValidationIssue,
   type WorkflowValidationResult,
+  type WorkflowEdge,
 } from "./types";
 
 /**
@@ -175,15 +176,73 @@ function validateTriggerFields(
 }
 
 /**
+ * @description Command blocks reachable from the entry without passing a human gate.
+ * @summary A command with no human block on at least one path from the first
+ * block runs with nobody asked to approve it. One warning for each such command
+ * block, in the order of the document.
+ * @param {WorkflowBlock[]} nodes - the document blocks.
+ * @param {Map<string, WorkflowBlock>} byId - the valid blocks by id.
+ * @param {string | undefined} entry - the first block.
+ * @param {WorkflowEdge[]} edges - the document edges.
+ * @returns {WorkflowValidationIssue[]} the `command.gate` warnings.
+ * @function commandGateWarnings
+ * @category Workflow
+ * @memberOf module:harness/core/workflow
+ */
+function commandGateWarnings(
+  nodes: WorkflowBlock[],
+  byId: Map<string, WorkflowBlock>,
+  entry: string | undefined,
+  edges: WorkflowEdge[]
+): WorkflowValidationIssue[] {
+  if (!entry || !byId.has(entry)) return [];
+  const next = new Map<string, string[]>();
+  for (const edge of edges) {
+    if (!edge || !byId.has(edge.from) || !byId.has(edge.to)) continue;
+    const list = next.get(edge.from) ?? [];
+    list.push(edge.to);
+    next.set(edge.from, list);
+  }
+  const seen = new Set<string>([entry]);
+  const queue = [entry];
+  while (queue.length) {
+    const current = queue.shift()!;
+    for (const target of next.get(current) ?? []) {
+      if (seen.has(target)) continue;
+      if (byId.get(target)?.kind === "human") continue;
+      seen.add(target);
+      queue.push(target);
+    }
+  }
+  const warnings: WorkflowValidationIssue[] = [];
+  for (const node of nodes) {
+    if (!node || !byId.has(node.id) || byId.get(node.id) !== node) continue;
+    if (node.kind !== "command" || !seen.has(node.id)) continue;
+    if (typeof node.command !== "string" || !node.command.trim().length) continue;
+    const label = node.label?.trim() || node.id;
+    warnings.push(
+      issue(
+        "command.gate",
+        `"${label}" runs with nobody to approve it`,
+        { nodeId: node.id }
+      )
+    );
+  }
+  return warnings;
+}
+
+/**
  * @description Validate a workflow document and compute its execution order.
  * @summary Checks required structure (one trigger, valid ids/kinds, edge
  * targets, branch/merge arity, reachability, LLM prompts) and detects cycles.
  * Block ids that collide with `Object.prototype` members or `prototype` are
  * rejected as reserved (`node.id.reserved`) so a document cannot target the
  * prototype chain. `valid` is `true` only when no issues are found; `order` is
- * the topological order used by the executor.
+ * the topological order used by the executor. `warnings` are things worth a
+ * look (`command.gate` for a command reachable with no human gate before it)
+ * and never change `valid`.
  * @param {WorkflowDocument} document - the workflow document to validate.
- * @returns {WorkflowValidationResult} validity, issues, order, mix, and entry.
+ * @returns {WorkflowValidationResult} validity, issues, warnings, order, mix, and entry.
  * @function validateWorkflowDocument
  * @category Workflow
  * @memberOf module:harness/core/workflow
@@ -199,6 +258,7 @@ export function validateWorkflowDocument(
     return {
       valid: false,
       issues: [issue("document", "A workflow document is required")],
+      warnings: [],
       order,
       mix,
       badge: mix.badge,
@@ -476,10 +536,12 @@ export function validateWorkflowDocument(
     );
   }
   order.push(...topologicalOrder(graphNodes, graphEdges));
+  const warnings = commandGateWarnings(nodes, byId, entry, edges);
 
   return {
     valid: issues.length === 0,
     issues,
+    warnings,
     order,
     mix,
     badge: mix.badge,
