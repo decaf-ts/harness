@@ -293,10 +293,12 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
     requestComponent(entry);
     return componentOf(entry);
   });
-  /** Inputs given to the conversation screen. */
-  protected readonly talkInputs = computed(() => ({
-    sessionId: this.talkSessionId() ?? undefined,
-  }));
+  /** Inputs given to the conversation screen: the host values named in its `hostInputs`. */
+  protected readonly talkInputs = computed<Record<string, unknown>>(() => {
+    const entry = this.talkEntry();
+    if (!entry?.hostInputs?.includes("sessionId")) return {};
+    return { sessionId: this.talkSessionId() ?? undefined };
+  });
   /** Button of the failure alert: reads the task and its conversation again. */
   protected readonly talkRetryButtons = computed(() => [
     {
@@ -464,14 +466,15 @@ export class DcfHarnessWorkspacesChatComponent implements OnInit {
       untracked(() => this.focusComposerWhenReady(0, () => this.composerInsert.focusRequest.set(0)));
     });
     this.followConversation();
-    let shownTalkConversation: string | null | undefined = undefined;
+    let shownTalkConversation: readonly (string | null)[] | undefined = undefined;
     effect(() => {
-      const current = this.conversation.conversationId() ?? null;
+      // Every live conversation of the page: a change in another pane closes the window too.
+      const current = this.panes.liveConversations().map((conversation) => conversation.conversationId() ?? null);
       if (shownTalkConversation === undefined) {
         shownTalkConversation = current;
         return;
       }
-      if (current === shownTalkConversation) return;
+      if (current.length === shownTalkConversation.length && current.every((id, index) => id === shownTalkConversation![index])) return;
       shownTalkConversation = current;
       untracked(() => {
         if (this.talkOpen()) this.closeTalk();

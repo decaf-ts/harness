@@ -32,6 +32,7 @@ export class AgentsRunConversationPanel {
   slot: "workspace.conversation",
   title: "agents.run.conversation.title",
   component: "DcfHarnessAgentsRunConversationComponent",
+  props: { hostInputs: ["sessionId"] },
 })
 export class AgentsTalkConversationPanel {
   static readonly components = {

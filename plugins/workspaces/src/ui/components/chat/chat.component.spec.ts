@@ -555,6 +555,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       pluginId: 'agents',
       loadComponent: async () => TestTalkConversationComponent,
       injector: TestBed.inject(EnvironmentInjector),
+      hostInputs: ['sessionId'],
     });
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     fixture.detectChanges();
