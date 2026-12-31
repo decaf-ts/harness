@@ -29,8 +29,9 @@
   disposed when the plugin is turned off): it drops the typed values and the created workspace when the opening ends or
   the window is closed, ignores answers of an earlier opening, and asks the window to focus the folder field with an
   error; the name takes the last part of a Windows or POSIX path. The name follows the folder until typed; the folder
-  field is the core `ngx-decaf-harness-folder-field` (shared browser, which lists the nearest existing folder when a
-  chosen path does not exist), the folder is required, "Create and start" creates the workspace and refreshes the page
+  field is the core `ngx-decaf-harness-folder-field` (library folder tree over the host directory routes, which lists the
+  nearest existing folder when a chosen path does not exist, and the computer folder chooser when available), the folder
+  is required, "Create and start" creates the workspace and refreshes the page
   list, a refused folder keeps the values and says why under the field, and Skip (the window's) creates nothing, stores
   `done` and opens Home. The service extends `OnboardingStepState` exported by `@decaf-ts/harness-core/ui/shell`
   (`plugins/core/src/ui/onboarding/step-state.ts`). The general-settings step (`work folder`, global folder row,

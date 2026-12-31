@@ -1,8 +1,8 @@
 /**
  * @module harness-workspaces/ui/components/onboarding/onboarding.component.spec
  * @summary Contract coverage for {@link DcfHarnessWorkspacesOnboardingComponent}: the name follows
- * the folder, the empty field is marked and focused, the shared folder field opens and fills the
- * folder, a refused folder shows its text under the field, and every theme slot renders.
+ * the folder, the empty field is marked and focused, the shared folder field opens the folder tree
+ * and fills the folder, a refused folder shows its text under the field, and every theme slot renders.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Mock } from 'vitest';
@@ -33,21 +33,29 @@ import { onboardingTheme } from './theme';
 
 const TRANSLATIONS = {
   onboarding: { ...en.onboarding, error: { failed: 'It failed: {reason}' } },
-  folder: {
-    title: 'Choose a folder',
-    up: 'Up one folder',
-    path: 'Folder path',
-    list: 'Folders',
-    git: 'Git',
-    empty: 'No folders here.',
-    loading: 'Loading folders…',
-    truncated: 'Only the first {count} folders are shown.',
-    newFolder: 'New folder',
-    newName: 'New folder name',
-    create: 'Create folder',
-    cancel: 'Cancel',
-    use: 'Use this folder',
-    choose: 'Choose',
+  component: {
+    folder_input: {
+      field: 'Folder',
+      pick: 'Choose on this computer',
+      browse: 'Browse folders',
+      path: 'Folder path',
+      panel: 'Folders',
+      up: 'Up one folder',
+      loading: 'Loading folders…',
+      failed: 'Could not list folders.',
+      retry: 'Retry',
+      empty: 'No folders here.',
+      truncated: 'Only the first {count} folders are shown.',
+      use: 'Use this folder',
+      new_folder: 'New folder',
+      new_folder_name: 'New folder name',
+      create: 'Create folder',
+      cancel: 'Cancel',
+      enter: 'Open {name}',
+      chosen: 'Folder chosen: {name}',
+      created: 'Folder created: {name}',
+      git: 'Git',
+    },
   },
 };
 
@@ -155,9 +163,21 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     return fixture.nativeElement as HTMLElement;
   }
 
+  function field(fixture: ReturnType<typeof mount>, testId: string): HTMLElement {
+    const element = root(fixture).querySelector<HTMLElement>(`[data-testid="${testId}"]`);
+    expect(element, `field ${testId}`).toBeTruthy();
+    return element!;
+  }
+
   function input(fixture: ReturnType<typeof mount>, testId: string): HTMLInputElement {
-    const element = root(fixture).querySelector<HTMLInputElement>(`ngx-decaf-input[data-testid="${testId}"] input`);
+    const element = field(fixture, testId).querySelector<HTMLInputElement>('input');
     expect(element, `input ${testId}`).toBeTruthy();
+    return element!;
+  }
+
+  function button(fixture: ReturnType<typeof mount>, selector: string): HTMLButtonElement {
+    const element = root(fixture).querySelector<HTMLButtonElement>(selector);
+    expect(element, selector).toBeTruthy();
     return element!;
   }
 
@@ -168,21 +188,15 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     fixture.detectChanges();
   }
 
-  function click(fixture: ReturnType<typeof mount>, testId: string): void {
-    const button = root(fixture).querySelector(`[data-testid="${testId}"] button`);
-    expect(button, `button ${testId}`).toBeTruthy();
-    (button as HTMLElement).click();
+  async function settle(fixture: ReturnType<typeof mount>): Promise<void> {
+    for (let turn = 0; turn < 6; turn += 1) {
+      fixture.detectChanges();
+      await new Promise((resolve) => setTimeout(resolve));
+    }
     fixture.detectChanges();
   }
 
   it('the name follows the folder', () => {
-    api.workspacePickerList.mockReturnValue(
-      of({
-        path: '/home/voce/projetos',
-        entries: [{ name: 'loja', type: 'directory' }],
-        truncated: false,
-      })
-    );
     const fixture = mount();
     const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
@@ -203,25 +217,25 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
 
     await expect(service.complete()).resolves.toBe(false);
     fixture.detectChanges();
+    fixture.detectChanges();
 
     expect(saveGeneral).not.toHaveBeenCalled();
     expect(api.createWorkspace).not.toHaveBeenCalled();
-    const error = root(fixture).querySelector('[data-testid="onboarding-workspace-folder-error"]');
+    const folderField = field(fixture, 'onboarding-workspace-folder');
+    const error = folderField.querySelector('[role="alert"]');
     expect(error, 'folder error').toBeTruthy();
     expect(error?.textContent).toContain('Choose a folder.');
-    expect(error?.querySelector('[role="alert"]')).toBeTruthy();
     const folder = input(fixture, 'onboarding-workspace-folder');
     expect(folder.getAttribute('aria-invalid')).toBe('true');
     const describedBy = (folder.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    const errorId = error?.querySelector('[role="alert"]')?.id;
-    const helperId = root(fixture).querySelector('[data-testid="onboarding-workspace-folder-helper"]')?.id;
-    expect(describedBy).toEqual([errorId, helperId]);
+    expect(describedBy).toHaveLength(2);
+    expect(describedBy[0]).toBe(error?.id);
     for (const id of describedBy) expect(root(fixture).querySelector(`[id="${id}"]`), String(id)).toBeTruthy();
-    expect(requested()).toBe('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
+    expect(requested()).toBe('ngx-decaf-folder-input[data-testid="onboarding-workspace-folder"] input');
   });
 
-  it('fills the folder with the chosen directory through the shared folder field', async () => {
-    api.workspacePickerList.mockReturnValue(
+  it('fills the folder with the chosen directory through the folder tree', async () => {
+    api.hostDirectoryList.mockReturnValue(
       of({
         path: '/home/voce/projetos',
         entries: [{ name: 'loja', type: 'directory' }],
@@ -231,49 +245,49 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
     const fixture = mount();
     const service = TestBed.inject(OnboardingStepScope).get(DcfHarnessWorkspacesOnboardingService);
 
-    click(fixture, 'onboarding-workspace-folder-choose');
-    expect(root(fixture).querySelector('ngx-decaf-harness-folder-browser')).not.toBeNull();
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(root(fixture).querySelector('[data-folder-panel]')).not.toBeNull();
 
-    click(fixture, 'onboarding-workspace-folder-choose');
-    expect(root(fixture).querySelector('ngx-decaf-harness-folder-browser')).toBeNull();
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(root(fixture).querySelector('[data-folder-panel]')).toBeNull();
 
-    click(fixture, 'onboarding-workspace-folder-choose');
-    click(fixture, 'folder-browser-use');
-    expect(root(fixture).querySelector('ngx-decaf-harness-folder-browser')).toBeNull();
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    button(fixture, '[data-folder-use] button').click();
+    await settle(fixture);
+    expect(root(fixture).querySelector('[data-folder-panel]')).toBeNull();
     expect(service.folder()).toBe('/home/voce/projetos');
     expect(service.name()).toBe('projetos');
     expect(input(fixture, 'onboarding-workspace-folder').value).toBe('/home/voce/projetos');
     expect(document.activeElement).toBe(input(fixture, 'onboarding-workspace-folder'));
 
-    click(fixture, 'onboarding-workspace-folder-choose');
-    expect(root(fixture).querySelector('ngx-decaf-harness-folder-browser')).not.toBeNull();
-    const escape = new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true });
-    document.dispatchEvent(escape);
-    fixture.detectChanges();
-    expect(root(fixture).querySelector('ngx-decaf-harness-folder-browser')).toBeNull();
-    expect(document.activeElement).toBe(
-      root(fixture).querySelector('[data-testid="onboarding-workspace-folder-choose"] button')
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(root(fixture).querySelector('[data-folder-panel]')).not.toBeNull();
+    input(fixture, 'onboarding-workspace-folder').dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     );
+    await settle(fixture);
+    expect(root(fixture).querySelector('[data-folder-panel]')).toBeNull();
+    expect(document.activeElement).toBe(button(fixture, '[data-folder-toggle] button'));
   });
 
-  it('moves the list when the folder field names an existing folder', () => {
-    vi.useFakeTimers();
-    api.workspacePickerList.mockImplementation((path?: string) =>
+  it('opens the folder tree at an existing folder named in the field', async () => {
+    api.hostDirectoryList.mockImplementation((path?: string) =>
       of({
         path: path ?? '/home',
         entries: [{ name: path === '/home/outra' ? 'novo' : 'antigo', type: 'directory' }],
         truncated: false,
-        home: '/home',
       })
     );
     const fixture = mount();
-    click(fixture, 'onboarding-workspace-folder-choose');
-    expect(root(fixture).querySelector('[data-testid="folder-browser-entry-antigo"]')).not.toBeNull();
     type(fixture, 'onboarding-workspace-folder', '/home/outra');
-    vi.advanceTimersByTime(250);
-    fixture.detectChanges();
-    expect(api.workspacePickerList).toHaveBeenLastCalledWith('/home/outra');
-    expect(root(fixture).querySelector('[data-testid="folder-browser-entry-novo"]')).not.toBeNull();
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home/outra');
+    expect(root(fixture).querySelector('[data-folder-row="/home/outra/novo"]')).not.toBeNull();
   });
 
   it('says why the folder was refused', async () => {
@@ -292,8 +306,9 @@ describe('DcfHarnessWorkspacesOnboardingComponent', () => {
       type(fixture, 'onboarding-workspace-folder', '/etc');
       await expect(service.complete()).resolves.toBe(false);
       fixture.detectChanges();
+      fixture.detectChanges();
 
-      const error = root(fixture).querySelector('[data-testid="onboarding-workspace-folder-error"]');
+      const error = field(fixture, 'onboarding-workspace-folder').querySelector('[role="alert"]');
       expect(error?.textContent, `status ${entry.status}`).toContain(entry.text);
       expect(input(fixture, 'onboarding-workspace-folder').value).toBe('/etc');
       expect(input(fixture, 'onboarding-workspace-name').value).toBe('etc');
