@@ -36,4 +36,7 @@ Behavior:
 - The parent keeps the menu entry across `closeEvent` (the shared menu closes before it emits
   `selectEvent`, so graph remembers the last menu context).
 
+The toolbar refresh icon button uses the kit tooltip `[ngx-decaf-tooltip]` and keeps its `aria-label` (no
+native `title`).
+
 Spec: `graph.component.spec.ts`; the read-only footer use is covered in `branch.component.spec.ts`.

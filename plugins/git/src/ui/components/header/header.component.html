@@ -10,7 +10,7 @@
       [ariaLabel]="'harness.git.header.showFileList' | translate"
       [attr.aria-pressed]="fileListOpen()"
       [attr.aria-label]="'harness.git.header.showFileList' | translate"
-      [title]="'harness.git.header.showFileList' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.header.showFileList' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="toggleFileList.emit()"
     >
       <ngx-decaf-icon name="file-diff" [size]="15" aria-hidden="true" />
@@ -23,7 +23,7 @@
       [className]="theme.iconButton"
       [ariaLabel]="'harness.git.selector.graph' | translate"
       [attr.aria-label]="'harness.git.selector.graph' | translate"
-      [title]="'harness.git.selector.graph' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.selector.graph' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="openGraph.emit()"
     >
       <ngx-decaf-icon name="git-branch" [size]="15" aria-hidden="true" />
@@ -94,7 +94,7 @@
       [ariaLabel]="'harness.git.menu.moreSettings' | translate"
       [attr.aria-haspopup]="'menu'"
       [attr.aria-label]="'harness.git.menu.moreSettings' | translate"
-      [title]="'harness.git.menu.moreSettings' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.menu.moreSettings' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="openMore.emit($any($event.currentTarget))"
     >
       <ngx-decaf-icon name="dots-vertical" [size]="16" aria-hidden="true" />

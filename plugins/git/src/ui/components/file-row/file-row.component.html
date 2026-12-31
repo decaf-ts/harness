@@ -2,7 +2,6 @@
 <div
   [class]="t.root + ' ' + (viewed() ? t.rootViewed : '') + ' ' + (active() ? t.rootActive : '')"
   data-testid="git-file-row"
-  [title]="title()"
   [attr.data-path]="file().path"
   [attr.data-letter]="file().letter"
   [attr.data-viewed]="viewed() || null"
@@ -17,6 +16,7 @@
     [className]="t.chevron"
     [ariaExpanded]="open()"
     [ariaLabel]="title()"
+    [ngx-decaf-tooltip]="{ text: title(), limit: 0, position: 'bottom' }"
     [attr.aria-expanded]="open()"
     [attr.aria-label]="title()"
     (clickEvent)="toggle.emit()"
@@ -29,7 +29,7 @@
     [unstyled]="true"
     data-testid="git-file-name"
     [className]="t.nameButton"
-    [title]="title()"
+    [ngx-decaf-tooltip]="{ text: title(), limit: 0, position: 'bottom' }"
     (clickEvent)="toggle.emit()"
   >
     <span [class]="t.icon"><ngx-decaf-icon [name]="iconOf(file().path)" [size]="13" aria-hidden="true" /></span>
@@ -38,7 +38,7 @@
       <span [class]="t.folder">{{ folder() }}</span>
     }
     @if (from(); as from) {
-      <span [class]="t.from" data-testid="git-file-from" [title]="from">← {{ from }}</span>
+      <span [class]="t.from" data-testid="git-file-from" [ngx-decaf-tooltip]="{ text: from, limit: 0, position: 'bottom' }">← {{ from }}</span>
     }
     <span [class]="t.meta">
       @if (tag(); as tag) {
@@ -67,8 +67,8 @@
     data-testid="git-file-comment"
     [className]="t.action"
     [ariaLabel]="'harness.git.comment.add' | translate"
+    [ngx-decaf-tooltip]="{ text: ('harness.git.comment.add' | translate), limit: 0, position: 'bottom' }"
     [attr.aria-label]="'harness.git.comment.add' | translate"
-    [title]="'harness.git.comment.add' | translate"
     (clickEvent)="commentRequest.emit()"
   >
     <ngx-decaf-icon name="message" [size]="13" aria-hidden="true" />
@@ -81,9 +81,9 @@
     [className]="t.action + ' ' + (viewed() ? t.actionPressed : '')"
     [ariaPressed]="viewed()"
     [ariaLabel]="'harness.git.fileMenu.markViewed' | translate"
+    [ngx-decaf-tooltip]="{ text: ('harness.git.fileMenu.markViewed' | translate), limit: 0, position: 'bottom' }"
     [attr.aria-pressed]="viewed()"
     [attr.aria-label]="'harness.git.fileMenu.markViewed' | translate"
-    [title]="'harness.git.fileMenu.markViewed' | translate"
     (clickEvent)="viewedChange.emit(!viewed())"
   >
     <span [class]="t.viewedDot" aria-hidden="true"></span>
@@ -97,8 +97,8 @@
       [className]="t.action"
       [disabled]="deleted()"
       [ariaLabel]="'harness.git.fileMenu.openFile' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.fileMenu.openFile' | translate), limit: 0, position: 'bottom' }"
       [attr.aria-label]="'harness.git.fileMenu.openFile' | translate"
-      [title]="'harness.git.fileMenu.openFile' | translate"
       (clickEvent)="openFile.emit()"
     >
       <ngx-decaf-icon name="arrow-up-right" [size]="13" aria-hidden="true" />
@@ -111,8 +111,8 @@
     data-testid="git-file-menu"
     [className]="t.action"
     [ariaLabel]="'harness.git.menu.label' | translate"
+    [ngx-decaf-tooltip]="{ text: ('harness.git.menu.label' | translate), limit: 0, position: 'bottom' }"
     [attr.aria-label]="'harness.git.menu.label' | translate"
-    [title]="'harness.git.menu.label' | translate"
     (clickEvent)="menuRequest.emit({ x: $any($event).clientX, y: $any($event).clientY })"
   >
     <ngx-decaf-icon name="dots-vertical" [size]="14" aria-hidden="true" />

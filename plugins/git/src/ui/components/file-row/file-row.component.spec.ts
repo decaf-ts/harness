@@ -54,8 +54,9 @@ describe("DcfHarnessGitFileRowComponent", () => {
     const row = one("git-file-row")!;
     expect(row.getAttribute("data-path")).toBe("src/app/new.ts");
     expect(row.getAttribute("data-letter")).toBe("A");
-    expect(row.getAttribute("title")).toBe("src/app/new.ts");
-    expect(one("git-file-name")?.getAttribute("title")).toBe("src/app/new.ts");
+    expect(row.hasAttribute("title")).toBe(false);
+    expect(one("git-file-name")?.hasAttribute("title")).toBe(false);
+    expect(one("git-file-name")?.classList.contains("dcf-tooltip-parent")).toBe(true);
     expect(one("git-file-toggle")).toBeTruthy();
     expect(one("git-file-name")?.textContent).toContain("new.ts");
     expect(one("git-file-name")?.textContent).toContain("src/app");
@@ -82,6 +83,21 @@ describe("DcfHarnessGitFileRowComponent", () => {
     const event = new MouseEvent("contextmenu", { bubbles: true, clientX: 10, clientY: 20 });
     row.dispatchEvent(event);
     expect(menus).toHaveLength(2);
+  });
+
+  it("[GP-C48] uses the kit tooltip on its icon-only buttons and leaves none behind when the row goes", () => {
+    mount(FILE, { canOpen: true });
+    for (const testid of ["git-file-toggle", "git-file-comment", "git-file-viewed", "git-file-open", "git-file-menu"]) {
+      const button = one(testid)!;
+      expect(button.hasAttribute("title"), testid).toBe(false);
+      expect(button.classList.contains("dcf-tooltip-parent"), testid).toBe(true);
+    }
+    const viewed = one("git-file-viewed")!;
+    viewed.dispatchEvent(new MouseEvent("mouseenter"));
+    fixture.detectChanges();
+    expect(viewed.querySelector(".dcf-tooltip")?.textContent).toBe("Mark as viewed");
+    fixture.destroy();
+    expect(document.querySelector(".dcf-tooltip")).toBeNull();
   });
 
   it("shows the rename origin and the status tag of a renamed file", () => {

@@ -25,7 +25,7 @@ and the workspace, who made it, changes not committed and last use under it (`[i
 - Changes are shown only when git read them; a failed read leaves the count out and nothing counts as unused.
 - The row menu (`ngx-decaf-harness-menu`) holds Open conversation, Open in (the applications of `open-in-app` while on
   and the worktree is a registered workspace), Copy path and Remove. The menu button is the kit icon button
-  (`harnessSettingsRowButtonClass`) named with `harness.git.worktrees.menu`. The menu offers no Remove for a checkout
+  (`harnessSettingsRowButtonClass`) named with `harness.git.worktrees.menu` (accessible name and kit tooltip). The menu offers no Remove for a checkout
   outside the worktrees folder.
 - Remove always asks first, naming branch, folder and the conversation when there is one, and saying when the
   conversations could not be read; it refuses to proceed while a conversation of that worktree is running. The

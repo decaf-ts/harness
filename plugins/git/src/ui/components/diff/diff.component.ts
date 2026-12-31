@@ -20,7 +20,7 @@ import {
 } from "@angular/core";
 import { DomSanitizer, type SafeResourceUrl } from "@angular/platform-browser";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, Dynamic } from "@decaf-ts/for-angular";
 import { HarnessFilePreviewComponent } from "@decaf-ts/harness-core/ui";
 import {
   DcfHarnessComposerInsertService,
@@ -159,6 +159,7 @@ function view(key: string, file: DiffFile): FileView {
     TranslatePipe,
     DcfButtonComponent,
     DcfIconComponent,
+    DcfTooltipDirective,
     DcfHarnessGitArtifactDiffComponent,
     DcfHarnessGitCommentBoxComponent,
     HarnessFilePreviewComponent,

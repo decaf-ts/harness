@@ -20,7 +20,7 @@
         [className]="t.refresh"
         [ariaLabel]="'harness.git.graph.refresh' | translate"
         [attr.aria-label]="'harness.git.graph.refresh' | translate"
-        [title]="'harness.git.graph.refresh' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.git.graph.refresh' | translate), limit: 0, position: 'bottom' }"
         (clickEvent)="refresh.emit()"
       >
         <ngx-decaf-icon name="refresh" [size]="14" aria-hidden="true" />

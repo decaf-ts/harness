@@ -17,7 +17,7 @@ import {
   untracked,
 } from "@angular/core";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, DcfSelectComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfSelectComponent, Dynamic, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuPoint, IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
@@ -58,7 +58,7 @@ type Menu = { readonly entry: GitGraphEntry; readonly point: IHarnessMenuPoint }
 @Component({
   selector: "ngx-decaf-harness-git-graph",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfSelectComponent, DcfHarnessMenuComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfSelectComponent, DcfHarnessMenuComponent, DcfTooltipDirective],
   templateUrl: "./graph.component.html",
   styleUrl: "./graph.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

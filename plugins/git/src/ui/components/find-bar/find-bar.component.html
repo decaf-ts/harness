@@ -23,7 +23,7 @@
       [disabled]="!total()"
       [ariaLabel]="'harness.git.find.prev' | translate"
       [attr.aria-label]="'harness.git.find.prev' | translate"
-      [title]="'harness.git.find.prev' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.find.prev' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="step.emit(-1)"
     >
       <ngx-decaf-icon name="chevron-up" [size]="13" aria-hidden="true" />
@@ -37,7 +37,7 @@
       [disabled]="!total()"
       [ariaLabel]="'harness.git.find.next' | translate"
       [attr.aria-label]="'harness.git.find.next' | translate"
-      [title]="'harness.git.find.next' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.find.next' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="step.emit(1)"
     >
       <ngx-decaf-icon name="chevron-down" [size]="13" aria-hidden="true" />
@@ -50,7 +50,7 @@
       data-testid="git-find-close"
       [ariaLabel]="'harness.git.find.close' | translate"
       [attr.aria-label]="'harness.git.find.close' | translate"
-      [title]="'harness.git.find.close' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.git.find.close' | translate), limit: 0, position: 'bottom' }"
       (clickEvent)="closeEvent.emit()"
     >
       <ngx-decaf-icon name="x" [size]="13" aria-hidden="true" />

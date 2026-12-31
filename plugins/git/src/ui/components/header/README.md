@@ -27,4 +27,8 @@ never paints over the neighbouring filter control. Below 480 px of the panel (`@
 `git-changes`) the base branch and arrow are hidden so only the current branch name uses the
 width; the base stays in the button `title` and `aria-label` (`base → branch`, plus upstream).
 
+Icon-only buttons (file list, graph and more) name themselves with the kit tooltip
+`[ngx-decaf-tooltip]` and keep their `aria-label`; they carry no native `title`. The branch button is not
+icon only and keeps its `title`/`aria-label` with `base → branch`.
+
 Spec: `header.component.spec.ts`.

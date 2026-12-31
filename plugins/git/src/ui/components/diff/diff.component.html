@@ -38,11 +38,11 @@
       <span [class]="theme.badge" role="status">{{ 'harness.git.redaction.banner' | translate }}</span>
     }
     @if (ref()) {
-      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" [disabled]="loading()" data-testid="git-diff-refresh" (clickEvent)="refresh()">
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.refresh' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.refresh' | translate), limit: 0, position: 'bottom' }" [disabled]="loading()" data-testid="git-diff-refresh" (clickEvent)="refresh()">
         <ngx-decaf-icon name="refresh" size="small" aria-hidden="true" />
       </ngx-decaf-button>
       @if (preview() && host?.openDiff) {
-        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.openTab' | translate" data-testid="git-diff-open-tab" (clickEvent)="openInTab()">
+        <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.openTab' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.diff.openTab' | translate), limit: 0, position: 'bottom' }" data-testid="git-diff-open-tab" (clickEvent)="openInTab()">
           <ngx-decaf-icon name="arrow-up-right" size="small" aria-hidden="true" />
         </ngx-decaf-button>
       }
@@ -58,7 +58,7 @@
       </ngx-decaf-button>
     }
     @if (preview()) {
-      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.close' | translate" data-testid="git-diff-close" (clickEvent)="closeEvent.emit()">
+      <ngx-decaf-button type="button" fill="clear" color="medium" size="small" shape="round" [ariaLabel]="'harness.git.diff.close' | translate" [ngx-decaf-tooltip]="{ text: ('harness.git.diff.close' | translate), limit: 0, position: 'bottom' }" data-testid="git-diff-close" (clickEvent)="closeEvent.emit()">
         <ngx-decaf-icon name="x" size="small" aria-hidden="true" />
       </ngx-decaf-button>
     }
@@ -142,7 +142,7 @@
                     data-testid="git-fold-up"
                     [ariaLabel]="'harness.git.diff.foldArrowUp' | translate"
                     [attr.aria-label]="'harness.git.diff.foldArrowUp' | translate"
-                    [title]="'harness.git.diff.foldArrowUp' | translate"
+                    [ngx-decaf-tooltip]="{ text: ('harness.git.diff.foldArrowUp' | translate), limit: 0, position: 'bottom' }"
                     (clickEvent)="revealFold(file.file, file.key, item.segment, 'up')"
                   >
                     <ngx-decaf-icon name="chevron-up" [size]="12" aria-hidden="true" />
@@ -167,7 +167,7 @@
                     data-testid="git-fold-down"
                     [ariaLabel]="'harness.git.diff.foldArrowDown' | translate"
                     [attr.aria-label]="'harness.git.diff.foldArrowDown' | translate"
-                    [title]="'harness.git.diff.foldArrowDown' | translate"
+                    [ngx-decaf-tooltip]="{ text: ('harness.git.diff.foldArrowDown' | translate), limit: 0, position: 'bottom' }"
                     (clickEvent)="revealFold(file.file, file.key, item.segment, 'down')"
                   >
                     <ngx-decaf-icon name="chevron-down" [size]="12" aria-hidden="true" />

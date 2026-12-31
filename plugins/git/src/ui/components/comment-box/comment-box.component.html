@@ -27,7 +27,7 @@
         [disabled]="!text().trim()"
         [ariaLabel]="'harness.git.comment.next' | translate"
         [attr.aria-label]="'harness.git.comment.next' | translate"
-        [title]="'harness.git.comment.next' | translate"
+        [ngx-decaf-tooltip]="{ text: ('harness.git.comment.next' | translate), limit: 0, position: 'bottom' }"
         (clickEvent)="add()"
       >
         <ngx-decaf-icon name="pencil" [size]="16" aria-hidden="true" />
@@ -41,7 +41,7 @@
         [disabled]="!text().trim() || sendDisabled()"
         [ariaLabel]="'harness.git.comment.send' | translate"
         [attr.aria-label]="'harness.git.comment.send' | translate"
-        [title]="(sendDisabled() ? 'harness.git.comment.noChat' : 'harness.git.comment.send') | translate"
+        [ngx-decaf-tooltip]="{ text: (sendDisabled() ? 'harness.git.comment.noChat' : 'harness.git.comment.send') | translate, limit: 0, position: 'bottom' }"
         (clickEvent)="send()"
       >
         <ngx-decaf-icon name="arrow-up" [size]="16" aria-hidden="true" />

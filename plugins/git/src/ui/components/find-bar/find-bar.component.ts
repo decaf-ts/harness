@@ -4,7 +4,7 @@
  */
 import { afterNextRender, ChangeDetectionStrategy, Component, ElementRef, inject, input, model, output } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent, Dynamic, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import { harnessGitFindBarTheme, type IHarnessGitFindBarTheme } from "./theme";
 
 /**
@@ -16,7 +16,7 @@ import { harnessGitFindBarTheme, type IHarnessGitFindBarTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-git-find-bar",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfInputFieldComponent, DcfTooltipDirective],
   templateUrl: "./find-bar.component.html",
   styleUrl: "./find-bar.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

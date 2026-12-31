@@ -15,7 +15,7 @@ import {
   output,
 } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, Dynamic, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./theme";
 
 /**
@@ -30,7 +30,7 @@ import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./th
 @Component({
   selector: "ngx-decaf-harness-git-comment-box",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTextAreaComponent, DcfTooltipDirective],
   templateUrl: "./comment-box.component.html",
   styleUrl: "./comment-box.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

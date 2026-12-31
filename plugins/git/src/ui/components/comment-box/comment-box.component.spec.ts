@@ -77,7 +77,12 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     field.dispatchEvent(new Event("input", { bubbles: true }));
     fixture.detectChanges();
     expect(one("git-comment-send")!.querySelector("button")!.hasAttribute("disabled")).toBe(true);
-    expect(one("git-comment-send")!.getAttribute("title")).toBe("No conversation on screen");
+    const send = one("git-comment-send")!;
+    expect(send.hasAttribute("title")).toBe(false);
+    expect(one("git-comment-next")!.hasAttribute("title")).toBe(false);
+    send.dispatchEvent(new MouseEvent("mouseenter"));
+    fixture.detectChanges();
+    expect(send.querySelector(".dcf-tooltip")?.textContent).toBe("No conversation on screen");
     one("git-comment-next")!.click();
     fixture.detectChanges();
     expect(added).toEqual(["keep this line"]);

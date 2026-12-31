@@ -4,7 +4,7 @@
  */
 import { ChangeDetectionStrategy, Component, computed, input, output } from "@angular/core";
 import { TranslatePipe } from "@ngx-translate/core";
-import { DcfButtonComponent, DcfIconComponent, Dynamic } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfIconComponent, Dynamic, DcfTooltipDirective } from "@decaf-ts/for-angular";
 import type { IHarnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import { harnessMenuPoint } from "@decaf-ts/harness-core/ui";
 import { numericCounts, type GitPanelFile } from "../../helpers/git-panel";
@@ -20,7 +20,7 @@ import { harnessGitFileRowTheme, type IHarnessGitFileRowTheme } from "./theme";
 @Component({
   selector: "ngx-decaf-harness-git-file-row",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfIconComponent, DcfTooltipDirective],
   templateUrl: "./file-row.component.html",
   styleUrl: "./file-row.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

@@ -13,4 +13,7 @@
 The input takes focus when the bar renders; previous and next are disabled while total is zero.
 The panel owns matching, expansion and scroll; the bar only emits.
 
+The previous, next and close icon buttons use the kit tooltip `[ngx-decaf-tooltip]` and keep their
+`aria-label` (no native `title`).
+
 Spec: `find-bar.component.spec.ts`.

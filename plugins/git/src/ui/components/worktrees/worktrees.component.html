@@ -53,6 +53,7 @@
                     size="small"
                     [className]="rowButtonClass"
                     [ariaLabel]="'harness.git.worktrees.menu' | translate: { name: branchLabel(row) }"
+                    [ngx-decaf-tooltip]="{ text: ('harness.git.worktrees.menu' | translate: { name: branchLabel(row) }), limit: 0, position: 'bottom' }"
                     [ariaExpanded]="menuFor() === row.worktree.path"
                     [ariaHasPopup]="'menu'"
                     data-testid="worktrees-menu-button"

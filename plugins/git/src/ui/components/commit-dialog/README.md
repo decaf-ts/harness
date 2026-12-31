@@ -39,4 +39,7 @@ shows unless the dialog body itself is narrower than 390 px; the branch button f
 (`max-w-full` inside the header row button, whose wrapper shrinks with `min-w-0` and is clipped by
 `overflow-hidden`).
 
+The Generate icon button uses the kit tooltip `[ngx-decaf-tooltip]` and keeps its `aria-label` (no native
+`title`).
+
 Spec: `commit-dialog.component.spec.ts`.

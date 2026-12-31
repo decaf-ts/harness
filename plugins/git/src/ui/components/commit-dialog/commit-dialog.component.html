@@ -60,7 +60,7 @@
           [ariaLabel]="'harness.git.commitDialog.generate' | translate"
           [attr.aria-busy]="suggesting()"
           [attr.aria-label]="'harness.git.commitDialog.generate' | translate"
-          [title]="'harness.git.commitDialog.generate' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.git.commitDialog.generate' | translate), limit: 0, position: 'bottom' }"
           (clickEvent)="generate()"
         >
           <ngx-decaf-icon name="sparkles" [size]="15" aria-hidden="true" />

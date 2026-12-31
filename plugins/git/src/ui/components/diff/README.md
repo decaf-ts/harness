@@ -48,4 +48,7 @@ Contracts:
   secrets stay hidden while it cannot be read.
 - The HTML frame keeps its static `sandbox` attribute; never bind it.
 
+Icon-only buttons (refresh, open in tab, close, fold arrows) name themselves with the kit tooltip
+`[ngx-decaf-tooltip]` and keep their `aria-label`; no native `title` is used.
+
 Spec: `diff.component.spec.ts`.

@@ -36,6 +36,7 @@ import { TranslateService } from "@ngx-translate/core";
 import {
   DcfButtonComponent,
   DcfIconComponent,
+  DcfTooltipDirective,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -133,6 +134,7 @@ function pathKey(path: string): string {
     RouterLink,
     DcfButtonComponent,
     DcfIconComponent,
+    DcfTooltipDirective,
     DcfTranslatePipe,
     DcfHarnessModalComponent,
     DcfHarnessModalSectionComponent,
