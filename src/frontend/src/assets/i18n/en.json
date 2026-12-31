@@ -924,6 +924,7 @@
         "audit": "Audit trail of plugin and creator changes with an exportable log.",
         "board": "Task board, intake sources, and agent/workflow routing.",
         "board-github": "Imports GitHub issues into board tasks and mirrors progress.",
+        "board-gitlab": "Imports GitLab issues into board tasks and mirrors agent progress.",
         "board-jira": "Imports Jira issues into board tasks and mirrors agent progress.",
         "cost": "Cost attribution and budget meters per project, task, and agent.",
         "creator": "Request, plan, approve, apply, and roll back plugin changes.",

@@ -30,6 +30,7 @@ const DEFAULT_PLUGINS = [
   "@decaf-ts/harness-audit",
   "@decaf-ts/harness-board",
   "@decaf-ts/harness-board-github",
+  "@decaf-ts/harness-board-gitlab",
   "@decaf-ts/harness-board-jira",
   "@decaf-ts/harness-usage",
   "@decaf-ts/harness-creator",

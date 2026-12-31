@@ -23,6 +23,10 @@ import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowServi
 import { SchedulerLease } from "../../../../src/backend/core/schedule/schedulerLease";
 import { BoardSourceError } from "../../../../src/backend/core/task/errors";
 import type { ExternalTaskInput } from "../../../../src/backend/core/task/types";
+import {
+  GitlabBoardSourceProvider,
+  type GitlabListClient,
+} from "../../../../plugins/board-gitlab/src/provider";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -810,6 +814,144 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
     const result = await sync.sync("jira", {});
     expect(result.skipped).toBe(8);
     expect(loads).toBe(1);
+  });
+
+  it("GitLab is read and written as the others", async () => {
+    const events: Array<{ iid: number; event: string }> = [];
+    let state = "opened";
+    const client: GitlabListClient = {
+      async issuesPage() {
+        return {
+          last: true,
+          issues: [
+            {
+              iid: 7,
+              title: "GitLab issue",
+              description: "from GitLab",
+              state: "opened",
+              web_url: "https://gitlab.example/group/app/-/issues/7",
+              references: { full: "group/app#7" },
+              labels: ["bug"],
+              user_notes_count: 2,
+              updated_at: "2026-12-29T12:00:00.000Z",
+            },
+          ],
+        };
+      },
+      async issue() {
+        return { iid: 7, state };
+      },
+      async setState(iid, event) {
+        events.push({ iid, event });
+        state = event === "close" ? "closed" : "opened";
+      },
+    };
+    const provider = new GitlabBoardSourceProvider(client, {
+      secretResolver: { async resolve() { return "gl-token"; } },
+    });
+    stops.push(unit.sources.register(provider));
+    await save("gitlab", {
+      baseUrl: "https://gitlab.example",
+      projectPath: "group/app",
+      statusMap: [{ from: "open", columnId: "todo", action: "none" }],
+      direction: "both",
+      writeStatus: true,
+      statusBack: [{ columnId: "in_progress", to: "closed" }],
+    });
+
+    const result = await sync.sync("gitlab", {});
+    expect(result.imported).toHaveLength(1);
+    const card = result.imported[0];
+    expect(card).toMatchObject({
+      source: "gitlab",
+      externalId: "group/app#7",
+      title: "GitLab issue",
+      status: "todo",
+      externalStatus: "open",
+      labels: ["bug"],
+    });
+
+    const agent = await profiles.create({
+      name: "GitLab worker",
+      persona: "Works on tasks.",
+      provider: "mock",
+      model: "mock-model",
+      tools: [],
+    });
+    await unit.tasks.setRoute(card.id, { agentProfileId: agent.id });
+    const release = sync.useSurface();
+    const stop = sync.start();
+    try {
+      await flow.move(card.id, "in_progress", {
+        by: "person",
+        column: {
+          id: "in_progress",
+          status: "in_progress",
+          title: "In progress",
+          origin: "core",
+        },
+      });
+      for (let turn = 0; turn < 1000 && events.length === 0; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(events).toEqual([{ iid: 7, event: "close" }]);
+      let rows: Awaited<ReturnType<typeof sync.log>>["rows"] = [];
+      for (let turn = 0; turn < 1000; turn += 1) {
+        rows = (
+          await sync.log("gitlab", { page: 1, limit: 100 })
+        ).rows.filter((row) => row.direction === "push");
+        if (rows.some((row) => row.outcome === "written")) break;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(rows.map((row) => row.outcome)).toEqual(["written"]);
+      expect((await unit.tasks.get(card.id)).externalStatus).toBe("closed");
+    } finally {
+      release();
+      await stop();
+    }
+  });
+
+  it("only the issues with the labels of the person are read", async () => {
+    const asked: Array<string[] | undefined> = [];
+    const client: GitlabListClient = {
+      async issuesPage(input) {
+        asked.push(input.labels);
+        return {
+          last: true,
+          issues: [
+            {
+              iid: 1,
+              title: "Has both",
+              state: "opened",
+              references: { full: "group/app#1" },
+            },
+            {
+              iid: 2,
+              title: "Has one",
+              state: "opened",
+              references: { full: "group/app#2" },
+            },
+          ],
+        };
+      },
+    };
+    const provider = new GitlabBoardSourceProvider(client, {
+      secretResolver: { async resolve() { return "gl-token"; } },
+    });
+    stops.push(unit.sources.register(provider));
+    await save("gitlab", {
+      baseUrl: "https://gitlab.example",
+      projectPath: "group/app",
+      labels: ["bug", "urgent"],
+      statusMap: [{ from: "open", columnId: "todo", action: "none" }],
+    });
+
+    const result = await sync.sync("gitlab", {});
+    expect(asked).toEqual([["bug", "urgent"]]);
+    expect(result.imported.map((card) => card.externalId)).toEqual([
+      "group/app#1",
+      "group/app#2",
+    ]);
   });
 
   it("passes a non-text first argument of log to the logger", async () => {

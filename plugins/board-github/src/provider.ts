@@ -35,6 +35,7 @@ export interface GithubListClient {
     page: number;
     state: "open" | "closed" | "all";
     since?: number;
+    labels?: string[];
   }): Promise<{ issues: GithubIssue[]; last: boolean }>;
   getRepository?(): Promise<unknown>;
   /** Adds a comment to one issue of the repository. */
@@ -57,9 +58,9 @@ export interface GithubListClient {
 /**
  * @description GitHub service with one page of issue rows as the API answers it.
  * @summary `issuesPage` reads `/repos/<owner>/<repo>/issues` ordered by
- * updated desc, 100 per page and with `since` in ISO, drops pull requests and
- * maps each issue with `mapIssue`; `last` is true when the raw answer had
- * fewer than 100 rows before pull requests were taken out. `issueState` reads
+ * updated desc, 100 per page, with `since` in ISO and `labels` joined by
+ * commas, drops pull requests and maps each issue; `last` is true when the raw
+ * answer had fewer than 100 rows before pull requests were taken out. `issueState` reads
  * `/repos/<owner>/<repo>/issues/<number>` for `open` or `closed`, and
  * `setState` PATCHes that issue with `{ state, state_reason }`.
  * @class BoardGithubService
@@ -69,13 +70,14 @@ export interface GithubListClient {
 export class BoardGithubService extends GithubService {
   /**
    * @description One page of GitHub issues, pull requests left out.
-   * @param {{ page: number; state: "open" | "closed" | "all"; since?: number }} input - page number, state filter and last update epoch ms.
+   * @param {{ page: number; state: "open" | "closed" | "all"; since?: number; labels?: string[] }} input - page number, state filter, last update epoch ms and the labels an issue must carry.
    * @returns {Promise<{ issues: GithubIssue[]; last: boolean }>} mapped issues and whether this was the last page.
    */
   async issuesPage(input: {
     page: number;
     state: "open" | "closed" | "all";
     since?: number;
+    labels?: string[];
   }): Promise<{ issues: GithubIssue[]; last: boolean }> {
     try {
       const response = await this.client.get(`${this.repoPath()}/issues`, {
@@ -87,6 +89,9 @@ export class BoardGithubService extends GithubService {
           page: input.page,
           ...(input.since !== undefined
             ? { since: new Date(input.since).toISOString() }
+            : {}),
+          ...(Array.isArray(input.labels) && input.labels.length
+            ? { labels: input.labels.join(",") }
             : {}),
         },
       });
@@ -290,6 +295,10 @@ function mapPriority(labels: unknown): TaskPriority | undefined {
  * console.log((await provider.intake()).length);
  * ```
  */
+function filterLabels(config: Record<string, unknown>): string[] {
+  return labelsOf(config.labels);
+}
+
 function mergedConfig(scope?: BoardIntakeScope): Record<string, unknown> {
   return {
     ...((scope?.integration?.binding?.config ?? {}) as Record<string, unknown>),
@@ -540,7 +549,8 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
    * scoped pull (resolving the credential secret internally, the vault before
    * the environment), or from the global `devops.github` environment settings
    * when `scope` is omitted. Reads up to 10 pages of 100 issues through
-   * `issuesPage`, stopping at the last page. `externalId` is
+   * `issuesPage`, passing the configured labels (an issue enters only with
+   * all of them) and stopping at the last page. `externalId` is
    * `<owner>/<repo>#<number>` when the repository is known.
    * @param {BoardIntakeScope} [scope] - resolved project/workspace bindings
    * for a scoped pull; omitted for an unscoped pull.
@@ -558,6 +568,7 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
     const owner = asText(config.owner);
     const repo = asText(config.repo);
     const state = this.stateOf(scope);
+    const labels = filterLabels(config);
     const tasks: ExternalTaskInput[] = [];
     if (typeof client.issuesPage === "function") {
       const since =
@@ -569,6 +580,7 @@ export class GithubBoardSourceProvider implements BoardSourceProvider {
           page,
           state,
           ...(since !== undefined ? { since } : {}),
+          ...(labels.length ? { labels } : {}),
         });
         const issues = Array.isArray(result?.issues) ? result.issues : [];
         for (const issue of issues as unknown as Array<Record<string, any>>) {

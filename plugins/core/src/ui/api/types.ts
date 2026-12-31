@@ -77,11 +77,11 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
  * @description Where a task was created or imported from.
  * @summary `local` tasks are authored in the harness; `jira` and `github`
  * tasks arrive through a board source provider.
- * @typedef {('local'|'jira'|'github')} TaskSource
+ * @typedef {('local'|'jira'|'github'|'gitlab')} TaskSource
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
  */
-export type TaskSource = 'local' | 'jira' | 'github';
+export type TaskSource = 'local' | 'jira' | 'github' | 'gitlab';
 
 /**
  * @description Kind of a relationship between two tasks in the dependency graph.
@@ -1104,6 +1104,12 @@ export interface BoardSourceConfig {
   owner?: string;
   /** Repository name. */
   repo?: string;
+  /** Project path of the GitLab source (`group/sub/name`). */
+  projectPath?: string;
+  /** Labels an issue must carry; at most 10. Default `[]`. */
+  labels?: string[];
+  /** The person said the server is inside their own network. Default false. */
+  network: boolean;
   /** Issue states read; defaults to `"all"`. */
   state?: "open" | "all";
   /** 0 reads only by hand; else 1 to 1440. */
@@ -1132,6 +1138,10 @@ export interface BoardSourceConfig {
 export interface BoardSourceSettingsView {
   sourceId: string;
   title: string;
+  /** Group of the list of integrations the source is shown under. */
+  group: "tickets" | "code" | "other";
+  /** Package of the plugin of the source, so the page can turn it on. */
+  plugin?: string;
   /** The plugin of the source is on. */
   on: boolean;
   binding?: {

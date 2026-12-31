@@ -84,6 +84,8 @@ export interface ExternalTaskInput {
   externalStatus?: string;
   /** Labels of the ticket. */
   labels?: string[];
+  /** Number of comments the ticket has. */
+  comments?: number;
   /** When the ticket was last updated, in epoch milliseconds. */
   updatedAt?: number;
 }
@@ -136,6 +138,9 @@ export interface BoardSourceConfig {
   jql?: string;
   owner?: string;
   repo?: string;
+  projectPath?: string;
+  labels?: string[];
+  network: boolean;
   state?: "open" | "all";
   everyMinutes: number;
   direction: "pull" | "both" | "push";
@@ -216,7 +221,7 @@ export interface BoardSourceProvider {
   readonly id: string;
   readonly title: string;
   readonly provider: string;
-  readonly source: "jira" | "github" | "local";
+  readonly source: "jira" | "github" | "gitlab" | "local";
   readonly pluginId?: string;
   /**
    * @description Pull and normalize external items.

@@ -46,19 +46,16 @@ import type { CostService } from "../cost/CostService";
 import { rowsOfTree, sumCost } from "../task/cost";
 import type { TaskFlowService } from "../task/TaskFlowService";
 import {
+  BOARD_SOURCES,
   readSourceConfig,
   sourceConfigOf,
   type BoardSourceConfig,
+  type BoardSourceGroup,
 } from "./sources";
 import type {
   BoardIntakeScope,
   BoardSourceProvider,
 } from "./types";
-
-const BUILTIN_SOURCES: ReadonlyArray<{ id: string; title: string }> = [
-  { id: "jira", title: "Jira" },
-  { id: "github", title: "GitHub" },
-];
 
 const MAX_ERROR_CHARS = 300;
 const GIVE_KEY_FIRST = "Give the key first";
@@ -72,6 +69,10 @@ const GIVE_ADDRESS_AND_KEY_FIRST = "Give the address and the key first";
 export interface BoardSourceSettingsView {
   sourceId: string;
   title: string;
+  /** Group of the list of integrations the source is shown under. */
+  group: BoardSourceGroup;
+  /** Package of the plugin of the source, so the page can turn it on. */
+  plugin?: string;
   /** The plugin of the source is on. */
   on: boolean;
   binding?: {
@@ -514,7 +515,7 @@ export class BoardSyncService extends Service {
       throw new BoardSourceError("A board source id is required", 404);
     }
     if (
-      BUILTIN_SOURCES.some((entry) => entry.id === id) ||
+      BOARD_SOURCES.some((entry) => entry.id === id) ||
       this.sources().get(id)
     ) {
       return id;
@@ -523,21 +524,41 @@ export class BoardSyncService extends Service {
   }
 
   private titleOf(sourceId: string): string {
-    const builtin = BUILTIN_SOURCES.find((entry) => entry.id === sourceId);
+    const builtin = BOARD_SOURCES.find((entry) => entry.id === sourceId);
     if (builtin) return builtin.title;
     return this.sources().get(sourceId)?.title ?? sourceId;
   }
 
-  private visibleSources(): Array<{ id: string; title: string }> {
+  private visibleSources(): Array<{
+    id: string;
+    title: string;
+    group: BoardSourceGroup;
+    plugin?: string;
+  }> {
+    const known: Array<{
+      id: string;
+      title: string;
+      group: BoardSourceGroup;
+      plugin?: string;
+    }> = BOARD_SOURCES.map((entry) => ({
+      id: entry.id,
+      title: entry.title,
+      group: entry.group,
+      plugin: entry.plugin,
+    }));
     const registered = this.sources()
       .list()
-      .filter((entry) => !BUILTIN_SOURCES.some((builtin) => builtin.id === entry.id))
-      .map((entry) => ({ id: entry.id, title: entry.title }));
-    return [...BUILTIN_SOURCES, ...registered];
+      .filter((entry) => !BOARD_SOURCES.some((builtin) => builtin.id === entry.id))
+      .map((entry) => ({
+        id: entry.id,
+        title: entry.title,
+        group: "other" as BoardSourceGroup,
+      }));
+    return [...known, ...registered];
   }
 
-  private configOf(raw: unknown): BoardSourceConfig {
-    return sourceConfigOf(raw);
+  private configOf(raw: unknown, sourceId?: string): BoardSourceConfig {
+    return sourceConfigOf(raw, sourceId);
   }
 
   private async rowsOf(
@@ -560,12 +581,16 @@ export class BoardSyncService extends Service {
   private async viewOf(
     sourceId: string,
     title: string,
+    group: BoardSourceGroup,
+    plugin: string | undefined,
     binding: IntegrationBindingView | undefined,
     ...args: MaybeContextualArg<any>
   ): Promise<BoardSourceSettingsView> {
     const view: BoardSourceSettingsView = {
       sourceId,
       title,
+      group,
+      ...(plugin ? { plugin } : {}),
       on: Boolean(this.sources().get(sourceId)),
       statuses: [],
     };
@@ -580,7 +605,7 @@ export class BoardSyncService extends Service {
           ? { projectId: binding.scopeId }
           : {}),
         enabled: binding.enabled !== false,
-        config: this.configOf(binding.config),
+        config: this.configOf(binding.config, sourceId),
         keySaved,
       };
     }
@@ -748,8 +773,9 @@ export class BoardSyncService extends Service {
 
   /**
    * @description Settings of every source in a scope.
-   * @summary Always answers `jira` and `github`, then any other registered
-   * source. `binding` is the project's own when a project is asked and it has
+   * @summary Always answers the whole list of what the program knows
+   * (`BOARD_SOURCES`: `jira`, `github`, `gitlab`), also while the plugin of a
+   * source is off, then any other registered source. `binding` is the project's own when a project is asked and it has
    * one, else the organization's (with no `projectId`); when no project is
    * asked, the organization's.
    * @param {{ projectId?: string }} [scope] - project whose settings are asked; absent asks the organization.
@@ -780,7 +806,14 @@ export class BoardSyncService extends Service {
           (row) => row.provider.toLowerCase() === source.id.toLowerCase()
         );
       lines.push(
-        await this.viewOf(source.id, source.title, binding, ...args)
+        await this.viewOf(
+          source.id,
+          source.title,
+          source.group,
+          source.plugin,
+          binding,
+          ...args
+        )
       );
     }
     return lines;
@@ -795,7 +828,7 @@ export class BoardSyncService extends Service {
    * config, and only at the end writes `enabled`. A failure in the middle
    * leaves `enabled` as it was. `enabled: true` with no key saved refuses with
    * `400` "Give the key first".
-   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} sourceId - `jira`, `github`, `gitlab` or a registered source.
    * @param {BoardSourceSaveInput} input - scope, enabled, config and optional key.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<BoardSourceSettingsView>} the saved line.
@@ -818,7 +851,7 @@ export class BoardSyncService extends Service {
       if (typeof input.enabled !== "boolean") {
         throw new BoardSourceError('The "enabled" field must be true or false');
       }
-      const config = readSourceConfig(input.config);
+      const config = readSourceConfig(input.config, id);
       let key: string | undefined;
       if (input.key !== undefined && input.key !== null) {
         if (typeof input.key !== "string") {
@@ -905,7 +938,15 @@ export class BoardSyncService extends Service {
               ...args
             );
       await this.reapply(...args).catch(() => undefined);
-      return await this.viewOf(id, this.titleOf(id), saved, ...args);
+      const meta = BOARD_SOURCES.find((entry) => entry.id === id);
+      return await this.viewOf(
+        id,
+        this.titleOf(id),
+        meta?.group ?? "other",
+        meta?.plugin,
+        saved,
+        ...args
+      );
     } catch (error: unknown) {
       if (error instanceof BoardSourceError && error.code === 404 && !keyForMask) {
         throw new BoardSourceError(this.masked(error.message), 404);
@@ -946,7 +987,7 @@ export class BoardSyncService extends Service {
    * @description Forget the connection of one source in a scope.
    * @summary Deletes the integration binding, the credential binding and the
    * key of the vault. The cards already imported stay.
-   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} sourceId - `jira`, `github`, `gitlab` or a registered source.
    * @param {{ projectId?: string }} [scope] - project whose connection is forgotten; absent is the organization.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<{ removed: boolean }>} whether a binding existed.
@@ -1032,7 +1073,7 @@ export class BoardSyncService extends Service {
    * scope. No binding or no key saved answers `ok: false` with "Give the
    * address and the key first". It creates nothing, and the reason it answers
    * is masked and cut at 300 characters.
-   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} sourceId - `jira`, `github`, `gitlab` or a registered source.
    * @param {{ projectId?: string }} [scope] - project whose connection is tested; absent is the organization.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<{ ok: boolean; why?: string }>} whether the source answered.
@@ -1271,7 +1312,7 @@ export class BoardSyncService extends Service {
       integration = undefined;
     }
     if (!integration || integration.binding.enabled === false) return undefined;
-    const config = sourceConfigOf(integration.binding.config);
+    const config = sourceConfigOf(integration.binding.config, sourceId);
     const scope: BoardIntakeScope = {
       organizationId: integration.binding.organizationId,
       ...(task.projectId ? { projectId: task.projectId } : {}),
@@ -1849,7 +1890,7 @@ export class BoardSyncService extends Service {
       let config = sourceConfigOf({});
       if (integration) {
         bindingId = integration.binding.id;
-        config = sourceConfigOf(integration.binding.config);
+        config = sourceConfigOf(integration.binding.config, id);
       }
       if (config.direction === "push") {
         await this.record(
@@ -2113,7 +2154,7 @@ export class BoardSyncService extends Service {
         ? { workspaceId: scope.workspaceId }
         : {}),
       integration,
-      config: sourceConfigOf(integration.binding.config),
+      config: sourceConfigOf(integration.binding.config, provider.id),
     };
     if (integration.credential) {
       out.credential = {
@@ -2130,7 +2171,7 @@ export class BoardSyncService extends Service {
    * @summary Rows are the newest first. `page` is a whole number from 1 and
    * `limit` from 1 to 200; else `400`. With `projectId`, the rows of the
    * binding the scope resolves to are answered.
-   * @param {string} sourceId - `jira`, `github` or a registered source.
+   * @param {string} sourceId - `jira`, `github`, `gitlab` or a registered source.
    * @param {BoardSyncLogQuery} query - project, page and limit.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<{ rows: BoardSyncRow[]; total: number }>} the page of rows and the total before the cut.

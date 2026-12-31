@@ -571,7 +571,9 @@ export class BoardService extends Service {
       : undefined;
     const binding = intakeScope?.integration?.binding;
     const bindingId = binding?.id ?? "";
-    const config = binding ? sourceConfigOf(binding.config) : sourceConfigOf({});
+    const config = binding
+      ? sourceConfigOf(binding.config, sourceId)
+      : sourceConfigOf({}, sourceId);
     const columnScope = scopeProjectId ? { projectId: scopeProjectId } : {};
     const log = this.syncService();
     const first =

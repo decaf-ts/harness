@@ -93,9 +93,9 @@ export type TaskPriority = (typeof TASK_PRIORITIES)[number];
  * @description Origin of a task row.
  * @summary `local` tasks are authored in the harness board; `jira` and
  * `github` rows are imported by their board-source plugins.
- * @typedef {('local'|'jira'|'github')} TaskSource
+ * @typedef {('local'|'jira'|'github'|'gitlab')} TaskSource
  */
-export type TaskSource = "local" | "jira" | "github";
+export type TaskSource = "local" | "jira" | "github" | "gitlab";
 
 /**
  * @description Kind of an edge in the task graph.
