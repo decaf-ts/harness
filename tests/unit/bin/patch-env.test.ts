@@ -103,17 +103,18 @@ describe("patch-env.mjs", () => {
     expect(output).toContain("host: 'api.example.com:8443'");
   });
 
-  it("mirrors the server auth token when HARNESS_API_TOKEN is empty", () => {
+  it("writes an empty apiToken whatever the server auth token holds", () => {
     const dir = prepareProject({
       envFile: { HARNESS__AUTH__TOKEN: "server-token" },
     });
 
     const output = runScript(dir);
 
-    expect(output).toContain("apiToken: 'server-token'");
+    expect(output).toContain("apiToken: ''");
+    expect(output).not.toContain("server-token");
   });
 
-  it("keeps an explicit HARNESS_API_TOKEN over the server auth token", () => {
+  it("writes an empty apiToken whatever HARNESS_API_TOKEN holds", () => {
     const dir = prepareProject({
       envFile: {
         HARNESS__AUTH__TOKEN: "server-token",
@@ -123,7 +124,9 @@ describe("patch-env.mjs", () => {
 
     const output = runScript(dir);
 
-    expect(output).toContain("apiToken: 'client-token'");
+    expect(output).toContain("apiToken: ''");
+    expect(output).not.toContain("client-token");
+    expect(output).not.toContain("server-token");
   });
 
   it("reports an unresolved placeholder and leaves the generated file untouched", () => {

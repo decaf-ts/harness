@@ -74,3 +74,23 @@ export type {
 } from "./onboarding";
 export { generalSettingsValues } from "../shared/settings";
 export type { GeneralSettingsField, GeneralSettingsValues } from "../shared/settings";
+export { AccountSignInForm } from "../shared/models/AccountSignInForm";
+export { AccountTokenForm } from "../shared/models/AccountTokenForm";
+export { AUTH_SESSION_TIMEOUT_MS, DcfHarnessAuthService, HARNESS_AUTH_APP, HARNESS_AUTH_RECHECK } from "./services/auth.service";
+export type { HarnessAuthApp, HarnessAuthState, HarnessAuthTokenStore } from "./services/auth.service";
+export {
+  ACCOUNT_SIGN_IN_ERROR_EVENT,
+  ACCOUNT_SIGN_IN_HANDLERS,
+  ACCOUNT_TOKEN_ERROR_EVENT,
+  ACCOUNT_TOKEN_HANDLERS,
+  SignInHandler,
+  SignInTokenHandler,
+  createAccount,
+  signOutAccount,
+} from "./handlers/account.handler";
+export type { SignInErrorKind } from "./handlers/account.handler";
+export type {
+  HarnessAuthLogoutView,
+  HarnessAuthSessionView,
+  HarnessAuthUsernameView,
+} from "./api/harness-api.service";

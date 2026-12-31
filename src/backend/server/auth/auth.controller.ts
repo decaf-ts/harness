@@ -141,14 +141,15 @@ export class AuthController {
     const accounts = this.accounts();
     const visitor = remoteVisitorOf(request as never);
     const bearerOk = hasBearerToken(request as never);
+    const token = accountDoorConfig().token.length > 0;
     if (!accounts) {
-      sendJson(response, 200, { admitted: true, account: false, session: false });
+      sendJson(response, 200, { admitted: true, account: false, session: false, token });
       return;
     }
     const state = await accounts.state();
     if (state.kind === "error") {
       if (visitor || bearerOk) {
-        sendJson(response, 200, { admitted: true, account: false, session: false });
+        sendJson(response, 200, { admitted: true, account: false, session: false, token });
         return;
       }
       sendError(response, 503, "The account record cannot be read", "Service Unavailable");
@@ -165,6 +166,7 @@ export class AuthController {
       admitted,
       account: state.kind === "account",
       session: Boolean(signedInKey),
+      token,
     };
     if (admitted && state.kind === "account") body.username = state.account.username;
     sendJson(response, 200, body);

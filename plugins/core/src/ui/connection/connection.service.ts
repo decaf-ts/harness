@@ -17,6 +17,7 @@ import {
 import { Logging } from "@decaf-ts/logging";
 import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "../api/harness-api.service";
 import { HarnessPreferencesService } from "../preferences/harness-preferences.service";
+import { HARNESS_AUTH_RECHECK } from "../services/auth.service";
 import type { HarnessPluginConnection } from "../plugin/plugin";
 import type { ConnectionAdapter } from "./ConnectionAdapter";
 import { ReadCache } from "./ReadCache";
@@ -70,6 +71,7 @@ export class DcfHarnessConnectionService {
   private readonly baseUrl = inject(HARNESS_UI_API_BASE);
   private readonly token = inject(HARNESS_UI_API_TOKEN, { optional: true });
   private readonly preferences = inject(HarnessPreferencesService);
+  private readonly authRecheck = inject(HARNESS_AUTH_RECHECK, { optional: true });
   private readonly document = inject(DOCUMENT);
   private readonly reads = inject(HARNESS_READS);
   private readonly stored = this.preferences.loaded.then(() => this.preferences.general().connection);
@@ -122,6 +124,7 @@ export class DcfHarnessConnectionService {
       adapter = new ConnectionAdapter(type, {
         baseUrl: this.baseUrl,
         ...(this.token ? { token: this.token } : {}),
+        ...(this.authRecheck ? { onDropped: this.authRecheck } : {}),
       });
       this.adapters.set(key, adapter);
       // During the wait the adapter stays observed: a page seen before the wait ends never rests it.

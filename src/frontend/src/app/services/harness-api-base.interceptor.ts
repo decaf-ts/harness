@@ -39,5 +39,23 @@ export const harnessApiBaseInterceptor: HttpInterceptorFn = (request, next) => {
       setHeaders: { Authorization: `Bearer ${token}` },
     });
   }
+  if (requestIsCrossOrigin(forwarded.url)) {
+    forwarded = forwarded.clone({ withCredentials: true });
+  }
   return next(forwarded);
 };
+
+/** Whether the request leaves the origin of the page, so its cookies ride along. */
+function requestIsCrossOrigin(url: string): boolean {
+  const location = (
+    globalThis as {
+      location?: { origin?: string; href?: string };
+    }
+  ).location;
+  if (!location?.origin || location.origin === "null") return false;
+  try {
+    return new URL(url, location.href).origin !== location.origin;
+  } catch {
+    return false;
+  }
+}

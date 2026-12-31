@@ -12,6 +12,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   computed,
   inject,
 } from "@angular/core";
@@ -27,7 +28,7 @@ import {
   NgxMenuService,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessThemeModeComponent, menuFooterActions } from "@decaf-ts/harness-core/ui/common";
-import { setHarnessApiToken } from "../../services/harness-api.client";
+import { DcfHarnessAuthService, signOutAccount } from "@decaf-ts/harness-core/ui/shell";
 import type { IShellMenuFooterTheme } from "./theme";
 import {
   shellMenuFooterLangToggleTheme,
@@ -64,6 +65,11 @@ export class ShellMenuFooterComponent {
   /** Shared menu state; `collapsed()` drives the icon-only rail presentation. */
   private readonly menuService = inject(NgxMenuService);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly auth = inject(DcfHarnessAuthService);
+
+  /** Whether there is a session or a saved token: the sign-out button shows only then. */
+  protected readonly signedIn = this.auth.signedIn;
 
   /** Icon buttons the plugins put on the line of Log out. */
   protected readonly actions = menuFooterActions;
@@ -127,11 +133,10 @@ export class ShellMenuFooterComponent {
   }
 
   /**
-   * @description Clears the stored bearer token and opens the login page.
+   * @description Signs out through the core handler: ends the session, clears the saved token and shows the login screen.
    * @returns {void}
    */
   protected handleLogout(): void {
-    setHarnessApiToken(undefined);
-    void this.router.navigateByUrl("/login");
+    void signOutAccount(this.injector);
   }
 }

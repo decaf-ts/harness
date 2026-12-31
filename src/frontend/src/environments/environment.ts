@@ -17,7 +17,7 @@ export const Environment = LoggedEnvironment.accumulate({
     baseUrl: '',
   },
   client: {
-    apiToken: 'Almeirim_13!',
+    apiToken: '',
     pluginUiBase: '',
     pluginAssetBase: '',
     pluginStylesheetOrigins: '',

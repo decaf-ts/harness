@@ -1,4 +1,8 @@
 {
+  "common": {
+    "show_password": "Show password",
+    "hide_password": "Hide password"
+  },
   "goal": {
     "phase": {
       "active": "Ongoing Goal",
@@ -2729,9 +2733,27 @@
     "projects": "Projects"
   },
   "login": {
+    "title": "Sign in",
+    "subtitle": "Use the account of this computer or an access token.",
+    "username": "User name",
+    "password": "Password",
     "token": "Access token",
     "token_placeholder": "Paste your access token",
-    "submit": "Sign in"
+    "submit": "Sign in",
+    "tokenButton": "Sign in with a token",
+    "tokenTitle": "Sign in with a token",
+    "accountMissing": {
+      "before": "Create the account on the computer that runs the harness with",
+      "after": "."
+    },
+    "unreadable": "The account cannot be read on this computer. Try again after fixing the account record.",
+    "error": {
+      "wrong": "The user name or password is wrong.",
+      "limited": "Too many attempts. Wait a few minutes and try again.",
+      "unreadable": "The account cannot be read on this computer.",
+      "failed": "The server did not answer. Try again.",
+      "token": "The token is not valid."
+    }
   },
   "shell": {
     "toggleFooter": "Bottom panel",

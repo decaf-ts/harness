@@ -27,7 +27,7 @@ use std::time::Duration;
 use tauri::image::Image;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem};
 use tauri::tray::TrayIconBuilder;
-use tauri::webview::{DownloadEvent, PermissionKind, PermissionResponse};
+use tauri::webview::{Cookie, DownloadEvent, PermissionKind, PermissionResponse};
 use tauri::window::Color;
 use tauri::{
     AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, Url, WebviewUrl,
@@ -600,6 +600,42 @@ fn open_log_file(app: &AppHandle) {
     }
 }
 
+/// Prefix of the account session cookie of the server
+/// (`src/backend/server/auth/cookies.ts`).
+const SESSION_COOKIE_PREFIX: &str = "harness_session_";
+
+/// Header value with the account session cookies of the window, joined for the request.
+fn session_cookie_header(cookies: &[Cookie<'static>]) -> Option<String> {
+    let parts: Vec<String> = cookies
+        .iter()
+        .filter(|cookie| cookie.name().starts_with(SESSION_COOKIE_PREFIX))
+        .map(|cookie| format!("{}={}", cookie.name(), cookie.value()))
+        .collect();
+    if parts.is_empty() {
+        None
+    } else {
+        Some(parts.join("; "))
+    }
+}
+
+/// Request that saves `closeToTray`, carrying the session cookie of the window when there is one.
+fn close_to_tray_request(
+    client: &reqwest::blocking::Client,
+    origin: &Url,
+    value: bool,
+    cookie: Option<&str>,
+) -> reqwest::blocking::RequestBuilder {
+    let url = format!("{}/api/general-settings", origin.as_str().trim_end_matches('/'));
+    let request = client
+        .put(url)
+        .header("content-type", "application/json")
+        .body(json!({"closeToTray": value}).to_string());
+    match cookie {
+        Some(cookie) => request.header("cookie", cookie),
+        None => request,
+    }
+}
+
 /// Saves `closeToTray` for one of the two close items; a failed save keeps
 /// the previous mark.
 fn save_close_to_tray(app: &AppHandle, value: bool) {
@@ -612,17 +648,15 @@ fn save_close_to_tray(app: &AppHandle, value: bool) {
     };
     let handle = app.clone();
     std::thread::spawn(move || {
-        let url = format!("{}/api/general-settings", origin.as_str().trim_end_matches('/'));
-        let body = json!({"closeToTray": value}).to_string();
+        let cookie = handle
+            .get_webview_window("main")
+            .and_then(|window| window.cookies_for_url(origin.clone()).ok())
+            .and_then(|cookies| session_cookie_header(&cookies));
         let sent = reqwest::blocking::Client::builder()
             .timeout(Duration::from_secs(5))
             .build()
             .and_then(|client| {
-                client
-                    .put(url)
-                    .header("content-type", "application/json")
-                    .body(body)
-                    .send()
+                close_to_tray_request(&client, &origin, value, cookie.as_deref()).send()
             });
         let state = handle.state::<AppState>();
         let ok = matches!(&sent, Ok(answer) if answer.status().is_success());
@@ -2265,6 +2299,40 @@ mod tests {
         assert!(should_show_page(7, 0));
         assert!(!should_show_page(7, 7));
         assert!(should_show_page(8, 7));
+    }
+
+    #[test]
+    fn close_to_tray_sends_the_window_cookie() {
+        let client = reqwest::blocking::Client::builder().build().unwrap();
+        let origin = Url::parse("http://127.0.0.1:43123").unwrap();
+        let cookies = vec![
+            Cookie::new("harness_session_abc", "session-token"),
+            Cookie::new("other", "ignored"),
+            Cookie::new("harness_session_def", "second-token"),
+        ];
+        let header = session_cookie_header(&cookies).expect("a session cookie header");
+        assert_eq!(
+            header,
+            "harness_session_abc=session-token; harness_session_def=second-token"
+        );
+        assert_eq!(session_cookie_header(&[Cookie::new("other", "ignored")]), None);
+        let request = close_to_tray_request(&client, &origin, true, Some(&header))
+            .build()
+            .unwrap();
+        assert_eq!(request.method(), reqwest::Method::PUT);
+        assert_eq!(
+            request.url().as_str(),
+            "http://127.0.0.1:43123/api/general-settings"
+        );
+        assert_eq!(request.headers().get("cookie").unwrap(), header.as_str());
+        assert_eq!(
+            request.headers().get("content-type").unwrap(),
+            "application/json"
+        );
+        let without = close_to_tray_request(&client, &origin, false, None)
+            .build()
+            .unwrap();
+        assert!(without.headers().get("cookie").is_none());
     }
 
     #[test]

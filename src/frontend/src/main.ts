@@ -12,9 +12,11 @@ import { Logging } from "@decaf-ts/logging";
 import { AppComponent } from "./app/app.component";
 import { appConfig } from "./app/app.config";
 import { applyEnvironmentToGlobals } from "./app/runtime/browser-environment";
+import { installHarnessFetchCredentials } from "./app/services/api-credentials";
 import { removeSplash } from "./app/start/start.service";
 
 applyEnvironmentToGlobals();
+installHarnessFetchCredentials();
 
 bootstrapApplication(AppComponent, {
   providers: [

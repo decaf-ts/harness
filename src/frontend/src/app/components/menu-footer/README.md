@@ -23,7 +23,9 @@ No inputs and no outputs.
 - Plugin actions (`registerMenuFooterAction` of `@decaf-ts/harness-core/ui/common`: `id`, `labelKey`, `icon`, `order`,
   `route`, `active?`) are icon squares at the far right of the Log out line, which keeps the space that is left; in the
   rail they stand above Log out, one under the other. They show wherever Log out shows. The footer names no plugin.
-- Logout signs out itself: it clears the stored bearer token and opens `/login`.
+- Logout is drawn only when there is a session or a saved token (`DcfHarnessAuthService.signedIn`). It calls
+  `signOutAccount` of the core plugin: `POST /auth/logout`, clears the stored bearer token and opens `/login` with a
+  full page load.
 - The component reads `NgxMenuService.collapsed()`: expanded shows labels, collapsed renders
   icon-only 36px controls centred in the 48px rail with 4px gaps. In the mobile drawer the menu
   is expanded, so the controls render with labels in the drawer footer.

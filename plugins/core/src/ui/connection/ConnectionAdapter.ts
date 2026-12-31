@@ -23,6 +23,8 @@ export interface ConnectionOptions {
   readonly baseUrl: string;
   /** Bearer token, when configured; read at each connection. */
   readonly token?: () => string | undefined;
+  /** Called when the connection falls, or no first update came in `UPDATES_LIMITS.helloMs`. */
+  readonly onDropped?: () => void;
 }
 
 let created = 0;
@@ -77,6 +79,8 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   readonly type: ConnectionType;
   /** Bearer token, for the dispatcher that sends it in a message. */
   readonly token?: () => string | undefined;
+  /** Called when the connection falls or an observed item receives no first update in time. */
+  private readonly onDropped?: () => void;
   /** Items asked for, with their filters, whether observed through decaf now or resting. */
   private readonly asked = new Map<Observer, AskedItem>();
   /** Whether decaf's adapter has only the hidden items, or none, while the page is hidden. */
@@ -87,6 +91,7 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
     super(config(options), alias);
     this.type = type;
     this.token = options.token;
+    this.onDropped = options.onDropped;
     // This adapter stores nothing: it must not become the current one of decaf.
     Adapter.unregister(alias);
   }
@@ -142,6 +147,7 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
       this.clearWait(entry);
       entry.lost?.();
     }
+    this.onDropped?.();
   }
 
   /**
@@ -186,10 +192,12 @@ export class ConnectionAdapter extends AxiosHttpAdapter {
   /** Starts the wait for the first `changed()` of a live item that asked to be told of a loss. */
   private waitFirst(observer: Observer, entry: AskedItem): void {
     this.clearWait(entry);
-    if (!entry.lost) return;
+    if (!entry.lost && !this.onDropped) return;
     entry.hello = setTimeout(() => {
       entry.hello = undefined;
-      if (this.asked.get(observer) === entry && entry.live) entry.lost?.();
+      if (this.asked.get(observer) !== entry || !entry.live) return;
+      entry.lost?.();
+      this.onDropped?.();
     }, UPDATES_LIMITS.helloMs);
   }
 

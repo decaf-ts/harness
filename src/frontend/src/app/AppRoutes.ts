@@ -28,7 +28,10 @@ export class AppRoutes {
 
   @uipage<DcfPageComponent>({
     path: "login",
-    model: () => import("./forms/LoginForm").then((m) => m.LoginForm),
+    loadComponent: () =>
+      import("./pages/login/login.page").then(
+        (m) => m.DcfHarnessLoginPageComponent
+      ),
     isCrud: false,
     showMenu: false,
     showHeader: false,

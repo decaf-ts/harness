@@ -16,6 +16,14 @@ The slots are here too: `HarnessLayoutModel`, `HarnessPageModel`, `@uislot`, the
 it is on and is not drawn while it is off; the page body draws it through `ngx-decaf-harness-plugin-host`
 (`plugins/core/src/ui/components/plugin-host/`).
 
+The login screen of the application (`src/frontend/src/app/pages/login`) is fed by this plugin's
+light `@decaf-ts/harness-core/ui/shell` entry even when every plugin is off: `AccountSignInForm` and
+`AccountTokenForm` (decorated forms), their handlers (`ACCOUNT_SIGN_IN_HANDLERS`,
+`ACCOUNT_TOKEN_HANDLERS`, `SignInHandler`, `SignInTokenHandler`, `signOutAccount`, `createAccount`)
+and `DcfHarnessAuthService` with `HARNESS_AUTH_APP` / `HARNESS_AUTH_RECHECK`, which holds the single
+`GET /auth/session` answer for the guard, the `401` interceptor, the menu footer, Settings and
+onboarding. The application owns only the destination and token storage through `HARNESS_AUTH_APP`.
+
 The onboarding window is `ngx-decaf-harness-onboarding` (`plugins/core/src/ui/components/onboarding`), opened by the route `/onboarding`.
 It mounts the library `ngx-decaf-crud-wizard` with one page per panel of the slot `onboarding.step` (by `order`): the steps come from
 the manifests and each plugin's `@panel`, and the window names no plugin. Its own steps are the general-settings one (`core.onboarding-settings`, order 25,

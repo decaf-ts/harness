@@ -753,3 +753,40 @@ describe("account door [C13]", () => {
     }
   });
 });
+
+describe("account door [C27]", () => {
+  test("[C27] with an account, PUT /general-settings needs the session cookie; the browser request sends it", async () => {
+    const server = await boot({ token: TOKEN, dir: freshDir("c27") });
+    try {
+      const base = server.base;
+      const created = await createAccount(base, bearerHeader(TOKEN));
+      expect(created.status).toBe(201);
+      const cookie = created.cookie;
+
+      const session = await request<Record<string, unknown>>(`${base}/auth/session`, {
+        headers: cookieHeader(cookie),
+      });
+      expect(session.status).toBe(200);
+      expect(session.body).toMatchObject({
+        admitted: true,
+        account: true,
+        session: true,
+        token: true,
+      });
+
+      const save = (headers: Record<string, string>) =>
+        request(`${base}/general-settings`, {
+          method: "PUT",
+          headers: { "content-type": "application/json", ...headers },
+          body: JSON.stringify({ closeToTray: true }),
+        });
+
+      expect((await save({})).status).toBe(401);
+      expect((await save(cookieHeader(cookie))).status).toBe(200);
+    } finally {
+      await server.server.close();
+      resetHarnessProcessState();
+      await removeDir(server.dir);
+    }
+  });
+});

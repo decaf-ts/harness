@@ -1,0 +1,315 @@
+/**
+ * @module app/pages/login/login.page.spec
+ * @description C24: what the login screen shows and what its two forms do.
+ */
+import "@angular/compiler";
+import { HttpErrorResponse } from "@angular/common/http";
+import { EnvironmentInjector } from "@angular/core";
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { provideRouter } from "@angular/router";
+import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import {
+  AccountSignInForm,
+  AccountTokenForm,
+  HARNESS_AUTH_APP,
+  type HarnessAuthApp,
+  type HarnessAuthSessionView,
+} from "@decaf-ts/harness-core/ui/shell";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
+import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
+import { of, throwError } from "rxjs";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DcfHarnessLoginPageComponent } from "./login.page";
+
+const EN = {
+  login: {
+    title: "Sign in",
+    subtitle: "Use the account of this computer or an access token.",
+    username: "User name",
+    password: "Password",
+    token: "Access token",
+    token_placeholder: "Paste your access token",
+    submit: "Sign in",
+    tokenButton: "Sign in with a token",
+    tokenTitle: "Sign in with a token",
+    accountMissing: {
+      before: "Create the account on the computer that runs the harness with",
+      after: ".",
+    },
+    unreadable: "The account cannot be read on this computer. Try again after fixing the account record.",
+    error: {
+      wrong: "The user name or password is wrong.",
+      limited: "Too many attempts. Wait a few minutes and try again.",
+      unreadable: "The account cannot be read on this computer.",
+      failed: "The server did not answer. Try again.",
+      token: "The token is not valid.",
+    },
+  },
+  common: { show_password: "Show password", hide_password: "Hide password" },
+  component: { dialog: { close: "Close", expand: "Expand", collapse: "Collapse", resize: "Resize" } },
+};
+
+interface Setup {
+  session: HarnessAuthSessionView;
+  byToken?: (token: string) => HarnessAuthSessionView | Error;
+  login?: () => unknown;
+}
+
+let fixture: ComponentFixture<DcfHarnessLoginPageComponent> | undefined;
+
+afterEach(() => {
+  fixture?.destroy();
+  fixture = undefined;
+  document.body.replaceChildren();
+  vi.restoreAllMocks();
+});
+
+function find<T extends Element = HTMLElement>(root: ParentNode, selector: string): T | null {
+  return root.querySelector<T>(selector);
+}
+
+async function until(check: () => void): Promise<void> {
+  await vi.waitFor(() => {
+    fixture?.detectChanges();
+    check();
+  }, { timeout: 5000 });
+}
+
+async function open(setup: Setup) {
+  const session: HarnessAuthSessionView = setup.session;
+  const api = {
+    authSession: vi.fn((token?: string) => {
+      if (!token) return of(session);
+      const answer = setup.byToken?.(token) ?? session;
+      return answer instanceof Error ? throwError(() => answer) : of(answer);
+    }),
+    login: vi.fn(setup.login ?? (() => of({ username: "owner" }))),
+    logout: vi.fn(() => of({ signedOut: true })),
+    createAccount: vi.fn(() => of({ username: "owner" })),
+    changePassword: vi.fn(() => of({ username: "owner" })),
+  };
+  const app: HarnessAuthApp = {
+    destination: vi.fn(() => "/home"),
+    token: { read: vi.fn(() => undefined), save: vi.fn(), clear: vi.fn() },
+    assign: vi.fn(),
+  };
+  TestBed.resetTestingModule();
+  TestBed.configureTestingModule({
+    providers: [
+      provideRouter([]),
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      { provide: HarnessUiApi, useValue: api },
+      { provide: HARNESS_AUTH_APP, useValue: app },
+    ],
+  });
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("en", EN);
+  translate.use("en");
+  NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  fixture = TestBed.createComponent(DcfHarnessLoginPageComponent);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.detectChanges();
+  const root = fixture.nativeElement as HTMLElement;
+  await until(() => expect(find(root, '[data-testid="login-title"]')).not.toBeNull());
+  await until(() => expect((fixture!.componentInstance as unknown as { state: () => { kind: string } }).state().kind).not.toBe("unknown"));
+  fixture!.detectChanges();
+  return { root, api, app, fixture: fixture! };
+}
+
+function type(root: ParentNode, name: string, value: string): void {
+  const input = find<HTMLInputElement>(root, `input[name="${name}"]`);
+  expect(input, `input ${name}`).not.toBeNull();
+  input!.value = value;
+  input!.dispatchEvent(new Event("input", { bubbles: true }));
+  input!.dispatchEvent(new Event("change", { bubbles: true }));
+  fixture!.detectChanges();
+}
+
+function submit(root: ParentNode): void {
+  const host = find(root, '[data-testid="submit-btn"]');
+  expect(host, "submit button").not.toBeNull();
+  const button = host!.querySelector<HTMLButtonElement>("button") ?? (host as unknown as HTMLButtonElement);
+  button.click();
+  fixture!.detectChanges();
+}
+
+describe("login screen [C24]", () => {
+  it("[C24] tells a wrong user name or password on itself and keeps the user name", async () => {
+    const { root, api } = await open({
+      session: { admitted: false, account: true, session: false, token: false },
+      login: () => throwError(() => new HttpErrorResponse({ status: 401 })),
+    });
+    const form = () => find(root, '[data-testid="login-sign-in-form"]')!;
+    await until(() => expect(find(form(), 'input[name="username"]')).not.toBeNull());
+    type(form(), "username", "owner");
+    type(form(), "password", "wrong-password");
+    submit(form());
+    await until(() => expect(api.login).toHaveBeenCalledWith("owner", "wrong-password"));
+    await until(() =>
+      expect(find(root, '[data-testid="login-error"]')?.textContent?.trim()).toBe(
+        "The user name or password is wrong."
+      )
+    );
+    expect(api.login).toHaveBeenCalledWith("owner", "wrong-password");
+    expect(find<HTMLInputElement>(form(), 'input[name="username"]')!.value).toBe("owner");
+  });
+
+  it("[C24] tells a lockout (429) on itself and keeps the user name", async () => {
+    const { root, api } = await open({
+      session: { admitted: false, account: true, session: false, token: false },
+      login: () => throwError(() => new HttpErrorResponse({ status: 429 })),
+    });
+    const form = () => find(root, '[data-testid="login-sign-in-form"]')!;
+    await until(() => expect(find(form(), 'input[name="username"]')).not.toBeNull());
+    type(form(), "username", "owner");
+    type(form(), "password", "wrong-password");
+    submit(form());
+
+    await until(() => expect(api.login).toHaveBeenCalledWith("owner", "wrong-password"));
+    await until(() =>
+      expect(find(root, '[data-testid="login-error"]')?.textContent?.trim()).toBe(
+        "Too many attempts. Wait a few minutes and try again."
+      )
+    );
+    expect(api.login).toHaveBeenCalledWith("owner", "wrong-password");
+    expect(find<HTMLInputElement>(form(), 'input[name="username"]')!.value).toBe("owner");
+  });
+
+  it("[C24] draws both forms from the core plugin models and the password form with its submit", async () => {
+    const { root, fixture } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    const component = fixture.componentInstance as unknown as {
+      signInModel: unknown;
+      tokenModel: () => unknown;
+    };
+    expect(component.signInModel).toBeInstanceOf(AccountSignInForm);
+    expect(component.tokenModel()).toBeInstanceOf(AccountTokenForm);
+    await until(() => expect(find(root, '[data-testid="login-sign-in-form"]')).not.toBeNull());
+    const form = find(root, '[data-testid="login-sign-in-form"]')!;
+    await until(() => expect(find(form, "form")).not.toBeNull());
+    expect(find(form, 'input[name="username"]')).not.toBeNull();
+    expect(find(form, 'input[name="password"]')).not.toBeNull();
+    expect(find(form, '[data-testid="submit-btn"]')).not.toBeNull();
+  });
+
+  it("[C24] shows the token button only when the server has a token configured", async () => {
+    const without = await open({
+      session: { admitted: false, account: true, session: false, token: false },
+    });
+    expect(find(without.root, '[data-testid="login-token-button"]')).toBeNull();
+
+    fixture?.destroy();
+    fixture = undefined;
+    document.body.replaceChildren();
+    const withToken = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() => expect(find(withToken.root, '[data-testid="login-token-button"]')).not.toBeNull());
+    expect(find(withToken.root, '[data-testid="login-token-button"]')?.textContent).toContain(
+      "Sign in with a token"
+    );
+  });
+
+  it("[C24] opens the library dialog with the token form, tells a wrong token without keeping it, and closes on Escape back to the button", async () => {
+    const T = "right-token-9";
+    const { root, api, app } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+      byToken: (token) =>
+        token === T
+          ? { admitted: true, account: true, session: false, token: true, username: "owner" }
+          : { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="login-token-button"] button') ??
+      find(root, '[data-testid="login-token-button"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() =>
+      expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull()
+    );
+    const dialog = find(root, '[role="dialog"]')!;
+    expect(dialog).not.toBeNull();
+    await until(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    const modal = () => find(root, '[data-testid="login-token-modal"]')!;
+    await until(() => expect(find(modal(), 'input[name="token"]')).not.toBeNull());
+    type(modal(), "token", "wrong-token");
+    submit(modal());
+
+    await until(() =>
+      expect(find(root, '[data-testid="login-token-error"]')?.textContent?.trim()).toBe(
+        "The token is not valid."
+      )
+    );
+    expect(api.authSession).toHaveBeenCalledWith("wrong-token");
+    expect(app.token.save).not.toHaveBeenCalled();
+    expect(app.assign).not.toHaveBeenCalled();
+    expect(find(modal(), "input[name=\"token\"]")).not.toBeNull();
+
+    type(modal(), "token", T);
+    submit(modal());
+    await until(() => expect(app.token.save).toHaveBeenCalledWith(T));
+    expect(app.assign).toHaveBeenCalledWith("/home");
+
+    fixture!.detectChanges();
+    if (find(root, '[data-testid="login-token-modal"]')) {
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      fixture!.detectChanges();
+      await until(() =>
+        expect(find(root, '[data-testid="login-token-modal"]')).toBeNull()
+      );
+      await until(() => expect(document.activeElement).toBe(opener));
+    }
+  });
+
+  it("[C24] closes the token modal on Escape and returns focus to the button", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="login-token-button"] button') ??
+      find(root, '[data-testid="login-token-button"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
+    const dialog = find(root, '[role="dialog"]')!;
+    await until(() => expect(dialog.contains(document.activeElement)).toBe(true));
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).toBeNull());
+    await until(() => expect(document.activeElement).toBe(opener));
+  });
+
+  it("[C24] with no account shows the harness account set line instead of the password form and offers the token", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: false, session: false, token: true },
+    });
+    await until(() => expect(find(root, '[data-testid="login-account-missing"]')).not.toBeNull());
+    const text = find(root, '[data-testid="login-account-missing"]')!.textContent ?? "";
+    expect(text).toContain("harness account set");
+    expect(find(root, '[data-testid="login-sign-in-form"]')).toBeNull();
+    expect(find(root, "form")).toBeNull();
+    expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull();
+  });
+
+  it("[C24] with no account and no token shows the harness account set line and no token button", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: false, session: false, token: false },
+    });
+    await until(() => expect(find(root, '[data-testid="login-account-missing"]')).not.toBeNull());
+    expect(find(root, '[data-testid="login-account-missing"]')!.textContent).toContain("harness account set");
+    expect(find(root, '[data-testid="login-token-button"]')).toBeNull();
+  });
+});

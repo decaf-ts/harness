@@ -1,0 +1,33 @@
+# Login page
+
+The application-owned login screen (`DcfHarnessLoginPageComponent`, selector
+`app-login-page`, route `/login`). It is the one screen `src/frontend` mounts itself:
+the core plugin's light `@decaf-ts/harness-core/ui/shell` entry serves its decorated
+forms (`AccountSignInForm`, `AccountTokenForm`), handlers (`ACCOUNT_SIGN_IN_HANDLERS`,
+`ACCOUNT_TOKEN_HANDLERS`) and `DcfHarnessAuthService`, so the screen draws with every
+plugin off.
+
+## Inputs and outputs
+
+No inputs and no outputs. The destination after sign-in and bearer token storage come
+from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
+
+## States
+
+- `GET /auth/session` unreadable (`state.kind === "unreadable"`, or `503`):
+  `[data-testid="login-unreadable"]` says the account cannot be read.
+- No account (`account: false`): `[data-testid="login-account-missing"]` shows
+  `harness account set` instead of the password form.
+- Account present (`account: true`): `[data-testid="login-sign-in-form"]` draws
+  `AccountSignInForm` with its submit; wrong or limited errors appear above it
+  (`[data-testid="login-error"]`) and keep the user name.
+- Token configured (`token: true`): `[data-testid="login-token-button"]` opens the
+  shared `ngx-decaf-harness-modal` with `AccountTokenForm`; a wrong token is told inside
+  the modal (`[data-testid="login-token-error"]`) and is not saved. Escape closes the
+  modal and returns focus to the button. A right token is saved and the page loads
+  `/home` (or a safe `returnTo`).
+
+## Tests
+
+`login.page.spec.ts` covers C24 (states, errors, token modal focus/Escape and saving)
+with mocked `HarnessUiApi` and `HARNESS_AUTH_APP`.

@@ -2,10 +2,12 @@
  * @module app/components/shell-menu-footer.spec
  * @summary The plugin actions on the line of Log out.
  */
+import { signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
 import { NgxMenuService } from "@decaf-ts/for-angular";
 import { registerMenuFooterAction } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessAuthService } from "@decaf-ts/harness-core/ui/shell";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ShellMenuFooterComponent } from "./shell-menu-footer.component";
@@ -25,7 +27,11 @@ const register = () =>
 function draw(collapsed = false) {
   TestBed.configureTestingModule({
     imports: [ShellMenuFooterComponent],
-    providers: [provideRouter([]), provideTranslateService()],
+    providers: [
+      provideRouter([]),
+      provideTranslateService(),
+      { provide: DcfHarnessAuthService, useValue: { signedIn: signal(true) } },
+    ],
   });
   TestBed.inject(NgxMenuService).collapsed.set(collapsed);
   const fixture = TestBed.createComponent(ShellMenuFooterComponent);

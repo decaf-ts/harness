@@ -8,6 +8,7 @@ import {
   provideDecafDynamicComponents,
   provideDecafI18nConfig,
   provideDecafRoutes,
+  toAngularRoutes,
 } from '@decaf-ts/for-angular';
 import type { IDecafMenuConfig } from '@decaf-ts/for-angular';
 import { provideHttpClient, withInterceptors } from '@angular/common/http';
@@ -31,7 +32,7 @@ import { requestRightPanelEntry } from '@decaf-ts/harness-side-panel/ui/shell';
 import { provideHarnessFiles } from '@decaf-ts/harness-files/ui/shell';
 import { provideHarnessProviders } from '@decaf-ts/harness-providers/ui/shell';
 import { provideHarnessPageTransition, provideHarnessPlugins } from '@decaf-ts/harness-core/ui/shell';
-import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
+import { HARNESS_AUTH_APP, HARNESS_UPDATES, type HarnessAuthApp } from '@decaf-ts/harness-core/ui/shell';
 import { HARNESS_PLUGINS } from './plugins/plugins.generated';
 import { DcfHarnessNoticesService } from '@decaf-ts/harness-core/ui/shell';
 import { NavigationEnd, Router } from '@angular/router';
@@ -46,7 +47,10 @@ import { provideHarnessChat } from '@decaf-ts/harness-chat/ui/shell';
 import { AppRoutes } from './AppRoutes';
 import { IonicRouteStrategy } from '@ionic/angular';
 import { harnessApiBaseInterceptor } from './services/harness-api-base.interceptor';
-import { resolveHarnessApiBase, resolveHarnessApiToken } from './services/harness-api.client';
+import { harnessAuthInterceptor } from './services/harness-auth.interceptor';
+import { signInGuardedRoutes } from './guards/sign-in.guard';
+import { signInDestination } from './services/sign-in-destination';
+import { resolveHarnessApiBase, resolveHarnessApiToken, setHarnessApiToken } from './services/harness-api.client';
 import { HarnessAgentChatTransport } from './transport/harness-agent-chat.transport';
 import { HarnessSessionFollower } from './transport/session.follower';
 import { HarnessAgentCommandTransport } from './transport/harness-agent-command.transport';
@@ -111,8 +115,29 @@ export const appConfig: ApplicationConfig = {
     provideDecafDarkMode(DEFAULT_THEME_MODE),
     ...provideDecafI18nConfig({ fallbackLang: 'en', lang: 'en' }, [{ prefix: './assets/i18n/', suffix: '.json' }]),
     { provide: DECAF_MENU_CONFIG, useFactory: menuConfig },
-    provideDecafRoutes(AppRoutes, { reuseStrategy: IonicRouteStrategy }),
-    provideHttpClient(withInterceptors([harnessApiBaseInterceptor])),
+    provideDecafRoutes(
+      signInGuardedRoutes(toAngularRoutes(AppRoutes)) as unknown as Parameters<typeof provideDecafRoutes>[0],
+      { reuseStrategy: IonicRouteStrategy }
+    ),
+    provideHttpClient(withInterceptors([harnessApiBaseInterceptor, harnessAuthInterceptor])),
+    {
+      provide: HARNESS_AUTH_APP,
+      useFactory: (): HarnessAuthApp => {
+        const router = inject(Router);
+        return {
+          destination: () => signInDestination(router.url),
+          token: {
+            read: () => resolveHarnessApiToken(),
+            save: (token) => setHarnessApiToken(token),
+            clear: () => setHarnessApiToken(undefined),
+          },
+          assign: (url) => {
+            const target = (globalThis as { location?: { assign(url: string): void } }).location;
+            if (target) target.assign(url);
+          },
+        };
+      },
+    },
     { provide: HARNESS_UI_API_BASE, useFactory: () => resolveHarnessApiBase() },
     { provide: HARNESS_UI_API_TOKEN, useValue: resolveHarnessApiToken },
     ...provideGenui({

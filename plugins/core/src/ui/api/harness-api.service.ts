@@ -2876,6 +2876,95 @@ export class HarnessUiApi {
       {}
     );
   }
+
+  /**
+   * @description Read the sign-in state of the account door
+   * @param {string} [token] - bearer token to check instead of the stored one, when given.
+   * @return {Observable<HarnessAuthSessionView>} whether the caller is admitted, whether an account exists, whether a session cookie is present and whether the server has a token configured.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  authSession(token?: string): Observable<HarnessAuthSessionView> {
+    return this.http.get<HarnessAuthSessionView>(
+      this.url('/auth/session'),
+      token ? { headers: new HttpHeaders({ Authorization: `Bearer ${token}` }) } : {}
+    );
+  }
+
+  /**
+   * @description Sign in with the user name and password of the account
+   * @param {string} username - user name of the account.
+   * @param {string} password - password of the account.
+   * @return {Observable<HarnessAuthUsernameView>} the signed-in user name; the session cookie rides the answer.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  login(username: string, password: string): Observable<HarnessAuthUsernameView> {
+    return this.http.post<HarnessAuthUsernameView>(this.url('/auth/login'), { username, password });
+  }
+
+  /**
+   * @description Sign out of the session of the request
+   * @return {Observable<HarnessAuthLogoutView>} confirmation; the server clears the session cookie.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  logout(): Observable<HarnessAuthLogoutView> {
+    return this.http.post<HarnessAuthLogoutView>(this.url('/auth/logout'), {});
+  }
+
+  /**
+   * @description Create the account once and sign the caller in
+   * @param {string} username - user name of the new account.
+   * @param {string} password - password of the new account.
+   * @return {Observable<HarnessAuthUsernameView>} the new user name; the session cookie rides the answer.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  createAccount(username: string, password: string): Observable<HarnessAuthUsernameView> {
+    return this.http.put<HarnessAuthUsernameView>(this.url('/auth/account'), { username, password });
+  }
+
+  /**
+   * @description Change the password of the signed-in account
+   * @param {string} current - current password.
+   * @param {string} password - new password.
+   * @return {Observable<HarnessAuthUsernameView>} the user name; the new session cookie rides the answer.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  changePassword(current: string, password: string): Observable<HarnessAuthUsernameView> {
+    return this.http.post<HarnessAuthUsernameView>(this.url('/auth/account/password'), {
+      current,
+      password,
+    });
+  }
+}
+
+/** Sign-in state answered by `GET /auth/session`. */
+export interface HarnessAuthSessionView {
+  /** Whether the caller may use the server. */
+  readonly admitted: boolean;
+  /** Whether an account exists on this server. */
+  readonly account: boolean;
+  /** Whether the caller presented a session cookie. */
+  readonly session: boolean;
+  /** Whether the server has an auth token configured; never the token itself. */
+  readonly token: boolean;
+  /** User name of the account, while admitted. */
+  readonly username?: string;
+}
+
+/** Answer of the routes that sign in with an account. */
+export interface HarnessAuthUsernameView {
+  /** User name of the signed-in account. */
+  readonly username: string;
+}
+
+/** Answer of sign-out. */
+export interface HarnessAuthLogoutView {
+  /** Always `true` when the route answered. */
+  readonly signedOut: boolean;
 }
 
 /**

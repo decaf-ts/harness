@@ -1,4 +1,8 @@
 {
+  "common": {
+    "show_password": "Mostrar senha",
+    "hide_password": "Ocultar senha"
+  },
   "goal": {
     "phase": {
       "active": "Meta contínua",
@@ -2729,9 +2733,27 @@
     "projects": "Projetos"
   },
   "login": {
+    "title": "Entrar",
+    "subtitle": "Use a conta deste computador ou um token de acesso.",
+    "username": "Usuário",
+    "password": "Senha",
     "token": "Token de acesso",
     "token_placeholder": "Cole seu token de acesso",
-    "submit": "Entrar"
+    "submit": "Entrar",
+    "tokenButton": "Entrar com token",
+    "tokenTitle": "Entrar com token",
+    "accountMissing": {
+      "before": "Crie a conta no computador que executa o harness com",
+      "after": "."
+    },
+    "unreadable": "Não foi possível ler a conta neste computador. Tente de novo depois de corrigir o registro da conta.",
+    "error": {
+      "wrong": "O usuário ou a senha está errado.",
+      "limited": "Muitas tentativas. Espere alguns minutos e tente de novo.",
+      "unreadable": "Não foi possível ler a conta neste computador.",
+      "failed": "O servidor não respondeu. Tente de novo.",
+      "token": "O token não é válido."
+    }
   },
   "shell": {
     "toggleFooter": "Painel inferior",

@@ -903,11 +903,40 @@ export function resolveHarnessApiBase(
   api: HarnessUiEnv["api"] | undefined = Environment.api,
 ): string {
   const configured = scope["HARNESS_API_BASE_URL"];
+  let base = "";
   if (typeof configured === "string") {
-    const trimmed = stripTrailingSlashes(configured.trim());
-    if (trimmed) return trimmed;
+    base = stripTrailingSlashes(configured.trim());
   }
-  return environmentApiBase(api) || DEFAULT_API_BASE;
+  if (!base) base = environmentApiBase(api) || DEFAULT_API_BASE;
+  return withPageLoopbackHost(base, scope);
+}
+
+/** Loopback name of the page, when the page itself is served from loopback. */
+function pageLoopbackHost(scope: Record<string, unknown>): string | undefined {
+  const location = scope["location"] as { hostname?: unknown } | undefined;
+  const hostname =
+    typeof location?.hostname === "string" ? location.hostname.toLowerCase() : "";
+  return hostname === "localhost" || hostname === "127.0.0.1" ? hostname : undefined;
+}
+
+/** Uses the loopback name of the page when the API address is loopback too. */
+function withPageLoopbackHost(
+  base: string,
+  scope: Record<string, unknown>,
+): string {
+  const pageHost = pageLoopbackHost(scope);
+  if (!pageHost) return base;
+  try {
+    const url = new URL(base);
+    const apiHost = url.hostname.toLowerCase();
+    if ((apiHost === "localhost" || apiHost === "127.0.0.1") && apiHost !== pageHost) {
+      url.hostname = pageHost;
+      return stripTrailingSlashes(url.toString());
+    }
+  } catch {
+    // A relative or malformed base keeps its value.
+  }
+  return base;
 }
 
 /** Local-storage key of the token saved by the login form. */

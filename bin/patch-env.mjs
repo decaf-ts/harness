@@ -39,7 +39,7 @@ export const Environment = LoggedEnvironment.accumulate({
     baseUrl: '\${HARNESS_API_BASE_URL}',
   },
   client: {
-    apiToken: '\${HARNESS_API_TOKEN}',
+    apiToken: '',
     pluginUiBase: '\${HARNESS_PLUGIN_UI_BASE}',
     pluginAssetBase: '\${HARNESS_PLUGIN_ASSET_BASE}',
     pluginStylesheetOrigins: '\${HARNESS_PLUGIN_STYLESHEET_ORIGINS}',
@@ -133,8 +133,6 @@ export function main(envFile = ".env.local", overrides = {}) {
   Object.assign(values, overrides);
 
   values.API_HOST = `${values.HARNESS__HOST}:${values.HARNESS__PORT}`;
-  values.HARNESS_API_TOKEN =
-    values.HARNESS_API_TOKEN || values.HARNESS__AUTH__TOKEN || "";
 
   const source = expand(SOURCE_TEMPLATE, values);
 
