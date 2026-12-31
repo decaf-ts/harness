@@ -10,8 +10,14 @@
   never imports `node:*` or Nest.
 - `src/backend/` holds signature verification, the raw-body GitHub ingress
   controller, the always-served settings controller, `WebhookSettingsService`
-  (`harness-webhook-settings`), and the fire-and-forget `WebhookRuntimeService`
-  (`harness-webhooks`).
+  (`harness-webhook-settings`), the fire-and-forget `WebhookRuntimeService`
+  (`harness-webhooks`), and `workflowRule.ts`: the rule `workflow-triggers`
+  that turns a delivery into one workflow event (`github:<source>:<deliveryId>`,
+  no `ping`) and hands it to `harness-workflow-triggers` through `fire`, plus
+  the note "The GitHub entry is turned off" while the entry is off. The rule
+  answers `null` and waits for no run. The bundle registers both only when the
+  host has the workflow trigger owner; an older host gets one warning and no
+  rule.
 - Settings are one row (`harness_webhook_settings`), read with
   `GET /webhooks/settings` and saved with `POST /webhooks/settings`; a save
   applies at once. The plugin configuration is only the value while no row

@@ -892,7 +892,16 @@ pass-through to a vendor fetcher, no quota cooldown, and no CLI launcher.
   creation via the workspace/session/permission/preset seams with
   `user/message.source.kind = "webhook"` (door 7), rule failure isolation, and
   secret-free logging.
-- Deliberate gaps: no built-in rule ships in the plugin (rules are trusted
+- Workflow rule: `workflowRule.ts` registers `workflow-triggers` (kind
+  `github`) when `harness-workflow-triggers` exists; each delivery except
+  `ping` becomes one workflow event `github:<source>:<deliveryId>` with
+  `event`, `action`, `repository`, `branch` and bounded `github` facts
+  (`sender`, `title`, `body` ≤ 4,000, `url`, `number`; other texts ≤ 300; a
+  field that is not a text or a number is left out); the rule answers `null`
+  and waits for no run; the plugin adds the note "The GitHub entry is turned
+  off" while its entry is off, and the core says "The webhook plugin is turned
+  off" with no note reader.
+- Deliberate gaps: no session-creating rule ships in the plugin (rules are
   trusted code registered by other plugins/embedders); the configured secret is
   read from the named environment variable at request time and never stored or
   returned.

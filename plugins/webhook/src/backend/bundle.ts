@@ -19,6 +19,10 @@ import { WebhookSettingsService } from "./services/WebhookSettingsService.js";
 import { GithubWebhookController } from "./github/GithubWebhookController.js";
 import { WebhookSettingsController } from "./http/WebhookSettingsController.js";
 import { WebhookRuntimeService } from "./services/WebhookRuntimeService.js";
+import {
+  workflowTriggerRule,
+  type WorkflowTriggerEvent,
+} from "./workflowRule.js";
 
 // The row decides what may enter: no generated route. Applied here, as `shared/` cannot import
 // for-nest.
@@ -75,6 +79,36 @@ function sanitizeLogValue(value: unknown): string {
   return cleaned;
 }
 
+interface WorkflowTriggersOwner {
+  fire(event: WorkflowTriggerEvent): Promise<void>;
+  useNote(
+    kind: "github",
+    read: () => Promise<string | undefined>
+  ): () => void;
+}
+
+/** The workflow trigger owner, or nothing on a host that does not have it. */
+function workflowTriggersOf(
+  ctx: WebhookBundleContext
+): WorkflowTriggersOwner | undefined {
+  try {
+    const service = resolveService<Partial<WorkflowTriggersOwner> | undefined>(
+      ctx,
+      "harness-workflow-triggers"
+    );
+    if (
+      service &&
+      typeof service.fire === "function" &&
+      typeof service.useNote === "function"
+    ) {
+      return service as WorkflowTriggersOwner;
+    }
+  } catch {
+    // An older host has no workflow trigger owner.
+  }
+  return undefined;
+}
+
 /** What runs while the plugin is on: the runtime and the GitHub route. */
 const activation = defineBundle({
   name: "webhook",
@@ -99,6 +133,21 @@ const activation = defineBundle({
       context: ctx.context,
     }, ctx.context as any);
     ctx.effect(disposeRuntime);
+    const triggers = workflowTriggersOf(ctx);
+    if (triggers) {
+      ctx.effect(runtime.register(workflowTriggerRule(triggers)));
+      ctx.effect(
+        triggers.useNote("github", async () =>
+          settings.snapshot().enabled
+            ? undefined
+            : "The GitHub entry is turned off"
+        )
+      );
+    } else {
+      pluginLog.warn(
+        "The workflow trigger service is not available; the workflow rule was not registered"
+      );
+    }
     const controller = new GithubWebhookController({
       getSettings,
       runtime,
