@@ -30,8 +30,6 @@ import {
   untracked,
   viewChild,
 } from "@angular/core";
-import { toSignal } from "@angular/core/rxjs-interop";
-import { EMPTY } from "rxjs";
 import {
   DcfBadgeComponent,
   DcfButtonComponent,
@@ -49,7 +47,7 @@ import { DcfHarnessChatAttachmentPreviewComponent } from "../attachment-preview/
 import { DcfHarnessChatComposerComponent } from "../composer/composer.component";
 import { DcfHarnessChatContextMeterComponent } from "../context-meter/context-meter.component";
 import { DcfHarnessChatConversationComponent } from "../conversation/conversation.component";
-import { DcfHarnessChatGreetingComponent } from "../greeting/greeting.component";
+import { DcfHarnessChatGreetingComponent, emptyGreetingTitleOf } from "../greeting/greeting.component";
 import { DcfHarnessChatMessageActionsComponent } from "../message-actions/message-actions.component";
 import { DcfHarnessChatMessageComponent, formatMessageTimestamp } from "../message/message.component";
 import { DcfHarnessChatReferenceTextComponent } from "../reference-text/reference-text.component";
@@ -309,14 +307,8 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     const headline = this.preferences.branding().heroHeadline;
     return headline.trim().length > 0 ? headline : null;
   });
-  /** The language of the interface; the empty-conversation title is translated again when it changes. */
-  private readonly language = toSignal(this.translateService?.onLangChange ?? EMPTY);
   /** Title of the greeting of an empty conversation: the text key of the host, the hero headline, or nothing for the default. */
-  protected readonly emptyGreetingTitle = computed(() => {
-    this.language();
-    const key = this.host().emptyText?.() ?? null;
-    return key ? (this.translateService?.instant(key) ?? key) : this.greetingTitle();
-  });
+  protected readonly emptyGreetingTitle = emptyGreetingTitleOf(() => this.host().emptyText?.(), this.translateService, this.greetingTitle);
   /** Non-empty hero badge shown beside the greeting title, or `null`. */
   protected readonly greetingBadge = computed(() => {
     const badge = this.preferences.branding().heroBadge;
@@ -899,7 +891,6 @@ export class DcfHarnessChatComponent implements OnInit, AfterViewInit, OnDestroy
     });
   }
 }
-
 
 /** Builds the attribute selector for one navigation anchor id. */
 function anchorSelector(id: string): string {

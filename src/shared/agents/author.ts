@@ -1,12 +1,10 @@
-import type { AgentChatMessageAuthor } from './types.js';
-
 /**
- * @description Reads the agent that wrote an assistant message from a durable event `source` or a live envelope `author`
+ * @description Reads the agent that wrote an assistant message from a durable session-event `source` or a live envelope `author`
  * @summary Accepts the two shapes the server and the envelope carry: a durable `source` with `kind: "agent"` and `agentProfileId`, or an already-shaped `author` with `id`. A record with another `kind`, a missing id or name, or a non-object gives `undefined`.
  * @param {unknown} value - the `source` or `author` record to read.
- * @returns {AgentChatMessageAuthor | undefined} the agent author, or `undefined` when the record does not name an agent.
+ * @returns {{ id: string; name: string; taskId?: string } | undefined} the agent author, or `undefined` when the record does not name an agent.
  */
-export function agentAuthorOf(value: unknown): AgentChatMessageAuthor | undefined {
+export function agentAuthorOf(value: unknown): { id: string; name: string; taskId?: string } | undefined {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
   const record = value as Record<string, unknown>;
   if (record['kind'] !== undefined && record['kind'] !== 'agent') return undefined;

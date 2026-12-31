@@ -11,4 +11,5 @@ export * from "./fill";
 export * from "./prompt";
 export * from "./call-name";
 export * from "./pause";
+export * from "./author";
 export * from "./models";

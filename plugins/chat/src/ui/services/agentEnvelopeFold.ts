@@ -29,7 +29,7 @@ import type {
   AgentChatRoundtripTelemetry,
   AgentChatStructuredObjectView,
 } from '../../shared/types';
-import { agentAuthorOf } from '../../shared/author';
+import { agentAuthorOf } from '@decaf-ts/harness/shared';
 
 /**
  * Conversation state produced by folding a run's envelopes: the transcript

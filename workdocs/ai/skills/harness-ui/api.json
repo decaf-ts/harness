@@ -2349,6 +2349,11 @@
         "default": "[]",
         "required": false
       },
+      "author": {
+        "type": "AgentChatMessageAuthor | null",
+        "default": "null",
+        "required": false
+      },
       "avatar": {
         "type": "'default' | 'none'",
         "default": "'default'",

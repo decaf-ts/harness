@@ -1,6 +1,5 @@
 import type { UIMessage } from "ai";
-import { eventTurnId, projectSessionCommands } from "@decaf-ts/harness/shared";
-import { agentAuthorOf } from "@decaf-ts/harness-chat/shared";
+import { agentAuthorOf, eventTurnId, projectSessionCommands } from "@decaf-ts/harness/shared";
 import type {
   SessionCommandProjection,
   SessionEvent,

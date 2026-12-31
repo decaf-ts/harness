@@ -3,7 +3,7 @@ import {
   isGraphRunTerminalEventType,
 } from "@decaf-ts/as-graph/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
-import { agentAuthorOf } from "@decaf-ts/harness-chat/shared";
+import { agentAuthorOf } from "@decaf-ts/harness/shared";
 import type { HarnessSessionEvent, HarnessSseFrame } from "../services/harness-api.client";
 
 /** One tool call tracked while a step streams. */

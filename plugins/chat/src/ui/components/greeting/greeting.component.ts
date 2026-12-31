@@ -12,6 +12,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  Signal,
   computed,
   effect,
   inject,
@@ -20,7 +21,9 @@ import {
   output,
   untracked,
 } from '@angular/core';
-import { TranslatePipe } from '@ngx-translate/core';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { TranslatePipe, TranslateService } from '@ngx-translate/core';
+import { EMPTY } from 'rxjs';
 import {
   AngularEngineKeys,
   DcfButtonComponent,
@@ -35,6 +38,27 @@ import type { ChatGreetingVariant } from './theme';
 import { HarnessInnerAriaDirective } from '@decaf-ts/harness-core/ui/common';
 import { chatGreetingTheme } from './theme';
 import type { IChatGreetingTheme } from './theme';
+
+/**
+ * @description Computes the title of the greeting of an empty conversation, translated again when the language changes.
+ * @summary Uses the text key the host gives, else the hero headline, else `null` for the default title.
+ * @param {() => string | null | undefined} emptyText - text key of the host for an empty conversation.
+ * @param {TranslateService | null} translate - translation service, when the chat has one.
+ * @param {() => string | null} fallback - headline shown when the host gives no key.
+ * @returns {Signal<string | null>} the translated title, the headline, or `null`.
+ */
+export function emptyGreetingTitleOf(
+  emptyText: () => string | null | undefined,
+  translate: TranslateService | null,
+  fallback: () => string | null
+): Signal<string | null> {
+  const language = toSignal(translate?.onLangChange ?? EMPTY);
+  return computed(() => {
+    language();
+    const key = emptyText() ?? null;
+    return key ? (translate?.instant(key) ?? key) : fallback();
+  });
+}
 
 /**
  * Empty-state greeting or informational card shown before a conversation starts,

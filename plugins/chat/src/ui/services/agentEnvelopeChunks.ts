@@ -31,7 +31,7 @@ import type { GraphRunEventEnvelope } from '@decaf-ts/as-graph/shared';
 import type { UIMessageChunk } from 'ai';
 import { agentChatFoldEnvelope, emptyAgentChatFoldState, type AgentChatFoldState } from './agentEnvelopeFold';
 import type { AgentChatApprovalStatus, AgentChatMessagePart, AgentChatSideChannelHandlers } from '../../shared/types';
-import { agentAuthorOf } from '../../shared/author';
+import { agentAuthorOf } from '@decaf-ts/harness/shared';
 
 /** Options accepted by {@link AgentChatEnvelopeChunkProducer}. */
 export interface AgentChatChunkProducerOptions {

@@ -4,6 +4,5 @@
  * @summary No `@angular/*`, `node:*` or `@nestjs/*` import.
  */
 export * from "./types.js";
-export * from "./author.js";
 export * from "./modelKey.js";
 export * from "./providerMark.js";
