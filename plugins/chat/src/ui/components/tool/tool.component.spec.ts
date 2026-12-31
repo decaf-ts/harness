@@ -456,6 +456,44 @@ describe('DcfHarnessChatToolComponent', () => {
     }
   });
 
+  it('opens the conversation only of an agent that was asked', () => {
+    const opened: string[] = [];
+    const asked: Array<[string, Record<string, unknown>, unknown, string]> = [
+      ['task_talk', { agent: 'reviewer', message: 'Check' }, JSON.stringify({ asked: 'Code Reviewer', taskId: 't-talk' }), 't-talk'],
+      ['task_code', { title: 'Change', description: 'Fix it' }, JSON.stringify({ asked: 'Code Reviewer', agent: 'reviewer', taskId: 't-code' }), 't-code'],
+      ['subagent_spawn', { agent: 'reviewer', prompt: 'Check' }, JSON.stringify({ asked: 'Code Reviewer', taskId: 't-spawn' }), 't-spawn'],
+    ];
+    for (const [name, toolInput, toolOutput, taskId] of asked) {
+      opened.length = 0;
+      const fixture = row(name, toolInput, { toolOutput, open: true, canOpenTalk: true });
+      fixture.componentInstance.openTalk.subscribe((id) => opened.push(id));
+      const button = element(fixture).querySelector('[data-testid="chat-tool-open-talk"] button') as HTMLButtonElement | null;
+      expect(button, name).not.toBeNull();
+      button!.click();
+      expect(opened, name).toEqual([taskId]);
+      expect(button!.closest('[data-slot="content"]')?.querySelector('.justify-end'), name).not.toBeNull();
+    }
+    const none = row('subagent_spawn', { agent: 'reviewer', prompt: 'Check' }, {
+      toolOutput: 'child session: s-1\nprovider: spawn; depth: 1; label: Code Reviewer',
+      open: true,
+      canOpenTalk: true,
+    });
+    expect(element(none).querySelector('[data-testid="chat-tool-open-talk"]')).toBeNull();
+    const refused = row('task_talk', { agent: 'reviewer', message: 'Check' }, {
+      toolOutput: JSON.stringify({ taskId: 't-refused' }),
+      state: 'output-error',
+      error: 'There is nobody you may ask.',
+      open: true,
+      canOpenTalk: true,
+    });
+    expect(element(refused).querySelector('[data-testid="chat-tool-open-talk"]')).toBeNull();
+    const noHost = row('task_talk', { agent: 'reviewer', message: 'Check' }, {
+      toolOutput: JSON.stringify({ asked: 'Code Reviewer', taskId: 't-talk' }),
+      open: true,
+    });
+    expect(element(noHost).querySelector('[data-testid="chat-tool-open-talk"]')).toBeNull();
+  });
+
   it('a refused talk shows the reason', () => {
     const fixture = row('task_talk', { agent: 'reviewer', message: 'Check the diff' }, {
       state: 'output-error',

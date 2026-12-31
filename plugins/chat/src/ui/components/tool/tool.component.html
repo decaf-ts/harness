@@ -108,6 +108,19 @@
           @if (rowStatus() === 'failed' && error()) {
             <pre [class]="t.bodyError" data-slot="error" data-pane="output" tabindex="0" role="group" [attr.aria-label]="'harness.workspace.tools.status.failed' | translate">{{ error() }}</pre>
           }
+          @if (talkTaskId() && canOpenTalk()) {
+            <div [class]="t.bodyActions">
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                data-testid="chat-tool-open-talk"
+                (clickEvent)="handleOpenTalk()"
+              >
+                {{ 'harness.workspace.tools.openTalk' | translate }}
+              </ngx-decaf-button>
+            </div>
+          }
         </div>
       </ngx-decaf-card>
     }

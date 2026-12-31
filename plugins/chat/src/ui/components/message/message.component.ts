@@ -8,6 +8,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   untracked,
 } from '@angular/core';
@@ -179,6 +180,10 @@ export class DcfHarnessChatMessageComponent implements IDecafComponent {
   readonly markdownTheme = input<Partial<IHarnessMarkdownTheme>>();
   /** Optional theme of the code blocks inside the markdown text. */
   readonly codeBlockTheme = input<Partial<IChatCodeBlockTheme>>();
+  /** Whether the host takes the reader to the conversation of an asked agent. */
+  readonly canOpenTalk = input<boolean>(false);
+  /** Emits the task id of an asked agent whose conversation the host opens. */
+  readonly openTalk = output<string>();
   /** Opt-in: folds consecutive tool parts into a summary row and renders each tool as a row. */
   readonly groupTools = input<boolean>(false);
   /**

@@ -107,3 +107,33 @@
   }
   </ng-container>
 </ngx-decaf-harness-chat>
+<ngx-decaf-harness-modal
+  [(open)]="talkOpen"
+  [title]="talkTitle()"
+  size="large"
+  (closeEvent)="handleCloseTalk()"
+  data-testid="workspace-talk-window"
+  [attr.data-kind]="talkKind() || null"
+>
+  @if (talkFailed()) {
+    <ngx-decaf-alert
+      data-testid="workspace-talk-error"
+      color="danger"
+      [closable]="false"
+      [animated]="false"
+      [translatable]="false"
+      [message]="'harness.workspace.tools.openTalkFailed' | translate"
+      [buttons]="talkRetryButtons()"
+    ></ngx-decaf-alert>
+  } @else if (talkLoading()) {
+    <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+  } @else if (talkType(); as type) {
+    <ng-container
+      [ngComponentOutlet]="type"
+      [ngComponentOutletInputs]="talkInputs()"
+      [ngComponentOutletEnvironmentInjector]="talkEntry()?.injector"
+    ></ng-container>
+  } @else {
+    <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
+  }
+</ngx-decaf-harness-modal>

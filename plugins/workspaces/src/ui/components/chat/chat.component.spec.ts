@@ -9,6 +9,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
+import { of, throwError } from 'rxjs';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService, NgxTranslateService, getNgxToast } from '@decaf-ts/for-angular';
 import { readFileSync } from 'node:fs';
@@ -21,10 +22,13 @@ import { HARNESS_CHAT_ENGINE } from '@decaf-ts/harness-chat/ui/shell';
 import { DcfHarnessCommandDirectoryService } from '@decaf-ts/harness-chat/ui';
 import type { AgentChatMessageView } from '@decaf-ts/harness-chat/shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { setActivePlugins, HARNESS_WORKSPACE_PAGE } from '@decaf-ts/harness-core/ui/common';
+import { setActivePlugins, HARNESS_WORKSPACE_PAGE, HarnessUiApi } from '@decaf-ts/harness-core/ui/common';
+import type { TaskView } from '@decaf-ts/harness-core/ui/common';
 import { HARNESS_UPDATES } from '@decaf-ts/harness-core/ui/shell';
 import { registerWorkspaceBranchEntry } from '../../services/workspace-branch.registry';
 import { registerWorkspaceWorktreeEntry } from '../../services/workspace-worktree.registry';
+import { registerWorkspaceConversationEntry } from './conversation.registry';
+import { agentProfileView, taskView } from '@harness/testing/harness-fixtures';
 import { registerWorkspaceComposerMicEntry, workspaceComposerMicExpanded } from '@decaf-ts/harness-core/ui/common';
 import { GENERAL_VALUES } from '@harness/testing/general-values';
 import { loadStoredDraft, markDraftAttachmentsUnloaded, saveDraft, workspaceDraftStorageKey } from '../../helpers/workspace-draft-state';
@@ -77,6 +81,7 @@ describe('DcfHarnessWorkspacesChatComponent page load', () => {
       providers: [
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: {} },
+        { provide: HarnessUiApi, useValue: {} },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: WorkspaceService, useValue: page },
         { provide: AgentChatService, useValue: { running: signal(false) } },
@@ -132,6 +137,7 @@ describe('DcfHarnessWorkspacesChatComponent roll back against the session log', 
         { provide: ElementRef, useValue: new ElementRef(document.createElement('div')) },
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: HarnessUiApi, useValue: {} },
         { provide: HarnessPreferencesService, useValue: { generalDefaults: GENERAL_VALUES, general: signal({ ...GENERAL_VALUES }) } },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: COMMAND_TRANSPORT },
         { provide: NgxTranslateService, useValue: { instant: (key: string) => key } },
@@ -279,6 +285,16 @@ class ChatOutletHostComponent {
   readonly env = input.required<EnvironmentInjector>();
 }
 
+/** Slot screen of the conversation window: draws the session id it receives. */
+@Component({
+  selector: 'ngx-test-talk-conversation',
+  standalone: true,
+  template: `<p data-testid="test-talk-conversation">{{ sessionId() }}</p>`,
+})
+class TestTalkConversationComponent {
+  readonly sessionId = input<string | undefined>(undefined);
+}
+
 describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   const EN_JSON = JSON.parse(
     readFileSync(join(process.cwd(), 'src/assets/i18n/en.json'), 'utf8')
@@ -367,6 +383,31 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     respondApproval: vi.fn(),
     approvalAccess: vi.fn(),
   };
+  const uiApi = {
+    task: vi.fn(),
+    agents: vi.fn(),
+  };
+  /** Fake of `HarnessUiApi`: every method that is not a reading throws. */
+  const readOnlyUiApi = new Proxy(uiApi, {
+    get(target, property, receiver) {
+      if (property in target || typeof property === 'symbol' || property === 'then' || property === 'toJSON' || property === 'ngOnDestroy') {
+        return Reflect.get(target, property, receiver);
+      }
+      return () => {
+        throw new Error(`${String(property)} is not a reading`);
+      };
+    },
+  });
+
+  function talkTask(overrides: Record<string, unknown> = {}): TaskView {
+    return {
+      ...taskView({ id: 'task-1', title: 'Ask the reviewer', status: 'in_progress' }),
+      kind: 'talk',
+      agentProfileId: 'agent-1',
+      sessionId: 'talk-session-1',
+      ...overrides,
+    } as unknown as TaskView;
+  }
 
   const transport = {
     list: vi.fn(),
@@ -409,6 +450,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
   let conversation: ReturnType<DcfHarnessPanesService['focused']>;
   let toastSuccess: ReturnType<typeof vi.spyOn>;
   let toastError: ReturnType<typeof vi.spyOn>;
+  let disposeTalkSlot: (() => void) | undefined;
 
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -445,6 +487,10 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     }));
     api.sessionApprovals.mockResolvedValue([]);
     api.branch.mockResolvedValue({ branch: null });
+    uiApi.task.mockReset();
+    uiApi.agents.mockReset();
+    uiApi.task.mockReturnValue(of(talkTask()));
+    uiApi.agents.mockReturnValue(of([agentProfileView({ id: 'agent-1', name: 'Code Reviewer' })]));
     skillCatalog = [];
     sdkMessages.set([]);
     chat.running.set(false);
@@ -457,6 +503,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
         provideRouter([]),
         { provide: HARNESS_WORKSPACE_API, useValue: api },
         { provide: HARNESS_PROVIDERS_API, useValue: api },
+        { provide: HarnessUiApi, useValue: readOnlyUiApi },
         { provide: WORKSPACE_FILES_CHAT, useExisting: DcfHarnessComposerInsertService },
         { provide: AGENT_COMMAND_TRANSPORT, useValue: transport },
         {
@@ -503,12 +550,20 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     conversation.activeWorkspaceId.set('ws-1');
     conversation.activeSessionId.set(null);
     page.openTabs.set([]);
+    disposeTalkSlot = registerWorkspaceConversationEntry({
+      id: 'test.talk',
+      pluginId: 'agents',
+      loadComponent: async () => TestTalkConversationComponent,
+      injector: TestBed.inject(EnvironmentInjector),
+    });
     fixture = TestBed.createComponent(DcfHarnessWorkspacesChatComponent);
     fixture.detectChanges();
     await flushAll();
   });
 
   afterEach(() => {
+    disposeTalkSlot?.();
+    disposeTalkSlot = undefined;
     fixture?.destroy();
     localStorage.clear();
     // A typed approval token is kept for the tab: without this it reaches the specs that run after in this worker.
@@ -526,6 +581,37 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
 
   function chatInstance(): DcfHarnessChatComponent {
     return fixture.debugElement.query(By.directive(DcfHarnessChatComponent)).componentInstance;
+  }
+
+  /** Renders a talk row, opens its card and clicks its conversation action; returns the focused action. */
+  async function openTalkFromRow(taskId = 'task-1'): Promise<HTMLButtonElement> {
+    sdkMessages.set([
+      {
+        id: 'assistant-talk',
+        role: 'assistant',
+        parts: [
+          {
+            type: 'tool-task_talk',
+            toolName: 'task_talk',
+            toolCallId: 'call-1',
+            state: 'output-available',
+            input: { agent: 'reviewer', message: 'Check the diff' },
+            output: JSON.stringify({ asked: 'Code Reviewer', taskId, note: 'The answer arrives by itself.' }),
+          },
+        ],
+      },
+    ]);
+    await flushAll();
+    const trigger = root().querySelector<HTMLElement>('ngx-decaf-harness-chat-tool [data-slot="trigger"]');
+    expect(trigger).not.toBeNull();
+    trigger!.click();
+    await flushAll();
+    const button = root().querySelector<HTMLButtonElement>('[data-testid="chat-tool-open-talk"] button');
+    expect(button).not.toBeNull();
+    button!.focus();
+    button!.click();
+    await flushAll();
+    return button!;
   }
 
   function root(): HTMLElement {
@@ -2807,6 +2893,89 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
       pluginInjector.destroy();
       conversation.activeSessionId.set(null);
     }
+  });
+
+  it('opens the conversation of the asked agent', async () => {
+    await openTalkFromRow('task-1');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="test-talk-conversation"]')?.textContent?.trim()).toBe('talk-session-1');
+    });
+    const window = root().querySelector<HTMLElement>('[data-testid="workspace-talk-window"]');
+    expect(window).not.toBeNull();
+    expect(window!.querySelector('[data-testid="modal-dialog"] h2')?.textContent?.trim()).toBe('Code Reviewer');
+    expect(window!.querySelector('[data-testid="modal-footer"]')).toBeNull();
+    expect(window!.getAttribute('data-kind')).toBe('talk');
+    expect(uiApi.task).toHaveBeenCalledExactlyOnceWith('task-1');
+  });
+
+  it('the window only reads', async () => {
+    fixture.componentInstance.chatHost.openTalk!('task-1');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="test-talk-conversation"]')?.textContent?.trim()).toBe('talk-session-1');
+    });
+    const window = root().querySelector<HTMLElement>('[data-testid="workspace-talk-window"]')!;
+    expect(window.querySelectorAll('textarea, input, select, [contenteditable="true"]')).toHaveLength(0);
+    expect(uiApi.task).toHaveBeenCalledTimes(1);
+    expect(uiApi.agents).toHaveBeenCalledTimes(1);
+  });
+
+  it('says that it cannot be read', async () => {
+    uiApi.task.mockReset();
+    uiApi.task.mockReturnValueOnce(throwError(() => Object.assign(new Error('not found'), { status: 404 })));
+    uiApi.task.mockReturnValueOnce(throwError(() => new Error('offline')));
+    uiApi.task.mockReturnValue(of(talkTask()));
+    fixture.componentInstance.chatHost.openTalk!('task-1');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="workspace-talk-error"]')?.textContent).toContain(
+        'This conversation cannot be read.'
+      );
+    });
+    const retry = () => root().querySelector<HTMLElement>('[data-testid="workspace-talk-error"] button')!;
+    retry().click();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="workspace-talk-error"]')?.textContent).toContain(
+        'This conversation cannot be read.'
+      );
+    });
+    retry().click();
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="test-talk-conversation"]')?.textContent?.trim()).toBe('talk-session-1');
+    });
+    expect(root().querySelector('[data-testid="workspace-talk-error"]')).toBeNull();
+    expect(uiApi.task).toHaveBeenCalledTimes(3);
+  });
+
+  it('another conversation closes the window', async () => {
+    await openTalkFromRow('task-1');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="test-talk-conversation"]')).not.toBeNull();
+    });
+    conversation.activeSessionId.set('another');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="modal-dialog"]')).toBeNull();
+    });
+    expect(root().querySelector('[data-testid="test-talk-conversation"]')).toBeNull();
+  });
+
+  it('Escape gives the focus back', async () => {
+    const opener = await openTalkFromRow('task-1');
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="test-talk-conversation"]')).not.toBeNull();
+    });
+    document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    await vi.waitFor(async () => {
+      await flushAll();
+      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="modal-dialog"]')).toBeNull();
+      expect(document.activeElement).toBe(opener);
+    });
   });
 
 });

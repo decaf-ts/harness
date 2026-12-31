@@ -151,6 +151,21 @@ The last used models come from `GET /sessions/last-used-models`, written by the 
 of a conversation of the user (not of child sessions or schedules). With an image attached and a model
 registered as not reading images, the chat says so below the composer and still sends.
 
+## Conversation of an asked agent
+
+The host `openTalk(taskId)` opens a read-only window over the Workspace page. It reads
+`GET /tasks/:id` through `HarnessUiApi.task(id)`, takes the `sessionId`, `kind` and
+`agentProfileId` of the task and mounts the `workspace.conversation` slot screen
+(`components/chat/conversation.registry.ts`) with `{ sessionId }`. The window is
+`ngx-decaf-harness-modal` `size="large"`, `data-testid="workspace-talk-window"`, with no footer; its title is
+the name of the agent, from `HARNESS_CHAT_AGENTS` or the profiles `HarnessUiApi.agents()` gives, else the
+translated `harness.workspace.tools.openTalk`. An older answer never replaces a newer one. Reading the task
+shows a spinner; a task without a conversation or a failed reading shows the danger `ngx-decaf-alert`
+`harness.workspace.tools.openTalkFailed` with Try again (`harness.workspace.common.retry`), which reads once
+more. The window has no composer and writes nothing: its only requests are readings. Escape, its close button
+and another conversation on the page close it, and focus returns to the button that opened it (the modal's
+return focus).
+
 ## Gotchas
 
 - The router keeps the page of a workspace behind the page opened over it, so more than one of these
@@ -163,6 +178,7 @@ registered as not reading images, the chat says so below the composer and still 
   the text area when the navigation ends, is cancelled or fails.
 - The workspace chat reads branding through `HarnessPreferencesService` provided by the host app
   (`HARNESS_PREFERENCES_API` bound to `HarnessApiClient`).
+- The conversation window keeps the slot `workspace.conversation`; never mount the agents plugin screen here directly and never add a composer or a write to it.
 - Do not regress `data-testid="workspace-chat"`, `workspace-composer`, `workspace-composer-row`,
   `workspace-composer-workspace-trigger`, `workspace-composer-workspace-menu`, `workspace-footer`,
   `workspace-footer-folder`, `workspace-footer-branch` and `data-nav-id`; the workspace walks

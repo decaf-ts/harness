@@ -1,7 +1,8 @@
 /**
  * @module harness-agents/ui/panels
  * @description The places the agents plugin asks for in the screens of the others: the read-only
- * conversation of a task in the drawer of the board (`orchestration.conversation`) and the view
+ * conversation of a task in the drawer of the board (`orchestration.conversation`), the read-only
+ * conversation of an asked agent in the Workspace window (`workspace.conversation`) and the view
  * Team of the orchestration page (`orchestration.view`).
  */
 import { panel } from "@decaf-ts/ui-decorators/plugin";
@@ -16,6 +17,23 @@ import { panel } from "@decaf-ts/ui-decorators/plugin";
   component: "DcfHarnessAgentsRunConversationComponent",
 })
 export class AgentsRunConversationPanel {
+  static readonly components = {
+    DcfHarnessAgentsRunConversationComponent: () =>
+      import("./components/run/conversation.component").then(
+        (m) => m.DcfHarnessAgentsRunConversationComponent
+      ),
+  };
+}
+
+/** The conversation of an asked agent, read only, in the window of the Workspace. */
+@panel({
+  id: "agents.talk-conversation",
+  pluginId: "agents",
+  slot: "workspace.conversation",
+  title: "agents.run.conversation.title",
+  component: "DcfHarnessAgentsRunConversationComponent",
+})
+export class AgentsTalkConversationPanel {
   static readonly components = {
     DcfHarnessAgentsRunConversationComponent: () =>
       import("./components/run/conversation.component").then(

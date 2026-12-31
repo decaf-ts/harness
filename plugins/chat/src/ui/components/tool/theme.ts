@@ -37,6 +37,7 @@ export interface IChatToolTheme {
   readonly bodyLabel: string;
   readonly bodyJson: string;
   readonly bodyError: string;
+  readonly bodyActions: string;
   readonly diffHeader: string;
   readonly diffPath: string;
   readonly diffBody: string;
@@ -112,6 +113,7 @@ export const chatToolTheme = {
   bodyLabel: 'px-4 pt-1 pb-1 text-xs font-medium text-[var(--dcf-harness-fg-muted)]',
   bodyJson: `${chatBlock} text-[var(--dcf-harness-fg-muted)]`,
   bodyError: `${chatBlock} text-[var(--dcf-harness-color-text-danger)]`,
+  bodyActions: 'flex justify-end',
   diffHeader: 'flex items-center justify-between gap-2 px-4 pt-3 pb-2',
   diffPath: 'min-w-0 truncate font-mono text-sm text-[var(--dcf-harness-fg)]',
   diffBody: `${chatBlock} px-0!`,

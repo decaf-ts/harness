@@ -358,6 +358,8 @@
         "running": "Running",
         "arguments": "Arguments",
         "result": "Result",
+        "openTalk": "Open the conversation",
+        "openTalkFailed": "This conversation cannot be read.",
         "label": {
           "shell": "Ran",
           "edit": "Edited",

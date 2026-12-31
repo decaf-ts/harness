@@ -96,6 +96,8 @@
                     [toolInput]="tool.input"
                     [toolOutput]="tool.output"
                     [error]="tool.error ?? null"
+                    [canOpenTalk]="canOpenTalk()"
+                    (openTalk)="openTalk.emit($event)"
                   />
                 }
               </div>
@@ -152,6 +154,8 @@
                 [toolInput]="tool.input"
                 [toolOutput]="tool.output"
                 [error]="tool.error ?? null"
+                [canOpenTalk]="canOpenTalk()"
+                (openTalk)="openTalk.emit($event)"
               />
             } @else {
             <div [ngClass]="t.part" data-slot="tool" [attr.data-status]="tool.status">

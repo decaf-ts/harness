@@ -289,8 +289,12 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   readonly toolOutput = input<unknown>(undefined);
   readonly error = input<string | null>(null);
   readonly open = input(false);
+  /** Whether the host takes the reader to the conversation of an asked agent. */
+  readonly canOpenTalk = input(false);
   // Public event name is already in use.
   readonly toggle = output<boolean>();
+  /** Emits the task id of an asked agent whose conversation the host opens. */
+  readonly openTalk = output<string>();
   readonly className = input('');
   readonly uid = input('');
   readonly locale = model('');
@@ -416,6 +420,12 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
     }
     return this.name() + (this.rowTarget() ? ' ' + this.rowTarget() : '');
   });
+  /** Task id of an asked agent whose conversation can be opened, or `null`. */
+  readonly talkTaskId = computed<string | null>(() => {
+    if (this.rowKind() !== 'subagent' || this.rowStatus() === 'failed') return null;
+    const taskId = parsedInput(this.toolOutput())['taskId'];
+    return typeof taskId === 'string' && taskId.length > 0 ? taskId : null;
+  });
   /** Translation key of the subagent row status: a succeeded talk says "Asked". */
   readonly subagentStatusKey = computed<string>(() => {
     if (this.rowStatus() === 'succeeded') {
@@ -442,6 +452,11 @@ export class DcfHarnessChatToolComponent implements IDecafComponent {
   handleToggle(): void {
     this.expanded.set(!this.expanded());
     this.toggle.emit(this.expanded());
+  }
+  /** Emits the task id of the asked agent when the host offers to open its conversation. */
+  handleOpenTalk(): void {
+    const taskId = this.talkTaskId();
+    if (taskId && this.canOpenTalk()) this.openTalk.emit(taskId);
   }
   stringify(value: unknown): string {
     try {
