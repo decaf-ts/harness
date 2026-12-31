@@ -122,12 +122,14 @@ export class DcfHarnessBoardTaskService {
       return;
     }
     this.current = task;
-    if (task.revision !== this.lastRevision || noteAt !== this.lastNoteAt) {
+    const contentChanged = task.revision !== this.lastRevision || noteAt !== this.lastNoteAt;
+    const reRead = contentChanged || pullRequestNow !== this.lastPullRequestNow;
+    if (contentChanged) {
       this.lastRevision = task.revision;
       this.lastNoteAt = noteAt;
       void this.read();
     }
-    if (pullRequestNow !== this.lastPullRequestNow) {
+    if (reRead) {
       this.lastPullRequestNow = pullRequestNow;
       if (task.pullRequest) void this.readPullRequest();
       else this.resetPullRequest();
