@@ -187,8 +187,15 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
 
   it('aligns the footer actions to the end with Cancel first and Create Workspace second', () => {
     const fixture = mount();
-    const footer = byTestId(fixture, 'modal-footer');
-    const order = Array.from(footer?.children ?? []).map((node) => node.getAttribute('data-testid'));
+    const footer = byTestId(fixture, 'modal-footer')!;
+    expect(footer.className).toContain('justify-end');
+    // The shared modal makes a class-less footer div transparent (`contents`), so its buttons are the row's items.
+    const projected = footer.firstElementChild as HTMLElement | null;
+    expect(projected?.hasAttribute('dcfmodalfooter')).toBe(true);
+    expect(projected?.getAttribute('class')).toBeNull();
+    const order = Array.from(footer.querySelectorAll<HTMLElement>('[data-testid^="new-workspace-"]')).map((node) =>
+      node.getAttribute('data-testid')
+    );
     expect(order).toEqual(['new-workspace-cancel', 'new-workspace-submit']);
     expect(byTestId(fixture, 'new-workspace-submit')?.querySelector('button')?.textContent?.trim().length).toBeGreaterThan(0);
   });
