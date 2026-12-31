@@ -89,7 +89,8 @@ interface IMount {
     | Record<string, CheckRunsPage | ((query: RunsQuery) => Observable<CheckRunsPage>)>;
   tasks?: TaskView[];
   workspaceId?: string;
-  place?: "settings" | "panel";
+  /** `"default"` leaves the `place` input unset, as the right panel host does. */
+  place?: "settings" | "panel" | "default";
   confirm?: Confirm;
   approvalAccess?: unknown;
   observe?: (name: string, id: string, changed: (data?: unknown) => void) => () => void;
@@ -149,7 +150,8 @@ async function mount(options: IMount = {}): Promise<void> {
   fixture = TestBed.createComponent(DcfHarnessWorkspacesChecksComponent);
   if (options.workspaceId !== undefined) fixture.componentRef.setInput("workspaceId", options.workspaceId);
   // The section of the settings is the place the layout gives; the panel is its own tests.
-  fixture.componentRef.setInput("place", options.place ?? "settings");
+  // `"default"` skips the input so the panel's default-`place` path is exercised.
+  if (options.place !== "default") fixture.componentRef.setInput("place", options.place ?? "settings");
   fixture.detectChanges();
 }
 
@@ -916,7 +918,7 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
 
     it("in the panel it draws the results and the runs, and nothing of the page", async () => {
       await mount({
-        place: "panel",
+        place: "default",
         workspaceId: "a",
         checks: { a: checksView({ checks: [check("lint")] }) },
         last: [run("lint", "pass")],
