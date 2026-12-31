@@ -16,6 +16,22 @@ wrong signature, `404` webhook disabled or another path, `413` over
 unset. The delivery id and status are logged; the secret, signature and body
 are never logged.
 
+## Workflow rule
+
+While the plugin is on and the server owns `harness-workflow-triggers`, the
+plugin registers the rule `workflow-triggers` (kind `github`). Each signed
+delivery except `ping` becomes one workflow event, id
+`github:<source>:<deliveryId>`, with `data.event`, `data.action`,
+`data.repository`, `data.branch` and the bounded facts under `data.github`
+(`event`, `action`, `repository`, `branch`, `sender`, `title`, `body` up to
+4,000 characters, `url`, `number`; other texts up to 300 characters; a field
+that is not a text or a number is left out). The rule awaits the trigger owner
+and answers `null`: it creates no session and waits for no run.
+
+The plugin registers a note for the `github` triggers: while its entry is off
+the trigger says "The GitHub entry is turned off". With the plugin off, the
+trigger owner says "The webhook plugin is turned off".
+
 ## Tunnel warning
 
 A tunnel (ngrok, Cloudflare Tunnel, ...) makes every forwarded request look

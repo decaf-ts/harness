@@ -295,15 +295,22 @@ describe("webhook plugin integration", () => {
       const sessionId = userEvent.sessionId as string;
       expect(typeof sessionId).toBe("string");
       expect(sessionId.startsWith("webhook-")).toBe(true);
-      const api = await libService<any>("harness-session-api");
-      await api.whenIdle(sessionId);
+      const sessions = await libService<any>("harness-sessions");
+      const history = await waitUntil(
+        async () => {
+          const rows = await sessions.history(sessionId);
+          return rows.some((event: any) => event.type === "turn/end")
+            ? rows
+            : undefined;
+        },
+        10000,
+        "the webhook turn"
+      );
       await waitUntil(
         () => throwingRan && nullRan,
         5000,
         "rule runs"
       );
-      const sessions = await libService<any>("harness-sessions");
-      const history = await sessions.history(sessionId);
       const userMessages = history.filter(
         (event: any) => event.type === "user/message"
       );

@@ -959,10 +959,15 @@ export class WorkflowTriggerService extends Service {
         if (!(error instanceof HarnessError && error.code === 404)) throw error;
       }
     }
+    let heard = false;
     for (const entry of this.notes) {
       if (entry.kind !== trigger.kind) continue;
+      heard = true;
       const note = await entry.read(trigger, projectId);
       if (note && note.trim().length) return note;
+    }
+    if (!heard && trigger.kind === "github") {
+      return "The webhook plugin is turned off";
     }
     return undefined;
   }
