@@ -191,6 +191,7 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
   private fileModalSequence = 0;
   private closingFileModal = false;
   private readonly fileTab = viewChild<HarnessWorkspaceFilesTab>("fileTab");
+  private rowFocused = false;
   private checkoutKey = "";
 
   protected readonly status = signal<GitStatusResult | undefined>(undefined);
@@ -604,7 +605,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     effect(() => {
       if (this.savedFileListOpen()) untracked(() => this.drawerOpen.set(true));
     });
-    afterEveryRender(() => this.revealPending());
+    afterEveryRender(() => {
+      this.revealPending();
+      this.keepFocus();
+    });
   }
 
   ngOnInit(): void {
@@ -921,6 +925,10 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
       `[data-testid="git-diff-file"][data-path="${cssEscape(pending.path)}"]`
     );
     if (!block) {
+      if (!this.files().some((file) => file.path === pending.path)) {
+        this.pendingReveal = undefined;
+        return;
+      }
       // The target row is outside the drawn window: scroll the virtual list to it.
       this.diffList()?.scrollTo(pending.path);
       return;
@@ -930,6 +938,26 @@ export class DcfHarnessGitChangesComponent implements OnInit, OnDestroy {
     if (pending.focus) {
       const name = block.querySelector<HTMLElement>('[data-testid="git-file-name"]');
       (name?.querySelector<HTMLElement>("button") ?? name)?.focus();
+    }
+  }
+
+  /**
+   * Keeps the focus in the panel when the focused row is removed from the list (filter or
+   * refresh); a row that only leaves the window stays rendered and focused by the directive.
+   */
+  private keepFocus(): void {
+    const root = this.element.nativeElement;
+    const doc = root.ownerDocument;
+    const active = doc.activeElement as HTMLElement | null;
+    const inRow = active !== null && root.contains(active) && active.closest('[data-testid="git-diff-file"]') !== null;
+    if (inRow) {
+      this.rowFocused = true;
+      return;
+    }
+    if (!this.rowFocused) return;
+    this.rowFocused = false;
+    if (!active || active === doc.body || !active.isConnected) {
+      this.diffScrollEl()?.nativeElement.focus({ preventScroll: true });
     }
   }
 

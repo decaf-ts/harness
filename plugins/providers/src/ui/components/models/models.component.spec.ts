@@ -43,7 +43,6 @@ describe('DcfHarnessProvidersModelsComponent', () => {
   let fixture: ComponentFixture<DcfHarnessProvidersModelsComponent>;
   let rows: ReturnType<typeof provider>[];
   let transport: Record<string, ReturnType<typeof vi.fn>>;
-  let page: HTMLElement | undefined;
 
   const setup = (more: unknown[] = []): void => {
     TestBed.configureTestingModule({
@@ -70,7 +69,6 @@ describe('DcfHarnessProvidersModelsComponent', () => {
 
   afterEach(() => {
     fixture?.destroy();
-    page = undefined;
     document.body.replaceChildren();
     vi.restoreAllMocks();
   });
@@ -110,7 +108,6 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     const content = document.createElement("ion-content");
     Object.assign(content, { getScrollElement: () => Promise.resolve(content) });
     document.body.appendChild(content);
-    page = content;
     vi.spyOn(HTMLElement.prototype, "offsetHeight", "get").mockImplementation(function (this: HTMLElement) {
       return this === content ? height : 50;
     });
@@ -133,14 +130,6 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     return content;
   }
 
-  const scrollPage = async (top: number): Promise<void> => {
-    const content = page!;
-    content.scrollTop = top;
-    // The directive listens once its scroller promise settled.
-    await fixture.whenStable();
-    content.dispatchEvent(new Event("scroll"));
-    fixture.detectChanges();
-  };
 
   it('C63 searches a long list', async () => {
     const models = Array.from({ length: 8 }, (_, index) => ({ id: `m${index}` }));
@@ -176,8 +165,17 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     const modelIds = models.map((model) => model.id);
     // The first page of 12 rows, of which only the window around the 200px viewport is drawn.
     await until(() => expect(ids()).toEqual(modelIds.slice(0, 9)));
-    await scrollPage(content.scrollHeight - 200);
-    // The infinite list loads the next page; the window moves with the scroll and is still a window.
+    const list = (): { count(): number } =>
+      fixture.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent))!.componentInstance as { count(): number };
+    // Keep asking the page to scroll (at the bottom of the first page) until the next page is loaded.
+    const target = content.scrollHeight - 200;
+    await until(() => {
+      content.scrollTop = target;
+      content.dispatchEvent(new Event("scroll"));
+      fixture.detectChanges();
+      expect(list().count()).toBe(24);
+    });
+    // The window moved with the scroll and is still a window.
     await until(() => expect(ids()).toEqual(modelIds.slice(3, 16)));
     expect(ids().length).toBeLessThan(24);
   });
@@ -208,6 +206,48 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     await until(() => expect(document.activeElement).toBe(find('[data-delete="8"] button')));
     expect(ids()).toContain('m9');
     expect(ids()).not.toContain('m8');
+  });
+
+  it('scrolls to the previous row when the deleted model is outside the drawn window', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    await mountPage(200);
+    await until(() => expect(ids()).toEqual(Array.from({ length: 9 }, (_, index) => `m${index}`)));
+    const list = fixture.debugElement.query(By.directive(DcfHarnessSettingsRowsComponent))!.componentInstance as {
+      showAll(): void;
+    };
+    list.showAll();
+    fixture.detectChanges();
+    const component = fixture.componentInstance as unknown as {
+      deleteModel(index: number): Promise<void>;
+      confirmDeletion(id: string): Promise<boolean>;
+    };
+    vi.spyOn(component, 'confirmDeletion').mockResolvedValue(true);
+    await component.deleteModel(99);
+    await until(() => expect(document.activeElement).toBe(find('[data-delete="98"] button')));
+    expect(ids()).toContain('m98');
+    expect(ids()).not.toContain('m99');
+  });
+
+  it('scrolls to and focuses a model added at the end of a long list', async () => {
+    const models = Array.from({ length: 100 }, (_, index) => ({ id: `m${index}` }));
+    rows = [provider('many', models)];
+    setup();
+    await mountPage(200);
+    await until(() => expect(ids()).toEqual(Array.from({ length: 9 }, (_, index) => `m${index}`)));
+    await click('provider-models-add');
+    await until(() => expect(find('[data-testid="provider-model-window"] input[name="id"]')).not.toBeNull());
+    type(find<HTMLInputElement>('[data-testid="provider-model-window"] input[name="id"]')!, 'zzz');
+    await click('provider-model-save');
+    await until(() => expect(document.activeElement).toBe(find('[data-edit="100"] button')));
+    await vi.waitFor(() =>
+      expect(transport['update']).toHaveBeenCalledWith(
+        'many',
+        expect.objectContaining({ models: expect.arrayContaining([expect.objectContaining({ id: 'zzz' })]) })
+      )
+    );
+    expect(ids()).toContain('zzz');
   });
 
   it('C64 refuses what the window cannot save', async () => {

@@ -322,6 +322,22 @@ describe("DcfHarnessGitChangesComponent with many files", () => {
     expect(document.activeElement).toBe(focusTarget);
   });
 
+  it("[GP-V5] moves focus to the diff scroll when the focused row leaves the list", async () => {
+    await mount(statusOf(30));
+    await until(() => expect(block("src/file0.ts")?.querySelector('[data-testid="git-file-name"] button')).toBeTruthy());
+    const button = block("src/file0.ts")!.querySelector<HTMLElement>('[data-testid="git-file-name"] button')!;
+    button.focus();
+    fixture!.detectChanges();
+    const next = statusOf(30);
+    next.entries = next.entries.slice(1);
+    transport.status.mockResolvedValue(next);
+    await (fixture!.componentInstance as unknown as { pollStatus(): Promise<void> }).pollStatus();
+    fixture!.detectChanges();
+    await settle();
+    await until(() => expect(block("src/file0.ts")).toBeNull());
+    expect(document.activeElement).toBe(one("git-diff-scroll"));
+  });
+
   it("[GP-V5] keeps marked lines across scrolling a row out", async () => {
     const patch = [
       "diff --git a/src/file0.ts b/src/file0.ts",

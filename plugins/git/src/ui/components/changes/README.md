@@ -40,7 +40,10 @@ Layout and behavior:
   are drawn, keyed by path, with spacer divs for the rest; the directive measures row heights as
   they render and replaces the estimates (33 px collapsed, 400 px expanded). The diff scroll
   container is given to the directive explicitly (`scroller`). A focused row stays rendered while
-  the window scrolls away and keeps the focus. An expanded diff is created and read only while its
+  the window scrolls away and keeps the focus; when a focused row leaves the list itself (filter or
+  refresh), focus goes to the diff scroll container. The directive has no API to drop a measured
+  height by key, so an expanded-state change off the window keeps the old height until the row
+  renders again and is re-measured. An expanded diff is created and read only while its
   row is in the window, but its loaded patch, folds, show-all-rows, open comment range, marked lines
   and typed drafts live in the panel's `DcfHarnessGitDiffStateStore` (`helpers/diff-state.ts`), so a
   row that scrolls back keeps them and reads no diff again while its reload key is unchanged. The
