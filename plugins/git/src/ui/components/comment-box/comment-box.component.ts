@@ -4,6 +4,7 @@
  */
 import {
   afterNextRender,
+  afterRenderEffect,
   ChangeDetectionStrategy,
   Component,
   computed,
@@ -19,9 +20,10 @@ import { harnessGitCommentBoxTheme, type IHarnessGitCommentBoxTheme } from "./th
 
 /**
  * @description Comment box of one diff line, a range of lines or a file (`ngx-decaf-harness-git-comment-box`)
- * @summary Label "Line n", "Lines n–m" (with "(removed)" on the removed side) or the file path, a
- * textarea and the pencil and send buttons. Enter sends, Shift+Enter is a new line, Escape closes
- * and drops the text.
+ * @summary One card: the label "Line n", "Lines n–m" (with "(removed)" on the removed side) or the
+ * file path on top, then one row with the borderless textarea and the pencil and send buttons on
+ * the right. The textarea grows with multi-line text. Enter sends, Shift+Enter is a new line,
+ * Escape closes and drops the text.
  * @class DcfHarnessGitCommentBoxComponent
  */
 @Dynamic()
@@ -88,6 +90,27 @@ export class DcfHarnessGitCommentBoxComponent {
     afterNextRender(() => {
       if (!this.text()) this.host.nativeElement.querySelector("textarea")?.focus();
     });
+    // Grows with multi-line text, like the chat composer; a box brought back with a draft sizes to it.
+    afterRenderEffect(() => {
+      this.text();
+      this.grow();
+    });
+  }
+
+  protected onInput(value: string): void {
+    this.text.set(value);
+    queueMicrotask(() => this.grow());
+  }
+
+  private grow(): void {
+    const textarea = this.host.nativeElement.querySelector<HTMLTextAreaElement>("textarea");
+    if (!textarea) return;
+    const maxHeight = 160;
+    textarea.style.height = "auto";
+    const scrollHeight = textarea.scrollHeight;
+    if (!scrollHeight) return;
+    textarea.style.height = `${Math.min(scrollHeight, maxHeight)}px`;
+    textarea.style.overflowY = scrollHeight > maxHeight ? "auto" : "hidden";
   }
 
   protected send(): void {

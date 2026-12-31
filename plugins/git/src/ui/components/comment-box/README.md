@@ -14,6 +14,10 @@
 | `addEvent` | output | trimmed text from the pencil ("Add to next message") |
 | `closeEvent` | output | Escape, box asks to close and clears its text |
 
+The box is one card with a single thin border: the label on top and one row below with the
+borderless textarea taking the width and the pencil and Send arrow at the right, aligned to the
+last line. The field starts one line high and grows with multi-line text (up to 160 px, then it
+scrolls), like the chat composer. The pencil stays fully opaque while disabled; Send looks dimmed.
 The textarea takes focus when the box renders empty; a box brought back with a draft does not steal
 focus. Enter sends (when text exists and send is allowed),
 Shift+Enter inserts a newline, Escape closes and drops the text. Both actions stay disabled while

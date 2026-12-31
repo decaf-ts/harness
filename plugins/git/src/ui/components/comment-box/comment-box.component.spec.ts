@@ -116,9 +116,14 @@ describe("DcfHarnessGitCommentBoxComponent", () => {
     mount();
     expect(one("git-comment-text")?.tagName.toLowerCase()).toBe("ngx-decaf-text-area");
     expect(one("git-comment-text")?.querySelector("textarea")).toBeTruthy();
+    const field = one("git-comment-text")!.querySelector("textarea") as HTMLTextAreaElement;
+    expect(field.rows).toBe(1);
+    const row = one("git-comment-box")!.querySelector(":scope > div");
+    expect(row?.contains(one("git-comment-text")!)).toBe(true);
     for (const id of ["git-comment-next", "git-comment-send"]) {
       expect(one(id)?.tagName.toLowerCase()).toBe("ngx-decaf-button");
       expect(one(id)?.querySelector("button")).toBeTruthy();
+      expect(row?.contains(one(id)!)).toBe(true);
       for (const name of ["inline-flex", "size-6", "shrink-0"]) {
         expect(one(id)!.classList.contains(name)).toBe(true);
       }

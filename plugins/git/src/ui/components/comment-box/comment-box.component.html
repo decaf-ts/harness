@@ -3,46 +3,49 @@
   <span [class]="t.label" data-testid="git-comment-label">
     {{ labelKey() | translate: labelParams() }}
   </span>
-  <ngx-decaf-text-area
-    [for]="fieldId()"
-    [name]="fieldId()"
-    [rows]="2"
-    data-testid="git-comment-text"
-    [label]="''"
-    [className]="t.field"
-    [value]="text()"
-    [placeholder]="'harness.git.comment.placeholder' | translate"
-    (inputEvent)="text.set($any($event).value ?? $event)"
-    (keydown)="keydown($event)"
-  ></ngx-decaf-text-area>
-  <div [class]="t.actions">
-    <ngx-decaf-button
-      class="inline-flex size-6 shrink-0"
-      type="button"
-      [unstyled]="true"
-      data-testid="git-comment-next"
-      [className]="t.action"
-      [disabled]="!text().trim()"
-      [ariaLabel]="'harness.git.comment.next' | translate"
-      [attr.aria-label]="'harness.git.comment.next' | translate"
-      [title]="'harness.git.comment.next' | translate"
-      (clickEvent)="add()"
-    >
-      <ngx-decaf-icon name="pencil" [size]="14" aria-hidden="true" />
-    </ngx-decaf-button>
-    <ngx-decaf-button
-      class="inline-flex size-6 shrink-0"
-      type="button"
-      [unstyled]="true"
-      data-testid="git-comment-send"
-      [className]="t.action"
-      [disabled]="!text().trim() || sendDisabled()"
-      [ariaLabel]="'harness.git.comment.send' | translate"
-      [attr.aria-label]="'harness.git.comment.send' | translate"
-      [title]="(sendDisabled() ? 'harness.git.comment.noChat' : 'harness.git.comment.send') | translate"
-      (clickEvent)="send()"
-    >
-      <ngx-decaf-icon name="arrow-up" [size]="14" aria-hidden="true" />
-    </ngx-decaf-button>
+  <div [class]="t.row">
+    <ngx-decaf-text-area
+      class="min-w-0 flex-1"
+      [for]="fieldId()"
+      [name]="fieldId()"
+      [rows]="1"
+      data-testid="git-comment-text"
+      [label]="''"
+      [className]="t.field"
+      [value]="text()"
+      [placeholder]="'harness.git.comment.placeholder' | translate"
+      (inputEvent)="onInput($any($event).value ?? $event)"
+      (keydown)="keydown($event)"
+    ></ngx-decaf-text-area>
+    <div [class]="t.actions">
+      <ngx-decaf-button
+        class="inline-flex size-6 shrink-0"
+        type="button"
+        [unstyled]="true"
+        data-testid="git-comment-next"
+        [className]="t.action"
+        [disabled]="!text().trim()"
+        [ariaLabel]="'harness.git.comment.next' | translate"
+        [attr.aria-label]="'harness.git.comment.next' | translate"
+        [title]="'harness.git.comment.next' | translate"
+        (clickEvent)="add()"
+      >
+        <ngx-decaf-icon name="pencil" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        class="inline-flex size-6 shrink-0"
+        type="button"
+        [unstyled]="true"
+        data-testid="git-comment-send"
+        [className]="t.action + ' ' + t.send"
+        [disabled]="!text().trim() || sendDisabled()"
+        [ariaLabel]="'harness.git.comment.send' | translate"
+        [attr.aria-label]="'harness.git.comment.send' | translate"
+        [title]="(sendDisabled() ? 'harness.git.comment.noChat' : 'harness.git.comment.send') | translate"
+        (clickEvent)="send()"
+      >
+        <ngx-decaf-icon name="arrow-up" [size]="16" aria-hidden="true" />
+      </ngx-decaf-button>
+    </div>
   </div>
 </div>
