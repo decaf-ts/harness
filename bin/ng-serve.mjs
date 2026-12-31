@@ -24,8 +24,9 @@
  * 4. Apply the frontend environment patch from the selected file, with the
  *    resolved API port (skipped with `--no-patch`), write the list of the
  *    client plugins (`bin/plugin-list.mjs`), and write the trimmed icon sprite
- *    through `npm run icons:sprite` when the installed decaf CLI is present;
- *    a failed sprite exits 1 and starts nothing.
+ *    through `npm run icons:sprite` when the installed decaf CLI is present
+ *    (otherwise logs that it was skipped); a failed sprite exits 1 and starts
+ *    nothing.
  * 5. Remove the Angular build cache (`src/frontend/.angular`, and a root
  *    `.angular` when present) so a library re-synced under an unchanged
  *    version is never served from a stale cache; skipped with `--keep-cache`.
@@ -532,6 +533,8 @@ async function main() {
       );
       process.exit(sprite.status || 1);
     }
+  } else {
+    console.log("harness: icons sprite skipped (decaf CLI not installed)");
   }
 
   if (!keepCache) {

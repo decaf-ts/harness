@@ -292,5 +292,5 @@ tests/resources/credentials.json
 /harness/.harness
 /.creator-*/
 
-# Generated icon sprite (bin/icons-sprite.mjs)
+# Generated icon sprite (npm run icons:sprite)
 /src/frontend/src/assets/icons-sprites.svg
