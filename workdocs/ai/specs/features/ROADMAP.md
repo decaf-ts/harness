@@ -114,3 +114,124 @@ One slice is delivered, reviewed and merged before its dependents start. Up to t
 | 92 | `workflow-triggers` | 12 | the form of an answer, and the models of a block | `workdocs/ai/specs/features/workflow-triggers/IMPLEMENTER-PROMPT-12.md` | Slice 11 of this spec is approved and merged in your base. | done |
 | 93 | `workflow-triggers` | 13 | a gate with a time and more than one approval | `workdocs/ai/specs/features/workflow-triggers/IMPLEMENTER-PROMPT-13.md` | Slice 12 of this spec is approved and merged in your base. | done |
 | 94 | `workflow-triggers` | 14 | the canvas: zoom, fit, small map, what a block costs, and the agents | `workdocs/ai/specs/features/workflow-triggers/IMPLEMENTER-PROMPT-14.md` | Slice 13 of this spec is approved and merged in your base. | done |
+
+# Prompt Studio
+
+> **Approved** by the owner on 2026-12-31. A prompt with no project chosen belongs to the project `default`, so spec 1 needs the branch `account-login`.
+
+A prompt IDE with functional parity with Promptmetheus (`workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md`). **v1 is all seven specs together**; there is no earlier release. Order is the table order: one is reviewed and merged before those that depend on it start. None has checks yet.
+
+| # | Spec | What it is | Needs | State |
+| --- | --- | --- | --- | --- |
+| 1 | `prompt-studio-foundation` | plugin, project, prompt, one completion end to end | `account-login` | approved |
+| 2 | `prompt-studio-editor` | messages, blocks, variants, variables, preview | 1 | approved |
+| 3 | `prompt-studio-datasets` | datasets and execute for all variants | 2 | approved |
+| 4 | `prompt-studio-completions` | rating, highlight, search, archive, list modes, versions, traceability | 2, 3 | approved |
+| 5 | `prompt-studio-evaluators` | every picker type (length, regex, boolean, text, number, JSON, format, LLM, time, external), schema and cost; closes BUG-01 and BUG-03 | 4 | approved |
+| 6 | `prompt-studio-dashboard-export` | dashboard, export, import | 3, 4, 5 | approved |
+| 7 | `prompt-studio-code-evaluator` | code evaluator and sandbox | 5 (and the import of 6) | approved |
+
+## Parity map
+
+Each item belongs to one spec. Paths are under `workdocs/ai/analisys/assets/promptmetheus/` (third party, not committed).
+
+| Item | Spec |
+| --- | --- |
+| Plugin, page, menu entry, guard (`app`) | 1 |
+| Project pick, empty state (`video/001`) | 1 |
+| Side menu: prompts and datasets with counts, search (`archery/02`) | 1 |
+| Prompt create, rename, duplicate, delete (`archery/16`) | 1 |
+| Details tab: created on, totals, inference cost, notes (`archery/01`) | 1 |
+| Model picker: providers, favorites, search, context size (`archery/05`, `docs/models-02`) | 1 |
+| Price per 1M tokens in the model bar (`docs/models-01`) | 1 |
+| Parameters: token limit, temperature, top P, penalties, seed, reasoning, web search, JSON mode, stop (`archery/06`-`11`, `docs/models-01`) | 1 |
+| JSON mode notice (`video/038`) | 1 |
+| Cost range per completion (`docs/models-03`) | 1 |
+| Generate one completion, stored, live, cancel (`video/024`) | 1 |
+| Completion metrics: time, tps, tokens, cost, params (`docs/completions-01`) | 1 |
+| System and user messages, collapse, copy, token counts (`archery/25`) | 2 |
+| Blocks: add, insert between, rename, mute, delete, reorder (`docs/prompts-01`, `home-02`) | 2 |
+| Variants: add, rename, clear, duplicate, delete (`archery/34`) | 2 |
+| Copy control of a block header (`docs/prompts-02`) | 2 |
+| Versioning on save of an executed variant (`video/031`) | 2 |
+| Save shortcuts (`archery/25`) | 2 |
+| Prompt and project variables, Variables tab (`docs/variables-01`) | 2 |
+| Variable highlight, autocomplete, popover edit (`archery/26`, `docs/variables-02`) | 2 |
+| Project panel: name, variables (`archery/14`, `docs/projects-01`) | 2 |
+| Tab counts (`docs/variables-01`) | 2 |
+| Preview with hash and copy (`archery/32`, `docs/prompts-03`) | 2 |
+| Datasets: items, versions, search, counts and token statistics (`archery/22`, `docs/datasets-01`) | 3 |
+| Prefix, suffix, affixation templates, item preview (`archery/24`, `docs/datasets-02`) | 3 |
+| Dataset "used in prompts" (`archery/42`) | 3 |
+| Data blocks fed by a dataset (`archery/29`, `30`) | 3 |
+| Dataset rename and delete | 3 |
+| Dataset menu: collapse, expand, delete all items (`archery/44`) | 3 |
+| Execute for all variants (`docs/prompts-02`, `video/040`) | 3 |
+| Four-level rating (`docs/completions-02`) | 4 |
+| Rating colours on variants (`docs/completions-03`) | 4 |
+| Highlight completions of a variant (`video/037`) | 4 |
+| Completion search and rating filter (`archery/36`, `37`) | 4 |
+| Archive and restore (`video/044`) | 4 |
+| Delete one and all completions (`archery/40`) | 4 |
+| List modes and collapse (`archery/39`) | 4 |
+| Text or Markdown format, JSON code block, copy (`archery/38`) | 4 |
+| Fragments trail with popover (`docs/completions-04`) | 4 |
+| Completion prompt dialog with fingerprint (`docs/completions-05`) | 4 |
+| Variant version history (`archery/41`) | 4 |
+| Evaluator list, on/off, max 6, versions, executed mark (`docs/evaluators-01`-`04`) | 5 |
+| Text evaluator (`archery/12`) | 5 |
+| Length evaluator (`docs/evaluators-02`) | 5 |
+| Number evaluator (`docs/evaluators-04`) | 5 |
+| Automatic run and result popover on completions (`video/066`) | 5 |
+| Regex evaluator (`archery/21`) | 5 |
+| Boolean evaluator (`archery/21`) | 5 |
+| JSON evaluator (`archery/21`) | 5 |
+| Format evaluator (`archery/21`) | 5 |
+| LLM judge evaluator (`archery/21`) | 5 |
+| Time evaluator (`archery/21`) | 5 |
+| External evaluator (`archery/21`) | 5 |
+| Schema evaluator (owner addition) | 5 |
+| Cost evaluator (our addition) | 5 |
+| Dashboard: by model and provider, daily tokens and spend, totals, latest (`docs/dashboard-01`, `video/067`) | 6 |
+| Export prompt TXT, CSV, XLSX, JSON with variable display (`docs/prompts-04`) | 6 |
+| Export completions CSV, XLSX, JSON with options, and one completion (`docs/completions-06`) | 6 |
+| Project export and import (`video/001`, `archery/20`) | 6 |
+| Import Forge Project (`archery/20`, needs a sample file) | 6 |
+| Code evaluator and sandbox (owner addition) | 7 |
+
+Not mapped, cut by the owner from the model picker: type column, price column, sort by price, release date, model info link (a shortcut to registration or info may come later). Not mapped, by owner decision (our plugin only selects a model): the custom model form with its request preview (`docs/models-06`), provider and custom model registration, API keys, LiteLLM proxy (providers plugin); organizations, members, shared workspaces and "Move project" (team). Not mapped, not shipped by the reference: Endpoints (deploy). Every evaluator type of the picker is mapped, those it marks "soon" included (AD-208).
+
+## Component map
+
+Each component is built by one spec; later specs use it. The bases are listed in each plan.
+
+| Component | Class | Spec | Folder |
+| --- | --- | --- | --- |
+| Side menu: project, search, prompts, datasets | compose | 1 | `plugins/prompt-studio/src/ui/components/side-menu/` |
+| Model picker (context size) | extend | 1 | `plugins/chat/src/ui/components/model-selector/` |
+| Model bar: model, price, parameters | compose | 1 | `plugins/prompt-studio/src/ui/components/model-bar/` |
+| Cost estimate breakdown | compose | 1 | `plugins/prompt-studio/src/ui/components/cost-estimate/` |
+| Tabs | compose | 1 | `plugins/prompt-studio/src/ui/components/editor/` |
+| Details tab | compose | 1 | `plugins/prompt-studio/src/ui/components/details/` |
+| Completion card with metrics | new | 1 | `plugins/prompt-studio/src/ui/components/completion-card/` |
+| Message section (System, User) with token count | new | 2 | `plugins/prompt-studio/src/ui/components/message/` |
+| Prompt block (text or data) | new | 2 | `plugins/prompt-studio/src/ui/components/block/` |
+| Block menu | compose | 2 | `plugins/prompt-studio/src/ui/components/block-menu/` |
+| Variant bar (version, active, rating colours, add) | new | 2 | `plugins/prompt-studio/src/ui/components/variant-bar/` |
+| Variable highlight with popover | extend | 2 | `plugins/core/src/ui/components/text-editor/` and `plugins/prompt-studio/src/ui/components/variable-popover/` |
+| Variables, prompt and project | compose | 2 | `plugins/prompt-studio/src/ui/components/variables/` |
+| Project settings | compose | 2 | `plugins/prompt-studio/src/ui/components/project-settings/` |
+| Preview view | compose | 2 | `plugins/prompt-studio/src/ui/components/preview/` |
+| Fingerprint line | compose | 2 | `plugins/prompt-studio/src/ui/components/fingerprint/` |
+| Dataset: details, affix, items | compose | 3 | `plugins/prompt-studio/src/ui/components/dataset/` |
+| Affix templates | compose | 3 | `plugins/prompt-studio/src/ui/components/affix-templates/` |
+| Four-level rating | new | 4 | `plugins/prompt-studio/src/ui/components/rating/` |
+| Fragments trail with popover | new | 4 | `plugins/prompt-studio/src/ui/components/fragments/` |
+| Sent prompt dialog | compose | 4 | `plugins/prompt-studio/src/ui/components/prompt-dialog/` |
+| Version history | compose | 4 | `plugins/prompt-studio/src/ui/components/version-history/` |
+| Evaluator list | compose | 5 | `plugins/prompt-studio/src/ui/components/evaluator-list/` |
+| Evaluator form | compose | 5 | `plugins/prompt-studio/src/ui/components/evaluator-form/` |
+| Dashboard | compose | 6 | `plugins/prompt-studio/src/ui/components/dashboard/` |
+| Export prompt | compose | 6 | `plugins/prompt-studio/src/ui/components/export-prompt/` |
+| Export completions | compose | 6 | `plugins/prompt-studio/src/ui/components/export-completions/` |
+| Custom model form with request preview | out | - | owned by `plugins/providers`; we only select a model |
