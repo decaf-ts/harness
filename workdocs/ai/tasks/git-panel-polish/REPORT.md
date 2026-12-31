@@ -173,22 +173,20 @@ passed; typecheck and eslint clean.
 
 ## Gates (final head)
 
-- `npx vitest run tests/unit/structure`: 44 files passed, 2 failed, 608 tests passed, 2
-  failed. Failures are pre-existing and outside this task:
-  - `modal-footer.test.ts` "lists exactly the footers that arrange themselves": the
-    pending list still names `plugins/git/src/ui/components/branch/branch.component.html`,
-    whose footer class was removed earlier (commit `469a3fb51`). Already failing at base
-    `7b7b9e7f5`; not touched.
-  - `ui-skill.test.ts` generated harness-ui tables: generator too old
-    (`../decaf/decaf-ts/for-angular/bin/build-ui-skill.mjs` exports no `loadConfig`),
-    environment issue recorded in earlier reports.
-  - Mandatory `plugin-structure.test.ts` and `settings-layouts.test.ts` passed;
-    `icon-button-tooltips.test.ts`, `plugin-links.test.ts`, `plugin-list.test.ts` passed.
+- `npx vitest run tests/unit/structure` at head `b0ca4cf05`: 45 files passed, 1 failed;
+  609 tests passed, 1 failed. The only failure is `ui-skill.test.ts` ("generator is too
+  old": `../decaf/decaf-ts/for-angular/bin/build-ui-skill.mjs` exports no `loadConfig`),
+  an environment issue recorded in earlier reports. `modal-footer.test.ts` was fixed in
+  `eccd71fce` (the stale `branch.component.html` entry was removed from its pending
+  list) and passes. Mandatory `plugin-structure.test.ts` and `settings-layouts.test.ts`
+  passed; `icon-button-tooltips.test.ts`, `plugin-links.test.ts`, `plugin-list.test.ts`
+  passed.
 - Frontend typecheck `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit`: no
   output (pass).
-- Affected Angular specs (`npm run test:frontend --` git `**/*.spec.ts`, core
-  artifact-diff, menu, markdown, harness-file-preview, files editor and tab): 37 files,
-  387 tests passed.
+- Affected Angular specs at head: 10 files, 258 tests (harness-modal, artifact-diff,
+  harness-file-preview, menu, changes, changes-large, file-row, comment-box, tab, info)
+  and 38 files, 485 tests (git specs, changed chat, files editor, side-panel tabs, voice,
+  workspaces list/panes, core code-block) passed.
 - `npx eslint` on all changed TS/spec files: no issues.
 
 ## Not verified (owner decision)
@@ -234,5 +232,75 @@ Implementer: not available (harness exposes no token report). Planner: not avail
 theme slots of file-row/changes/artifact-diff/harness-file-preview; READMEs of artifact-diff,
 harness-file-preview, menu, changes, comment-box, commit-dialog, diff, file-row,
 find-bar, graph, header, worktrees; `harness-ui-components` and new `harness-git` skills.
+
+## Review fixes
+
+Addresses `REVIEW.md` (CHANGES REQUESTED at head `b0ca4cf05`).
+
+1. **Spec coverage for the modal height cap, blank body and files-tab controls (major).**
+   - `harness-modal.component.spec.ts`: `SlotsHostComponent` gained `bodySize` and
+     `maxHeight` inputs. New `[C32]` checks `theme.heightCap[preset]` for every `size`
+     with the default `maxHeight="inherit"`, `theme.uncapped` (and no preset cap) with
+     `maxHeight="auto"`, in fullscreen, and after a drag resize; `[C33]` checks
+     `bodySize="blank"` puts `theme.framedBlank` on the dialog and `theme.bodyBlank` on
+     the body, drops the `gap-4 p-5` and `-mx-5 -my-1 px-5 py-1` padding and keeps the
+     header/footer slots; a second `[C33]` renders the new theme slots (`heightCap` per
+     preset, `uncapped`, `framedBlank`, `bodyBlank`) through the DOM.
+   - `tab.component.spec.ts`: new `hiddenControls` describe. `'tree'` hides the header,
+     tree pane, search and tree toggle (with and without a file open); `'path'` draws the
+     `theme.filePathSpacer` as the first element of the editor bar instead of the path
+     field; `'reload'` hides the reload button; `'save'` passes `hideSave` to the editor
+     (save button absent) while the tree toggle stays; an empty list keeps reload and
+     save rendered.
+   - `editor.component.spec.ts`: `hideSave` removes `workspace-files-save` while a
+     Ctrl+S keydown still calls `transport.save("w1", "a.ts", "two", "v1")`.
+
+2. **Line marks kept across the virtual window.**
+   - `artifact-diff.component.ts`: `markAnchor` and `markEnd` are now two-way `model()`
+     signals (input/output pair) instead of private signals; the core component still
+     depends on nothing of git.
+   - `plugins/git/src/ui/helpers/diff-state.ts`: `GitDiffState` holds `markAnchor` and
+     `markEnd` signals, created in `createDiffState` and cleared in `resetDiffState`.
+   - `diff.component.ts` / `.html`: getters delegate to the stored state; the embedded
+     artifact-diff binds `[markAnchor]`/`(markAnchorChange)` and `[markEnd]`/
+     `(markEndChange)` when embedded (`null` otherwise).
+   - Specs: `artifact-diff.component.spec.ts` GP-C49 "keeps the mark through the
+     markAnchor and markEnd models" (external set selects lines; a click writes the
+     models back); `changes-large.component.spec.ts` new GP-V5 "keeps marked lines across
+     scrolling a row out" (marks `previous:1..2`, scrolls the row out and back, asserts
+     the two `data-line-selected` lines and `aria-pressed` buttons return).
+   - Docs: `artifact-diff`, git `diff` and `changes` READMEs and the `harness-git` skill
+     mention the kept marks; `workdocs/ai/skills/harness-ui/api.json` hand-updated with
+     `markAnchor`/`markEnd` inputs and `markAnchorChange`/`markEndChange` outputs (the
+     generator still reports "too old").
+3. **`aria-controls` of the preview navigation button.**
+   - `harness-file-preview.component.html`: `[ariaControls]="navUid()"` replaces the
+     host `[attr.aria-controls]`; the duplicate host `[attr.aria-haspopup]` and
+     `[attr.aria-expanded]` bindings are dropped (the kit button forwards them to the
+     inner native button).
+   - `harness-file-preview.component.spec.ts`: the toggle's inner button carries
+     `aria-controls` ending in `-nav`, no `aria-controls` on the kit host,
+     `aria-haspopup="menu"`, `aria-expanded` flipping `false` to `true`, and the opened
+     menu box has the id it names.
+4. **Editor README and stale gate lines.**
+   - `plugins/files/src/ui/components/editor/README.md` lists `hideSave`.
+   - `REPORT.md` "Gates (final head)" above corrected: `modal-footer.test.ts` was fixed
+     in `eccd71fce`; at head only `ui-skill.test.ts` (generator too old) fails.
+
+### Review fixes — proofs
+
+- `cd src/frontend && npx tsc -p tsconfig.app.json --noEmit` -> no output, exit 0.
+- `npx eslint <9 changed .ts/.spec.ts files>` -> `ESLint: No issues found`, exit 0.
+- `npm run test:frontend --` the 7 changed specs (harness-modal, artifact-diff,
+  harness-file-preview, git diff, changes-large, files editor, files tab) ->
+  `Test Files 7 passed (7)`, `Tests 239 passed (239)`.
+- `npx vitest run tests/unit/structure` -> `Test Files 1 failed | 45 passed (46)`,
+  `Tests 1 failed | 609 passed (610)`; the only failure is the known
+  `ui-skill.test.ts` "generator is too old".
+- `graphify update .` run before the commits.
+
+Note: the owner's pre-existing modified files (`plugins/memory/package.json`,
+`plugins/modlens/package.json`, `src/frontend/src/environments/environment.ts`,
+`plugins/providers/src/ui/components/models/*`) were never staged or changed.
 
 STATUS: DONE
