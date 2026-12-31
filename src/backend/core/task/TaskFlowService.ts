@@ -5408,7 +5408,8 @@ export class TaskFlowService extends Service {
    * @description What a card shows as evidence: checks, verdicts, the change and the summary
    * @summary Made from the thread and, while the folder exists, from
    * `delivery.changes`. When the folder is gone the files come from the last
-   * `merge` row that has them, with no `stat` and no `patch`. `finished` is
+   * `merge` row that has them, with no `stat` and no `patch`. Each check carries
+   * the kept run its thread row names, when it has one. `finished` is
    * the summary stored at the end of the task, when there is one.
    * @param {string} taskId - the task.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -5435,6 +5436,7 @@ export class TaskFlowService extends Service {
         result,
         seconds: Number(row.facts?.seconds ?? 0),
         ...(row.text ? { tail: row.text } : {}),
+        ...(typeof row.facts?.run === "string" ? { run: row.facts.run } : {}),
       });
     }
     const verdicts: TaskEvidenceVerdict[] = [];

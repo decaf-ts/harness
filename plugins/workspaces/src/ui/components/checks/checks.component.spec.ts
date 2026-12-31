@@ -14,16 +14,20 @@ import type { Mock } from "vitest";
 import {
   HarnessUiApi,
   setActivePlugins,
+  type CheckRunLog,
   type CheckRunResult,
   type CheckRunView,
+  type CheckRunsPage,
   type ChecksSuggestion,
   type ChecksView,
+  type TaskView,
   type WorkspaceCheck,
   type WorkspaceView,
 } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { createHarnessApi, workspaceView } from "@harness/testing/harness-fixtures";
+import { createHarnessApi, taskView, workspaceView } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
+import { stubInView } from "@harness/testing/in-view";
 import en from "../../i18n/en.json";
 import { ChecksSectionHandler } from "../../handlers/checks-section.handler";
 
@@ -71,12 +75,19 @@ const workspaces = (): WorkspaceView[] => [
   workspaceView({ workspaceId: "b", title: "Beta", path: "/work/beta" }),
 ];
 
+/** One page of runs asked by the history. */
+type RunsQuery = { page: number; limit: number };
+
 interface IMount {
   query?: Record<string, string>;
   items?: WorkspaceView[];
   activeWorkspaceId?: string;
   checks?: Record<string, ChecksView | (() => Observable<ChecksView>)>;
   last?: Record<string, readonly CheckRunView[]> | readonly CheckRunView[];
+  runs?:
+    | CheckRunsPage
+    | Record<string, CheckRunsPage | ((query: RunsQuery) => Observable<CheckRunsPage>)>;
+  tasks?: TaskView[];
   workspaceId?: string;
   place?: "settings" | "panel";
   confirm?: Confirm;
@@ -106,6 +117,15 @@ async function mount(options: IMount = {}): Promise<void> {
     if (options.last && !Array.isArray(options.last)) return of((options.last as Record<string, readonly CheckRunView[]>)[id] ?? []);
     return of((options.last as readonly CheckRunView[] | undefined) ?? []);
   });
+  api.workspaceCheckRuns.mockImplementation((id: string, query: RunsQuery) => {
+    const entry = options.runs;
+    if (!entry) return of({ rows: [], total: 0 });
+    if ("rows" in entry) return of(entry);
+    const one = entry[id];
+    if (typeof one === "function") return one(query);
+    return of(one ?? { rows: [], total: 0 });
+  });
+  if (options.tasks) api.tasks.mockReturnValue(of(options.tasks));
   if (options.approvalAccess !== undefined) api.approvalAccess.mockReturnValue(of(options.approvalAccess));
   updates = {
     observe: vi.fn(options.observe ?? (() => () => undefined)),
@@ -128,13 +148,15 @@ async function mount(options: IMount = {}): Promise<void> {
   translate.use("en");
   fixture = TestBed.createComponent(DcfHarnessWorkspacesChecksComponent);
   if (options.workspaceId !== undefined) fixture.componentRef.setInput("workspaceId", options.workspaceId);
-  if (options.place !== undefined) fixture.componentRef.setInput("place", options.place);
+  // The section of the settings is the place the layout gives; the panel is its own tests.
+  fixture.componentRef.setInput("place", options.place ?? "settings");
   fixture.detectChanges();
 }
 
 afterEach(() => {
   fixture?.destroy();
   document.body.replaceChildren();
+  vi.unstubAllGlobals();
   setActivePlugins(null);
   ChecksSectionHandler.list.set(undefined);
   ChecksSectionHandler.suggestButton.set(undefined);
@@ -881,5 +903,258 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     await until(() => expect(rows()).toHaveLength(1));
     expect(rowOf("alpha")).not.toBeNull();
     expect(api.workspaceChecks.mock.calls.every(([id]) => id === "a")).toBe(true);
+  });
+
+  describe("the right panel tab", () => {
+    const pageOf = (from: number, count: number, total = 70): CheckRunsPage => ({
+      rows: Array.from({ length: count }, (_, at) => run(`c${from + at}`, "pass", { id: `r${from + at}` })),
+      total,
+    });
+    const historyRows = (): HTMLElement[] => all('[data-testid="checks-history-row"]');
+    const follows = (before: Node, after: Node): boolean =>
+      Boolean(before.compareDocumentPosition(after) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+    it("in the panel it draws the results and the runs, and nothing of the page", async () => {
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: checksView({ checks: [check("lint")] }) },
+        last: [run("lint", "pass")],
+        runs: { rows: [run("lint", "pass", { id: "h1" })], total: 1 },
+      });
+      await until(() => expect(historyRows()).toHaveLength(1));
+      expect(rows()).toHaveLength(1);
+      expect(text(byId("checks-result"))).toBe("Passed");
+      expect(text(byId("checks-history"))).toContain("Runs of before");
+      expect(text(byId("checks-history-row"))).toContain("lint");
+      expect(text(byId("checks-history-ran"))).toContain(", 4 s");
+      expect(text(byId("checks-history-owner"))).toBe("Run by you");
+      expect(text(byId("checks-history-result"))).toBe("Passed");
+      expect(byId("checks-about")).toBeNull();
+      expect(byId("checks-setup")).toBeNull();
+      expect(byId("checks-file")).toBeNull();
+      expect(byId("checks-from-main")).toBeNull();
+      expect(byId("checks-full")).toBeNull();
+      expect(byId("checks-edit-link")).not.toBeNull();
+      expect(byId("checks-run-all")).not.toBeNull();
+      expect(api.workspaceBaseline).not.toHaveBeenCalled();
+      await openMenu("lint");
+      expect(menuItem("lint", "run")).not.toBeNull();
+      expect(menuItem("lint", "log")).not.toBeNull();
+      expect(menuItem("lint", "edit")).toBeNull();
+      expect(menuItem("lint", "remove")).toBeNull();
+    });
+
+    it("the parts of the panel are in the order of the map", async () => {
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: {
+          a: checksView({
+            source: "file",
+            checks: [],
+            file: { hash: "h", approved: false, setup: "npm ci", checks: [check("lint")] },
+          }),
+        },
+        runs: { rows: [run("lint", "pass", { id: "h1" })], total: 1 },
+      });
+      await until(() => expect(historyRows()).toHaveLength(1));
+      const card = byId("checks-card")!;
+      const blocked = byId("checks-blocked")!;
+      const link = byId("checks-edit-link")!;
+      const history = byId("checks-history")!;
+      expect(follows(card, blocked)).toBe(true);
+      expect(follows(blocked, link)).toBe(true);
+      expect(follows(link, history)).toBe(true);
+      expect(blocked.getAttribute("role")).toBe("status");
+      expect(text(blocked)).toBe("It waits for your approval. Nothing of it runs before that.");
+    });
+
+    it("10 runs first, then Show more, then the next pages, and a page that fails keeps the rows", async () => {
+      const bringIntoView = stubInView();
+      const queries: RunsQuery[] = [];
+      let failNext = false;
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: checksView({ checks: [check("lint")] }) },
+        runs: {
+          a: (query) => {
+            queries.push({ ...query });
+            if (query.page === 2 && failNext) return throwError(() => new Error("offline"));
+            if (query.limit <= 10) return of(pageOf(0, 10));
+            if (query.page === 1) return of(pageOf(0, 60));
+            return of(pageOf(60, 10));
+          },
+        },
+      });
+      await until(() => expect(historyRows()).toHaveLength(10));
+      expect(queries[0]).toEqual({ page: 1, limit: 10 });
+      expect(byId("checks-more")).not.toBeNull();
+      click(byId("checks-more"));
+      await until(() => expect(historyRows()).toHaveLength(60));
+      expect(queries[1]).toEqual({ page: 1, limit: 60 });
+      expect(byId("checks-more-loading")).not.toBeNull();
+      failNext = true;
+      bringIntoView(byId("checks-more-loading"));
+      await until(() => expect(byId("checks-more-error")).not.toBeNull());
+      expect(queries).toContainEqual({ page: 2, limit: 60 });
+      expect(historyRows()).toHaveLength(60);
+      expect(text(byId("checks-more-error"))).toContain("offline");
+      failNext = false;
+      click(byId("checks-more-retry"));
+      await until(() => expect(historyRows()).toHaveLength(70));
+      expect(byId("checks-more")).toBeNull();
+      expect(byId("checks-more-loading")).toBeNull();
+      expect(byId("checks-more-error")).toBeNull();
+    });
+
+    it("a change with more than 60 runs on screen reads them all again in one request", async () => {
+      const bringIntoView = stubInView();
+      const queries: RunsQuery[] = [];
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: checksView({ checks: [check("lint")] }) },
+        runs: {
+          a: (query) => {
+            queries.push({ ...query });
+            if (query.limit <= 10) return of(pageOf(0, 10));
+            if (query.page === 1) return of(pageOf(0, Math.min(query.limit, 70)));
+            return of(pageOf(60, 10));
+          },
+        },
+      });
+      await until(() => expect(historyRows()).toHaveLength(10));
+      click(byId("checks-more"));
+      await until(() => expect(historyRows()).toHaveLength(60));
+      bringIntoView(byId("checks-more-loading"));
+      await until(() => expect(historyRows()).toHaveLength(70));
+      expect(queries.at(-1)).toEqual({ page: 2, limit: 60 });
+      const changed = updates.observe.mock.calls[0][2] as () => void;
+      const before = queries.length;
+      changed();
+      await until(() => expect(queries.length).toBe(before + 1));
+      expect(queries.at(-1)).toEqual({ page: 1, limit: 120 });
+      await until(() => expect(historyRows()).toHaveLength(70));
+    });
+
+    it("a run of a task has its title, and one of the person says so", async () => {
+      setActivePlugins(["workspaces", "board"]);
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: checksView({ checks: [check("lint")] }) },
+        runs: {
+          rows: [
+            run("lint", "pass", { id: "r1", place: "task", taskId: "task-123456789" }),
+            run("test", "fail", { id: "r2", place: "workspace" }),
+            run("build", "pass", { id: "r3", place: "task", taskId: "abcdefghijkl" }),
+          ],
+          total: 3,
+        },
+        tasks: [taskView({ id: "task-123456789", title: "Ship the checks", status: "in_progress" })],
+      });
+      await until(() => expect(historyRows()).toHaveLength(3));
+      await until(() =>
+        expect(text(all('[data-testid="checks-history-owner"]')[0])).toBe("Task: Ship the checks")
+      );
+      expect(all('[data-testid="checks-history-owner"]').map((row) => text(row))).toEqual([
+        "Task: Ship the checks",
+        "Run by you",
+        "Task: abcdefgh",
+      ]);
+      expect(api.tasks).toHaveBeenCalledWith({ workspaceId: "a" });
+      expect(api.tasks).toHaveBeenCalledTimes(1);
+    });
+
+    it("with no check it leads to the page with the workspace chosen", async () => {
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: checksView({ checks: [], ownerWorkspaceId: "main" }) },
+      });
+      await until(() => expect(byId("checks-empty")).not.toBeNull());
+      expect(text(byId("checks-empty"))).toContain("No checks yet");
+      expect(byId("checks-edit-link")!.getAttribute("href")).toBe("/settings/checks?workspace=main");
+      fixture.destroy();
+
+      await mount({ place: "panel", checks: { a: checksView({ checks: [check("lint")] }) } });
+      await until(() => expect(byId("checks-empty")).not.toBeNull());
+      expect(text(byId("checks-empty"))).toContain("No workspace yet");
+      expect(byId("checks-edit-link")).toBeNull();
+      expect(api.workspaceChecks).not.toHaveBeenCalled();
+    });
+
+    it("a file that waits says why nothing runs", async () => {
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: {
+          a: checksView({
+            source: "file",
+            checks: [],
+            file: { hash: "h", approved: false, setup: "npm ci", checks: [check("lint")] },
+          }),
+        },
+      });
+      await until(() => expect(byId("checks-blocked")).not.toBeNull());
+      expect(text(byId("checks-blocked"))).toBe("It waits for your approval. Nothing of it runs before that.");
+      fixture.destroy();
+
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: {
+          a: checksView({
+            source: "file",
+            checks: [],
+            file: { hash: "h", approved: false, error: "bad json", setup: "npm ci", checks: [] },
+          }),
+        },
+      });
+      await until(() => expect(byId("checks-blocked")).not.toBeNull());
+      expect(text(byId("checks-blocked"))).toBe("The file is wrong: bad json");
+    });
+
+    it("another conversation shows its own checks and drops the late answer", async () => {
+      const pendingA = new Subject<ChecksView>();
+      const pendingLog = new Subject<CheckRunLog>();
+      const events: string[] = [];
+      const viewB = checksView({ workspaceId: "b", ownerWorkspaceId: "b", checks: [check("beta")] });
+      await mount({
+        place: "panel",
+        workspaceId: "a",
+        checks: { a: () => pendingA.asObservable(), b: () => of(viewB) },
+        last: [],
+        runs: {
+          a: { rows: [run("alpha", "fail", { id: "run-a" })], total: 1 },
+          b: { rows: [run("beta", "pass", { id: "run-b" })], total: 1 },
+        },
+        observe: (_name, id) => {
+          events.push(`observe:${id}`);
+          return () => events.push(`stop:${id}`);
+        },
+      });
+      await until(() => expect(historyRows()).toHaveLength(1));
+      expect(text(historyRows()[0])).toContain("alpha");
+      api.workspaceCheckLog.mockReturnValue(pendingLog.asObservable());
+      click(byId("checks-history-log"));
+      await settle();
+      expect(byId("checks-log")).toBeNull();
+      fixture.componentRef.setInput("workspaceId", "b");
+      fixture.detectChanges();
+      await until(() => expect(rowOf("beta")).not.toBeNull());
+      await until(() => expect(historyRows()).toHaveLength(1));
+      expect(text(historyRows()[0])).toContain("beta");
+      pendingA.next(checksView({ checks: [check("alpha")] }));
+      pendingA.complete();
+      pendingLog.next({ log: "late", cut: false });
+      pendingLog.complete();
+      await settle();
+      expect(rowOf("alpha")).toBeNull();
+      expect(byId("checks-log")).toBeNull();
+      expect(events).toEqual(["observe:a", "observe:b", "stop:a"]);
+    });
   });
 });

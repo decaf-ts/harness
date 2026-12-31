@@ -2464,6 +2464,19 @@ read-only: Suggest and Add are off and nothing runs until the file's hash is app
 says which workspace owns the shown checks. A save whose `updatedAt` is older than the stored one answers `409` and
 the window says the checks changed meanwhile; a wider call asks for approval (`401`) and repeats once.
 
+The Checks tab of the right panel of a Workspace (`workspaces.checks`, `sidebar.right.pane.tab`, order 120) shows the
+checks of the folder of the conversation on screen with their last result, Run of each check and Run all (Stop while
+they run): only Run and See the log in the menu of a row, why nothing may run when the file waits for approval or is
+wrong, and a link to Settings > Checks with that workspace chosen. Its second card lists the runs of the workspace,
+10 first, then "Show more" and the scroll, each with its date, duration, result and the title of its task (or that the
+person ran it; the title is read once from the tasks of the workspace while the board plugin is on), and the log button
+opens the whole kept log; no run hides the card, and with no check the tab offers the page. The workspace follows the
+conversation: another one replaces the checks and the runs and closes a log window. A limited device reads the results
+and the logs and gets `403` for Run, Run all and Stop. In the evidence of a card of the board, a check that keeps its run
+has a log button after its badge: the window shows the whole log, says when its beginning was cut and when it printed
+nothing; a run no longer kept (`404`) shows the last lines of the thread row and says the whole log is gone; another
+task opening closes the window. `TaskEvidenceCheck.run` is the kept run the thread row names.
+
 ## Extending the harness
 
 All extension points funnel through the bundle API described in [Plugins](#plugins):

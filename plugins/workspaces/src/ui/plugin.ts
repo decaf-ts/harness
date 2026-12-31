@@ -8,7 +8,7 @@ import { registerRightPanelPage } from "@decaf-ts/harness-side-panel/ui/shell";
 import { WorkspaceService } from "./services/workspace.service";
 import en from "./i18n/en.json";
 import pt from "./i18n/pt.json";
-import { ConnectorsPanel, ConversationPanel, EnvironmentPanel, TasksPanel, WorkspacesOnboardingPanel } from "./panels";
+import { ChecksPanel, ConnectorsPanel, ConversationPanel, EnvironmentPanel, TasksPanel, WorkspacesOnboardingPanel } from "./panels";
 import { WORKSPACE_SLOTS } from "./slots";
 
 /**
@@ -25,6 +25,7 @@ export class WorkspacesPlugin extends HarnessPlugin {
     ConnectorsPanel,
     TasksPanel,
     ConversationPanel,
+    ChecksPanel,
     WorkspacesOnboardingPanel,
   ];
   override readonly providers = [OnboardingStepScope];

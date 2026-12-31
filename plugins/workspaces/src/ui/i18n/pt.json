@@ -178,7 +178,13 @@
         "close": "Fechar",
         "changedMeanwhile": "As verificações mudaram em outro lugar. Olhe de novo e salve outra vez.",
         "approvalTitle": "Aprovação",
-        "failed": "Não foi feito: {reason}"
+        "failed": "Não foi feito: {reason}",
+        "panel": "Rode as verificações desta pasta e leia os logs",
+        "editLink": "Mudar as verificações",
+        "history": "Execuções anteriores",
+        "ofTask": "Tarefa: {title}",
+        "ofPerson": "Rodada por você",
+        "showMore": "Mostrar mais"
       },
       "projects": {
         "new": "Novo workspace",

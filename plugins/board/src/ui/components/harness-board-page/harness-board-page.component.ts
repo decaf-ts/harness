@@ -71,6 +71,7 @@ import {
   DcfHarnessMenuComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
+  DcfHarnessSettingsPreviewComponent,
   harnessSettingsRowButtonClass,
   type HarnessDecision,
   type IHarnessMenuItem,
@@ -84,6 +85,8 @@ import {
 import type {
   CostProjection,
   HarnessCostRow,
+  HarnessCostTotals,
+  TaskEvidenceCheck,
   TaskFinished,
   TaskMessageView,
   TaskPullRequestBrief,
@@ -172,6 +175,13 @@ const MAX_PAGE_SIZE = 200;
 /** Time after the last key before the text filter is sent. */
 const TEXT_FILTER_DELAY = 250;
 
+/** HTTP status of a refused request, from an HTTP error or a harness error. */
+function statusOf(error: unknown): number | undefined {
+  const candidate = error as { status?: unknown; code?: unknown } | null;
+  const value = typeof candidate?.status === "number" ? candidate.status : candidate?.code;
+  return typeof value === "number" ? value : undefined;
+}
+
 /**
  * @description Harness board page (`ngx-decaf-harness-board-page`).
  * @summary Standalone kanban page for the harness task board. Renders a page
@@ -207,6 +217,7 @@ const TEXT_FILTER_DELAY = 250;
     DcfHarnessModalComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
+    DcfHarnessSettingsPreviewComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfKanbanBoardComponent,
@@ -286,6 +297,18 @@ export class HarnessBoardPage implements IDecafComponent {
   readonly checksError = signal<string | null>(null);
   /** Checks of the folder of the task shown in the window. */
   readonly checksView = signal<ChecksView | null>(null);
+  /** Whether the window with the whole log of a check run is open. */
+  readonly checkLogOpen = signal(false);
+  /** Heading of the log window. */
+  readonly checkLogHeading = signal("");
+  /** Path line of the log window: the cut note, or why the whole log is gone. */
+  readonly checkLogPath = signal<string | undefined>(undefined);
+  /** Text of the log window. */
+  readonly checkLogContent = signal("");
+  /** Run whose log is being read, or `null`. */
+  readonly checkLogBusy = signal<string | null>(null);
+  private checkLogRequest = 0;
+  private checkLogTaskId: string | null = null;
   /** Agent filter of the bar: `""` all, `none` the cards without an agent, else a profile id. */
   readonly agentFilter = signal("");
   /** Source filter of the bar: `""` all, else a source id. */
@@ -310,6 +333,8 @@ export class HarnessBoardPage implements IDecafComponent {
   private readonly columnMenuTarget = signal<BoardColumnView | null>(null);
   /** Square icon button of the column header and of its menu actions. */
   protected readonly columnButtonClass = harnessSettingsRowButtonClass;
+  /** Icon button of one check in the evidence. */
+  protected readonly rowButtonClass = harnessSettingsRowButtonClass;
   /** Whether the "What has to change?" window is open. */
   readonly changesOpen = signal(false);
   /** Text of the "What has to change?" window. */
@@ -753,7 +778,11 @@ export class HarnessBoardPage implements IDecafComponent {
       this.pullRequestBusy.set(false);
     });
     effect(() => {
-      this.drawer.open(this.selectedTask());
+      const task = this.selectedTask();
+      untracked(() => {
+        if (this.checkLogTaskId !== null && this.checkLogTaskId !== (task?.id ?? null)) this.closeCheckLog();
+        this.drawer.open(task);
+      });
     });
     effect(() => {
       const id = this.selectedId();
@@ -2396,6 +2425,53 @@ export class HarnessBoardPage implements IDecafComponent {
     this.checksTaskId.set(null);
     this.checksView.set(null);
     this.checksError.set(null);
+  }
+
+  /**
+   * @description Opens the window with the whole log of one check of the open task
+   * @summary A run no longer kept (`404`) shows the last lines of the thread row and says the whole log is gone;
+   * another failure goes to the alert of the page.
+   * @param {TaskEvidenceCheck} check - the check of the evidence; it must have its `run`.
+   * @return {void}
+   */
+  openCheckLog(check: TaskEvidenceCheck): void {
+    const run = check.run;
+    const task = this.selectedTask();
+    if (!run || !task) return;
+    this.actionError.set(null);
+    this.checkLogBusy.set(run);
+    this.checkLogTaskId = task.id;
+    const seq = ++this.checkLogRequest;
+    this.drawer
+      .checkLog(run)
+      .then((answer) => {
+        if (seq !== this.checkLogRequest || this.selectedId() !== task.id) return;
+        this.checkLogBusy.set(null);
+        this.checkLogHeading.set(this.translate.instant("harness.board.checks.log", { name: check.name }));
+        this.checkLogPath.set(answer.cut ? this.translate.instant("harness.board.checks.logCut") : undefined);
+        this.checkLogContent.set(answer.log ? answer.log : this.translate.instant("harness.board.checks.logEmpty"));
+        this.checkLogOpen.set(true);
+      })
+      .catch((error: unknown) => {
+        if (seq !== this.checkLogRequest || this.selectedId() !== task.id) return;
+        this.checkLogBusy.set(null);
+        if (statusOf(error) === 404) {
+          this.checkLogHeading.set(this.translate.instant("harness.board.checks.log", { name: check.name }));
+          this.checkLogPath.set(this.translate.instant("harness.board.checks.logGone"));
+          this.checkLogContent.set(check.tail ?? "");
+          this.checkLogOpen.set(true);
+          return;
+        }
+        this.actionError.set(harnessErrorMessage(error));
+      });
+  }
+
+  /** Closes the log window and drops an answer still on its way. */
+  closeCheckLog(): void {
+    this.checkLogRequest += 1;
+    this.checkLogOpen.set(false);
+    this.checkLogBusy.set(null);
+    this.checkLogTaskId = null;
   }
 
   /**

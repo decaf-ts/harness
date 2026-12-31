@@ -222,6 +222,8 @@ export interface TaskEvidenceCheck {
   seconds: number;
   /** Last lines of a failed check. */
   tail?: string;
+  /** Kept run the result belongs to, when the thread names one. */
+  run?: string;
 }
 
 /**

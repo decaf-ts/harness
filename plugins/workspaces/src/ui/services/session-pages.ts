@@ -10,7 +10,7 @@ import { harnessErrorMessage, type SessionSummary } from "@decaf-ts/harness-core
 import type { Observable, Subscription } from "rxjs";
 
 /** What a list needs of a page; the menu also gets its pinned, orchestration and agent main ones, with page 1. */
-export type SessionPageAnswer = SessionPage<SessionSummary> & {
+export type SessionPageAnswer<Row = SessionSummary> = SessionPage<Row> & {
   readonly pinned?: readonly SessionSummary[];
   readonly orchestrations?: readonly SessionSummary[];
   readonly agents?: readonly SessionSummary[];
@@ -27,13 +27,18 @@ export interface ISessionPageQuery {
   readonly limit: number;
 }
 
+/** Key of a row of a session list: its `sessionId` unless the caller names another one. */
+const sessionKey = <Row>(row: Row): string => String((row as { sessionId?: string }).sessionId ?? "");
+
 /**
  * @description The rows read of one list, and how it reads the others
+ * @summary The rows may be of any kind; `keyOf` names the one that tells two apart, `sessionId` of a conversation by default.
+ * @template Row - the kind of row the list holds.
  * @class SessionPages
  */
-export class SessionPages {
+export class SessionPages<Row = SessionSummary> {
   /** The rows read, in the order of the server. */
-  readonly rows = signal<readonly SessionSummary[]>([]);
+  readonly rows = signal<readonly Row[]>([]);
   /** The pinned ones of the list, which the server gives apart. */
   readonly pinned = signal<readonly SessionSummary[]>([]);
   /** The orchestrations of the list, which the server gives apart. */
@@ -55,12 +60,14 @@ export class SessionPages {
   private last: ISessionPageQuery = { page: 1, limit: SESSIONS_FIRST };
 
   /**
-   * @param {function(ISessionPageQuery): Observable<SessionPageAnswer>} read - asks the server for a page.
+   * @param {function(ISessionPageQuery): Observable<SessionPageAnswer<Row>>} read - asks the server for a page.
    * @param {DestroyRef} destroyRef - of the owner: an answer after it is dropped.
+   * @param {function(Row): string} [keyOf] - reads the key of a row; `sessionId` when absent.
    */
   constructor(
-    private readonly read: (query: ISessionPageQuery) => Observable<SessionPageAnswer>,
-    destroyRef: DestroyRef
+    private readonly read: (query: ISessionPageQuery) => Observable<SessionPageAnswer<Row>>,
+    destroyRef: DestroyRef,
+    private readonly keyOf: (row: Row) => string = sessionKey
   ) {
     destroyRef.onDestroy(() => this.stop());
   }
@@ -103,16 +110,16 @@ export class SessionPages {
   }
 
   /** Whether the row was read, pinned, orchestration, agent main or not. */
-  has(sessionId: string): boolean {
+  has(id: string): boolean {
     return [...this.rows(), ...this.pinned(), ...this.orchestrations(), ...this.agents()].some(
-      (row) => row.sessionId === sessionId
+      (row) => this.keyOf(row as unknown as Row) === id
     );
   }
 
   /** Takes a row out at once; `reload` then fills its place. Says whether it was here. */
-  remove(sessionId: string): boolean {
-    if (!this.has(sessionId)) return false;
-    const others = (rows: readonly SessionSummary[]) => rows.filter((row) => row.sessionId !== sessionId);
+  remove(id: string): boolean {
+    if (!this.has(id)) return false;
+    const others = <T>(rows: readonly T[]) => rows.filter((row) => this.keyOf(row as unknown as Row) !== id);
     const rows = others(this.rows());
     if (rows.length < this.rows().length) this.total.update((total) => Math.max(0, total - 1));
     this.rows.set(rows);
@@ -123,22 +130,24 @@ export class SessionPages {
   }
 
   /** Changes a row that is here, or puts a new one first; an orchestration or an agent main one goes to its own list. */
-  put(row: SessionSummary): void {
-    if (!this.has(row.sessionId)) {
-      if (row.orchestration) {
-        this.orchestrations.update((rows) => [row, ...rows]);
+  put(row: Row): void {
+    const key = this.keyOf(row);
+    if (!this.has(key)) {
+      const session = row as unknown as SessionSummary;
+      if (session.orchestration) {
+        this.orchestrations.update((rows) => [session, ...rows]);
         return;
       }
-      if (row.agentMain) {
-        this.agents.update((rows) => [row, ...rows]);
+      if (session.agentMain) {
+        this.agents.update((rows) => [session, ...rows]);
         return;
       }
       this.rows.update((rows) => [row, ...rows]);
       this.total.update((total) => total + 1);
       return;
     }
-    const changed = (rows: readonly SessionSummary[]) =>
-      rows.map((entry) => (entry.sessionId === row.sessionId ? { ...entry, ...row } : entry));
+    const changed = <T>(rows: readonly T[]) =>
+      rows.map((entry) => (this.keyOf(entry as unknown as Row) === key ? { ...entry, ...(row as object) } : entry));
     this.rows.update(changed);
     this.pinned.update(changed);
     this.orchestrations.update(changed);
@@ -146,11 +155,11 @@ export class SessionPages {
   }
 
   /** Takes the answer of a page that somebody else asked for, as the first load of a menu does. */
-  take(query: ISessionPageQuery, { rows, total, pinned, orchestrations, agents }: SessionPageAnswer): void {
+  take(query: ISessionPageQuery, { rows, total, pinned, orchestrations, agents }: SessionPageAnswer<Row>): void {
     this.stop();
     const before = query.page === 1 ? [] : this.rows();
-    const known = new Set(before.map(({ sessionId }) => sessionId));
-    const added = rows.filter(({ sessionId }) => !known.has(sessionId));
+    const known = new Set(before.map((row) => this.keyOf(row)));
+    const added = rows.filter((row) => !known.has(this.keyOf(row)));
     this.rows.set([...before, ...added]);
     if (query.page === 1) {
       this.pinned.set(pinned ?? []);

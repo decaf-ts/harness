@@ -916,6 +916,21 @@
                     [color]="resultColor(check.result)"
                     [content]="check.name + ': ' + check.result"
                   ></ngx-decaf-badge>
+                  @if (check.run) {
+                    <ngx-decaf-button
+                      type="button"
+                      fill="outline"
+                      color="default"
+                      size="small"
+                      [className]="rowButtonClass"
+                      [ariaLabel]="'harness.board.checks.log' | translate: { name: check.name }"
+                      [disabled]="checkLogBusy() === check.run"
+                      data-testid="board-check-log"
+                      (clickEvent)="openCheckLog(check)"
+                    >
+                      <ngx-decaf-icon name="file-text" size="small" aria-hidden="true" />
+                    </ngx-decaf-button>
+                  }
                   @if (failedCheck(check)) {
                     <ngx-decaf-harness-chat-code-block
                       [code]="check.tail ?? ''"
@@ -1450,4 +1465,14 @@
       }
     </div>
   </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-settings-preview
+    [open]="checkLogOpen()"
+    [heading]="checkLogHeading()"
+    [path]="checkLogPath()"
+    [content]="checkLogContent()"
+    closeLabel="harness.board.checks.logClose"
+    testId="board-check-log-text"
+    (closed)="closeCheckLog()"
+  ></ngx-decaf-harness-settings-preview>
 </section>

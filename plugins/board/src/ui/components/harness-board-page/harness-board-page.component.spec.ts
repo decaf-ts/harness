@@ -2899,6 +2899,95 @@ describe('HarnessBoardPage', () => {
     expect(checks).toContain('first line');
   });
 
+  it('opens the whole log of a check', async () => {
+    const task = taskView({
+      id: 'a1',
+      title: 'Check log',
+      status: 'in_review',
+      kind: 'code',
+      workspaceId: 'w1',
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskEvidence.mockReturnValue(
+      of({
+        checks: [{ name: 'tests', result: 'fail', seconds: 3, tail: 'last line', run: 'run-1' }],
+        verdicts: [],
+      })
+    );
+    api.workspaceCheckLog.mockReturnValue(of({ log: 'whole log\nsecond', cut: true }));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const host = root.querySelector('[data-testid="board-check-log"]') as HTMLElement | null;
+    expect(host).not.toBeNull();
+    const label = host!.getAttribute('aria-label') ?? host!.querySelector('button')?.getAttribute('aria-label') ?? '';
+    expect(label).toContain('tests');
+    ((host!.querySelector('button') ?? host) as HTMLButtonElement).click();
+    await flushBoard(fixture);
+    expect(api.workspaceCheckLog).toHaveBeenCalledWith('w1', 'run-1');
+    expect(root.querySelector('[data-testid="board-check-log-text"]')?.textContent).toBe('whole log\nsecond');
+    const header = normalizeText(root.querySelector('[data-testid="modal-header"]')?.textContent);
+    expect(header).toContain('harness.board.checks.log');
+    expect(header).toContain('harness.board.checks.logCut');
+    const close = root.querySelector('[data-testid="board-check-log-text-close"]') as HTMLElement | null;
+    expect(close).not.toBeNull();
+    ((close!.querySelector('button') ?? close) as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect(root.querySelector('[data-testid="board-check-log-text"]')).toBeNull();
+  });
+
+  it('a log no longer kept shows its last lines', async () => {
+    const task = taskView({
+      id: 'a2',
+      title: 'Gone log',
+      status: 'in_review',
+      kind: 'code',
+      workspaceId: 'w1',
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskEvidence.mockReturnValue(
+      of({
+        checks: [{ name: 'tests', result: 'fail', seconds: 3, tail: 'tail one\ntail two', run: 'run-gone' }],
+        verdicts: [],
+      })
+    );
+    api.workspaceCheckLog.mockReturnValue(throwError(() => ({ status: 404, error: { message: 'no run' } })));
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    const host = root.querySelector('[data-testid="board-check-log"]') as HTMLElement;
+    ((host.querySelector('button') ?? host) as HTMLButtonElement).click();
+    await flushBoard(fixture);
+    expect(root.querySelector('[data-testid="board-check-log-text"]')?.textContent).toBe('tail one\ntail two');
+    const header = normalizeText(root.querySelector('[data-testid="modal-header"]')?.textContent);
+    expect(header).toContain('harness.board.checks.logGone');
+    expect(root.querySelector('[data-testid="board-alert"]')).toBeNull();
+  });
+
+  it('a check with no run has no button', async () => {
+    const task = taskView({
+      id: 'a3',
+      title: 'No run',
+      status: 'in_review',
+      kind: 'code',
+      workspaceId: 'w1',
+    });
+    api.board.mockReturnValue(of(viewFor(task)));
+    api.taskEvidence.mockReturnValue(
+      of({ checks: [{ name: 'types', result: 'pass', seconds: 1 }], verdicts: [] })
+    );
+    const fixture = mount();
+    fixture.componentInstance.selectedId.set(task.id);
+    await flushBoard(fixture);
+    const root = harnessRoot(fixture);
+    expect(normalizeText(root.querySelector('[data-testid="board-drawer-evidence"]')?.textContent)).toContain(
+      'types: pass'
+    );
+    expect(root.querySelector('[data-testid="board-check-log"]')).toBeNull();
+  });
+
   it('draws the alert and Retry when a refresh fails over what was read', async () => {
     const task = taskView({ id: 'r1', title: 'Refresh', status: 'in_review', revision: 1 });
     api.board.mockReturnValue(of(viewFor(task)));
