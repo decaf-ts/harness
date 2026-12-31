@@ -8,6 +8,7 @@ import { Injectables } from "@decaf-ts/injectable-decorators";
 import "../../../../src/backend/core/board/BoardColumnService";
 import type { BoardColumnService } from "../../../../src/backend/core/board/BoardColumnService";
 import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persistence/HarnessFilesystemAdapter";
+import { describe, expect, it } from "vitest";
 
 const SERVICE_KEYS = ["harness-board-columns", "BoardColumnRowService"];
 
