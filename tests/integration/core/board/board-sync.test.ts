@@ -988,12 +988,21 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
 
   it("Linear is read and written as the others", async () => {
     const updates: Array<Record<string, unknown>> = [];
+    const comments: Array<Record<string, unknown>> = [];
     let currentState = "In Progress";
     const client: LinearClient = {
       async request<T = unknown>(input: {
         query: string;
         variables?: Record<string, unknown>;
       }): Promise<{ data?: T; errors?: Array<{ message?: unknown }> }> {
+        if (input.query.includes("teams(filter:")) {
+          return {
+            data: {
+              viewer: { id: "u-1" },
+              teams: { nodes: [{ key: "ENG" }] },
+            } as T,
+          };
+        }
         if (input.query.includes("workflowStates")) {
           return {
             data: {
@@ -1017,6 +1026,13 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
               issue: { identifier: "ENG-7", state: { id: "x", name: currentState } },
             } as T,
           };
+        }
+        if (input.query.includes("IssueId")) {
+          return { data: { issue: { id: "uuid-7" } } as T };
+        }
+        if (input.query.includes("commentCreate")) {
+          comments.push(input.variables ?? {});
+          return { data: { commentCreate: { success: true } } as T };
         }
         return {
           data: {
@@ -1050,8 +1066,10 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
       statusMap: [{ from: "In Progress", columnId: "todo", action: "none" }],
       direction: "both",
       writeStatus: true,
+      writeEvidence: true,
       statusBack: [{ columnId: "in_progress", to: "Done" }],
     });
+    expect(await sync.test("linear", {})).toEqual({ ok: true });
 
     const result = await sync.sync("linear", {});
     expect(result.imported).toHaveLength(1);
@@ -1099,6 +1117,26 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
       }
       expect(rows.map((row) => row.outcome)).toEqual(["written"]);
       expect((await unit.tasks.get(card.id)).externalStatus).toBe("Done");
+
+      await unit.tasks.update(card.id, { status: "in_review" });
+      await unit.tasks.settle(card.id, {
+        waiting: { on: "person", who: "person", why: "Awaiting your review" },
+      });
+      for (let turn = 0; turn < 1000 && comments.length === 0; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(comments).toHaveLength(1);
+      expect(comments[0].issueId).toBe("uuid-7");
+      expect(String(comments[0].body)).toContain("Linear issue: ready for review");
+      for (let turn = 0; turn < 1000; turn += 1) {
+        rows = (
+          await sync.log("linear", { page: 1, limit: 100 })
+        ).rows.filter((row) => row.direction === "push");
+        if (rows.some((row) => row.outcome === "written" && row.text === "result: in_review")) break;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(rows.map((row) => row.outcome)).toEqual(["written", "written"]);
+      expect(rows.map((row) => row.text)).toContain("result: in_review");
     } finally {
       release();
       await stop();
@@ -1109,6 +1147,9 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
     const updates: Array<{ id: number; patch: Record<string, unknown> }> = [];
     let currentStatus = "open";
     const client: ZendeskListClient = {
+      async me() {
+        return { id: 7 };
+      },
       async search() {
         return {
           nextPage: null,
@@ -1143,8 +1184,10 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
       statusMap: [{ from: "open", columnId: "todo", action: "none" }],
       direction: "both",
       writeStatus: true,
+      writeEvidence: true,
       statusBack: [{ columnId: "in_progress", to: "pending" }],
     });
+    expect(await sync.test("zendesk", {})).toEqual({ ok: true });
 
     const result = await sync.sync("zendesk", {});
     expect(result.imported).toHaveLength(1);
@@ -1192,6 +1235,32 @@ describe("BoardSyncService readings over a RAM adapter (integration)", () => {
       }
       expect(rows.map((row) => row.outcome)).toEqual(["written"]);
       expect((await unit.tasks.get(card.id)).externalStatus).toBe("pending");
+
+      await unit.tasks.update(card.id, { status: "in_review" });
+      await unit.tasks.settle(card.id, {
+        waiting: { on: "person", who: "person", why: "Awaiting your review" },
+      });
+      for (let turn = 0; turn < 1000 && updates.length < 2; turn += 1) {
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(updates).toHaveLength(2);
+      const update = updates[1];
+      expect(update.id).toBe(21);
+      expect(update.patch).toEqual({
+        comment: {
+          body: expect.stringContaining("Printer broken: ready for review"),
+          public: false,
+        },
+      });
+      for (let turn = 0; turn < 1000; turn += 1) {
+        rows = (
+          await sync.log("zendesk", { page: 1, limit: 100 })
+        ).rows.filter((row) => row.direction === "push");
+        if (rows.some((row) => row.outcome === "written" && row.text === "result: in_review")) break;
+        await new Promise((resolve) => setTimeout(resolve, 1));
+      }
+      expect(rows.map((row) => row.outcome)).toEqual(["written", "written"]);
+      expect(rows.map((row) => row.text)).toContain("result: in_review");
     } finally {
       release();
       await stop();
