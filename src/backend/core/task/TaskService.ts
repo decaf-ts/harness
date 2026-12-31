@@ -2388,9 +2388,9 @@ export class TaskService extends Service {
    * @summary Every supplied field replaces the stored value; an omitted field
    * keeps the current value. A supplied `projectId` is normalized and persisted,
    * which lets board intake attribute an existing row to a project. A supplied
-   * `budgetUsd` or `budgetTokens` with `null` clears that cap. A change
-   * whose `expectedRevision` is not the present one is refused with 409. A
-   * supplied `status` goes through the transition gate.
+   * `comments`, `budgetUsd` or `budgetTokens` with `null` clears that field. A
+   * change whose `expectedRevision` is not the present one is refused with 409.
+   * A supplied `status` goes through the transition gate.
    * @param {string} id - task id.
    * @param {UpdateTaskRequest} patch - fields to change; a supplied `projectId`
    * is persisted, an omitted one is left unchanged.
@@ -2470,12 +2470,14 @@ export class TaskService extends Service {
           : stringList(patch.acceptance, "acceptance"),
       labels:
         patch.labels === undefined ? current.labels : labelsValue(patch.labels),
-      comments:
+      comments: clearedValue(
+        current.comments,
         patch.comments === undefined
           ? current.comments
           : patch.comments === null
             ? undefined
-            : countValue(patch.comments, "comments"),
+            : countValue(patch.comments, "comments")
+      ),
       budgetUsd: clearedValue(
         current.budgetUsd,
         patch.budgetUsd === undefined
@@ -3900,10 +3902,10 @@ export class TaskService extends Service {
   /**
    * @description How the checks and reviews of a card stand, read from its thread
    * @summary `checks` counts the last `check` row of each name written since
-   * `startedAt` (every row when it is absent, keeping the stored checks); a row
-   * passes when its result is `pass`. `reviews` counts the `approve` and
-   * `changes` verdicts of the last round with rows. When neither has a count
-   * the standing is absent.
+   * `startedAt`; when it is absent the stored checks are kept. A row passes
+   * when its result is `pass`. `reviews` counts the `approve` and `changes`
+   * verdicts of the last round with rows written since `startedAt` (every row
+   * when it is absent). When neither has a count the standing is absent.
    * @param {Task} current - the stored task.
    * @param {number | undefined} startedAt - when the work in progress began, when known.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -3936,7 +3938,11 @@ export class TaskService extends Service {
       checks = current.standing?.checks;
     }
     let reviews: TaskStanding["reviews"];
-    const verdicts = thread.filter((row) => row.kind === "verdict");
+    const verdicts = thread.filter(
+      (row) =>
+        row.kind === "verdict" &&
+        (startedAt === undefined || row.createdAt >= startedAt)
+    );
     if (verdicts.length) {
       const rounds = verdicts.map((row) => Number(row.facts?.round ?? 0));
       const lastRound = Math.max(...rounds);

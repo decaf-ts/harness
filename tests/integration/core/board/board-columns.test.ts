@@ -1011,6 +1011,12 @@ describe("board columns over a RAM adapter (integration)", () => {
       expect(restarted.startedAt).toBe(start + 42 * 60_000);
       expect(restarted.standing).toBeUndefined();
       expect(restarted.workedMs).toBe(42 * 60_000);
+      const settledAgain = await unit.tasks.settle(task.id, { status: "in_review" });
+      expect(settledAgain.status).toBe("in_review");
+      expect(settledAgain.standing).toBeUndefined();
+      const cleared = await unit.tasks.update(task.id, { comments: null });
+      expect(cleared.comments).toBeUndefined();
+      expect((await unit.tasks.get(task.id)).comments).toBeUndefined();
     } finally {
       clock.mockRestore();
     }

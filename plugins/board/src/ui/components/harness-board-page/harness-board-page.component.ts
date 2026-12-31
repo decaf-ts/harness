@@ -24,6 +24,7 @@ import {
   inject,
   input,
   model,
+  reflectComponentType,
   signal,
   untracked,
   viewChild,
@@ -159,6 +160,13 @@ interface ToolbarShown {
   readonly entry: BoardToolbarEntry;
   readonly type: Type<unknown>;
   readonly ref: ComponentRef<unknown>;
+}
+
+/** Scope of the board given to a button of another plugin in the bar. */
+interface ToolbarScope {
+  readonly projectId: string | null;
+  readonly workspaceId: string | null;
+  readonly sessionId: string | null;
 }
 
 /** Most buttons of another plugin drawn in the bar before the others go in its menu. */
@@ -373,6 +381,12 @@ export class HarnessBoardPage implements IDecafComponent {
   protected readonly openedToolbar = signal<BoardToolbarEntry | null>(null);
   /** Sentence of the last card moved by the keyboard, said in the live region of the page. */
   readonly movedMessage = signal("");
+  /** Scope of the board passed to the buttons of other plugins; tracked by their effects. */
+  private readonly toolbarScope = computed<ToolbarScope>(() => ({
+    projectId: this.projectId(),
+    workspaceId: this.workspaceId(),
+    sessionId: this.sessionId(),
+  }));
   private readonly toolbarShown: ToolbarShown[] = [];
   private readonly toolbarPanelShown: ToolbarShown[] = [];
   /** Listener of the keys that move the focused card between columns; capture phase, so the kanban keys keep their own. */
@@ -935,7 +949,10 @@ export class HarnessBoardPage implements IDecafComponent {
             Boolean(item.type)
         );
       const container = this.toolbarHost();
-      untracked(() => this.fillToolbar(container, this.toolbarShown, ready));
+      const scope = this.toolbarScope();
+      untracked(() =>
+        this.fillToolbar(container, this.toolbarShown, ready, scope)
+      );
     });
     effect(() => {
       for (const entry of this.toolbarEntries()) requestComponent(entry);
@@ -952,8 +969,9 @@ export class HarnessBoardPage implements IDecafComponent {
       const ready =
         entry && type ? [{ entry, type }] : [];
       const container = this.toolbarPanelHost();
+      const scope = this.toolbarScope();
       untracked(() =>
-        this.fillToolbar(container, this.toolbarPanelShown, ready)
+        this.fillToolbar(container, this.toolbarPanelShown, ready, scope)
       );
     });
     effect(() => {
@@ -1168,12 +1186,14 @@ export class HarnessBoardPage implements IDecafComponent {
    * @param {ViewContainerRef | undefined} container - where the buttons are drawn.
    * @param {ToolbarShown[]} shown - the buttons drawn there now; updated in place.
    * @param {readonly { entry: BoardToolbarEntry; type: Type<unknown> }[]} items - the buttons ready to draw.
+   * @param {ToolbarScope} scope - the scope of the board given to every button.
    * @return {void}
    */
   private fillToolbar(
     container: ViewContainerRef | undefined,
     shown: ToolbarShown[],
-    items: readonly { entry: BoardToolbarEntry; type: Type<unknown> }[]
+    items: readonly { entry: BoardToolbarEntry; type: Type<unknown> }[],
+    scope: ToolbarScope
   ): void {
     if (!container) return;
     const same =
@@ -1183,8 +1203,14 @@ export class HarnessBoardPage implements IDecafComponent {
           item.entry === items[index].entry && item.type === items[index].type
       );
     if (same) {
-      for (const item of shown) this.setToolbarInputs(item.ref, item.entry);
-      return;
+      try {
+        for (const item of shown) {
+          this.setToolbarInputs(item.ref, item.entry, scope);
+        }
+        return;
+      } catch {
+        // A button whose inputs no longer fit is rebuilt below and left out there if it still throws.
+      }
     }
     for (const item of shown) item.ref.destroy();
     shown.length = 0;
@@ -1194,7 +1220,7 @@ export class HarnessBoardPage implements IDecafComponent {
         const ref = container.createComponent(item.type, {
           environmentInjector: item.entry.injector ?? this.injector,
         });
-        this.setToolbarInputs(ref, item.entry);
+        this.setToolbarInputs(ref, item.entry, scope);
         shown.push({ entry: item.entry, type: item.type, ref });
       } catch (error: unknown) {
         if (container.length > index) container.remove(index);
@@ -1207,18 +1233,23 @@ export class HarnessBoardPage implements IDecafComponent {
     }
   }
 
-  /** Gives a button of another plugin the inputs of the bar that its panel declares. */
+  /** Gives a button of another plugin the scope the component declares as inputs. */
   private setToolbarInputs(
     ref: ComponentRef<unknown>,
-    entry: BoardToolbarEntry
+    entry: BoardToolbarEntry,
+    scope: ToolbarScope
   ): void {
-    const values: Record<string, string | null | undefined> = {
-      projectId: this.projectId(),
-      workspaceId: this.workspaceId(),
-      sessionId: this.sessionId(),
-    };
-    for (const name of entry.hostInputs ?? Object.keys(values)) {
-      if (name in values) ref.setInput(name, values[name]);
+    const values: Record<string, string | null> = { ...scope };
+    const declared = new Set(
+      reflectComponentType(ref.componentType)?.inputs.map(
+        (input) => input.templateName
+      ) ?? []
+    );
+    const names = entry.hostInputs ?? Object.keys(values);
+    for (const name of names) {
+      if (name in values && declared.has(name)) {
+        ref.setInput(name, values[name]);
+      }
     }
   }
 
@@ -1294,16 +1325,16 @@ export class HarnessBoardPage implements IDecafComponent {
   cardMeta(task: TaskView): string {
     const activity = task.activity;
     let line: string;
-    if (task.workedMs !== undefined) {
-      line = String(
-        this.translate.instant("harness.board.card.took", {
-          time: this.relativeTime(Date.now() - task.workedMs),
-        })
-      );
-    } else if (task.status === "in_progress" && task.startedAt !== undefined) {
+    if (task.status === "in_progress" && task.startedAt !== undefined) {
       line = String(
         this.translate.instant("harness.board.card.elapsed", {
           time: this.relativeTime(task.startedAt),
+        })
+      );
+    } else if (task.workedMs !== undefined) {
+      line = String(
+        this.translate.instant("harness.board.card.took", {
+          time: this.relativeTime(Date.now() - task.workedMs),
         })
       );
     } else if (task.source !== "local" && !task.runId) {
@@ -3289,7 +3320,8 @@ export class HarnessBoardPage implements IDecafComponent {
   /** Sends one flow action and asks for the approval credential when the server refuses with 401. */
   private requestWithApproval(
     task: TaskView,
-    run: (approval?: HarnessApprovalHeaders) => Observable<unknown>
+    run: (approval?: HarnessApprovalHeaders) => Observable<unknown>,
+    done?: () => void
   ): void {
     if (this.busy()) return;
     this.busy.set(true);
@@ -3300,6 +3332,7 @@ export class HarnessBoardPage implements IDecafComponent {
     request.pipe(takeUntilDestroyed(this.destroyRef)).subscribe({
       next: () => {
         this.busy.set(false);
+        done?.();
         this.reload();
       },
       error: (error: unknown) => {
@@ -3309,7 +3342,7 @@ export class HarnessBoardPage implements IDecafComponent {
         void this.approval.request(
           error,
           () => firstValueFrom(this.api.approvalAccess()),
-          () => this.requestWithApproval(task, run)
+          () => this.requestWithApproval(task, run, done)
         );
       },
     });
@@ -3377,16 +3410,16 @@ export class HarnessBoardPage implements IDecafComponent {
 
   /** Sends the column of a card through the shared approval flow. */
   private moveTaskToColumn(task: TaskView, column: BoardColumnView): void {
-    this.movedMessage.set(
-      String(
-        this.translate.instant("harness.board.card.movedTo", {
-          title: task.title,
-          column: this.columnTitle(column.id, column.title),
-        })
-      )
+    const message = String(
+      this.translate.instant("harness.board.card.movedTo", {
+        title: task.title,
+        column: this.columnTitle(column.id, column.title),
+      })
     );
-    this.requestWithApproval(task, (approval) =>
-      this.api.moveTaskToColumn(task.id, column.id, approval)
+    this.requestWithApproval(
+      task,
+      (approval) => this.api.moveTaskToColumn(task.id, column.id, approval),
+      () => this.movedMessage.set(message)
     );
   }
 

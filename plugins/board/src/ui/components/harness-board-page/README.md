@@ -137,7 +137,8 @@ closes when its plugin goes off.
 
 With the focus on a card, Cmd on a Mac (else Ctrl) and ArrowUp or ArrowDown moves the card to the column before or after
 through `onMoved`, the same path as a drop (the cancel-column question, the `board-alert` refusal, the focus kept on the
-card), and says `harness.board.card.movedTo` in `board-live` (`role="status" aria-live="polite"`). At the first and the last
+card), and says `harness.board.card.movedTo` in `board-live` (`role="status" aria-live="polite"`) only once the server
+accepts the move (nothing is said when the question is answered No or the server refuses). At the first and the last
 column nothing happens; the keys of the kanban (Space, arrows, Enter) go on, and `preventDefault` is called only when the
 target of the key is a card.
 
@@ -477,11 +478,13 @@ selectors of the story plays and the demo page spec.
   `ViewContainerRef.createComponent(..., { environmentInjector: entry.injector })` rather than
   `[ngComponentOutlet]`, so a component that throws while it is made is caught, left out with one
   warning in `Logging.for("harness-board")` and the bar stays (do not regress). Every panel of the
-  slot declares `projectId`, `workspaceId` and `sessionId` in `props.hostInputs`; an entry without
-  `hostInputs` gets all three (`setInput` throws on an undeclared input). More than three entries
-  go in the `...` menu and open in `board-toolbar-panel`; `openedToolbar` is cleared when its
-  plugin goes off. The estimate badge uses `[attr.title]` because `ngx-decaf-badge` has no `title`
-  input.
+  slot declares `projectId`, `workspaceId` and `sessionId` in `props.hostInputs`; only names the
+  component declares as inputs are set (an entry without `hostInputs` gets the three it declares;
+  `setInput` throws on an undeclared input), and the bar and the opened panel follow a change of
+  the three inputs. More than three entries go in the `...` menu and open in `board-toolbar-panel`;
+  `openedToolbar` is cleared when its plugin goes off. The estimate badge uses `[attr.title]`
+  because `ngx-decaf-badge` has no `title` input. A running card (`in_progress` with `startedAt`)
+  says `card.elapsed` before `card.took`, also when a previous run left `workedMs`.
 - **Palette only.** No off-palette hex and no `color-mix` literal; every colour class
   carries its `dark:` counterpart in `theme.ts`. Fill-based primary buttons keep
   `text-white` in light and `dark:text-gray-950` in dark, because the dark primary token is
