@@ -13,8 +13,8 @@ const REPO_ROOT = resolve(__dirname, "..", "..", "..");
 const SCRIPT_SOURCE = join(REPO_ROOT, "bin", "init-env.mjs");
 const TEMPLATE_PATH = join(REPO_ROOT, ".env.template");
 
-/** Template keys: `.env.template` carries 34 entries after `HARNESS__OPEN_BROWSER` (see REPORT.md flagged decision). */
-const TEMPLATE_KEYS = 34;
+/** Template keys: `.env.template` carries 35 entries, including `HARNESS__AUTH__SESSION_DAYS`. */
+const TEMPLATE_KEYS = 35;
 /** Keys the template marks for generation; the auth token ships empty on purpose. */
 const SECRET_KEYS = [
   "CREATOR__WITH_AI__KEY",
