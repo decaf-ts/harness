@@ -40,7 +40,7 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`
 `selectedNodeId`, `addMenuOpen`, `versions`, `versionsMenuOpen`, `triggers`, `waitingRuns`,
 `triggerView`, `savingTrigger`, `boardColumns`, `boardSources`, `listsFailed`,
 `runsTotal`, `listFilter`, `creating`, `validation`, `run`, `live`, `runs`, `runInput`, `starting`,
-`cancelling`, `pausing`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`. Computed: `mix`, `selectedNode`,
+`cancelling`, `pausing`, `streaming`, `edgeFrom`, `edgeTo`, `edgeBranch`, `averages`, `zoom`. Computed: `mix`, `selectedNode`, `selectedAverage`, `selectedProblems`, `filteredAgents`, `shownAgents`, `moreAgents`, `lastRunBadge`, `savedAgoText`, `miniDrawing`, `miniVisible`, `miniFrame`, `canZoomIn`, `canZoomOut`, `zoomLabel`,
 `stage`, `meta`, `liveRun`, `blocks`, `logEntries`, `status`, `isActive`, `canPause`, `canGoOn`, `canCancel`, `elapsedMs`,
 `sortedVersions`, `latestVersion`, `draftOver`, `draftUnsaved`, `versionsKey`, `versionsParams`,
 `versionItems`, `filteredWorkflows`, `noWorkflows`, `heldCount`, `heldRun`, `edgeFromOptions`,
@@ -52,7 +52,7 @@ Public signals: `loading`, `error`, `message`, `workflows`, `agents`, `projects`
 `formatTime`, `formatClock`, `formatDuration`, `durationOf`, `blockTokens`, `blockCost`,
 `newWorkflow`, `addBlock`, `addBlockFromMenu`, `fieldId`, `valueOf`, `setEdgeBranch`, `setCapUsd`, `patchBlock`,
 `removeBlock`, `addEdge`, `removeEdge`, `save`, `validate`, `publish`, `runWorkflow`, `pauseRun`,
-`cancelRun`, `resume`, `statusText`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`.
+`cancelRun`, `resume`, `statusText`, `toggleTrigger`, `saveTriggerLimits`, `nodeTriggerText`, `refreshBox`, `handleStageScroll`, `chooseNode`, `zoomIn`, `zoomOut`, `resetZoom`, `fit`, `handleStageKey`, `handleMiniPoint`, `usualTokens`, `usualCost`, `agentInitials`, `openAgents`.
 
 ## Auto-selection order and address
 
@@ -274,3 +274,12 @@ document mutations, validation, save/publish, the run lifecycle, the history rep
 switch (one PUT, publish-first notice, 401 approval retry, re-read on `WORKFLOWS_UPDATES`, paused
 badge/note, trigger events paged by `moreEvent` and opening their run), every theme slot and record
 entry through the DOM, and the dark palette reaction.
+
+
+## Zoom, small map, usual cost and the left column
+
+- **Zoom.** `zoom` signal, ladder `0.25, 0.33, 0.5, 0.67, 0.75, 0.9, 1, 1.25, 1.5, 2` (`stepZoom`/`fitZoom` of `workflow-stage.ts`); the stage `[ngStyle]` carries `width`, `height` and `zoom` (CSS `zoom`; the scroll box keeps its size). The legend line has the zoom group (`role="group"`, `theme.zoom`): `workflow-zoom-out` (−), `workflow-zoom-reset` (percentage, back to 100%) and `workflow-zoom-in` (+), disabled at the ladder ends (`canZoomOut`/`canZoomIn`). The bar has `workflow-fit` (`zoom.fit`, outline small, last on the right). Zoom buttons and `+`/`-` keep the point in the middle of the box (`afterNextRender` sets `scrollLeft`/`scrollTop`); `0`/Fit sets `fitZoom` and scrolls to 0. A workflow opened starts at 100% or at `fitZoom` when the stage at 100% is wider or higher than the box (`startView`). Keyboard on the box (`workflow-stage-scroll`): `+`/`=`, `-`/`_`, `0`, arrows scroll by 48; Ctrl/Cmd combinations are left to the browser. A block added or chosen (`chooseNode`) outside the visible box is scrolled into view.
+- **Small map.** `[data-testid="workflow-mini"]` is `ngx-decaf-harness-run-graph-mini` with `theme.mini`, `[drawing]="miniDrawing()"` (`miniOf(stage)` in `workflow-stage.ts`), `[plain]="true"`, `[frame]="miniFrame()"`, `[marked]="selectedNodeId()"`, `(pointEvent)="handleMiniPoint($event)"`, `aria-hidden="true"` and no focus; it lives inside the relative `workflow-stage-box` that holds only the scroll. The frame follows scroll and zoom (`miniMappingOf(stage)`), a click or drag centers the box at that point, and it is drawn only when the stage at 100% is wider or higher than the box (whatever the zoom now) and there is more than one block; `theme.mini` hides it under `md` (`hidden md:block`).
+- **Usual cost and tokens.** `averages` is read by `workflowAverages(id)` when a workflow is chosen and again when one if its runs ends (reconcile); a failed read hides only that part. With no live run open, each node footer shows `stage.usualTokens` (`~{n} tokens`, left, `2.1k`) and `stage.usualCost` (`~{amount}`, right, `$0.004`) from the block average.
+- **Agents, last run, saved and note.** Left column, between the filter and the workflows: `workflow-agents` (`list.agents`) lists up to five `filteredAgents` kept by `listFilter` (`workflow-agent-<id>`: initials, name, description cut in one line), then `workflow-agents-more` (`list.moreAgents`) when there are more; both navigate to `/settings/agents`. No agent hides the section and its title. The bar shows `workflow-last-run`, a `size="small"` badge of the newest run (`lastRun.succeeded` success, `lastRun.failed` error, `lastRun.other { state }` light), before the held button. `workflow-saved-ago` (`savedAgo { time }`, `12s`/`2m`/`3h`/`1d` from `updatedAt`) sits beside the versions button. The left column ends with `workflow-note`, `note.models` when the mix has an LLM block else `note.commands` (`theme.toolbarHint`).
+- **Inspector.** Receives `[average]="selectedAverage()"` and `[problems]="selectedProblems()"` (validation issues with the selected `nodeId`).

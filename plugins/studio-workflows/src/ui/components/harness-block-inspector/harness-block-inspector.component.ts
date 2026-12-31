@@ -24,6 +24,7 @@ import {
   untracked,
 } from "@angular/core";
 import { SlicePipe } from "@angular/common";
+import { Router } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   AngularEngineKeys,
@@ -52,6 +53,7 @@ import {
 import type {
   BoardColumnView,
   WorkflowBlock,
+  WorkflowBlockAverage,
   WorkflowBlockResult,
   WorkflowTrigger,
   WorkflowTriggerEventRow,
@@ -67,6 +69,7 @@ import { hasAnswerForm, type AgentProfileView, type LlmProviderDescriptor } from
 import {
   browserTimeZone,
   defaultTrigger,
+  formatMoneyAmount,
   normalizeTrigger,
   sameTrigger,
   scheduleCronValue,
@@ -160,6 +163,10 @@ export class HarnessBlockInspector implements IDecafComponent {
   readonly failureTarget = input<string | undefined>(undefined);
   /** Problem the server validation found in the answer form of this block, when one exists. */
   readonly formProblem = input<string | undefined>(undefined);
+  /** Usual cost, tokens and price of the block, when known. */
+  readonly average = input<WorkflowBlockAverage | undefined>(undefined);
+  /** Number of validation problems of the block. */
+  readonly problems = input<number>(0);
   // "change" is the block patch event consumed by the workflow canvas
   readonly change = output<{ id: string; patch: Partial<WorkflowBlock> }>();
   readonly remove = output<string>();
@@ -170,6 +177,7 @@ export class HarnessBlockInspector implements IDecafComponent {
 
   private readonly api = inject(HarnessUiApi);
   private readonly providersApi = inject(HARNESS_PROVIDERS_API, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   private destroyed = false;
 
@@ -430,6 +438,31 @@ export class HarnessBlockInspector implements IDecafComponent {
     return options;
   });
 
+  /** Selected agent profile of the block, when the list has it. */
+  readonly selectedAgent = computed(() => {
+    const id = this.block()?.agentId;
+    return id ? this.agents().find((entry) => entry.id === id) : undefined;
+  });
+
+  /** Read-only facts of the selected agent. */
+  readonly agentFacts = computed(() => {
+    const agent = this.selectedAgent();
+    if (!agent) return undefined;
+    return {
+      model: agent.provider ? `${agent.provider}/${agent.model}` : agent.model || "—",
+      output: agent.maxTokens !== undefined ? String(agent.maxTokens) : "—",
+      mode: agent.approvalMode || agent.toolsMode || "—",
+      tools: String((agent.tools ?? []).length),
+      persona: (agent.persona ?? "").slice(0, 300),
+    };
+  });
+
+  /** Price per million input tokens, formatted, when known. */
+  readonly priceText = computed(() => {
+    const price = this.average()?.price;
+    return price ? formatMoneyAmount(price.inputPerMillion, price.currency) : "";
+  });
+
   readonly routing = computed(() => {
     const current = this.block();
     if (!current) {
@@ -440,6 +473,7 @@ export class HarnessBlockInspector implements IDecafComponent {
         agent: "",
         global: "",
         inEffect: "global" as const,
+        price: "",
       };
     }
     const agentEntry = current.agentId
@@ -465,6 +499,7 @@ export class HarnessBlockInspector implements IDecafComponent {
       agent,
       global,
       inEffect,
+      price: this.priceText(),
     };
   });
 
@@ -584,6 +619,15 @@ export class HarnessBlockInspector implements IDecafComponent {
       if (this.destroyed) return;
       this.modelsFailed.set(true);
     }
+  }
+
+  /**
+   * @description Open the agents settings page from the agent facts.
+   * @return {void}
+   * @method
+   */
+  openAgents(): void {
+    void this.router?.navigate(["/settings/agents"]);
   }
 
   /**

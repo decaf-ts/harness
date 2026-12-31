@@ -297,3 +297,73 @@ function stableKey(value: unknown): string {
 export function sameTrigger(left: WorkflowTrigger | undefined, right: WorkflowTrigger | undefined): boolean {
   return stableKey(normalizeTrigger(left)) === stableKey(normalizeTrigger(right));
 }
+
+/**
+ * @description Format an amount in its currency
+ * @summary Two decimals at least and up to four for small prices, so a cost per
+ * call and a price per million tokens read alike.
+ * @param {number} amount - the amount.
+ * @param {string} currency - ISO code of the currency; USD when empty.
+ * @return {string} the formatted money.
+ * @function formatMoneyAmount
+ */
+export function formatMoneyAmount(amount: number, currency: string): string {
+  const value = Number.isFinite(amount) ? amount : 0;
+  const code = currency || 'USD';
+  try {
+    return new Intl.NumberFormat(undefined, {
+      style: 'currency',
+      currency: code,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 4,
+    }).format(value);
+  } catch {
+    return `${value} ${code}`;
+  }
+}
+
+/**
+ * @description Short count of tokens: `2.1k`, `1.2M` or the whole number.
+ * @param {number} value - the count.
+ * @return {string} the compact count.
+ * @function compactCount
+ */
+export function compactCount(value: number): string {
+  const whole = Number.isFinite(value) ? Math.max(0, Math.round(value)) : 0;
+  if (whole >= 1_000_000) return `${(whole / 1_000_000).toFixed(1).replace(/\.0$/, '')}M`;
+  if (whole >= 1000) return `${(whole / 1000).toFixed(1).replace(/\.0$/, '')}k`;
+  return String(whole);
+}
+
+/**
+ * @description Compact time since a moment: `12s`, `2m`, `3h` or `1d`.
+ * @param {number} at - the moment in epoch milliseconds.
+ * @param {number} [now] - the present moment.
+ * @return {string} the compact relative time.
+ * @function relativeTimeOf
+ */
+export function relativeTimeOf(at: number, now: number = Date.now()): string {
+  const seconds = Math.max(0, Math.round((now - at) / 1000));
+  if (seconds < 60) return `${seconds}s`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}m`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h`;
+  return `${Math.floor(hours / 24)}d`;
+}
+
+/**
+ * @description Initials of an agent name, at most two letters.
+ * @param {string} name - the visible name.
+ * @return {string} the initials, or a dash when the name has no letters.
+ * @function initialsOfName
+ */
+export function initialsOfName(name: string): string {
+  const words = name
+    .replace(/[^\p{L}\p{N}\s]/gu, ' ')
+    .split(/\s+/)
+    .filter(Boolean);
+  if (!words.length) return '–';
+  if (words.length === 1) return words[0].slice(0, 2).toUpperCase();
+  return (words[0][0] + words[1][0]).toUpperCase();
+}

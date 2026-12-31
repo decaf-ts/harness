@@ -1144,7 +1144,8 @@
           "fallback": "Alternativo",
           "agent": "Agente",
           "inEffect": "em uso",
-          "global": "Aplicação"
+          "global": "Aplicação",
+          "price": "{price} por milhão de tokens lidos"
         },
         "exec": {
           "label": "Execução e governação",
@@ -1199,7 +1200,16 @@
           "reject": "Recusar",
           "approvals": "Aprovações necessárias",
           "approvalsHelp": "Cada uma de outro dispositivo: este computador e os dispositivos do controlo remoto."
-        }
+        },
+        "agentFacts": {
+          "model": "Modelo",
+          "output": "Máximo de saída",
+          "mode": "Modo",
+          "tools": "Ferramentas",
+          "open": "Abrir os agentes"
+        },
+        "valid": "válido",
+        "problems": "{n} a corrigir"
       },
       "stage": {
         "tone": {
@@ -1220,7 +1230,9 @@
         "selected": "selecionado",
         "makesCards": "escreve no quadro",
         "form": "JSON",
-        "maxOut": "até {n}"
+        "maxOut": "até {n}",
+        "usualCost": "~{amount}",
+        "usualTokens": "~{n} tokens"
       },
       "meta": {
         "nodes": "nós",
@@ -1362,7 +1374,9 @@
         "emptyHint": "Crie um em Novo.",
         "filter": "Filtrar",
         "none": "Nenhum com este nome.",
-        "title": "Fluxos"
+        "title": "Fluxos",
+        "agents": "Agentes",
+        "moreAgents": "Todos os agentes"
       },
       "trigger": {
         "atOnce": "Execuções ao mesmo tempo",
@@ -1445,6 +1459,23 @@
       },
       "error": {
         "notFound": "Este fluxo não existe."
+      },
+      "zoom": {
+        "fit": "Ajustar",
+        "group": "Ampliação",
+        "in": "Aproximar",
+        "out": "Afastar",
+        "reset": "Voltar a 100%"
+      },
+      "lastRun": {
+        "succeeded": "última execução passou",
+        "failed": "última execução falhou",
+        "other": "última execução: {state}"
+      },
+      "savedAgo": "salvo há {time}",
+      "note": {
+        "models": "Pode chamar modelos e agentes, e esperar por você, só onde um bloco o diz.",
+        "commands": "Não chama nenhum modelo: cada passo é um comando que você mesmo poderia correr."
       }
     },
     "creator": {

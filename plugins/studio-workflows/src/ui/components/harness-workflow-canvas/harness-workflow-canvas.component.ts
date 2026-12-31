@@ -24,6 +24,7 @@ import {
   EnvironmentInjector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   effect,
   inject,
@@ -31,6 +32,7 @@ import {
   model,
   signal,
   untracked,
+  viewChild,
 } from "@angular/core";
 import { NgStyle } from "@angular/common";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -65,7 +67,10 @@ import { HARNESS_PAGE_UPDATES } from "@decaf-ts/harness-core/ui/common";
 import {
   HarnessUiApi,
   type BoardColumnView,
+  type GraphLayout,
   type ProjectView,
+  type WorkflowAverages,
+  type WorkflowBlockAverage,
   type WorkflowBlockResult,
   type WorkflowGateView,
   type WorkflowRunPage,
@@ -78,6 +83,7 @@ import {
   DcfHarnessMenuComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
+  RunGraphMini,
   type IHarnessMenuItem,
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessApprovalQuestionComponent } from "@decaf-ts/harness-core/ui/common";
@@ -94,9 +100,13 @@ import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { HarnessBlockInspector } from "../harness-block-inspector/harness-block-inspector.component";
 import { HARNESS_WORKFLOW_CONFIRM } from "./confirm";
 import {
+  compactCount,
   defaultDocument,
   deriveBlockMix,
+  formatMoneyAmount,
+  initialsOfName,
   newBlock,
+  relativeTimeOf,
   triggerSentence as triggerSentenceOf,
 } from "../block-mix";
 import {
@@ -106,7 +116,14 @@ import {
   mergeWorkflowRunView,
   type WorkflowLiveRun,
 } from "../workflow-live-run";
-import { buildWorkflowStage } from "../workflow-stage";
+import {
+  buildWorkflowStage,
+  fitZoom,
+  miniMappingOf,
+  miniOf,
+  stepZoom,
+  ZOOM_STEPS,
+} from "../workflow-stage";
 import type { IHarnessWorkflowCanvasTheme } from "./theme";
 import { harnessWorkflowCanvasTheme } from "./theme";
 
@@ -172,6 +189,7 @@ const CARDS_MENU_ID = "agent-cards";
     HarnessInnerAriaDirective,
     NgStyle,
     HarnessBlockInspector,
+    RunGraphMini,
   ],
   templateUrl: "./harness-workflow-canvas.component.html",
   styleUrl: "./harness-workflow-canvas.component.scss",
@@ -241,6 +259,7 @@ export class HarnessWorkflowCanvas
   private readonly confirm = inject(HARNESS_WORKFLOW_CONFIRM);
   private readonly injector = inject(EnvironmentInjector);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly stageScroll = viewChild<ElementRef<HTMLElement>>("stageScroll");
   private readonly route = inject(ActivatedRoute, { optional: true });
   private readonly router = inject(Router, { optional: true });
   private readonly translate = inject(TranslateService, { optional: true });
@@ -389,6 +408,15 @@ export class HarnessWorkflowCanvas
   /** Whether the columns and sources lists could not be read. */
   readonly listsFailed = signal(false);
   private loadedListsKey: string | undefined;
+  /** Usual cost, tokens and price of each block, when read. */
+  readonly averages = signal<WorkflowAverages | undefined>(undefined);
+  /** Zoom factor applied to the stage drawing. */
+  readonly zoom = signal(1);
+  /** Size of the scroll box of the stage. */
+  private readonly stageBox = signal({ width: 0, height: 0 });
+  /** Scroll position of the box, in box pixels. */
+  private readonly stageScrollState = signal({ left: 0, top: 0 });
+  private resizeObserver: ResizeObserver | undefined;
   /** Runs that wait for the person, oldest first as the server sends them. */
   readonly waitingRuns = signal<WorkflowTriggerOverview["waitingRuns"]>([]);
   /** Total number of runs of the selected workflow, for "Show more". */
@@ -452,6 +480,104 @@ export class HarnessWorkflowCanvas
   readonly selectedNode = computed(() =>
     this.doc().nodes.find((node) => node.id === this.selectedNodeId())
   );
+  /** Usual cost, tokens and price of the selected block, when known. */
+  readonly selectedAverage = computed<WorkflowBlockAverage | undefined>(() => {
+    const id = this.selectedNodeId();
+    return id ? this.averages()?.[id] : undefined;
+  });
+  /** Number of validation problems of the selected block. */
+  readonly selectedProblems = computed(() => {
+    const id = this.selectedNodeId();
+    if (!id) return 0;
+    return (this.validation()?.issues ?? []).filter((issue) => issue.nodeId === id).length;
+  });
+  /** Agents that the list filter keeps. */
+  readonly filteredAgents = computed(() => {
+    const query = this.listFilter().trim().toLowerCase();
+    const rows = this.agents();
+    if (!query) return rows;
+    return rows.filter((agent) =>
+      [agent.name, agent.description ?? "", agent.role ?? ""].some((text) =>
+        text.toLowerCase().includes(query)
+      )
+    );
+  });
+  /** Agents shown in the left column: at most five. */
+  readonly shownAgents = computed(() => this.filteredAgents().slice(0, 5));
+  /** Whether there are more agents than the five shown. */
+  readonly moreAgents = computed(() => this.filteredAgents().length > 5);
+  /** Badge of the newest run, when the list has one. */
+  readonly lastRunBadge = computed(() => {
+    const newest = this.runs()[0];
+    if (!newest) return undefined;
+    if (newest.status === "succeeded") {
+      return { color: "success" as const, key: "harness.workflow.lastRun.succeeded", params: {} };
+    }
+    if (newest.status === "failed") {
+      return { color: "error" as const, key: "harness.workflow.lastRun.failed", params: {} };
+    }
+    return {
+      color: "light" as const,
+      key: "harness.workflow.lastRun.other",
+      params: { state: newest.status },
+    };
+  });
+  /** Text of how long ago the workflow was saved. */
+  readonly savedAgoText = computed(() => {
+    const workflow = this.selected();
+    this.langVersion();
+    this.nowTick();
+    if (!workflow?.updatedAt) return "";
+    return this.translate?.instant("harness.workflow.savedAgo", {
+      time: relativeTimeOf(workflow.updatedAt, this.nowTick()),
+    }) ?? "";
+  });
+  /** Drawing of the small map, absent for a single block. */
+  readonly miniDrawing = computed<GraphLayout | null>(() => {
+    const stage = this.stage();
+    return stage.nodes.length > 1 ? miniOf(stage) : null;
+  });
+  /** Whether the small map is drawn: the stage at 100% does not fit the box. */
+  readonly miniVisible = computed(() => {
+    const drawing = this.miniDrawing();
+    const box = this.stageBox();
+    const stage = this.stage();
+    return (
+      !!drawing &&
+      box.width > 0 &&
+      box.height > 0 &&
+      (stage.width > box.width || stage.height > box.height)
+    );
+  });
+  /** Rectangle of the drawing that the scroll box shows. */
+  readonly miniFrame = computed(() => {
+    const drawing = this.miniDrawing();
+    const stage = this.stage();
+    const box = this.stageBox();
+    const zoom = this.zoom() || 1;
+    if (!drawing || !box.width || !box.height) return null;
+    const scroll = this.stageScrollState();
+    const mapping = miniMappingOf(stage);
+    const round = (value: number): number => Math.round(value * 100) / 100;
+    const x = mapping.offsetX + (scroll.left / zoom) * mapping.scale;
+    const y = mapping.offsetY + (scroll.top / zoom) * mapping.scale;
+    const width = (box.width / zoom) * mapping.scale;
+    const height = (box.height / zoom) * mapping.scale;
+    const left = Math.max(0, Math.min(drawing.width, x));
+    const top = Math.max(0, Math.min(drawing.height, y));
+    return {
+      x: round(left),
+      y: round(top),
+      width: round(Math.max(0, Math.min(drawing.width - left, width))),
+      height: round(Math.max(0, Math.min(drawing.height - top, height))),
+    };
+  });
+  /** Whether the zoom can go closer. */
+  readonly canZoomIn = computed(() => this.zoom() < ZOOM_STEPS[ZOOM_STEPS.length - 1]);
+  /** Whether the zoom can go farther. */
+  readonly canZoomOut = computed(() => this.zoom() > ZOOM_STEPS[0]);
+  /** Percentage shown on the zoom reset button. */
+  readonly zoomLabel = computed(() => `${Math.round(this.zoom() * 100)}%`);
   /** Result of the selected block in the open run, when one is open. */
   readonly selectedBlockResult = computed<WorkflowBlockResult | undefined>(() => {
     const id = this.selectedNodeId();
@@ -647,6 +773,7 @@ export class HarnessWorkflowCanvas
     this.loadAgents();
     this.loadProjects();
     this.loadTriggers();
+    this.observeStageBox();
     this.stopWorkflows = this.updates.observe(WORKFLOWS_UPDATES, "all", () =>
       this.refreshFromUpdates()
     );
@@ -667,6 +794,8 @@ export class HarnessWorkflowCanvas
     this.destroyed = true;
     this.stopWorkflows?.();
     this.stopStream();
+    this.resizeObserver?.disconnect();
+    this.resizeObserver = undefined;
     this.approval.release();
   }
 
@@ -743,6 +872,27 @@ export class HarnessWorkflowCanvas
       });
   }
 
+  /**
+   * @description Read the usual cost, tokens and price of the selected workflow's blocks.
+   * @summary A failed read hides that part of the page and changes nothing else.
+   * @param {string} id - the workflow id.
+   * @return {void}
+   * @method
+   */
+  private loadAverages(id: string): void {
+    this.api
+      .workflowAverages(id)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (averages) => {
+          if (this.selected()?.id === id) this.averages.set(averages ?? {});
+        },
+        error: () => {
+          if (this.selected()?.id === id) this.averages.set(undefined);
+        },
+      });
+  }
+
   /** Name of a project by id, or an empty string when the list lacks it. */
   private projectNameOf(id: string | undefined): string {
     if (!id) return "";
@@ -786,11 +936,14 @@ export class HarnessWorkflowCanvas
     this.boardColumns.set([]);
     this.boardSources.set([]);
     this.listsFailed.set(false);
+    this.averages.set(undefined);
     this.error.set(undefined);
     this.message.set(undefined);
+    this.startView();
     this.loadRuns(workflow.id);
     this.loadVersions(workflow.id);
     this.loadTrigger(workflow.id);
+    this.loadAverages(workflow.id);
   }
 
   /**
@@ -1328,6 +1481,8 @@ export class HarnessWorkflowCanvas
     this.boardColumns.set([]);
     this.boardSources.set([]);
     this.listsFailed.set(false);
+    this.averages.set(undefined);
+    this.startView();
   }
 
   /**
@@ -1354,6 +1509,7 @@ export class HarnessWorkflowCanvas
       ...(kind === "trigger" && !document.entry ? { entry: block.id } : {}),
     }));
     this.selectedNodeId.set(block.id);
+    this.revealNode(block.id);
   }
 
   /**
@@ -1624,7 +1780,13 @@ export class HarnessWorkflowCanvas
           this.run.set(run);
           this.live.set(liveRunFromView(run));
           this.loadRuns(run.workflowId ?? workflow.id);
-          if (!isWorkflowRunTerminal(run.status)) this.beginLive(run.id);
+          if (isWorkflowRunTerminal(run.status)) {
+            if ((run.workflowId ?? workflow.id) === this.selected()?.id) {
+              this.loadAverages(run.workflowId ?? workflow.id);
+            }
+          } else {
+            this.beginLive(run.id);
+          }
         },
         error: (error: unknown) => {
           this.starting.set(false);
@@ -1998,6 +2160,10 @@ export class HarnessWorkflowCanvas
             live ? mergeWorkflowRunView(live, next) : liveRunFromView(next)
           );
           this.loadRuns(next.workflowId ?? workflowId);
+          if (isWorkflowRunTerminal(next.status)) {
+            const id = next.workflowId ?? workflowId;
+            if (id === this.selected()?.id) this.loadAverages(id);
+          }
         },
         error: (error: unknown) => {
           this.pausing.set(false);
@@ -2189,6 +2355,7 @@ export class HarnessWorkflowCanvas
           if (isWorkflowRunTerminal(view.status)) {
             this.streaming.set(false);
             this.stopTicking();
+            if (view.workflowId === this.selected()?.id) this.loadAverages(view.workflowId);
           }
         },
         error: () => undefined,
@@ -2219,6 +2386,333 @@ export class HarnessWorkflowCanvas
       clearInterval(this.ticker);
       this.ticker = undefined;
     }
+  }
+
+  /**
+   * @description Watch the size of the stage scroll box.
+   * @return {void}
+   * @method
+   */
+  private observeStageBox(): void {
+    if (typeof window === "undefined") return;
+    afterNextRender(
+      () => {
+        const el = this.stageScroll()?.nativeElement;
+        this.refreshBox();
+        if (!el) return;
+        if (typeof ResizeObserver !== "undefined") {
+          this.resizeObserver?.disconnect();
+          this.resizeObserver = new ResizeObserver(() => this.refreshBox());
+          this.resizeObserver.observe(el);
+        }
+        const onResize = (): void => this.refreshBox();
+        window.addEventListener("resize", onResize);
+        this.destroyRef.onDestroy(() => window.removeEventListener("resize", onResize));
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Measure the scroll box, falling back to its bounding rectangle. */
+  private boxOf(el: HTMLElement): { width: number; height: number } {
+    const rect = el.getBoundingClientRect?.();
+    return {
+      width: el.clientWidth || Math.round(rect?.width ?? 0),
+      height: el.clientHeight || Math.round(rect?.height ?? 0),
+    };
+  }
+
+  /**
+   * @description Read the size and the scroll position of the stage box again.
+   * @return {void}
+   * @method
+   */
+  refreshBox(): void {
+    const el = this.stageScroll()?.nativeElement;
+    if (!el) {
+      this.stageBox.set({ width: 0, height: 0 });
+      this.syncScroll();
+      return;
+    }
+    const next = this.boxOf(el);
+    const current = this.stageBox();
+    if (current.width !== next.width || current.height !== next.height) {
+      this.stageBox.set(next);
+    }
+    this.syncScroll();
+  }
+
+  /** Read the scroll position of the box into the signal the frame follows. */
+  private syncScroll(): void {
+    const el = this.stageScroll()?.nativeElement;
+    const left = el?.scrollLeft ?? 0;
+    const top = el?.scrollTop ?? 0;
+    const current = this.stageScrollState();
+    if (current.left !== left || current.top !== top) {
+      this.stageScrollState.set({ left, top });
+    }
+  }
+
+  /**
+   * @description Follow the scroll event of the stage box.
+   * @return {void}
+   * @method
+   */
+  handleStageScroll(): void {
+    this.refreshBox();
+  }
+
+  /** Place the canvas view when a workflow is opened: 100%, or fit when it does not fit. */
+  private startView(): void {
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        const el = this.stageScroll()?.nativeElement;
+        this.refreshBox();
+        const stage = this.stage();
+        const box = this.stageBox();
+        const needsFit =
+          box.width > 0 && box.height > 0 && (stage.width > box.width || stage.height > box.height);
+        this.zoom.set(needsFit ? fitZoom(stage, box) : 1);
+        if (el) {
+          el.scrollLeft = 0;
+          el.scrollTop = 0;
+        }
+        this.syncScroll();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * @description Select a stage node and bring it into view when it is outside the box.
+   * @param {string} id - the block id.
+   * @return {void}
+   * @method
+   */
+  chooseNode(id: string): void {
+    this.selectedNodeId.set(id);
+    this.revealNode(id);
+  }
+
+  /** Scroll the box so that the node is inside it, after the drawing updates. */
+  private revealNode(id: string): void {
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        const el = this.stageScroll()?.nativeElement;
+        if (!el) return;
+        const node = this.stage().nodes.find((entry) => entry.node.id === id);
+        if (!node) return;
+        const box = this.boxOf(el);
+        const zoom = this.zoom() || 1;
+        if (box.width <= 0 || box.height <= 0) return;
+        const left = node.x * zoom;
+        const top = node.y * zoom;
+        const right = (node.x + node.width) * zoom;
+        const bottom = (node.y + node.height) * zoom;
+        if (left < el.scrollLeft) el.scrollLeft = left;
+        else if (right > el.scrollLeft + box.width) el.scrollLeft = right - box.width;
+        if (top < el.scrollTop) el.scrollTop = top;
+        else if (bottom > el.scrollTop + box.height) el.scrollTop = bottom - box.height;
+        this.refreshBox();
+        this.syncScroll();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * @description Change the zoom, keeping the point in the middle of the box.
+   * @param {number} next - the new zoom factor.
+   * @param {boolean} keepCenter - whether the middle point stays in the middle.
+   * @return {void}
+   * @method
+   */
+  private applyZoom(next: number, keepCenter: boolean): void {
+    if (next === this.zoom()) return;
+    const el = this.stageScroll()?.nativeElement;
+    const old = this.zoom() || 1;
+    const box = el ? this.boxOf(el) : { width: 0, height: 0 };
+    const centerX = keepCenter && el && box.width > 0 ? (el.scrollLeft + box.width / 2) / old : 0;
+    const centerY = keepCenter && el && box.height > 0 ? (el.scrollTop + box.height / 2) / old : 0;
+    this.zoom.set(next);
+    afterNextRender(
+      () => {
+        if (this.destroyed) return;
+        const node = this.stageScroll()?.nativeElement;
+        if (!node) return;
+        if (!keepCenter) {
+          node.scrollLeft = 0;
+          node.scrollTop = 0;
+        } else if (box.width > 0 && box.height > 0) {
+          node.scrollLeft = Math.max(0, centerX * next - box.width / 2);
+          node.scrollTop = Math.max(0, centerY * next - box.height / 2);
+        }
+        this.refreshBox();
+        this.syncScroll();
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /**
+   * @description Zoom one step closer.
+   * @return {void}
+   * @method
+   */
+  zoomIn(): void {
+    this.applyZoom(stepZoom(this.zoom(), "in"), true);
+  }
+
+  /**
+   * @description Zoom one step farther.
+   * @return {void}
+   * @method
+   */
+  zoomOut(): void {
+    this.applyZoom(stepZoom(this.zoom(), "out"), true);
+  }
+
+  /**
+   * @description Bring the zoom back to 100%.
+   * @return {void}
+   * @method
+   */
+  resetZoom(): void {
+    this.applyZoom(1, true);
+  }
+
+  /**
+   * @description Fit the stage into the box and scroll to its start.
+   * @return {void}
+   * @method
+   */
+  fit(): void {
+    const el = this.stageScroll()?.nativeElement;
+    const box = el ? this.boxOf(el) : { width: 0, height: 0 };
+    this.zoom.set(fitZoom(this.stage(), box));
+    if (el) {
+      el.scrollLeft = 0;
+      el.scrollTop = 0;
+    }
+    this.refreshBox();
+    this.syncScroll();
+  }
+
+  /**
+   * @description Keyboard zoom and scroll of the stage box.
+   * @summary `+`, `-` and `0` zoom; the arrows scroll. Combinations with Ctrl
+   * or Cmd belong to the browser and are left alone.
+   * @param {KeyboardEvent} event - the keydown event on the box.
+   * @return {void}
+   * @method
+   */
+  handleStageKey(event: KeyboardEvent): void {
+    const el = this.stageScroll()?.nativeElement;
+    if (!el || event.target !== el) return;
+    if (event.ctrlKey || event.metaKey) return;
+    const step = 48;
+    switch (event.key) {
+      case "+":
+      case "=":
+        event.preventDefault();
+        this.zoomIn();
+        return;
+      case "-":
+      case "_":
+        event.preventDefault();
+        this.zoomOut();
+        return;
+      case "0":
+        event.preventDefault();
+        this.fit();
+        return;
+      case "ArrowUp":
+        event.preventDefault();
+        el.scrollTop = Math.max(0, el.scrollTop - step);
+        this.syncScroll();
+        return;
+      case "ArrowDown":
+        event.preventDefault();
+        el.scrollTop += step;
+        this.syncScroll();
+        return;
+      case "ArrowLeft":
+        event.preventDefault();
+        el.scrollLeft = Math.max(0, el.scrollLeft - step);
+        this.syncScroll();
+        return;
+      case "ArrowRight":
+        event.preventDefault();
+        el.scrollLeft += step;
+        this.syncScroll();
+        return;
+      default:
+        return;
+    }
+  }
+
+  /**
+   * @description Center the box on the point of the small map that was clicked or dragged.
+   * @param {{ x: number; y: number }} point - the point in drawing measures.
+   * @return {void}
+   * @method
+   */
+  handleMiniPoint(point: { x: number; y: number }): void {
+    const el = this.stageScroll()?.nativeElement;
+    if (!el) return;
+    const mapping = miniMappingOf(this.stage());
+    if (!mapping.scale) return;
+    const box = this.boxOf(el);
+    const zoom = this.zoom() || 1;
+    const x = (point.x - mapping.offsetX) / mapping.scale;
+    const y = (point.y - mapping.offsetY) / mapping.scale;
+    el.scrollLeft = Math.max(0, x * zoom - box.width / 2);
+    el.scrollTop = Math.max(0, y * zoom - box.height / 2);
+    this.refreshBox();
+    this.syncScroll();
+  }
+
+  /**
+   * @description Usual tokens of a block in short form, empty when unknown.
+   * @param {string} nodeId - the block node id.
+   * @return {string} the compact token count, or `""`.
+   * @method
+   */
+  usualTokens(nodeId: string): string {
+    const average = this.averages()?.[nodeId];
+    return average && average.tokens > 0 ? compactCount(average.tokens) : "";
+  }
+
+  /**
+   * @description Usual cost of a block in its currency, empty when unknown.
+   * @param {string} nodeId - the block node id.
+   * @return {string} the formatted cost, or `""`.
+   * @method
+   */
+  usualCost(nodeId: string): string {
+    const cost = this.averages()?.[nodeId]?.cost;
+    return cost ? formatMoneyAmount(cost.amount, cost.currency) : "";
+  }
+
+  /**
+   * @description Initials of an agent shown in the left column.
+   * @param {AgentProfileView} agent - the agent.
+   * @return {string} the initials.
+   * @method
+   */
+  agentInitials(agent: AgentProfileView): string {
+    return initialsOfName(agent.name);
+  }
+
+  /**
+   * @description Open the agents settings page.
+   * @return {void}
+   * @method
+   */
+  openAgents(): void {
+    void this.router?.navigate(["/settings/agents"]);
   }
 
   /**
