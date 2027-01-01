@@ -921,31 +921,25 @@ one evidence artifact per plugin under `workdocs/parity/evidence/<plugin>/`
 |---|---|---|
 | Transcript parity (`tests/parity/transcript-parity.mjs`) | For each plugin, replaying the vendored upstream session snapshot through the real decaf `SessionLogService` folds to the same role/order/content transcript as the independent upstream fold. | `transcript.json` (source pin, event types, roles, per-message digests, negative proof) |
 | REST/SSE contract (`tests/parity/contract/plugin-contract.test.ts`) | Each plugin activates through loader v2, contributes its `@panel` settings model, serves its documented REST endpoints, and disable/enable unwinds/restores the contribution with a monotonically advancing catalog revision and matching `plugin.catalog` SSE frames. | `contract.json` (panel id/component, endpoint snapshot, removed/added revisions) |
-| UI capture (`tests/parity/ui/capture.e2e.ts`) | Each plugin card, the contribution demo plane, the terminal surface and the chat surface render fully (fail-closed readiness) before a PNG is written. | `ui/run-<n>/<plugin>/*.png` + `ui/run-<n>/manifest.json` |
-| UI validator (`tests/parity/ui/validate.mjs`) | No blank/near-blank/loading-shaped capture, no sub-8KB PNG, no loading/error marker in the manifest text, and every expected capture present. | `ui/run-<n>/capture-validation.json` |
-| Negative proof (`tests/parity/ui/negative-proof.mjs`) | A deliberately regressed capture (blank sub-8KB, centred loading placeholder, `Loading…` manifest text, and a real capture replaced by a blank image) is rejected, while a populated control passes. | `ui/negative-proof.json` |
-| Repeat-run proof (`tests/parity/ui/repeat-run.mjs`) | Two independent capture runs agree on the capture set, dimensions and raster metrics. | `ui/repeat-run.json` |
 
 Per-plugin upstream transcript sources: files → `mention-path-presence`,
 gen-ui → `present-svg`, modlens → `minimal-read-image`, terminal →
 `question-composer-recommended`, workflow → `subagent-fork-schedule`; memory has
 no dedicated upstream runtime snapshot, so the generic `present` turn is the
-baseline (recorded in the fixture). The UI gate runs against the built Angular
-client and the deterministic `tests/e2e/harness-fixture-server.mjs` host; the
-client build needs the browser `process.env` declaration in
-`src/frontend/src/app/env.d.ts` (the type counterpart of the pre-bootstrap shim).
+baseline (recorded in the fixture). The screens are covered by the Angular screen
+suite (`npm run test:frontend`).
 
 Commands (from `harness/`):
 
 ```bash
 npm run parity:transcript   # per-plugin transcript parity + negative proof
 npm run parity:contract     # per-plugin REST/SSE contract lifecycle
-npm run parity:ui           # capture run 1+2, validate, negative proof, repeat-run
-npm run parity:all          # all of the above
+npm run parity:all          # both gates
 ```
 
-CI: `.github/workflows/parity-gates.yml` builds the library, plugins and client,
-runs every gate and uploads `workdocs/parity/evidence/**` plus the summaries.
+CI: `.github/workflows/parity-gates.yml` builds the plugin packages and the
+library, runs both parity gates and the screen suite, and uploads
+`workdocs/parity/evidence/**` plus the summaries.
 
 ## 4.3 Plugin-engine validation: extension surfaces, panels and slots
 

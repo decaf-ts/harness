@@ -592,9 +592,9 @@ installed `0.14.1`); without it npm stops or installs extra copies of `@decaf-ts
   `test:all`) and keeps no package configuration of its own
 - `npm run test:frontend` — Angular specs through `bin/vite-runner.mjs`
   (pass paths to run a subset)
-- `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
-  / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
-  `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring
+- `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:all`
+  — per-plugin parity + demo gates (SAA-2210 phase 8); `PARITY.md` §4.2
+  documents the evidence layout, negative proof and CI wiring
 - `npm run lint`
 - `npm run clean` — `bin/clean.mjs` removes the logs and temporary folders this
   repository generates from one list (`light`: logs, Playwright, test/coverage
