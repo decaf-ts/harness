@@ -37,7 +37,7 @@ import {
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
-import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import type { ProjectView, ProjectSuggestion, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessFolderFieldComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
@@ -52,8 +52,12 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
  * creation closes the dialog and emits {@link createdEvent} with the created workspace; a submit
  * without a path keeps the dialog open and shows an inline error tied to the path input; Cancel,
  * Escape and a backdrop click close it and emit {@link closeEvent}. Escape while the project select
- * list is open closes only that one. Every visual class comes from
- * {@link harnessNewWorkspaceDialogTheme}; the host palette follows {@link NgxMediaService}.
+ * list is open closes only that one. When the path is committed (typed and left, or chosen from the
+ * folder tree or chooser) the dialog asks the server for the project it suggests, fills the project
+ * select unless the person already chose one by hand, and shows why under the select. Create always
+ * names the project choice in the request (`null` for "No project") and waits for no suggestion.
+ * Every visual class comes from {@link harnessNewWorkspaceDialogTheme}; the host palette follows
+ * {@link NgxMediaService}.
  * @class DcfHarnessNewWorkspaceDialogComponent
  * @category Harness UI
  */
@@ -126,6 +130,13 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   readonly creating = signal(false);
   /** Last creation failure, or `null`. */
   readonly createError = signal<string | null>(null);
+  /** Why the suggested project was filled in the select, or `null` when none is shown. */
+  readonly projectSuggestionReason = signal<ProjectSuggestion["reason"] | null>(null);
+
+  /** Whether the person picked the project by hand; a suggestion never changes it then. */
+  private projectChosenByHand = false;
+  /** Latest suggestion request; an answer for an older path is dropped. */
+  private suggestSeq = 0;
 
   /** Whether a submit was attempted without a folder path. */
   readonly pathMissing = signal(false);
@@ -150,6 +161,21 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
       text: `${project.name} (${project.key})`,
     })),
   ]);
+
+  /** Short line under the project select saying why the project was suggested, or `""`. */
+  readonly projectSuggestionNote = computed(() => {
+    const reason = this.projectSuggestionReason();
+    if (!reason) return "";
+    const project = this.projectsCatalog().find(
+      (entry) => entry.id === this.newProjectId()
+    );
+    if (!project) return "";
+    const key =
+      reason === "folder"
+        ? "harness.workspaces.field.projectInsideFolder"
+        : "harness.workspaces.field.projectSameOwner";
+    return this.translate.instant(key, { name: project.name });
+  });
 
   constructor() {
     effect(() => {
@@ -207,6 +233,9 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.newTitle.set("");
     this.newPath.set("");
     this.newProjectId.set("");
+    this.projectSuggestionReason.set(null);
+    this.projectChosenByHand = false;
+    this.suggestSeq += 1;
     this.escapeClosesInnerList = false;
     this.loadProjectCatalog();
   }
@@ -244,9 +273,10 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
 
   /**
    * @description Create a workspace from the dialog's folder path.
-   * @summary Calls `POST /workspaces`, optionally assigns the new workspace to
-   * {@link newProjectId}, then closes the dialog and emits {@link createdEvent}.
-   * Validation or request failures stay in the dialog through {@link createError}.
+   * @summary Calls `POST /workspaces` naming the project choice (`projectId`
+   * `null` for "No project"), then closes the dialog and emits
+   * {@link createdEvent}. Validation or request failures stay in the dialog
+   * through {@link createError}. Create waits for no suggestion.
    * @returns {void}
    * @method
    */
@@ -262,26 +292,14 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     const title = this.newTitle().trim();
     const projectId = this.newProjectId();
     this.api
-      .createWorkspace({ path, ...(title ? { title } : {}) })
+      .createWorkspace({
+        path,
+        ...(title ? { title } : {}),
+        projectId: projectId ? projectId : null,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (result) => {
-          const workspace = result.workspace;
-          if (projectId) {
-            this.api
-              .assignProjectWorkspace(projectId, workspace.workspaceId)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe({
-                next: () => this.finishCreate(workspace),
-                error: (error: unknown) => {
-                  this.finishCreate(workspace);
-                  this.createError.set(harnessErrorMessage(error));
-                },
-              });
-            return;
-          }
-          this.finishCreate(workspace);
-        },
+        next: (result) => this.finishCreate(result.workspace),
         error: (error: unknown) => {
           this.creating.set(false);
           this.createError.set(harnessErrorMessage(error));
@@ -310,5 +328,73 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   handlePathInput(value: unknown): void {
     this.newPath.set((value ?? "").toString());
     if (this.newPath().trim()) this.pathMissing.set(false);
+  }
+
+  /**
+   * @description Take the committed folder path and ask for its project suggestion.
+   * @summary Runs when the person leaves the typed path and when a folder is chosen from the tree or
+   * the chooser. Nothing changes when the person already chose a project by hand.
+   * @param {unknown} value - path from the folder field `changeEvent`.
+   * @returns {void}
+   * @method
+   */
+  handlePathCommit(value: unknown): void {
+    const path = (value ?? "").toString();
+    this.newPath.set(path);
+    if (path.trim()) this.pathMissing.set(false);
+    this.askProjectSuggestion(path.trim());
+  }
+
+  /**
+   * @description Take the project chosen by hand.
+   * @summary From here on a suggestion never changes the select, and the suggestion line goes away.
+   * @param {unknown} value - selected project id, or `""` for "No project".
+   * @returns {void}
+   * @method
+   */
+  handleProjectChange(value: unknown): void {
+    this.projectChosenByHand = true;
+    this.suggestSeq += 1;
+    this.projectSuggestionReason.set(null);
+    this.newProjectId.set((value ?? "").toString());
+  }
+
+  /**
+   * @description Ask the server for the project suggested for a path and apply the answer.
+   * @param {string} path - trimmed folder path.
+   * @returns {void}
+   * @private
+   */
+  private askProjectSuggestion(path: string): void {
+    const seq = ++this.suggestSeq;
+    if (this.projectChosenByHand) return;
+    if (!path) {
+      this.dropProjectSuggestion();
+      return;
+    }
+    this.api
+      .projectSuggestion(path)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (suggestion) => {
+          if (seq !== this.suggestSeq || this.projectChosenByHand) return;
+          if (suggestion?.projectId) {
+            this.newProjectId.set(suggestion.projectId);
+            this.projectSuggestionReason.set(suggestion.reason);
+          } else {
+            this.dropProjectSuggestion();
+          }
+        },
+        error: () => {
+          if (seq !== this.suggestSeq || this.projectChosenByHand) return;
+          this.dropProjectSuggestion();
+        },
+      });
+  }
+
+  /** Clears the suggestion line and takes the suggested project out unless one was chosen by hand. */
+  private dropProjectSuggestion(): void {
+    this.projectSuggestionReason.set(null);
+    if (!this.projectChosenByHand) this.newProjectId.set("");
   }
 }

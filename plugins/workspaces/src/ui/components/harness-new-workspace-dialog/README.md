@@ -26,7 +26,7 @@ chooser, and the `POST /workspaces` call. Hosts only open it and react to the re
 | Member | Kind | Contract |
 | --- | --- | --- |
 | `open` | model, `false` | Opening resets the form and loads `projects()`. The modal writes `false` and emits `closeEvent` through the component's Cancel; the close button, Escape and a backdrop click emit `closeEvent` too. |
-| `createdEvent` | output | Emits the created `WorkspaceView` after `createWorkspace` (and `assignProjectWorkspace` when a project is chosen); the dialog is closed first. |
+| `createdEvent` | output | Emits the created `WorkspaceView` after `createWorkspace` (the project choice travels in its `projectId`); the dialog is closed first. |
 | `closeEvent` | output | Emits on Cancel, the modal close button, Escape and a backdrop click (never while `creating()`). |
 | `uid`, `locale`, `refreshing`, `className`, `enableDarkMode` | `IDecafComponent` | Standard surface; the host toggles the dark palette class from `NgxMediaService`. |
 
@@ -34,10 +34,15 @@ chooser, and the `POST /workspaces` call. Hosts only open it and react to the re
 
 Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). The shared folder
 field reads the host directory routes (`hostDirectoryList`, `hostDirectoryCreate`,
-`hostDirectoryPickAvailable`, `hostDirectoryPick`). The dialog writes through
-`createWorkspace({ path, title? })` and `assignProjectWorkspace(projectId, workspaceId)`.
-A create failure stays in the dialog as `role="alert"` text. When the project assignment fails
-the workspace exists: the dialog closes and emits `createdEvent` (behaviour kept from the page).
+`hostDirectoryPickAvailable`, `hostDirectoryPick`). When the path is committed (typed and left, or
+chosen from the tree or the chooser) the dialog calls `projectSuggestion(path)`
+(`GET /host/directory/project-suggest`), fills the project select with the suggested project
+unless the person already chose one by hand, and shows under the select why: "Its folder is inside
+{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A late
+answer for an older path is dropped and a failed request changes nothing. The dialog writes through
+`createWorkspace({ path, title?, projectId })`: it always names the project choice, with
+`projectId: null` for "No project", and Create waits for no suggestion. A create failure stays in
+the dialog as `role="alert"` text.
 
 ## Behaviour contracts (do not regress)
 
@@ -55,6 +60,10 @@ the workspace exists: the dialog closes and emits `createdEvent` (behaviour kept
 - Escape closes the open project select list or the open folder tree alone; a second Escape closes
   the modal. The component listens on its host in the capture and bubble phases to keep the modal
   from closing when an inner list is open.
+- The project suggestion fills the select only while the person has not picked a project by hand
+  (`handleProjectChange`); after a manual choice no suggestion request is made and the suggestion
+  line is cleared. A later path with no suggestion clears the line and goes back to "No project"
+  when the selection came from a suggestion.
 
 ## Styling
 
@@ -75,9 +84,11 @@ The modal owns overlay and surface.
 `modal-dialog`, `modal-close`, `modal-footer`, `new-workspace-form`, `-error`, `new-workspace-path`
 (the folder input host; the library tree uses `data-folder-toggle`, `data-folder-panel`,
 `data-folder-row`, `data-folder-enter`, `data-folder-up`, `data-folder-new`, `data-folder-create`,
-`data-folder-use`, `data-folder-pick`), `-title`, `-project`, `-submit`, `-cancel`.
-Keys: `harness.workspaces.createTitle`, `createHint`, `field.*`, `component.folder_input.*` (core
-plugin) and `harness.common.cancel`.
+`data-folder-use`, `data-folder-pick`), `-title`, `-project`, `-project-note` (the suggestion line),
+`-submit`, `-cancel`.
+Keys: `harness.workspaces.createTitle`, `createHint`, `field.projectInsideFolder`,
+`field.projectSameOwner`, `field.*`, `component.folder_input.*` (core plugin) and
+`harness.common.cancel`.
 
 ## Spec
 
@@ -86,7 +97,8 @@ npm run test:frontend -- '../../../plugins/workspaces/src/ui/components/harness-
 ```
 
 `harness-new-workspace-dialog.component.spec.ts` proves open/close through the modal, reset, project
-catalog, create with and without a project, failures, the empty-path error, footer order and
-in-flight guards, Cancel/close/Escape/backdrop, Escape closing the folder tree and the project list
-alone, the folder tree, every theme slot through the DOM, focus, the `IDecafComponent` surface and
-the dark palette.
+catalog, create with and without a project, the project suggestion (fills the select, says why,
+respects a manual choice, drops a late answer for an older path), failures, the empty-path error,
+footer order and in-flight guards, Cancel/close/Escape/backdrop, Escape closing the folder tree and
+the project list alone, the folder tree, every theme slot through the DOM, focus, the
+`IDecafComponent` surface and the dark palette.

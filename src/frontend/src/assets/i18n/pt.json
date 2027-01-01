@@ -2315,6 +2315,8 @@
         "path": "Caminho da pasta",
         "pathPlaceholder": "/caminho/absoluto/para/pasta",
         "project": "Projeto",
+        "projectInsideFolder": "A pasta está dentro de {name}",
+        "projectSameOwner": "Mesmo dono de repositório que {name}",
         "title": "Nome do workspace",
         "useFolder": "Usar esta pasta"
       },

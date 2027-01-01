@@ -153,6 +153,7 @@ export type {
   ProjectHealthReason,
   ProjectLine,
   ProjectMoney,
+  ProjectSuggestion,
   ProjectTaskNeed,
   ProjectTaskRow,
   ProjectsOverview,

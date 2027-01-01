@@ -20,6 +20,7 @@
         [value]="newPath()"
         [errorText]="pathMissing() ? ('harness.workspaces.field.pathRequired' | translate) : ''"
         (inputEvent)="handlePathInput($event.value)"
+        (changeEvent)="handlePathCommit($event.value)"
       ></ngx-decaf-harness-folder-field>
     </div>
     <div [class]="theme.field">
@@ -47,8 +48,18 @@
         [value]="newProjectId()"
         [placeholder]="'harness.workspaces.field.project' | translate"
         [translatable]="false"
-        (changeEvent)="newProjectId.set(($event.value ?? '').toString())"
+        (changeEvent)="handleProjectChange($event.value)"
       ></ngx-decaf-select>
+      @if (projectSuggestionNote(); as note) {
+        <p
+          [class]="theme.hint"
+          role="status"
+          aria-live="polite"
+          data-testid="new-workspace-project-note"
+        >
+          {{ note }}
+        </p>
+      }
     </div>
   </div>
   <div dcfModalFooter>

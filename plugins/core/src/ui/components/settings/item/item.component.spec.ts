@@ -210,6 +210,14 @@ describe("DcfHarnessSettingsItemComponent", () => {
       listRenderer.detectChanges();
       expect(rowInputs().map((input) => input.value)).toEqual(["/a", "/b"]);
     });
+    const addButton = listRoot.querySelector<HTMLElement>('[data-testid="settings-folder-add"]')!;
+    expect(addButton.parentElement?.className).toContain("justify-end");
+    const folderRows = Array.from(listRoot.querySelectorAll<HTMLElement>('[data-testid="settings-folder-row"]'));
+    expect(folderRows).toHaveLength(2);
+    for (const row of folderRows) {
+      expect(row.children[0].className).toContain("flex-1");
+      expect(row.children[1].getAttribute("data-testid")).toBe("settings-folder-remove");
+    }
     listRoot.querySelector<HTMLButtonElement>('[data-testid="settings-folder-add"] button')!.click();
     await vi.waitFor(() => {
       listRenderer.detectChanges();

@@ -1371,6 +1371,22 @@ export interface ProjectView {
 }
 
 /**
+ * @description The project the server suggests for a folder
+ * @summary `reason` is `folder` when the folder is inside a folder of the
+ * project, or is that folder; `repository` when exactly one project has a
+ * folder whose `origin` remote shares host and owner with the folder's own.
+ * @interface ProjectSuggestion
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export interface ProjectSuggestion {
+  /** Id of the suggested project. */
+  projectId: string;
+  /** Why the project is suggested. */
+  reason: 'folder' | 'repository';
+}
+
+/**
  * @description Request body for creating a project.
  * @summary `name` and `key` are required; visibility defaults to the server
  * default when omitted.
@@ -1680,7 +1696,9 @@ export interface WorkspaceFileText {
  * @description Request body for registering a workspace on a real folder
  * (`POST /workspaces`).
  * @summary `path` is the folder on disk; an optional `title` overrides the
- * display name derived from the folder basename.
+ * display name derived from the folder basename. An optional `projectId` adds
+ * the folder to that project, and `null` says no project was chosen; omitted,
+ * the server applies its suggestion rule to a newly created workspace.
  * @interface CreateWorkspaceRequest
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1690,6 +1708,8 @@ export interface CreateWorkspaceRequest {
   path: string;
   /** Optional display title; omitted to derive one from the folder name. */
   title?: string;
+  /** Project to add the folder to; `null` for no project; omitted lets the server suggest one. */
+  projectId?: string | null;
 }
 
 /**

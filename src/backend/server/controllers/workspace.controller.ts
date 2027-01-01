@@ -141,11 +141,41 @@ export class WorkspaceController {
   }
 
   /**
-   * @description Create a workspace.
+   * @description Create a workspace
+   * @summary `POST /workspaces` registers the folder and answers the workspace
+   * and whether it was created. An optional `projectId` adds the folder to that
+   * project; `null` says the caller chose no project. When the body does not
+   * mention a project and the workspace is new, the server applies the
+   * suggestion rule of {@link ProjectService.suggestFor} and adds the folder to
+   * the suggested project. An existing workspace is never moved by the rule.
    */
   @Post()
-  create(@Body() body: WorkspaceCreateRequest = {} as WorkspaceCreateRequest) {
-    return this.workspaces.create(body);
+  async create(@Body() body: WorkspaceCreateRequest = {} as WorkspaceCreateRequest) {
+    const projectId = body?.projectId;
+    if (
+      projectId !== undefined &&
+      projectId !== null &&
+      typeof projectId !== "string"
+    ) {
+      throw new HarnessError(
+        "projectId must be a string or null",
+        "ValidationError",
+        400
+      );
+    }
+    const result = await this.workspaces.create(body);
+    const workspaceId = result.workspace.workspaceId;
+    if (projectId === undefined) {
+      if (result.created) {
+        const suggestion = await projects().suggestFor(result.workspace.path);
+        if (suggestion) {
+          await projects().addWorkspace(suggestion.projectId, workspaceId);
+        }
+      }
+    } else if (projectId) {
+      await projects().addWorkspace(projectId, workspaceId);
+    }
+    return result;
   }
 
   /**
