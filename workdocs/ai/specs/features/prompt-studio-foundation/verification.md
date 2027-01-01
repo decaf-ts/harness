@@ -123,3 +123,12 @@ Reading `checks.md` returned the whole file, `## Handoff` included; no verdict b
 | MEDIUM: delete leaves the versions of blocks or variants removed earlier (AC 9) | `PromptStudioService.ts:650` collects owners from current messages only. Throwaway run: version still present after `204` | delete versions of dropped variants on PATCH, or track their owner | 8cda41c90 (versions test) |
 | LOW: `PATCH name: "   "` stores an empty name | throwaway run: `200`, `name: ""`; `validateName` trims and does not refuse empty | refuse a blank name with 400 | 8cda41c90 (name test) |
 | LOW: C56, C85, C97 tests are looser than their claims | see the rows above | use the real cost switch; edit both selects; assert `menu.promptStudio` in both catalogues | 632aceaa2, 116cbe455, 89ce677e2 (C56, C85, C97) |
+
+## Acceptance review (delegated by the owner)
+
+The verdict above is the first Verifier round, before its findings were closed. A separate
+acceptance review ran the real app in three rounds: round 1 found 5 high and 10 medium findings
+(closed by 694f08059, fe67a6c78, 3e5e48190, e6f31958d, 045fd11ce), round 2 found regressions of
+those fixes (closed by b6b55fac7), round 3 approved at b6b55fac7. The remaining data-loss edge
+(typing while a prompt loads) is closed by 41a5f67d5, proven by its spec and not re-walked live.
+Open edge cases: TICKET-01-01-2027-01.
