@@ -8,6 +8,7 @@
  * prompt value counting as unset.
  */
 import type {
+  PromptStudioBlock,
   PromptStudioFragment,
   PromptStudioPromptView,
   PromptStudioSentMessage,
@@ -89,6 +90,49 @@ function toStringValue(raw: unknown): string {
 }
 
 /**
+ * @description Short id used in the default label of an unnamed block
+ * @summary Skips the generated `block-` or `var-` prefix, so two blocks with generated ids still
+ * show different short ids.
+ * @param {string} id - the block id.
+ * @return {string} the first 6 characters of the id without its generated prefix.
+ * @function shortBlockId
+ */
+export function shortBlockId(id: string): string {
+  return (id ?? "").replace(/^(block|var)-/, "").slice(0, 6);
+}
+
+/**
+ * @description Default name of a block, matching the editor label
+ * @param {Pick<PromptStudioBlock, "id" | "name">} block - the block.
+ * @return {string} its name, or `Block#` plus its short id.
+ * @function defaultBlockName
+ */
+export function defaultBlockName(block: Pick<PromptStudioBlock, "id" | "name">): string {
+  if (block.name && block.name.length) return block.name;
+  return `Block#${shortBlockId(block.id)}`;
+}
+
+/**
+ * @description Default name of a variant, matching the editor label
+ * @param {number} index - zero-based place of the variant in its block.
+ * @return {string} `Variant N`.
+ * @function defaultVariantName
+ */
+export function defaultVariantName(index: number): string {
+  return `Variant ${index + 1}`;
+}
+
+/**
+ * @description Default name of a dataset item, matching the editor item chip
+ * @param {number} index - zero-based place of the item in its dataset.
+ * @return {string} `Item N`.
+ * @function defaultItemName
+ */
+export function defaultItemName(index: number): string {
+  return `Item ${index + 1}`;
+}
+
+/**
  * @description Build version rows from draft texts
  * @summary Lets Preview, message copy and token counts compose from the edited text with the
  * same function Generate uses on the stored versions.
@@ -115,8 +159,10 @@ export function versionsFromTexts(
  * item is no longer in the dataset. Variables are substituted into text block fragment text, a
  * non-empty prompt value winning over a project value of the same name (an empty prompt value is
  * unset). A data block is inserted literally as one whole: the dataset prefix, the active item's
- * latest text and the suffix, with no variable scanning. The hash is the SHA-256 of the JSON of
- * `sent`.
+ * latest text and the suffix, with no variable scanning. Every fragment freezes its block, variant
+ * or item name, using the same default names the editor shows for unnamed ones (`Block#` short id,
+ * `Variant N`, `Item N`), and a text fragment also freezes its raw template. The hash is the
+ * SHA-256 of the JSON of `sent`.
  * @param {Pick<PromptStudioPromptView, "messages" | "variables">} prompt - messages and variables.
  * @param {ReadonlyMap<string, PromptStudioVersionLike>} versions - latest version by owner id.
  * @param {PromptStudioVariables} projectVariables - variables of the project.
@@ -148,25 +194,35 @@ export function composePrompt(
       if (!version) continue;
       let text: string;
       let refName: string | undefined;
+      let template: string | undefined;
       if (block.kind === "data") {
         const dataset = block.datasetId ? datasets.get(block.datasetId) : undefined;
         if (!dataset || !dataset.itemIds.includes(block.activeId)) continue;
         // Data items are inserted literally: no `{{name}}` inside them is scanned.
-        text = `${dataset.prefix ?? ""}${version.body ?? ""}${dataset.suffix ?? ""}`;
-        refName = itemNames.get(block.activeId);
+        const body = version.body ?? "";
+        text = `${dataset.prefix ?? ""}${body}${dataset.suffix ?? ""}`;
+        const itemIndex = dataset.itemIds.indexOf(block.activeId);
+        refName = itemNames.get(block.activeId) ?? defaultItemName(itemIndex < 0 ? 0 : itemIndex);
       } else {
-        refName = block.variants?.find((variant) => variant.id === block.activeId)?.name;
-        text = substituteTemplate(version.body ?? "", values);
+        const variants = block.variants ?? [];
+        const variantIndex = variants.findIndex((variant) => variant.id === block.activeId);
+        refName =
+          variants[variantIndex]?.name && variants[variantIndex].name!.length
+            ? variants[variantIndex].name
+            : defaultVariantName(variantIndex < 0 ? 0 : variantIndex);
+        template = version.body ?? "";
+        text = substituteTemplate(template, values);
       }
       const fragment: PromptStudioFragment = {
         role: message.role,
         blockId: block.id,
-        ...(block.name !== undefined ? { blockName: block.name } : {}),
+        blockName: defaultBlockName(block),
         refId: block.activeId,
-        ...(refName !== undefined ? { refName } : {}),
+        refName,
         versionId: version.id,
         versionNumber: version.number,
         text,
+        ...(template !== undefined ? { template } : {}),
       };
       fragments.push(fragment);
       usedVersionIds.push(version.id);

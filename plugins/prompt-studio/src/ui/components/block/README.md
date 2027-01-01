@@ -17,7 +17,8 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
 
 ## Behaviour contracts
 
-- An unnamed block shows `Block#` plus the first 6 characters of its id; the token count and
+- An unnamed block shows `Block#` plus the first 6 characters of its id without its generated
+  `block-` prefix (the same default name a completion's fragment trail freezes); the token count and
   header copy use `estimateContent` / the shared scanner with variables resolved.
 - Ctrl/Cmd+Enter emits `saveEvent`; Ctrl/Cmd+Shift+Enter emits `saveAndAddEvent`; leaving the editor
   with `dirty` emits `saveEvent`. Both shortcuts are bound in the CodeMirror keymap of the variable

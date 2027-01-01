@@ -26,6 +26,7 @@ const FRAGMENTS: PromptStudioFragment[] = [
     versionId: "ver1",
     versionNumber: 1,
     text: "Answer for ACME in formal tone.",
+    template: "Answer for {{company}} in {{tone}} tone.",
   },
   {
     role: "user",
@@ -36,6 +37,7 @@ const FRAGMENTS: PromptStudioFragment[] = [
     versionId: "ver2",
     versionNumber: 3,
     text: "Explain ACME to a beginner.",
+    template: "Explain {{company}} to a beginner.",
   },
   {
     role: "user",
@@ -122,5 +124,67 @@ describe("DcfHarnessPromptStudioFragmentsComponent", () => {
     marks = [...popover.querySelectorAll<HTMLElement>('[data-testid="prompt-studio-fragment-variable"]')];
     expect(marks).toHaveLength(1);
     expect(marks[0].dataset["variable"]).toBe("company");
+  });
+
+  it("[finding 6] marks a variable only at the position the template composed it", () => {
+    fixture.componentRef.setInput("fragments", [
+      {
+        role: "user",
+        blockId: "block-fruit123",
+        blockName: "Block#fruit1",
+        refId: "v1",
+        refName: "Variant 1",
+        versionId: "ver1",
+        versionNumber: 1,
+        text: "Rate a a and say a lot",
+        template: "Rate a {{fruit}} and say a lot",
+      },
+    ]);
+    fixture.componentRef.setInput("variables", [
+      { name: "fruit", scope: "prompt", value: "a" },
+    ]);
+    fixture.detectChanges();
+    const step = host().querySelector<HTMLElement>('[data-testid="prompt-studio-fragment-0"]')!;
+    step.dispatchEvent(new MouseEvent("mouseover", { bubbles: true }));
+    fixture.detectChanges();
+    const popover = host().querySelector<HTMLElement>('[data-testid="prompt-studio-fragment-popover"]')!;
+    const marks = [...popover.querySelectorAll<HTMLElement>('[data-testid="prompt-studio-fragment-variable"]')];
+    expect(marks).toHaveLength(1);
+    expect(marks[0].textContent).toBe("a");
+    expect(popover.textContent).toContain("Rate a a and say a lot");
+  });
+
+  it("[finding 4] shows distinct frozen default names for unnamed blocks and variants", () => {
+    fixture.componentRef.setInput("fragments", [
+      {
+        role: "user",
+        blockId: "block-abc123",
+        blockName: "Block#abc123",
+        refId: "var1",
+        refName: "Variant 1",
+        versionId: "ver1",
+        versionNumber: 1,
+        text: "One",
+      },
+      {
+        role: "user",
+        blockId: "block-def456",
+        blockName: "Block#def456",
+        refId: "var2",
+        refName: "Variant 2",
+        versionId: "ver2",
+        versionNumber: 1,
+        text: "Two",
+      },
+    ]);
+    fixture.detectChanges();
+    const labels = [...host().querySelectorAll<HTMLElement>('[data-testid="prompt-studio-fragment-block"]')].map(
+      (element) => element.textContent?.trim()
+    );
+    const variants = [
+      ...host().querySelectorAll<HTMLElement>('[data-testid="prompt-studio-fragment-variant"]'),
+    ].map((element) => element.textContent?.trim());
+    expect(labels).toEqual(["Block#abc123", "Block#def456"]);
+    expect(variants).toEqual(["Variant 1", "Variant 2"]);
   });
 });

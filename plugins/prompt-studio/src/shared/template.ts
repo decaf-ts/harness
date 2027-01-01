@@ -128,6 +128,68 @@ export function templateVarNames(text: string): string[] {
  * @return {string} the composed text.
  * @function substituteTemplate
  */
+/** One run of a composed template: literal text or an inserted variable value. */
+export interface TemplateTextPart {
+  /** Text of the run. */
+  readonly text: string;
+  /** Name of the variable inserted here, when the run is a known variable value. */
+  readonly variable?: string;
+}
+
+/**
+ * @description Substitute a template and keep the composed positions of every variable value
+ * @summary Uses the exact substitution rules of {@link substituteTemplate}: escapes unescape to
+ * `{{`, unknown, unset or inherited names become empty, inserted values are never scanned again,
+ * and a variable whose value is empty leaves no part. Plain runs merge into one part.
+ * @param {string} text - the template text.
+ * @param {Readonly<Record<string, string>>} values - resolved values, prompt winning over project.
+ * @return {TemplateTextPart[]} plain and variable runs in composed order.
+ * @function substituteTemplateParts
+ */
+export function substituteTemplateParts(
+  text: string,
+  values: Readonly<Record<string, string>>
+): TemplateTextPart[] {
+  const source = text ?? "";
+  const spans = extractTemplateVarSpans(source);
+  const parts: TemplateTextPart[] = [];
+  let plain = "";
+  const pushPlain = (): void => {
+    if (plain.length) {
+      parts.push({ text: plain });
+      plain = "";
+    }
+  };
+  const appendLiteral = (chunk: string): void => {
+    let i = 0;
+    while (i < chunk.length) {
+      if (escapeAt(chunk, i)) {
+        plain += "{{";
+        i += 3;
+        continue;
+      }
+      plain += chunk[i];
+      i += 1;
+    }
+  };
+  let cursor = 0;
+  for (const span of spans) {
+    appendLiteral(source.slice(cursor, span.start));
+    cursor = span.end;
+    const value = Object.prototype.hasOwnProperty.call(values, span.name)
+      ? values[span.name]
+      : undefined;
+    if (value === undefined || value === null) continue;
+    const inserted = String(value);
+    if (!inserted.length) continue;
+    pushPlain();
+    parts.push({ text: inserted, variable: span.name });
+  }
+  appendLiteral(source.slice(cursor));
+  pushPlain();
+  return parts;
+}
+
 export function substituteTemplate(
   text: string,
   values: Readonly<Record<string, string>>

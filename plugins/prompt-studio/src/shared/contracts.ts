@@ -48,6 +48,8 @@ export interface PromptStudioFragment {
   versionId: string;
   versionNumber: number;
   text: string;
+  /** Raw template of a text block fragment, kept to mark variables at their composed positions. */
+  template?: string;
 }
 
 export interface PromptStudioVariableValue {

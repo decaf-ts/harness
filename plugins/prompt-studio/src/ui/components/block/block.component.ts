@@ -6,7 +6,8 @@
  * @summary The owner keeps the messages and texts; the block emits every edit. Ctrl or Cmd +
  * Enter emits `saveEvent`; Ctrl or Cmd + Shift + Enter emits `saveAndAddEvent`; leaving the
  * editor with changes saves the variant. Muting draws the block faded; deleting asks first in a
- * confirmation window. An unnamed block shows `Block#` and the first 6 characters of its id.
+ * confirmation window. An unnamed block shows `Block#` and the first 6 characters of its id without
+ * its generated `block-` prefix.
  * The header carries the highlight control: pressing it emits `highlightEvent` with the active
  * variant or item id of the block until pressed again. Every variant chip and every dataset
  * item chip shows the rating bar of its ref id from the `ratings` input.
@@ -57,7 +58,7 @@ import {
   promptStudioRatingTotal,
 } from "../../helpers/rating";
 import { PROMPT_STUDIO_RATING_COLORS } from "../rating/theme";
-import { resolveVariables } from "../../../shared/compose";
+import { resolveVariables, shortBlockId } from "../../../shared/compose";
 import { substituteTemplate } from "../../../shared/template";
 import { promptStudioTokenCount } from "../../../shared/tokens";
 import { DcfHarnessPromptStudioBlockMenuComponent } from "../block-menu/block-menu.component";
@@ -288,12 +289,12 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
       : estimateContent(this.composedText())
   );
 
-  /** Name shown in the header: its own, or `Block#` plus the first 6 characters of the id. */
+  /** Name shown in the header: its own, or `Block#` plus the first 6 characters of the id without its generated prefix. */
   protected readonly blockLabel = computed(() => {
     const block = this.block();
     if (block.name && block.name.length) return block.name;
     return this.translate.instant("harness.promptStudio.block.unnamed", {
-      id: block.id.slice(0, 6),
+      id: shortBlockId(block.id),
     });
   });
 

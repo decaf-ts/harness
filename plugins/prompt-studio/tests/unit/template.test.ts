@@ -5,6 +5,7 @@ import { sha256Hex } from "../../src/shared/sha256.js";
 import {
   extractTemplateVarSpans,
   substituteTemplate,
+  substituteTemplateParts,
   templateVarNames,
 } from "../../src/shared/template.js";
 
@@ -225,6 +226,79 @@ describe("Prompt Studio template scanner and composition", () => {
     expect(composed.fragments).toHaveLength(1);
     expect(composed.usedVersionIds).toEqual(["v2"]);
     expect(composed.refs).not.toContain("v1");
+  });
+
+  it("freezes distinct default names for unnamed blocks and variants and keeps the template", () => {
+    const composed = composePrompt(
+      {
+        messages: [
+          {
+            role: "user",
+            blocks: [
+              {
+                id: "block-abc123xyz",
+                kind: "text",
+                muted: false,
+                activeId: "var-one",
+                variants: [{ id: "var-one" }, { id: "var-two" }],
+              },
+              {
+                id: "block-def456uvw",
+                kind: "text",
+                muted: false,
+                activeId: "var-three",
+                variants: [{ id: "var-three" }, { id: "var-four" }],
+              },
+            ],
+          },
+        ],
+        variables: {},
+      },
+      versions({ "var-one": "First {{x}}", "var-three": "Second" }),
+      {}
+    );
+    expect(composed.fragments.map((fragment) => [fragment.blockName, fragment.refName])).toEqual([
+      ["Block#abc123", "Variant 1"],
+      ["Block#def456", "Variant 1"],
+    ]);
+    expect(composed.fragments[0].template).toBe("First {{x}}");
+    const second = composePrompt(
+      {
+        messages: [
+          {
+            role: "user",
+            blocks: [
+              {
+                id: "block-abc123xyz",
+                name: "Named",
+                kind: "text",
+                muted: false,
+                activeId: "var-two",
+                variants: [{ id: "var-one" }, { id: "var-two" }],
+              },
+            ],
+          },
+        ],
+        variables: {},
+      },
+      versions({ "var-two": "Second variant" }),
+      {}
+    );
+    expect(second.fragments[0]).toMatchObject({
+      blockName: "Named",
+      refName: "Variant 2",
+      template: "Second variant",
+    });
+  });
+
+  it("composes template parts marking only the variable occurrences", () => {
+    const parts = substituteTemplateParts("Rate a {{fruit}} and say a lot", { fruit: "a" });
+    expect(parts.map((part) => [part.text, part.variable])).toEqual([
+      ["Rate a ", undefined],
+      ["a", "fruit"],
+      [" and say a lot", undefined],
+    ]);
+    expect(parts.map((part) => part.text).join("")).toBe("Rate a a and say a lot");
   });
 
   it("hashes UTF-8 text like node:crypto", () => {
