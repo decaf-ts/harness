@@ -26,6 +26,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { setOwnProperty } from "../../../shared/own";
 import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
 import {
   harnessPromptStudioVariablesTheme,
@@ -91,9 +92,11 @@ export class DcfHarnessPromptStudioVariablesComponent implements IDecafComponent
         const previous = this.drafts();
         const next: Record<string, string> = {};
         for (const [name, value] of Object.entries(variables)) {
-          next[name] = Object.prototype.hasOwnProperty.call(previous, name)
-            ? previous[name]
-            : value;
+          setOwnProperty(
+            next,
+            name,
+            Object.prototype.hasOwnProperty.call(previous, name) ? previous[name] : value
+          );
         }
         this.drafts.set(next);
       });

@@ -15,13 +15,21 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 
 ## Editor draft (spec 2)
 
-- The draft of one prompt holds `messages`, `texts`, `variables`, `params`, provider/model and
-  notes. Messages and variant structure edits land in `messages` until Save; `texts` holds one
-  draft per text variant; prompt variables follow the server answer (a saved `{{name}}` joins with
-  `""`, an unused one drops) unless that name was edited locally since the request was sent.
-- Save sends `messages` (when changed), `texts` of the text variants present in the draft
-  messages, and `variables` (when changed) with the draft revision; the system draft helper of
-  spec 1 stays for the `PROMPT_STUDIO_SYSTEM_DRAFT_ID` path.
+- The draft of one prompt is the owner of the WHOLE document: `messages` (blocks and variants),
+  `texts` (one entry per text variant, new variant ids included) and `variables`, beside `params`,
+  provider/model and notes. It also keeps the last server-confirmed document (`savedMessages`,
+  `savedTexts`, `savedVariables`), so the dirty variants it publishes to the editor
+  (`dirtyVariants` input, used by a block to save when left) are real local edits.
+- Every structural change (add, mute, delete, rename, drag/move, variant add/duplicate/select/clear)
+  goes through the draft and autosaves by itself in the same serialized queue; typed text saves on
+  Ctrl/Cmd+Enter, leaving the dirty editor (blur) and Save. A document save sends `messages` of the
+  draft, the `texts` of the variants those messages hold and the prompt `variables` with the draft
+  revision in one PATCH, so a variant added locally is never refused as unknown.
+- Prompt variables follow the server answer (a saved `{{name}}` joins with `""`, an unused one
+  drops, a name the project defines does not join) unless that name was edited locally since the
+  request was sent. A server answer or reload (409, prompt menu) updates the last confirmed
+  document and never drops a local change: a variant or text added or typed while a save was in
+  flight, or before a 409 reload, stays in the draft and its dirty state.
 - The project variables are read on project open/refresh from
   `GET /prompt-studio/projects/:id/variables`; a value changed on the Variables tab or in a block
   popover goes to `PATCH` (prompt scope) or `PUT` (project scope). The side menu opens the project
@@ -79,15 +87,12 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 
 ## Gotchas
 
-- A new prompt has a system message with no blocks (`messages[0].blocks = []`). The editor binds
-  its System field to the draft id `PROMPT_STUDIO_SYSTEM_DRAFT_ID`; on Save, a non-empty system
-  draft adds a text block with a new variant id to the system message and its text to `texts`, so
-  the patch stores both. An empty system draft is dropped and no block is created. The system draft
-  is removed from the drafts only after a successful save, so a refused save keeps the typed text.
+- A new prompt has a system message with no blocks (`messages[0].blocks = []`); a person adds a
+  system block with Add Block, and the block is saved like any other structural change.
 - Below `md` the side menu stacks above the editor instead of clipping it.
-- **Do not regress:** only variants typed since the last save or reload (`dirty`) override the
-  texts coming from a `409` reload; untyped fields take the reloaded server text. A dirty system
-  draft survives a reload while the prompt still has no system block.
+- **Do not regress:** local document changes made since the last server-confirmed document override
+  what a server answer or a `409` reload brings; everything else takes the reloaded server value.
+  A new block or variant typed into while a save is in flight is never dropped by the answer.
 
 ## Contract spec
 

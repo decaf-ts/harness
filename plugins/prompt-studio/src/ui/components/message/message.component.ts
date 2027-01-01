@@ -278,12 +278,13 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   protected handleAddVariant(blockId: string, variantId: string): void {
     const block = this.blocks().find((entry) => entry.id === blockId);
     if (!block) return;
+    // The owner learns the new variant first so its text exists before the structure is saved.
+    this.addVariantEvent.emit({ blockId, variantId });
     this.updateBlock(blockId, (current) => ({
       ...current,
       activeId: variantId,
       variants: [...current.variants, { id: variantId }],
     }));
-    this.addVariantEvent.emit({ blockId, variantId });
   }
 
   /** Renames a variant of a block. */
@@ -310,6 +311,8 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   protected handleDuplicateVariant(blockId: string, variantId: string, newId: string): void {
     const block = this.blocks().find((entry) => entry.id === blockId);
     if (!block) return;
+    // The owner copies the text first so the structural save carries it.
+    this.duplicateVariantEvent.emit({ blockId, variantId, newId });
     this.updateBlock(blockId, (current) => ({
       ...current,
       activeId: newId,
@@ -318,7 +321,6 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
         { id: newId, ...(current.variants.find((variant) => variant.id === variantId)?.name ? { name: current.variants.find((variant) => variant.id === variantId)!.name } : {}) },
       ],
     }));
-    this.duplicateVariantEvent.emit({ blockId, variantId, newId });
   }
 
   /** Deletes a variant of a block while at least one other remains. */

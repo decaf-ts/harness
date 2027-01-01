@@ -90,6 +90,11 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly prompt = input<PromptStudioPromptView | null>(null);
   /** Draft texts by variant id, kept by the owner across a reload. */
   readonly texts = input<Record<string, string>>({});
+  /**
+   * Variant ids whose draft text differs from the last saved text, kept by the owner of the
+   * draft: the block asks its owner to save when it is left while dirty.
+   */
+  readonly dirtyVariants = input<readonly string[]>([]);
   /** Project variables of the prompt's project. */
   readonly projectVariables = input<Record<string, string>>({});
   /** Total completions shown on the Details tab. */
@@ -168,24 +173,6 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
 
   /** Blocks of the user message. */
   protected readonly userBlocks = computed(() => this.blocksOf("user"));
-
-  /** Variant ids whose text changed since the last save. */
-  protected readonly dirtyVariants = computed<readonly string[]>(() => {
-    const prompt = this.prompt();
-    const texts = this.texts();
-    if (!prompt) return [];
-    const dirty: string[] = [];
-    for (const message of this.messages()) {
-      for (const block of message.blocks) {
-        if (block.kind !== "text") continue;
-        const draft = texts[block.activeId];
-        if (draft !== undefined && draft !== (prompt.texts?.[block.activeId] ?? "")) {
-          dirty.push(block.activeId);
-        }
-      }
-    }
-    return dirty;
-  });
 
   private blocksOf(role: PromptStudioMessageRole): PromptStudioBlock[] {
     return this.messages().find((message) => message.role === role)?.blocks ?? [];

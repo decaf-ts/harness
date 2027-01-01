@@ -10,7 +10,7 @@ Each backend test title starts with its check id in brackets (`[C1] ...`); the p
 mark. The frontend runner takes only include globs, so those proofs are judged by exit code. The
 backend tests boot the real server and speak HTTP to it; the scanner and `composePrompt` run in
 `ps-template`. The Promptmetheus captures are functional reference only (AD-206); no check compares
-a screenshot. 54 checks in 5 slices · 1 one-way door · 0 open.
+a screenshot. 60 checks in 5 slices · 1 one-way door · 0 open.
 
 ## Checks
 
@@ -92,9 +92,11 @@ Proof: run ps-editor-api | ✓ [C21]
 
 **C22** - Pressing Ctrl or Cmd + Enter, or leaving the editor with changes, saves the variant (AC 18)
 Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts'
 
 **C23** - Pressing Ctrl or Cmd + Shift + Enter saves the variant and adds a new text block after it (AC 19)
 Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts'
 
 **C24** - The two save shortcuts are shown below the messages (AC 20)
 Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/message/*.spec.ts'
@@ -172,6 +174,22 @@ Proof: run ps-editor-api | ✓ [C55]
 
 **C56** - A variable named `__proto__` stays an own entry in the prompt variables and in the project variables (AC 22, Surface)
 Proof: run ps-editor-api | ✓ [C56]
+
+**C57** - Structural edits (add, mute, delete, rename, move, variant add, duplicate and select) autosave by themselves with messages and texts, and text typed in a new block or variant while a save is in flight or across a 409 reload is kept and saved later (AC 5, AC 6, AC 7, AC 8, AC 10, AC 18, AC 19)
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts'
+
+**C58** - Ctrl/Cmd+Enter and Ctrl/Cmd+Shift+Enter inside the editor save without inserting a newline, and leaving a dirty editor saves the variant through the workspace (AC 18, AC 19)
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts'
+
+**C59** - The `{{` offers are pickable with ArrowUp/ArrowDown and Enter, and Escape closes them without inserting text (AC 21)
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/variable-popover/*.spec.ts'
+
+**C60** - The prompt and project highlights are distinguishable and contrast at least 4.5:1 in both light and dark themes (AC 23)
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/variable-popover/*.spec.ts'
+
+**C61** - Clearing a variant just added sends the messages with the texts so the server does not refuse it as unknown (AC 14)
+Proof: npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts'
 
 ### S4 - preview and counts
 

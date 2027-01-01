@@ -5,6 +5,7 @@
 import { vi } from "vitest";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { templateVarNames } from "../../shared/template";
+import { setOwnProperty } from "../../shared/own";
 import type {
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
@@ -39,12 +40,14 @@ export function promptStudioMessages() {
 
 /**
  * Prompt variables as the server derives them from the texts: the names used in the latest
- * texts of the text-block variants, in stored order then new ones empty; unused names drop.
+ * texts of the text-block variants, in stored order then new ones empty; unused names drop,
+ * and a name the project defines is not created (an explicit non-empty prompt value is kept).
  */
 export function promptStudioVariablesFrom(
   messages: PromptStudioPromptView["messages"],
   texts: Record<string, string>,
-  base: Record<string, string>
+  base: Record<string, string>,
+  projectVariables: Record<string, string> = {}
 ): Record<string, string> {
   const used: string[] = [];
   for (const message of messages ?? []) {
@@ -57,12 +60,19 @@ export function promptStudioVariablesFrom(
       }
     }
   }
+  const projectDefines = (name: string): boolean =>
+    Object.prototype.hasOwnProperty.call(projectVariables ?? {}, name);
   const next: Record<string, string> = {};
   for (const name of Object.keys(base ?? {})) {
-    if (used.includes(name)) next[name] = base[name] ?? "";
+    if (!used.includes(name)) continue;
+    const value = base[name] ?? "";
+    if (projectDefines(name) && value === "") continue;
+    setOwnProperty(next, name, value);
   }
   for (const name of used) {
-    if (!Object.prototype.hasOwnProperty.call(next, name)) next[name] = "";
+    if (Object.prototype.hasOwnProperty.call(next, name)) continue;
+    if (projectDefines(name)) continue;
+    setOwnProperty(next, name, "");
   }
   return next;
 }
@@ -261,7 +271,8 @@ export function fakePromptStudioTransport(
         next.variables = promptStudioVariablesFrom(
           next.messages,
           next.texts,
-          (patch["variables"] as Record<string, string> | undefined) ?? current.variables ?? {}
+          (patch["variables"] as Record<string, string> | undefined) ?? current.variables ?? {},
+          projectVariableRows.get(current.projectId) ?? {}
         );
       }
       views.set(id, next);

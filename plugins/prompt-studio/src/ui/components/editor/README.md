@@ -7,8 +7,9 @@ Variables (with its count), Evaluators (with its count) and Details
 ## Consumer API
 
 - Inputs: `prompt` (`PromptStudioPromptView | null`), `texts` (draft by variant id),
-  `projectVariables`, `totalCompletions`, `costs`, `unpricedCount`, `evaluatorCount`, `saving`,
-  `disabled`, plus the component contract inputs.
+  `dirtyVariants` (variant ids whose draft text differs from the last saved text, owned by the
+  workspace), `projectVariables`, `totalCompletions`, `costs`, `unpricedCount`, `evaluatorCount`,
+  `saving`, `disabled`, plus the component contract inputs.
 - Outputs: `messagesChange` (full message list after any structural edit), `textChange`
   `{ id, value }`, `saveEvent`, `saveAndAddEvent`, `notesEvent` `{ notes }`,
   `variableChangeEvent` `{ name, scope, value }`, `openProjectEvent`,

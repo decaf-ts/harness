@@ -33,6 +33,9 @@ import {
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
 import { DcfHarnessPromptStudioWorkspaceComponent } from "./workspace.component";
 
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
 function translate(): void {
   const service = TestBed.inject(TranslateService);
   const base = appEn as unknown as { harness?: Record<string, unknown> };
@@ -86,6 +89,16 @@ function blockViewSync(blockId = "user-block"): EditorView {
 function setBlockText(view: EditorView, text: string): void {
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
   fixture.detectChanges();
+}
+
+function pressKey(view: EditorView, key: string, init: KeyboardEventInit = {}): void {
+  view.contentDOM.dispatchEvent(
+    new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true, ...init })
+  );
+}
+
+function blurEditor(view: EditorView): void {
+  view.contentDOM.dispatchEvent(new FocusEvent("blur"));
 }
 
 async function mount(options: IMountOptions = {}): Promise<void> {
@@ -446,18 +459,34 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       '[data-testid="prompt-studio-message-blocks-system"] [data-testid^="prompt-studio-block-editor-"] .cm-editor'
     ) as HTMLElement;
     const view = EditorView.findFromDOM(editorHost)!;
-    setBlockText(view, "System typed");
-    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+    // The structural change saves by itself, before any text is typed (finding F2).
     await vi.waitFor(() => {
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
-    const patch = transport["patchPrompt"].mock.calls[0][1] as {
+    const structural = transport["patchPrompt"].mock.calls[0][1] as {
+      messages: { role: string; blocks: { activeId: string }[] }[];
+      texts: Record<string, string>;
+    };
+    expect(structural.messages[0].role).toBe("system");
+    expect(structural.messages[0].blocks).toHaveLength(1);
+    const variantId = structural.messages[0].blocks[0].activeId;
+    expect(structural.texts[variantId]).toBe("");
+    setBlockText(view, "System typed");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const save = host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!;
+      expect(save.disabled).toBe(false);
+    }, 4000);
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+    await vi.waitFor(() => {
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2);
+    });
+    const patch = transport["patchPrompt"].mock.calls[1][1] as {
       messages: { role: string; blocks: { activeId: string }[] }[];
       texts: Record<string, string>;
     };
     expect(patch.messages[0].role).toBe("system");
     expect(patch.messages[0].blocks).toHaveLength(1);
-    const variantId = patch.messages[0].blocks[0].activeId;
     expect(patch.texts[variantId]).toBe("System typed");
   });
 
@@ -961,6 +990,313 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         expect(fixture.componentInstance["saving"]()).toBe(false);
       }, 4000);
       expect(fixture.componentInstance["prompt"]()?.params).toEqual({ topP: 0.5, temperature: 0.7 });
+    });
+  });
+
+  describe("verifier findings", () => {
+    type PatchBody = Record<string, unknown> & {
+      messages?: { role: string; blocks: any[] }[];
+      texts?: Record<string, string>;
+      variables?: Record<string, string>;
+      revision?: number;
+    };
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const openRow = async (name: string): Promise<void> => {
+      const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+        (entry) => entry.textContent?.includes(name)
+      )!;
+      row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
+      }, 4000);
+    };
+    const patchCalls = (): PatchBody[] =>
+      transport["patchPrompt"].mock.calls.map((call) => call[1] as PatchBody);
+    const userMessageOf = (patch: PatchBody) =>
+      (patch.messages ?? []).find((message) => message.role === "user")!;
+    const waitIdle = async (): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+    };
+    const waitPatchCount = async (count: number): Promise<void> => {
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(count), 4000);
+    };
+    const holdNextPatch = (): { release: () => void; sent: () => PatchBody | null } => {
+      const original = transport["patchPrompt"].getMockImplementation() as (
+        id: string,
+        patch: Record<string, unknown>
+      ) => Promise<unknown>;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let sent: PatchBody | null = null;
+      transport["patchPrompt"].mockImplementationOnce(
+        async (id: string, patch: Record<string, unknown>) => {
+          sent = patch as PatchBody;
+          await gate;
+          return original(id, patch);
+        }
+      );
+      return { release: () => release(), sent: () => sent };
+    };
+    const userBlockEditors = (): HTMLElement[] => [
+      ...host().querySelectorAll<HTMLElement>(
+        '[data-testid="prompt-studio-message-blocks-user"] [data-testid^="prompt-studio-block-editor-"] .cm-editor'
+      ),
+    ];
+    const userAddBlock = async (): Promise<void> => {
+      host()
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="prompt-studio-message-user"] [data-testid="prompt-studio-add-block"] button'
+        )!
+        .click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-menu-text"]')!
+        .click();
+      fixture.detectChanges();
+    };
+    const openBlockMenu = (blockId: string, action: string): void => {
+      host()
+        .querySelector<HTMLButtonElement>(
+          `[data-testid="prompt-studio-block-${blockId}"] [data-testid="prompt-studio-block-actions"] button`
+        )!
+        .click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-block-menu-${action}"]`)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it("[C22] Ctrl/Cmd+Enter saves without a newline and leaving the editor with changes saves the variant", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Saved by shortcut");
+      pressKey(view, "Enter", { ctrlKey: true });
+      await waitPatchCount(1);
+      expect(view.state.doc.toString()).toBe("Saved by shortcut");
+      expect(patchCalls()[0].texts?.["user-v1"]).toBe("Saved by shortcut");
+      await waitIdle();
+
+      const held = holdNextPatch();
+      setBlockText(view, "Saved on leave");
+      blurEditor(view);
+      await waitPatchCount(2);
+      expect(held.sent()?.texts?.["user-v1"]).toBe("Saved on leave");
+      held.release();
+      await waitIdle();
+      expect(view.state.doc.toString()).toBe("Saved on leave");
+      expect(patchCalls()[1].texts?.["user-v1"]).toBe("Saved on leave");
+    });
+
+    it("[C23] Ctrl/Cmd+Shift+Enter saves the typed text and adds a new text block after it", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Parent text");
+      const held = holdNextPatch();
+      pressKey(view, "Enter", { ctrlKey: true, shiftKey: true });
+      await waitPatchCount(1);
+      expect(view.state.doc.toString()).toBe("Parent text");
+      expect(held.sent()?.texts?.["user-v1"]).toBe("Parent text");
+      held.release();
+      await waitPatchCount(2);
+      await waitIdle();
+      const second = patchCalls()[1];
+      const blocks = userMessageOf(second).blocks;
+      expect(blocks).toHaveLength(2);
+      expect(blocks[1].kind).toBe("text");
+      const newId = blocks[1].activeId;
+      expect(second.texts?.["user-v1"]).toBe("Parent text");
+      expect(second.texts?.[newId]).toBe("");
+      expect(second.revision).toBe(2);
+      fixture.detectChanges();
+      expect(userBlockEditors()).toHaveLength(2);
+    });
+
+    it("[F1] text typed in a new block during a delayed save survives the answer and is saved", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "First");
+      const held = holdNextPatch();
+      pressKey(view, "Enter", { ctrlKey: true, shiftKey: true });
+      await waitPatchCount(1);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      const secondView = EditorView.findFromDOM(userBlockEditors()[1])!;
+      setBlockText(secondView, "Typed during save");
+      held.release();
+      await waitPatchCount(2);
+      await waitIdle();
+      expect(secondView.state.doc.toString()).toBe("Typed during save");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(3);
+      const finalPatch = patchCalls()[2];
+      const newId = userMessageOf(finalPatch).blocks[1].activeId;
+      expect(finalPatch.texts?.[newId]).toBe("Typed during save");
+      await waitIdle();
+    });
+
+    it("[F1] text typed in a block added during a delayed save survives the answer and is saved", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Base");
+      const held = holdNextPatch();
+      pressKey(view, "Enter", { ctrlKey: true });
+      await waitPatchCount(1);
+      await userAddBlock();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      const secondView = EditorView.findFromDOM(userBlockEditors()[1])!;
+      setBlockText(secondView, "New block text");
+      held.release();
+      await waitPatchCount(2);
+      await waitIdle();
+      expect(secondView.state.doc.toString()).toBe("New block text");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(3);
+      const finalPatch = patchCalls()[2];
+      const newId = userMessageOf(finalPatch).blocks[1].activeId;
+      expect(finalPatch.texts?.[newId]).toBe("New block text");
+      await waitIdle();
+    });
+
+    it("[F1] a 409 reload keeps a new block and the text typed in it", async () => {
+      await openRow("Alpha");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({ ...VIEW, revision: 2 });
+      await userAddBlock();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
+      }, 4000);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(userBlockEditors()).toHaveLength(2);
+      const secondView = EditorView.findFromDOM(userBlockEditors()[1])!;
+      setBlockText(secondView, "Kept across 409");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      const saved = patchCalls()[1];
+      expect(userMessageOf(saved).blocks).toHaveLength(2);
+      const newId = userMessageOf(saved).blocks[1].activeId;
+      expect(saved.texts?.[newId]).toBe("Kept across 409");
+      expect(secondView.state.doc.toString()).toBe("Kept across 409");
+    });
+
+    it("[F2] adding, muting, renaming, moving and deleting a block each save by themselves", async () => {
+      await openRow("Alpha");
+      await userAddBlock();
+      await waitPatchCount(1);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[0]).blocks).toHaveLength(2);
+      const added = userMessageOf(patchCalls()[0]).blocks[1];
+      expect(patchCalls()[0].texts?.[added.activeId]).toBe("");
+
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[1]).blocks[0].muted).toBe(true);
+
+      openBlockMenu("user-block", "rename");
+      const input = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-block-rename-input"] input'
+      )!;
+      input.value = "Greeting";
+      input.dispatchEvent(new Event("input"));
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-rename-save"] button')!.click();
+      await waitPatchCount(3);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[2]).blocks[0].name).toBe("Greeting");
+
+      openBlockMenu("user-block", "down");
+      await waitPatchCount(4);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[3]).blocks.map((block: any) => block.id)).toEqual([
+        added.id,
+        "user-block",
+      ]);
+
+      openBlockMenu(added.id, "delete");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-delete-confirm"] button')!.click();
+      await waitPatchCount(5);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[4]).blocks.map((block: any) => block.id)).toEqual([
+        "user-block",
+      ]);
+    });
+
+    it("[F2] adding and duplicating a variant save by themselves with the variant text", async () => {
+      await openRow("Alpha");
+      host()
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="prompt-studio-block-user-block"] [data-testid="prompt-studio-variant-add"] button'
+        )!
+        .click();
+      await waitPatchCount(1);
+      await waitIdle();
+      const afterAdd = patchCalls()[0];
+      const variants = userMessageOf(afterAdd).blocks[0].variants;
+      expect(variants).toHaveLength(2);
+      const addedId = variants[1].id;
+      expect(userMessageOf(afterAdd).blocks[0].activeId).toBe(addedId);
+      expect(afterAdd.texts?.[addedId]).toBe("");
+
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variant-menu-user-v1"] button')!.click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variant-menu-duplicate"]')!
+        .click();
+      await waitPatchCount(2);
+      await waitIdle();
+      const afterDuplicate = patchCalls()[1];
+      const duplicated = userMessageOf(afterDuplicate).blocks[0];
+      expect(duplicated.variants).toHaveLength(3);
+      const copyId = duplicated.activeId;
+      expect(afterDuplicate.texts?.[copyId]).toBe("User text");
+
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variant-user-v1"] button')!.click();
+      await waitPatchCount(3);
+      await waitIdle();
+      expect(userMessageOf(patchCalls()[2]).blocks[0].activeId).toBe("user-v1");
+    });
+
+    it("[F8] clearing a variant added while its save is in flight sends the messages with the texts", async () => {
+      await openRow("Alpha");
+      const held = holdNextPatch();
+      host()
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="prompt-studio-block-user-block"] [data-testid="prompt-studio-variant-add"] button'
+        )!
+        .click();
+      await waitPatchCount(1);
+      fixture.detectChanges();
+      const addedId = userMessageOf(held.sent()!).blocks[0].variants[1].id;
+      host()
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-variant-menu-${addedId}"] button`)!
+        .click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variant-menu-clear"]')!
+        .click();
+      fixture.detectChanges();
+      held.release();
+      await waitPatchCount(2);
+      await waitIdle();
+      const clearPatch = patchCalls()[1];
+      const block = userMessageOf(clearPatch).blocks[0];
+      expect(block.variants.map((variant: any) => variant.id)).toContain(addedId);
+      expect(clearPatch.texts?.[addedId]).toBe("");
+      expect(clearPatch.messages).toBeDefined();
     });
   });
 });
