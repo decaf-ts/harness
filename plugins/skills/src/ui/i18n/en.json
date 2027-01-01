@@ -15,7 +15,7 @@
       },
       "customRoots": {
         "label": "Custom skill roots",
-        "description": "Comma-separated absolute folders scanned for skills."
+        "description": "Folders scanned for skills, in addition to the defaults."
       },
       "watch": {
         "label": "Watch skill folders",

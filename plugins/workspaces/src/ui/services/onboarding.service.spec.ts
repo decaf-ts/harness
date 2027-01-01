@@ -250,11 +250,11 @@ describe('DcfHarnessWorkspacesOnboardingService', () => {
   it('asks the window to focus the field with the error', async () => {
     const subject = service();
     await expect(subject.complete()).resolves.toBe(false);
-    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
+    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-folder-input[data-testid="onboarding-workspace-folder"] input');
     subject.setFolder('/tmp/proj');
     api.createWorkspace.mockReturnValueOnce(throwError(() => ({ status: 403 })));
     await expect(subject.complete()).resolves.toBe(false);
-    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
+    expect(core.requestFocus).toHaveBeenLastCalledWith('ngx-decaf-folder-input[data-testid="onboarding-workspace-folder"] input');
   });
 
   it('the panel offers the step with its hooks in the plugin injector', async () => {

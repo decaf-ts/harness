@@ -4,6 +4,7 @@
  * against the mock server of the Workspace story.
  */
 import { provideHttpClient, withFetch } from '@angular/common/http';
+import { EnvironmentInjector, createEnvironmentInjector } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Router, provideRouter } from '@angular/router';
 import { NgxTranslateService } from '@decaf-ts/for-angular';
@@ -215,6 +216,21 @@ describe('a session opened while its turn runs', () => {
     );
   const cancels = (): string[] => server.calls.filter((call) => call.endsWith('/cancel'));
   const open = (sessionId: string): Promise<void> => service.openSession(sessionId, sessionId, 'ws-ops');
+  const collecting = () => {
+    const events: unknown[] = [];
+    const terminals: unknown[] = [];
+    const errors: unknown[] = [];
+    const handlers = {
+      onEvent: (envelope: unknown) => events.push(envelope),
+      onError: (error: unknown) => errors.push(error),
+      onTerminal: (envelope: unknown) => terminals.push(envelope),
+    } as never;
+    return { events, terminals, errors, handlers };
+  };
+  const paneTransport = () => {
+    const pane = TestBed.inject(DcfHarnessPanesService).focusedInjector();
+    return { pane, transport: pane.get(HarnessAgentChatTransport) };
+  };
 
   it('posts a message to its conversation when the pane closes while its file goes up', async () => {
     const pane = TestBed.inject(DcfHarnessPanesService).focusedInjector();
@@ -223,6 +239,143 @@ describe('a session opened while its turn runs', () => {
     pane.destroy();
     await transport.send({ sessionId: PERMISSION, message: 'late' } as never, { onEvent: () => undefined, onError: () => undefined, onTerminal: () => undefined } as never);
     expect(server.calls).toContain(`POST /sessions/${PERMISSION}/messages`);
+  });
+
+  it('posts a message whose injector is destroyed while it is on its way, and follows nothing', async () => {
+    const { pane, transport } = paneTransport();
+    const api = TestBed.inject(HarnessApiClient);
+    let release!: () => void;
+    const asking = vi.spyOn(api, 'getSession').mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          release = () => resolve({ sessionId: 'sales-report' } as never);
+        }) as never
+    );
+    const fetching = vi.spyOn(server, 'fetch');
+    const { events, terminals, handlers } = collecting();
+    const sending = transport.send(
+      {
+        sessionId: 'sales-report',
+        message: 'on its way',
+        modelSelection: { provider: 'demo', model: 'demo-large' },
+        attachments: [
+          { id: 'attachment:1', name: 'note.txt', mime: 'text/plain', size: 4, attachmentId: 'att-1' },
+        ],
+      } as never,
+      handlers
+    );
+    await vi.waitFor(() => expect(asking).toHaveBeenCalledTimes(1));
+    const opened = server.opened;
+    const reads = server.historyReads;
+    pane.destroy();
+    release();
+    await expect(sending).resolves.toMatchObject({ runId: expect.any(String) });
+    expect(asking).toHaveBeenCalledTimes(1);
+    expect(server.opened).toBe(opened);
+    expect(server.historyReads).toBe(reads);
+    expect(server.following).toEqual([]);
+    expect(server.calls.filter((call) => call === 'POST /sessions/sales-report/messages')).toHaveLength(1);
+    expect(server.calls.filter((call) => call.startsWith('GET /sessions/sales-report'))).toEqual([]);
+    const posted = fetching.mock.calls.find(
+      ([input]) => new URL(input instanceof Request ? input.url : String(input)).pathname === '/sessions/sales-report/messages'
+    );
+    expect(posted).toBeTruthy();
+    const body = JSON.parse(String((posted![1] as RequestInit).body));
+    expect(body).toMatchObject({
+      content: 'on its way',
+      provider: 'demo',
+      model: 'demo-large',
+      attachments: [{ id: 'att-1' }],
+    });
+    expect(events).toEqual([]);
+    expect(terminals).toEqual([]);
+  });
+
+  it('rejects a refused message after destroy and leaves no open run', async () => {
+    const { pane, transport } = paneTransport();
+    const api = TestBed.inject(HarnessApiClient);
+    vi.spyOn(api, 'ensureSession').mockResolvedValueOnce({ sessionId: 'sales-report' } as never);
+    const refused = new Error('message refused');
+    const sendMessage = vi.spyOn(api, 'sendMessage').mockRejectedValueOnce(refused);
+    pane.destroy();
+    const { events, terminals, handlers } = collecting();
+    await expect(
+      transport.send(
+        { sessionId: 'sales-report', message: 'refused', attachments: [], modelSelection: { model: 'demo-large' } } as never,
+        handlers
+      )
+    ).rejects.toBe(refused);
+    expect(sendMessage).toHaveBeenCalledTimes(1);
+    const calls = server.calls.length;
+    await transport.stop();
+    expect(server.calls.slice(calls)).toEqual([]);
+    expect(events).toEqual([]);
+    expect(terminals).toEqual([]);
+  });
+
+  it('rejects a refused ensureSession after destroy and leaves no open run', async () => {
+    const { pane, transport } = paneTransport();
+    const api = TestBed.inject(HarnessApiClient);
+    const refused = new Error('session refused');
+    const ensuring = vi.spyOn(api, 'ensureSession').mockRejectedValueOnce(refused);
+    pane.destroy();
+    const { events, terminals, handlers } = collecting();
+    await expect(
+      transport.send(
+        { sessionId: 'sales-report', message: 'refused', attachments: [], modelSelection: { model: 'demo-large' } } as never,
+        handlers
+      )
+    ).rejects.toBe(refused);
+    expect(ensuring).toHaveBeenCalledTimes(1);
+    const calls = server.calls.length;
+    await transport.stop();
+    expect(server.calls.slice(calls)).toEqual([]);
+    expect(events).toEqual([]);
+    expect(terminals).toEqual([]);
+  });
+
+  it('stops the run open when its injector is destroyed', async () => {
+    const injector = createEnvironmentInjector(
+      [HarnessAgentChatTransport],
+      TestBed.inject(EnvironmentInjector)
+    );
+    const transport = injector.get(HarnessAgentChatTransport);
+    const events: unknown[] = [];
+    const terminals: unknown[] = [];
+    let firstEvent!: () => void;
+    const seenEvent = new Promise<void>((resolve) => (firstEvent = resolve));
+    const handlers = {
+      onEvent: (envelope: unknown) => {
+        events.push(envelope);
+        firstEvent();
+      },
+      onError: () => undefined,
+      onTerminal: (envelope: unknown) => terminals.push(envelope),
+    } as never;
+    const descriptor = await transport.send(
+      {
+        sessionId: RUNNING,
+        message: 'keep running',
+        attachments: [],
+        modelSelection: { model: 'demo-large' },
+      } as never,
+      handlers
+    );
+    expect(server.following).toEqual([RUNNING]);
+    await seenEvent;
+    const seen = events.length;
+    const ended = terminals.length;
+    injector.destroy();
+    expect(server.following).toEqual([]);
+    server.live('step/start', { stepId: STEP });
+    server.delta('after destroy');
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(events.length).toBe(seen);
+    expect(terminals.length).toBe(ended);
+    const calls = server.calls.length;
+    await transport.cancel(descriptor.runId);
+    await transport.stop();
+    expect(server.calls.slice(calls).filter((call) => call.endsWith('/cancel'))).toEqual([]);
   });
 
   it('shows the permission, its results and the answer without opening the session again', async () => {

@@ -182,6 +182,31 @@ afterAll(() => {
   vi.unstubAllGlobals();
   (NgxMediaService as unknown as { darkModeAllowed: boolean }).darkModeAllowed = false;
   document.getElementById('genui-maplibre-css')?.remove();
+  // `storybook/test` patches `focus` and `blur` on the prototype of `HTMLElement` on the first user event;
+  // in a worker that shares its document the patch outlives this file and changes how later specs focus.
+  const patched = Object.getOwnPropertySymbols(HTMLElement.prototype).find((symbol) =>
+    String(symbol).includes('patched focus/blur')
+  );
+  if (patched) {
+    const originals = (
+      Object.getOwnPropertyDescriptor(HTMLElement.prototype, patched)?.get as
+        | (() => { focus: () => void; blur: () => void })
+        | undefined
+    )?.();
+    if (originals) {
+      Object.defineProperty(HTMLElement.prototype, 'focus', {
+        configurable: true,
+        writable: true,
+        value: originals.focus,
+      });
+      Object.defineProperty(HTMLElement.prototype, 'blur', {
+        configurable: true,
+        writable: true,
+        value: originals.blur,
+      });
+      delete (HTMLElement.prototype as unknown as Record<symbol, unknown>)[patched];
+    }
+  }
 });
 /**
  * Declares `meta.component` for the story. The renderer finds it by the decorator annotations, which only a

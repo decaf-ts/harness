@@ -2,7 +2,6 @@
  * @module harness-workspaces/ui/components/harness-new-workspace-dialog/harness-new-workspace-dialog.component
  * @description Harness new-workspace dialog. See the class JSDoc below.
  */
-import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -33,27 +32,31 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
-import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  HarnessUiApi,
+  harnessErrorMessage,
+} from "@decaf-ts/harness-core/ui/common";
+import type { ProjectView, ProjectSuggestion, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessFolderFieldComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
 
 /**
  * @description Harness new-workspace dialog (`ngx-decaf-harness-new-workspace-dialog`).
- * @summary Modal form that registers a real folder on disk as a workspace
- * (`POST /workspaces`), optionally assigns it to a project, and offers the
- * shared folder field of the core (`ngx-decaf-harness-folder-field`) with its
- * server-side folder browser, which can create directories. Extracted from `HarnessWorkspacesPage` so the
- * home list and the page share one dialog.
- * The host binds `[(open)]`; opening resets the form, loads the project
- * catalog and moves focus into the dialog; closing returns focus to the
- * element that had it. A successful creation closes the dialog and emits
- * {@link createdEvent} with the created workspace; a submit without a path
- * keeps the dialog open and shows an inline error tied to the path input; Cancel, Escape and a
- * backdrop click close it and emit {@link closeEvent}. Every visual class
- * comes from {@link harnessNewWorkspaceDialogTheme}; the host palette follows
+ * @summary Modal form, drawn in `ngx-decaf-harness-modal`, that registers a real folder on disk as a
+ * workspace (`POST /workspaces`), optionally assigns it to a project, and offers the shared folder
+ * field of the core (`ngx-decaf-harness-folder-field`) with its server-side folder tree and
+ * creation. The host binds `[(open)]`; opening resets the form and loads the project catalog; the
+ * modal owns the overlay, focus, Escape, Tab order, backdrop and focus return. A successful
+ * creation closes the dialog and emits {@link createdEvent} with the created workspace; a submit
+ * without a path keeps the dialog open and shows an inline error tied to the path input; Cancel,
+ * Escape and a backdrop click close it and emit {@link closeEvent}. Escape while the project select
+ * list is open closes only that one. When the path is committed (typed and left, or chosen from the
+ * folder tree or chooser) the dialog asks the server for the project it suggests, fills the project
+ * select unless the person already chose one by hand, and shows why under the select. Create always
+ * names the project choice in the request (`null` for "No project") and waits for no suggestion.
+ * Every visual class comes from {@link harnessNewWorkspaceDialogTheme}; the host palette follows
  * {@link NgxMediaService}.
  * @class DcfHarnessNewWorkspaceDialogComponent
  * @category Harness UI
@@ -64,8 +67,8 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
-    CommonModule,
     DcfButtonComponent,
+    DcfHarnessModalComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
@@ -85,10 +88,8 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   private readonly destroyRef = inject(DestroyRef);
   private readonly injector = inject(Injector);
   private readonly translate = inject(TranslateService);
-  /** Whether the current Escape started while an inner select list was open. */
+  /** Whether the current Escape started while the project select list was open. */
   private escapeClosesInnerList = false;
-  /** Element focused before the dialog opened; focus returns to it on close. */
-  private returnFocus: HTMLElement | null = null;
 
   /** Caller-provided classes (kept for the `IDecafComponent` surface). */
   readonly className = input("");
@@ -129,11 +130,14 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   readonly creating = signal(false);
   /** Last creation failure, or `null`. */
   readonly createError = signal<string | null>(null);
-  /** Whether the folder browser of the shared folder field is open inside the dialog. */
-  readonly browseOpen = signal(false);
+  /** Why the suggested project was filled in the select, or `null` when none is shown. */
+  readonly projectSuggestionReason = signal<ProjectSuggestion["reason"] | null>(null);
 
-  /** Uid-derived id of the dialog title. */
-  readonly dialogTitleId = computed(() => `${this.uid()}-new-workspace-title`);
+  /** Whether the person picked the project by hand; a suggestion never changes it then. */
+  private projectChosenByHand = false;
+  /** Latest suggestion request; an answer for an older path is dropped. */
+  private suggestSeq = 0;
+
   /** Whether a submit was attempted without a folder path. */
   readonly pathMissing = signal(false);
 
@@ -158,6 +162,21 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     })),
   ]);
 
+  /** Short line under the project select saying why the project was suggested, or `""`. */
+  readonly projectSuggestionNote = computed(() => {
+    const reason = this.projectSuggestionReason();
+    if (!reason) return "";
+    const project = this.projectsCatalog().find(
+      (entry) => entry.id === this.newProjectId()
+    );
+    if (!project) return "";
+    const key =
+      reason === "folder"
+        ? "harness.workspaces.field.projectInsideFolder"
+        : "harness.workspaces.field.projectSameOwner";
+    return this.translate.instant(key, { name: project.name });
+  });
+
   constructor() {
     effect(() => {
       const enabled = this.enableDarkMode();
@@ -171,62 +190,54 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
       );
     });
     effect(() => {
-      const isOpen = this.open();
-      untracked(() => (isOpen ? this.handleOpened() : this.handleClosed()));
+      if (!this.open()) return;
+      untracked(() => this.resetForm());
     });
-  }
-
-  /**
-   * @description Reset the form, load the project catalog and focus the dialog.
-   * @summary Runs each time {@link open} becomes `true`.
-   * @returns {void}
-   * @method
-   */
-  private handleOpened(): void {
-    this.createError.set(null);
-    this.pathMissing.set(false);
-    this.newTitle.set("");
-    this.newPath.set("");
-    this.newProjectId.set("");
-    this.browseOpen.set(false);
-    this.loadProjectCatalog();
-    const active = this.host.nativeElement.ownerDocument?.activeElement;
-    this.returnFocus = active instanceof HTMLElement ? active : null;
+    // ponytail: ngx-decaf-select closes its list on Escape without preventDefault, so the
+    // capture phase records whether a list was open before the select handles the key.
     afterNextRender(
       () => {
-        const root = this.host.nativeElement;
-        // Top layer: an ancestor transform or the Ionic page cannot clip the scrim.
-        const overlay = root.querySelector<HTMLElement>("[popover]");
-        if (typeof overlay?.showPopover === "function" && !overlay.matches(":popover-open")) {
-          overlay.showPopover();
-        }
-        const dialog = root.querySelector<HTMLElement>('[role="dialog"]');
-        // ponytail: ngx-decaf-select closes its list on Escape without preventDefault, so the
-        // capture phase records whether a list was open before the select handles the key.
-        dialog?.addEventListener(
-          "keydown",
-          (event) => {
-            if (event.key === "Escape") {
-              this.escapeClosesInnerList = !!dialog.querySelector('[role="listbox"]');
-            }
-          },
-          true
-        );
-        dialog?.focus();
+        const host = this.host.nativeElement;
+        const capture = (event: Event): void => {
+          const key = (event as KeyboardEvent).key;
+          if (key !== "Escape") return;
+          this.escapeClosesInnerList = !!host.querySelector('[role="listbox"]');
+        };
+        const bubble = (event: Event): void => {
+          const keyboard = event as KeyboardEvent;
+          if (keyboard.key !== "Escape") return;
+          const inner = this.escapeClosesInnerList;
+          this.escapeClosesInnerList = false;
+          if (inner && !keyboard.defaultPrevented) keyboard.preventDefault();
+        };
+        host.addEventListener("keydown", capture, true);
+        host.addEventListener("keydown", bubble);
+        this.destroyRef.onDestroy(() => {
+          host.removeEventListener("keydown", capture, true);
+          host.removeEventListener("keydown", bubble);
+        });
       },
       { injector: this.injector }
     );
   }
 
   /**
-   * @description Return focus to the element that opened the dialog.
+   * @description Reset the form and load the project catalog
+   * @summary Runs each time {@link open} becomes `true`.
    * @returns {void}
    * @method
    */
-  private handleClosed(): void {
-    const target = this.returnFocus;
-    this.returnFocus = null;
-    if (target?.isConnected) target.focus();
+  private resetForm(): void {
+    this.createError.set(null);
+    this.pathMissing.set(false);
+    this.newTitle.set("");
+    this.newPath.set("");
+    this.newProjectId.set("");
+    this.projectSuggestionReason.set(null);
+    this.projectChosenByHand = false;
+    this.suggestSeq += 1;
+    this.escapeClosesInnerList = false;
+    this.loadProjectCatalog();
   }
 
   /**
@@ -256,76 +267,16 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   handleCancel(): void {
     if (this.creating()) return;
     this.open.set(false);
-    this.browseOpen.set(false);
     this.createError.set(null);
     this.closeEvent.emit();
   }
 
   /**
-   * @description Close the dialog when its backdrop itself is clicked.
-   * @param {MouseEvent} event - the backdrop click event.
-   * @returns {void}
-   * @method
-   */
-  handleOverlayClick(event: MouseEvent): void {
-    if (event.target === event.currentTarget) this.handleCancel();
-  }
-
-  /**
-   * @description Handle dialog keyboard shortcuts.
-   * @summary Escape closes the folder picker first when it is open and
-   * otherwise cancels the dialog; an Escape already handled by an inner
-   * control (an open select list) is left alone. Tab and Shift+Tab wrap
-   * inside the dialog so focus never reaches the page behind the scrim.
-   * @param {KeyboardEvent} event - the keydown event from the dialog.
-   * @returns {void}
-   * @method
-   */
-  handleDialogKeydown(event: KeyboardEvent): void {
-    if (event.key === "Tab") {
-      this.wrapFocus(event);
-      return;
-    }
-    if (event.key === "Escape") {
-      const innerList = this.escapeClosesInnerList || event.defaultPrevented;
-      this.escapeClosesInnerList = false;
-      if (innerList || this.browseOpen()) return;
-      event.preventDefault();
-      this.handleCancel();
-    }
-  }
-
-  /**
-   * @description Keep Tab focus inside the dialog.
-   * @param {KeyboardEvent} event - the Tab keydown event.
-   * @returns {void}
-   * @method
-   */
-  private wrapFocus(event: KeyboardEvent): void {
-    const dialog = event.currentTarget as HTMLElement | null;
-    const focusable = Array.from(
-      dialog?.querySelectorAll<HTMLElement>(
-        'button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex="0"]'
-      ) ?? []
-    ).filter((element) => element.getClientRects().length > 0);
-    if (!focusable.length) return;
-    const first = focusable[0];
-    const last = focusable[focusable.length - 1];
-    const active = dialog?.ownerDocument.activeElement;
-    if (event.shiftKey && (active === first || active === dialog)) {
-      event.preventDefault();
-      last.focus();
-    } else if (!event.shiftKey && active === last) {
-      event.preventDefault();
-      first.focus();
-    }
-  }
-
-  /**
    * @description Create a workspace from the dialog's folder path.
-   * @summary Calls `POST /workspaces`, optionally assigns the new workspace to
-   * {@link newProjectId}, then closes the dialog and emits {@link createdEvent}.
-   * Validation or request failures stay in the dialog through {@link createError}.
+   * @summary Calls `POST /workspaces` naming the project choice (`projectId`
+   * `null` for "No project"), then closes the dialog and emits
+   * {@link createdEvent}. Validation or request failures stay in the dialog
+   * through {@link createError}. Create waits for no suggestion.
    * @returns {void}
    * @method
    */
@@ -341,26 +292,14 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     const title = this.newTitle().trim();
     const projectId = this.newProjectId();
     this.api
-      .createWorkspace({ path, ...(title ? { title } : {}) })
+      .createWorkspace({
+        path,
+        ...(title ? { title } : {}),
+        projectId: projectId ? projectId : null,
+      })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (result) => {
-          const workspace = result.workspace;
-          if (projectId) {
-            this.api
-              .assignProjectWorkspace(projectId, workspace.workspaceId)
-              .pipe(takeUntilDestroyed(this.destroyRef))
-              .subscribe({
-                next: () => this.finishCreate(workspace),
-                error: (error: unknown) => {
-                  this.finishCreate(workspace);
-                  this.createError.set(harnessErrorMessage(error));
-                },
-              });
-            return;
-          }
-          this.finishCreate(workspace);
-        },
+        next: (result) => this.finishCreate(result.workspace),
         error: (error: unknown) => {
           this.creating.set(false);
           this.createError.set(harnessErrorMessage(error));
@@ -377,7 +316,6 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   private finishCreate(workspace: WorkspaceView): void {
     this.creating.set(false);
     this.open.set(false);
-    this.browseOpen.set(false);
     this.createdEvent.emit(workspace);
   }
 
@@ -392,4 +330,71 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     if (this.newPath().trim()) this.pathMissing.set(false);
   }
 
+  /**
+   * @description Take the committed folder path and ask for its project suggestion.
+   * @summary Runs when the person leaves the typed path and when a folder is chosen from the tree or
+   * the chooser. Nothing changes when the person already chose a project by hand.
+   * @param {unknown} value - path from the folder field `changeEvent`.
+   * @returns {void}
+   * @method
+   */
+  handlePathCommit(value: unknown): void {
+    const path = (value ?? "").toString();
+    this.newPath.set(path);
+    if (path.trim()) this.pathMissing.set(false);
+    this.askProjectSuggestion(path.trim());
+  }
+
+  /**
+   * @description Take the project chosen by hand.
+   * @summary From here on a suggestion never changes the select, and the suggestion line goes away.
+   * @param {unknown} value - selected project id, or `""` for "No project".
+   * @returns {void}
+   * @method
+   */
+  handleProjectChange(value: unknown): void {
+    this.projectChosenByHand = true;
+    this.suggestSeq += 1;
+    this.projectSuggestionReason.set(null);
+    this.newProjectId.set((value ?? "").toString());
+  }
+
+  /**
+   * @description Ask the server for the project suggested for a path and apply the answer.
+   * @param {string} path - trimmed folder path.
+   * @returns {void}
+   * @private
+   */
+  private askProjectSuggestion(path: string): void {
+    const seq = ++this.suggestSeq;
+    if (this.projectChosenByHand) return;
+    if (!path) {
+      this.dropProjectSuggestion();
+      return;
+    }
+    this.api
+      .projectSuggestion(path)
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe({
+        next: (suggestion) => {
+          if (seq !== this.suggestSeq || this.projectChosenByHand) return;
+          if (suggestion?.projectId) {
+            this.newProjectId.set(suggestion.projectId);
+            this.projectSuggestionReason.set(suggestion.reason);
+          } else {
+            this.dropProjectSuggestion();
+          }
+        },
+        error: () => {
+          if (seq !== this.suggestSeq || this.projectChosenByHand) return;
+          this.dropProjectSuggestion();
+        },
+      });
+  }
+
+  /** Clears the suggestion line and takes the suggested project out unless one was chosen by hand. */
+  private dropProjectSuggestion(): void {
+    this.projectSuggestionReason.set(null);
+    if (!this.projectChosenByHand) this.newProjectId.set("");
+  }
 }

@@ -17,8 +17,16 @@ import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { WorkspaceView } from "../workspace/types";
 import { mainCheckoutOf } from "./mainCheckout";
 import {
+  canonicalFolder,
+  folderDepth,
+  readRemoteOrigin,
+  remoteOwner,
+  sameOrInsideFolder,
+} from "./suggest";
+import {
   Project,
   type CreateProjectRequest,
+  type ProjectSuggestion,
   type ProjectView,
   type ProjectVisibility,
   type UpdateProjectRequest,
@@ -136,7 +144,8 @@ function visibility(value: unknown): ProjectVisibility {
  * insensitive) so external board sources can be correlated reliably. A project
  * has a main folder (`workspaceId`) and other folders (`workspaceIds`);
  * `holds` says whether a folder is one of the project and `projectOf` answers
- * of which project a folder is. Every change runs one at a time.
+ * of which project a folder is, `suggestFor` suggests the project a new folder
+ * belongs to. Every change runs one at a time.
  * @class ProjectService
  * @extends Service
  * @category Projects
@@ -328,6 +337,37 @@ export class ProjectService extends Service {
     } catch {
       return undefined;
     }
+  }
+
+  /**
+   * @description Suggest the project a folder belongs to
+   * @summary The rule, owned by the server: (1) when the folder is inside a
+   * folder of a non-archived project, or is that folder, that project with
+   * `reason: "folder"`, the deepest folder winning; (2) else, when exactly one
+   * non-archived project has a folder whose `origin` remote shares host and
+   * owner with the folder's `origin`, that project with `reason: "repository"`;
+   * (3) else `null`. A paused project is suggested; an archived one never is.
+   * Folders are compared by real path segments, with links resolved; a linked
+   * worktree follows its main checkout. Reading a remote never fails the call:
+   * a folder without a repository or `origin`, or a git that fails or takes too
+   * long, gives no suggestion from the repository rule.
+   * @param {string} path - folder path to suggest for.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<ProjectSuggestion | null>} the suggested project and why, or `null`.
+   */
+  async suggestFor(
+    path: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectSuggestion | null> {
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    const active = rows.filter((row) => row.archivedAt === undefined);
+    const folder = await this.effectiveFolder(path);
+    const suggestion = folder
+      ? (await this.suggestByFolder(folder, active, ...args)) ??
+        (await this.suggestByRepository(folder, active, ...args))
+      : undefined;
+    // The end of the rule; it becomes the Default project later.
+    return suggestion ?? null;
   }
 
   /**
@@ -877,6 +917,91 @@ export class ProjectService extends Service {
 
   private workspaces(): WorkspaceRegistry {
     return Service.get<WorkspaceRegistry>("harness-workspace-registry");
+  }
+
+  /**
+   * @description Real path of a folder that the suggestion rule compares, a worktree's main checkout.
+   * @param {string} path - folder path.
+   * @returns {Promise<string | undefined>} the real path, or `undefined` when it cannot be resolved.
+   * @private
+   */
+  private async effectiveFolder(path: string): Promise<string | undefined> {
+    const canonical = await canonicalFolder(path);
+    if (!canonical) return undefined;
+    const main = await mainCheckoutOf(canonical);
+    if (!main) return canonical;
+    return (await canonicalFolder(main)) ?? main;
+  }
+
+  /** Ids of every folder of the project, the main one first, none twice. */
+  private folderIds(row: Project): string[] {
+    const ids: string[] = [];
+    for (const id of [row.workspaceId, ...(row.workspaceIds ?? [])]) {
+      if (typeof id === "string" && id.length && !ids.includes(id)) {
+        ids.push(id);
+      }
+    }
+    return ids;
+  }
+
+  /** Real path of one workspace folder, or `undefined` when the workspace is gone. */
+  private async folderPath(
+    folderId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<string | undefined> {
+    try {
+      const workspace = await this.workspaces().get(folderId, ...args);
+      if (!workspace?.path) return undefined;
+      return (await canonicalFolder(workspace.path)) ?? workspace.path;
+    } catch {
+      return undefined;
+    }
+  }
+
+  /** Rule 1: the deepest project folder that holds `path`. */
+  private async suggestByFolder(
+    path: string,
+    rows: readonly Project[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectSuggestion | undefined> {
+    let best: { projectId: string; depth: number } | undefined;
+    for (const row of rows) {
+      for (const folderId of this.folderIds(row)) {
+        const folder = await this.folderPath(folderId, ...args);
+        if (!folder || !sameOrInsideFolder(folder, path)) continue;
+        const depth = folderDepth(folder);
+        if (!best || depth > best.depth) {
+          best = { projectId: row.id, depth };
+        }
+      }
+    }
+    return best ? { projectId: best.projectId, reason: "folder" } : undefined;
+  }
+
+  /** Rule 2: exactly one project with a folder of the same repository owner. */
+  private async suggestByRepository(
+    path: string,
+    rows: readonly Project[],
+    ...args: MaybeContextualArg<any>
+  ): Promise<ProjectSuggestion | undefined> {
+    const origin = await readRemoteOrigin(path);
+    const owner = origin ? remoteOwner(origin) : undefined;
+    if (!owner) return undefined;
+    const matches = new Set<string>();
+    for (const row of rows) {
+      for (const folderId of this.folderIds(row)) {
+        const folder = await this.folderPath(folderId, ...args);
+        if (!folder) continue;
+        const folderOrigin = await readRemoteOrigin(folder);
+        if (folderOrigin && remoteOwner(folderOrigin) === owner) {
+          matches.add(row.id);
+          break;
+        }
+      }
+    }
+    if (matches.size !== 1) return undefined;
+    const [projectId] = [...matches];
+    return { projectId, reason: "repository" };
   }
 
   private async write(

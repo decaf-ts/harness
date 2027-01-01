@@ -100,6 +100,7 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
+      hostDirectoryPickAvailable: vi.fn(() => of({ available: false })),
       authSession: vi.fn(() =>
         of({ admitted: true, account: true, session: true, token: false, limited: false, username: 'owner' })
       ),
@@ -266,7 +267,13 @@ describe('settings form save', () => {
     for (const item of items) {
       const label = item.querySelector('[data-testid="settings-item-label"]')!;
       expect(label.textContent!.trim()).toMatch(/^settings\.branding\./);
-      expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
+      expect(
+        [...item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')].filter(
+          (node) => !node.closest('ngx-decaf-harness-folder-field')
+        )
+      ).toHaveLength(0);
+      for (const labelNode of item.querySelectorAll('ngx-decaf-harness-folder-field ngx-decaf-label'))
+        expect(labelNode.querySelector('label')?.classList.contains('sr-only')).toBe(true);
       expect(item.querySelector('input')!.getAttribute('aria-labelledby')).toBe(label.id);
     }
     expect(
@@ -295,7 +302,13 @@ describe('settings form save', () => {
       expect(item.querySelector('[data-testid="settings-item"]')).toBeNull();
       const label = item.querySelector('[data-testid="settings-item-label"]')!;
       expect(label.textContent!.trim()).toMatch(/^browser\.settings\./);
-      expect(item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')).toHaveLength(0);
+      expect(
+        [...item.querySelectorAll('ngx-decaf-label, .dcf-input-helper')].filter(
+          (node) => !node.closest('ngx-decaf-harness-folder-field')
+        )
+      ).toHaveLength(0);
+      for (const labelNode of item.querySelectorAll('ngx-decaf-harness-folder-field ngx-decaf-label'))
+        expect(labelNode.querySelector('label')?.classList.contains('sr-only')).toBe(true);
       const controls = item.querySelectorAll('[role="combobox"], input:not([type="hidden"])');
       expect(controls).toHaveLength(1);
       expect(controls[0].getAttribute('aria-labelledby')).toBe(label.id);
@@ -1938,7 +1951,7 @@ describe('settings form save', () => {
       for (let visit = 0; visit < 2; visit += 1) {
         await TestBed.inject(Router).navigateByUrl('/settings/skills');
         fixture = TestBed.createComponent(SettingsHostComponent);
-        await until(() => expect(root().querySelector<HTMLInputElement>('input[name="customRoots"]')?.value).toBe('/a'));
+        await until(() => expect(root().querySelector<HTMLInputElement>('[data-testid="settings-folder-root-0"] input')?.value).toBe('/a'));
         await until(() => expect(root().querySelector('[data-testid="skills-empty"]')).not.toBeNull());
         await new Promise((resolve) => setTimeout(resolve, 50));
         fixture.destroy();

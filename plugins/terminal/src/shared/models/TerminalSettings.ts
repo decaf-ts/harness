@@ -132,6 +132,7 @@ export class TerminalSettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.terminal.shell.label",
     type: "text",
+    kind: "file",
   })
   shell!: string;
 

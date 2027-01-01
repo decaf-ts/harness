@@ -124,6 +124,28 @@ export interface ProjectView {
 }
 
 /**
+ * @description Why a project is suggested for a folder
+ * @summary `folder` when the folder is inside a folder of the project, or is
+ * that folder; `repository` when exactly one project has a folder whose
+ * `origin` remote shares host and owner with the folder's own `origin`.
+ * @typedef {('folder'|'repository')} ProjectSuggestionReason
+ * @category Projects
+ */
+export type ProjectSuggestionReason = "folder" | "repository";
+
+/**
+ * @description The project suggested for a folder, as `ProjectService.suggestFor` answers it.
+ * @interface ProjectSuggestion
+ * @category Projects
+ */
+export interface ProjectSuggestion {
+  /** Id of the suggested project. */
+  projectId: string;
+  /** Why the project is suggested. */
+  reason: ProjectSuggestionReason;
+}
+
+/**
  * @description Request to create a project.
  * @interface CreateProjectRequest
  */

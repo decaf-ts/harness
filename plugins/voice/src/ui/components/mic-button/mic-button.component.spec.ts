@@ -104,6 +104,7 @@ describe("the voice mic button", () => {
 
   afterEach(() => {
     fixture.destroy();
+    delete (document as unknown as { hidden?: boolean }).hidden;
     vi.useRealTimers();
     vi.unstubAllGlobals();
   });

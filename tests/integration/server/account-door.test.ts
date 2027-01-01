@@ -27,7 +27,6 @@ import { removeDir, waitFor } from "../../unit/core/tools/support";
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
 const FIXTURE_PLUGIN = "harness-http-lifecycle-fixture";
-const RUNTIME_PLUGIN = "harness-feature-backend-fixture";
 const RUNTIME_PLUGIN_ID = "feature.split.backend";
 const RUNTIME_ROUTE = "/feature-split/backend";
 const BOOT_ROUTE = "/http-lifecycle/controller";
@@ -612,14 +611,13 @@ describe("account door [C6]", () => {
 
 describe("account door [C15]", () => {
   let server: Booted;
-  let closed = false;
 
   beforeAll(async () => {
     server = await boot({ dir: freshDir("c15") });
   });
 
   afterAll(async () => {
-    if (!closed) await server?.server.close();
+    await server?.server.close();
     resetHarnessProcessState();
     if (server?.dir) await removeDir(server.dir);
   });

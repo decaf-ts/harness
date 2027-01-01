@@ -2,7 +2,7 @@
  * @module harness-files/ui/helpers/document-frame.spec
  * @description Coverage of the document viewer map and the frame message filter.
  */
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";
 import pt from "../i18n/pt.json";
 import {
@@ -69,6 +69,16 @@ describe("document frame", () => {
   });
 });
 
+/**
+ * Listeners the frame scripts added to this document, removed after each test: the script runs against the jsdom
+ * document, and with the shared modules of a worker its capture-phase link handler would take the clicks of later specs.
+ */
+const attached: Array<() => void> = [];
+
+afterEach(() => {
+  for (const remove of attached.splice(0)) remove();
+});
+
 /** Runs the script of the frame page against this document, with a fake parent. */
 function runFrame(globals: Record<string, unknown> = {}) {
   document.body.innerHTML = '<div id="root"></div>';
@@ -99,8 +109,25 @@ function runFrame(globals: Record<string, unknown> = {}) {
     }
   }
   const load = globals["load"];
-  new Function("window", "IntersectionObserver", "load", "URL", script)(frame, Observer, load, {
-    createObjectURL: () => "blob:x",
+  const added: Array<[string, EventListenerOrEventListenerObject, boolean | AddEventListenerOptions | undefined]> = [];
+  const add = document.addEventListener.bind(document);
+  const spy = vi.spyOn(document, "addEventListener").mockImplementation(((
+    type: string,
+    listener: EventListenerOrEventListenerObject,
+    options?: boolean | AddEventListenerOptions
+  ) => {
+    added.push([type, listener, options]);
+    add(type, listener, options);
+  }) as typeof document.addEventListener);
+  try {
+    new Function("window", "IntersectionObserver", "load", "URL", script)(frame, Observer, load, {
+      createObjectURL: () => "blob:x",
+    });
+  } finally {
+    spy.mockRestore();
+  }
+  attached.push(() => {
+    for (const [type, listener, options] of added) document.removeEventListener(type, listener, options);
   });
   return {
     frame,

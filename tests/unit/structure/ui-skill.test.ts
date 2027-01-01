@@ -40,7 +40,7 @@ const PENDING: ReadonlyArray<{ rule: string; file: string; name: string; count: 
 
 /** Ceiling of pending cases per rule: it may only go down; more cases fail, fewer ask to lower it. */
 const CEILINGS: Readonly<Record<string, number>> = {
-  "native-element": 104,
+  "native-element": 96,
   "unknown-tag": 6,
 };
 
@@ -65,7 +65,7 @@ describe("harness-ui skill", () => {
     const { errors, skipped } = await validateGenerated();
     if (skipped === "missing") {
       process.stderr.write(
-        "harness-ui: ui-skill generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR or run npm run lib:sync)\n",
+        "harness-ui: ui-skill generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR)\n",
       );
     }
     expect(errors).toEqual([]);

@@ -5,18 +5,19 @@ touching the component internals.
 
 ## What it is
 
-Modal form that registers a folder on disk as a harness workspace. Extracted from
-`HarnessWorkspacesPage` so the home list (`HarnessWorkspacesList`, toolbar "New workspace") and
-the page share one dialog. It owns the whole create flow: path, optional name, optional project,
-the shared core folder field (`ngx-decaf-harness-folder-field`) with its server-side folder browser
-(breadcrumb, list, Git badge, up, use, create folder) and the `POST /workspaces` call.
-Hosts only open it and react to the result. Exported from `@decaf-ts/harness-workspaces/ui`.
+Modal form that registers a folder on disk as a harness workspace. It is drawn in the shared
+`ngx-decaf-harness-modal` (`@decaf-ts/harness-core/ui/common`), which owns the overlay, surface,
+title, description, close button, focus trap, Tab order, Escape, backdrop, focus return and the
+`dcfModalFooter` footer. The dialog owns the create flow: path, optional name, optional project,
+the shared core folder field (`ngx-decaf-harness-folder-field`) with its folder tree and computer
+chooser, and the `POST /workspaces` call. Hosts only open it and react to the result. Exported from
+`@decaf-ts/harness-workspaces/ui`.
 
 ## Consumer API
 
 ```html
 <ngx-decaf-harness-new-workspace-dialog
-  [(open)]="createOpen"                 <!-- model<boolean>; true renders the dialog -->
+  [(open)]="createOpen"                 <!-- model<boolean>; true renders the modal -->
   (createdEvent)="onCreated($event)"    <!-- WorkspaceView of the created workspace -->
   (closeEvent)="onClosed()"             <!-- closed without creating -->
 />
@@ -24,61 +25,70 @@ Hosts only open it and react to the result. Exported from `@decaf-ts/harness-wor
 
 | Member | Kind | Contract |
 | --- | --- | --- |
-| `open` | model, `false` | Opening resets the form, loads `projects()` and focuses the dialog. The dialog writes `false` when it closes. |
-| `createdEvent` | output | Emits the created `WorkspaceView` after `createWorkspace` (and `assignProjectWorkspace` when a project is chosen); the dialog is closed first. |
-| `closeEvent` | output | Emits on Cancel, Escape and a backdrop click. |
+| `open` | model, `false` | Opening resets the form and loads `projects()`. The modal writes `false` and emits `closeEvent` through the component's Cancel; the close button, Escape and a backdrop click emit `closeEvent` too. |
+| `createdEvent` | output | Emits the created `WorkspaceView` after `createWorkspace` (the project choice travels in its `projectId`); the dialog is closed first. |
+| `closeEvent` | output | Emits on Cancel, the modal close button, Escape and a backdrop click (never while `creating()`). |
 | `uid`, `locale`, `refreshing`, `className`, `enableDarkMode` | `IDecafComponent` | Standard surface; the host toggles the dark palette class from `NgxMediaService`. |
 
 ## API flow
 
-Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). The shared folder field reads
-`workspacePickerList(path)` and `workspacePickerCreate(path, name)` through its folder browser. The dialog writes through
-`createWorkspace({ path, title? })` and `assignProjectWorkspace(projectId, workspaceId)`.
-A create failure stays in the dialog as `role="alert"` text. When the project assignment fails
-the workspace exists: the dialog closes and emits `createdEvent` (behaviour kept from the page).
+Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). The shared folder
+field reads the host directory routes (`hostDirectoryList`, `hostDirectoryCreate`,
+`hostDirectoryPickAvailable`, `hostDirectoryPick`). When the path is committed (typed and left, or
+chosen from the tree or the chooser) the dialog calls `projectSuggestion(path)`
+(`GET /host/directory/project-suggest`), fills the project select with the suggested project
+unless the person already chose one by hand, and shows under the select why: "Its folder is inside
+{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A late
+answer for an older path is dropped and a failed request changes nothing. The dialog writes through
+`createWorkspace({ path, title?, projectId })`: it always names the project choice, with
+`projectId: null` for "No project", and Create waits for no suggestion. A create failure stays in
+the dialog as `role="alert"` text.
 
 ## Behaviour contracts (do not regress)
 
-- `role="dialog"`, `aria-modal="true"`, `aria-labelledby` = `<uid>-new-workspace-title`.
-- The overlay is a `popover="manual"` element shown with `showPopover()` after render, so it sits
-  in the top layer and covers the viewport even inside the Ionic page, a card or a transformed
-  ancestor. Where the Popover API is missing (jsdom) it stays a `fixed inset-0` overlay.
-- Focus moves to the dialog on open and returns to the element that had it on close.
-- "Choose" of the shared folder field opens the shared folder browser directly under the path field and
-  closes it when pressed again. Escape closes the folder browser first and returns focus to "Choose"; then
-  Escape closes the dialog. A backdrop click closes the dialog; a click inside does not.
-- Submit with an empty path does not call the API: the folder field shows `harness.workspaces.field.pathRequired`
-  under the input (`role="alert"`, testid `new-workspace-path-error`, referenced by the input
+- The modal renders the dialog with `ngx-decaf-harness-modal`: title, description, close button
+  and a footer aligned to the end with Cancel (outline) first, then Create Workspace (solid,
+  primary). Neither footer button is `disabled` while a request runs; their handlers ignore clicks
+  while `creating()` and the submit host carries `aria-busy="true"`; the modal close button and
+  Escape are disabled while `creating()`.
+- Submit with an empty path does not call the API: the folder field shows
+  `harness.workspaces.field.pathRequired` under the input (`role="alert"`, referenced by the input
   `aria-describedby`, input `aria-invalid`). Typing or choosing a folder clears it.
-- Footer: "Create workspace" first, then "Cancel", aligned to the start. Neither is `disabled`
-  while a request runs (the kit's disabled style fails AA contrast); both handlers ignore clicks
-  while `creating()` and the submit host carries `aria-busy="true"`.
-- The browser lists visible directories only; entry names render as typed (`normal-case!`).
+- The folder field uses the library folder tree (host directory routes, `data-folder-*` hooks) and
+  asks the host for the computer chooser availability; the chooser button appears only when the
+  server reports it available.
+- Escape closes the open project select list or the open folder tree alone; a second Escape closes
+  the modal. The component listens on its host in the capture and bubble phases to keep the modal
+  from closing when an inner list is open.
+- The project suggestion fills the select only while the person has not picked a project by hand
+  (`handleProjectChange`); after a manual choice no suggestion request is made and the suggestion
+  line is cleared. A later path with no suggestion clears the line and goes back to "No project"
+  when the selection came from a suggestion.
 
 ## Styling
 
-Kit controls are styled by their own props only: `ngx-decaf-button` `color`/`fill`/`size`,
-`ngx-decaf-input` and `ngx-decaf-select` with no `className`. `theme.ts` holds layout utilities
-plus the overlay scrim and the dialog surface from the harness tokens
-(`--dcf-harness-alias-surface-scrim`, `--dcf-harness-color-bg-elevated`,
-`--dcf-harness-color-border`, `--dcf-harness-fg`, `--dcf-harness-fg-muted`,
-`--dcf-harness-color-text-danger`), the same tokens as the rewind confirm dialog.
+Kit controls are styled by their own props only: `ngx-decaf-button` `color`/`fill`, `ngx-decaf-input`
+and `ngx-decaf-select` with no `className`. `theme.ts` holds only the form column, the field column
+and the error line from the harness tokens (`--dcf-harness-fg`, `--dcf-harness-color-text-danger`).
+The modal owns overlay and surface.
 
 ## Gotchas
 
-- `ngx-decaf-select` applies its `className` to its internal label as well as the trigger: a
-  bordered class string draws a box around the "Project" label. Do not pass `className` to it.
-- The kit button forces `text-transform: capitalize` in its scoped SCSS; only an important
-  utility (`normal-case!`) undoes it. Keep it on folder entries, where the name is data.
+- `ngx-decaf-select` applies its `className` to its internal label as well as the trigger: do not
+  pass `className` to it.
+- The library folder-input hides its chooser button through the wrapper's theme; see the
+  `folder-field` README.
 
 ## Testids and translation keys
 
-`new-workspace-form`, `-error`, `-path`, `-path-choose`, `-path-helper`, `-path-error`, `-title`,
-`-project`, `-submit`, `-cancel`; the folder browser uses the core testids (`folder-browser`,
-`folder-browser-up`, `folder-browser-use`, `folder-browser-crumb-<i>`, `folder-browser-entry-<name>`,
-`folder-browser-folder-name`, `folder-browser-new`, `folder-browser-create`, `folder-browser-cancel-create`).
-Keys: `harness.workspaces.createTitle`, `createHint`, `loading`, `filesEmpty`, `field.*`,
-`folder.*` (core plugin) and `harness.common.cancel`.
+`modal-dialog`, `modal-close`, `modal-footer`, `new-workspace-form`, `-error`, `new-workspace-path`
+(the folder input host; the library tree uses `data-folder-toggle`, `data-folder-panel`,
+`data-folder-row`, `data-folder-enter`, `data-folder-up`, `data-folder-new`, `data-folder-create`,
+`data-folder-use`, `data-folder-pick`), `-title`, `-project`, `-project-note` (the suggestion line),
+`-submit`, `-cancel`.
+Keys: `harness.workspaces.createTitle`, `createHint`, `field.projectInsideFolder`,
+`field.projectSameOwner`, `field.*`, `component.folder_input.*` (core plugin) and
+`harness.common.cancel`.
 
 ## Spec
 
@@ -86,7 +96,9 @@ Keys: `harness.workspaces.createTitle`, `createHint`, `loading`, `filesEmpty`, `
 npm run test:frontend -- '../../../plugins/workspaces/src/ui/components/harness-new-workspace-dialog/*.spec.ts'
 ```
 
-`harness-new-workspace-dialog.component.spec.ts` proves open/close, reset, project catalog,
-create with and without a project, failures, the empty-path error, footer order and in-flight
-guards, cancel/Escape/backdrop, the folder browser, every theme slot through the DOM, focus,
-the `IDecafComponent` surface and the dark palette.
+`harness-new-workspace-dialog.component.spec.ts` proves open/close through the modal, reset, project
+catalog, create with and without a project, the project suggestion (fills the select, says why,
+respects a manual choice, drops a late answer for an older path), failures, the empty-path error,
+footer order and in-flight guards, Cancel/close/Escape/backdrop, Escape closing the folder tree and
+the project list alone, the folder tree, every theme slot through the DOM, focus, the
+`IDecafComponent` surface and the dark palette.

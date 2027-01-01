@@ -45,7 +45,7 @@ function waiting(id: string, title: string, more: Partial<TaskView> = {}): TaskV
 }
 
 const visibilityDescriptor = Object.getOwnPropertyDescriptor(document, 'visibilityState');
-const hasFocusOriginal = document.hasFocus;
+const hasFocusDescriptor = Object.getOwnPropertyDescriptor(document, 'hasFocus');
 
 function setFront(front: boolean): void {
   Object.defineProperty(document, 'visibilityState', {
@@ -122,7 +122,9 @@ describe('DcfHarnessBoardWaitingNoticesService', () => {
     vi.unstubAllGlobals();
     vi.restoreAllMocks();
     if (visibilityDescriptor) Object.defineProperty(document, 'visibilityState', visibilityDescriptor);
-    document.hasFocus = hasFocusOriginal;
+    else delete (document as unknown as { visibilityState?: unknown }).visibilityState;
+    if (hasFocusDescriptor) Object.defineProperty(document, 'hasFocus', hasFocusDescriptor);
+    else delete (document as unknown as { hasFocus?: unknown }).hasFocus;
   });
 
   it('tells once of a new task that waits, only with the page not in front', async () => {

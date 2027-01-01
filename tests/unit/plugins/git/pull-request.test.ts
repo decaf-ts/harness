@@ -31,6 +31,7 @@ import {
   type Workspaces,
 } from "./git-support";
 import { describe, it, expect } from "vitest";
+import { Logging, LogLevel } from "@decaf-ts/logging";
 
 function answerGraph(data: Record<string, unknown>): GhAnswer {
   return { exit: 0, stdout: JSON.stringify({ data }) };
@@ -1045,8 +1046,8 @@ describe("pull-request view against GitHub (unit)", () => {
     process.env.GH_DEBUG = "1";
     process.env.DEBUG = "1";
     process.env.GH_TOKEN = "ghp_secret_token_value";
-    const savedLevel = process.env.LEVEL;
-    process.env.LEVEL = "debug";
+    const savedLevel = Logging.getConfig().level;
+    Logging.setConfig({ level: LogLevel.debug });
     const ctx = await setup();
     try {
       const secret = "fake-secret-pw";
@@ -1168,8 +1169,7 @@ describe("pull-request view against GitHub (unit)", () => {
         if (saved[name] === undefined) delete process.env[name];
         else process.env[name] = saved[name];
       }
-      if (savedLevel === undefined) delete process.env.LEVEL;
-      else process.env.LEVEL = savedLevel;
+      Logging.setConfig({ level: savedLevel });
     }
   });
 });

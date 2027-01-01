@@ -68,7 +68,7 @@ import { PROVIDERS_TRANSPORT } from "../../transport/providers.transport";
 import { harnessProvidersModelsTheme, harnessProvidersProgramModelsTheme, type IHarnessProvidersModelsTheme } from "./theme";
 
 /** The fields of the window, by the form that draws them. */
-const BASIC = ["id", "name", "contextWindow", "maxTokens"];
+const BASIC = ["id", "name", "contextWindow", "maxTokens", "inputPerMillion", "outputPerMillion", "currency"];
 const ADVANCED = ["vision", "reasoningEfforts", "reasoningParameters"];
 
 /** From this length on, the list has a search field. */
@@ -443,6 +443,22 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
       if (!Number.isInteger(numbers[field]) || numbers[field] <= 0)
         return refuse(field, this.translate.instant("harness.ai.providers.invalidTokens"));
     }
+    const prices: Record<string, number> = {};
+    for (const field of ["inputPerMillion", "outputPerMillion"]) {
+      const typed = textOf(values[field]).trim();
+      if (!typed) continue;
+      prices[field] = Number(typed);
+      if (!Number.isFinite(prices[field]) || prices[field] < 0)
+        return refuse(field, this.translate.instant("harness.ai.providers.invalidPrice"));
+    }
+    if (Object.keys(prices).length === 1)
+      return refuse(
+        "inputPerMillion" in prices ? "outputPerMillion" : "inputPerMillion",
+        this.translate.instant("harness.ai.providers.bothPrices")
+      );
+    const currency = textOf(values["currency"]).trim().toUpperCase();
+    if (currency && !/^[A-Z]{3}$/.test(currency))
+      return refuse("currency", this.translate.instant("harness.ai.providers.invalidCurrency"));
     let efforts: string[] | undefined;
     let parameters: Record<string, Record<string, unknown>> | undefined;
     let field = "reasoningEfforts";
@@ -459,6 +475,8 @@ export class DcfHarnessProvidersModelsComponent implements IDecafComponent {
         id,
         name: textOf(values["name"]).trim(),
         ...numbers,
+        ...prices,
+        ...(Object.keys(prices).length ? { currency: currency || "USD" } : {}),
         enabled: open.record?.enabled,
         // Never ticked and unknown before: it stays unknown.
         ...(vision || open.record?.vision !== undefined ? { vision } : {}),

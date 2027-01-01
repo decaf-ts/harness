@@ -71,6 +71,7 @@ import {
   testProviderModel,
   type TestProviderConnectionOptions,
 } from "./connection-test";
+import { typedPrices, type CostPrices, type PriceCatalog } from "./price-catalog";
 import { AccountAnswers } from "./account-answers";
 import { createSdkAdapter } from "../adapters";
 import { composeProviderAddress, providerAddress, providerHostChanged } from "../../shared/address";
@@ -178,6 +179,10 @@ export interface ProvidersAttachOptions {
   egress?: Pick<TestProviderConnectionOptions, "resolveHost" | "fetchImpl">;
   /** The host's LLM module, which builds and sends the test of one model. */
   llmCore?: LlmCore;
+  /** The host's cost service, which takes the prices of the registered models. */
+  cost?: CostPrices;
+  /** The public prices, for the providers whose address it knows. */
+  priceCatalog?: PriceCatalog;
 }
 
 function isNotFound(error: unknown): boolean {
@@ -227,6 +232,35 @@ function coerceTokens(value: unknown, field: string): number | undefined {
     );
   }
   return tokens;
+}
+
+/** A typed price: nothing for a blank one, else a number of 0 or more. */
+function coerceRate(value: unknown, field: string): number | undefined {
+  if (value === undefined || value === null) return undefined;
+  if (typeof value === "string" && !value.trim()) return undefined;
+  const rate = typeof value === "number" ? value : typeof value === "string" ? Number(value) : NaN;
+  if (!Number.isFinite(rate) || rate < 0) {
+    throw new ProviderValidationError(`${field} of a provider model must be a number, 0 or more`);
+  }
+  return rate;
+}
+
+/** The price fields of a model: both rates and their currency, or nothing. */
+function coercePrice(
+  source: Record<string, unknown>
+): { inputPerMillion?: number; outputPerMillion?: number; currency?: string } {
+  const inputPerMillion = coerceRate(source.inputPerMillion, "inputPerMillion");
+  const outputPerMillion = coerceRate(source.outputPerMillion, "outputPerMillion");
+  const currency = String(source.currency ?? "").trim().toUpperCase();
+  if (currency && !/^[A-Z]{3}$/.test(currency)) {
+    throw new ProviderValidationError("currency of a provider model must be a 3-letter code, such as USD");
+  }
+  if ((inputPerMillion === undefined) !== (outputPerMillion === undefined)) {
+    throw new ProviderValidationError("Give both the input and the output price of a model, or none");
+  }
+  return inputPerMillion === undefined
+    ? {}
+    : { inputPerMillion, outputPerMillion, currency: currency || "USD" };
 }
 
 /** Body keys the server builds; a reasoning mapping may not replace them. */
@@ -345,6 +379,7 @@ function coerceModel(entry: unknown): CustomProviderModel | undefined {
     ...(name ? { name: name.slice(0, 200) } : {}),
     ...(contextWindow ? { contextWindow } : {}),
     ...(maxTokens ? { maxTokens } : {}),
+    ...coercePrice(source),
     ...(enabled !== undefined ? { enabled } : {}),
     ...(vision !== undefined ? { vision } : {}),
     ...(reasoningEfforts ? { reasoningEfforts } : {}),
@@ -457,6 +492,8 @@ export class ProvidersService extends Service {
   private readonly writes = new Map<string, Promise<unknown>>();
   /** What the providers answered about their accounts. */
   private readonly accountAnswers = new AccountAnswers();
+  /** The registered rows, by provider id, whose prices the cost service holds. */
+  private readonly priced = new Map<string, CustomProvider>();
   /** Whether the plugin is on: between `attach` and `dispose`. */
   private attached = false;
 
@@ -503,6 +540,9 @@ export class ProvidersService extends Service {
     const { log } = (await this.logCtx(args, "attach", true)).for(this.attach);
     this.deps = deps;
     this.attached = true;
+    deps.priceCatalog?.onChange(() => {
+      for (const row of this.priced.values()) this.applyPrices(row);
+    });
     this.deps.llm?.setDefaultSelectionStore?.({
       load: () => this.readDefaultSelection(),
       save: (selection) => this.writeDefaultSelection(selection),
@@ -568,6 +608,8 @@ export class ProvidersService extends Service {
       this.deps.llm?.clearProviderOverride?.(id);
     }
     this.disposers.clear();
+    for (const id of [...this.priced.keys()]) this.dropPrices(id);
+    this.deps.priceCatalog?.stop();
     for (const id of [...this.adapters.keys()]) this.dropAdapter(id);
     if (defaultProvider && RESERVED_PROVIDER_IDS.has(defaultProvider) === false) {
       const stillRegistered = this.deps.llm?.providers?.().some(
@@ -1617,6 +1659,9 @@ export class ProvidersService extends Service {
       llm.addProvider?.bind(llm) ??
       llm.registerProvider.bind(llm);
     this.disposers.set(row.id, register(contribution));
+    this.priced.set(row.id, row);
+    this.deps.priceCatalog?.want(row.baseUrl);
+    this.applyPrices(row);
     llm.setProviderOverride?.(row.id, {
       baseUrl: row.baseUrl,
       defaultModel: row.defaultModel,
@@ -1666,7 +1711,25 @@ export class ProvidersService extends Service {
     this.deps.llm?.setStoredAddress?.(providerId, baseUrl);
   }
 
+  /**
+   * Hands the cost service the prices of a registered provider: the typed ones and, for a known
+   * address, those of the public catalog. `CostService` decides which one wins.
+   */
+  private applyPrices(row: CustomProvider): void {
+    const { cost, priceCatalog } = this.deps;
+    if (!cost) return;
+    cost.setModelPrices("typed", row.id, typedPrices(row.models));
+    cost.setModelPrices("catalog", row.id, priceCatalog?.pricesFor(row.baseUrl, modelIds(row)) ?? {});
+  }
+
+  private dropPrices(providerId: string): void {
+    if (!this.priced.delete(providerId)) return;
+    this.deps.cost?.setModelPrices("typed", providerId);
+    this.deps.cost?.setModelPrices("catalog", providerId);
+  }
+
   private unregister(providerId: string): void {
+    this.dropPrices(providerId);
     const dispose = this.disposers.get(providerId);
     if (dispose) {
       dispose();

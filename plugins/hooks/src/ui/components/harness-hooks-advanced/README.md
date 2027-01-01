@@ -13,4 +13,8 @@ configured source files. A save or a trust reloads the list of the first tab, th
 - An invalid field shows its message and disables `Save`.
 - An untrusted project source shows its commands and `Trust this file`, which
   posts the shown sha256.
+- Project directory and plugin root use the shared folder field (`ngx-decaf-harness-folder-field`);
+  the hook file path of the add form uses it with `kind="file"` (chooser button, no tree). What
+  the person types (`~`, `<workspace>`, a relative folder) stays as typed; a chosen path is
+  absolute.
 - `Save` turns the plugin on when it is off, then posts to `POST /hooks/settings`.

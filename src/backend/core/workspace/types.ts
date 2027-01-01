@@ -258,6 +258,12 @@ export interface WorkspaceCreateRequest {
   title?: string;
   /** Task that owns the folder, when the record is the worktree of a code task. */
   taskId?: string;
+  /**
+   * Project to add the folder to, when the caller chooses one. `null` says the
+   * caller chose no project. Absent: the server applies its suggestion rule to
+   * a newly created workspace.
+   */
+  projectId?: string | null;
 }
 
 /**

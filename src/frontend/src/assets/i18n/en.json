@@ -2319,6 +2319,8 @@
         "path": "Folder path",
         "pathPlaceholder": "/absolute/path/to/folder",
         "project": "Project",
+        "projectInsideFolder": "Its folder is inside {name}",
+        "projectSameOwner": "Same repository owner as {name}",
         "title": "Workspace name",
         "useFolder": "Use this folder"
       },
@@ -2803,7 +2805,9 @@
     "loadError": "Could not load the installed plugins.",
     "retry": "Retry",
     "item": {
-      "restore": "Restore default"
+      "restore": "Restore default",
+      "addFolder": "Add folder",
+      "removeFolder": "Remove folder {path}"
     },
     "empty": "No plugins installed",
     "selectPlugin": "Select a plugin",

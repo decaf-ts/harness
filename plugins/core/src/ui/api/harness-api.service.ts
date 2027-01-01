@@ -57,6 +57,7 @@ import type {
   PlanDiff,
   PlanTask,
   ProjectDetail,
+  ProjectSuggestion,
   ProjectTaskRow,
   ProjectView,
   ProjectsOverview,
@@ -1362,16 +1363,33 @@ export class HarnessUiApi {
 
   /**
    * @description Register a workspace pointing at a folder on disk.
-   * @summary POSTs `{ path, title? }` to `/workspaces`; the server validates
+   * @summary POSTs `{ path, title?, projectId? }` to `/workspaces`; the server validates
    * the folder and returns the persisted workspace together with a `created`
-   * flag that is `false` when the path was already registered.
-   * @param {CreateWorkspaceRequest} body - the folder path and optional title.
+   * flag that is `false` when the path was already registered. `projectId` adds
+   * the folder to that project, `null` says no project was chosen, and omitted
+   * lets the server suggest a project for a newly created workspace.
+   * @param {CreateWorkspaceRequest} body - the folder path, optional title and project choice.
    * @return {Observable<WorkspaceCreateValue>} the workspace and creation flag.
    * @method
    * @memberOf HarnessUiApi
    */
   createWorkspace(body: CreateWorkspaceRequest): Observable<WorkspaceCreateValue> {
     return this.http.post<WorkspaceCreateValue>(this.url('/workspaces'), body);
+  }
+
+  /**
+   * @description The project the server suggests for a folder path.
+   * @summary Calls `GET /host/directory/project-suggest` with the folder `path`;
+   * answers `{ projectId, reason }` (`reason` `folder` or `repository`), or
+   * `null` when the server suggests no project.
+   * @param {string} path - folder path on disk.
+   * @return {Observable<ProjectSuggestion | null>} the suggested project, or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  projectSuggestion(path: string): Observable<ProjectSuggestion | null> {
+    const params = withParam(new HttpParams(), 'path', path);
+    return this.http.get<ProjectSuggestion | null>(this.url('/host/directory/project-suggest'), { params });
   }
 
   /**
@@ -1404,6 +1422,70 @@ export class HarnessUiApi {
       { path, name },
       {
         responseType: 'text',
+      }
+    );
+  }
+
+  /**
+   * @description List one folder through the host directory routes.
+   * @summary Calls `GET /host/directory/list` with an optional absolute `path`;
+   * omitting it lets the server choose its configured root.
+   * @param {string} [path] - absolute directory to list.
+   * @return {Observable<WorkspacePickerListing>} the directory entries and caps.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryList(path?: string): Observable<WorkspacePickerListing> {
+    const params = withParam(new HttpParams(), 'path', path);
+    return this.http.get<WorkspacePickerListing>(this.url('/host/directory/list'), { params });
+  }
+
+  /**
+   * @description Create a folder inside an allowed host directory.
+   * @summary POSTs `{ path, name }` to `/host/directory/create` and reads
+   * the created absolute path as plain text.
+   * @param {string} path - parent directory chosen in the folder field.
+   * @param {string} name - new folder name within `path`.
+   * @return {Observable<string>} the absolute path of the created folder.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryCreate(path: string, name: string): Observable<string> {
+    return this.http.post(this.url('/host/directory/create'), { path, name }, { responseType: 'text' });
+  }
+
+  /**
+   * @description Whether the computer can open its own folder or file chooser.
+   * @summary Calls `GET /host/directory/pick` with an optional `kind`
+   * (`folder`, the default, or `file`); a remote device or a caller that is
+   * not at the computer receives `{ available: false }`.
+   * @param {"folder" | "file"} [kind] - what the chooser selects.
+   * @return {Observable<{ available: boolean }>} availability of the chooser.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryPickAvailable(kind?: 'folder' | 'file'): Observable<{ available: boolean }> {
+    const params = withParam(new HttpParams(), 'kind', kind);
+    return this.http.get<{ available: boolean }>(this.url('/host/directory/pick'), { params });
+  }
+
+  /**
+   * @description Open the folder or file chooser of the computer and wait for its answer.
+   * @summary POSTs `{ path, kind }` (optional existing absolute start path,
+   * `folder` when absent or `file`) to `/host/directory/pick`; `path` answers
+   * `null` when the person cancels.
+   * @param {string} [path] - existing absolute folder (or file for the `file` kind) to open at.
+   * @param {"folder" | "file"} [kind] - what the chooser selects; `folder` when absent.
+   * @return {Observable<{ path: string | null }>} chosen path, or `null`.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  hostDirectoryPick(path?: string, kind?: 'folder' | 'file'): Observable<{ path: string | null }> {
+    return this.http.post<{ path: string | null }>(
+      this.url('/host/directory/pick'),
+      {
+        ...(path === undefined ? {} : { path }),
+        ...(kind === undefined ? {} : { kind }),
       }
     );
   }

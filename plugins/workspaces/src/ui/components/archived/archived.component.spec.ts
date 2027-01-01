@@ -23,13 +23,6 @@ import { createHarnessApi } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import { stubInView } from "@harness/testing/in-view";
 
-// Only the question is replaced: the modules of a run are shared, and a toast mocked here would reach other specs.
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  presentModalConfirm,
-}));
-
 import type { DcfHarnessWorkspacesArchivedComponent as Archived } from "./archived.component";
 
 const NOW = 1700000000000;
@@ -63,6 +56,7 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
   let tell: (notice: HarnessNotice) => void;
   let see: (element: Element | null) => void;
   let toast: { success: Mock; error: Mock };
+  let presentModalConfirm: Mock;
   /** What the server has now, the most recent first. */
   let stored: Row[];
 
@@ -140,7 +134,10 @@ describe("DcfHarnessWorkspacesArchivedComponent", () => {
     ({ DcfHarnessWorkspacesArchivedComponent: Component } = await import("./archived.component"));
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The question is spied instead of mocking the shared module: the modules of a run are shared
+    // between the spec files of a worker, and a module mock would reach the specs that run later.
+    presentModalConfirm = vi.spyOn(await import("@decaf-ts/for-angular"), "presentModalConfirm") as unknown as Mock;
     presentModalConfirm.mockReset();
     see = stubInView();
     toast = {

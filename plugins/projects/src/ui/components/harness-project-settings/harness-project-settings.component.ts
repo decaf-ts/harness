@@ -558,14 +558,15 @@ export class HarnessProjectSettings implements IDecafComponent {
       });
   }
 
-  /** Registers the typed disk folder and adds it to the project. */
+  /** Registers the typed disk folder in this project. */
   addDiskFolder(): void {
     const path = this.diskPath().trim();
-    if (!path || this.addingFolder() || this.locked()) return;
+    const id = this.detailId();
+    if (!path || !id || this.addingFolder() || this.locked()) return;
     this.addingFolder.set(true);
     this.diskError.set("");
     this.api
-      .createWorkspace({ path })
+      .createWorkspace({ path, projectId: id })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (value) => {

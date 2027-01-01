@@ -112,11 +112,11 @@
   screen) and with all fields empty creates nothing; an existing account is told, creates nothing and lets the person
   finish. Rules and state live in `DcfHarnessOnboardingAccountService` (`plugins/core/src/ui/onboarding/onboarding-account.service.ts`),
   held by `OnboardingStepScope`. Its README.
-- `plugins/core/src/ui/components/folder-browser/`: `ngx-decaf-harness-folder-browser`, the shared server-side folder
-  browser (`GET /workspaces/picker/list`, `POST /workspaces/picker/create`), texts under `folder.*` in core i18n.
 - `plugins/core/src/ui/components/folder-field/`: `ngx-decaf-harness-folder-field`, the shared form field for a folder of
-  the server (typed path or browser); it does not know what the folder is for. Used by the workspace step, the
-  new-workspace dialog, the global folder row and the work folder field.
+  the server; it wraps the library `ngx-decaf-folder-input` (typed path, folder tree, computer chooser) with the host
+  directory routes (`GET /host/directory/list`, `POST /host/directory/create`, `GET`/`POST /host/directory/pick`) and the
+  library texts under `component.folder_input.*` in core i18n. It does not know what the folder is for. Used by the
+  workspace step, the new-workspace dialog, the global folder row and the work folder field.
 - `plugins/core/src/ui/components/home-row/`: `ngx-decaf-harness-home-row`, the row of the global folder of the harness
   (`GET`/`PUT /harness-home`), shared by the general-settings onboarding step and Settings > General (drawn as the `above`
   component of the General preferences group in `settings-tabs.ts`): closed with the current path and "Alterar" (no button

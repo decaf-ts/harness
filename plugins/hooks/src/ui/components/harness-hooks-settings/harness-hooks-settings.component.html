@@ -200,7 +200,7 @@
   </ngx-decaf-harness-settings-card>
 
   @if (!loading() && !failed()) {
-    <ngx-decaf-harness-settings-card title="settings.hooks.manage.legacyGroup">
+    <ngx-decaf-harness-settings-card [title]="'settings.hooks.manage.legacyGroup' | translate">
       @if (legacy().length) {
         <ngx-decaf-harness-settings-rows #list [rows]="legacy()" data-testid="hooks-legacy">
           @for (candidate of legacy() | slice: 0 : list.count(); track candidate.candidateId) {

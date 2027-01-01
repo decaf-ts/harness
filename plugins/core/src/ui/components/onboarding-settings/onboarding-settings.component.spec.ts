@@ -31,7 +31,30 @@ import { onboardingSettingsTheme } from './theme';
 
 const TRANSLATIONS = {
   onboarding: en.onboarding,
-  folder: en.folder,
+  component: {
+    folder_input: {
+      field: 'Folder',
+      pick: 'Choose on this computer',
+      browse: 'Browse folders',
+      path: 'Folder path',
+      panel: 'Folders',
+      up: 'Up one folder',
+      loading: 'Loading folders…',
+      failed: 'Could not list folders.',
+      retry: 'Retry',
+      empty: 'No folders here.',
+      truncated: 'Only the first {count} folders are shown.',
+      use: 'Use this folder',
+      new_folder: 'New folder',
+      new_folder_name: 'New folder name',
+      create: 'Create folder',
+      cancel: 'Cancel',
+      enter: 'Open {name}',
+      chosen: 'Folder chosen: {name}',
+      created: 'Folder created: {name}',
+      git: 'Git',
+    },
+  },
   harness: {
     workspace: {
       approval: {
@@ -155,7 +178,7 @@ describe('DcfHarnessOnboardingSettingsComponent', () => {
   const root = (fixture: ReturnType<typeof mount>): HTMLElement => fixture.nativeElement as HTMLElement;
 
   function input(fixture: ReturnType<typeof mount>, testId: string): HTMLInputElement {
-    const element = root(fixture).querySelector<HTMLInputElement>(`ngx-decaf-input[data-testid="${testId}"] input`);
+    const element = root(fixture).querySelector<HTMLInputElement>(`[data-testid="${testId}"] input`);
     expect(element, `input ${testId}`).toBeTruthy();
     return element!;
   }
@@ -170,9 +193,10 @@ describe('DcfHarnessOnboardingSettingsComponent', () => {
 
     expect(input(fixture, 'onboarding-settings-workfolder').value).toBe('docs/ai');
     expect(
-      root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-helper"]')?.textContent
+      root(fixture).querySelector('[data-testid="onboarding-settings-workfolder"]')?.textContent
     ).toContain('Created when the AI first writes there.');
-    expect(root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-choose"]')).toBeNull();
+    expect(root(fixture).querySelector('[data-folder-toggle]')).toBeNull();
+    expect(root(fixture).querySelector('[data-folder-pick]')).toBeNull();
     const row = root(fixture).querySelector('ngx-decaf-harness-home-row');
     expect(row, 'global folder row').toBeTruthy();
     expect(row?.querySelector('[data-testid="home-path"]')?.textContent?.trim()).toBe('/home/voce/.decaf-harness');
@@ -192,18 +216,19 @@ describe('DcfHarnessOnboardingSettingsComponent', () => {
 
     await expect(service.complete()).resolves.toBe(false);
     fixture.detectChanges();
+    fixture.detectChanges();
 
-    const error = root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-error"]');
+    const folderField = root(fixture).querySelector('[data-testid="onboarding-settings-workfolder"]')!;
+    const error = folderField.querySelector('[role="alert"]');
     expect(error?.textContent).toContain('Use a relative path inside the workspace.');
     const field = input(fixture, 'onboarding-settings-workfolder');
     expect(field.getAttribute('aria-invalid')).toBe('true');
     const describedBy = (field.getAttribute('aria-describedby') ?? '').split(/\s+/).filter(Boolean);
-    const errorId = error?.querySelector('[role="alert"]')?.id;
-    const helperId = root(fixture).querySelector('[data-testid="onboarding-settings-workfolder-helper"]')?.id;
-    expect(describedBy).toEqual([errorId, helperId]);
+    expect(describedBy).toHaveLength(2);
+    expect(describedBy[0]).toBe(error?.id);
     for (const id of describedBy) expect(root(fixture).querySelector(`[id="${id}"]`), String(id)).toBeTruthy();
     expect(core.requestFocus).toHaveBeenLastCalledWith(
-      'ngx-decaf-input[data-testid="onboarding-settings-workfolder"] input'
+      'ngx-decaf-folder-input[data-testid="onboarding-settings-workfolder"] input'
     );
     expect(saveGeneral).not.toHaveBeenCalled();
   });

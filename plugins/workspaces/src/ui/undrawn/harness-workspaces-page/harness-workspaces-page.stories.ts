@@ -215,11 +215,11 @@ export const NewWorkspaceDialog: Story = {
     });
     await userEvent.click(open);
     await waitFor(() => expect(canvasElement.querySelector('[data-testid="new-workspace-form"]')).not.toBeNull());
-    const browse = canvasElement.querySelector('[data-testid="new-workspace-path-choose"] button') as HTMLButtonElement;
+    const browse = canvasElement.querySelector('[data-folder-toggle] button') as HTMLButtonElement;
     await userEvent.click(browse);
     await waitFor(() => {
-      expect(canvasElement.querySelector('[data-testid="folder-browser"]')).not.toBeNull();
-      expect(canvasElement.querySelector('[data-testid="folder-browser-entry-ops-hub"]')).not.toBeNull();
+      expect(canvasElement.querySelector('[data-folder-panel]')).not.toBeNull();
+      expect(canvasElement.querySelector('[data-folder-row="/workspaces/ops-hub"]')).not.toBeNull();
     });
   },
 };

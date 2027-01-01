@@ -84,7 +84,7 @@ export class DcfHarnessWorkspacesOnboardingService extends OnboardingStepState {
 
   /** Asks the window to move the focus to the folder field. */
   private focusFolder(): void {
-    this.requestFocus('ngx-decaf-input[data-testid="onboarding-workspace-folder"] input');
+    this.requestFocus('ngx-decaf-folder-input[data-testid="onboarding-workspace-folder"] input');
   }
 
   /**

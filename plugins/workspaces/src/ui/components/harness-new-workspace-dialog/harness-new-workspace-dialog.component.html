@@ -1,88 +1,86 @@
-@if (open()) {
-  <div popover="manual" [class]="theme.overlay" role="presentation" (click)="handleOverlayClick($event)">
-    <section
-      [class]="theme.dialog"
-      role="dialog"
-      aria-modal="true"
-      tabindex="-1"
-      [attr.aria-labelledby]="dialogTitleId()"
-      data-testid="new-workspace-form"
-      (keydown)="handleDialogKeydown($event)"
-    >
-      <h2 [id]="dialogTitleId()" [class]="theme.title">
-        {{ 'harness.workspaces.createTitle' | translate }}
-      </h2>
-      <p [class]="theme.hint">
-        {{ 'harness.workspaces.createHint' | translate }}
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.workspaces.createTitle' | translate"
+  [description]="'harness.workspaces.createHint' | translate"
+  [closeDisabled]="creating()"
+  (closeEvent)="handleCancel()"
+>
+  <div [class]="theme.body + ' ' + className()" data-testid="new-workspace-form">
+    @if (createError(); as message) {
+      <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="new-workspace-error">
+        {{ message }}
       </p>
-      @if (createError(); as message) {
-        <p [class]="theme.error" role="alert" aria-live="assertive" data-testid="new-workspace-error">
-          {{ message }}
+    }
+    <div [class]="theme.field">
+      <ngx-decaf-harness-folder-field
+        [label]="'harness.workspaces.field.path'"
+        [placeholder]="'harness.workspaces.field.pathPlaceholder'"
+        [required]="true"
+        [testId]="'new-workspace-path'"
+        [value]="newPath()"
+        [errorText]="pathMissing() ? ('harness.workspaces.field.pathRequired' | translate) : ''"
+        (inputEvent)="handlePathInput($event.value)"
+        (changeEvent)="handlePathCommit($event.value)"
+      ></ngx-decaf-harness-folder-field>
+    </div>
+    <div [class]="theme.field">
+      <ngx-decaf-label
+        [for]="titleInputId()"
+        [label]="'harness.workspaces.field.title' | translate"
+      ></ngx-decaf-label>
+      <ngx-decaf-input
+        [for]="titleInputId()"
+        [name]="titleInputId()"
+        type="text"
+        data-testid="new-workspace-title"
+        [value]="newTitle()"
+        [placeholder]="'harness.workspaces.field.titlePlaceholder' | translate"
+        (inputEvent)="newTitle.set(($event.value ?? '').toString())"
+      ></ngx-decaf-input>
+    </div>
+    <div [class]="theme.field">
+      <ngx-decaf-select
+        [for]="projectSelectId()"
+        [name]="projectSelectId()"
+        [label]="'harness.workspaces.field.project'"
+        data-testid="new-workspace-project"
+        [options]="projectOptions()"
+        [value]="newProjectId()"
+        [placeholder]="'harness.workspaces.field.project' | translate"
+        [translatable]="false"
+        (changeEvent)="handleProjectChange($event.value)"
+      ></ngx-decaf-select>
+      @if (projectSuggestionNote(); as note) {
+        <p
+          [class]="theme.hint"
+          role="status"
+          aria-live="polite"
+          data-testid="new-workspace-project-note"
+        >
+          {{ note }}
         </p>
       }
-      <div [class]="theme.field">
-        <ngx-decaf-harness-folder-field
-          [label]="'harness.workspaces.field.path'"
-          [placeholder]="'harness.workspaces.field.pathPlaceholder'"
-          [required]="true"
-          [testId]="'new-workspace-path'"
-          [value]="newPath()"
-          [errorText]="pathMissing() ? ('harness.workspaces.field.pathRequired' | translate) : ''"
-          [browserOpen]="browseOpen()"
-          (browserOpenChange)="browseOpen.set($event)"
-          (inputEvent)="handlePathInput($event.value)"
-        ></ngx-decaf-harness-folder-field>
-      </div>
-      <div [class]="theme.field">
-        <ngx-decaf-label
-          [for]="titleInputId()"
-          [label]="'harness.workspaces.field.title' | translate"
-        ></ngx-decaf-label>
-        <ngx-decaf-input
-          [for]="titleInputId()"
-          [name]="titleInputId()"
-          type="text"
-          data-testid="new-workspace-title"
-          [value]="newTitle()"
-          [placeholder]="'harness.workspaces.field.titlePlaceholder' | translate"
-          (inputEvent)="newTitle.set(($event.value ?? '').toString())"
-        ></ngx-decaf-input>
-      </div>
-      <div [class]="theme.field">
-        <ngx-decaf-select
-          [for]="projectSelectId()"
-          [name]="projectSelectId()"
-          [label]="'harness.workspaces.field.project'"
-          data-testid="new-workspace-project"
-          [options]="projectOptions()"
-          [value]="newProjectId()"
-          [placeholder]="'harness.workspaces.field.project' | translate"
-          [translatable]="false"
-          (changeEvent)="newProjectId.set(($event.value ?? '').toString())"
-        ></ngx-decaf-select>
-      </div>
-
-      <div [class]="theme.actions">
-        <ngx-decaf-button
-          type="button"
-          color="primary"
-          fill="solid"
-          data-testid="new-workspace-submit"
-          [attr.aria-busy]="creating() ? true : null"
-          (clickEvent)="handleSubmit()"
-        >
-          {{ 'harness.workspaces.field.create' | translate }}
-        </ngx-decaf-button>
-        <ngx-decaf-button
-          type="button"
-          color="default"
-          fill="outline"
-          data-testid="new-workspace-cancel"
-          (clickEvent)="handleCancel()"
-        >
-          {{ 'harness.common.cancel' | translate }}
-        </ngx-decaf-button>
-      </div>
-    </section>
+    </div>
   </div>
-}
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="default"
+      fill="outline"
+      data-testid="new-workspace-cancel"
+      (clickEvent)="handleCancel()"
+    >
+      {{ 'harness.common.cancel' | translate }}
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      fill="solid"
+      data-testid="new-workspace-submit"
+      [attr.aria-busy]="creating() ? true : null"
+      (clickEvent)="handleSubmit()"
+    >
+      {{ 'harness.workspaces.field.create' | translate }}
+    </ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

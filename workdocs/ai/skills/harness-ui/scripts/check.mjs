@@ -773,7 +773,7 @@ async function runCli(argv) {
     reported.push(entry);
   }
   if (skipped === 'missing') {
-    console.log('ui-skill: generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR or run npm run lib:sync)');
+    console.log('ui-skill: generator not found; generated-file comparison skipped (set DECAF_FOR_ANGULAR_DIR)');
   }
   for (const entry of reported) console.error(formatIssue(entry));
   if (reported.length === 0) console.log(`harness-ui check passed: ${Object.keys(api).length} components known; ${kept} pending case(s) kept`);

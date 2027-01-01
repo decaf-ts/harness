@@ -269,6 +269,35 @@ describe('DcfHarnessProvidersModelsComponent', () => {
     await refused('beta', '0', 'contextWindow', text.invalidTokens);
   });
 
+  it('keeps a typed price, 0 included, and refuses one price alone', async () => {
+    setup();
+    await mount();
+    await click('provider-models-add');
+    const field = (name: string) => find<HTMLInputElement>(`[data-testid="provider-model-window"] input[name="${name}"]`)!;
+    await until(() => expect(field('inputPerMillion')).not.toBeNull());
+    const label = (name: string) => field(name).closest('ngx-decaf-crud-field')!.textContent;
+    expect(label('inputPerMillion')).toContain(text.modelInputPrice);
+    expect(label('outputPerMillion')).toContain(text.modelOutputPrice);
+    expect(label('currency')).toContain(text.modelCurrency);
+    type(field('id'), 'priced');
+    type(field('inputPerMillion'), '0.15');
+    await click('provider-model-save');
+    await until(() => expect(label('outputPerMillion')).toContain(text.bothPrices));
+    expect(transport['update']).not.toHaveBeenCalled();
+    // The other side: an output price alone refuses the empty input field.
+    type(field('inputPerMillion'), '');
+    type(field('outputPerMillion'), '0');
+    await click('provider-model-save');
+    await until(() => expect(label('inputPerMillion')).toContain(text.bothPrices));
+    expect(transport['update']).not.toHaveBeenCalled();
+    type(field('inputPerMillion'), '0.15');
+    await click('provider-model-save');
+    await vi.waitFor(() => expect(transport['update']).toHaveBeenCalled());
+    expect(transport['update'].mock.calls[0][1]).toMatchObject({
+      models: [{ id: 'alpha' }, { id: 'priced', inputPerMillion: 0.15, outputPerMillion: 0, currency: 'USD' }],
+    });
+  });
+
   it('C65 adds what the provider lists', async () => {
     transport['models'].mockResolvedValueOnce({ supported: true, models: [{ id: 'alpha', contextWindow: 9 }, { id: 'gamma' }] });
     setup();

@@ -2240,7 +2240,7 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
       allWorkspaces.push(created);
       return of({ workspace: created, created: true });
     },
-    workspacePickerList: (path?: string) =>
+    hostDirectoryList: (path?: string) =>
       of({
         path: path ?? '/workspaces',
         entries: [
@@ -2250,7 +2250,8 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
         ],
         truncated: false,
       }),
-    workspacePickerCreate: (path: string, name: string) => of(`${path.replace(/\/+$/, '')}/${name}`),
+    hostDirectoryCreate: (path: string, name: string) => of(`${path.replace(/\/+$/, '')}/${name}`),
+    projectSuggestion: () => of(null),
     workspaceFileMeta: (_workspaceId: string, query: { path?: string } = {}) => {
       const path = query.path && query.path.length ? query.path : 'README.md';
       const directory = Object.values(WORKSPACE_DIRECTORIES)

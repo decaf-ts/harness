@@ -39,6 +39,9 @@
   or off, replaces it: the environment provider is not listed, and a stored default, last used model or
   session that names it reads as the stored one, with nothing rewritten. The plugin tells the selector each
   address (`setStoredAddress`).
+- A model price is `inputPerMillion`, `outputPerMillion`, `currency` of the record: both or none, `0` is a
+  price. `ProvidersService` hands typed and catalog prices to `CostService.setModelPrices`; the precedence is
+  decided there, never here. The public catalog is matched by address only (`backend/services/price-catalog.ts`).
 - The order of `models` is the preference: the server sets `defaultModel` to the first enabled one.
 - A save calls the provider only when the address, protocol or key changes.
 - Forms are models drawn by the library `ngx-decaf-crud-form`; a `theme.ts` holds only what no component gives. Default values are `DEFAULT_CUSTOM_PROVIDER`.

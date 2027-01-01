@@ -65,8 +65,9 @@ and branch coordination live outside it.
   message keeps its own model and mode. The undrawn `harness-workspaces-page` and `harness-workspace-session`
   screens live in `src/ui/undrawn/`. Files, git and terminal ask the page through `HARNESS_WORKSPACE_PAGE`.
 - **First-workspace onboarding step** — `workspaces.onboarding` (slot `onboarding.step`, order 30, skippable): picks a
-  folder through the shared core folder field (`ngx-decaf-harness-folder-field`) and its folder browser (breadcrumb, Git
-  badges from the server, inline new folder, keyboard navigation), names it from the folder until a name is typed and
+  folder through the shared core folder field (`ngx-decaf-harness-folder-field`) and its folder tree over the host directory
+  routes (breadcrumb, Git badges from the server, inline new folder, keyboard navigation), names it from the folder until a
+  name is typed and
   creates the workspace, then leaves for `/workspace/<id>`; skipping creates nothing and opens Home. Rules live in
   `DcfHarnessWorkspacesOnboardingService`.
 - **Slots of the Workspace page** — `src/ui/slots.ts` declares where the panels of other plugins go: an action in the top

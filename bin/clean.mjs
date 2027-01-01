@@ -16,7 +16,7 @@
  * Usage: `npm run clean` (both groups), `npm run clean -- --light` (light
  * only), `--dry-run` (list each entry with its size, remove nothing).
  *
- * Never removes installers at `desktop/*.deb`, the packages of `node_modules`, `angular-lib`,
+ * Never removes installers at `desktop/*.deb`, the packages of `node_modules`,
  * `lib`, `dist`, `workdocs/**`, `graphify-out`, `.codegraph`, worktrees, env
  * files, the harness homes, any versioned file (git is asked per target inside
  * the repository) or the contents of a symbolic link (links are not followed).
@@ -74,7 +74,6 @@ const TEMP_PREFIXES = [
   "harness-",
   "hook-store-",
   "init-env-test-",
-  "integrations-sync-",
   "jest_",
   "ng-serve-block-",
   "ng-serve-test-",

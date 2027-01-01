@@ -105,21 +105,29 @@
     "unsaved": "There is a folder change not saved. Press Save or Cancel.",
     "returnsEarlier": "Going back to {path}: the older content of that folder is kept beside it as {path}.previous-<date>; nothing is deleted."
   },
-  "folder": {
-    "title": "Choose a folder",
-    "up": "Up one folder",
-    "path": "Folder path",
-    "list": "Folders",
-    "git": "Git",
-    "empty": "No folders here.",
-    "loading": "Loading folders…",
-    "truncated": "Only the first {count} folders are shown.",
-    "newFolder": "New folder",
-    "newName": "New folder name",
-    "create": "Create folder",
-    "cancel": "Cancel",
-    "use": "Use this folder",
-    "choose": "Choose"
+  "component": {
+    "folder_input": {
+      "field": "Folder",
+      "pick": "Choose folder",
+      "browse": "Browse folders",
+      "path": "Folder path",
+      "panel": "Folders",
+      "up": "Up one folder",
+      "loading": "Loading folders…",
+      "failed": "Could not load the folders.",
+      "retry": "Try again",
+      "empty": "No folders here.",
+      "truncated": "Only the first {count} folders are shown.",
+      "use": "Use this folder",
+      "new_folder": "New folder",
+      "new_folder_name": "New folder name",
+      "create": "Create folder",
+      "cancel": "Cancel",
+      "enter": "Open {name}",
+      "chosen": "Folder chosen: {name}",
+      "created": "Folder created: {name}",
+      "git": "Git"
+    }
   },
   "shortcuts": {
     "search": "Search by name, or press the keys",

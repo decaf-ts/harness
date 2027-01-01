@@ -464,6 +464,17 @@ describe("remote access setting", () => {
           expect([200, 404], `${route.method} ${route.path} device=${streamed}`).toContain(streamed);
           continue;
         }
+        // The chooser opens a window on the screen of the computer, so no device may ask for it.
+        // The computer is not asked here either: it would open that window during the test.
+        if (route.method === "POST" && route.path.endsWith("/host/directory/pick")) {
+          const refused = await probe({ port: booted.entryPort }, route.method, target, {
+            viaEntry: true,
+            cookie,
+            body,
+          });
+          expect(refused, `${route.method} ${route.path}`).toBe(403);
+          continue;
+        }
         const computer = await probe({ port: 0, base: booted.base }, route.method, path === "/" ? "/" : path, { body });
         await ensureRemoteOn();
         let deviceStatus = await probe({ port: booted.entryPort }, route.method, target, {

@@ -6,6 +6,8 @@ import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { DcfRendererComponent, I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
+import { of } from "rxjs";
+import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import en from "../i18n/en.json";
@@ -48,10 +50,18 @@ async function open() {
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       provideRouter([]),
       { provide: SKILL_LIBRARY_TRANSPORT, useValue: transport },
+      { provide: HarnessUiApi, useValue: { hostDirectoryPickAvailable: () => of({ available: false }) } },
     ],
   });
   const translate = TestBed.inject(TranslateService);
-  translate.setTranslation("en", en);
+  translate.setTranslation("en", {
+    ...en,
+    settings: {
+      ...en.settings,
+      item: { addFolder: "Add folder", removeFolder: "Remove folder {path}" },
+    },
+    component: { folder_input: { field: "Folder field" } },
+  });
   translate.use("en");
   const Layout = await new SkillsPlugin().layout();
   // The engine keeps the injector of the first screen it drew, destroyed when another spec file drew it: the toast needs a live one.
@@ -59,7 +69,7 @@ async function open() {
   fixture = TestBed.createComponent(DcfRendererComponent);
   fixture.componentRef.setInput("model", new Layout());
   document.body.appendChild(fixture.nativeElement);
-  await until(() => expect(find('input[name="customRoots"]')).not.toBeNull());
+  await until(() => expect(find('[data-testid="settings-folder-root-0"] input')).not.toBeNull());
   await until(() => expect(find('[data-testid="skills-row"]')).not.toBeNull());
   await settle();
   return transport;
@@ -85,7 +95,8 @@ describe("skills section of the settings", () => {
     expect(list.querySelector('.dcf-card ion-list [data-testid="skills-row"]')).not.toBeNull();
     expect(preferences.querySelector('.dcf-card [data-testid="crud-form"]')).not.toBeNull();
     expect(all("section.border")).toHaveLength(0);
-    expect(find<HTMLInputElement>('input[name="customRoots"]')!.value).toBe("/a, /b");
+    expect(find<HTMLInputElement>('[data-testid="settings-folder-root-0"] input')!.value).toBe("/a");
+    expect(find<HTMLInputElement>('[data-testid="settings-folder-root-1"] input')!.value).toBe("/b");
     expect(document.body.textContent).not.toContain("settings.");
 
     const count = (): string => list.querySelector("ngx-decaf-card-description")!.textContent!.trim();
@@ -105,17 +116,17 @@ describe("skills section of the settings", () => {
     await until(() => expect(transport.refreshSkillLibrary).toHaveBeenCalledOnce());
 
     // Saving, in the same screen: the library engine keeps the injector of the first one it drew.
-    const roots = find<HTMLInputElement>('input[name="customRoots"]')!;
-    roots.value = "/x, /y,";
+    const roots = find<HTMLInputElement>('[data-testid="settings-folder-root-0"] input')!;
+    roots.value = "/x";
     roots.dispatchEvent(new Event("input", { bubbles: true }));
     roots.dispatchEvent(new Event("change", { bubbles: true }));
     fixture.detectChanges();
     expect(find('[data-testid="submit-btn"]')).toBeNull();
     await until(() =>
-      expect(transport.saveSkillPreferences).toHaveBeenCalledWith({ ...stored, customRoots: ["/x", "/y"] })
+      expect(transport.saveSkillPreferences).toHaveBeenCalledWith({ ...stored, customRoots: ["/x", "/b"] })
     );
     // The form is not drawn again after a save: what is in the field stays.
-    expect(find<HTMLInputElement>('input[name="customRoots"]')).toBe(roots);
+    expect(find<HTMLInputElement>('[data-testid="settings-folder-root-0"] input')).toBe(roots);
     await settle();
   });
 });

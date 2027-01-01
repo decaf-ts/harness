@@ -5,10 +5,10 @@ window (slot `onboarding.step`, panel `workspaces.onboarding`, order 30, skippab
 draws the title, the description, the buttons ("Next"/"Próximo" on this step, Skip) and the status
 line; this component draws only the fields.
 
-- The required folder field is the core `ngx-decaf-harness-folder-field`: "Choose" opens the shared
-  `ngx-decaf-harness-folder-browser` below the row and closes it when pressed again; "Use this
-  folder" fills the field and moves focus to the input. Escape closes the browser alone and returns
-  focus to "Choose"; typing an existing folder moves the list.
+- The required folder field is the core `ngx-decaf-harness-folder-field`, which draws the library
+  `ngx-decaf-folder-input`: its chevron opens the folder tree over the host directory routes (enter,
+  up, new folder, "Use this folder" fills the field and moves focus to the input; Escape closes the
+  tree alone) and the chooser button appears when the server reports the computer chooser available.
 - With an empty folder Next marks the field (`onboarding.workspace.folder.empty`) and
   stays. A refused folder keeps the values and says why under the field. The helper under the field
   says a workspace can be created later on the home screen.

@@ -1,58 +1,22 @@
 <div [class]="resolvedTheme().root">
-  @if (label()) {
-    <ngx-decaf-label [for]="inputId()" [label]="label()" [required]="required()"></ngx-decaf-label>
-  }
-  <div [class]="resolvedTheme().row">
-    <div [class]="resolvedTheme().input">
-      <ngx-decaf-input
-        [for]="inputId()"
-        [name]="name() || inputId()"
-        type="text"
-        [attr.data-testid]="testId()"
-        [value]="text()"
-        [placeholder]="placeholder()"
-        [required]="required()"
-        [disabled]="disabled()"
-        [readonly]="resolvedReadonly()"
-        [error]="invalid()"
-        [ariaDescribedBy]="describedBy()"
-        (inputEvent)="handleInput($event.value)"
-        (changeEvent)="handleChange($event.value)"
-        (focusout)="formControl()?.markAsTouched()"
-      ></ngx-decaf-input>
-    </div>
-    @if (browse()) {
-      <ngx-decaf-button
-        type="button"
-        fill="outline"
-        [attr.data-testid]="testId() + '-choose'"
-        [className]="resolvedTheme().button"
-        [disabled]="disabled() || resolvedReadonly()"
-        [ariaExpanded]="browserOpen()"
-        (clickEvent)="toggleBrowser()"
-      >
-        {{ "folder.choose" | translate }}
-      </ngx-decaf-button>
-    }
-  </div>
-  @if (helperText(); as helper) {
-    <p [class]="resolvedTheme().helper" [id]="helperDomId()" [attr.data-testid]="testId() + '-helper'">
-      {{ helper | translate }}
-    </p>
-  }
-  @if (message(); as text) {
-    <ngx-decaf-field-error
-      [error]="text"
-      [errorId]="errorDomId()"
-      [attr.data-testid]="testId() + '-error'"
-    ></ngx-decaf-field-error>
-  }
-  @if (browse() && browserOpen()) {
-    <ngx-decaf-harness-folder-browser
-      [class]="resolvedTheme().browser"
-      [path]="startPath() ?? text()"
-      (useEvent)="handleUseFolder($event)"
-      (closeEvent)="handleBrowserClose()"
-    ></ngx-decaf-harness-folder-browser>
-  }
+  <ngx-decaf-folder-input
+    [attr.data-testid]="testId()"
+    [value]="text()"
+    [label]="label()"
+    [placeholder]="placeholder()"
+    [helperText]="helperText()"
+    [required]="required()"
+    [disabled]="disabled()"
+    [readonly]="resolvedReadonly()"
+    [error]="invalid()"
+    [browse]="browse()"
+    [startPath]="treeStartPath()"
+    [rootPath]="rootPath()"
+    [theme]="libraryTheme()"
+    [handlers]="folderHandlers()"
+    (inputEvent)="handleInput($event)"
+    (changeEvent)="handleChange($event)"
+    (folderChosenEvent)="handleFolderChosen($event)"
+    (blurEvent)="handleBlur()"
+  ></ngx-decaf-folder-input>
 </div>

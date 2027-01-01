@@ -63,10 +63,11 @@ export class SkillSettings extends Model {
 
   /** Absolute custom skill folders: a list in the row, comma-separated text in the form. */
   @prop()
-  @uielement("ngx-decaf-crud-field", {
+  @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.skills.customRoots.label",
     helperText: "settings.skills.customRoots.description",
     type: "text",
+    kind: "folders",
   })
   customRoots: string | string[] = "";
 

@@ -220,6 +220,7 @@ import {
 } from "./patch";
 import { jsonEqual } from "../plugins/config";
 import { resolveHostConfig } from "./host/config";
+import { endDirectoryPickers } from "./host/DirectoryPickService";
 import {
   AgentDefaultModelRegistry,
   type AgentDefaultModelConfig,
@@ -3174,6 +3175,7 @@ export async function bootstrapHarnessServer(
     },
     async close(): Promise<void> {
       stopTicketEvents();
+      endDirectoryPickers();
       await stopBoardSync();
       recoveryStopped = true;
       if (recoveryTimer) {

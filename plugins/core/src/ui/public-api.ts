@@ -70,11 +70,9 @@ export type {
   IHarnessOnboardingWizardTheme,
 } from "./components/onboarding/theme";
 export { DcfHarnessFolderFieldComponent } from "./components/folder-field/folder-field.component";
+export type { FolderFieldKind } from "./components/folder-field/folder-field.component";
 export { folderFieldTheme } from "./components/folder-field/theme";
 export type { IFolderFieldTheme } from "./components/folder-field/theme";
-export { DcfHarnessFolderBrowserComponent } from "./components/folder-browser/folder-browser.component";
-export { folderBrowserTheme } from "./components/folder-browser/theme";
-export type { FolderBrowserEntry, FolderBrowserListing, IFolderBrowserTheme } from "./components/folder-browser/theme";
 export { DcfHarnessHomeRowComponent } from "./components/home-row/home-row.component";
 export { harnessHomeRowTheme } from "./components/home-row/theme";
 export type { HomeRowErrorText, IHarnessHomeRowTheme } from "./components/home-row/theme";

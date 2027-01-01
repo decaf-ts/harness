@@ -163,6 +163,7 @@ export class MemorySettings extends Model {
     label: "settings.memory.skillsCustomRoot.label",
     helperText: "settings.memory.skillsCustomRoot.description",
     type: "text",
+    kind: "folder",
   })
   skillsCustomRoot!: string;
 

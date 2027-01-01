@@ -16,16 +16,6 @@ import { createHarnessApi, taskView, workspaceView } from "@harness/testing/harn
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 import en from "../../i18n/en.json";
 
-const { presentModalConfirm, getNgxToast, toast } = vi.hoisted(() => {
-  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
-  return { presentModalConfirm: vi.fn(), getNgxToast: vi.fn(() => toast), toast };
-});
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  presentModalConfirm,
-  getNgxToast,
-}));
-
 import type { DcfHarnessGitWorktreesComponent as Worktrees } from "./worktrees.component";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 
@@ -47,6 +37,8 @@ describe("DcfHarnessGitWorktreesComponent", () => {
   let DcfHarnessGitWorktreesComponent: typeof Worktrees;
   let api: Record<HarnessApiMethod, Mock> & { deleteWorkspace: Mock };
   let transport: Record<string, Mock>;
+  let presentModalConfirm: Mock;
+  const toast = { success: vi.fn(), error: vi.fn(), info: vi.fn() };
   let fixture: ComponentFixture<Worktrees>;
 
   beforeAll(async () => {
@@ -76,7 +68,12 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     ownCommits: 0,
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The question and the toasts are spied instead of mocking the shared module: the modules of a
+    // run are shared between the spec files of a worker, and a module mock would reach the specs that run later.
+    const forAngular = await import("@decaf-ts/for-angular");
+    presentModalConfirm = vi.spyOn(forAngular, "presentModalConfirm") as unknown as Mock;
+    vi.spyOn(forAngular, "getNgxToast").mockReturnValue(toast as never);
     presentModalConfirm.mockReset();
     toast.success.mockReset();
     toast.error.mockReset();

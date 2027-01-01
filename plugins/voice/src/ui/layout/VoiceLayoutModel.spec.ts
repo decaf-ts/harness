@@ -92,6 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   close();
+  delete (document as unknown as { hidden?: boolean }).hidden;
   vi.unstubAllGlobals();
 });
 

@@ -8,8 +8,6 @@
       [testId]="'onboarding-workspace-folder'"
       [value]="service.folder()"
       [errorText]="service.error() ? ((service.error()?.key ?? '') | translate: (service.error()?.params ?? {})) : ''"
-      [browserOpen]="browserOpen()"
-      (browserOpenChange)="browserOpen.set($event)"
       (inputEvent)="handleFolderInput($event.value)"
     ></ngx-decaf-harness-folder-field>
   </div>

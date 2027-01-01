@@ -135,6 +135,14 @@ export class BrowserSettingsService extends Service {
   }
 
   /**
+   * @description Folder `outputDir` must stay inside.
+   * @return {string} absolute folder of the browser plugin data.
+   */
+  outputDirRoot(): string {
+    return this.dataDir || resolveBrowserConfig().dataDir;
+  }
+
+  /**
    * @description Read the settings.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<IBrowserSettings>} the defaults merged with the persisted row.

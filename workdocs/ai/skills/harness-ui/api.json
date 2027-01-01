@@ -4304,35 +4304,6 @@
     },
     "internal": true
   },
-  "ngx-decaf-harness-folder-browser": {
-    "class": "DcfHarnessFolderBrowserComponent",
-    "entry": "core",
-    "file": "plugins/core/src/ui/components/folder-browser/folder-browser.component.ts",
-    "inputs": {
-      "newFolderName": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "path": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      }
-    },
-    "outputs": {
-      "closeEvent": {
-        "type": "void"
-      },
-      "newFolderNameChange": {
-        "type": "string"
-      },
-      "useEvent": {
-        "type": "string"
-      }
-    },
-    "internal": true
-  },
   "ngx-decaf-harness-folder-field": {
     "class": "DcfHarnessFolderFieldComponent",
     "entry": "core",
@@ -4381,11 +4352,6 @@
       "browse": {
         "type": "boolean",
         "default": "true",
-        "required": false
-      },
-      "browserOpen": {
-        "type": "boolean",
-        "default": "false",
         "required": false
       },
       "checked": {
@@ -4543,6 +4509,11 @@
         "default": null,
         "required": false
       },
+      "kind": {
+        "type": "FolderFieldKind",
+        "default": "\"folder\"",
+        "required": false
+      },
       "label": {
         "type": "string | undefined",
         "default": null,
@@ -4693,6 +4664,11 @@
         "default": null,
         "required": false
       },
+      "rootPath": {
+        "type": "string",
+        "default": null,
+        "required": false
+      },
       "route": {
         "type": "string",
         "default": null,
@@ -4787,9 +4763,6 @@
     "outputs": {
       "blurEvent": {
         "type": "FocusEvent"
-      },
-      "browserOpenChange": {
-        "type": "boolean"
       },
       "changeEvent": {
         "type": "InputChangeEventDetail | { value: (string | number)[]; }"
@@ -6438,7 +6411,7 @@
         "type": "number"
       },
       "statsEvent": {
-        "type": "{ readonly added: number; readonly removed: number; }"
+        "type": "{ readonly added: number; readonly removed: number }"
       }
     },
     "internal": true
@@ -9854,6 +9827,11 @@
         "default": null,
         "required": false
       },
+      "rootPath": {
+        "type": "string | (() => string)",
+        "default": null,
+        "required": false
+      },
       "rows": {
         "type": "number",
         "default": null,
@@ -9866,6 +9844,11 @@
       },
       "startEmpty": {
         "type": "boolean",
+        "default": null,
+        "required": false
+      },
+      "startPath": {
+        "type": "string",
         "default": null,
         "required": false
       },

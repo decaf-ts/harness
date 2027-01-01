@@ -15,7 +15,7 @@
       },
       "customRoots": {
         "label": "Pastas de skills personalizadas",
-        "description": "Pastas absolutas separadas por vírgula onde skills são procuradas."
+        "description": "Pastas procuradas por skills, além das padrão."
       },
       "watch": {
         "label": "Monitorar pastas de skills",

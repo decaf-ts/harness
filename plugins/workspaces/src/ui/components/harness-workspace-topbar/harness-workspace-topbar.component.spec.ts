@@ -45,8 +45,11 @@ describe("HarnessWorkspaceTopbarComponent", () => {
   };
   const tabs = (): HTMLElement[] => Array.from(root().querySelectorAll<HTMLElement>('[role="tab"]'));
 
+  let ownScroll: PropertyDescriptor | undefined;
+
   beforeEach(async () => {
     vi.clearAllMocks();
+    ownScroll = Object.getOwnPropertyDescriptor(Element.prototype, "scrollIntoView");
     Element.prototype.scrollIntoView = vi.fn();
     page.openTabs.set([]);
     page.activeSessionId.set(null);
@@ -65,7 +68,11 @@ describe("HarnessWorkspaceTopbarComponent", () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    if (ownScroll) Object.defineProperty(Element.prototype, "scrollIntoView", ownScroll);
+    else Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    fixture?.destroy();
+  });
 
   it("draws a tab for each open conversation and the untitled text for an empty title", () => {
     expect(tabs()).toHaveLength(0);

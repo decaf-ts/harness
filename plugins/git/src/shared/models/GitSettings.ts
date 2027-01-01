@@ -122,6 +122,7 @@ export class GitSettings extends Model {
     label: "harness.git.settings.worktreesPath.label",
     helperText: "harness.git.settings.worktreesPath.description",
     type: "text",
+    kind: "folder",
   })
   worktreesPath!: string;
 
