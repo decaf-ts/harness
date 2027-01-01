@@ -54,6 +54,7 @@ function sanitize(
 export class PromptRunService extends Service {
   private readonly pending: string[] = [];
   private readonly running = new Map<string, AbortController>();
+  private readonly executions = new Set<Promise<void>>();
   private readonly cancelled = new Set<string>();
   private readonly locks = new Map<string, Promise<void>>();
   private lastTimestamp = 0;
@@ -173,6 +174,33 @@ export class PromptRunService extends Service {
     return prompts.completionView(completion);
   }
 
+  /** Cost computed from the registered price when cost collection is off or refuses the row. */
+  private priceFallback(
+    cost: any,
+    row: PromptStudioCompletion,
+    usage: PromptStudioUsage
+  ): any {
+    const price = cost?.priceFor?.(row.provider, row.model);
+    if (!price) return undefined;
+    const input = Number(usage.inputTokens ?? 0);
+    const outputTokens = Number(usage.outputTokens ?? 0);
+    return {
+      priceKnown: true,
+      totalCost:
+        (input * Number(price.inputPerMillion ?? 0) +
+          outputTokens * Number(price.outputPerMillion ?? 0)) /
+        1_000_000,
+      currency: price.currency ?? "USD",
+    };
+  }
+
+  /** Prepare the queue when the plugin registers. */
+  activate(): void {
+    this.stopped = false;
+    this.recovery = undefined;
+    this.cancelled.clear();
+  }
+
   /** Freeze only the stored parameters the chosen model takes and sends. */
   private async freezeParams(prompt: {
     provider?: string;
@@ -218,11 +246,15 @@ export class PromptRunService extends Service {
       if (this.cancelled.has(id)) continue;
       const controller = new AbortController();
       this.running.set(id, controller);
-      void this.execute(id, controller).finally(() => {
-        this.running.delete(id);
-        this.cancelled.delete(id);
-        this.pump();
-      });
+      const execution = this.execute(id, controller)
+        .catch(() => undefined)
+        .finally(() => {
+          this.running.delete(id);
+          this.cancelled.delete(id);
+          this.executions.delete(execution);
+          this.pump();
+        });
+      this.executions.add(execution);
     }
   }
 
@@ -333,32 +365,24 @@ export class PromptRunService extends Service {
       let recorded: any;
       try {
         const cost = Service.get<any>("harness-cost");
-        try {
-          recorded = cost.record({
-            id: row.id,
-            projectId: row.projectId,
-            provider: row.provider,
-            model: row.model,
-            usage,
-          });
-        } catch (recordError: unknown) {
-          const price = cost?.priceFor?.(row.provider, row.model);
-          if (price) {
-            const input = Number(usage.inputTokens ?? 0);
-            const outputTokens = Number(usage.outputTokens ?? 0);
-            recorded = {
-              priceKnown: true,
-              totalCost:
-                (input * Number(price.inputPerMillion ?? 0) +
-                  outputTokens * Number(price.outputPerMillion ?? 0)) /
-                1_000_000,
-              currency: price.currency ?? "USD",
-            };
+        if (cost?.collecting === false) {
+          recorded = this.priceFallback(cost, row, usage);
+        } else {
+          try {
+            recorded = cost.record({
+              id: row.id,
+              projectId: row.projectId,
+              provider: row.provider,
+              model: row.model,
+              usage,
+            });
+          } catch (recordError: unknown) {
+            recorded = this.priceFallback(cost, row, usage);
+            log.warn("Could not record the completion cost", {
+              completionId: row.id,
+              error: sanitize(recordError),
+            });
           }
-          log.warn("Could not record the completion cost", {
-            completionId: row.id,
-            error: sanitize(recordError),
-          });
         }
       } catch (error: unknown) {
         log.warn("Could not record the completion cost", {
@@ -459,34 +483,45 @@ export class PromptRunService extends Service {
    */
   async recoverInterrupted(): Promise<number> {
     if (!this.recovery) {
-      this.recovery = (async () => {
-        const prompts = this.prompts();
-        const rows = await prompts.allCompletions();
-        const affected = new Set<string>();
-        let count = 0;
-        for (const row of rows) {
-          if (row.status !== "queued" && row.status !== "running") continue;
-          await prompts.updateCompletion(
-            new PromptStudioCompletion({
-              ...row,
-              status: "interrupted",
-              updatedAt: Date.now(),
-            })
-          );
-          affected.add(row.promptId);
-          count += 1;
-        }
-        for (const promptId of affected) this.emitChanged(promptId);
-        return count;
-      })();
+      this.recovery = this.interruptLive();
     }
     return this.recovery;
   }
 
-  /** Stop the queue when the plugin or server stops. */
-  stop(): void {
+  private async interruptLive(): Promise<number> {
+    const prompts = this.prompts();
+    const rows = await prompts.allCompletions();
+    const affected = new Set<string>();
+    let count = 0;
+    for (const row of rows) {
+      if (row.status !== "queued" && row.status !== "running") continue;
+      await prompts.updateCompletion(
+        new PromptStudioCompletion({
+          ...row,
+          status: "interrupted",
+          updatedAt: Date.now(),
+        })
+      );
+      affected.add(row.promptId);
+      count += 1;
+    }
+    for (const promptId of affected) this.emitChanged(promptId);
+    return count;
+  }
+
+  /** Stop the queue when the plugin or server stops; live rows become `interrupted`. */
+  async stop(): Promise<void> {
     this.stopped = true;
     this.pending.length = 0;
     for (const controller of this.running.values()) controller.abort();
+    await Promise.allSettled([...this.executions]);
+    try {
+      await this.interruptLive();
+    } catch (error: unknown) {
+      log.warn("Could not interrupt live completions on stop", {
+        error: sanitize(error),
+      });
+    }
+    this.cancelled.clear();
   }
 }

@@ -140,6 +140,7 @@ export class CostService extends Service {
   private readonly catalogPrices = new Map<string, LlmTokenPrice>();
   private readonly errors: Array<{ at: number; message: string }> = [];
   private maxRows = 10_000;
+  private collectingEnabled = false;
   private repository?: Repo<CostRow>;
   private readonly saving = new Set<Promise<void>>();
   private disposer?: () => void;
@@ -147,6 +148,14 @@ export class CostService extends Service {
 
   constructor() {
     super();
+  }
+
+  /**
+   * @description Whether cost collection is initialized (the AI bundle registered it)
+   * @return {boolean} true after {@link initialize} and until {@link dispose}.
+   */
+  get collecting(): boolean {
+    return this.collectingEnabled;
   }
 
   private get bus(): EventBus {
@@ -196,6 +205,7 @@ export class CostService extends Service {
       (event: SessionEvent) => this.ingest(event),
       ...args
     );
+    this.collectingEnabled = true;
     log.info("Cost service subscribed to session/event");
     return () => this.dispose();
   }
@@ -746,6 +756,7 @@ export class CostService extends Service {
    * @return {Promise<void>} resolves when the rows being saved are written.
    */
   dispose(): Promise<void> {
+    this.collectingEnabled = false;
     this.repository = undefined;
     this.allRows = undefined;
     this.allLoading = undefined;

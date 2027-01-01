@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { removeDir } from "../../../unit/core/tools/support";
+import { resetHarnessProcessState } from "../../server/server-support";
 import {
   api,
   bootPromptStudio,
@@ -218,7 +219,7 @@ describe("Prompt Studio runs", () => {
     expect(failed.error).not.toContain("sk-integration-secret-key-123");
   });
 
-  it("[C56] records cost once with the completion identity, stores it, keeps it with collection off and reports it with no session or agent", async () => {
+  it("[C56] records cost once with the completion identity, stores it and reports it with no session or agent", async () => {
     fake.replies.length = 0;
     const projectId = await project("Run cost");
     const fixture = await createPrompt(baseUrl, projectId);
@@ -263,32 +264,6 @@ describe("Prompt Studio runs", () => {
       const budget = await api(baseUrl, "GET", "/ai/budget");
       expect(budget.status).toBe(200);
       expect(budget.body.spent).toBeGreaterThanOrEqual(4);
-
-      recordedInputs.length = 0;
-      recordSpy.mockImplementationOnce(() => {
-        throw new Error("cost collection is off");
-      });
-      fake.replies.push({
-        text: "off but costed",
-        usage: { inputTokens: 1_000_000, outputTokens: 0 },
-      });
-      const offCreated = await api(
-        baseUrl,
-        "POST",
-        `/prompt-studio/prompts/${fixture.id}/completions`
-      );
-      expect(offCreated.status).toBe(202);
-      const offDone = await waitCompletion(
-        baseUrl,
-        fixture.id,
-        offCreated.body.id,
-        ["done"],
-        15000
-      );
-      expect(offDone.status).toBe("done");
-      expect(offDone.priceKnown).toBe(true);
-      expect(offDone.cost).toBeCloseTo(2, 8);
-      expect(offDone.currency).toBe("USD");
     } finally {
       recordSpy.mockRestore();
     }
@@ -463,5 +438,71 @@ describe("Prompt Studio runs", () => {
     expect(stored.fragments).toEqual(frozen.fragments);
     expect(stored.variables).toEqual(frozen.variables);
     expect(stored.params).toEqual(frozen.params);
+  });
+});
+
+describe("Prompt Studio runs with cost collection off", () => {
+  let test: TestServer;
+  let baseUrl = "";
+  let fake: FakeLlm;
+  let offRoot = "";
+  const ORIGINAL_COST = process.env.HARNESS__AI__COST;
+
+  beforeAll(async () => {
+    resetHarnessProcessState();
+    const prepared = prepareEnv("harness-ps-run-off-");
+    offRoot = prepared.root;
+    process.env.HARNESS__AI__COST = "false";
+    test = await bootPromptStudio({ plugins: [PROVIDERS_PLUGIN] });
+    baseUrl = test.baseUrl;
+    fake = await startFakeLlm();
+    const created = await api(baseUrl, "POST", "/providers", {
+      id: "priced-off",
+      label: "priced-off",
+      protocol: "openai-completions",
+      baseUrl: `${fake.url}/v1`,
+      models: [
+        { id: "beta-off", inputPerMillion: 2, outputPerMillion: 4, currency: "USD" },
+      ],
+      apiKey: "ps-key-off",
+    });
+    expect(created.status, created.text).toBe(201);
+  });
+
+  afterAll(async () => {
+    await fake?.close();
+    await test?.close();
+    if (ORIGINAL_COST === undefined) delete process.env.HARNESS__AI__COST;
+    else process.env.HARNESS__AI__COST = ORIGINAL_COST;
+    resetHarnessProcessState();
+    await removeDir(offRoot);
+  });
+
+  it("[C56] stores the completion cost from priceFor with cost collection off and records no cost row", async () => {
+    const projectId = await newProject(
+      baseUrl,
+      "Run cost off",
+      `PSOFF${randomUUID().slice(0, 6).toUpperCase()}`
+    );
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Cost off", {}, "priced-off", "beta-off");
+    fake.replies.push({
+      text: "costed with collection off",
+      usage: { inputTokens: 1_000_000, outputTokens: 500_000 },
+    });
+    const created = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${fixture.id}/completions`
+    );
+    expect(created.status, created.text).toBe(202);
+    const done = await waitCompletion(baseUrl, fixture.id, created.body.id, ["done"], 15000);
+    expect(done.status).toBe("done");
+    expect(done.priceKnown).toBe(true);
+    expect(done.cost).toBeCloseTo(4, 8);
+    expect(done.currency).toBe("USD");
+    const costService = await libService<any>("harness-cost");
+    expect(costService.collecting).toBe(false);
+    expect(costService.rows().some((row: any) => row.id === done.id)).toBe(false);
   });
 });

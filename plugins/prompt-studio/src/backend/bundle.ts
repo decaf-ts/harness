@@ -58,6 +58,7 @@ export const promptStudioBundle = defineBundle({
     }
     const studio = Service.get<PromptStudioService>("harness-prompt-studio");
     const runs = Service.get<PromptRunService>("harness-prompt-studio-runs");
+    runs.activate();
     const updates = Service.get<any>("harness-update-sources") as {
       register(source: unknown): () => void;
     };
