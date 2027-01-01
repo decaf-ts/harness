@@ -253,7 +253,7 @@ Proof: run ps-evaluators | ✓ [C58]
 ## Handoff
 
 - **Settled mid-build:** none
-**Dispatched:** claudep implementer ps-s5-build (Build)
+**Dispatched:** claudep implementer ps-s5-build (Build); independent Verifier (with real-app walk)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** Evaluators tab in the running app (isolated home, `/studio/prompts`, prompt "Prompt 1"): empty state shows the explanation and Add New; Add New opens "Add evaluator"; saving a Regex evaluator "Starts with yes" closes the modal and the row appears without reload ("Starts with yes Version (v1) Regex matches /^yes/"), tab count becomes "Evaluators (1)"; editing shows "Version (v1)" and "NOT EXECUTED"; the switcher turns it off (`PATCH enabled`) and the row stays. Light theme only; no screenshot is used by any check (AD-206).
