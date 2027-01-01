@@ -151,6 +151,7 @@ import {
   type PluginHttpAuth,
 } from "../plugins/PluginHttpRegistry";
 import { ContributionRegistry } from "../plugins/contributions/ContributionRegistry";
+import { recordBuiltinBundleContributions } from "../plugins/contributions/builtin";
 import {
   BUILTIN_PROFILES,
   includesWebSurface,
@@ -183,7 +184,7 @@ import {
 } from "../core/agent/agent-default-model";
 import { SseBridgeService } from "./events/sse";
 import { CLOSE_GRACE_MS, createStreamDrain } from "./shutdown";
-import { UpdatesDoor } from "./updates/UpdatesDoor";
+import { UpdatesDoor, forwardUpgrade } from "./updates/UpdatesDoor";
 import "./remote/RemoteEntry";
 import type { RemoteEntry } from "./remote/RemoteEntry";
 import "./local/LocalPage";
@@ -207,8 +208,10 @@ import { HarnessExceptionFilter } from "./exception-filter";
 import {
   HARNESS_SERVER_MODELS,
   createHarnessServerModule,
+  harnessControllers,
   resolveHarnessControllerExposure,
 } from "./module";
+import { ControllerRouteRegistry } from "./ControllerRouteRegistry";
 import { SettingsService } from "./services/SettingsService";
 import { COMMAND_HOST_SERVICE, commandHost } from "./services/commandSource";
 import {
@@ -2015,6 +2018,15 @@ export async function bootstrapHarnessServer(
   coreSeamCleanups.push(
     registry.provide(COMMAND_HOST_SERVICE, commandHost(contributions), BUILTIN_OWNER)
   );
+  /**
+   * Host registry of Nest controller routes exposed to control providers.
+   * Registered as the `harness-controller-routes` service and unwound with the
+   * other core seams.
+   */
+  const controllerRoutes = new ControllerRouteRegistry();
+  coreSeamCleanups.push(
+    registry.provide("harness-controller-routes", controllerRoutes, BUILTIN_OWNER)
+  );
   const sessions = seamProxies.sessions as SessionLogService;
   const tools = seamProxies.tools as ToolRegistry;
   const prompts = seamProxies.prompts as SystemPromptService;
@@ -2045,6 +2057,13 @@ export async function bootstrapHarnessServer(
     pluginAuth
   );
   const extraControllers: Array<any> = [];
+  /**
+   * Registers every harness core controller under the `harness` route owner so
+   * controller-route backed control providers can discover their routes.
+   */
+  for (const controller of harnessControllers(includesWebSurface(profile))) {
+    controllerRoutes.register("harness", controller);
+  }
   let listeningPort: number | undefined;
   const createBaseContext = (
     plugin: InstalledPlugin,
@@ -2070,7 +2089,47 @@ export async function bootstrapHarnessServer(
       replace: <T extends object>(seamKey: string, impl: T) =>
         registry.replaceSeam(seamKey, impl, owner),
     };
+    /**
+     * Allowlisted `control` seam: exposes only the surface registration methods
+     * of the live `harness-control` service, failing closed (403) on any other
+     * property and with 503 when the control service is not mounted.
+     */
+    const controlSurface = new Proxy({}, {
+      get(_target, property) {
+        if (
+          typeof property === "string" &&
+          !["registerSurface", "unregisterSurface", "hasSurface", "listSurfaces"].includes(property)
+        ) {
+          if (property === "then") return undefined;
+          throw new HarnessError(
+            `Control surface "${property}" is not exposed`,
+            "ControlCapabilityError",
+            403
+          );
+        }
+        let hub: any;
+        try {
+          hub = Service.get<any>("harness-control");
+        } catch {
+          throw new HarnessError(
+            "Control surface is not available",
+            "ControlCapabilityError",
+            503
+          );
+        }
+        if (!hub || typeof hub !== "object") {
+          throw new HarnessError(
+            "Control surface is not available",
+            "ControlCapabilityError",
+            503
+          );
+        }
+        const value = Reflect.get(hub, property);
+        return typeof value === "function" ? value.bind(hub) : value;
+      },
+    });
     const target: Record<string, unknown> = {
+      control: controlSurface,
       serverPort: () => listeningPort,
       harnessHome: resolveHarnessHome(),
       plugin,
@@ -2145,14 +2204,28 @@ export async function bootstrapHarnessServer(
           disposeProvider();
         };
       },
+      /**
+       * Registers a plugin controller with the HTTP gateway and records its
+       * derived routes under the plugin's id (or `harness` for built-ins);
+       * returns a disposer that unmounts both.
+       */
       registerController: (
         controller: any,
         options?: { always?: boolean }
       ) => {
+        const routeOwner =
+          plugin.name === BUILTIN_OWNER
+            ? "harness"
+            : plugin.manifest.id ?? plugin.name;
+        const disposeRoutes = controllerRoutes.register(routeOwner, controller);
         if (plugin.name !== BUILTIN_OWNER) {
-          return pluginHttp.mountController(plugin.name, controller, {
+          const disposeHttp = pluginHttp.mountController(plugin.name, controller, {
             ...(options?.always === true ? { always: true } : {}),
           });
+          return () => {
+            disposeRoutes();
+            disposeHttp();
+          };
         }
         extraControllers.push(controller);
         pluginHttp.registerController(plugin.name, controller, options);
@@ -2160,6 +2233,7 @@ export async function bootstrapHarnessServer(
         return () => {
           if (disposed) return;
           disposed = true;
+          disposeRoutes();
           const index = extraControllers.indexOf(controller);
           if (index >= 0) extraControllers.splice(index, 1);
         };
@@ -2237,6 +2311,20 @@ export async function bootstrapHarnessServer(
     const bundle = resolveBundle(name);
     await registerBundle(bundle, contextFor(builtinPlugin), unwinders);
   }
+  /**
+   * Mirrors the built-in bundles' registrations into the contribution registry
+   * under the `harness` owner so inferred control surfaces can list them.
+   */
+  unwinders.push(
+    await recordBuiltinBundleContributions({
+      contributions,
+      tools,
+      prompts,
+      skills,
+      context,
+      pluginId: "harness",
+    })
+  );
 
   const roots =
     config.pluginRoots ??
@@ -2636,6 +2724,30 @@ export async function bootstrapHarnessServer(
   });
   const moduleRef = app.get(ModuleRef, { strict: false });
   app.useGlobalFilters(new HarnessExceptionFilter(moduleRef));
+  /**
+   * Installs the Nest/Decaf dependency resolver used to instantiate controller
+   * classes when control invokes a route in-process.
+   */
+  controllerRoutes.setResolver((token) => {
+    try {
+      const resolved = moduleRef.get(token, { strict: false });
+      if (typeof resolved !== "undefined") return resolved;
+    } catch {
+      // Fall through to decaf service resolution.
+    }
+    if (
+      typeof token === "string" ||
+      typeof token === "symbol" ||
+      typeof token === "function"
+    ) {
+      try {
+        return Service.get(token as any);
+      } catch {
+        return undefined;
+      }
+    }
+    return undefined;
+  });
   pluginHttp.setResolver((token) => {
     try {
       const resolved = moduleRef.get(token, { strict: false });
@@ -2671,7 +2783,7 @@ export async function bootstrapHarnessServer(
       (expressApp as unknown as (req: unknown, res: unknown) => void)(request, response);
     },
     upgrade: (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-      mainHttpServer.emit("upgrade", request, socket, head);
+      forwardUpgrade(mainHttpServer, request, socket, head);
     },
   };
   remoteEntry.attach(forwardToApp);

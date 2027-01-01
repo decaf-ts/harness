@@ -53,6 +53,7 @@ for (const key of Object.keys(process.env)) {
 
 vi.setConfig({ testTimeout: 300000, hookTimeout: 300000 });
 
+const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
 const AUTO_RESUME_PLUGIN = "@decaf-ts/harness-session-auto-resume";
 const CONTINUATION_SOURCE = "session-auto-resume";
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
@@ -128,7 +129,7 @@ async function boot(): Promise<HarnessServer> {
     profile: "base",
     patchPath: false,
     pluginRoots: [join(process.cwd(), "node_modules")],
-    enabledPlugins: [AUTO_RESUME_PLUGIN],
+    enabledPlugins: [PROVIDERS_PLUGIN, AUTO_RESUME_PLUGIN],
   });
 }
 

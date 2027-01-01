@@ -1,0 +1,83 @@
+{
+  "name": "@decaf-ts/harness-control",
+  "version": "1.0.0",
+  "description": "First-grade OpenSky-independent control plugin for the decaf harness: dcp-1 routes, surface providers, policy, meta-tools, commands and voice resolution",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "control",
+      "capabilities": [
+        "services",
+        "controllers",
+        "tools",
+        "commands",
+        "events"
+      ],
+      "entry": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --root ../.. plugins/control/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/control/tests/unit --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "control"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/db-decorators": "^1.0.3-0",
+    "@decaf-ts/decoration": "^1.0.1-0",
+    "@decaf-ts/decorator-validation": "^1.26.3-0",
+    "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
+    "@decaf-ts/integrations": "^1.8.2-8",
+    "@decaf-ts/logging": "^1.0.1-0",
+    "@decaf-ts/ui-decorators": "^1.8.3-0",
+    "@nestjs/common": "^12.5.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "typescript": "6.0.3"
+  },
+  "author": "Tiago Venceslau",
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme",
+  "sideEffects": true,
+  "module": "./dist/index.js"
+}

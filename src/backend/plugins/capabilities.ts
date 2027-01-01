@@ -6,7 +6,9 @@ import type { BundleContext } from "./types";
  * @description Capabilities a v2 plugin manifest may declare
  * @summary Capabilities are a coarse allowlist over the registration surfaces
  * carried by {@link BundleContext}. A capability that is not declared grants
- * nothing; calls into an undeclared surface fail closed.
+ * nothing; calls into an undeclared surface fail closed. The `control`
+ * capability gates access to the allowlisted {@link BundleControlSurface} hub
+ * exposed on `BundleContext.control`.
  * @const PLUGIN_CAPABILITIES
  * @category Plugins
  */
@@ -21,6 +23,7 @@ export const PLUGIN_CAPABILITIES = [
   "llm",
   "generator",
   "commands",
+  "control",
 ] as const;
 
 /**
@@ -30,6 +33,14 @@ export const PLUGIN_CAPABILITIES = [
  */
 export type PluginCapability = (typeof PLUGIN_CAPABILITIES)[number];
 
+/**
+ * @description Canonical capability lookup for declared capability strings
+ * @summary Maps plural capability names and their singular or legacy shorthand
+ * aliases onto {@link PluginCapability}, including `control` / `controls` /
+ * `control-surface` onto `control`.
+ * @const CAPABILITY_ALIASES
+ * @category Plugins
+ */
 const CAPABILITY_ALIASES: Readonly<Record<string, PluginCapability>> = {
   panel: "panels",
   panels: "panels",
@@ -61,8 +72,19 @@ const CAPABILITY_ALIASES: Readonly<Record<string, PluginCapability>> = {
   generators: "generator",
   command: "commands",
   commands: "commands",
+  control: "control",
+  controls: "control",
+  "control-surface": "control",
 };
 
+/**
+ * @description Capability requirements for each {@link BundleContext} surface key
+ * @summary A context member is usable when the plugin declares at least one of
+ * its listed capabilities; unlisted members fail closed. The `control` key
+ * requires the `control` capability.
+ * @const KEY_CAPABILITIES
+ * @category Plugins
+ */
 const KEY_CAPABILITIES: Readonly<
   Record<string, readonly PluginCapability[]>
 > = {
@@ -94,10 +116,10 @@ const KEY_CAPABILITIES: Readonly<
   resolve: ["services"],
   require: ["services"],
   registry: ["panels", "services"],
-  contributions: ["panels"],
+  contributions: ["panels", "commands"],
   pluginHttp: ["controllers"],
   commands: ["commands"],
-  registerContribution: ["panels"],
+  registerContribution: ["panels", "commands"],
   registerCommand: ["commands"],
   registerModel: ["models"],
   registerPanel: ["panels"],
@@ -110,6 +132,7 @@ const KEY_CAPABILITIES: Readonly<
   enableSse: ["controllers"],
   registerController: ["controllers"],
   registerRoute: ["controllers"],
+  control: ["control"],
 };
 
 const SAFE_CONTEXT_KEYS = new Set([

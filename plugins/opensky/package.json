@@ -1,0 +1,78 @@
+{
+  "name": "@decaf-ts/harness-opensky",
+  "version": "1.0.0",
+  "description": "OpenSky dependent plugin for the decaf harness: contributes only the desktop/os control surface provider through the control plugin seam",
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./shared": {
+      "types": "./dist/shared/index.d.ts",
+      "default": "./dist/shared/index.js"
+    },
+    "./backend": {
+      "types": "./dist/backend/index.d.ts",
+      "default": "./dist/backend/index.js"
+    },
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "dist"
+  ],
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "opensky",
+      "capabilities": [
+        "control"
+      ],
+      "dependsOn": {
+        "control": "^1"
+      },
+      "entry": "./dist/index.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "clean": "rm -rf dist",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "vitest run --root ../.. plugins/opensky/tests --passWithNoTests",
+    "test:unit": "vitest run --root ../.. plugins/opensky/tests/unit --passWithNoTests",
+    "lint": "eslint ."
+  },
+  "keywords": [
+    "decaf",
+    "harness",
+    "plugin",
+    "opensky",
+    "desktop",
+    "os"
+  ],
+  "license": "AGPL-3.0",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/decaf-ts/harness.git"
+  },
+  "dependencies": {
+    "@decaf-ts/core": "^1.1.3-1",
+    "@decaf-ts/integrations": "^1.8.2-8"
+  },
+  "devDependencies": {
+    "@types/node": "^24.0.0",
+    "typescript": "6.0.3"
+  },
+  "author": "Tiago Venceslau",
+  "bugs": {
+    "url": "https://github.com/decaf-ts/harness/issues"
+  },
+  "homepage": "https://github.com/decaf-ts/harness#readme",
+  "sideEffects": true,
+  "module": "./dist/index.js"
+}

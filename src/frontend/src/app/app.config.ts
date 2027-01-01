@@ -53,6 +53,7 @@ import { HarnessApiClient } from './services/harness-api.client';
 import { HarnessShortcutsService } from './services/harness-shortcuts.service';
 import { HARNESS_SHORTCUTS } from '@decaf-ts/harness-core/ui/common';
 import { DcfHarnessStartService } from './start/start.service';
+import { ControlUiBridgeClient } from './services/control-ui.bridge';
 
 /**
  * @description Configuration of the library menu: the items a page pushed to {@link MenuService} in place of those of the
@@ -92,6 +93,7 @@ export const appConfig: ApplicationConfig = {
       inject(ThemeModeService);
       inject(HarnessShortcutsService);
       inject(DcfHarnessStartService).start();
+      inject(ControlUiBridgeClient).start();
     }),
     provideDecafPageTransition(),
     provideZoneChangeDetection({ eventCoalescing: true }),

@@ -132,6 +132,16 @@ describe("plugin capability enforcement (F4)", () => {
       plugin: { bundles: ["./bundle.mjs"] },
       bundleSource: probeToolBundle(toolName),
     });
+    await writeBundlePlugin(root, "cap-unknown", {
+      plugin: v2Manifest("cap-unknown", ["bogus-capability"]),
+      bundleSource:
+        'export const bundles = [{ name: "noop-bundle", register() {} }];\n',
+    });
+    await writeBundlePlugin(root, "cap-control-allow", {
+      plugin: v2Manifest("cap-control-allow", ["control"]),
+      bundleSource:
+        'export const bundles = [{ name: "noop-bundle", register() {} }];\n',
+    });
     await loader.status();
   });
 
@@ -239,5 +249,22 @@ describe("plugin capability enforcement (F4)", () => {
     const status = await loader.activate("legacy-tools-allow");
     expect(status.enabled).toBe(true);
     expect(tools.has(toolName)).toBe(true);
+  });
+
+  it("rejects a v2 manifest declaring an unknown capability", async () => {
+    await expect(loader.activate("cap-unknown")).rejects.toBeInstanceOf(
+      PluginLoadError
+    );
+    const status = (await loader.status()).find(
+      (entry) => entry.name === "cap-unknown"
+    );
+    expect(status?.enabled).toBe(false);
+    expect(status?.error).toMatch(/unknown v2 capability/i);
+  });
+
+  it("accepts the control capability on a v2 manifest", async () => {
+    const status = await loader.activate("cap-control-allow");
+    expect(status.enabled).toBe(true);
+    expect(status.capabilities).toContain("control");
   });
 });

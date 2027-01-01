@@ -93,4 +93,34 @@ describe("restrictBundleContext: getOwnPropertyDescriptor cannot bypass capabili
     expect(toolsDescriptor!.value).not.toBe(tools);
     expectCapabilityDenied(capture(() => toolsDescriptor!.value.register("x", {})));
   });
+
+  it("gates the control surface behind the control capability through get and descriptor", () => {
+    const control = { registerSurface: vi.fn(() => () => undefined) };
+    const context = {
+      ...makeContext().context,
+      control,
+    } as unknown as BundleContext;
+    const denied = restrictBundleContext(context, new Set());
+
+    expect((denied as any).control).not.toBe(control);
+    expectCapabilityDenied(capture(() =>
+      (denied as any).control.registerSurface({ id: "usage" })
+    ));
+
+    const deniedDescriptor = Object.getOwnPropertyDescriptor(denied, "control");
+    expect(deniedDescriptor).toBeDefined();
+    expect(deniedDescriptor!.value).not.toBe(control);
+    expectCapabilityDenied(capture(() =>
+      deniedDescriptor!.value.registerSurface({ id: "usage" })
+    ));
+    expect(control.registerSurface).not.toHaveBeenCalled();
+
+    const granted = restrictBundleContext(context, new Set(["control"]));
+    expect((granted as any).control).toBe(control);
+    const descriptor = Object.getOwnPropertyDescriptor(granted, "control");
+    expect(descriptor).toBeDefined();
+    expect(descriptor!.value).toBe(control);
+    descriptor!.value.registerSurface({ id: "usage" });
+    expect(control.registerSurface).toHaveBeenCalledWith({ id: "usage" });
+  });
 });

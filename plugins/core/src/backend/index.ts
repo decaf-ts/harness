@@ -7,3 +7,6 @@ export * from "./http/DesktopIsolationController.js";
 export * from "./http/GeneralSettingsController.js";
 export * from "./services/DesktopIsolationService.js";
 export * from "./services/GeneralSettingsService.js";
+export * from "./services/ControlUiBridgeService.js";
+export * from "./http/ControlUiController.js";
+export * from "./updates/ControlUiSource.js";

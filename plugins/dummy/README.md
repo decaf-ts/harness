@@ -37,6 +37,14 @@ has, once each:
 - **A list of records** (`components/notes/`, `handlers/notes.handler.ts`): add, delete after a question, empty state. The notes are
   `DummyNote`, one row for each: `GET` and `POST /dummy/notes`, `DELETE /dummy/notes/:id`.
 
+## Control surface
+
+When the `control` plugin is enabled, this plugin's normal contributions appear automatically as its inferred
+dcp-1 surface (`dummy`). `decaf.plugin.control` classifies the `dummy.echo` command as read/app-safe and allows it
+through the command plane; everything not declared stays closed, and mutations default to fail-closed
+(guarded/admin/approval). New plugins must copy this pattern and consider their control surface (forms, actions,
+navigation, allowlists, risk/tier/approval) when registering contributions.
+
 ## Manifest
 
 `package.json` declares `decaf.plugin` with `apiVersion: 2`

@@ -21,6 +21,18 @@ Smallest example, to copy: `plugins/dummy/src/ui/`. Rules: repository skills `ha
 
 Then `npm run plugin-list` and rebuild the application. Never register the plugin by hand in the application.
 
+## Control surface metadata
+
+Every contribution is mirrored automatically by the `control` plugin's
+contribution-backed dcp-1 surface when control is enabled (catalogue,
+enumeration, `panel.open`/`route.goto`, generic form/action/invoke paths). A new
+plugin must consider its control surface when registering contributions: give
+every panel/page/action a title and description, declare form fields/schema on
+the contribution or in `decaf.plugin.control`, and classify any invocable
+commands/tools/skills/actions and mutations with `risk`, `tier`,
+`requiresApproval`, `phrases` and `backing`. Unclassified mutations are
+fail-closed; see repository skill `harness-plugin` "Control surface" section.
+
 ## What the screen receives by itself
 
 A screen never opens a connection (`WebSocket`, `EventSource`, an event stream). The server registers a source inside `ctx.effect`,

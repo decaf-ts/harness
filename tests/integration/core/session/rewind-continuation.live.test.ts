@@ -47,6 +47,7 @@ for (const key of Object.keys(process.env)) {
 
 vi.setConfig({ testTimeout: 240000, hookTimeout: 240000 });
 
+const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
 const REWIND_PLUGIN = "@decaf-ts/harness-rewind";
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
 
@@ -120,7 +121,7 @@ liveDescribe(
         profile: "base",
         patchPath: false,
         pluginRoots: [join(process.cwd(), "node_modules")],
-        enabledPlugins: [REWIND_PLUGIN],
+        enabledPlugins: [PROVIDERS_PLUGIN, REWIND_PLUGIN],
       });
       baseUrl = serverUrl(server);
     });

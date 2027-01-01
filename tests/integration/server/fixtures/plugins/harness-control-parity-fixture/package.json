@@ -1,0 +1,14 @@
+{
+  "name": "harness-control-parity-fixture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "decaf": {
+    "plugin": {
+      "apiVersion": 2,
+      "id": "harness-control-parity-fixture",
+      "capabilities": ["controllers"],
+      "bundles": ["./bundle.mjs"]
+    }
+  }
+}

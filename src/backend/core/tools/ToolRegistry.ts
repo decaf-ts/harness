@@ -557,6 +557,7 @@ export class ToolRegistry extends Service {
     let result: ToolResult;
     let granted: ToolExecutionContext["sandboxGrant"];
     let writeGrant: ToolExecutionContext["writeGrant"];
+    let approvalId: string | undefined;
     const definition: ToolDefinition =
       tool?.definition() ?? {
         name: call.name,
@@ -634,6 +635,13 @@ export class ToolRegistry extends Service {
           }
         }
         if (batchSignal?.aborted) throw this.cancelledCall();
+        if (
+          decision?.kind === "allow" &&
+          typeof decision.approvalId === "string" &&
+          decision.approvalId.trim().length > 0
+        ) {
+          approvalId = decision.approvalId;
+        }
         result =
           decision && decision.kind === "deny"
             ? deniedToolResult(call, decision)
@@ -645,7 +653,7 @@ export class ToolRegistry extends Service {
                 pre?.deadline,
                 batchSignal,
                 workspaceRoot,
-                { sandboxGrant: granted, writeGrant },
+                { sandboxGrant: granted, writeGrant, approvalId },
                 ...args
               );
       } catch (error: unknown) {
@@ -700,7 +708,8 @@ export class ToolRegistry extends Service {
     {
       sandboxGrant,
       writeGrant,
-    }: Pick<ToolExecutionContext, "sandboxGrant" | "writeGrant">,
+      approvalId,
+    }: Pick<ToolExecutionContext, "sandboxGrant" | "writeGrant" | "approvalId">,
     ...args: MaybeContextualArg<any>[]
   ): Promise<ToolResult> {
     const started = Date.now();
@@ -719,6 +728,7 @@ export class ToolRegistry extends Service {
       signal,
       ...(sandboxGrant ? { sandboxGrant } : {}),
       ...(writeGrant ? { writeGrant } : {}),
+      ...(approvalId ? { approvalId } : {}),
     };
     const effectiveTimeout = deadline?.timeoutMs ?? timeoutMs;
     try {

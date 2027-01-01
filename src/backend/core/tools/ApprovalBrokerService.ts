@@ -50,6 +50,7 @@ export interface ApprovalRequest {
   id: string;
   tool: string;
   args: unknown;
+  binding?: Record<string, unknown>;
   sessionId?: string;
   /** Reason to show with the prompt, for example the one a hook returned with `ask`. */
   reason?: string;
@@ -79,6 +80,7 @@ export interface ApprovalDecision {
 export interface ApprovalBroker {
   request(req: ToolApprovalRequest): Promise<ToolApprovalAnswer>;
   respond(id: string, decision: ApprovalDecision): Promise<ApprovalDecision>;
+  consume(id: string): Promise<void>;
   pending(): ApprovalRequest[];
 }
 
@@ -89,7 +91,7 @@ export interface ApprovalBroker {
  */
 export interface ApprovalSnapshot {
   id: string;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "consumed";
   request: ApprovalRequest;
   tool: {
     name: string;
@@ -102,7 +104,7 @@ export interface ApprovalSnapshot {
 interface PendingRecord {
   request: ApprovalRequest;
   tool: ToolDefinition;
-  status: "pending" | "approved" | "rejected";
+  status: "pending" | "approved" | "rejected" | "consumed";
   decision?: ApprovalDecision;
   resolve: (answer: ToolApprovalAnswer) => void;
   reject: (error: unknown) => void;
@@ -220,11 +222,24 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
         503
       );
     }
+    if (
+      req.binding !== undefined &&
+      (!req.binding ||
+        typeof req.binding !== "object" ||
+        Array.isArray(req.binding))
+    ) {
+      throw new HarnessError(
+        "Approval request bindings must be a plain object",
+        "ApprovalValidationError",
+        400
+      );
+    }
     const id = randomUUID();
     const request: ApprovalRequest = {
       id,
       tool: req.tool.name,
       args: req.call.args ?? {},
+      ...(req.binding ? { binding: { ...req.binding } } : {}),
       ...(req.sessionId ? { sessionId: req.sessionId } : {}),
       ...(typeof req.reason === "string" && req.reason.length > 0
         ? { reason: req.reason }
@@ -357,6 +372,7 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
     record.resolve({
       approved: resolved.approved,
       ...(resolved.reason ? { reason: resolved.reason } : {}),
+      approvalId: id,
     });
     this.publish(APPROVAL_RESOLVED_CHANNEL, {
       id,
@@ -370,6 +386,32 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
     });
     notifySessionLive(this.bus, record.request.sessionId);
     return resolved;
+  }
+
+  async consume(id: string): Promise<void> {
+    const record = this.records.get(id);
+    if (!record) {
+      throw new HarnessError(
+        `Approval request "${id}" was not found`,
+        "ApprovalNotFoundError",
+        404
+      );
+    }
+    if (record.status === "consumed") {
+      throw new HarnessError(
+        `Approval request "${id}" is already consumed`,
+        "ApprovalAlreadyConsumedError",
+        409
+      );
+    }
+    if (record.status !== "approved") {
+      throw new HarnessError(
+        `Approval request "${id}" is not approved`,
+        "ApprovalNotApprovedError",
+        409
+      );
+    }
+    record.status = "consumed";
   }
 
   /**
@@ -438,7 +480,12 @@ export class ApprovalBrokerService extends Service implements ApprovalBroker {
     return {
       id: record.request.id,
       status: record.status,
-      request: { ...record.request },
+      request: {
+        ...record.request,
+        ...(record.request.binding
+          ? { binding: { ...record.request.binding } }
+          : {}),
+      },
       tool: {
         name: record.tool.name,
         ...(record.tool.description

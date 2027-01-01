@@ -99,7 +99,10 @@ import { BrandingService } from "./services/BrandingService";
 import { RunnerService } from "./services/RunnerService";
 import { BudgetService } from "./services/BudgetService";
 import { SkillsApiService } from "./services/SkillsApiService";
-import { CommandDispatcherService } from "./services/CommandDispatcherService";
+import {
+  CommandDispatcherHostService,
+  CommandDispatcherService,
+} from "./services/CommandDispatcherService";
 import { COMMAND_SOURCE_SERVICE, type CommandSource } from "./services/commandSource";
 import { SessionExportService } from "./services/SessionExportService";
 import { TaskRoutingService } from "../core/task/TaskRoutingService";
@@ -418,8 +421,8 @@ export function createHarnessServerModule(
       },
       {
         provide: CommandDispatcherService,
-        useFactory: (loader: PluginLoaderService) =>
-          new CommandDispatcherService({
+        useFactory: (loader: PluginLoaderService) => {
+          const dispatcher = new CommandDispatcherService({
             contributions,
             loader,
             source: () =>
@@ -427,7 +430,12 @@ export function createHarnessServerModule(
                 ?.serviceProviders(COMMAND_SOURCE_SERVICE)
                 .at(-1)?.value as CommandSource | undefined,
             sessions: tryService<SessionLogService>("harness-sessions"),
-          }),
+          });
+          tryService<CommandDispatcherHostService>(
+            "harness-command-dispatcher"
+          )?.attach(dispatcher);
+          return dispatcher;
+        },
         inject: [PluginLoaderService],
       },
       {

@@ -167,6 +167,9 @@ function manifest(name: string, names: Names, parts: CreatorPluginParts, ui: boo
           ...(parts.tool ? ["tools"] : []),
         ],
         entry: "./dist/index.js",
+        control: {
+          title,
+        },
         ...(parts.settings
           ? {
               settings: {

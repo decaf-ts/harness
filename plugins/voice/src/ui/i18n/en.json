@@ -234,6 +234,11 @@
       "opacity": "Opacity",
       "alwaysOnTop": "Always on top",
       "close": "Close"
+    },
+    "control": {
+      "executed": "Control: {op} done",
+      "approvalRequired": "Approval required for {op}: {reason}",
+      "refused": "Control refused: {reason}"
     }
   },
   "settings": {

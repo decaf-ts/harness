@@ -10,6 +10,9 @@ import type { PluginContext } from "@decaf-ts/ui-decorators/plugin";
 import { GeneralSettings } from "../shared/models/GeneralSettings.js";
 import { DesktopIsolationController } from "./http/DesktopIsolationController.js";
 import { GeneralSettingsController } from "./http/GeneralSettingsController.js";
+import { ControlUiController } from "./http/ControlUiController.js";
+import { ControlUiBridgeService } from "./services/ControlUiBridgeService.js";
+import { ControlUiSource } from "./updates/ControlUiSource.js";
 import type { GeneralSettingsService } from "./services/GeneralSettingsService.js";
 
 // The service validates and merges every write: no generated route. Applied here, as `shared/`
@@ -39,6 +42,18 @@ export const coreBundle = defineBundle({
     ctx.effect(ctx.registerModel(GeneralSettings));
     ctx.effect(ctx.registerController(GeneralSettingsController));
     ctx.effect(ctx.registerController(DesktopIsolationController));
+    ctx.effect(ctx.registerController(ControlUiController));
+    const bridge = Service.get<ControlUiBridgeService>("harness-control-ui-bridge");
+    bridge.ensureRegistered();
+    ctx.effect(() => bridge.detachControl());
+    try {
+      const updates = Service.get<
+        Service & { register(source: ControlUiSource): () => void }
+      >("harness-update-sources");
+      ctx.effect(updates.register(new ControlUiSource(bridge)));
+    } catch {
+      // No updates entry in this host.
+    }
     const configure = ctx.commandEnvironment?.configureFilter;
     const configureRefresh = ctx.commandEnvironment?.configureFilterRefresh;
     if (typeof configure === "function") {

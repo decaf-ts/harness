@@ -279,6 +279,50 @@ Rules:
   and `dummy`; `./lib/esm/index.js` in most others): follow the build output of
   the package.
 
+## Control surface (dcp-1) — mandatory authoring consideration
+
+When the `control` plugin is enabled, every normal contribution a plugin registers is
+automatically exposed by the contribution-backed control adapter as a dcp-1 surface
+(one surface per plugin; catalogue, panels/pages/routes/forms/actions listing and
+navigation). You do **not** hand-write a control descriptor for navigation or
+read-only discovery, but you **must** consider and declare the control metadata of
+the plugin when you register contributions:
+
+- **Every contribution needs a human title/label and description** so the inferred
+  catalogue and control surface expose it usefully.
+- **Forms**: declare form fields/schema on the contribution (for example
+  `props.fields` / `schema` on a panel/page, or a `form` contribution) so
+  `forms.list` exposes the fields and the generic `form.fill` / `form.submit`
+  control path can reach the real host UI/controller. Form mutations are
+  fail-closed by default.
+- **Invocable commands, tools, skills, actions**: a control surface only allows
+  them when the plugin declares them in its `control` metadata (manifest
+  `decaf.plugin.control` or a `control` contribution):
+  `commands` / `tools` / `skills` / `actions` allowlists (an array/map of ids with
+  optional `risk`, `tier`, `requiresApproval`, `phrases`, `backing`, `args`), or
+  `allow` patterns (`command:<id>`, `tool:<id>`, `skill:<id>`, `action:<id>`).
+  Anything not declared stays closed, and unclassified invocations default to
+  `risk: guarded`, `tier: admin`, `requiresApproval: true` (denied by the default
+  policy).
+- **Mutations/risk/approval**: classify each declared mutation with its `risk`
+  (`write`/`ui`/`guarded`/`os`/...) and `tier` (`read`/`app`/`workflow`/`creator`/
+  `os`/`admin`), set `requiresApproval: true` where a human must approve, and add
+  `phrases`/`backing` if voice/command projection or traceability applies.
+- **Closing or overriding**: set `disabled: true`/`closed: true` to keep the
+  inferred surface closed, or use `ops: { "<surfaceId>.<op>": { enabled: false,
+  risk, tier, requiresApproval, phrases, backing, args } }` to close or classify
+  individual inferred ops. Explicit `ctx.control.registerSurface(...)` (capability
+  `control`) surfaces are preserved and override inferred entries on the same
+  surface id; they are never duplicated.
+- **Safety**: never expose credential values, auth/security settings, or arbitrary
+  controller/service CRUD through control; approval stays human-only and policy
+  only narrows, never widens, host authorization. Run `ctx.control.registerSurface`
+  only through `ctx.effect(...)` when you need a custom surface beyond the inferred one.
+
+Where the metadata lives: `package.json#decaf.plugin.control` (available before the
+plugin code runs), `kind: "control"` contribution via `ctx.registerContribution(...)`,
+or a `control` surface entry; they merge with manifest first, then contributions.
+
 ## 4. Backend side
 
 `register(ctx)` receives a `BundleContext`. Push every disposer through

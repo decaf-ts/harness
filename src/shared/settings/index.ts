@@ -5,6 +5,7 @@
  */
 export * from "./theme-palettes";
 export * from "./branding";
+export * from "./protected-settings";
 export * from "./skill-preferences";
 export * from "./SkillSettings";
 export * from "./validation";

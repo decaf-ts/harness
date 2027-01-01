@@ -39,6 +39,16 @@
       ],
       "entry": "./dist/index.js",
       "reference": true,
+      "control": {
+        "title": "Dummy",
+        "commands": {
+          "dummy.echo": {
+            "risk": "read",
+            "tier": "read",
+            "requiresApproval": false
+          }
+        }
+      },
       "settings": {
         "id": "dummy.settings",
         "title": "dummy.settings.title",

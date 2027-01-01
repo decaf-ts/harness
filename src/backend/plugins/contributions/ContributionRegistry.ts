@@ -220,6 +220,9 @@ export class ContributionRegistry {
   private readonly llmProviderEntries = new Map<string, LlmProviderContribution>();
   private revision = 0;
   private lastChange?: ContributionCatalogChange;
+  private readonly listeners = new Set<
+    (change: ContributionCatalogChange, catalog: ContributionCatalog) => void
+  >();
 
   /**
    * @description Create a registry that optionally publishes catalog deltas
@@ -241,6 +244,27 @@ export class ContributionRegistry {
    */
   get lastCatalogChange(): ContributionCatalogChange | undefined {
     return this.lastChange;
+  }
+
+  /**
+   * @description Subscribe to every catalog change
+   * @summary Listeners receive the published delta and the current catalog
+   * snapshot synchronously after the revision is bumped. Registration,
+   * update, removal, `touch()` and `clear()` all notify. Returns a disposer.
+   * @param {Function} listener - callback receiving the change and catalog.
+   * @return {function(): void} disposer removing the listener.
+   * @function onChange
+   */
+  onChange(
+    listener: (
+      change: ContributionCatalogChange,
+      catalog: ContributionCatalog
+    ) => void
+  ): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
   }
 
   /**
@@ -747,6 +771,13 @@ export class ContributionRegistry {
       ts: Date.now(),
     };
     this.lastChange = change;
+    for (const listener of [...this.listeners]) {
+      try {
+        listener(change, this.catalog());
+      } catch {
+        // a listener must not break catalog publication
+      }
+    }
     if (!this.bus) return;
     void this.bus
       .dispatch<ContributionCatalogChange>(PLUGIN_CATALOG_CHANNEL, change)

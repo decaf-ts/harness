@@ -26,7 +26,7 @@ storyboard (`storyboard.scenario.ts`) and this document is its companion.
 - **Committed screenshots:** [`images/`](./images/) (copied from the recorder's
   `live/` output on the last successful live run).
 - **Storyboard definition:** [`storyboard.scenario.ts`](./storyboard.scenario.ts)
-  — 121 actioned steps across 15 chapters, consumed by
+  — 135 actioned steps across 16 chapters, consumed by
   `@decaf-ts/for-angular/storyboard`.
 - **Live recorder:** [`run-guide-recorder.mts`](./run-guide-recorder.mts).
 - **Headless companion:** [`run-guide.mts`](./run-guide.mts) +
@@ -53,8 +53,10 @@ GUIDE_API_URL=http://127.0.0.1:3191 \
 npx tsx workdocs/user-guide/run-guide-recorder.mts
 ```
 
-Latest live run: **121/121 steps across 15 chapters, 0 blocking console
-errors.** Serving the client on a different origin than the API used to log
+Latest live run: **133/133 steps across 16 chapters, 0 blocking console
+errors** after the SAA-6359 `ch15-control` chapter was added to the scenario
+(its screenshots are produced by the next live recorder run; no missing
+screenshot files were invented). Serving the client on a different origin than the API used to log
 benign `HarnessThemeService` cross-origin stylesheet warnings; `ThemeService`
 now fetches a cross-origin theme stylesheet with CORS, validates that text
 against the host-token policy before attaching it as a `<style>` element, and
@@ -94,6 +96,89 @@ import { GUIDE_SCENARIO } from "./storyboard.scenario";
 
 // template: <ngx-decaf-storyboard-tutorial [scenario]="GUIDE_SCENARIO" [autoStart]="true" />
 ```
+
+## First-grade control plugin (harness, `ch15-control`)
+
+Chapter 15 of the storyboard walks the control plugin end to end. The plugin is
+first-grade and **OpenSky-independent**: it serves `dcp-1` under `/control/v1`
+(`describe`, `query`, `execute`, `batch`, `subscriptions`, `wait`, `jobs`,
+`voice/resolve`), registers fixed model meta-tools (`control_describe`,
+`control_query`, `control_execute`, `control_batch`, `control_subscribe`,
+`control_wait`), and projects slash commands, voice and the storyboard surface
+through the same policy and audit envelope.
+
+- **Slash commands:** `/control <surface> <op> [json]` runs any policy-allowed
+  surface op directly; curated commands are `/costs`, `/pending`, `/new
+  [workspace]` and `/setting <key> <value>`. Their slash-menu entries are
+  policy-filtered: a denied op is absent rather than shown as a placeholder.
+- **Natural language:** a request such as "show me the costs for project X" is
+  answered by the model through the fixed meta-tools (`control_describe` first,
+  then query/execute/batch), never by DOM clicks or raw route guessing.
+- **Allow/deny:** the default profile allows `tier:read` and safe `tier:app`
+  operations; `creator.*` approve/apply/rollback, `workflow.publish`, `os.*`,
+  `desktop.input.*`, admin and security settings are denied by default. Policy
+  is evaluated server-side on describe, commands, voice and meta-tools and
+  re-checked at execution. Protected settings (approval, security, auth,
+  credentials, policy, tenant/RLS) are never writable through control.
+- **The four board journeys:** `/costs` for project X, `/pending` questions,
+  `/new` in workspace Y, and `/setting` Z all work under the default policy.
+  Approvals are never answered by control; a human resolves them in the host
+  approval surface.
+- **Automatic plugin surfaces and UI targets:** when the control plugin is
+  enabled, plugin contribution registrations become control surfaces
+  automatically. The `ui` surface enumerates live UI targets with
+  `ui.targets` (also a query): panels from the side-panel registry,
+  pages/routes from the Angular Router, forms with field descriptors and
+  schemas, and actions/buttons. Discovery uses the control manifest itself —
+  no separate catalogue endpoint — and the surfaces share the same policy,
+  approval and audit envelope.
+- **Harness core and plugin parity:** user-manipulable harness core and plugin
+  controller routes are exposed automatically under their domain/plugin
+  surfaces — projects (`project.list/get/create/update/delete`,
+  `project.assign-workspace`, `project.clear-workspace`), workspaces
+  (`workspace.*` create/update/delete/index/order/activity/picker/session
+  archive/pin/read links), full sessions, credentials metadata and effective
+  resolution (never secret values), settings, inbox reads, agents/runs, skills,
+  providers/AI/budget, plugin management, files/attachments, and plugin
+  controllers (terminal, browser, git, memory, hooks, evals, board,
+  integrations, hierarchies, runners, jobs, branding, harness-home). Reads are
+  policy-read; mutations are guarded `admin` ops requiring host approval.
+  Approval answers, protected security/approval settings, credential values and
+  the control plugin's own configuration are never control-writable.
+- **Form and action control:** `ui.form.fill` writes values into real form
+  controls/state, `ui.form.submit` validates and submits through the real
+  component/service path returning compact validation errors, and
+  `ui.action.trigger` invokes registered actions or clicks registered buttons.
+  They run under the same user-authorization, policy and approval pipeline;
+  with no UI attached they fail cleanly with `CAPABILITY_UNAVAILABLE`
+  `{ reason: "UI_NOT_ATTACHED" }` and no side effects.
+- **Voice:** after each transcription the voice plugin calls
+  `POST /control/v1/voice/resolve`. A resolved phrase runs deterministically
+  on the `voice` channel through the control execute path under policy and
+  approval (no model turn); an unresolved transcript keeps dictation
+  behavior — inserted at the composer caret and **never auto-sent**.
+  Approval requirements and refusals are shown clearly, and the voice-channel
+  allowlist stays the narrowest profile.
+- **Storyboard adapter:** the `storyboard` control surface is wired to the real
+  `@decaf-ts/for-angular/storyboard` engine/service (no bespoke player):
+  `storyboard.list/get/start/patch/nav/complete/abort/end/state`, events
+  `step.shown`/`step.completed`/`run.finished`, per-control-session run scoping,
+  monotonic revisions with CAS `patch`, event cursors, serialized scenarios with
+  additive `schemaVersion`, control-backed step actions
+  `{type:"control",surface,op,target,args}`, semantic
+  `targetRef`/`whitelistRefs`, and explicit `fallback: true` for
+  selector/Playwright/screenshot paths. `requireAction` gating and existing
+  chaining/rewrite/skip/insert behavior are preserved.
+- **Desktop/OS boundary:** the harness control plugin ships no desktop or OS
+  surface. Desktop/OS control exists only when the separate OpenSky plugin is
+  installed, the deployment is local, the `os`/`desktop` ops are explicitly
+  allowlisted, and a live desktop session is present; otherwise calls fail
+  closed.
+- **UI state ops:** the attached harness UI registers handlers for
+  `session.focus`, `panel.open`, `panel.focus` and `route.goto` against the
+  real workspace/session/panel/route stores, under the same host auth/session
+  and control policy. When no UI is attached these ops fail cleanly with
+  `CAPABILITY_UNAVAILABLE` and no side effects.
 
 ## Evidence and provenance
 

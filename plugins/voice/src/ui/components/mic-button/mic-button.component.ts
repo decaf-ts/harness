@@ -8,9 +8,13 @@
  * window, hiding the tab and opening another conversation cancel a recording, never an opening or a
  * transcription (DSH `MicButton.tsx`). Going to another page cancels an opening or a recording: the router
  * keeps the page behind out of change detection, and its microphone would stay open unseen.
- * The text goes where the caret was when the recording began,
- * through {@link DcfHarnessComposerInsertService}; with another conversation opened during the
- * transcription it is kept and offered as "insert here". It never sends the message.
+ * Before inserting the text it is resolved as a deterministic control phrase through
+ * {@link resolveVoiceControl}: a matched operation executes on the voice channel under control
+ * policy and approval and its result, approval need or refusal is announced instead of being
+ * inserted; an unresolved or empty transcript keeps the dictation behavior. The text goes where
+ * the caret was when the recording began, through {@link DcfHarnessComposerInsertService}; with
+ * another conversation opened during the transcription it is kept and offered as "insert here".
+ * It never sends the message.
  * The status of the server is asked when the button is drawn, before each recording, after a
  * failure and after a change of the settings or of the language of the application. The key listener is owned here, so it dies with the plugin.
  */
@@ -37,6 +41,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  getNgxToast,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
@@ -46,6 +51,7 @@ import type { ComposerInsertionPoint } from "@decaf-ts/harness-core/ui/common";
 import type { VoiceStatusView } from "../../../shared/models/VoiceSettings";
 import { VoiceCaptureError } from "../../helpers/capture-error";
 import { DictationRun } from "../../helpers/dictation";
+import { resolveVoiceControl, type VoiceControlOutcome } from "../../helpers/voice-control";
 import { keepFocus } from "../../helpers/focus";
 import { engineFailure, languageName } from "../../helpers/format";
 import { DcfHarnessVoiceSettingsService, reasonOf } from "../../services/settings.service";
@@ -71,7 +77,11 @@ function overlayOpen(): boolean {
 /** The page of an address: what a change of conversation on it does not move. */
 const pathOf = (url: string): string => url.split(/[?#]/)[0];
 
-/** Microphone button of the chat composer, wired to the voice plugin of the server. */
+/**
+ * Microphone button of the chat composer, wired to the voice plugin of the server.
+ * @class DcfHarnessVoiceMicButtonComponent
+ * @category Harness UI
+ */
 @Dynamic()
 @Component({
   selector: "ngx-decaf-harness-voice-mic-button",
@@ -115,6 +125,8 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   private readonly spoken = signal("auto");
   /** Text of the last failure; `whole` already says that the browser takes over. */
   private readonly notice = signal<{ text: string; whole?: boolean }>({ text: "" });
+  /** Text of the last deterministic control result or refusal. */
+  protected readonly controlNotice = signal("");
   /** A text whose conversation was not the open one when it arrived. */
   protected readonly held = signal<string | null>(null);
   private readonly run = new DictationRun();
@@ -190,7 +202,11 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
   protected readonly announcement = computed(() => {
     if (this.recording()) return this.translate.instant("voice.mic.live");
     if (this.transcribing()) return this.translate.instant("voice.mic.transcribing");
-    return this.notice().text || (this.held() !== null ? this.translate.instant("voice.mic.kept") : "");
+    return (
+      this.controlNotice() ||
+      this.notice().text ||
+      (this.held() !== null ? this.translate.instant("voice.mic.kept") : "")
+    );
   });
 
   constructor() {
@@ -282,6 +298,7 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
     this.starting = true;
     this.startedAt = pathOf(this.router.url);
     this.notice.set({ text: "" });
+    this.controlNotice.set("");
     try {
       const transport = this.transport();
       const [status, settings] = await Promise.all([transport.status(), transport.settings()]);
@@ -332,12 +349,53 @@ export class DcfHarnessVoiceMicButtonComponent implements IDecafComponent {
       this.holdFocus();
       const { text } = await result;
       if (generation !== this.generation) return;
+      if (text.trim()) {
+        const session = this.sessionId() ?? this.at?.sessionId ?? this.insert.captureInsertion()?.sessionId;
+        const outcome = await resolveVoiceControl(this.transport(), text, {
+          ...(session ? { session } : {}),
+        });
+        if (generation !== this.generation) return;
+        if (outcome.kind !== "dictation") {
+          this.transcriptEvent.emit(text);
+          this.announceControl(outcome);
+          this.holdFocus();
+          return;
+        }
+      }
       this.transcriptEvent.emit(text);
       if (text.trim() && !this.insert.insert(text, this.at ?? undefined)) this.held.set(text);
     } catch (error: unknown) {
       if (generation === this.generation) this.fail(error);
     } finally {
       this.holdFocus();
+    }
+  }
+
+  /** Announce an executed control, an approval requirement or a refusal, and update the live region. */
+  private announceControl(outcome: VoiceControlOutcome): void {
+    const toast = getNgxToast();
+    if (outcome.kind === "executed") {
+      const message = this.translate.instant("voice.control.executed", { op: outcome.op });
+      this.controlNotice.set(message);
+      void toast.success(message);
+      return;
+    }
+    if (outcome.kind === "approval") {
+      const message = this.translate.instant("voice.control.approvalRequired", {
+        op: outcome.op,
+        reason: outcome.message,
+      });
+      this.controlNotice.set(message);
+      void toast.warn(message);
+      return;
+    }
+    if (outcome.kind === "refused") {
+      const message = this.translate.instant("voice.control.refused", {
+        op: outcome.op ?? "",
+        reason: outcome.message,
+      });
+      this.controlNotice.set(message);
+      void toast.error(message);
     }
   }
 

@@ -282,3 +282,21 @@ export { HARNESS_DESKTOP_GLOBAL, isDesktopApplication } from "./helpers/desktop"
 export { menuFooterActions, registerMenuFooterAction } from "./plugin/menu-footer.registry";
 export type { IMenuFooterAction } from "./plugin/menu-footer.registry";
 export * from "./shortcuts";
+export {
+  controlActionDescriptor,
+  controlActionEntries,
+  controlFormDescriptor,
+  controlFormEntries,
+  registerControlAction,
+  registerControlForm,
+} from "./control/control-registry";
+export type {
+  ControlUiActionDescriptor,
+  ControlUiActionTarget,
+  ControlUiFieldDescriptor,
+  ControlUiFieldOption,
+  ControlUiFieldType,
+  ControlUiFormDescriptor,
+  ControlUiFormFillResult,
+  ControlUiFormTarget,
+} from "./control/control-registry";

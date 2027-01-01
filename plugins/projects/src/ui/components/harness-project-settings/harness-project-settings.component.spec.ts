@@ -12,6 +12,10 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
+import {
+  controlActionEntries,
+  controlFormEntries,
+} from '@decaf-ts/harness-core/ui/common';
 import { HarnessProjectSettings } from './harness-project-settings.component';
 import {
   buttonByText,
@@ -725,5 +729,45 @@ describe('HarnessProjectSettings', () => {
     mounted.componentRef.setInput('enableDarkMode', false);
     mounted.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+  });
+
+  it('registers its control form and edit/save/cancel actions', () => {
+    api.projects.mockReturnValue(of(PROJECTS));
+    api.workspaces.mockReturnValue(of(WORKSPACES));
+    const mounted = mount();
+    try {
+      const forms = controlFormEntries().filter((entry) => entry.pluginId === 'projects');
+      const form = forms[forms.length - 1];
+      expect(form).toBeDefined();
+      expect(form.id).toMatch(/^projects\.settings:/);
+      expect(form.fields().map((field) => field.name)).toEqual([
+        'description',
+        'defaultBranch',
+        'workspaceId',
+        'visibility',
+      ]);
+      expect(form.fill({ description: 'Changed', missing: 'x' })).toEqual({
+        filled: ['description'],
+        errors: { missing: 'field was not found' },
+      });
+      expect(form.values?.()).toMatchObject({ description: 'Changed' });
+      expect(form.validate?.()).toBeUndefined();
+
+      const actions = controlActionEntries().filter(
+        (entry) => entry.pluginId === 'projects' && entry.id.startsWith(`${form.id}:`)
+      );
+      const action = (suffix: string) =>
+        actions.find((entry) => entry.id === `${form.id}:${suffix}`);
+      expect(action('edit')).toBeDefined();
+      expect(action('save')).toBeDefined();
+      expect(action('cancel')).toBeDefined();
+      expect(action('save')!.disabled?.()).toBe(false);
+      expect(action('edit')!.run()).toEqual({ editing: true });
+      expect(mounted.componentInstance.editing()).toBe(true);
+      expect(action('cancel')!.run()).toEqual({ editing: false });
+      expect(mounted.componentInstance.editing()).toBe(false);
+    } finally {
+      mounted.destroy();
+    }
   });
 });

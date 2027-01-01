@@ -15,7 +15,9 @@ The one of `plugins/dummy`: `src/shared/`, `src/backend/` (`bundle.ts`), `src/ui
 and `settings` when it has a settings model). Do not use `npx create-decaf-plugin`: it writes an older structure.
 
 `capabilities` are checked against `PLUGIN_CAPABILITIES`; unknown names are refused. `dependsOn` (plugin id to semver
-range) orders activation.
+range) orders activation. Declare `decaf.plugin.control` (or a `kind: "control"` contribution) with the plugin's
+allowlisted commands/tools/skills/actions, form schemas and risk/tier/approval classifications so the automatically
+inferred dcp-1 control surface exposes them safely; unclassified mutations stay fail-closed.
 
 ## Build and test
 

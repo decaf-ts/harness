@@ -2478,6 +2478,50 @@ export class PluginLoaderService extends Service {
   }
 
   /**
+   * @description Synchronous read of one plugin's declared control metadata
+   * @summary Looks up the discovered entry by manifest id or package name and
+   * returns its `decaf.plugin.control` object. Used by the control plugin to
+   * classify the contribution-derived surface while a plugin is being enabled
+   * or disabled.
+   * @param {string} pluginId - manifest id or package name.
+   * @return {Readonly<Record<string, unknown>> | undefined} the control metadata.
+   * @function pluginControlMetadata
+   */
+  pluginControlMetadata(
+    pluginId: string
+  ): Readonly<Record<string, unknown>> | undefined {
+    if (typeof pluginId !== "string" || !pluginId.trim().length) {
+      return undefined;
+    }
+    for (const entry of this.installed.values()) {
+      const id = entry.plugin.manifest.id ?? entry.plugin.name;
+      if (id === pluginId || entry.plugin.name === pluginId) {
+        return entry.plugin.manifest.control;
+      }
+    }
+    return undefined;
+  }
+
+  /**
+   * @description Synchronous list of currently enabled plugin ids
+   * @summary Uses the loader's live enabled flag and returns manifest ids (or
+   * package names when no manifest id exists). Used by the control plugin to
+   * keep an inferred surface for every enabled plugin while the catalogue is
+   * the source of its contributions.
+   * @return {string[]} sorted enabled plugin ids.
+   * @function enabledPluginIds
+   */
+  enabledPluginIds(): string[] {
+    const ids: string[] = [];
+    for (const entry of this.installed.values()) {
+      if (!entry.enabled) continue;
+      const id = entry.plugin.manifest.id ?? entry.plugin.name;
+      if (!ids.includes(id)) ids.push(id);
+    }
+    return ids.sort();
+  }
+
+  /**
    * @description Settings sections of the installed plugins, on or off
    * @summary Only the plugins whose manifest declares `settings` are listed. The registered `@panel`
    * gives the texts and the order of a plugin that is on; the manifest gives those of one that is
@@ -6084,6 +6128,9 @@ export class PluginLoaderService extends Service {
       ...(entry.plugin.manifest.onboarding
         ? { onboarding: entry.plugin.manifest.onboarding }
         : {}),
+      ...(entry.plugin.manifest.control
+        ? { control: entry.plugin.manifest.control }
+        : {}),
       trustModel: PLUGIN_TRUST_MODEL,
       compatibility,
       harnessVersion: compatibility.harnessVersion,
@@ -6280,6 +6327,26 @@ export class PluginLoaderService extends Service {
               : {}),
           }
         : undefined;
+    let controlDeclaration: Readonly<Record<string, unknown>> | undefined;
+    if (pluginRecord.control !== undefined) {
+      try {
+        if (
+          pluginRecord.control === null ||
+          typeof pluginRecord.control !== "object" ||
+          Array.isArray(pluginRecord.control)
+        ) {
+          throw new PluginLoadError("control metadata must be a JSON object");
+        }
+        controlDeclaration = clonePluginConfig(
+          pluginRecord.control as Record<string, unknown>,
+          "control"
+        );
+      } catch (error) {
+        validationError =
+          validationError ??
+          `declares an invalid control metadata block: ${describeError(error)}`;
+      }
+    }
     const onboarding = onboardingDeclaration(pluginRecord.onboarding);
     if (onboarding.problem && !this.warnedOnboarding.has(name)) {
       this.warnedOnboarding.add(name);
@@ -6401,6 +6468,7 @@ export class PluginLoaderService extends Service {
         ...(pluginRecord.reference === true ? { reference: true } : {}),
         ...(rawCompatibility ? { compatibility: rawCompatibility } : {}),
         ...(settings ? { settings } : {}),
+        ...(controlDeclaration ? { control: controlDeclaration } : {}),
         ...(onboarding.declaration ? { onboarding: onboarding.declaration } : {}),
         ...(config ? { config } : {}),
       },

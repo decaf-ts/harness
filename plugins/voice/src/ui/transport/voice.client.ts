@@ -19,11 +19,58 @@ import type { VoiceSettings, VoiceStatusView } from "../../shared/models/VoiceSe
  * @interface VoiceTransport
  * @category Plugins
  */
+/** One policy-allowed control operation resolved from a dictated phrase. */
+export interface VoiceControlResolution {
+  readonly surface: string;
+  readonly op: string;
+  readonly args: Record<string, unknown>;
+  readonly channel?: string;
+  readonly policyRev?: string;
+}
+
+/** Options passed to the control resolve and execute calls. */
+export interface VoiceControlCallOptions {
+  readonly session?: string;
+  readonly signal?: AbortSignal;
+}
+
+/**
+ * @description A control resolve or execute failure returned by the control server
+ * @param {string} controlCode - dcp-1 error code reported by the control envelope.
+ * @param {string} message - human-readable failure message.
+ * @param {Record<string, unknown>} [details] - optional structured error details.
+ * @param {number} [status] - optional HTTP status of the control response.
+ * @class VoiceControlError
+ * @extends Error
+ * @category Plugins
+ */
+export class VoiceControlError extends Error {
+  constructor(
+    readonly controlCode: string,
+    message: string,
+    readonly details?: Record<string, unknown>,
+    readonly status?: number
+  ) {
+    super(message);
+    this.name = "VoiceControlError";
+  }
+}
+
 export interface VoiceTransport {
   status(): Promise<VoiceStatusView>;
   settings(): Promise<VoiceSettings>;
   /** The text of one recording: 16 kHz mono PCM16. */
   transcribe(samples: Int16Array, signal?: AbortSignal): Promise<{ text: string; engine: string }>;
+  /** Resolves a dictated utterance to a policy-allowed control op, or null when unmatched. */
+  resolveControl?(
+    utterance: string,
+    options?: VoiceControlCallOptions
+  ): Promise<VoiceControlResolution | null>;
+  /** Executes one resolved control op on the voice channel under control policy/approval. */
+  executeControl?(
+    resolution: VoiceControlResolution,
+    options?: VoiceControlCallOptions
+  ): Promise<unknown>;
 }
 
 /** Overrides the transport of the mic button; optional, so the seat inputs build the default. */
@@ -184,6 +231,113 @@ export class VoiceClient implements VoiceTransport, VoiceSettingsTransport {
     } finally {
       clearTimeout(limit);
     }
+  }
+
+  /**
+   * @description Resolve one dictated phrase to a control operation through `POST /control/v1/voice/resolve`.
+   * @param {string} utterance - transcribed phrase to resolve.
+   * @param {VoiceControlCallOptions} [options] - optional control session and abort signal.
+   * @returns {Promise<VoiceControlResolution | null>} the resolved operation, or `null` when unmatched or malformed.
+   */
+  async resolveControl(
+    utterance: string,
+    options: VoiceControlCallOptions = {}
+  ): Promise<VoiceControlResolution | null> {
+    const body = await this.controlCall<VoiceControlResolution | null>(
+      "voice/resolve",
+      {
+        utterance,
+        ...(options.session ? { session: options.session } : {}),
+      },
+      options.signal
+    );
+    if (body === null || body === undefined) return null;
+    if (
+      typeof body !== "object" ||
+      typeof body.surface !== "string" ||
+      typeof body.op !== "string"
+    ) {
+      return null;
+    }
+    return {
+      ...body,
+      args:
+        body.args && typeof body.args === "object" && !Array.isArray(body.args)
+          ? body.args
+          : {},
+    };
+  }
+
+  /**
+   * @description Execute a resolved control operation on the `voice` channel through `POST /control/v1/execute`.
+   * @param {VoiceControlResolution} resolution - operation returned by {@link VoiceClient.resolveControl}.
+   * @param {VoiceControlCallOptions} [options] - optional control session and abort signal.
+   * @returns {Promise<unknown>} the control result; rejects with {@link VoiceControlError} on refusal or failure.
+   */
+  async executeControl(
+    resolution: VoiceControlResolution,
+    options: VoiceControlCallOptions = {}
+  ): Promise<unknown> {
+    return this.controlCall<unknown>("execute", {
+      v: "dcp-1",
+      kind: "execute",
+      surface: resolution.surface,
+      op: resolution.op,
+      args: resolution.args ?? {},
+      channel: "voice",
+      ...(options.session ? { session: options.session } : {}),
+    }, options.signal);
+  }
+
+  /**
+   * @description Call a control route and unwrap its dcp-1 envelope.
+   * @template T - result payload type returned by the control operation.
+   * @param {string} route - control route below `/control/v1/`.
+   * @param {Record<string, unknown>} payload - JSON request body.
+   * @param {AbortSignal} [signal] - optional abort signal.
+   * @returns {Promise<T>} the control result payload.
+   */
+  private async controlCall<T>(
+    route: string,
+    payload: Record<string, unknown>,
+    signal?: AbortSignal
+  ): Promise<T> {
+    let response: Response;
+    try {
+      response = await this.fetchImpl(`${this.baseUrl}/control/v1/${route}`, {
+        method: "POST",
+        headers: {
+          accept: "application/json",
+          "content-type": "application/json",
+          ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+        },
+        body: JSON.stringify(payload),
+        ...(signal ? { signal } : {}),
+      });
+    } catch (error: unknown) {
+      throw new VoiceControlError(
+        "CAPABILITY_UNAVAILABLE",
+        `The control server did not answer: ${error instanceof Error ? error.message : String(error)}`,
+        undefined,
+        503
+      );
+    }
+    const answer = (await response.json().catch(() => undefined)) as
+      | {
+          ok?: boolean;
+          result?: T;
+          error?: { code?: string; message?: string; details?: Record<string, unknown> };
+        }
+      | undefined;
+    if (!response.ok || answer?.ok === false) {
+      throw new VoiceControlError(
+        answer?.error?.code ?? "INTERNAL",
+        answer?.error?.message ?? `The control ${route} failed (${response.status})`,
+        answer?.error?.details,
+        response.status
+      );
+    }
+    return answer?.result as T;
   }
 
   /** The route with `?locale=` of the application, when it has one. */

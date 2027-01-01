@@ -14,6 +14,7 @@ import { uielement, uimodel } from "@decaf-ts/ui-decorators";
 import { TranslateService, provideTranslateParser, provideTranslateService } from "@ngx-translate/core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessSettingsFormComponent } from "./form.component";
+import { controlFormEntries } from "../../../control/control-registry";
 
 @uimodel("ngx-decaf-crud-form")
 @model()
@@ -31,6 +32,38 @@ class SettingsFormSpecModel extends Model {
   notes: string = "b";
 
   constructor(data?: ModelArg<SettingsFormSpecModel>) {
+    super(data);
+  }
+}
+
+@uimodel("ngx-decaf-crud-form")
+@model()
+class ProtectedSettingsFormSpecModel extends Model {
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "title", type: "text" })
+  title: string = "safe";
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "sessionPermission", type: "text" })
+  sessionPermission: string = "server";
+
+  @prop()
+  @uielement("ngx-decaf-crud-field", { label: "commandEnvFilter", type: "text" })
+  commandEnvFilter: string = "";
+
+  @prop()
+  @uielement("ngx-decaf-checkbox", { label: "startWithComputer", switcher: true })
+  startWithComputer: boolean = false;
+
+  @prop()
+  @uielement("ngx-decaf-checkbox", { label: "closeToTray", switcher: true })
+  closeToTray: boolean = false;
+
+  @prop()
+  @uielement("ngx-decaf-checkbox", { label: "hostControl", switcher: true })
+  hostControl: boolean = false;
+
+  constructor(data?: ModelArg<ProtectedSettingsFormSpecModel>) {
     super(data);
   }
 }
@@ -195,5 +228,64 @@ describe("DcfHarnessSettingsFormComponent", () => {
       expect(find('ngx-decaf-field-error')?.textContent?.trim()).toBeTruthy()
     );
     expect(submitted).toBe(0);
+  });
+
+  it("registers a control form target with its fields, fill and validation handlers", async () => {
+    await open({});
+    const entries = controlFormEntries().filter((entry) => entry.pluginId === "core");
+    const entry = entries[entries.length - 1];
+    expect(entry).toBeDefined();
+    expect(entry.id).toMatch(/^settings\.form:/);
+    expect(entry.kind).toBe("settings");
+    expect(entry.fields().map((field) => field.name).sort()).toEqual([
+      "enabled",
+      "notes",
+      "title",
+    ]);
+    expect(entry.fill({ title: "typed", missing: "x" })).toEqual({
+      filled: ["title"],
+      errors: { missing: "field was not found" },
+    });
+    expect(entry.values?.()).toMatchObject({ title: "typed" });
+    expect(entry.validate?.()).toBeUndefined();
+    expect(entry.submit).toBeTypeOf("function");
+  });
+
+  it("excludes protected settings fields from its control form target and refuses to fill them", async () => {
+    await open({}, 6, new ProtectedSettingsFormSpecModel());
+    const entries = controlFormEntries().filter((entry) => entry.pluginId === "core");
+    const entry = entries[entries.length - 1];
+    expect(entry).toBeDefined();
+    expect(entry.fields().map((field) => field.name)).toEqual(["title"]);
+    const values = entry.values?.() as Record<string, unknown>;
+    expect(values).toEqual({ title: "safe" });
+
+    expect(
+      entry.fill({
+        title: "typed",
+        sessionPermission: "full",
+        commandEnvFilter: "[]",
+        startWithComputer: true,
+        closeToTray: true,
+        hostControl: true,
+      })
+    ).toEqual({
+      filled: ["title"],
+      errors: {
+        sessionPermission: "protected setting field",
+        commandEnvFilter: "protected setting field",
+        startWithComputer: "protected setting field",
+        closeToTray: "protected setting field",
+        hostControl: "protected setting field",
+      },
+    });
+    const after = entry.values?.() as Record<string, unknown>;
+    expect(after).toEqual({ title: "typed" });
+    const form = formComponent().resolvedFormGroup;
+    expect(form.get("sessionPermission")?.value).toBe("server");
+    expect(form.get("commandEnvFilter")?.value).toBe("");
+    expect(form.get("startWithComputer")?.value).toBe(false);
+    expect(form.get("closeToTray")?.value).toBe(false);
+    expect(form.get("hostControl")?.value).toBe(false);
   });
 });

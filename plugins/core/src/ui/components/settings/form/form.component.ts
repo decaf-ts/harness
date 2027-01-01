@@ -12,8 +12,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   afterEveryRender,
   computed,
+  inject,
   input,
   output,
 } from "@angular/core";
@@ -26,7 +28,14 @@ import {
   Dynamic,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsSectionComponent } from "../section/section.component";
+import {
+  registerControlForm,
+  type ControlUiFieldDescriptor,
+} from "../../../control/control-registry";
+import { isProtectedSettingKey } from "@decaf-ts/harness/shared";
 import { harnessSettingsFormTheme } from "./theme";
+
+let settingsFormSequence = 0;
 
 type FieldDefinition = {
   readonly props?: Record<string, unknown>;
@@ -86,6 +95,151 @@ export class DcfHarnessSettingsFormComponent extends DcfCrudFormComponent {
   constructor() {
     super();
     afterEveryRender({ write: () => this.watchNumbers() });
+    const id = `settings.form:${++settingsFormSequence}`;
+    const dispose = registerControlForm({
+      id,
+      title: "Settings form",
+      pluginId: "core",
+      kind: "settings",
+      fields: () => this.controlFields(),
+      values: () => this.controlValues(),
+      fill: (values) => this.controlFill(values),
+      validate: () => this.controlValidate(),
+      submit: async () => {
+        this.normalizeNumbers();
+        if (this.autosave()) {
+          this.commit();
+          return { committed: true };
+        }
+        const result = await this.submit();
+        return { submitted: result !== false };
+      },
+    });
+    inject(DestroyRef).onDestroy(dispose);
+  }
+
+  /** Drawn, non-protected fields keyed by name, with their normalized type. */
+  private controlExposedFields(): Map<string, string> {
+    const exposed = new Map<string, string>();
+    for (const definition of this.drawnFields() ?? []) {
+      const props = definition.props ?? {};
+      const name = String(props["name"] ?? "");
+      if (!name || isProtectedSettingKey(name)) continue;
+      exposed.set(name, String(props["type"] ?? "text").toLowerCase());
+    }
+    return exposed;
+  }
+
+  /** Field descriptors of the drawn settings form for the control UI target. */
+  private controlFields(): ControlUiFieldDescriptor[] {
+    const group = this.resolvedFormGroup;
+    const definitions = this.drawnFields() ?? [];
+    const fields: ControlUiFieldDescriptor[] = [];
+    for (const definition of definitions) {
+      const props = definition.props ?? {};
+      const name = String(props["name"] ?? "");
+      if (!name || isProtectedSettingKey(name)) continue;
+      const control = group instanceof FormGroup ? group.get(name) : undefined;
+      const type = String(props["type"] ?? "text").toLowerCase();
+      const secret = type === "password" || type === "hidden";
+      const optionsRaw = props["options"];
+      const options = Array.isArray(optionsRaw)
+        ? optionsRaw.map((option) => {
+            if (option && typeof option === "object") {
+              const entry = option as Record<string, unknown>;
+              return {
+                value: String(entry["value"] ?? ""),
+                label:
+                  entry["label"] !== undefined
+                    ? String(entry["label"])
+                    : entry["text"] !== undefined
+                      ? String(entry["text"])
+                      : undefined,
+              };
+            }
+            return { value: String(option), label: String(option) };
+          })
+        : undefined;
+      fields.push({
+        name,
+        type,
+        ...(props["label"] !== undefined ? { label: String(props["label"]) } : {}),
+        ...(props["required"] === true ? { required: true } : {}),
+        ...(control?.disabled ? { disabled: true } : {}),
+        ...(control?.value !== undefined && !secret ? { value: control.value } : {}),
+        ...(options ? { options } : {}),
+        schema: {
+          type: type === "number" ? "number" : type === "boolean" ? "boolean" : "string",
+          ...(props["required"] === true ? { required: true } : {}),
+        },
+      });
+    }
+    return fields;
+  }
+
+  /** Raw current values of the exposed settings fields for the control UI target. */
+  private controlValues(): Record<string, unknown> {
+    const group = this.resolvedFormGroup;
+    if (!(group instanceof FormGroup)) return {};
+    const exposed = this.controlExposedFields();
+    const raw = group.getRawValue() as Record<string, unknown>;
+    const values: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(raw)) {
+      if (!exposed.has(key) || isProtectedSettingKey(key)) continue;
+      const type = exposed.get(key);
+      if (type === "password" || type === "hidden") continue;
+      values[key] = value;
+    }
+    return values;
+  }
+
+  /** Write control UI values into exposed form controls, marking changed controls dirty. */
+  private controlFill(values: Record<string, unknown>): {
+    filled: string[];
+    errors: Record<string, string>;
+  } {
+    const group = this.resolvedFormGroup;
+    if (!(group instanceof FormGroup)) {
+      return { filled: [], errors: { form: "form is not ready" } };
+    }
+    const exposed = this.controlExposedFields();
+    const filled: string[] = [];
+    const errors: Record<string, string> = {};
+    for (const [key, value] of Object.entries(values)) {
+      if (isProtectedSettingKey(key)) {
+        errors[key] = "protected setting field";
+        continue;
+      }
+      if (!exposed.has(key)) {
+        errors[key] = "field was not found";
+        continue;
+      }
+      const control = group.get(key);
+      if (!control) {
+        errors[key] = "field was not found";
+        continue;
+      }
+      control.setValue(value);
+      control.markAsDirty();
+      control.updateValueAndValidity();
+      filled.push(key);
+    }
+    return { filled, errors };
+  }
+
+  /** Invalid exposed controls of the settings form, keyed by field name, or `undefined` when valid. */
+  private controlValidate(): Record<string, string> | undefined {
+    const group = this.resolvedFormGroup;
+    if (!(group instanceof FormGroup)) return undefined;
+    const exposed = this.controlExposedFields();
+    const errors: Record<string, string> = {};
+    for (const [name, control] of Object.entries(group.controls)) {
+      if (isProtectedSettingKey(name) || !exposed.has(name)) continue;
+      if (control.invalid) {
+        errors[name] = control.errors ? JSON.stringify(control.errors) : "invalid value";
+      }
+    }
+    return Object.keys(errors).length > 0 ? errors : undefined;
   }
 
   /**

@@ -13,6 +13,7 @@ import {
   type PluginEventBus,
 } from "@decaf-ts/ui-decorators/plugin";
 import { createGenericKindRegistry } from "@decaf-ts/integrations/plugins/sdk";
+import { Service } from "@decaf-ts/core";
 import type { EventBus } from "../../core/events/EventBus";
 import {
   collectLlmProviderContributions,
@@ -592,7 +593,10 @@ function recordMethods<T extends object>(
  * {@link createContributionRegistry} (stamping `pluginId` on every entry),
  * never the raw shared {@link ContributionRegistry}; `plugins` is the
  * {@link restrictPluginLoader} view that blocks the loader's raw registry
- * access.
+ * access. `control` is a fail-closed proxy exposing only `registerSurface`,
+ * `unregisterSurface`, `hasSurface` and `listSurfaces` of the live
+ * `harness-control` service; any other property raises `ControlCapabilityError`
+ * (403) and a missing service raises it with status 503.
  * @param {BundleContext} base - the fully populated harness context.
  * @param {ContributionRegistry} contributions - the shared contribution catalog.
  * @param {string} pluginId - the plugin being activated.
@@ -1057,9 +1061,44 @@ export function createPluginContext(
   const llmValue = liveSeamValue("llm", base.llm);
   const sessionsValue = liveSeamValue("sessions", base.sessions);
   const agentsValue = liveSeamValue("agents", base.agents);
+  const controlSurfaceProxy = new Proxy({}, {
+    get(_target, property) {
+      if (
+        typeof property === "string" &&
+        !["registerSurface", "unregisterSurface", "hasSurface", "listSurfaces"].includes(property)
+      ) {
+        if (property === "then") return undefined;
+        throw new HarnessError(
+          `Control surface "${property}" is not exposed`,
+          "ControlCapabilityError",
+          403
+        );
+      }
+      let hub: any;
+      try {
+        hub = Service.get<any>("harness-control");
+      } catch {
+        throw new HarnessError(
+          "Control surface is not available",
+          "ControlCapabilityError",
+          503
+        );
+      }
+      if (!hub || typeof hub !== "object") {
+        throw new HarnessError(
+          "Control surface is not available",
+          "ControlCapabilityError",
+          503
+        );
+      }
+      const value = Reflect.get(hub, property);
+      return typeof value === "function" ? value.bind(hub) : value;
+    },
+  });
   const rootTarget = {
     ...base,
     pluginId,
+    control: controlSurfaceProxy,
     apiVersion: PLUGIN_API_VERSION,
     kinds,
     bus,

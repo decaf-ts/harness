@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { Router, provideRouter } from "@angular/router";
 import { TranslateModule, TranslateService } from "@ngx-translate/core";
+import { getNgxToast } from "@decaf-ts/for-angular";
 import { HarnessError } from "@decaf-ts/harness/shared";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DcfHarnessComposerInsertService, workspaceComposerMicExpanded } from "@decaf-ts/harness-core/ui/common";
@@ -11,6 +12,9 @@ import { VoiceRecorder } from "../../helpers/recorder";
 import {
   VOICE_SETTINGS_TRANSPORT,
   VOICE_TRANSPORT,
+  VoiceControlError,
+  type VoiceControlCallOptions,
+  type VoiceControlResolution,
   type VoiceTransport,
 } from "../../transport/voice.client";
 import { DcfHarnessVoiceSettingsService } from "../../services/settings.service";
@@ -31,6 +35,13 @@ class FakeTransport implements VoiceTransport {
   /** Holds the answer of a piece until it is called. */
   hold?: Promise<void>;
   readonly pieces: Int16Array[] = [];
+  controlResolution: VoiceControlResolution | null | Error = null;
+  controlResult: unknown | Error = undefined;
+  readonly resolveCalls: Array<{ utterance: string; options?: VoiceControlCallOptions }> = [];
+  readonly executeCalls: Array<{
+    resolution: VoiceControlResolution;
+    options?: VoiceControlCallOptions;
+  }> = [];
 
   status = async () => this.statusView;
   settings = async () => ({ ...DEFAULT_VOICE_SETTINGS, ...this.values }) as VoiceSettings;
@@ -39,6 +50,19 @@ class FakeTransport implements VoiceTransport {
     await this.hold;
     if (this.answer instanceof Error) throw this.answer;
     return this.answer;
+  };
+  resolveControl = async (utterance: string, options?: VoiceControlCallOptions) => {
+    this.resolveCalls.push({ utterance, ...(options !== undefined ? { options } : {}) });
+    if (this.controlResolution instanceof Error) throw this.controlResolution;
+    return this.controlResolution;
+  };
+  executeControl = async (
+    resolution: VoiceControlResolution,
+    options?: VoiceControlCallOptions
+  ) => {
+    this.executeCalls.push({ resolution, ...(options !== undefined ? { options } : {}) });
+    if (this.controlResult instanceof Error) throw this.controlResult;
+    return this.controlResult;
   };
 }
 
@@ -84,6 +108,33 @@ async function key(type: "keydown" | "keyup", init: KeyboardEventInit) {
   document.dispatchEvent(event);
   await tick();
   return event;
+}
+
+function controlTranslations() {
+  const translate = TestBed.inject(TranslateService);
+  translate.setTranslation("en", {
+    "voice.control.executed": "Control: {{op}} done",
+    "voice.control.approvalRequired": "Approval required for {{op}}: {{reason}}",
+    "voice.control.refused": "Control refused: {{reason}}",
+  });
+  translate.use("en");
+}
+
+function stubToast() {
+  const toast = getNgxToast();
+  const success = vi.spyOn(toast, "success").mockResolvedValue(undefined);
+  const warn = vi.spyOn(toast, "warn").mockResolvedValue(undefined as never);
+  const error = vi.spyOn(toast, "error").mockResolvedValue(undefined as never);
+  return {
+    success,
+    warn,
+    error,
+    restore: () => {
+      success.mockRestore();
+      warn.mockRestore();
+      error.mockRestore();
+    },
+  };
 }
 
 describe("the voice mic button", () => {
@@ -762,6 +813,145 @@ describe("the voice mic button", () => {
     ]) {
       expect(await peakAfter(peak, true)).toBe(raised);
       expect(await peakAfter(peak, false)).toBe(peak);
+    }
+  });
+
+  const controlResolution: VoiceControlResolution = {
+    surface: "ui",
+    op: "ui.targets",
+    args: { kinds: ["forms", "actions"] },
+    channel: "voice",
+  };
+
+  it("executes a resolved control command once and does not insert its text", async () => {
+    const toast = stubToast();
+    try {
+      controlTranslations();
+      const insertSpy = vi.spyOn(insert, "insert");
+      transport.controlResolution = controlResolution;
+      transport.controlResult = {
+        attached: true,
+        panels: [],
+        routes: [],
+        forms: [{ id: "settings.form:1" }],
+        actions: [],
+      };
+      await mount();
+      await record();
+      await stop();
+
+      expect(transport.resolveCalls).toEqual([
+        { utterance: "spoken words", options: {} },
+      ]);
+      expect(transport.executeCalls).toHaveLength(1);
+      expect(transport.executeCalls[0]).toEqual({
+        resolution: controlResolution,
+        options: {},
+      });
+      expect(insertSpy).not.toHaveBeenCalled();
+      expect(live()).toContain("Control: ui.targets done");
+      expect(find('[data-testid="voice-control-notice"]')!.textContent).toContain(
+        "Control: ui.targets done"
+      );
+      expect(toast.success).toHaveBeenCalledOnce();
+      expect(toast.warn).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    } finally {
+      toast.restore();
+    }
+  });
+
+  it("keeps dictation when no control phrase matches and inserts at the caret", async () => {
+    const insertSpy = vi.spyOn(insert, "insert");
+    transport.controlResolution = null;
+    await mount();
+    await record();
+    await stop();
+
+    expect(transport.resolveCalls).toHaveLength(1);
+    expect(transport.executeCalls).toHaveLength(0);
+    expect(insertSpy).toHaveBeenCalledWith("spoken words", undefined);
+    expect(find('[data-testid="voice-control-notice"]')).toBeNull();
+    expect(live()).toBe("");
+  });
+
+  it("falls back to dictation when the resolver transport fails", async () => {
+    const insertSpy = vi.spyOn(insert, "insert");
+    transport.controlResolution = new VoiceControlError(
+      "CAPABILITY_UNAVAILABLE",
+      "The control server did not answer",
+      undefined,
+      503
+    );
+    await mount();
+    await record();
+    await stop();
+
+    expect(transport.resolveCalls).toHaveLength(1);
+    expect(transport.executeCalls).toHaveLength(0);
+    expect(insertSpy).toHaveBeenCalledWith("spoken words", undefined);
+    expect(find('[data-testid="voice-control-notice"]')).toBeNull();
+  });
+
+  it("shows a refusal for a policy-denied control and does not insert", async () => {
+    const toast = stubToast();
+    try {
+      controlTranslations();
+      const insertSpy = vi.spyOn(insert, "insert");
+      transport.controlResolution = controlResolution;
+      transport.controlResult = new VoiceControlError(
+        "POLICY_DENIED",
+        "policy denied the operation",
+        { reasonCode: "EXPLICIT_DENY" }
+      );
+      await mount();
+      await record();
+      await stop();
+
+      expect(transport.resolveCalls).toHaveLength(1);
+      expect(transport.executeCalls).toHaveLength(1);
+      expect(insertSpy).not.toHaveBeenCalled();
+      expect(live()).toContain("Control refused: policy denied the operation");
+      expect(find('[data-testid="voice-control-notice"]')!.textContent).toContain(
+        "Control refused: policy denied the operation"
+      );
+      expect(toast.error).toHaveBeenCalledOnce();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.warn).not.toHaveBeenCalled();
+    } finally {
+      toast.restore();
+    }
+  });
+
+  it("shows approval UX when the control requires approval and does not insert", async () => {
+    const toast = stubToast();
+    try {
+      controlTranslations();
+      const insertSpy = vi.spyOn(insert, "insert");
+      transport.controlResolution = controlResolution;
+      transport.controlResult = new VoiceControlError(
+        "APPROVAL_REQUIRED",
+        "human approval is required",
+        { surface: "ui", op: "ui.form.submit" }
+      );
+      await mount();
+      await record();
+      await stop();
+
+      expect(transport.resolveCalls).toHaveLength(1);
+      expect(transport.executeCalls).toHaveLength(1);
+      expect(insertSpy).not.toHaveBeenCalled();
+      expect(live()).toContain(
+        "Approval required for ui.targets: human approval is required"
+      );
+      expect(find('[data-testid="voice-control-notice"]')!.textContent).toContain(
+        "Approval required for ui.targets: human approval is required"
+      );
+      expect(toast.warn).toHaveBeenCalledOnce();
+      expect(toast.success).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    } finally {
+      toast.restore();
     }
   });
 });

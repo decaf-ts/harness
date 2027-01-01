@@ -30,6 +30,7 @@
       "./plugins/usage/src",
       "./plugins/audit/src",
       "./plugins/inbox/src",
+      "./plugins/control/src",
       "./plugins/extensions-marketplace/src"
     ],
     "exclude": [

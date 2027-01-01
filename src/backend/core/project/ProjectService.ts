@@ -203,6 +203,24 @@ export class ProjectService extends Service {
   }
 
   /**
+   * @description Delete a project.
+   * @summary Resolves the project first (404 when absent) and removes the stored
+   * row, returning its id and a deletion confirmation.
+   * @param {string} id - project id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<{ id: string, deleted: true }>} the deleted project id and confirmation flag.
+   * @throws {TaskError} with 404 when the project does not exist.
+   */
+  async delete(
+    id: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ id: string; deleted: true }> {
+    const current = await this.row(id, ...args);
+    await this.repo().delete(current.id, ...args);
+    return { id: current.id, deleted: true };
+  }
+
+  /**
    * @description Assign (or reassign) the project's workspace.
    * @summary Validates that the workspace exists. When the project already has
    * a different workspace the assignment fails with a 409 conflict unless

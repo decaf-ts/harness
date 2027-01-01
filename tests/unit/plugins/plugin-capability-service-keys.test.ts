@@ -4,7 +4,11 @@ import { mkdir } from "node:fs/promises";
 import { join } from "node:path";
 import { HarnessError } from "../../../src/shared/errors";
 import { HarnessRegistry } from "../../../src/backend/core/registry/HarnessRegistry";
-import { restrictBundleContext } from "../../../src/backend/plugins/capabilities";
+import {
+  normalizePluginCapabilities,
+  restrictBundleContext,
+  unknownPluginCapabilities,
+} from "../../../src/backend/plugins/capabilities";
 import { createPluginContext } from "../../../src/backend/plugins/contributions/context";
 import type { BundleContext, InstalledPlugin } from "../../../src/backend/plugins/types";
 import { removeDir, tempDir } from "../core/tools/support";
@@ -131,6 +135,37 @@ describe("plugin capability and service-key enforcement (D6)", () => {
       capture(() => (restricted as any).mysterySurface("value")),
       /is not available to capability-restricted plugins/
     );
+  });
+
+  it("gates the control surface behind the control capability, accepts its aliases, and rejects unknown capability names", () => {
+    const control = { registerSurface: vi.fn(() => () => undefined) };
+    const context = {
+      plugin: { name: "control-surface-plugin" },
+      control,
+      mysterySurface: vi.fn(),
+    } as unknown as BundleContext;
+
+    const denied = restrictBundleContext(context, normalizePluginCapabilities([]));
+    expect(denied.control).not.toBe(control);
+    expectCapabilityDenied(
+      capture(() => denied.control!.registerSurface!({ id: "usage" })),
+      /"control" requires one of the declared capabilities: control/
+    );
+    expect(control.registerSurface).not.toHaveBeenCalled();
+
+    const granted = restrictBundleContext(
+      context,
+      normalizePluginCapabilities(["controls", "control-surface"])
+    );
+    expect(granted.control).toBe(control);
+    granted.control!.registerSurface!({ id: "usage" });
+    expect(control.registerSurface).toHaveBeenCalledWith({ id: "usage" });
+    expect(
+      [...normalizePluginCapabilities(["control", "control-surface"])]
+    ).toEqual(["control"]);
+    expect(unknownPluginCapabilities(["control", "bogus", "controls"])).toEqual([
+      "bogus",
+    ]);
   });
 
   it("HarnessRegistry.provide rejects protected and malformed keys while keeping allowed keys functional", () => {

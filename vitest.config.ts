@@ -2,6 +2,12 @@ import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
+// Tests assert development error envelopes (messages are masked only under
+// NODE_ENV=production). Set it before Vite reads the mode, so an ambient
+// production environment (CI, agent containers) does not change the contract
+// or the client/jsdoms module handling.
+process.env.NODE_ENV = "test";
+
 const root = (path: string): string => fileURLToPath(new URL(path, import.meta.url));
 /** Worker count for Node test runs: half of the machine cores, at least one. */
 const maxWorkers = Math.max(1, Math.floor(availableParallelism() / 2));
@@ -49,6 +55,35 @@ export default defineConfig({
     decorator: { legacy: true, emitDecoratorMetadata: true },
   },
   resolve: {
+    // The test scripts in package.json run Node with `--preserve-symlinks`.
+    // Vite must resolve symlinked packages the same way, or an externalized
+    // Decaf package imported from source and the same package imported by a
+    // linked dependency load as two module instances (duplicate Decaf metadata,
+    // error classes and service registries). Without the Node flag, Node
+    // realpaths imports, so Vite also follows symlinks.
+    preserveSymlinks: /(?:^|\s)--preserve-symlinks(?:\s|$)/.test(
+      process.env.NODE_OPTIONS ?? ""
+    ),
+    // `src/frontend/node_modules` is a symlink to the harness `node_modules`
+    // (bin/link-angular.mjs). With `preserveSymlinks`, a module imported from
+    // `src/frontend` and the same package imported from `tests/` otherwise get
+    // two different URLs and two Angular copies; dedupe keeps one.
+    dedupe: [
+      "@angular/animations",
+      "@angular/build",
+      "@angular/cdk",
+      "@angular/cli",
+      "@angular/common",
+      "@angular/compiler",
+      "@angular/compiler-cli",
+      "@angular/core",
+      "@angular/forms",
+      "@angular/language-service",
+      "@angular/platform-browser",
+      "@angular/platform-browser-dynamic",
+      "@angular/router",
+      "rxjs",
+    ],
     // Same relative `.js` -> `.ts` mapping the previous runner mapped.
     extensions: [".ts", ".tsx", ".mjs", ".js", ".mts", ".jsx", ".json"],
     alias: [
@@ -91,6 +126,10 @@ export default defineConfig({
   },
   test: {
     environment: "node",
+    // Tests assert development error envelopes (messages are masked only under
+    // NODE_ENV=production). Pin it so an ambient production environment (CI,
+    // agent containers) does not change the asserted contract.
+    env: { NODE_ENV: "test" },
     // The projects below select the tests; the root include stays empty.
     include: [],
     // `@decaf-ts/for-testing`'s Vitest adapter resolves `it`/`expect` from

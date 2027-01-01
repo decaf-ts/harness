@@ -85,7 +85,10 @@ export function cleanEnvironment(
 ): NodeJS.ProcessEnv {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(
-      ([name]) => !/^(HARNESS__|LLM__|PLUGINS__|PERSISTENCE__)|_API_KEY$|^NODE_OPTIONS$/.test(name)
+      ([name]) =>
+        !/^(HARNESS__|LLM__|PLUGINS__|PERSISTENCE__)|_API_KEY$|^NODE_OPTIONS$|^(CODEX_HOME|CLAUDE_CONFIG_DIR)$/.test(
+          name
+        )
     )
   );
   return {
@@ -112,7 +115,7 @@ export async function startServer(
   const child: ChildProcess = fork(join(__dirname, "providers-driver.mjs"), [], {
     cwd: process.cwd(),
     env: cleanEnvironment(root, overrides),
-    execArgv: [],
+    execArgv: ["--require", join(__dirname, "fixtures", "hide-host-clis.cjs")],
     silent: true,
   });
   child.stdout?.on("data", (chunk) => (output += chunk));

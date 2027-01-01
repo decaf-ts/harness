@@ -31,6 +31,15 @@ function pathOf(request: IncomingMessage): string {
   return (request.url ?? "").split("?", 1)[0];
 }
 
+export function forwardUpgrade(
+  server: Server,
+  request: IncomingMessage,
+  socket: Duplex,
+  head: Buffer
+): void {
+  server.emit("upgrade", request, socket, head);
+}
+
 /**
  * @description The way in of the updates WebSocket, `GET /updates`
  * @summary An upgrade passes by no middleware, so the Host and the Origin are judged here, before

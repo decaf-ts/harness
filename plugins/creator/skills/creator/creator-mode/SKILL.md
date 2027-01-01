@@ -15,6 +15,10 @@ description: Turn a natural-language request into a decaf harness plugin, instal
 Any other folder outside the repository: `harness_plugins install` links no harness package, so a plugin that imports
 one (`@decaf-ts/*`, Nest, `reflect-metadata`) fails on enable.
 
+Every plugin's normal contributions are mirrored into an inferred dcp-1 control surface when the `control` plugin is
+enabled. When creating or changing a plugin, consider and declare its control surface in `decaf.plugin.control` (forms,
+actions, allowlisted commands/tools/skills, risk/tier/approval, navigation metadata); unclassified mutations stay closed.
+
 Screens are compiled with the application, from `plugins/<id>/src/ui/plugin.ts`. Loading a screen at run time does not
 exist. **Outside the repository, say it in the answer: no screen and no settings page.** Never claim a visible change.
 

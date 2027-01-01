@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
-import type { MaybeContextualArg } from "@decaf-ts/core";
+import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import {
   redactDeep,
   redactSecrets,
@@ -998,5 +998,93 @@ export class CommandDispatcherService {
       if (error instanceof HarnessError) throw error;
       throw new SessionNotFoundError(`Session "${sessionId}" was not found`);
     }
+  }
+}
+
+
+/**
+ * @description Host service exposing the live command dispatcher to plugins
+ * @summary The Nest provider creates one `CommandDispatcherService` per
+ * server and attaches it here, so a plugin that cannot import host internals
+ * (the control plugin's contribution adapter) can reuse the same command plane
+ * through `Service.get("harness-command-dispatcher")` instead of building a
+ * parallel dispatcher. `dispatch` and `list` delegate to the attached instance
+ * and fail closed with `CAPABILITY_UNAVAILABLE` when no dispatcher is attached.
+ * @class CommandDispatcherHostService
+ * @extends Service
+ * @category Server
+ */
+@service("harness-command-dispatcher")
+export class CommandDispatcherHostService extends Service {
+  private dispatcher?: CommandDispatcherService;
+
+  /**
+   * @description Attach the live dispatcher instance
+   * @param {CommandDispatcherService} dispatcher - dispatcher created by the server module.
+   * @return {function(): void} disposer restoring the previous dispatcher.
+   * @function attach
+   */
+  attach(dispatcher: CommandDispatcherService): () => void {
+    const previous = this.dispatcher;
+    this.dispatcher = dispatcher;
+    let disposed = false;
+    return () => {
+      if (disposed) return;
+      disposed = true;
+      if (this.dispatcher === dispatcher) this.dispatcher = previous;
+    };
+  }
+
+  /**
+   * @description Whether a dispatcher is attached
+   * @return {boolean} true when dispatch is available.
+   * @function connected
+   */
+  connected(): boolean {
+    return Boolean(this.dispatcher);
+  }
+
+  /**
+   * @description Dispatch one slash command through the shared dispatcher
+   * @param {string} commandId - command id.
+   * @param {Object} [request={}] - optional session/task/args request.
+   * @param {...any} args - decaf request context arguments.
+   * @return {Promise<Object>} the dispatch result.
+   * @function dispatch
+   */
+  async dispatch(
+    commandId: string,
+    request: CommandDispatchRequest = {},
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CommandDispatchResult> {
+    if (!this.dispatcher) {
+      throw new CommandError(
+        "The command dispatcher is unavailable",
+        "CommandStateUnavailableError",
+        503
+      );
+    }
+    return this.dispatcher.dispatch(commandId, request, ...args);
+  }
+
+  /**
+   * @description List runnable slash commands through the shared dispatcher
+   * @param {string} [workspaceId] - optional workspace scope.
+   * @param {...any} args - decaf request context arguments.
+   * @return {Promise<Array<Object>>} command descriptors.
+   * @function list
+   */
+  async list(
+    workspaceId?: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<CommandDescriptor[]> {
+    if (!this.dispatcher) {
+      throw new CommandError(
+        "The command dispatcher is unavailable",
+        "CommandStateUnavailableError",
+        503
+      );
+    }
+    return this.dispatcher.list(workspaceId, ...args);
   }
 }

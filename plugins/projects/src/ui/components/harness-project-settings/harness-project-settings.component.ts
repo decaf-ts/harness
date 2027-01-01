@@ -36,13 +36,20 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { of, switchMap } from "rxjs";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
-import { harnessErrorMessage } from "@decaf-ts/harness-core/ui/common";
+import {
+  harnessErrorMessage,
+  registerControlAction,
+  registerControlForm,
+  type ControlUiFieldDescriptor,
+} from "@decaf-ts/harness-core/ui/common";
 import { HarnessWorkspacePickerComponent } from "../harness-workspace-picker/harness-workspace-picker.component";
 import { HarnessScopedCredentialsComponent } from "@decaf-ts/harness-core/ui";
 import { HarnessScopedIntegrationsComponent } from "@decaf-ts/harness-core/ui";
 import type { ProjectView, ProjectVisibility, UpdateProjectRequest, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import type { IHarnessProjectSettingsTheme } from "./theme";
 import { harnessProjectSettingsTheme } from "./theme";
+
+let projectSettingsSequence = 0;
 
 /**
  * @description Harness project settings (`ngx-decaf-harness-project-settings`).
@@ -57,7 +64,8 @@ import { harnessProjectSettingsTheme } from "./theme";
  * the selected project. Every visual class comes from
  * {@link harnessProjectSettingsTheme}, the component implements
  * {@link IDecafComponent}, carries `@Dynamic()` and OnPush, and the host palette
- * follows {@link NgxMediaService}.
+ * follows {@link NgxMediaService}. On mount it registers a control UI form and the
+ * edit, save and cancel actions, disposing them when the component is destroyed.
  *
  * Data-testids (`project-settings`, `settings-project-select`, `settings-edit`,
  * `settings-edit-panel`, `settings-error`, `settings-empty`, `settings-saved`,
@@ -195,6 +203,135 @@ export class HarnessProjectSettings implements IDecafComponent {
     });
     this.load();
     this.loadWorkspaces();
+    this.registerControlTargets();
+  }
+
+  /** Register the project settings form and edit/save/cancel actions with the control UI registry. */
+  private registerControlTargets(): void {
+    const id = `projects.settings:${++projectSettingsSequence}`;
+    const disposers = [
+      registerControlForm({
+        id,
+        title: "Project settings form",
+        pluginId: "projects",
+        kind: "settings",
+        fields: () => this.projectSettingsFields(),
+        values: () => this.form.getRawValue() as Record<string, unknown>,
+        fill: (values) => this.projectSettingsFill(values),
+        validate: () => this.projectSettingsValidate(),
+        submit: () => {
+          this.save();
+          return { started: true, editing: this.editing() };
+        },
+      }),
+      registerControlAction({
+        id: `${id}:edit`,
+        title: "Edit project settings",
+        pluginId: "projects",
+        run: () => {
+          this.toggleEdit();
+          return { editing: this.editing() };
+        },
+      }),
+      registerControlAction({
+        id: `${id}:save`,
+        title: "Save project settings",
+        pluginId: "projects",
+        disabled: () => this.saving(),
+        run: () => {
+          this.save();
+          return { saving: this.saving() };
+        },
+      }),
+      registerControlAction({
+        id: `${id}:cancel`,
+        title: "Cancel project settings edit",
+        pluginId: "projects",
+        run: () => {
+          this.cancel();
+          return { editing: this.editing() };
+        },
+      }),
+    ];
+    this.destroyRef.onDestroy(() => {
+      for (const dispose of disposers.reverse()) dispose();
+    });
+  }
+
+  /** Field descriptors of the project settings form for the control UI target. */
+  private projectSettingsFields(): ControlUiFieldDescriptor[] {
+    const workspaceOptions = this.workspaces().map((workspace) => ({
+      value: workspace.workspaceId,
+      label: workspace.title || workspace.workspaceId,
+    }));
+    return [
+      {
+        name: "description",
+        type: "textarea",
+        label: "Description",
+        value: this.form.controls.description.value,
+      },
+      {
+        name: "defaultBranch",
+        type: "text",
+        label: "Default branch",
+        value: this.form.controls.defaultBranch.value,
+      },
+      {
+        name: "workspaceId",
+        type: "select",
+        label: "Workspace",
+        disabled: this.form.controls.workspaceId.disabled,
+        value: this.form.controls.workspaceId.value,
+        options: workspaceOptions,
+      },
+      {
+        name: "visibility",
+        type: "select",
+        label: "Visibility",
+        value: this.form.controls.visibility.value,
+        options: this.visibilityOptions.map((option) => ({
+          value: option.value,
+          label: option.text,
+        })),
+      },
+    ];
+  }
+
+  /** Write control UI values into editable project settings controls, reporting unknown or disabled fields. */
+  private projectSettingsFill(values: Record<string, unknown>): {
+    filled: string[];
+    errors: Record<string, string>;
+  } {
+    const filled: string[] = [];
+    const errors: Record<string, string> = {};
+    for (const [key, value] of Object.entries(values)) {
+      const control = this.form.get(key);
+      if (!control) {
+        errors[key] = "field was not found";
+        continue;
+      }
+      if (control.disabled) {
+        errors[key] = "field is disabled";
+        continue;
+      }
+      control.setValue(value);
+      control.markAsDirty();
+      control.updateValueAndValidity();
+      filled.push(key);
+    }
+    return { filled, errors };
+  }
+
+  /** Invalid project settings controls keyed by field name, or `undefined` when valid. */
+  private projectSettingsValidate(): Record<string, string> | undefined {
+    const errors: Record<string, string> = {};
+    for (const [name, control] of Object.entries(this.form.controls)) {
+      if (control.invalid) {
+        errors[name] = control.errors ? JSON.stringify(control.errors) : "invalid value";
+      }
+    }
+    return Object.keys(errors).length > 0 ? errors : undefined;
   }
 
   /**

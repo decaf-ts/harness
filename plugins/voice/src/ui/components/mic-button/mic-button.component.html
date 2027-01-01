@@ -21,4 +21,7 @@
     <ngx-decaf-harness-chat-mic-button [disabled]="disabled()" [label]="label()" [uid]="uid()" (toggleEvent)="start()" />
   }
   <span class="sr-only" role="status">{{ announcement() }}</span>
+  @if (controlNotice()) {
+    <span class="sr-only" role="status" data-testid="voice-control-notice">{{ controlNotice() }}</span>
+  }
 </span>

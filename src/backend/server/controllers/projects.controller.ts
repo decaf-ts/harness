@@ -65,6 +65,18 @@ export class ProjectController {
   }
 
   /**
+   * @description Delete a project.
+   * @summary Serves `DELETE /projects/:id`, delegating to the project service
+   * with the request context; answers 404 when the project does not exist.
+   * @param {string} id - project id.
+   * @return {Promise<{ id: string, deleted: true }>} the deleted project id and confirmation flag.
+   */
+  @Delete(":id")
+  delete(@Param("id") id: string) {
+    return projects().delete(id, this.context);
+  }
+
+  /**
    * @description Assign or reassign the project's workspace.
    */
   @Put(":id/workspaces")

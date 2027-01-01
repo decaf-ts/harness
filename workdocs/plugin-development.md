@@ -511,6 +511,51 @@ widgets. A package README should explain the package's purpose, configuration,
 and usage; the generated catalogue supplies the exhaustive contribution list.
 Use [the plugin catalog](./plugin-catalog.md) for the cross-package view.
 
+## Automatic control surfaces (dcp-1 plugin authors)
+
+When the `control` plugin is enabled, `plugins/control` mirrors the live
+`ContributionRegistry` into one inferred dcp-1 surface per enabled plugin (plus
+the harness-core `harness` surface for built-in bundle registrations). A plugin
+gets catalogue discovery, panel/page/route/form/action enumeration, navigation
+(`panel.open`/`panel.focus`/`route.goto`) and generic invocation paths without
+writing a surface descriptor; disabling, reloading or uninstalling the plugin
+removes/refreshes the surface automatically, and the surface emits
+`catalog.changed` on catalogue revisions.
+
+Authors still **must declare control metadata** when they register
+contributions. Use `package.json#decaf.plugin.control`, a `kind: "control"`
+contribution, or a `control` surface entry (merged; later overrides earlier):
+
+```jsonc
+"control": {
+  "title": "Notes",
+  "tags": ["notes"],
+  "commands": { "notes.export": { "risk": "read", "tier": "read", "requiresApproval": false } },
+  "tools": { "notes_search": { "risk": "read", "tier": "app" } },
+  "skills": ["notes-guide"],
+  "forms": { "notes.editor": { "fields": ["title", "body"] } },
+  "ops": { "notes.form.submit": { "risk": "write", "tier": "app", "requiresApproval": true } },
+  "actions": { "notes.refresh": { "commandId": "notes.export" } }
+}
+```
+
+Rules:
+
+- Every contribution must keep a human title/label and description so the
+  inferred catalogue and control surface are useful.
+- Declare forms (fields/schema on panel/page/form contributions or in `control.forms`)
+  and allowlist only the commands, tools, skills and actions the control surface
+  may invoke. Unlisted items stay closed; unclassified mutations default to
+  `risk: guarded`, `tier: admin`, `requiresApproval: true` (fail-closed under the
+  default policy).
+- Classify risk/tier/approval/phrases/backing explicitly; no blind auto-exposure
+  of arbitrary controller or service methods, no credential value access, no
+  approval bypass. `disabled: true`/`closed: true` closes the whole inferred
+  surface; `ops.<name>.enabled: false` closes one inferred op.
+- Explicit `ctx.control.registerSurface(...)` (declared `control` capability)
+  remains supported; a surface with the same id is merged (explicit entries win)
+  without duplicate surface ids.
+
 ## Lifecycle
 
 1. **Discover.** The loader scans `plugins.roots` and `plugins.sourceRoots`,

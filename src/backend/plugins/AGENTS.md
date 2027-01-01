@@ -27,6 +27,20 @@ reverse unwinding. Before creating or changing a plugin, load the project skill
 | `tools/harness-inspect.tool.ts` | Read-only model tool `harness_inspect`: omit arguments for the backward-compatible redacted snapshot, or pass `provider` + optional `id` and `detail` (`summary`\|`full`) for a bounded query. |
 | `builtin/` | First-party profile bundles (`base`, `web-app`, profiles) registered through the same `BundleContext` as plugin bundles. |
 
+### Control surface metadata (`decaf.plugin.control`)
+
+When the `control` plugin is enabled, every plugin's normal contribution
+registrations automatically become a control surface through the
+contribution-backed adapter in `plugins/control` (one inferred surface per
+enabled plugin, plus the `harness` surface for built-in bundle registrations).
+New plugins must still consider and declare their control metadata in
+`decaf.plugin.control` (or a `kind: "control"` contribution): titles/descriptions
+on contributions, form fields/schemas, command/tool/skill/action allowlists, and
+risk/tier/approval/phrases/backing classifications. The loader exposes the
+declaration synchronously via `pluginControlMetadata()` and on `PluginStatus.control`;
+the full plugin-authoring rules are in `workdocs/ai/skills/harness-plugin` and
+`workdocs/plugin-development.md`.
+
 ## Plugin manifest
 
 V2 is the standard (`apiVersion: 2`; no legacy fields required):

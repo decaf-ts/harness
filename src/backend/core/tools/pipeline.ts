@@ -72,6 +72,7 @@ export interface ToolGuardDecision {
   kind: "allow" | "deny";
   reason?: string;
   code?: string;
+  approvalId?: string;
 }
 
 /**
@@ -177,6 +178,8 @@ export interface ToolApprovalRequest {
   reason?: string;
   /** Aborted when nobody waits for the answer any more: the handler ends its request and rejects. */
   signal?: AbortSignal;
+  /** Bound request fields the approval is for, computed by the tool definition. */
+  binding?: Record<string, unknown>;
 }
 
 /**
@@ -188,7 +191,7 @@ export interface ToolApprovalRequest {
  */
 export type ToolApprovalAnswer =
   | boolean
-  | { approved: boolean; reason?: string };
+  | { approved: boolean; reason?: string; approvalId?: string };
 
 /**
  * @description Callback that decides approval-requiring calls in `ask` mode
@@ -319,19 +322,59 @@ export function createGuardListener(
       };
     }
 
+    let binding: Record<string, unknown> | undefined;
+    if (typeof payload.tool.approvalBinding === "function") {
+      try {
+        binding = payload.tool.approvalBinding(payload.call.args ?? {}, {
+          ...(payload.sessionId ? { sessionId: payload.sessionId } : {}),
+          ...(payload.workspaceRoot ? { workspaceRoot: payload.workspaceRoot } : {}),
+          ...(payload.signal ? { signal: payload.signal } : {}),
+        });
+      } catch (error: unknown) {
+        const message = error instanceof Error ? error.message : String(error);
+        return {
+          ...payload,
+          decision: {
+            kind: "deny",
+            reason: `approval unavailable: ${message}`,
+            code: "APPROVAL_UNAVAILABLE",
+          },
+        };
+      }
+      if (!binding || typeof binding !== "object" || Array.isArray(binding)) {
+        return {
+          ...payload,
+          decision: {
+            kind: "deny",
+            reason: "approval request has no bound request",
+            code: "APPROVAL_DENIED",
+          },
+        };
+      }
+    }
+
     try {
       const answer = await approvalHandler({
         call: payload.call,
         tool: payload.tool,
         sessionId: payload.sessionId,
         signal: payload.signal,
+        ...(binding ? { binding } : {}),
       });
       const approved =
         typeof answer === "boolean" ? answer : answer.approved;
       if (approved) {
+        const approvalId =
+          typeof answer === "boolean" ? undefined : answer.approvalId;
         return {
           ...payload,
-          decision: { kind: "allow", reason: "approved" },
+          decision: {
+            kind: "allow",
+            reason: "approved",
+            ...(typeof approvalId === "string" && approvalId.trim()
+              ? { approvalId }
+              : {}),
+          },
         };
       }
       return {

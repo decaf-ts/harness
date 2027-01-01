@@ -118,6 +118,21 @@ export type PluginConfigChangeHandler = (
 ) => void | Promise<void>;
 
 /**
+ * @description Host control surface exposed to plugins declaring the `control` capability
+ * @summary Allowlisted view of the control service hub mounted by the control plugin.
+ * Plugins use it to register, inspect and unregister rpc-style control surfaces
+ * without importing the control backend package directly.
+ * @interface BundleControlSurface
+ * @category Plugins
+ */
+export interface BundleControlSurface {
+  registerSurface(descriptor: unknown, handlers?: unknown): () => void;
+  unregisterSurface?(surfaceId: string): boolean;
+  hasSurface?(surfaceId: string): boolean;
+  listSurfaces?(): unknown[];
+}
+
+/**
  * @description Runtime handed to every bundle registration
  * @summary Bundles receive the decaf services they are allowed to extend plus
  * an effect collector. Every registration a bundle performs must push its
@@ -174,6 +189,8 @@ export interface BundleContext extends HarnessServerSurface {
    * of reading `HARNESS__HOME` alone, so a chosen folder is followed.
    */
   readonly harnessHome?: string;
+  /** Allowlisted control surface hub, available to plugins declaring capability `control`. */
+  readonly control?: BundleControlSurface;
   readonly plugin: InstalledPlugin;
   /** Live plugin loader, when the harness booted with plugin management. */
   readonly plugins?: PluginLoaderService;
@@ -457,6 +474,13 @@ export interface HarnessPluginManifest {
    * text exists while the plugin is off; an invalid block is ignored with one warning.
    */
   readonly onboarding?: PluginOnboardingDeclaration;
+  /**
+   * Optional control-surface declaration (`decaf.plugin.control`): classifies
+   * or closes the contribution-derived dcp-1 surface (surface id/title/tags,
+   * default risk/tier/approval/phrases/backing, per-op overrides, allowlists and
+   * form schemas). Read from `package.json`, so it exists before plugin code runs.
+   */
+  readonly control?: Readonly<Record<string, unknown>>;
   /** Optional plugin config schema/defaults metadata. */
   readonly config?: {
     readonly schema?: Readonly<Record<string, unknown>>;
@@ -683,6 +707,8 @@ export interface PluginStatus {
   readonly config?: PluginConfigStatus;
   /** How the plugin is shown in the onboarding window's plugin step, from its manifest. */
   readonly onboarding?: PluginOnboardingDeclaration;
+  /** Declared control-surface metadata from `decaf.plugin.control`, when present. */
+  readonly control?: Readonly<Record<string, unknown>>;
   /** Unmet `dependsOn` plugin ids/ranges when the plugin is pending or failed. */
   readonly missingDependencies?: ReadonlyArray<string>;
   /** Unmet `inject` service keys when the plugin is pending. */

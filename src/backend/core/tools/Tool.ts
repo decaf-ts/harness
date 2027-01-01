@@ -18,6 +18,12 @@ export type JsonSchema = Record<string, any>;
  * @interface ToolDefinition
  * @category Tools
  */
+export interface ToolApprovalBindingContext {
+  sessionId?: string;
+  workspaceRoot?: string;
+  signal?: AbortSignal;
+}
+
 export interface ToolDefinition {
   name: string;
   description: string;
@@ -29,6 +35,10 @@ export interface ToolDefinition {
     args: Record<string, any>,
     context?: ToolExecutionContext
   ) => boolean;
+  approvalBinding?: (
+    args: Record<string, any>,
+    context?: ToolApprovalBindingContext
+  ) => Record<string, unknown> | undefined;
 }
 
 /**
@@ -148,6 +158,7 @@ export interface ToolExecutionContext {
    * this call alone to write. Only the registry sets it.
    */
   writeGrant?: string;
+  approvalId?: string;
 }
 
 /**
@@ -222,6 +233,11 @@ export abstract class Tool {
     context?: ToolExecutionContext
   ) => boolean;
 
+  approvalBinding?: (
+    args: Record<string, any>,
+    context?: ToolApprovalBindingContext
+  ) => Record<string, unknown> | undefined;
+
   /**
    * @description Describe this tool for registration and LLM request schemas
    * @summary Returns a fresh {@link ToolDefinition} carrying the tool's name,
@@ -237,6 +253,9 @@ export abstract class Tool {
       requiresApproval: this.requiresApproval,
       ...(this.requiresApprovalFor
         ? { requiresApprovalFor: this.requiresApprovalFor }
+        : {}),
+      ...(this.approvalBinding
+        ? { approvalBinding: this.approvalBinding }
         : {}),
     };
   }

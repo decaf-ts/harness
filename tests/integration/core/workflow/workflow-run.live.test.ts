@@ -3,7 +3,6 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Service } from "@decaf-ts/core";
 import type { HarnessServer } from "../../../../src/backend/server/bootstrap";
 import {
   bootHarness,
@@ -48,6 +47,7 @@ for (const key of Object.keys(process.env)) {
 
 vi.setConfig({ testTimeout: 180000, hookTimeout: 180000 });
 
+const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
 
 const LIVE_DOCUMENT = {
@@ -94,7 +94,8 @@ liveDescribe(
   () => {
     let server: HarnessServer;
     let baseUrl = "";
-    let streamSpy: MockInstance | undefined;
+    let fetchSpy: MockInstance | undefined;
+    let providerCalls: string[] = [];
     let workspaceRoot = "";
     let harnessHome = "";
 
@@ -115,18 +116,26 @@ liveDescribe(
         profile: "web",
         patchPath: false,
         pluginRoots: [],
-        enabledPlugins: [],
+        enabledPlugins: [PROVIDERS_PLUGIN],
       });
       baseUrl = serverUrl(server);
-      const selector = Service.get<{ stream: (...args: any[]) => any }>(
-        "harness-llm"
-      );
-      // Counting spy: calls the real provider stream unchanged.
-      streamSpy = vi.spyOn(selector, "stream");
+      const realFetch = globalThis.fetch.bind(globalThis);
+      providerCalls = [];
+      // Counting spy on the provider transport: calls the real request unchanged.
+      fetchSpy = vi.spyOn(globalThis, "fetch").mockImplementation((input, init) => {
+        providerCalls.push(
+          typeof input === "string"
+            ? input
+            : input instanceof URL
+              ? input.href
+              : input.url
+        );
+        return realFetch(input, init);
+      });
     });
 
     afterAll(async () => {
-      streamSpy?.mockRestore();
+      fetchSpy?.mockRestore();
       await server?.close();
       if (workspaceRoot) rmSync(workspaceRoot, { recursive: true, force: true });
       if (harnessHome) rmSync(harnessHome, { recursive: true, force: true });
@@ -191,7 +200,12 @@ liveDescribe(
         expect(view.body.status).toBe("succeeded");
         expect(JSON.stringify(view.body)).not.toContain(liveApiKey);
 
-        expect(streamSpy).toHaveBeenCalledTimes(1);
+        expect(
+          providerCalls.filter(
+            (url) =>
+              url.startsWith(liveBaseUrl) && url.endsWith("/chat/completions")
+          )
+        ).toHaveLength(1);
       } finally {
         await stream.close();
       }

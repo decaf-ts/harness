@@ -55,6 +55,7 @@ type SessionEventLike = {
   payload: Record<string, any>;
 };
 
+const PROVIDERS_PLUGIN = "@decaf-ts/harness-providers";
 const liveDescribe = hasLiveCredentials ? describe : describe.skip;
 
 liveDescribe(
@@ -93,7 +94,7 @@ liveDescribe(
         profile: "base",
         patchPath: false,
         pluginRoots: [],
-        enabledPlugins: [],
+        enabledPlugins: [PROVIDERS_PLUGIN],
       });
       baseUrl = serverUrl(server);
     });
@@ -133,7 +134,7 @@ liveDescribe(
             maxDepth: 1,
             maxChildren: 2,
             maxSteps: 3,
-            maxTokens: 8000,
+            maxTokens: 32000,
             maxOutputTokensPerCall: 1024,
           },
         }
