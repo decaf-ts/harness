@@ -428,7 +428,7 @@ describe("Prompt Studio API", () => {
       `/prompt-studio/prompts/${duplicated.body.id}/completions`
     );
     expect(completions.status).toBe(200);
-    expect(completions.body).toEqual({ rows: [], total: 0 });
+    expect(completions.body).toEqual({ rows: [], total: 0, costs: [] });
   });
 
   it("[C30] answers 404 duplicating an unknown prompt", async () => {
@@ -699,6 +699,62 @@ describe("Prompt Studio API", () => {
     expect(page3.body.rows).toHaveLength(5);
     expect(page3.body.rows[0].id).toBe(ids[4]);
     expect(page3.body.rows[4].id).toBe(ids[0]);
+  });
+
+  it("[costs] sums the known cost of every completion per currency, not only of the page", async () => {
+    const projectId = await project("Costs page");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const service = await studio();
+    const now = Date.now();
+    const seed = async (
+      cost: number | undefined,
+      currency: string | undefined,
+      priceKnown = true
+    ): Promise<void> => {
+      await service.createCompletion(
+        new PromptStudioCompletion({
+          id: `completion-${randomUUID()}`,
+          projectId,
+          promptId: fixture.id,
+          status: "done",
+          provider: "mock",
+          model: "mock-model",
+          params: {},
+          sent: [],
+          hash: "h",
+          fragments: [],
+          variables: [],
+          refs: "",
+          priceKnown,
+          ...(priceKnown && cost !== undefined ? { cost } : {}),
+          ...(priceKnown && currency !== undefined ? { currency } : {}),
+          evaluations: [],
+          createdAt: now,
+          updatedAt: now,
+        })
+      );
+    };
+    for (let i = 0; i < 22; i += 1) await seed(1, "USD");
+    await seed(5, "USD");
+    await seed(2, "EUR");
+    await seed(undefined, undefined, false);
+    const page1 = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(page1.status, page1.text).toBe(200);
+    expect(page1.body.total).toBe(25);
+    expect(page1.body.rows).toHaveLength(20);
+    const expected = [
+      { currency: "EUR", cost: 2 },
+      { currency: "USD", cost: 27 },
+    ];
+    expect(page1.body.costs).toEqual(expected);
+    const page2 = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${fixture.id}/completions?page=2`
+    );
+    expect(page2.status, page2.text).toBe(200);
+    expect(page2.body.rows).toHaveLength(5);
+    expect(page2.body.costs).toEqual(expected);
   });
 
   it("[C42] answers 400 for an invalid page or limit", async () => {

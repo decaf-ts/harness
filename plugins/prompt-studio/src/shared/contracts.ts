@@ -147,9 +147,17 @@ export interface PromptStudioCompletionView {
   updatedAt: number;
 }
 
+/** Sum of the known cost of every completion of a prompt, in one currency. */
+export interface PromptStudioCostTotal {
+  currency: string;
+  cost: number;
+}
+
 export interface PromptStudioCompletionPage {
   rows: PromptStudioCompletionView[];
   total: number;
+  /** Known costs of every completion of the prompt, not only of the page. */
+  costs: PromptStudioCostTotal[];
 }
 
 /** Answer of `GET /prompt-studio/models/info`. */

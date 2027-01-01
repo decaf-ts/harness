@@ -11,6 +11,7 @@ import { PROMPT_STUDIO_LIMITS } from "../../shared/constants.js";
 import type {
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
+  PromptStudioCostTotal,
   PromptStudioDatasetSummary,
   PromptStudioMessage,
   PromptStudioModelInfo,
@@ -991,10 +992,30 @@ export class PromptStudioService extends Service {
     const rows = (await this.completionsForPrompt(promptId, ...args)).sort(
       (left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id)
     );
+    const costsByCurrency = new Map<string, number>();
+    for (const row of rows) {
+      if (
+        row.priceKnown !== true ||
+        typeof row.cost !== "number" ||
+        !Number.isFinite(row.cost) ||
+        typeof row.currency !== "string" ||
+        !row.currency.length
+      ) {
+        continue;
+      }
+      costsByCurrency.set(
+        row.currency,
+        (costsByCurrency.get(row.currency) ?? 0) + row.cost
+      );
+    }
+    const costs: PromptStudioCostTotal[] = [...costsByCurrency.entries()]
+      .map(([currency, cost]) => ({ currency, cost }))
+      .sort((left, right) => left.currency.localeCompare(right.currency));
     const start = (page - 1) * limit;
     return {
       rows: rows.slice(start, start + limit).map((row) => this.completionView(row)),
       total: rows.length,
+      costs,
     };
   }
 
