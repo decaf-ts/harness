@@ -897,7 +897,7 @@ describe('HarnessWorkspacesPage', () => {
     dialog.handleSubmit();
     fixture.detectChanges();
 
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/scratch' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/scratch', projectId: null });
     expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
     expect(byTestId(fixture, 'new-workspace-success')).not.toBeNull();
     expect(fixture.componentInstance.activeId()).toBe('ws-2');

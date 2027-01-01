@@ -99,7 +99,7 @@ describe('HarnessWorkspacesList new-workspace action', () => {
     instance.handleSubmit();
     fixture.detectChanges();
 
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/created' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/created', projectId: null });
     expect(api.workspaces).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.workspaces().map((workspace) => workspace.workspaceId)).toEqual(['ws-1', 'w1']);
     expect(fixture.componentInstance.createOpen()).toBe(false);
