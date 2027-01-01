@@ -1,0 +1,52 @@
+/**
+ * @module harness-prompt-studio/ui/components/workspace/theme
+ * @description Theme of the Prompt Studio workspace.
+ */
+
+/**
+ * @description Class slots of the Prompt Studio workspace
+ * @interface IHarnessPromptStudioWorkspaceTheme
+ * @property {string} root - the two-column workspace.
+ * @property {string} side - the side menu column.
+ * @property {string} main - the editor column.
+ * @property {string} header - the prompt title row.
+ * @property {string} title - the prompt name.
+ * @property {string} actions - the action buttons of the header.
+ * @property {string} notice - stale revision notice.
+ * @property {string} alert - error line.
+ * @property {string} completions - the completions section.
+ * @property {string} sectionTitle - completions heading.
+ * @property {string} empty - empty column message.
+ * @property {string} note - muted note.
+ */
+export interface IHarnessPromptStudioWorkspaceTheme {
+  readonly root: string;
+  readonly side: string;
+  readonly main: string;
+  readonly header: string;
+  readonly title: string;
+  readonly actions: string;
+  readonly notice: string;
+  readonly alert: string;
+  readonly completions: string;
+  readonly sectionTitle: string;
+  readonly empty: string;
+  readonly note: string;
+}
+
+export const harnessPromptStudioWorkspaceTheme = {
+  root: "flex h-full min-h-0 w-full min-w-0 overflow-hidden text-sm text-[var(--dcf-harness-fg)]",
+  side: "flex w-72 shrink-0 flex-col overflow-y-auto border-r border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-surface)] p-3",
+  main: "flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4",
+  header: "flex min-w-0 flex-wrap items-center justify-between gap-2",
+  title: "m-0 min-w-0 truncate text-base font-semibold text-[var(--dcf-harness-fg)]",
+  actions: "flex shrink-0 items-center gap-2",
+  notice:
+    "m-0 rounded-md border border-warning-500/40 bg-warning-500/10 px-2 py-1 text-xs text-warning-700 dark:text-warning-400",
+  alert:
+    "m-0 rounded-md border border-error-500/40 bg-error-500/10 px-2 py-1 text-xs text-error-600 dark:text-error-400",
+  completions: "flex min-w-0 flex-col gap-2",
+  sectionTitle: "m-0 text-sm font-semibold text-[var(--dcf-harness-fg)]",
+  empty: "flex min-h-48 flex-1 items-center justify-center p-6 text-sm text-[var(--dcf-harness-fg-muted)]",
+  note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
+} as const satisfies IHarnessPromptStudioWorkspaceTheme;

@@ -1,0 +1,22 @@
+# Prompt Studio completion card (`ngx-decaf-harness-prompt-studio-completion-card`)
+
+One completion of a prompt: output (or error), model, sent parameters, duration, tokens per second,
+tokens in/out, cost and relative time.
+
+## Consumer API
+
+- Inputs: `completion` (`PromptStudioCompletionView`, required), `now` (reference moment in epoch
+  milliseconds for the relative time; `0` uses the current time), plus the component contract inputs.
+
+## Behaviour contracts
+
+- Status is translated from `harness.promptStudio.completion.status.<status>`.
+- Tokens per second is `outputTokens / (durationMs / 1000)` with one decimal; duration, tokens and
+  parameters show "None" when the completion carries none.
+- Cost shows the formatted amount in its currency, or "Price unknown" when `priceKnown` is false.
+- The relative time uses `promptStudioAgo` and the active language.
+
+## Contract spec
+
+`completion-card.component.spec.ts` proves C87 and runs axe on the rendered card. Run:
+`npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/completion-card/*.spec.ts'`.

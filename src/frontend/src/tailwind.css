@@ -28,3 +28,4 @@
 @source "../../../plugins/memory/src/ui/**/*.{html,ts}";
 @source "../../../plugins/studio-workflows/src/ui/**/*.{html,ts}";
 @source "../../../plugins/session-auto-resume/src/ui/**/*.{html,ts}";
+@source "../../../plugins/prompt-studio/src/ui/**/*.{html,ts}";

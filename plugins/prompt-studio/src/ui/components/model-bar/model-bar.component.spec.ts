@@ -1,0 +1,379 @@
+/**
+ * @module harness-prompt-studio/ui/components/model-bar/spec
+ * @summary Model bar of Prompt Studio: provider models through the chat selector with shared
+ * favourites, CLI providers left out, JSON notice, unsupported stored parameters kept and
+ * marked as not sent, parameter chips with ranges and defaults, and protocol-limited chips.
+ */
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { I18nParser } from "@decaf-ts/for-angular";
+import {
+  TranslateService,
+  provideTranslateParser,
+  provideTranslateService,
+} from "@ngx-translate/core";
+import { en as appEn } from "@harness/testing/catalogs";
+import { expectNoAxeViolations } from "@harness/testing/harness-ui-testing";
+import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessChatModelFavoritesService,
+  MODEL_FAVORITES_STORAGE_KEY,
+} from "@decaf-ts/harness-chat/ui/shell";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import pluginEn from "../../i18n/en.json";
+import type { PromptStudioModelInfo, PromptStudioParams } from "../../../shared/contracts";
+import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { fakePromptStudioTransport } from "../../testing/fake-transport";
+import { DcfHarnessPromptStudioModelBarComponent } from "./model-bar.component";
+
+const PROVIDERS = [
+  {
+    id: "openai",
+    label: "OpenAI",
+    models: ["m-a", "m-b", "gpt-4o"],
+    efforts: ["low", "medium", "high"],
+  },
+  {
+    id: "claude-cli",
+    label: "Claude CLI",
+    models: ["sonnet"],
+    ownTools: true,
+  },
+];
+
+const ALL_PARAMETERS = [
+  "responseFormat",
+  "webSearch",
+  "seed",
+  "frequencyPenalty",
+  "presencePenalty",
+  "maxTokens",
+  "temperature",
+  "topP",
+  "reasoningEffort",
+  "stop",
+];
+
+function translate(): void {
+  const service = TestBed.inject(TranslateService);
+  const base = appEn as unknown as {
+    harness?: Record<string, unknown>;
+  };
+  service.setTranslation("en", {
+    ...(appEn as object),
+    harness: { ...(base.harness ?? {}), ...pluginEn.harness },
+  });
+  service.use("en");
+}
+
+function info(overrides: Partial<PromptStudioModelInfo> = {}): PromptStudioModelInfo {
+  return {
+    provider: "openai",
+    model: "m-a",
+    priceKnown: false,
+    contextWindow: 128000,
+    efforts: ["low", "medium", "high"],
+    supportedParameters: ALL_PARAMETERS,
+    protocol: "openai-completions",
+    maxTemperature: 2,
+    ...overrides,
+  };
+}
+
+async function mount(
+  options: {
+    provider?: string;
+    model?: string;
+    params?: PromptStudioParams;
+    info?: (provider: string, model: string) => PromptStudioModelInfo;
+  } = {}
+): Promise<ComponentFixture<DcfHarnessPromptStudioModelBarComponent>> {
+  const transport = fakePromptStudioTransport({
+    modelInfo: options.info ?? (() => info()),
+  });
+  TestBed.configureTestingModule({
+    imports: [DcfHarnessPromptStudioModelBarComponent],
+    providers: [
+      provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+      { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => PROVIDERS } },
+      { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
+    ],
+  });
+  translate();
+  const fixture = TestBed.createComponent(DcfHarnessPromptStudioModelBarComponent);
+  document.body.appendChild(fixture.nativeElement);
+  fixture.componentRef.setInput("provider", options.provider ?? "openai");
+  fixture.componentRef.setInput("model", options.model ?? "m-a");
+  fixture.componentRef.setInput("params", options.params ?? {});
+  fixture.detectChanges();
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    expect(fixture.componentInstance.chatModels().length).toBeGreaterThan(0);
+    expect(fixture.componentInstance["info"]()).not.toBeNull();
+  }, 4000);
+  fixture.detectChanges();
+  return fixture;
+}
+
+const byTestId = (host: HTMLElement, id: string): HTMLElement | null =>
+  host.querySelector(`[data-testid="${id}"]`);
+
+beforeEach(() => {
+  localStorage.clear();
+  document.body.replaceChildren();
+});
+afterEach(() => {
+  document.body.replaceChildren();
+  localStorage.clear();
+  vi.restoreAllMocks();
+});
+
+describe("DcfHarnessPromptStudioModelBarComponent", () => {
+  it("offers the provider models through the chat selector with the chat favourites and no key or address field [C81]", async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement as HTMLElement;
+    const selector = host.querySelector("ngx-decaf-harness-chat-model-selector");
+    expect(selector).not.toBeNull();
+    host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
+    fixture.detectChanges();
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-model-id]")];
+    expect(rows.map((row) => row.getAttribute("data-model-id"))).toEqual([
+      "m-a",
+      "m-b",
+      "gpt-4o",
+    ]);
+    const raw = host.innerHTML;
+    expect(raw).not.toMatch(/type="password"/i);
+    expect(raw).not.toMatch(/api[\s_-]?key|base[\s_-]?url|address/i);
+
+    const favourites = TestBed.inject(DcfHarnessChatModelFavoritesService);
+    const favorite = rows.find((row) => row.getAttribute("data-model-id") === "gpt-4o")!;
+    favorite.querySelector<HTMLButtonElement>('[data-action="favourite"]')!.click();
+    fixture.detectChanges();
+    expect(favourites.isFavorite({ provider: "openai", model: "gpt-4o" })).toBe(true);
+    expect(localStorage.getItem(MODEL_FAVORITES_STORAGE_KEY)).toContain("gpt-4o");
+    expect(fixture.componentInstance.favorites()).toContainEqual({
+      provider: "openai",
+      model: "gpt-4o",
+    });
+
+    let picked: { provider: string; model: string } | null = null;
+    fixture.componentInstance.modelChange.subscribe((event) => (picked = event));
+    rows.find((row) => row.getAttribute("data-model-id") === "m-b")!.click();
+    expect(picked).toEqual({ provider: "openai", model: "m-b" });
+  });
+
+  it("leaves out every provider whose descriptor carries ownTools [C82]", async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(fixture.componentInstance.chatModels().map((model) => model.id)).not.toContain("sonnet");
+    host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
+    fixture.detectChanges();
+    const ids = [...host.querySelectorAll("[data-model-id]")].map((row) =>
+      row.getAttribute("data-model-id")
+    );
+    expect(ids).not.toContain("sonnet");
+    expect(host.textContent).not.toContain("Claude CLI");
+  });
+
+  it("shows the JSON mode notice while JSON mode is on [C83]", async () => {
+    const fixture = await mount({ params: { jsonMode: true } });
+    const host = fixture.nativeElement as HTMLElement;
+    const notice = byTestId(host, "prompt-studio-json-notice");
+    expect(notice).not.toBeNull();
+    expect(notice!.textContent).toContain("json");
+    fixture.componentRef.setInput("params", {});
+    fixture.detectChanges();
+    expect(byTestId(host, "prompt-studio-json-notice")).toBeNull();
+  });
+
+  it("keeps a stored parameter the new model does not take, marks it as not sent and omits it from the request [C84]", async () => {
+    const fixture = await mount({
+      model: "m-a",
+      params: { webSearch: { contextSize: "high" }, temperature: 0.6 },
+      info: (provider, model) =>
+        info({
+          provider,
+          model,
+          supportedParameters:
+            model === "m-a"
+              ? ALL_PARAMETERS
+              : ["responseFormat", "seed", "frequencyPenalty", "presencePenalty"],
+        }),
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(byTestId(host, "prompt-studio-chip-webSearch")).not.toBeNull();
+    fixture.componentInstance.modelChange.subscribe((event) => {
+      fixture.componentRef.setInput("provider", event.provider);
+      fixture.componentRef.setInput("model", event.model);
+      fixture.detectChanges();
+    });
+    host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
+    fixture.detectChanges();
+    const target = [...host.querySelectorAll<HTMLElement>("[data-model-id]")].find(
+      (row) => row.getAttribute("data-model-id") === "m-b"
+    )!;
+    target.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(host, "prompt-studio-not-sent-webSearch")).not.toBeNull();
+    }, 4000);
+    const badge = byTestId(host, "prompt-studio-not-sent-webSearch")!;
+    expect(badge.textContent).toContain("High");
+    expect(badge.textContent).toContain("not sent");
+    expect(byTestId(host, "prompt-studio-chip-webSearch")).toBeNull();
+    expect(fixture.componentInstance["params"]().webSearch).toEqual({ contextSize: "high" });
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({ temperature: 0.6 });
+    expect(byTestId(host, "prompt-studio-chip-temperature")!.textContent).toContain("0.6");
+  });
+
+  it("opens each parameter chip with its range and default and edits the parameter [C85]", async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement as HTMLElement;
+    const changes: PromptStudioParams[] = [];
+    fixture.componentInstance.paramsChange.subscribe((event) => {
+      changes.push(event);
+      fixture.componentRef.setInput("params", event);
+      fixture.detectChanges();
+    });
+
+    const open = (key: string): HTMLElement => {
+      host.querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-chip-${key}"] button`)!.click();
+      fixture.detectChanges();
+      return byTestId(host, `prompt-studio-param-${key}`)!;
+    };
+    const input = (key: string): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>(
+        `[data-testid="prompt-studio-param-input-${key}"] input`
+      )!;
+    const type = (key: string, value: string): void => {
+      const field = input(key);
+      field.value = value;
+      field.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+    };
+
+    expect(fixture.componentInstance["chips"]().map((chip: { key: string }) => chip.key)).toEqual([
+      "maxTokens",
+      "temperature",
+      "topP",
+      "stop",
+      "reasoningEffort",
+      "frequencyPenalty",
+      "presencePenalty",
+      "seed",
+      "webSearch",
+      "jsonMode",
+    ]);
+
+    open("maxTokens");
+    expect(input("maxTokens").min).toBe("1");
+    type("maxTokens", "512");
+    expect(changes.at(-1)).toEqual({ maxTokens: 512 });
+
+    open("temperature");
+    expect(input("temperature").min).toBe("0");
+    expect(input("temperature").max).toBe("2");
+    expect(input("temperature").value).toBe("1");
+    expect(byTestId(host, "prompt-studio-param-range-temperature")!.textContent).toContain("0 to 2");
+    expect(byTestId(host, "prompt-studio-param-default-temperature")!.textContent).toContain("1");
+    type("temperature", "1.5");
+    expect(changes.at(-1)).toEqual({ maxTokens: 512, temperature: 1.5 });
+
+    open("topP");
+    expect(input("topP").min).toBe("0");
+    expect(input("topP").max).toBe("1");
+    expect(input("topP").value).toBe("1");
+    expect(byTestId(host, "prompt-studio-param-range-topP")!.textContent).toContain("0 to 1");
+    type("topP", "0.5");
+    expect(changes.at(-1)?.topP).toBe(0.5);
+
+    open("frequencyPenalty");
+    expect(input("frequencyPenalty").min).toBe("-2");
+    expect(input("frequencyPenalty").max).toBe("2");
+    expect(input("frequencyPenalty").value).toBe("0");
+    expect(byTestId(host, "prompt-studio-param-default-frequencyPenalty")!.textContent).toContain("0");
+    type("frequencyPenalty", "-1.5");
+    expect(changes.at(-1)?.frequencyPenalty).toBe(-1.5);
+
+    open("presencePenalty");
+    expect(input("presencePenalty").min).toBe("-2");
+    expect(input("presencePenalty").max).toBe("2");
+    type("presencePenalty", "1");
+    expect(changes.at(-1)?.presencePenalty).toBe(1);
+
+    open("seed");
+    expect(input("seed").min).toBe("0");
+    expect(input("seed").value).toBe("0");
+    type("seed", "42");
+    expect(changes.at(-1)?.seed).toBe(42);
+
+    open("reasoningEffort");
+    expect(byTestId(host, "prompt-studio-param-input-reasoningEffort")!.tagName).toBe("NGX-DECAF-SELECT");
+    expect(byTestId(host, "prompt-studio-param-default-reasoningEffort")!.textContent).toContain("medium");
+
+    open("webSearch");
+    expect(byTestId(host, "prompt-studio-param-input-webSearch")!.tagName).toBe("NGX-DECAF-SELECT");
+    expect(byTestId(host, "prompt-studio-param-default-webSearch")!.textContent).toContain("medium");
+
+    const json = open("jsonMode");
+    const checkbox = json.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
+    checkbox.click();
+    fixture.detectChanges();
+    expect(changes.at(-1)?.jsonMode).toBe(true);
+
+    open("stop");
+    const stop = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="prompt-studio-param-input-stop"] textarea'
+    )!;
+    stop.value = "a\nb\nc\nd\ne";
+    stop.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(changes.at(-1)?.stop).toEqual(["a", "b", "c", "d"]);
+
+    await expectNoAxeViolations(host);
+  });
+
+  it("caps temperature at 1 on anthropic-messages [C85]", async () => {
+    const fixture = await mount({
+      info: () =>
+        info({
+          protocol: "anthropic-messages",
+          maxTemperature: 1,
+          supportedParameters: ["responseFormat"],
+        }),
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const changes: PromptStudioParams[] = [];
+    fixture.componentInstance.paramsChange.subscribe((event) => changes.push(event));
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-temperature"] button')!.click();
+    fixture.detectChanges();
+    expect(byTestId(host, "prompt-studio-param-range-temperature")!.textContent).toContain("0 to 1");
+    const field = host.querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-param-input-temperature"] input'
+    )!;
+    expect(field.max).toBe("1");
+    field.value = "5";
+    field.dispatchEvent(new Event("input"));
+    expect(changes.at(-1)).toEqual({ temperature: 1 });
+  });
+
+  it("shows no chip for a parameter the protocol does not take and does not send it [C86]", async () => {
+    const fixture = await mount({
+      params: { frequencyPenalty: 0.5, seed: 7, temperature: 0.5 },
+      info: () =>
+        info({
+          supportedParameters: ["responseFormat"],
+          efforts: [],
+        }),
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const keys = fixture.componentInstance["chips"]().map((chip: { key: string }) => chip.key);
+    expect(keys).toEqual(["maxTokens", "temperature", "topP", "stop", "jsonMode"]);
+    for (const hidden of ["frequencyPenalty", "presencePenalty", "seed", "webSearch", "reasoningEffort"]) {
+      expect(byTestId(host, `prompt-studio-chip-${hidden}`)).toBeNull();
+    }
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({ temperature: 0.5 });
+    expect(byTestId(host, "prompt-studio-not-sent-frequencyPenalty")).not.toBeNull();
+    expect(byTestId(host, "prompt-studio-not-sent-seed")).not.toBeNull();
+  });
+});

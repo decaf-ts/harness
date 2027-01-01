@@ -24,6 +24,7 @@ const ALLOWED = new Set([
   "git -> open-in-app", // the Worktrees settings section: Open in with the installed applications
   "git -> providers",
   "git -> side-panel",
+  "prompt-studio -> chat", // model picker and shared model favourites
   "providers -> chat",
   "remote -> side-panel", // opens the terminal tab with the missing program's command typed, not run
   "terminal -> side-panel",

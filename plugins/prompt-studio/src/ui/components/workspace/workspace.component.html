@@ -1,0 +1,91 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-workspace"
+>
+  <aside [class]="resolvedTheme().side">
+    <ngx-decaf-harness-prompt-studio-side-menu
+      [projects]="projects()"
+      [projectId]="projectId()"
+      [prompts]="prompts()"
+      [datasets]="datasets()"
+      [selectedPromptId]="selectedId()"
+      [loading]="loading()"
+      [error]="error()"
+      (projectChange)="handleProjectChange($event)"
+      (newPromptEvent)="newPrompt()"
+      (openPromptEvent)="openPrompt($event)"
+      (changedEvent)="handleChanged()"
+      (deletedEvent)="handleDeleted($event)"
+    ></ngx-decaf-harness-prompt-studio-side-menu>
+  </aside>
+
+  <section [class]="resolvedTheme().main">
+    @if (prompt(); as current) {
+      <header [class]="resolvedTheme().header">
+        <h2 [class]="resolvedTheme().title" data-testid="prompt-studio-title">{{ current.name }}</h2>
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            size="small"
+            [disabled]="generating()"
+            [label]="generating() ? 'harness.promptStudio.generating' : 'harness.promptStudio.generate'"
+            data-testid="prompt-studio-generate"
+            (clickEvent)="generate()"
+          ></ngx-decaf-button>
+        </div>
+      </header>
+
+      @if (stale()) {
+        <p [class]="resolvedTheme().notice" role="status" data-testid="prompt-studio-stale">
+          {{ "harness.promptStudio.editor.stale" | translate }}
+        </p>
+      }
+      @if (actionError()) {
+        <p [class]="resolvedTheme().alert" role="alert" data-testid="prompt-studio-action-error">
+          {{ actionError() }}
+        </p>
+      }
+
+      <ngx-decaf-harness-prompt-studio-model-bar
+        [provider]="current.provider ?? ''"
+        [model]="current.model ?? ''"
+        [params]="current.params"
+        (modelChange)="handleModelChange($event)"
+        (paramsChange)="handleParamsChange($event)"
+      ></ngx-decaf-harness-prompt-studio-model-bar>
+
+      <ngx-decaf-harness-prompt-studio-editor
+        [prompt]="current"
+        [texts]="drafts()"
+        [totalCompletions]="totalCompletions()"
+        [costs]="costs()"
+        [saving]="saving()"
+        (textChange)="handleTextChange($event)"
+        (saveEvent)="save()"
+        (notesEvent)="handleNotes($event)"
+      ></ngx-decaf-harness-prompt-studio-editor>
+
+      <section [class]="resolvedTheme().completions" data-testid="prompt-studio-completions">
+        <h3 [class]="resolvedTheme().sectionTitle">
+          {{ "harness.promptStudio.completions" | translate }}
+        </h3>
+        @if (completions().length) {
+          @for (row of completions(); track row.id) {
+            <ngx-decaf-harness-prompt-studio-completion-card
+              [completion]="row"
+            ></ngx-decaf-harness-prompt-studio-completion-card>
+          }
+        } @else {
+          <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-completions">
+            {{ "harness.promptStudio.noCompletions" | translate }}
+          </p>
+        }
+      </section>
+    } @else {
+      <p [class]="resolvedTheme().empty" data-testid="prompt-studio-empty">
+        {{ "harness.promptStudio.selectPrompt" | translate }}
+      </p>
+    }
+  </section>
+</div>

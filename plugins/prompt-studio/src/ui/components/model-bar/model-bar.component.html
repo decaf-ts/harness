@@ -1,0 +1,148 @@
+<div [class]="resolvedTheme().root + (className() ? ' ' + className() : '')">
+  <div [class]="resolvedTheme().model">
+    <ngx-decaf-harness-chat-model-selector
+      variant="panel"
+      [models]="chatModels()"
+      [model]="selectedModel()"
+      [favorites]="favorites()"
+      [showContextWindow]="true"
+      [ariaLabel]="'harness.promptStudio.modelBar.label' | translate"
+      (modelChange)="handleModel($event)"
+      (favoriteToggleEvent)="handleFavorite($event)"
+    ></ngx-decaf-harness-chat-model-selector>
+  </div>
+
+  @if (chips().length) {
+    <div
+      [class]="resolvedTheme().chips"
+      role="group"
+      [attr.aria-label]="'harness.promptStudio.modelBar.params' | translate"
+    >
+      @for (chip of chips(); track chip.key) {
+        <span [class]="resolvedTheme().chipWrap">
+          <ngx-decaf-button
+            [unstyled]="true"
+            [className]="chipClass(chip)"
+            [ariaExpanded]="openParam() === chip.key"
+            [ariaControls]="openParam() === chip.key ? 'prompt-studio-param-' + chip.key : ''"
+            [attr.data-testid]="'prompt-studio-chip-' + chip.key"
+            (clickEvent)="toggleParam(chip.key)"
+          >
+            <span>{{ labelKey(chip.key) | translate }}</span>
+            @if (chip.valueText) {
+              <span
+                [class]="resolvedTheme().chipValue"
+                [attr.data-testid]="'prompt-studio-chip-value-' + chip.key"
+                >{{ chip.valueText }}</span
+              >
+            }
+          </ngx-decaf-button>
+          @if (openParam() === chip.key && openDefinition(); as def) {
+            <div [class]="resolvedTheme().panel" [attr.id]="'prompt-studio-param-' + def.key"
+            role="group"
+            [attr.aria-label]="labelKey(def.key) | translate"
+            [attr.data-testid]="'prompt-studio-param-' + def.key">
+              @switch (def.kind) {
+                @case ("number") {
+                  <ngx-decaf-input
+                    type="number"
+                    size="small"
+                    [name]="'prompt-studio-param-' + def.key"
+                    [label]="labelKey(def.key)"
+                    [value]="openNumberValue()"
+                    [min]="openMin()"
+                    [max]="openMax()"
+                    [step]="def.step"
+                    [attr.data-testid]="'prompt-studio-param-input-' + def.key"
+                    (inputEvent)="handleNumberInput($event)"
+                  ></ngx-decaf-input>
+                  @if (openRange()) {
+                    <span
+                      [class]="resolvedTheme().panelRow"
+                      [attr.data-testid]="'prompt-studio-param-range-' + def.key"
+                      >{{ openRange() }}</span
+                    >
+                  }
+                }
+                @case ("select") {
+                  <ngx-decaf-select
+                    [name]="'prompt-studio-param-' + def.key"
+                    [label]="labelKey(def.key)"
+                    [options]="openOptions()"
+                    [value]="openSelectValue()"
+                    [disableClear]="true"
+                    [attr.data-testid]="'prompt-studio-param-input-' + def.key"
+                    (changeEvent)="handleSelect($event)"
+                  ></ngx-decaf-select>
+                }
+                @case ("boolean") {
+                  <ngx-decaf-checkbox
+                    [name]="'prompt-studio-param-' + def.key"
+                    [label]="labelKey(def.key)"
+                    [checked]="params().jsonMode === true"
+                    [attr.data-testid]="'prompt-studio-param-input-' + def.key"
+                    (checkedChange)="handleJsonChange($event)"
+                  ></ngx-decaf-checkbox>
+                }
+                @case ("stop") {
+                  <ngx-decaf-text-area
+                    [rows]="3"
+                    [name]="'prompt-studio-param-' + def.key"
+                    [label]="labelKey(def.key)"
+                    [value]="stopText()"
+                    [attr.data-testid]="'prompt-studio-param-input-' + def.key"
+                    (inputEvent)="handleStopInput($event)"
+                  ></ngx-decaf-text-area>
+                  <span [class]="resolvedTheme().panelRow">{{
+                    "harness.promptStudio.param.stopHint" | translate
+                  }}</span>
+                }
+              }
+              @if (openDefault()) {
+                <span
+                  [class]="resolvedTheme().panelRow"
+                  [attr.data-testid]="'prompt-studio-param-default-' + def.key"
+                  >{{ openDefault() }}</span
+                >
+              }
+              <div [class]="resolvedTheme().panelActions">
+                <ngx-decaf-button
+                  size="small"
+                  fill="clear"
+                  [label]="'harness.promptStudio.param.reset'"
+                  [attr.data-testid]="'prompt-studio-param-reset-' + def.key"
+                  (clickEvent)="resetParam()"
+                ></ngx-decaf-button>
+              </div>
+            </div>
+          }
+        </span>
+      }
+    </div>
+  }
+
+  @if (notSent().length) {
+    <div [class]="resolvedTheme().notSent" role="status">
+      @for (entry of notSent(); track entry.key) {
+        <ngx-decaf-badge
+          fill="light"
+          color="warning"
+          [attr.data-testid]="'prompt-studio-not-sent-' + entry.key"
+        >
+          {{ labelKey(entry.key) | translate }}: {{ entry.value }} ·
+          {{ "harness.promptStudio.modelBar.notSent" | translate }}
+        </ngx-decaf-badge>
+      }
+    </div>
+  }
+
+  @if (params().jsonMode === true) {
+    <p
+      [class]="resolvedTheme().notice"
+      role="status"
+      data-testid="prompt-studio-json-notice"
+    >
+      {{ "harness.promptStudio.modelBar.jsonNotice" | translate }}
+    </p>
+  }
+</div>

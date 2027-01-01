@@ -1048,9 +1048,13 @@ export class PromptStudioService extends Service {
       efforts = [];
     }
     let supportedParameters: string[] = [];
+    let protocol: string | undefined;
+    let maxTemperature: number | undefined;
     if (known) {
       const capabilities = await this.capabilitiesFor(provider, model);
       supportedParameters = capabilities.supported ?? [];
+      protocol = capabilities.protocol;
+      maxTemperature = capabilities.maxTemperature;
     }
     return {
       provider,
@@ -1066,6 +1070,8 @@ export class PromptStudioService extends Service {
       contextWindow,
       efforts: [...efforts],
       supportedParameters,
+      ...(protocol ? { protocol } : {}),
+      ...(maxTemperature !== undefined ? { maxTemperature } : {}),
     };
   }
 

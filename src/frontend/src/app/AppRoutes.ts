@@ -18,6 +18,7 @@ import { onboardingGuard } from "./guards/onboarding.guard";
 import { orchestrationEntryGuard, orchestrationGuard } from "./guards/orchestration.guard";
 import { projectsGuard } from "./guards/projects.guard";
 import { usageGuard } from "./guards/usage.guard";
+import { promptStudioGuard } from "./guards/prompt-studio.guard";
 import { workflowsGuard } from "./guards/workflows.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
@@ -153,6 +154,33 @@ export class AppRoutes {
   })
   @uicanactivate(workflowsGuard)
   workflows!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "studio/prompts",
+    model: () =>
+      import("./pages/prompt-studio/PromptStudioPage").then(
+        (m) => m.PromptStudioPage
+      ),
+    isCrud: false,
+    title: "menu.promptStudio",
+    page: { fullscreen: true, card: "blank" },
+    menu: { label: "menu.promptStudio", icon: "ti-prompt" },
+  })
+  @uicanactivate(promptStudioGuard)
+  promptStudio!: IDcfUiRouteConfig;
+
+  @uipage<DcfPageComponent>({
+    path: "studio/prompts/:promptId",
+    model: () =>
+      import("./pages/prompt-studio/PromptStudioPage").then(
+        (m) => m.PromptStudioPage
+      ),
+    isCrud: false,
+    title: "menu.promptStudio",
+    page: { fullscreen: true, card: "blank" },
+  })
+  @uicanactivate(promptStudioGuard)
+  promptStudioItem!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
     path: "studio/workflows/:workflowId",

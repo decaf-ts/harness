@@ -1,0 +1,107 @@
+{
+  "harness": {
+    "promptStudio": {
+      "title": "Prompt Studio",
+      "newPrompt": "Novo prompt",
+      "project": "Projeto",
+      "projectPlaceholder": "Escolha um projeto",
+      "search": "Buscar prompts e datasets",
+      "prompts": "Prompts",
+      "datasets": "Datasets",
+      "noPrompts": "Nenhum prompt ainda.",
+      "noDatasets": "Nenhum dataset ainda.",
+      "noMatch": "Nada corresponde à busca.",
+      "completionsCount": "{count} completions",
+      "itemsCount": "{count} itens",
+      "promptMenu": "Ações do prompt",
+      "openPrompt": "Abrir prompt",
+      "rename": "Renomear",
+      "duplicate": "Duplicar",
+      "delete": "Excluir",
+      "renameTitle": "Renomear prompt",
+      "renameLabel": "Nome",
+      "renameSave": "Salvar",
+      "deleteTitle": "Excluir {name}",
+      "deleteText": "O prompt, suas versões, completions e avaliadores são excluídos. As linhas de custo ficam.",
+      "deleteConfirm": "Excluir",
+      "cancel": "Cancelar",
+      "selectPrompt": "Escolha um prompt ou crie um.",
+      "loading": "Carregando…",
+      "tabs": {
+        "prompt": "Prompt",
+        "details": "Detalhes"
+      },
+      "details": {
+        "createdOn": "Criado em",
+        "totalCompletions": "Total de completions",
+        "inferenceCost": "Custo de inferência",
+        "noCost": "Sem custo ainda",
+        "notes": "Descrição / Notas",
+        "notesPlaceholder": "Para que serve este prompt. Nunca enviado a um modelo.",
+        "saveNotes": "Salvar notas"
+      },
+      "editor": {
+        "system": "System",
+        "user": "User",
+        "systemPlaceholder": "Mensagem de sistema",
+        "userPlaceholder": "Mensagem do usuário",
+        "save": "Salvar",
+        "saving": "Salvando…",
+        "stale": "O prompt mudou nesse meio-tempo. Ele foi recarregado; seu texto foi mantido."
+      },
+      "generate": "Gerar",
+      "generating": "Gerando…",
+      "completions": "Completions",
+      "noCompletions": "Nenhuma completion ainda.",
+      "modelBar": {
+        "label": "Modelo",
+        "params": "Parâmetros",
+        "notSent": "não enviado",
+        "jsonNotice": "Algumas APIs exigem a palavra \"json\" no prompt com o modo JSON ligado."
+      },
+      "param": {
+        "open": "Abrir parâmetro",
+        "close": "Fechar parâmetro",
+        "value": "Valor",
+        "default": "Padrão {value}",
+        "range": "{min} a {max}",
+        "stopHint": "Um por linha, até 4",
+        "off": "Desligado",
+        "low": "Baixo",
+        "medium": "Médio",
+        "high": "Alto",
+        "maxTokens": "Limite de tokens",
+        "temperature": "Temperatura",
+        "topP": "Top P",
+        "frequencyPenalty": "Penalidade de frequência",
+        "presencePenalty": "Penalidade de presença",
+        "seed": "Seed",
+        "reasoningEffort": "Esforço de raciocínio",
+        "webSearch": "Tamanho da busca web",
+        "jsonMode": "Modo JSON",
+        "stop": "Sequências de parada",
+        "on": "Ligado",
+        "reset": "Redefinir"
+      },
+      "completion": {
+        "status": {
+          "queued": "Na fila",
+          "running": "Executando",
+          "done": "Concluída",
+          "failed": "Falhou",
+          "cancelled": "Cancelada",
+          "interrupted": "Interrompida"
+        },
+        "model": "Modelo",
+        "params": "Parâmetros",
+        "duration": "Duração",
+        "tokensPerSecond": "Tokens/s",
+        "tokensInOut": "Tokens entrada/saída",
+        "cost": "Custo",
+        "priceUnknown": "Preço desconhecido",
+        "none": "Nenhum",
+        "error": "Erro"
+      }
+    }
+  }
+}

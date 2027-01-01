@@ -18,6 +18,7 @@ import { MemoryPlugin } from "@decaf-ts/harness-memory/ui/shell";
 import { ModlensPlugin } from "@decaf-ts/harness-modlens/ui/shell";
 import { OpenInAppPlugin } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { ProjectsPlugin } from "@decaf-ts/harness-projects/ui/shell";
+import { PromptStudioPlugin } from "@decaf-ts/harness-prompt-studio/ui/shell";
 import { ProvidersPlugin } from "@decaf-ts/harness-providers/ui/shell";
 import { RemotePlugin } from "@decaf-ts/harness-remote/ui/shell";
 import { RunnersPlugin } from "@decaf-ts/harness-runners/ui/shell";
@@ -33,4 +34,4 @@ import { WebhookPlugin } from "@decaf-ts/harness-webhook/ui/shell";
 import { WorkflowPlugin } from "@decaf-ts/harness-workflow/ui/shell";
 import { WorkspacesPlugin } from "@decaf-ts/harness-workspaces/ui/shell";
 
-export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new CorePlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new SlackPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];
+export const HARNESS_PLUGINS: readonly HarnessPlugin[] = [new AgentsPlugin(), new BoardPlugin(), new BrowserPlugin(), new ChatPlugin(), new CommandsPlugin(), new CorePlugin(), new EvalsPlugin(), new FilesPlugin(), new GenuiPlugin(), new GitPlugin(), new HooksPlugin(), new MemoryPlugin(), new ModlensPlugin(), new OpenInAppPlugin(), new ProjectsPlugin(), new PromptStudioPlugin(), new ProvidersPlugin(), new RemotePlugin(), new RunnersPlugin(), new SessionAutoResumePlugin(), new SidePanelPlugin(), new SkillsPlugin(), new SlackPlugin(), new StudioWorkflowsPlugin(), new TerminalPlugin(), new UsagePlugin(), new VoicePlugin(), new WebhookPlugin(), new WorkflowPlugin(), new WorkspacesPlugin()];

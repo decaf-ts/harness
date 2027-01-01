@@ -80,6 +80,11 @@
       "package": "@decaf-ts/harness-projects/ui"
     },
     {
+      "name": "prompt-studio",
+      "file": "plugins/prompt-studio/src/ui/public-api.ts",
+      "package": "@decaf-ts/harness-prompt-studio/ui"
+    },
+    {
       "name": "providers",
       "file": "plugins/providers/src/ui/public-api.ts",
       "package": "@decaf-ts/harness-providers/ui"

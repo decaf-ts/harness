@@ -1,0 +1,72 @@
+<article
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  [attr.data-testid]="'prompt-studio-completion-' + completion().id"
+  [attr.data-status]="completion().status"
+>
+  <header [class]="resolvedTheme().header">
+    <span [class]="resolvedTheme().model" data-testid="prompt-studio-completion-model">{{
+      modelText()
+    }}</span>
+    <span [class]="resolvedTheme().status">
+      <ngx-decaf-badge
+        fill="light"
+        color="primary"
+        data-testid="prompt-studio-completion-status"
+        >{{ statusKey() | translate }}</ngx-decaf-badge
+      >
+    </span>
+    <time [class]="resolvedTheme().time" data-testid="prompt-studio-completion-ago">{{
+      agoText()
+    }}</time>
+  </header>
+
+  @if (completion().output) {
+    <pre [class]="resolvedTheme().output" data-testid="prompt-studio-completion-output">{{
+      completion().output
+    }}</pre>
+  }
+  @if (completion().error) {
+    <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-completion-error">{{
+      completion().error
+    }}</p>
+  }
+
+  <dl [class]="resolvedTheme().meta">
+    <div [class]="resolvedTheme().metaItem">
+      <dt [class]="resolvedTheme().metaLabel">
+        {{ "harness.promptStudio.completion.duration" | translate }}
+      </dt>
+      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-duration">
+        {{ durationText() }}
+      </dd>
+    </div>
+    <div [class]="resolvedTheme().metaItem">
+      <dt [class]="resolvedTheme().metaLabel">
+        {{ "harness.promptStudio.completion.tokensPerSecond" | translate }}
+      </dt>
+      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tps">
+        {{ tokensPerSecond() }}
+      </dd>
+    </div>
+    <div [class]="resolvedTheme().metaItem">
+      <dt [class]="resolvedTheme().metaLabel">
+        {{ "harness.promptStudio.completion.tokensInOut" | translate }}
+      </dt>
+      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tokens">
+        {{ tokensText() }}
+      </dd>
+    </div>
+    <div [class]="resolvedTheme().metaItem">
+      <dt [class]="resolvedTheme().metaLabel">
+        {{ "harness.promptStudio.completion.cost" | translate }}
+      </dt>
+      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-cost">
+        {{ costText() }}
+      </dd>
+    </div>
+  </dl>
+
+  <p [class]="resolvedTheme().params" data-testid="prompt-studio-completion-params">
+    <span>{{ "harness.promptStudio.completion.params" | translate }}: </span>{{ paramsText() }}
+  </p>
+</article>

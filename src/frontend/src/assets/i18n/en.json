@@ -2730,7 +2730,8 @@
     "orchestration": "Orchestration",
     "settings": "Settings",
     "workflows": "Workflows",
-    "projects": "Projects"
+    "projects": "Projects",
+    "promptStudio": "Prompt Studio"
   },
   "login": {
     "title": "Sign in",

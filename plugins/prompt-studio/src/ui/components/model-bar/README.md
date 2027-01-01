@@ -1,0 +1,35 @@
+# Prompt Studio model bar (`ngx-decaf-harness-prompt-studio-model-bar`)
+
+Model picker and parameter chips of a prompt. Offers the models of `GET /ai/providers` through the
+library `ngx-decaf-harness-chat-model-selector` in its `panel` variant, with the favourites of the
+chat (`DcfHarnessChatModelFavoritesService`, `localStorage` key `dcf-harness.chat.model-favorites`).
+No form field for a key, address or URL exists here.
+
+## Consumer API
+
+- Inputs: `provider`, `model`, `params` (`PromptStudioParams`), plus the component contract inputs.
+- Outputs: `modelChange` `{ provider, model }`, `paramsChange` `PromptStudioParams`.
+- Public computed for the owner and specs: `chatModels`, `effectiveParams`, `notSent`.
+
+## Behaviour contracts
+
+- Providers whose descriptor carries `ownTools: true` (CLI providers) are left out of the picker.
+- Parameters: universal chips (`maxTokens`, `temperature`, `topP`, `stop`, `reasoningEffort` only
+  when the model has efforts) and protocol-limited chips (`frequencyPenalty`, `presencePenalty`,
+  `seed`, `webSearch`, `jsonMode`) only while `supportedParameters` of the model info names them.
+- Ranges and defaults: temperature `0` to `2` (`0` to `1` on `anthropic-messages`, from
+  `maxTemperature`, clamped on edit), top P `0` to `1`, penalties `-2` to `2`, seed `0+`, stop
+  sequences one per line up to 4.
+- JSON mode on shows the notice that some APIs require the word "json" in the prompt.
+- **Do not regress:** a stored parameter the chosen model does not take stays in the input, is
+  listed as not sent, and `effectiveParams` omits it from the request; `paramsChange` starts from
+  `effectiveParams`.
+- The parameter panel is a `role="group"` popover with an id referenced by `aria-controls` of the
+  chip: never `role="menu"` (axe `aria-required-children` failure with inputs inside).
+- `modelInfo` carries `protocol` and `maxTemperature` (optional fields added to the shared contract
+  and answered by `PromptStudioService.modelInfo`).
+
+## Contract spec
+
+`model-bar.component.spec.ts` proves C81–C86. Run:
+`npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/model-bar/*.spec.ts'`.

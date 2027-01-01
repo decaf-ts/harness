@@ -1,0 +1,51 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-editor">
+  <ngx-decaf-tab
+    [items]="tabItems"
+    [activeIndex]="activeTab()"
+    (activeIndexChange)="activeTab.set($event)"
+    data-testid="prompt-studio-tabs"
+  >
+    <ng-template let-index="index">
+      @if (index === 0) {
+        <div [class]="resolvedTheme().form" data-testid="prompt-studio-prompt-tab">
+          <ngx-decaf-text-area
+            name="prompt-studio-system"
+            label="harness.promptStudio.editor.system"
+            placeholder="harness.promptStudio.editor.systemPlaceholder"
+            [rows]="5"
+            [value]="systemText()"
+            data-testid="prompt-studio-system"
+            (inputEvent)="handleText(systemId(), $event)"
+          ></ngx-decaf-text-area>
+          <ngx-decaf-text-area
+            name="prompt-studio-user"
+            label="harness.promptStudio.editor.user"
+            placeholder="harness.promptStudio.editor.userPlaceholder"
+            [rows]="8"
+            [value]="userText()"
+            data-testid="prompt-studio-user"
+            (inputEvent)="handleText(userId(), $event)"
+          ></ngx-decaf-text-area>
+          <div [class]="resolvedTheme().actions">
+            <ngx-decaf-button
+              type="button"
+              color="primary"
+              size="small"
+              label="harness.promptStudio.editor.save"
+              [disabled]="saving()"
+              data-testid="prompt-studio-save"
+              (clickEvent)="handleSave()"
+            ></ngx-decaf-button>
+          </div>
+        </div>
+      } @else {
+        <ngx-decaf-harness-prompt-studio-details
+          [prompt]="prompt()"
+          [totalCompletions]="totalCompletions()"
+          [costs]="costs()"
+          (notesEvent)="notesEvent.emit($event)"
+        ></ngx-decaf-harness-prompt-studio-details>
+      }
+    </ng-template>
+  </ngx-decaf-tab>
+</div>

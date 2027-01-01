@@ -1,0 +1,107 @@
+{
+  "harness": {
+    "promptStudio": {
+      "title": "Prompt Studio",
+      "newPrompt": "New Prompt",
+      "project": "Project",
+      "projectPlaceholder": "Choose a project",
+      "search": "Search prompts and datasets",
+      "prompts": "Prompts",
+      "datasets": "Datasets",
+      "noPrompts": "No prompt yet.",
+      "noDatasets": "No dataset yet.",
+      "noMatch": "Nothing matches the search.",
+      "completionsCount": "{count} completions",
+      "itemsCount": "{count} items",
+      "promptMenu": "Prompt actions",
+      "openPrompt": "Open prompt",
+      "rename": "Rename",
+      "duplicate": "Duplicate",
+      "delete": "Delete",
+      "renameTitle": "Rename prompt",
+      "renameLabel": "Name",
+      "renameSave": "Save",
+      "deleteTitle": "Delete {name}",
+      "deleteText": "The prompt, its versions, completions and evaluators are deleted. Cost rows stay.",
+      "deleteConfirm": "Delete",
+      "cancel": "Cancel",
+      "selectPrompt": "Choose a prompt or create one.",
+      "loading": "Loading…",
+      "tabs": {
+        "prompt": "Prompt",
+        "details": "Details"
+      },
+      "details": {
+        "createdOn": "Created on",
+        "totalCompletions": "Total completions",
+        "inferenceCost": "Inference cost",
+        "noCost": "No cost yet",
+        "notes": "Description / Notes",
+        "notesPlaceholder": "What this prompt is for. Never sent to a model.",
+        "saveNotes": "Save notes"
+      },
+      "editor": {
+        "system": "System",
+        "user": "User",
+        "systemPlaceholder": "System message",
+        "userPlaceholder": "User message",
+        "save": "Save",
+        "saving": "Saving…",
+        "stale": "The prompt changed meanwhile. It was reloaded; your text is kept."
+      },
+      "generate": "Generate",
+      "generating": "Generating…",
+      "completions": "Completions",
+      "noCompletions": "No completion yet.",
+      "modelBar": {
+        "label": "Model",
+        "params": "Parameters",
+        "notSent": "not sent",
+        "jsonNotice": "Some APIs require the word \"json\" in the prompt when JSON mode is on."
+      },
+      "param": {
+        "open": "Open parameter",
+        "close": "Close parameter",
+        "value": "Value",
+        "default": "Default {value}",
+        "range": "{min} to {max}",
+        "stopHint": "One per line, up to 4",
+        "off": "Off",
+        "low": "Low",
+        "medium": "Medium",
+        "high": "High",
+        "maxTokens": "Token limit",
+        "temperature": "Temperature",
+        "topP": "Top P",
+        "frequencyPenalty": "Frequency penalty",
+        "presencePenalty": "Presence penalty",
+        "seed": "Seed",
+        "reasoningEffort": "Reasoning effort",
+        "webSearch": "Web search size",
+        "jsonMode": "JSON mode",
+        "stop": "Stop sequences",
+        "on": "On",
+        "reset": "Reset"
+      },
+      "completion": {
+        "status": {
+          "queued": "Queued",
+          "running": "Running",
+          "done": "Done",
+          "failed": "Failed",
+          "cancelled": "Cancelled",
+          "interrupted": "Interrupted"
+        },
+        "model": "Model",
+        "params": "Parameters",
+        "duration": "Duration",
+        "tokensPerSecond": "Tokens/s",
+        "tokensInOut": "Tokens in/out",
+        "cost": "Cost",
+        "priceUnknown": "Price unknown",
+        "none": "None",
+        "error": "Error"
+      }
+    }
+  }
+}

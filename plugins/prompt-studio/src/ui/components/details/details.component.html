@@ -1,0 +1,45 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-details">
+  <dl [class]="resolvedTheme().facts">
+    <div [class]="resolvedTheme().fact">
+      <dt [class]="resolvedTheme().term">{{ "harness.promptStudio.details.createdOn" | translate }}</dt>
+      <dd [class]="resolvedTheme().value" data-testid="prompt-studio-details-created">{{ createdOn() }}</dd>
+    </div>
+    <div [class]="resolvedTheme().fact">
+      <dt [class]="resolvedTheme().term">{{ "harness.promptStudio.details.totalCompletions" | translate }}</dt>
+      <dd [class]="resolvedTheme().value" data-testid="prompt-studio-details-total">{{ totalCompletions() }}</dd>
+    </div>
+    <div [class]="resolvedTheme().fact">
+      <dt [class]="resolvedTheme().term">{{ "harness.promptStudio.details.inferenceCost" | translate }}</dt>
+      <dd [class]="resolvedTheme().value" data-testid="prompt-studio-details-cost">
+        @if (costs().length) {
+          @for (cost of costs(); track cost.currency) {
+            <span [class]="resolvedTheme().cost" [attr.data-currency]="cost.currency">{{ money(cost) }}</span>
+          }
+        } @else {
+          {{ "harness.promptStudio.details.noCost" | translate }}
+        }
+      </dd>
+    </div>
+  </dl>
+
+  <ngx-decaf-text-area
+    name="prompt-studio-notes"
+    label="harness.promptStudio.details.notes"
+    placeholder="harness.promptStudio.details.notesPlaceholder"
+    [rows]="4"
+    [value]="notes()"
+    data-testid="prompt-studio-notes"
+    (inputEvent)="handleNotesInput($event)"
+  ></ngx-decaf-text-area>
+
+  <div [class]="resolvedTheme().actions">
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.details.saveNotes"
+      data-testid="prompt-studio-notes-save"
+      (clickEvent)="saveNotes()"
+    ></ngx-decaf-button>
+  </div>
+</div>

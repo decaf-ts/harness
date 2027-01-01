@@ -1,0 +1,187 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-side-menu">
+  <div [class]="resolvedTheme().header">
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.newPrompt"
+      data-testid="prompt-studio-new"
+      (clickEvent)="newPromptEvent.emit()"
+    ></ngx-decaf-button>
+  </div>
+
+  <ngx-decaf-select
+    [className]="resolvedTheme().project"
+    name="prompt-studio-project"
+    label="harness.promptStudio.project"
+    placeholder="harness.promptStudio.projectPlaceholder"
+    [disableClear]="true"
+    [translatable]="false"
+    [options]="projectOptions()"
+    [value]="projectId()"
+    data-testid="prompt-studio-project"
+    (changeEvent)="handleProject($event)"
+  ></ngx-decaf-select>
+
+  <ngx-decaf-searchbar
+    [className]="resolvedTheme().search"
+    placeholder="harness.promptStudio.search"
+    [debounce]="150"
+    [showShortcutBadge]="false"
+    data-testid="prompt-studio-search"
+    (searchEvent)="search.set($event ?? '')"
+  ></ngx-decaf-searchbar>
+
+  @if (error()) {
+    <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-side-error">{{ error() }}</p>
+  }
+  @if (actionError()) {
+    <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-action-error">
+      {{ actionError() }}
+    </p>
+  }
+
+  @if (loading()) {
+    <p role="status" aria-live="polite" [class]="resolvedTheme().note">{{ "harness.promptStudio.loading" | translate }}</p>
+  } @else {
+    <section [class]="resolvedTheme().section" data-testid="prompt-studio-prompts-section">
+      <h2 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.prompts" | translate }}</h2>
+      @if (noPrompts()) {
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-prompts">
+          {{ (search().trim() ? "harness.promptStudio.noMatch" : "harness.promptStudio.noPrompts") | translate }}
+        </p>
+      } @else {
+        @for (records of promptRecords(); track records) {
+          <ngx-decaf-list
+            [customSource]="true"
+            [data]="records"
+            [item]="rowItem"
+            [type]="'infinite'"
+            [limit]="pageLimit"
+            [showSearchbar]="false"
+            [showRefresher]="false"
+            [showShortcutBadge]="false"
+            [lines]="'none'"
+            [inset]="false"
+            data-testid="prompt-studio-prompt-list"
+            (listenEvent)="handleRowEvent($event)"
+          />
+        }
+      }
+    </section>
+
+    <section [class]="resolvedTheme().section" data-testid="prompt-studio-datasets-section">
+      <h2 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.datasets" | translate }}</h2>
+      @if (noDatasets()) {
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-datasets">
+          {{ (search().trim() ? "harness.promptStudio.noMatch" : "harness.promptStudio.noDatasets") | translate }}
+        </p>
+      } @else {
+        @for (records of datasetRecords(); track records) {
+          <ngx-decaf-list
+            [customSource]="true"
+            [data]="records"
+            [item]="rowItem"
+            [type]="'infinite'"
+            [limit]="pageLimit"
+            [showSearchbar]="false"
+            [showRefresher]="false"
+            [showShortcutBadge]="false"
+            [lines]="'none'"
+            [inset]="false"
+            data-testid="prompt-studio-dataset-list"
+            (listenEvent)="handleRowEvent($event)"
+          />
+        }
+      }
+    </section>
+  }
+
+  <ngx-decaf-harness-menu
+    [open]="!!menu()"
+    [anchor]="menu()?.anchor ?? null"
+    label="harness.promptStudio.promptMenu"
+    [items]="menuItems()"
+    testId="prompt-studio-prompt-menu"
+    (selectEvent)="handleMenuSelect($event)"
+    (closeEvent)="menu.set(null)"
+  />
+
+  <ngx-decaf-harness-modal
+    [open]="renameOpen()"
+    [title]="'harness.promptStudio.renameTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-rename-modal"
+    (openChange)="renameOpen.set($event)"
+  >
+    @if (renameOpen()) {
+      <div [class]="resolvedTheme().modalBody">
+        <ngx-decaf-input
+          name="prompt-studio-rename"
+          label="harness.promptStudio.renameLabel"
+          [value]="renameValue()"
+          data-testid="prompt-studio-rename-input"
+          (inputEvent)="handleRenameInput($event)"
+        ></ngx-decaf-input>
+        @if (renameError()) {
+          <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-rename-error">{{ renameError() }}</p>
+        }
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-rename-cancel"
+        (clickEvent)="cancelRename()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.renameSave"
+        [disabled]="busy()"
+        data-testid="prompt-studio-rename-save"
+        (clickEvent)="saveRename()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [open]="deleteOpen()"
+    [title]="'harness.promptStudio.deleteTitle' | translate: { name: deleteTarget()?.title ?? '' }"
+    size="small"
+    data-testid="prompt-studio-delete-modal"
+    (openChange)="deleteOpen.set($event)"
+  >
+    @if (deleteOpen()) {
+      <div [class]="resolvedTheme().modalBody">
+        <p class="m-0 text-sm text-[var(--dcf-harness-fg)]">{{ "harness.promptStudio.deleteText" | translate }}</p>
+        @if (deleteError()) {
+          <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-delete-error">{{ deleteError() }}</p>
+        }
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-delete-cancel"
+        (clickEvent)="cancelDelete()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="danger"
+        size="small"
+        label="harness.promptStudio.deleteConfirm"
+        [disabled]="busy()"
+        data-testid="prompt-studio-delete-confirm"
+        (clickEvent)="confirmDelete()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+</div>

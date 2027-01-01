@@ -67,6 +67,9 @@ const AGENTS_TEAM_RUN_CONTRACT = /^import \{ DcfHarnessAgentsRunComponent \} fro
 /** The Workflows page mounts the canvas of the studio-workflows plugin. */
 const WORKFLOWS_CONTRACT = /^import \{ HarnessWorkflowCanvas \} from ["']@decaf-ts\/harness-studio-workflows\/ui["'];$/gm;
 
+/** The Prompt Studio page mounts the workspace of the prompt-studio plugin. */
+const PROMPT_STUDIO_CONTRACT = /^import \{ DcfHarnessPromptStudioWorkspaceComponent \} from ["']@decaf-ts\/harness-prompt-studio\/ui["'];$/gm;
+
 /** The desktop panel page mounts the panel of the voice plugin, which takes the whole body. */
 const VOICE_PANEL_CONTRACT = /^import \{ DcfHarnessVoicePanelComponent \} from ["']@decaf-ts\/harness-voice\/ui["'];$/gm;
 
@@ -95,7 +98,7 @@ const references = manifests.filter(({ decaf }) => decaf.plugin.reference).map((
 
 describe("the list of plugins of the application", () => {
   it("holds the plugins that have src/ui/plugin.ts", () => {
-    expect(packages).toEqual(["@decaf-ts/harness-agents", "@decaf-ts/harness-board", "@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-core", "@decaf-ts/harness-evals", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-projects", "@decaf-ts/harness-providers", "@decaf-ts/harness-remote", "@decaf-ts/harness-runners", "@decaf-ts/harness-session-auto-resume", "@decaf-ts/harness-side-panel", "@decaf-ts/harness-skills", "@decaf-ts/harness-slack", "@decaf-ts/harness-studio-workflows", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
+    expect(packages).toEqual(["@decaf-ts/harness-agents", "@decaf-ts/harness-board", "@decaf-ts/harness-browser", "@decaf-ts/harness-chat", "@decaf-ts/harness-commands", "@decaf-ts/harness-core", "@decaf-ts/harness-evals", "@decaf-ts/harness-files", "@decaf-ts/harness-genui", "@decaf-ts/harness-git", "@decaf-ts/harness-hooks", "@decaf-ts/harness-memory", "@decaf-ts/harness-modlens", "@decaf-ts/harness-open-in-app", "@decaf-ts/harness-projects", "@decaf-ts/harness-prompt-studio", "@decaf-ts/harness-providers", "@decaf-ts/harness-remote", "@decaf-ts/harness-runners", "@decaf-ts/harness-session-auto-resume", "@decaf-ts/harness-side-panel", "@decaf-ts/harness-skills", "@decaf-ts/harness-slack", "@decaf-ts/harness-studio-workflows", "@decaf-ts/harness-terminal", "@decaf-ts/harness-usage", "@decaf-ts/harness-voice", "@decaf-ts/harness-webhook", "@decaf-ts/harness-workflow", "@decaf-ts/harness-workspaces"]);
     expect(references).toEqual(["@decaf-ts/harness-dummy"]);
     const imported = [...read(LIST).matchAll(/^import \{ \w+ \} from "(.+)\/ui\/shell";$/gm)].map(([, name]) => name);
     expect(imported).toEqual(packages);
@@ -115,7 +118,7 @@ describe("the list of plugins of the application", () => {
       .map((file) => `${APP}/${file}`)
       .filter((file) => file.endsWith(".ts") && !file.endsWith(".spec.ts") && file !== LIST);
     const imports = packages.map((name) => new RegExp(`["']${name}(/[^"']*)?["']`));
-    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(PROJECTS_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(VOICE_PANEL_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WORKFLOWS_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
+    expect(files.filter((file) => imports.some((name) => name.test(recoveryTypesOnly(read(file).replace(PROVIDERS_CONTRACT, "").replace(WORKSPACES_CONTRACT, "").replace(COMMANDS_CONTRACT, "").replace(FILES_CONTRACT, "").replace(GENUI_CONTRACT, "").replace(GENUI_ENGINES_CONTRACT, "").replace(USAGE_CONTRACT, "").replace(PROJECTS_CONTRACT, "").replace(BOARD_CONTRACT, "").replace(VOICE_PANEL_CONTRACT, "").replace(AGENTS_TEAM_RUN_CONTRACT, "").replace(WORKFLOWS_CONTRACT, "").replace(PROMPT_STUDIO_CONTRACT, "").replace(WEBHOOK_CONTRACT, "").replace(CHAT_CONTRACT, "").replace(SIDE_PANEL_CONTRACT, "").replace(WORKSPACE_PAGE_CONTRACT, "").replace(WORKSPACES_MENU_CONTRACT, "")))))).toEqual([]);
 
     expect(read(`${APP}/app.config.ts`)).toContain("provideHarnessPlugins(HARNESS_PLUGINS, true)");
   });

@@ -163,6 +163,10 @@ export interface PromptStudioModelInfo {
   contextWindow: number | "unknown";
   efforts: string[];
   supportedParameters: string[];
+  /** Protocol of the provider adapter, when the pair is registered. */
+  protocol?: string;
+  /** Highest temperature the protocol takes (1 on anthropic-messages, 2 otherwise). */
+  maxTemperature?: number;
 }
 
 /** Request body accepted by `PATCH /prompt-studio/prompts/:id`. */

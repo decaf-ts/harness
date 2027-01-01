@@ -131,7 +131,7 @@ export function validateParams(
         for (const extra of Object.keys(search)) {
           if (extra !== "contextSize") fail(key, `does not take "${extra}"`);
         }
-        const size = search.contextSize;
+        const size = search["contextSize"];
         if (
           size !== undefined &&
           size !== "low" &&
