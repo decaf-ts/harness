@@ -8632,6 +8632,11 @@
         "default": "false",
         "required": false
       },
+      "draftStore": {
+        "type": "PromptStudioDatasetDrafts | null",
+        "default": "null",
+        "required": false
+      },
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",

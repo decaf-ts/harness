@@ -118,5 +118,11 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   serializes starts (order) and runs `PROMPT_STUDIO__RUNS_AT_ONCE` at a time; `cancelBatch` cancels
   queued and running completions of that batch only. UI: `dataset` page (`DcfHarnessPromptStudioDatasetComponent`),
   `affix-templates`, the select dataset modal of the workspace, data block support in `block`,
-  `message`, `editor`, `preview` and `workspace/datasets.ts` (`PromptStudioDatasetDesk`), and the
-  `+` beside Datasets in the side menu; routes `studio/prompts/datasets/:datasetId`.
+  `message`, `editor`, `preview` and `workspace/datasets.ts` (`PromptStudioDatasetDesk`), the single
+  dataset draft/save/backup owner `workspace/dataset-drafts.ts` (`PromptStudioDatasetDrafts`, shared
+  with the dataset page through its `draftStore` input), and the `+` beside Datasets in the side
+  menu; routes `studio/prompts/datasets/:datasetId`. Dataset drafts save on blur, leave, unload
+  keepalive (only bodies under the browser limit) and replay local backups (`workspace/backup.ts`,
+  key `dcf-harness.prompt-studio.dataset-backup.<datasetId>.<writerId>`, dirty items and affix
+  only) against the fresh server view; conflict notices use `PromptStudioMergeNoticeKind`
+  `item-conflict` and `affix-conflict`.
