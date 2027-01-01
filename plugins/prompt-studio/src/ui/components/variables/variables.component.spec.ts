@@ -1,0 +1,86 @@
+/**
+ * @module harness-prompt-studio/ui/components/variables/spec
+ * @summary Variables tab: prompt variables editable, project variables read only, with a link to
+ * the project panel.
+ */
+import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { I18nParser } from "@decaf-ts/for-angular";
+import {
+  TranslateService,
+  provideTranslateParser,
+  provideTranslateService,
+} from "@ngx-translate/core";
+import { en as appEn } from "@harness/testing/catalogs";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import pluginEn from "../../i18n/en.json";
+import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
+import { DcfHarnessPromptStudioVariablesComponent } from "./variables.component";
+
+function translate(): void {
+  const service = TestBed.inject(TranslateService);
+  const base = appEn as unknown as { harness?: Record<string, unknown> };
+  service.setTranslation("en", {
+    ...(appEn as object),
+    harness: { ...(base.harness ?? {}), ...pluginEn.harness },
+  });
+  service.use("en");
+}
+
+describe("DcfHarnessPromptStudioVariablesComponent", () => {
+  let fixture: ComponentFixture<DcfHarnessPromptStudioVariablesComponent>;
+
+  beforeEach(() => {
+    document.body.replaceChildren();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessPromptStudioVariablesComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    });
+    translate();
+    fixture = TestBed.createComponent(DcfHarnessPromptStudioVariablesComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.componentRef.setInput("promptVariables", { topic: "Archery" });
+    fixture.componentRef.setInput("projectVariables", { locale: "pt-BR" });
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    document.body.replaceChildren();
+  });
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  it("[C32] prompt variables are editable and project variables are read only with a link to the project panel", () => {
+    const promptInput = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-prompt-variable-input-topic"] input'
+    );
+    expect(promptInput).not.toBeNull();
+    expect(promptInput!.value).toBe("Archery");
+    expect(promptInput!.disabled).toBe(false);
+    expect(host().querySelector('[data-testid="prompt-studio-project-variable-locale"]')?.textContent).toContain(
+      "pt-BR"
+    );
+    expect(
+      host().querySelector('[data-testid="prompt-studio-project-variable-locale"] input')
+    ).toBeNull();
+    let opened = 0;
+    fixture.componentInstance.openProjectEvent.subscribe(() => (opened += 1));
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-open-project"] button')!.click();
+    expect(opened).toBe(1);
+  });
+
+  it("[C32] saving a prompt variable value emits the change", () => {
+    const changes: IPromptStudioVariableChange[] = [];
+    fixture.componentInstance.promptVariableChange.subscribe((change) => changes.push(change));
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-prompt-variable-input-topic"] input'
+    )!;
+    input.value = "Basketball";
+    input.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-prompt-variable-save-topic"] button')!
+      .click();
+    expect(changes).toEqual([{ name: "topic", scope: "prompt", value: "Basketball" }]);
+  });
+});

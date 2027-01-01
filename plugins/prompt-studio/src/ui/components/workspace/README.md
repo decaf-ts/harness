@@ -13,6 +13,23 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   `PROMPT_STUDIO_TRANSPORT`; updates from `HARNESS_UPDATES` (`PROMPT_STUDIO_UPDATES` =
   `PromptStudio`, item = prompt id).
 
+## Editor draft (spec 2)
+
+- The draft of one prompt holds `messages`, `texts`, `variables`, `params`, provider/model and
+  notes. Messages and variant structure edits land in `messages` until Save; `texts` holds one
+  draft per text variant; prompt variables follow the server answer (a saved `{{name}}` joins with
+  `""`, an unused one drops) unless that name was edited locally since the request was sent.
+- Save sends `messages` (when changed), `texts` of the text variants present in the draft
+  messages, and `variables` (when changed) with the draft revision; the system draft helper of
+  spec 1 stays for the `PROMPT_STUDIO_SYSTEM_DRAFT_ID` path.
+- The project variables are read on project open/refresh from
+  `GET /prompt-studio/projects/:id/variables`; a value changed on the Variables tab or in a block
+  popover goes to `PATCH` (prompt scope) or `PUT` (project scope). The side menu opens the project
+  panel (`projectPanelOpen`); a stored name or variable change updates the projects list and the
+  project variables.
+- Preview opens `ngx-decaf-harness-prompt-studio-preview` with the draft messages, texts and
+  project variables. The model bar receives the resolved variables (prompt wins over project).
+
 ## Behaviour contracts
 
 - Loads the projects on start and opens project `default` (`Default`) when none is chosen; prompts

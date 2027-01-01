@@ -28,6 +28,10 @@ export class PromptStudioPlugin extends HarnessPlugin {
     "ngx-decaf-harness-prompt-studio-model-bar",
     "ngx-decaf-harness-prompt-studio-cost-estimate",
     "ngx-decaf-harness-prompt-studio-completion-card",
+    "ngx-decaf-harness-prompt-studio-variables",
+    "ngx-decaf-harness-prompt-studio-project-settings",
+    "ngx-decaf-harness-prompt-studio-preview",
+    "ngx-decaf-harness-prompt-studio-fingerprint",
   ];
 
   /** Turned off with its page open, the plugin leaves it: the guard of the route only sees who enters. */

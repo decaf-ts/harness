@@ -11,6 +11,9 @@
       [selectedPromptId]="selectedId()"
       [loading]="loading()"
       [error]="error()"
+      [projectVariables]="projectVariables()"
+      [(projectPanelOpen)]="projectPanelOpen"
+      (projectSavedEvent)="handleProjectSaved($event)"
       (projectChange)="handleProjectChange($event)"
       (newPromptEvent)="newPrompt()"
       (openPromptEvent)="openPrompt($event)"
@@ -24,6 +27,15 @@
       <header [class]="resolvedTheme().header">
         <h2 [class]="resolvedTheme().title" data-testid="prompt-studio-title">{{ current.name }}</h2>
         <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            label="harness.promptStudio.preview.open"
+            [disabled]="switching()"
+            data-testid="prompt-studio-preview-open"
+            (clickEvent)="previewOpen.set(true)"
+          ></ngx-decaf-button>
           <ngx-decaf-button
             type="button"
             color="primary"
@@ -53,7 +65,7 @@
         [params]="current.params"
         [messages]="current.messages"
         [texts]="drafts()"
-        [variables]="current.variables"
+        [variables]="resolvedVariables()"
         [disabled]="switching()"
         (modelChange)="handleModelChange($event)"
         (paramsChange)="handleParamsChange($event)"
@@ -62,15 +74,30 @@
       <ngx-decaf-harness-prompt-studio-editor
         [prompt]="current"
         [texts]="drafts()"
+        [projectVariables]="projectVariables()"
         [totalCompletions]="totalCompletions()"
         [costs]="costs()"
         [unpricedCount]="unpricedCount()"
+        [evaluatorCount]="current.evaluatorCount"
         [saving]="saving()"
         [disabled]="switching()"
         (textChange)="handleTextChange($event)"
+        (messagesChange)="handleMessagesChange($event)"
+        (addVariantEvent)="handleAddVariant($event)"
+        (duplicateVariantEvent)="handleDuplicateVariant($event)"
+        (clearVariantEvent)="handleClearVariant($event)"
+        (variableChangeEvent)="handleVariableChange($event)"
+        (openProjectEvent)="projectPanelOpen.set(true)"
         (saveEvent)="save()"
         (notesEvent)="handleNotes($event)"
       ></ngx-decaf-harness-prompt-studio-editor>
+
+      <ngx-decaf-harness-prompt-studio-preview
+        [(open)]="previewOpen"
+        [prompt]="current"
+        [texts]="drafts()"
+        [projectVariables]="projectVariables()"
+      ></ngx-decaf-harness-prompt-studio-preview>
 
       <section [class]="resolvedTheme().completions" data-testid="prompt-studio-completions">
         <h3 [class]="resolvedTheme().sectionTitle">

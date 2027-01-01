@@ -1,0 +1,77 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-variables"
+>
+  <section [class]="resolvedTheme().section" data-testid="prompt-studio-prompt-variables">
+    <h3 [class]="resolvedTheme().heading">
+      {{ "harness.promptStudio.variables.prompt" | translate }}
+    </h3>
+    @if (promptNames().length) {
+      <div [class]="resolvedTheme().rows">
+        @for (name of promptNames(); track name) {
+          <div [class]="resolvedTheme().row" [attr.data-testid]="'prompt-studio-prompt-variable-' + name">
+            <span class="min-w-0 shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]"
+              >{{ "{{" }}{{ name }}{{ "}}" }}</span
+            >
+            <ngx-decaf-input
+              [className]="resolvedTheme().field"
+              [name]="uid() + '-prompt-' + name"
+              type="text"
+              label="harness.promptStudio.variables.value"
+              [value]="valueOf(name)"
+              [disabled]="disabled()"
+              [attr.data-testid]="'prompt-studio-prompt-variable-input-' + name"
+              (inputEvent)="handleInput(name, $event)"
+            ></ngx-decaf-input>
+            <ngx-decaf-button
+              type="button"
+              color="primary"
+              size="small"
+              label="harness.promptStudio.variables.saveValue"
+              [disabled]="disabled()"
+              [attr.data-testid]="'prompt-studio-prompt-variable-save-' + name"
+              (clickEvent)="save(name)"
+            ></ngx-decaf-button>
+          </div>
+        }
+      </div>
+    } @else {
+      <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-prompt-variables">
+        {{ "harness.promptStudio.variables.noPrompt" | translate }}
+      </p>
+    }
+  </section>
+
+  <section [class]="resolvedTheme().section" data-testid="prompt-studio-project-variables">
+    <h3 [class]="resolvedTheme().heading">
+      {{ "harness.promptStudio.variables.project" | translate }}
+    </h3>
+    @if (projectRows().length) {
+      <div [class]="resolvedTheme().rows">
+        @for (row of projectRows(); track row.name) {
+          <div [class]="resolvedTheme().row" [attr.data-testid]="'prompt-studio-project-variable-' + row.name">
+            <span class="min-w-0 shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]"
+              >{{ "{{" }}{{ row.name }}{{ "}}" }}</span
+            >
+            <span [class]="resolvedTheme().readOnlyValue" [attr.data-testid]="'prompt-studio-project-variable-value-' + row.name">{{
+              row.value
+            }}</span>
+          </div>
+        }
+      </div>
+    } @else {
+      <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-project-variables">
+        {{ "harness.promptStudio.variables.noProject" | translate }}
+      </p>
+    }
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      [className]="resolvedTheme().link"
+      label="harness.promptStudio.variables.openProject"
+      data-testid="prompt-studio-open-project"
+      (clickEvent)="openProject()"
+    ></ngx-decaf-button>
+  </section>
+</div>

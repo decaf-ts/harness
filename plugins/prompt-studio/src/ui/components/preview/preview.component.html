@@ -1,0 +1,85 @@
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.promptStudio.preview.title' | translate"
+  size="large"
+  data-testid="prompt-studio-preview-modal"
+>
+  @if (open()) {
+    <div
+      [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+      data-testid="prompt-studio-preview"
+    >
+      <div [class]="resolvedTheme().header" data-testid="prompt-studio-preview-hash-row">
+        <ngx-decaf-harness-prompt-studio-fingerprint [hash]="hash()"></ngx-decaf-harness-prompt-studio-fingerprint>
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          size="small"
+          [className]="resolvedTheme().copy"
+          [unstyled]="true"
+          [ariaLabel]="'harness.promptStudio.preview.copyHash' | translate"
+          data-testid="prompt-studio-preview-copy-hash"
+          (clickEvent)="copy('hash')"
+        >
+          <span>{{ "harness.promptStudio.preview.copy" | translate }}</span>
+        </ngx-decaf-button>
+      </div>
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-preview-system">
+        <div [class]="resolvedTheme().header">
+          <h3 [class]="resolvedTheme().heading">
+            {{ "harness.promptStudio.message.system" | translate }}
+          </h3>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            size="small"
+            [className]="resolvedTheme().copy"
+            [ariaLabel]="'harness.promptStudio.preview.copySystem' | translate"
+            data-testid="prompt-studio-preview-copy-system"
+            (clickEvent)="copy('system')"
+          >
+            <span>{{ "harness.promptStudio.preview.copy" | translate }}</span>
+          </ngx-decaf-button>
+        </div>
+        <ngx-decaf-harness-chat-code-block
+          [className]="resolvedTheme().block"
+          [code]="systemText()"
+          language="plain"
+          [copyable]="false"
+          [highlight]="false"
+          [showHeader]="false"
+          data-testid="prompt-studio-preview-system-text"
+        ></ngx-decaf-harness-chat-code-block>
+      </section>
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-preview-user">
+        <div [class]="resolvedTheme().header">
+          <h3 [class]="resolvedTheme().heading">
+            {{ "harness.promptStudio.message.user" | translate }}
+          </h3>
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            size="small"
+            [className]="resolvedTheme().copy"
+            [ariaLabel]="'harness.promptStudio.preview.copyUser' | translate"
+            data-testid="prompt-studio-preview-copy-user"
+            (clickEvent)="copy('user')"
+          >
+            <span>{{ "harness.promptStudio.preview.copy" | translate }}</span>
+          </ngx-decaf-button>
+        </div>
+        <ngx-decaf-harness-chat-code-block
+          [className]="resolvedTheme().block"
+          [code]="userText()"
+          language="plain"
+          [copyable]="false"
+          [highlight]="false"
+          [showHeader]="false"
+          data-testid="prompt-studio-preview-user-text"
+        ></ngx-decaf-harness-chat-code-block>
+      </section>
+    </div>
+  }
+</ngx-decaf-harness-modal>

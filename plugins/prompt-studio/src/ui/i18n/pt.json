@@ -28,7 +28,9 @@
       "selectPrompt": "Escolha um prompt ou crie um.",
       "loading": "Carregando…",
       "tabs": {
-        "prompt": "Prompt",
+        "messages": "Mensagens",
+        "variables": "Variáveis",
+        "evaluators": "Avaliadores",
         "details": "Detalhes"
       },
       "details": {
@@ -49,7 +51,8 @@
         "userPlaceholder": "Mensagem do usuário",
         "save": "Salvar",
         "saving": "Salvando…",
-        "stale": "O prompt mudou nesse meio-tempo. Ele foi recarregado; seu texto foi mantido."
+        "stale": "O prompt mudou nesse meio-tempo. Ele foi recarregado; seu texto foi mantido.",
+        "shortcuts": "Ctrl ou Cmd + Enter salva · Ctrl ou Cmd + Shift + Enter salva e adiciona um bloco"
       },
       "generate": "Gerar",
       "generating": "Gerando…",
@@ -128,7 +131,96 @@
       },
       "error": "Algo deu errado.",
       "notFound": "Prompt não encontrado. Ele pode ter sido excluído.",
-      "nameRequired": "O nome é obrigatório."
+      "nameRequired": "O nome é obrigatório.",
+      "message": {
+        "system": "Mensagem de sistema",
+        "user": "Mensagem do usuário",
+        "collapse": "Recolher mensagem",
+        "expand": "Expandir mensagem",
+        "copy": "Copiar mensagem"
+      },
+      "block": {
+        "addBlock": "Adicionar bloco",
+        "addText": "Texto",
+        "addData": "Dados",
+        "dataSoon": "Disponível em breve",
+        "menu": "Ações do bloco",
+        "moveUp": "Mover para cima",
+        "moveDown": "Mover para baixo",
+        "rename": "Renomear",
+        "renameTitle": "Renomear bloco",
+        "name": "Nome do bloco",
+        "mute": "Silenciar",
+        "unmute": "Reativar",
+        "delete": "Excluir bloco",
+        "deleteTitle": "Excluir {name}",
+        "deleteText": "O bloco e suas variantes saem desta mensagem. As completions mantêm o texto congelado.",
+        "deleteConfirm": "Excluir",
+        "collapse": "Recolher bloco",
+        "expand": "Expandir bloco",
+        "copy": "Copiar bloco",
+        "copied": "Copiado",
+        "drag": "Arrastar bloco",
+        "insert": "Inserir bloco",
+        "placeholder": "Escreva o texto do prompt…",
+        "textLabel": "Texto do bloco",
+        "unnamed": "Bloco#{id}",
+        "dataNote": "Blocos de dados chegam em uma etapa posterior."
+      },
+      "variant": {
+        "group": "Variantes",
+        "menu": "Ações da variante",
+        "add": "Adicionar variante",
+        "default": "Variante {number}",
+        "history": "Histórico",
+        "rename": "Renomear",
+        "renameTitle": "Renomear variante",
+        "name": "Nome da variante",
+        "clear": "Limpar",
+        "duplicate": "Duplicar",
+        "delete": "Excluir"
+      },
+      "variables": {
+        "prompt": "Variáveis do prompt",
+        "project": "Variáveis do projeto",
+        "noPrompt": "Nenhuma variável do prompt ainda. Digite {{name}} em um bloco para criar uma.",
+        "noProject": "Este projeto ainda não tem variáveis.",
+        "openProject": "Configurações do projeto",
+        "value": "Valor",
+        "saveValue": "Salvar",
+        "popoverLabel": "Variável",
+        "suggestLabel": "Nomes de variáveis",
+        "scope": {
+          "prompt": "Prompt",
+          "project": "Projeto"
+        }
+      },
+      "preview": {
+        "open": "Pré-visualizar",
+        "title": "Pré-visualização",
+        "hash": "SHA-256",
+        "copy": "Copiar",
+        "copyHash": "Copiar hash",
+        "copySystem": "Copiar mensagem de sistema",
+        "copyUser": "Copiar mensagem do usuário"
+      },
+      "projectSettings": {
+        "open": "Configurações do projeto",
+        "title": "Configurações do projeto",
+        "project": "Projeto",
+        "name": "Nome",
+        "id": "Id",
+        "createdOn": "Criado em",
+        "variableName": "Nome da variável",
+        "add": "Adicionar",
+        "edit": "Editar",
+        "saveVariables": "Salvar variáveis",
+        "badName": "Use um nome como [A-Za-z_][A-Za-z0-9_]{0,63}.",
+        "duplicateName": "Esta variável já existe."
+      },
+      "evaluators": {
+        "none": "Nenhum avaliador ainda."
+      }
     }
   }
 }

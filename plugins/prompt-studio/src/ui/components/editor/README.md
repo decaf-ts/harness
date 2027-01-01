@@ -1,25 +1,31 @@
 # Prompt Studio editor (`ngx-decaf-harness-prompt-studio-editor`)
 
-Editor area of the open prompt. Composes the library `ngx-decaf-tab` with two tabs: the prompt
-(system and user text fields with the active variant of each message) and the Details tab
+Editor area of the open prompt. Composes the library `ngx-decaf-tab` with four tabs: Messages,
+Variables (with its count), Evaluators (with its count) and Details
 (`ngx-decaf-harness-prompt-studio-details`).
 
 ## Consumer API
 
 - Inputs: `prompt` (`PromptStudioPromptView | null`), `texts` (draft by variant id),
-  `totalCompletions`, `costs`, `unpricedCount` (finished completions of the whole prompt with no
-  known price, passed to Details), `saving`, `disabled` (fields, Save and Details are not
-  editable), plus the component contract inputs.
-- Outputs: `textChange` `{ id, value }`, `saveEvent`, `notesEvent` `{ notes }`.
+  `projectVariables`, `totalCompletions`, `costs`, `unpricedCount`, `evaluatorCount`, `saving`,
+  `disabled`, plus the component contract inputs.
+- Outputs: `messagesChange` (full message list after any structural edit), `textChange`
+  `{ id, value }`, `saveEvent`, `saveAndAddEvent`, `notesEvent` `{ notes }`,
+  `variableChangeEvent` `{ name, scope, value }`, `openProjectEvent`,
+  `addVariantEvent` `{ blockId, variantId }`,
+  `duplicateVariantEvent` `{ blockId, variantId, newId }`, `clearVariantEvent` `{ blockId, variantId }`.
 
 ## Behaviour contracts
 
-- The draft text of a variant wins over `prompt.texts`; the owner keeps the drafts across reloads.
-- The active variant is the `activeId` of the first non-muted block of the message, else the first
-  block.
-- The Details tab is the details component; its `notesEvent` bubbles out.
+- Messages tab draws System Message and User Message (`ngx-decaf-harness-prompt-studio-message`),
+  always both roles; the Save button and the two save shortcuts
+  (`Ctrl/Cmd+Enter`, `Ctrl/Cmd+Shift+Enter`) sit below the messages.
+- Variables tab shows prompt and project variables; Evaluators tab carries the evaluator count
+  text until spec 5; Details is the spec 1 details component.
+- `handleSaveAndAdd` emits `saveEvent` and inserts a new text block right after the saved block.
+- Do not regress: the editor emits; the workspace owns the draft and the saves.
 
 ## Contract spec
 
-`editor.component.spec.ts` proves C79. Run:
+`editor.component.spec.ts` proves C48, C50 and C51. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/editor/*.spec.ts'`.

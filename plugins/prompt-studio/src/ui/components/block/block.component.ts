@@ -1,0 +1,402 @@
+/**
+ * @module harness-prompt-studio/ui/components/block
+ * @description One block of a message: header with drag handle, name, token count, collapse,
+ * copy and menu; variant bar and text editor (with variable highlight, variable popover and
+ * `{{` completion) for a text block.
+ * @summary The owner keeps the messages and texts; the block emits every edit. Ctrl or Cmd +
+ * Enter emits `saveEvent`; Ctrl or Cmd + Shift + Enter emits `saveAndAddEvent`; leaving the
+ * editor with changes saves the variant. Muting draws the block faded; deleting asks first in a
+ * confirmation window. An unnamed block shows `Block#` and the first 6 characters of its id.
+ */
+import { CommonModule } from "@angular/common";
+import { DragDropModule } from "@angular/cdk/drag-drop";
+import type { Extension } from "@codemirror/state";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfIconComponent,
+  DcfInputFieldComponent,
+  DcfTranslatePipe,
+  DcfTooltipDirective,
+  Dynamic,
+  generateRandomValue,
+  mergeTheme,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
+import { estimateContent } from "@decaf-ts/harness/shared";
+import { TranslateService } from "@ngx-translate/core";
+import type { PromptStudioBlock } from "../../../shared/contracts";
+import { resolveVariables } from "../../../shared/compose";
+import { substituteTemplate } from "../../../shared/template";
+import { DcfHarnessPromptStudioBlockMenuComponent } from "../block-menu/block-menu.component";
+import type { PromptStudioBlockMenuAction } from "../block-menu/block-menu.component";
+import { DcfHarnessPromptStudioVariantBarComponent } from "../variant-bar/variant-bar.component";
+import {
+  DcfHarnessPromptStudioVariablePopoverComponent,
+  type IPromptStudioVariableChange,
+} from "../variable-popover/variable-popover.component";
+import {
+  promptStudioVariableExtensions,
+  type PromptStudioSuggestion,
+  type PromptStudioVariableExtensions,
+  type PromptStudioVariableSource,
+} from "../variable-popover/variable-extension";
+import type {
+  PromptStudioVariableInfo,
+  PromptStudioVariableOffer,
+} from "../variable-popover/theme";
+import { harnessPromptStudioBlockTheme, type IHarnessPromptStudioBlockTheme } from "./theme";
+
+/**
+ * @description One block (`ngx-decaf-harness-prompt-studio-block`)
+ * @class DcfHarnessPromptStudioBlockComponent
+ * @category Harness UI
+ */
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-prompt-studio-block",
+  standalone: true,
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessPromptStudioBlockMenuComponent,
+    DcfHarnessPromptStudioVariablePopoverComponent,
+    DcfHarnessPromptStudioVariantBarComponent,
+    DcfHarnessTextEditorComponent,
+    DcfIconComponent,
+    DcfInputFieldComponent,
+    DcfTooltipDirective,
+    DcfTranslatePipe,
+    DragDropModule,
+  ],
+  templateUrl: "./block.component.html",
+  styleUrl: "./block.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessPromptStudioBlockTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessPromptStudioBlockTheme>(() =>
+    mergeTheme<IHarnessPromptStudioBlockTheme>(harnessPromptStudioBlockTheme, this.theme())
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-prompt-studio-block-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
+
+  /** The block shown. */
+  readonly block = input.required<PromptStudioBlock>();
+  /** Draft text of the active variant. */
+  readonly text = input("");
+  /** Prompt variables (name and value) used by the highlight and the copy text. */
+  readonly promptVariables = input<Record<string, string>>({});
+  /** Project variables (name and value) used by the highlight and the copy text. */
+  readonly projectVariables = input<Record<string, string>>({});
+  /** Head version number by variant id. */
+  readonly versions = input<Record<string, number>>({});
+  /** Whether the block is not editable (another prompt is being loaded). */
+  readonly disabled = input(false);
+  /** Whether the active variant text changed since the last save. */
+  readonly dirty = input(false);
+  /** Whether the block can move up inside its message. */
+  readonly canMoveUp = input(true);
+  /** Whether the block can move down inside its message. */
+  readonly canMoveDown = input(true);
+
+  /** Emitted with the text typed in the active variant. */
+  readonly textChange = output<{ id: string; value: string }>();
+  /** Emitted when another variant is picked as active. */
+  readonly selectVariantEvent = output<string>();
+  /** Emitted when a variant is added, with the id the owner should create. */
+  readonly addVariantEvent = output<{ variantId: string }>();
+  /** Emitted with a variant renamed. */
+  readonly renameVariantEvent = output<{ variantId: string; name: string }>();
+  /** Emitted when the active variant is cleared. */
+  readonly clearVariantEvent = output<string>();
+  /** Emitted when a variant is duplicated, with the new variant id. */
+  readonly duplicateVariantEvent = output<{ variantId: string; newId: string }>();
+  /** Emitted when a variant is deleted. */
+  readonly deleteVariantEvent = output<string>();
+  /** Emitted with `up` or `down` from the keyboard move actions. */
+  readonly moveEvent = output<"up" | "down">();
+  /** Emitted with the new name of the block. */
+  readonly renameEvent = output<{ name: string }>();
+  /** Emitted when the block is muted or unmuted. */
+  readonly muteEvent = output<void>();
+  /** Emitted when deleting the block was confirmed. */
+  readonly deleteEvent = output<void>();
+  /** Emitted when the person saves the variant. */
+  readonly saveEvent = output<void>();
+  /** Emitted when the person saves the variant and adds a text block after it. */
+  readonly saveAndAddEvent = output<void>();
+  /** Emitted with a variable value changed in the popover. */
+  readonly variableValueChange = output<IPromptStudioVariableChange>();
+
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+
+  /** Whether the block body is hidden. */
+  protected readonly collapsed = signal(false);
+  /** Whether the rename window is open. */
+  protected readonly renameOpen = signal(false);
+  /** Name typed in the rename window. */
+  protected readonly renameValue = signal("");
+  /** Whether the delete confirmation is open. */
+  protected readonly deleteOpen = signal(false);
+  /** Whether the copy control just copied the block. */
+  protected readonly copied = signal(false);
+  /** Variable pointed at, focused or pressed. */
+  protected readonly activeVariable = signal<PromptStudioVariableInfo | null>(null);
+  /** Whether the active variable value is being edited. */
+  protected readonly editingVariable = signal(false);
+  /** Whether the name offers are shown. */
+  protected readonly suggestionOpen = signal(false);
+  /** Names offered while typing `{{`. */
+  protected readonly suggestions = signal<readonly PromptStudioVariableOffer[]>([]);
+  /** Extra CodeMirror extensions, loaded on demand. */
+  protected readonly editorExtensions = signal<Extension[]>([]);
+
+  private variableExtensions: PromptStudioVariableExtensions | null = null;
+  private lastHoverKey = "";
+  private copyTimer: ReturnType<typeof setTimeout> | undefined;
+  private destroyed = false;
+
+  /** Active variant id of a text block. */
+  protected readonly activeId = computed(() => this.block().activeId);
+  /** Editor document identity: a new variant starts a new undo history. */
+  protected readonly documentId = computed(() => `${this.block().id}:${this.activeId()}`);
+
+  /** Resolved variable values: the prompt scope wins over the project scope. */
+  private readonly values = computed(
+    () => resolveVariables(this.projectVariables(), this.promptVariables()).values
+  );
+
+  /** Composed text of the active variant: variables substituted, as it is sent. */
+  protected readonly composedText = computed(() =>
+    substituteTemplate(this.text(), this.values())
+  );
+
+  /** Estimated tokens of the composed block text. */
+  protected readonly tokens = computed(() => estimateContent(this.composedText()));
+
+  /** Name shown in the header: its own, or `Block#` plus the first 6 characters of the id. */
+  protected readonly blockLabel = computed(() => {
+    const block = this.block();
+    if (block.name && block.name.length) return block.name;
+    return this.translate.instant("harness.promptStudio.block.unnamed", {
+      id: block.id.slice(0, 6),
+    });
+  });
+
+  private readonly variableSource: PromptStudioVariableSource = {
+    resolve: (name) => this.resolveVariable(name),
+    names: () => this.availableNames(),
+    hover: (variable) => this.setHover(variable),
+    activate: (variable) => {
+      this.setHover(variable);
+      this.editingVariable.set(true);
+    },
+    suggest: (suggestion: PromptStudioSuggestion | null) => {
+      this.suggestionOpen.set(!!suggestion && suggestion.names.length > 0);
+      this.suggestions.set(suggestion?.names ?? []);
+      if (!suggestion || !suggestion.names.length) this.suggestions.set([]);
+    },
+  };
+
+  constructor() {
+    void promptStudioVariableExtensions(this.variableSource).then((built) => {
+      if (this.destroyed) return;
+      this.variableExtensions = built;
+      this.editorExtensions.set(built.extensions);
+    });
+    effect(() => {
+      this.promptVariables();
+      this.projectVariables();
+      untracked(() => this.variableExtensions?.refresh());
+    });
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      clearTimeout(this.copyTimer);
+    });
+  }
+
+  /** Variable info of a name, prompt scope winning over project scope. */
+  private resolveVariable(name: string): PromptStudioVariableInfo | null {
+    const prompt = this.promptVariables();
+    if (Object.prototype.hasOwnProperty.call(prompt ?? {}, name)) {
+      return { name, scope: "prompt", value: prompt[name] ?? "" };
+    }
+    const project = this.projectVariables();
+    if (Object.prototype.hasOwnProperty.call(project ?? {}, name)) {
+      return { name, scope: "project", value: project[name] ?? "" };
+    }
+    return null;
+  }
+
+  /** Names offered while typing `{{`: prompt names first, then project ones not in the prompt. */
+  private availableNames(): PromptStudioVariableOffer[] {
+    const prompt = this.promptVariables() ?? {};
+    const project = this.projectVariables() ?? {};
+    const offers: PromptStudioVariableOffer[] = Object.keys(prompt).map((name) => ({
+      name,
+      scope: "prompt",
+    }));
+    for (const name of Object.keys(project)) {
+      if (!Object.prototype.hasOwnProperty.call(prompt, name)) {
+        offers.push({ name, scope: "project" });
+      }
+    }
+    return offers;
+  }
+
+  /** Shows a hovered variable, skipping repeated events of the same variable. */
+  private setHover(variable: PromptStudioVariableInfo | null): void {
+    const key = variable ? `${variable.scope}:${variable.name}:${variable.value}` : "";
+    if (key === this.lastHoverKey) return;
+    this.lastHoverKey = key;
+    this.activeVariable.set(variable);
+    if (!variable) this.editingVariable.set(false);
+  }
+
+  /** Emits the text typed in the active variant. */
+  protected handleText(value: string): void {
+    if (this.disabled() || this.block().kind !== "text") return;
+    this.textChange.emit({ id: this.activeId(), value });
+  }
+
+  /** Adds an empty variant to the block, with a new id the owner creates. */
+  protected handleAddVariant(): void {
+    if (this.disabled()) return;
+    this.addVariantEvent.emit({ variantId: `var-${generateRandomValue()}` });
+  }
+
+  /** Duplicates a variant with a new id, the owner copying the text. */
+  protected handleDuplicateVariant(variantId: string): void {
+    if (this.disabled()) return;
+    this.duplicateVariantEvent.emit({
+      variantId,
+      newId: `var-${generateRandomValue()}`,
+    });
+  }
+
+  /** Saves the variant when the editor is left with changes. */
+  protected handleBlur(): void {
+    if (this.disabled()) return;
+    if (this.dirty()) this.saveEvent.emit();
+  }
+
+  /** Keyboard shortcuts of the block editor. */
+  protected handleKeydown(event: KeyboardEvent): void {
+    if (this.disabled()) return;
+    if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.shiftKey) this.saveAndAddEvent.emit();
+    else this.saveEvent.emit();
+  }
+
+  /** Copies the composed text of the block on the clipboard. */
+  protected copyBlock(): void {
+    const text = this.composedText();
+    try {
+      void navigator.clipboard?.writeText(text).catch(() => undefined);
+    } catch {
+      // A browser without the clipboard API still leaves the text in the editor.
+    }
+    this.copied.set(true);
+    clearTimeout(this.copyTimer);
+    this.copyTimer = setTimeout(() => this.copied.set(false), 2000);
+  }
+
+  /** Runs the action chosen in the block menu. */
+  protected handleMenu(action: PromptStudioBlockMenuAction): void {
+    if (this.disabled()) return;
+    if (action === "up" || action === "down") {
+      this.moveEvent.emit(action);
+      return;
+    }
+    if (action === "rename") {
+      this.renameValue.set(this.block().name ?? "");
+      this.renameOpen.set(true);
+      return;
+    }
+    if (action === "mute") {
+      this.muteEvent.emit();
+      return;
+    }
+    if (action === "delete") {
+      this.deleteOpen.set(true);
+    }
+  }
+
+  /** Keeps the name typed in the rename window. */
+  protected handleRenameInput(event: unknown): void {
+    const value =
+      event && typeof event === "object" && "value" in event
+        ? (event as { value?: unknown }).value
+        : event;
+    this.renameValue.set(value === null || value === undefined ? "" : String(value));
+  }
+
+  /** Emits the new name of the block. */
+  protected saveRename(): void {
+    this.renameEvent.emit({ name: this.renameValue().trim() });
+    this.renameOpen.set(false);
+  }
+
+  /** Discards the rename. */
+  protected cancelRename(): void {
+    this.renameOpen.set(false);
+    this.renameValue.set("");
+  }
+
+  /** Discards the delete. */
+  protected cancelDelete(): void {
+    this.deleteOpen.set(false);
+  }
+
+  /** Confirms the delete of the block. */
+  protected confirmDelete(): void {
+    this.deleteOpen.set(false);
+    this.deleteEvent.emit();
+  }
+
+  /** Completes the open suggestion with the chosen variable name. */
+  protected handlePick(name: string): void {
+    this.variableExtensions?.accept(name);
+    this.suggestionOpen.set(false);
+    this.suggestions.set([]);
+  }
+
+  /** Emits a variable value changed in the popover. */
+  protected handleVariableValue(change: IPromptStudioVariableChange): void {
+    this.editingVariable.set(false);
+    this.variableValueChange.emit(change);
+  }
+
+  /** Closes the edit of the variable value. */
+  protected handleVariableClose(): void {
+    this.editingVariable.set(false);
+  }
+}

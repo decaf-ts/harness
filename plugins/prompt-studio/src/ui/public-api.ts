@@ -39,3 +39,40 @@ export {
   promptStudioTokensPerSecond,
 } from "./helpers/format";
 export type { PromptStudioCost } from "./helpers/format";
+export { DcfHarnessPromptStudioMessageComponent } from "./components/message/message.component";
+export type { PromptStudioMessageRole } from "./components/message/message.component";
+export { harnessPromptStudioMessageTheme } from "./components/message/theme";
+export type { IHarnessPromptStudioMessageTheme } from "./components/message/theme";
+export { DcfHarnessPromptStudioBlockComponent } from "./components/block/block.component";
+export { harnessPromptStudioBlockTheme } from "./components/block/theme";
+export type { IHarnessPromptStudioBlockTheme } from "./components/block/theme";
+export { DcfHarnessPromptStudioBlockMenuComponent } from "./components/block-menu/block-menu.component";
+export type { PromptStudioBlockMenuAction } from "./components/block-menu/block-menu.component";
+export { harnessPromptStudioBlockMenuTheme } from "./components/block-menu/theme";
+export type { IHarnessPromptStudioBlockMenuTheme } from "./components/block-menu/theme";
+export { DcfHarnessPromptStudioVariantBarComponent } from "./components/variant-bar/variant-bar.component";
+export { harnessPromptStudioVariantBarTheme } from "./components/variant-bar/theme";
+export type { IHarnessPromptStudioVariantBarTheme } from "./components/variant-bar/theme";
+export {
+  DcfHarnessPromptStudioVariablePopoverComponent,
+} from "./components/variable-popover/variable-popover.component";
+export type { IPromptStudioVariableChange } from "./components/variable-popover/variable-popover.component";
+export { harnessPromptStudioVariablePopoverTheme } from "./components/variable-popover/theme";
+export type {
+  IHarnessPromptStudioVariablePopoverTheme,
+  PromptStudioVariableInfo,
+  PromptStudioVariableOffer,
+  PromptStudioVariableScope,
+} from "./components/variable-popover/theme";
+export { DcfHarnessPromptStudioVariablesComponent } from "./components/variables/variables.component";
+export { harnessPromptStudioVariablesTheme } from "./components/variables/theme";
+export type { IHarnessPromptStudioVariablesTheme } from "./components/variables/theme";
+export { DcfHarnessPromptStudioProjectSettingsComponent } from "./components/project-settings/project-settings.component";
+export { harnessPromptStudioProjectSettingsTheme } from "./components/project-settings/theme";
+export type { IHarnessPromptStudioProjectSettingsTheme } from "./components/project-settings/theme";
+export { DcfHarnessPromptStudioPreviewComponent } from "./components/preview/preview.component";
+export { harnessPromptStudioPreviewTheme } from "./components/preview/theme";
+export type { IHarnessPromptStudioPreviewTheme } from "./components/preview/theme";
+export { DcfHarnessPromptStudioFingerprintComponent } from "./components/fingerprint/fingerprint.component";
+export { harnessPromptStudioFingerprintTheme } from "./components/fingerprint/theme";
+export type { IHarnessPromptStudioFingerprintTheme } from "./components/fingerprint/theme";

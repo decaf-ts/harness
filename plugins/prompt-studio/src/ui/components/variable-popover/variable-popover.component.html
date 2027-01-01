@@ -1,0 +1,85 @@
+<div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-variable-popover">
+  @if (suggestionOpen() && suggestions().length) {
+    <ul
+      [class]="resolvedTheme().suggestions"
+      role="listbox"
+      [attr.aria-label]="'harness.promptStudio.variables.suggestLabel' | translate"
+      data-testid="prompt-studio-variable-suggestions"
+    >
+      @for (offer of suggestions(); track offer.name) {
+        <li role="presentation">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            role="option"
+            [className]="resolvedTheme().suggestion"
+            [attr.aria-selected]="false"
+            [attr.data-testid]="'prompt-studio-variable-offer-' + offer.name"
+            (clickEvent)="pick(offer.name)"
+          >
+            <span>{{ offer.name }}</span>
+            <ngx-decaf-badge fill="light" color="primary">{{
+              scopeKey(offer.scope) | translate
+            }}</ngx-decaf-badge>
+          </ngx-decaf-button>
+        </li>
+      }
+    </ul>
+  }
+
+  @if (variable(); as current) {
+    <div
+      [class]="resolvedTheme().root"
+      role="group"
+      [attr.aria-label]="'harness.promptStudio.variables.popoverLabel' | translate"
+      data-testid="prompt-studio-variable-panel"
+    >
+      <div class="flex min-w-0 items-center gap-2">
+        <span [class]="resolvedTheme().title" data-testid="prompt-studio-variable-name"
+          >{{ "{{" }}{{ current.name }}{{ "}}" }}</span
+        >
+        <span [class]="resolvedTheme().scope" data-testid="prompt-studio-variable-scope">
+          <ngx-decaf-badge fill="light" color="primary">{{
+            scopeKey(current.scope) | translate
+          }}</ngx-decaf-badge>
+        </span>
+      </div>
+      @if (editing()) {
+        <div [class]="resolvedTheme().value">
+          <ngx-decaf-input
+            [name]="uid() + '-value'"
+            type="text"
+            label="harness.promptStudio.variables.value"
+            [value]="draft()"
+            [disabled]="saving()"
+            data-testid="prompt-studio-variable-value-input"
+            (inputEvent)="handleInput($event)"
+          ></ngx-decaf-input>
+        </div>
+        <div [class]="resolvedTheme().actions">
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            label="harness.promptStudio.cancel"
+            data-testid="prompt-studio-variable-cancel"
+            (clickEvent)="cancel()"
+          ></ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            color="primary"
+            size="small"
+            label="harness.promptStudio.variables.saveValue"
+            [disabled]="saving()"
+            data-testid="prompt-studio-variable-save"
+            (clickEvent)="save()"
+          ></ngx-decaf-button>
+        </div>
+      } @else {
+        <p [class]="resolvedTheme().value" data-testid="prompt-studio-variable-value">
+          {{ current.value }}
+        </p>
+      }
+    </div>
+  }
+</div>

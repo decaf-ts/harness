@@ -46,6 +46,7 @@ import type {
   AgentChatModelFavorite,
 } from "@decaf-ts/harness-chat/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
+import { substituteTemplate } from "../../../shared/template";
 import type {
   PromptStudioMessage,
   PromptStudioModelInfo,
@@ -103,15 +104,6 @@ const PARAMETER_DEFINITIONS: readonly IParamDefinition[] = [
 
 const WEB_SEARCH_SIZES = ["low", "medium", "high"] as const;
 
-const VARIABLE_TOKEN = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g;
-
-/** Substitutes the variables of the prompt into a text, as the server does when it composes. */
-function substituteVariables(text: string, values: PromptStudioVariables): string {
-  return text.replace(VARIABLE_TOKEN, (whole, name: string) =>
-    Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole
-  );
-}
-
 /**
  * @description Model and parameter bar of the Prompt Studio editor
  * @class DcfHarnessPromptStudioModelBarComponent
@@ -151,7 +143,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
   readonly messages = input<PromptStudioMessage[]>([]);
   /** Draft texts by variant id, for the input estimate of the cost estimate. */
   readonly texts = input<Record<string, string>>({});
-  /** Variables of the prompt, substituted into the estimated text. */
+  /** Resolved variables (prompt value winning over project), substituted into the estimated text. */
   readonly variables = input<PromptStudioVariables>({});
   /** Whether the model picker and parameter chips are not editable (another prompt is being loaded). */
   readonly disabled = input<boolean>(false);
@@ -217,7 +209,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
       for (const block of message.blocks ?? []) {
         if (block.muted) continue;
         const raw = texts[block.activeId] ?? "";
-        const text = substituteVariables(raw, values);
+        const text = substituteTemplate(raw, values);
         if (text.trim().length) pieces.push(text);
       }
     }

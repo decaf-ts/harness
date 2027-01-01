@@ -50,3 +50,22 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
 - A stale `409` save reloads the prompt and keeps only the variants typed since the last save or
   reload; the side menu's selected prompt survives the menu `closeEvent` that precedes `selectEvent`.
 
+- The editor (spec 2) draws a message as a list of blocks with variants (`message`, `block`,
+  `block-menu`, `variant-bar`): mutes, renames, collapses, copies, inserts and drags blocks, keeps
+  one active variant per block, shows `(vN)` when the head version is above 1, refuses deleting the
+  only variant, and saves on Ctrl/Cmd+Enter, on leaving a dirty editor and on Save
+  (Ctrl/Cmd+Shift+Enter also adds a text block after it). Texts, messages and prompt variables are
+  patched with the prompt `revision`; the workspace keeps one draft per prompt id and merges the
+  server answer without overwriting a field changed since the request.
+- `src/shared/template.ts` is the one variable scanner (`{{name}}`, `[A-Za-z_][A-Za-z0-9_]{0,63}`,
+  `\{{name}}` literal, unclosed group ends at a newline, own properties only) used by highlight
+  (`variable-popover`, CodeMirror extensions loaded lazily), completion, composition
+  (`src/shared/compose.ts`, also served to Preview) and version variable sync. Composition is
+  one pass, values never rescanned, prompt value wins over project, unset is `""`, blocks joined by
+  one blank line, hash is SHA-256 of `JSON.stringify(sent)`.
+- `GET`/`PUT /prompt-studio/projects/:projectId/variables` read and replace the project variables
+  (name/value pairs; `400` for a bad name, non-string, duplicate or malformed body; `404` unknown
+  project; `401`/`403` default-deny). The project panel (`project-settings`, opened from the side
+  menu or the Variables tab link) shows name, id, creation date and variables and saves the name
+  with `PATCH /projects/:id`. Preview (`preview` + `fingerprint`) composes with the same function
+  Generate uses.

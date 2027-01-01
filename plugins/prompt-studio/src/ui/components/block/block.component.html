@@ -1,0 +1,187 @@
+<div
+  [class]="
+    resolvedTheme().root +
+    (block().muted ? ' ' + resolvedTheme().faded : '') +
+    (className() ? ' ' + className() : '')
+  "
+  [attr.data-testid]="'prompt-studio-block-' + block().id"
+  [attr.data-muted]="block().muted ? 'true' : null"
+  cdkDrag
+  [cdkDragDisabled]="disabled()"
+  (keydown)="handleKeydown($event)"
+>
+  <header [class]="resolvedTheme().header">
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().handle"
+      cdkDragHandle
+      [ariaLabel]="'harness.promptStudio.block.drag' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.block.drag' | translate), limit: 0, position: 'bottom' }"
+      [disabled]="disabled()"
+      [attr.data-testid]="'prompt-studio-block-handle-' + block().id"
+    >
+      <ngx-decaf-icon name="dots-vertical" [size]="12" aria-hidden="true" />
+    </ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().handle"
+      [ariaLabel]="(collapsed() ? 'harness.promptStudio.block.expand' : 'harness.promptStudio.block.collapse') | translate"
+      [ariaExpanded]="!collapsed()"
+      [ngx-decaf-tooltip]="{ text: ((collapsed() ? 'harness.promptStudio.block.expand' : 'harness.promptStudio.block.collapse') | translate), limit: 0, position: 'bottom' }"
+      [attr.data-testid]="'prompt-studio-block-collapse-' + block().id"
+      (clickEvent)="collapsed.set(!collapsed())"
+    >
+      <ngx-decaf-icon [name]="collapsed() ? 'chevron-right' : 'chevron-down'" [size]="12" aria-hidden="true" />
+    </ngx-decaf-button>
+    <span [class]="resolvedTheme().title" [attr.data-testid]="'prompt-studio-block-name-' + block().id">{{
+      blockLabel()
+    }}</span>
+    <span [class]="resolvedTheme().tokens" [attr.data-testid]="'prompt-studio-block-tokens-' + block().id">{{
+      tokens()
+    }}</span>
+    <span [class]="resolvedTheme().actions">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="resolvedTheme().handle"
+        [ariaLabel]="'harness.promptStudio.block.copy' | translate"
+        [ngx-decaf-tooltip]="{ text: (copied() ? ('harness.promptStudio.block.copied' | translate) : ('harness.promptStudio.block.copy' | translate)), limit: 0, position: 'bottom' }"
+        [disabled]="disabled()"
+        [attr.data-testid]="'prompt-studio-block-copy-' + block().id"
+        (clickEvent)="copyBlock()"
+      >
+        <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-harness-prompt-studio-block-menu
+        mode="block"
+        [disabled]="disabled()"
+        [canMoveUp]="canMoveUp()"
+        [canMoveDown]="canMoveDown()"
+        [muted]="block().muted"
+        (selectEvent)="handleMenu($event)"
+      ></ngx-decaf-harness-prompt-studio-block-menu>
+    </span>
+  </header>
+
+  @if (!collapsed()) {
+    <div [class]="resolvedTheme().body">
+      @if (block().kind === "text") {
+        @if (block().variants.length) {
+          <ngx-decaf-harness-prompt-studio-variant-bar
+            [block]="block()"
+            [versions]="versions()"
+            [disabled]="disabled()"
+            (selectEvent)="selectVariantEvent.emit($event)"
+            (addEvent)="handleAddVariant()"
+            (renameEvent)="renameVariantEvent.emit($event)"
+            (clearEvent)="clearVariantEvent.emit($event)"
+            (duplicateEvent)="handleDuplicateVariant($event)"
+            (deleteEvent)="deleteVariantEvent.emit($event)"
+          ></ngx-decaf-harness-prompt-studio-variant-bar>
+        }
+        <ngx-decaf-harness-text-editor
+          [value]="text()"
+          [documentId]="documentId()"
+          language="plain"
+          [extensions]="editorExtensions()"
+          [ariaLabel]="('harness.promptStudio.block.textLabel' | translate) + ' ' + blockLabel()"
+          [placeholder]="'harness.promptStudio.block.placeholder' | translate"
+          height="sm"
+          [disabled]="disabled()"
+          [testId]="'prompt-studio-block-editor-' + block().id"
+          (valueChange)="handleText($event)"
+          (blurEvent)="handleBlur()"
+        ></ngx-decaf-harness-text-editor>
+        @if (activeVariable() || (suggestionOpen() && suggestions().length)) {
+          <ngx-decaf-harness-prompt-studio-variable-popover
+            [variable]="activeVariable()"
+            [editing]="editingVariable()"
+            [suggestionOpen]="suggestionOpen()"
+            [suggestions]="suggestions()"
+            (pickEvent)="handlePick($event)"
+            (valueChange)="handleVariableValue($event)"
+            (closeEvent)="handleVariableClose()"
+          ></ngx-decaf-harness-prompt-studio-variable-popover>
+        }
+      } @else {
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-block-data-note">
+          {{ "harness.promptStudio.block.dataNote" | translate }}
+        </p>
+      }
+    </div>
+  }
+
+  <ngx-decaf-harness-modal
+    [open]="renameOpen()"
+    [title]="'harness.promptStudio.block.renameTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-block-rename-modal"
+    (openChange)="renameOpen.set($event)"
+  >
+    @if (renameOpen()) {
+      <div [class]="resolvedTheme().modalBody">
+        <ngx-decaf-input
+          [name]="uid() + '-rename'"
+          label="harness.promptStudio.block.name"
+          [value]="renameValue()"
+          data-testid="prompt-studio-block-rename-input"
+          (inputEvent)="handleRenameInput($event)"
+        ></ngx-decaf-input>
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-block-rename-cancel"
+        (clickEvent)="cancelRename()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.renameSave"
+        data-testid="prompt-studio-block-rename-save"
+        (clickEvent)="saveRename()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [open]="deleteOpen()"
+    [title]="'harness.promptStudio.block.deleteTitle' | translate: { name: blockLabel() }"
+    size="small"
+    data-testid="prompt-studio-block-delete-modal"
+    (openChange)="deleteOpen.set($event)"
+  >
+    @if (deleteOpen()) {
+      <div [class]="resolvedTheme().modalBody">
+        <p class="m-0 text-sm text-[var(--dcf-harness-fg)]">
+          {{ "harness.promptStudio.block.deleteText" | translate }}
+        </p>
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-block-delete-cancel"
+        (clickEvent)="cancelDelete()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="danger"
+        size="small"
+        label="harness.promptStudio.block.deleteConfirm"
+        data-testid="prompt-studio-block-delete-confirm"
+        (clickEvent)="confirmDelete()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+</div>

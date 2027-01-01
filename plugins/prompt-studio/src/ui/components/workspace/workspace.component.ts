@@ -42,14 +42,18 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { PROMPT_STUDIO_UPDATES } from "../../../shared/constants";
+import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
 import type {
   PromptStudioCompletionView,
   PromptStudioCostTotal,
   PromptStudioDatasetSummary,
+  PromptStudioMessage,
   PromptStudioParams,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioVariablePair,
 } from "../../../shared/contracts";
+import { resolveVariables } from "../../../shared/compose";
 import type { PromptStudioCost } from "../../helpers/format";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
@@ -61,6 +65,7 @@ import {
 } from "../editor/editor.component";
 import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.component";
 import type { IPromptStudioParamChange } from "../model-bar/theme";
+import { DcfHarnessPromptStudioPreviewComponent } from "../preview/preview.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 import {
   harnessPromptStudioWorkspaceTheme,
@@ -84,6 +89,7 @@ import {
     DcfHarnessPromptStudioModelBarComponent,
     DcfHarnessPromptStudioEditorComponent,
     DcfHarnessPromptStudioCompletionCardComponent,
+    DcfHarnessPromptStudioPreviewComponent,
   ],
   templateUrl: "./workspace.component.html",
   styleUrl: "./workspace.component.scss",
@@ -143,6 +149,16 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   );
   /** Draft texts of the open prompt by variant id. */
   protected readonly drafts = signal<Record<string, string>>({});
+  /** Stored variables of the chosen project, read from the project variables route. */
+  protected readonly projectVariables = signal<Record<string, string>>({});
+  /** Whether the Preview dialog is open. */
+  protected readonly previewOpen = signal(false);
+  /** Whether the project panel is open. */
+  protected readonly projectPanelOpen = signal(false);
+  /** Resolved values of the project and prompt variables: the prompt scope wins. */
+  protected readonly resolvedVariables = computed<Record<string, string>>(() =>
+    resolveVariables(this.projectVariables(), this.prompt()?.variables ?? {}).values
+  );
   /** Variants typed since the last save or reload. */
   private readonly dirty = signal<Set<string>>(new Set());
   protected readonly completions = signal<PromptStudioCompletionView[]>([]);
@@ -200,6 +216,109 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     state.texts[change.id] = change.value;
     state.dirtyTexts.add(change.id);
     this.syncSelected();
+  }
+
+  /** Messages of the open prompt changed in the editor (block or variant structure). */
+  protected handleMessagesChange(messages: PromptStudioMessage[]): void {
+    if (this.switching()) return;
+    const state = this.selectedDraft();
+    if (!state) return;
+    state.messages = cloneMessages(messages);
+    state.dirtyMessages = true;
+    for (const message of state.messages) {
+      for (const block of message.blocks) {
+        if (block.kind !== "text") continue;
+        for (const variant of block.variants) {
+          if (!Object.prototype.hasOwnProperty.call(state.texts, variant.id)) {
+            state.texts[variant.id] = "";
+          }
+        }
+      }
+    }
+    this.syncSelected();
+  }
+
+  /** A new empty variant was added to a block. */
+  protected handleAddVariant(change: { blockId: string; variantId: string }): void {
+    if (this.switching()) return;
+    const state = this.selectedDraft();
+    if (!state) return;
+    if (!Object.prototype.hasOwnProperty.call(state.texts, change.variantId)) {
+      state.texts[change.variantId] = "";
+    }
+    state.dirtyTexts.add(change.variantId);
+    this.syncSelected();
+  }
+
+  /** A variant was duplicated: the new variant starts with the same latest text. */
+  protected handleDuplicateVariant(change: {
+    blockId: string;
+    variantId: string;
+    newId: string;
+  }): void {
+    if (this.switching()) return;
+    const state = this.selectedDraft();
+    if (!state) return;
+    state.texts[change.newId] =
+      state.texts[change.variantId] ?? state.view.texts?.[change.variantId] ?? "";
+    state.dirtyTexts.add(change.newId);
+    this.syncSelected();
+  }
+
+  /** A variant was cleared: its text becomes empty and is saved under the versioning rule. */
+  protected async handleClearVariant(change: { blockId: string; variantId: string }): Promise<void> {
+    if (this.switching()) return;
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    state.texts[change.variantId] = "";
+    state.dirtyTexts.add(change.variantId);
+    this.syncSelected();
+    await this.patch(id, { texts: textsForDraft(state) });
+  }
+
+  /** A variable value changed in its popover or on the Variables tab. */
+  protected async handleVariableChange(change: IPromptStudioVariableChange): Promise<void> {
+    if (this.switching()) return;
+    if (change.scope === "project") {
+      const projectId = this.projectId();
+      if (!projectId) return;
+      const pairs = Object.entries({
+        ...this.projectVariables(),
+        [change.name]: change.value,
+      }).map(([name, value]) => ({ name, value }));
+      try {
+        const saved = await this.transport.putProjectVariables(projectId, pairs);
+        if (this.projectId() === projectId) {
+          this.setProjectVariables(Array.isArray(saved) ? saved : pairs);
+        }
+      } catch (error) {
+        this.actionError.set(
+          promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+        );
+      }
+      return;
+    }
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    state.variables[change.name] = change.value;
+    state.dirtyVariables.add(change.name);
+    this.syncSelected();
+    await this.patch(id, { variables: { ...state.variables } });
+  }
+
+  /** The project panel stored the project name or its variables. */
+  protected handleProjectSaved(payload: {
+    project?: ProjectView;
+    variables?: PromptStudioVariablePair[];
+  }): void {
+    if (payload.project) {
+      this.projects.update((rows) =>
+        rows.map((row) => (row.id === payload.project!.id ? payload.project! : row))
+      );
+    }
+    if (payload.variables) this.setProjectVariables(payload.variables);
   }
 
   protected async handleProjectChange(projectId: string): Promise<void> {
@@ -263,7 +382,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return false;
-    const texts: Record<string, string> = { ...state.texts };
+    const allTexts: Record<string, string> = { ...state.texts };
+    const texts: Record<string, string> = { ...allTexts };
     const patch: Record<string, unknown> = {};
     let messages: PromptStudioPromptView["messages"] | undefined;
     let system: ISentSystem | undefined;
@@ -297,8 +417,21 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         system = { value: systemDraft, target: null };
       }
     }
-    patch["texts"] = texts;
-    if (messages) patch["messages"] = messages;
+    if (state.dirtyMessages) {
+      patch["messages"] = cloneMessages(state.messages);
+    } else if (messages) {
+      patch["messages"] = messages;
+    }
+    const draftMessages = (patch["messages"] as PromptStudioMessage[] | undefined) ?? state.messages;
+    const filteredTexts = textsForDraft({ ...state, messages: draftMessages, texts });
+    for (const variantId of Object.keys(texts)) {
+      if (variantId === PROMPT_STUDIO_SYSTEM_DRAFT_ID) delete texts[variantId];
+    }
+    const sentTexts: Record<string, string> = { ...filteredTexts };
+    patch["texts"] = sentTexts;
+    if (state.dirtyVariables.size) {
+      patch["variables"] = { ...state.variables };
+    }
     // The system draft is dropped by `applyServerAnswer` once the save went through: a refused
     // save (409 or 422) reloads or reports the error and the typed system text stays in the field.
     return this.patch(id, patch, system);
@@ -489,13 +622,15 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.loading.set(true);
     this.error.set(null);
     try {
-      const [prompts, datasets] = await Promise.all([
+      const [prompts, datasets, variables] = await Promise.all([
         this.transport.listPrompts(projectId),
         this.transport.listDatasets(projectId),
+        this.transport.getProjectVariables(projectId).catch(() => []),
       ]);
       if (this.projectId() !== projectId) return;
       this.prompts.set(Array.isArray(prompts) ? prompts : []);
       this.datasets.set(Array.isArray(datasets) ? datasets : []);
+      this.setProjectVariables(Array.isArray(variables) ? variables : []);
     } catch (error) {
       if (this.projectId() === projectId) {
         this.error.set(
@@ -511,13 +646,15 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const projectId = this.projectId();
     if (!projectId) return;
     try {
-      const [prompts, datasets] = await Promise.all([
+      const [prompts, datasets, variables] = await Promise.all([
         this.transport.listPrompts(projectId),
         this.transport.listDatasets(projectId),
+        this.transport.getProjectVariables(projectId).catch(() => []),
       ]);
       if (this.projectId() !== projectId) return;
       this.prompts.set(Array.isArray(prompts) ? prompts : []);
       this.datasets.set(Array.isArray(datasets) ? datasets : []);
+      this.setProjectVariables(Array.isArray(variables) ? variables : []);
     } catch (error) {
       this.error.set(
         promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
@@ -562,6 +699,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
+  /** Replaces the project variables from the stored name and value pairs. */
+  private setProjectVariables(pairs: PromptStudioVariablePair[]): void {
+    this.projectVariables.set(
+      Object.fromEntries((pairs ?? []).map((pair) => [pair.name, pair.value]))
+    );
+  }
+
   /** Draft of the prompt open on screen. */
   private selectedDraft(): IPromptDraft | undefined {
     return this.stateById.get(this.selectedId());
@@ -600,6 +744,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       ...view,
       revision: state.revision,
       params: { ...state.params } as PromptStudioParams,
+      messages: cloneMessages(state.messages),
+      variables: { ...state.variables },
       texts: { ...state.texts },
       provider: state.provider || view.provider,
       model: state.model || view.model,
@@ -645,6 +791,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         if (this.selectedId() === id) this.actionError.set(null);
         const sent: ISentPatch = {
           texts: queued.patch["texts"] as Record<string, string> | undefined,
+          messages: queued.patch["messages"] as PromptStudioMessage[] | undefined,
+          variables: queued.patch["variables"] as Record<string, string> | undefined,
           params: queued.patch["params"] as Record<string, unknown> | undefined,
           provider: queued.patch["provider"] as string | undefined,
           model: queued.patch["model"] as string | undefined,
@@ -727,6 +875,36 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     state.texts = texts;
     state.dirtyTexts = dirtyTexts;
 
+    const serverMessages = cloneMessages(updated.messages ?? []);
+    if (state.dirtyMessages) {
+      const confirmed =
+        !!sent.messages &&
+        JSON.stringify(sent.messages) === JSON.stringify(state.messages);
+      if (confirmed) {
+        state.messages = serverMessages;
+        state.dirtyMessages = false;
+      }
+    } else {
+      state.messages = serverMessages;
+    }
+
+    const serverVariables: Record<string, string> = { ...(updated.variables ?? {}) };
+    const variables: Record<string, string> = { ...serverVariables };
+    const dirtyVariables = new Set<string>();
+    for (const name of state.dirtyVariables) {
+      if (!Object.prototype.hasOwnProperty.call(state.variables, name)) continue;
+      const local = state.variables[name];
+      const sentHas = !!sent.variables && Object.prototype.hasOwnProperty.call(sent.variables, name);
+      if (sentHas && sent.variables![name] === local) {
+        if (!Object.prototype.hasOwnProperty.call(serverVariables, name)) continue;
+        continue;
+      }
+      variables[name] = local;
+      dirtyVariables.add(name);
+    }
+    state.variables = variables;
+    state.dirtyVariables = dirtyVariables;
+
     const serverParams = { ...((updated.params ?? {}) as Record<string, unknown>) };
     const params: Record<string, unknown> = { ...serverParams };
     const dirtyParams = new Set<string>();
@@ -799,6 +977,23 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     state.texts = texts;
     state.dirtyTexts = dirtyTexts;
 
+    if (!options.keepFields || !state.dirtyMessages) {
+      state.messages = cloneMessages(view.messages ?? []);
+      state.dirtyMessages = false;
+    }
+    if (options.keepFields && state.dirtyVariables.size) {
+      const variables: Record<string, string> = { ...(view.variables ?? {}) };
+      for (const name of state.dirtyVariables) {
+        if (Object.prototype.hasOwnProperty.call(state.variables, name)) {
+          variables[name] = state.variables[name];
+        }
+      }
+      state.variables = variables;
+    } else {
+      state.variables = { ...(view.variables ?? {}) };
+      state.dirtyVariables = new Set();
+    }
+
     if (options.keepFields) {
       const params: Record<string, unknown> = { ...((view.params ?? {}) as Record<string, unknown>) };
       const dirtyParams = new Set<string>();
@@ -829,7 +1024,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private async flushPending(): Promise<boolean> {
     const state = this.selectedDraft();
     if (!state) return true;
-    if (!state.dirtyTexts.size && !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in state.texts)) return true;
+    if (
+      !state.dirtyTexts.size &&
+      !state.dirtyMessages &&
+      !state.dirtyVariables.size &&
+      !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in state.texts)
+    ) {
+      return true;
+    }
     return this.persistDraft();
   }
 
@@ -884,6 +1086,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.prompt.set(null);
     this.drafts.set({});
     this.dirty.set(new Set());
+    this.previewOpen.set(false);
     this.completions.set([]);
     this.totalCompletions.set(0);
     this.unpricedCount.set(0);
@@ -904,6 +1107,14 @@ interface IPromptDraft {
   view: PromptStudioPromptView;
   /** Latest revision known for the prompt. */
   revision: number;
+  /** Draft message list; the editor's structure edits land here until saved. */
+  messages: PromptStudioMessage[];
+  /** Whether the messages changed locally and are not saved yet. */
+  dirtyMessages: boolean;
+  /** Draft prompt variables. */
+  variables: Record<string, string>;
+  /** Prompt variable names edited locally since the last save that carried them. */
+  dirtyVariables: Set<string>;
   /** Draft texts by variant id, including the system draft id. */
   texts: Record<string, string>;
   /** Variant ids typed locally since the last save that carried them. */
@@ -950,6 +1161,8 @@ interface IPatchQueue {
 /** What a PATCH carried when it was sent, to clear only the edits it confirms. */
 interface ISentPatch {
   readonly texts?: Record<string, string>;
+  readonly messages?: PromptStudioMessage[];
+  readonly variables?: Record<string, string>;
   readonly params?: Record<string, unknown>;
   readonly provider?: string;
   readonly model?: string;
@@ -962,6 +1175,10 @@ function draftFromView(view: PromptStudioPromptView): IPromptDraft {
   return {
     view,
     revision: view.revision,
+    messages: cloneMessages(view.messages ?? []),
+    dirtyMessages: false,
+    variables: { ...(view.variables ?? {}) },
+    dirtyVariables: new Set(),
     texts: { ...(view.texts ?? {}) },
     dirtyTexts: new Set(),
     params: { ...((view.params ?? {}) as Record<string, unknown>) },
@@ -1037,4 +1254,29 @@ function hasSystemVariant(messages: PromptStudioPromptView["messages"]): boolean
       message.role === "system" &&
       (message.blocks ?? []).some((block) => !!block.activeId)
   );
+}
+
+/** Deep copy of a message list, so draft edits never touch the server view. */
+function cloneMessages(messages: readonly PromptStudioMessage[]): PromptStudioMessage[] {
+  return (messages ?? []).map((message) => ({
+    role: message.role,
+    blocks: (message.blocks ?? []).map((block) => ({
+      ...block,
+      variants: (block.variants ?? []).map((variant) => ({ ...variant })),
+    })),
+  }));
+}
+
+/** Texts of the text variants present in the draft messages, by variant id. */
+function textsForDraft(state: IPromptDraft): Record<string, string> {
+  const texts: Record<string, string> = {};
+  for (const message of state.messages) {
+    for (const block of message.blocks) {
+      if (block.kind !== "text") continue;
+      for (const variant of block.variants) {
+        texts[variant.id] = state.texts[variant.id] ?? state.view.texts?.[variant.id] ?? "";
+      }
+    }
+  }
+  return texts;
 }

@@ -4,12 +4,14 @@
  */
 import { vi } from "vitest";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
+import { templateVarNames } from "../../shared/template";
 import type {
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioVariablePair,
 } from "../../shared/contracts";
 import { PromptStudioRequestError, type PromptStudioTransport } from "../transport/client";
 
@@ -33,6 +35,36 @@ export function promptStudioMessages() {
     { role: "system" as const, blocks: [{ id: "sys-block", kind: "text" as const, muted: false, activeId: "sys-v1", variants: [{ id: "sys-v1" }] }] },
     { role: "user" as const, blocks: [{ id: "user-block", kind: "text" as const, muted: false, activeId: "user-v1", variants: [{ id: "user-v1" }] }] },
   ];
+}
+
+/**
+ * Prompt variables as the server derives them from the texts: the names used in the latest
+ * texts of the text-block variants, in stored order then new ones empty; unused names drop.
+ */
+export function promptStudioVariablesFrom(
+  messages: PromptStudioPromptView["messages"],
+  texts: Record<string, string>,
+  base: Record<string, string>
+): Record<string, string> {
+  const used: string[] = [];
+  for (const message of messages ?? []) {
+    for (const block of message.blocks ?? []) {
+      if (block.kind !== "text") continue;
+      for (const variant of block.variants ?? []) {
+        for (const name of templateVarNames(texts[variant.id] ?? "")) {
+          if (!used.includes(name)) used.push(name);
+        }
+      }
+    }
+  }
+  const next: Record<string, string> = {};
+  for (const name of Object.keys(base ?? {})) {
+    if (used.includes(name)) next[name] = base[name] ?? "";
+  }
+  for (const name of used) {
+    if (!Object.prototype.hasOwnProperty.call(next, name)) next[name] = "";
+  }
+  return next;
 }
 
 /** A prompt view for the fixtures. */
@@ -128,6 +160,7 @@ export interface FakePromptStudioOptions {
   readonly datasets?: Record<string, PromptStudioDatasetSummary[]>;
   readonly promptViews?: Record<string, PromptStudioPromptView>;
   readonly completions?: Record<string, PromptStudioCompletionView[]>;
+  readonly projectVariables?: Record<string, Record<string, string>>;
   readonly modelInfo?: (provider: string, model: string) => PromptStudioModelInfo;
 }
 
@@ -152,6 +185,9 @@ export function fakePromptStudioTransport(
   const completionLists = new Map<string, PromptStudioCompletionView[]>(
     Object.entries(options.completions ?? {}).map(([key, value]) => [key, [...value]])
   );
+  const projectVariableRows = new Map<string, Record<string, string>>(
+    Object.entries(options.projectVariables ?? {}).map(([key, value]) => [key, { ...value }])
+  );
   const transport = {
     projects: vi.fn(async () => projectList),
     listPrompts: vi.fn(async (projectId: string) => lists.get(projectId) ?? []),
@@ -174,6 +210,39 @@ export function fakePromptStudioTransport(
       if (!view) throw new PromptStudioRequestError(404, "Prompt not found");
       return view;
     }),
+    getProjectVariables: vi.fn(async (projectId: string): Promise<PromptStudioVariablePair[]> =>
+      Object.entries(projectVariableRows.get(projectId) ?? {}).map(([name, value]) => ({
+        name,
+        value,
+      }))
+    ),
+    putProjectVariables: vi.fn(
+      async (
+        projectId: string,
+        variables: PromptStudioVariablePair[]
+      ): Promise<PromptStudioVariablePair[]> => {
+        if (!projectList.some((project) => project.id === projectId)) {
+          throw new PromptStudioRequestError(404, "Project not found");
+        }
+        const list = Array.isArray(variables) ? variables : [];
+        projectVariableRows.set(
+          projectId,
+          Object.fromEntries(list.map((row) => [row.name, row.value]))
+        );
+        return list.map((row) => ({ ...row }));
+      }
+    ),
+    updateProject: vi.fn(async (id: string, body: { name?: string }): Promise<ProjectView> => {
+      const index = projectList.findIndex((project) => project.id === id);
+      if (index < 0) throw new PromptStudioRequestError(404, "Project not found");
+      const updated: ProjectView = {
+        ...projectList[index],
+        ...(typeof body?.name === "string" ? { name: body.name } : {}),
+        updatedAt: projectList[index].updatedAt + 1,
+      };
+      projectList[index] = updated;
+      return updated;
+    }),
     patchPrompt: vi.fn(async (id: string, patch: Record<string, unknown>) => {
       const current = views.get(id);
       if (!current) throw new PromptStudioRequestError(404, "Prompt not found");
@@ -182,6 +251,19 @@ export function fakePromptStudioTransport(
         ...(patch as Partial<PromptStudioPromptView>),
         revision: current.revision + 1,
       };
+      if (
+        patch["messages"] !== undefined ||
+        patch["texts"] !== undefined ||
+        patch["variables"] !== undefined
+      ) {
+        next.texts = { ...current.texts, ...((patch["texts"] as Record<string, string> | undefined) ?? {}) };
+        next.messages = (patch["messages"] as PromptStudioPromptView["messages"] | undefined) ?? current.messages;
+        next.variables = promptStudioVariablesFrom(
+          next.messages,
+          next.texts,
+          (patch["variables"] as Record<string, string> | undefined) ?? current.variables ?? {}
+        );
+      }
       views.set(id, next);
       return next;
     }),

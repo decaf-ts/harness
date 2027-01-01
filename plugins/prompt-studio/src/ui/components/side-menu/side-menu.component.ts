@@ -37,6 +37,7 @@ import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import type {
   PromptStudioDatasetSummary,
   PromptStudioPromptSummary,
+  PromptStudioVariablePair,
 } from "../../../shared/contracts";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
@@ -45,6 +46,7 @@ import {
   type IHarnessPromptStudioSideMenuTheme,
 } from "./theme";
 import type { IPromptStudioSideRow } from "../row/theme";
+import { DcfHarnessPromptStudioProjectSettingsComponent } from "../project-settings/project-settings.component";
 
 /** Rows asked of the library list at once: a side menu holds far fewer. */
 const PAGE_LIMIT = 1000;
@@ -75,6 +77,7 @@ interface IRowMenu {
     DcfSearchbarComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
+    DcfHarnessPromptStudioProjectSettingsComponent,
   ],
   templateUrl: "./side-menu.component.html",
   styleUrl: "./side-menu.component.scss",
@@ -111,6 +114,10 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly loading = input(false);
   /** Read or action failure. */
   readonly error = input<string | null>(null);
+  /** Stored variables of the chosen project, shown in the project panel. */
+  readonly projectVariables = input<Record<string, string>>({});
+  /** Whether the project panel is open; the owner may also open it from the Variables tab. */
+  readonly projectPanelOpen = model(false);
 
   /** Emitted when another project is chosen. */
   readonly projectChange = output<string>();
@@ -122,6 +129,11 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly changedEvent = output<void>();
   /** Emitted with the prompt deleted. */
   readonly deletedEvent = output<string>();
+  /** Emitted after the project name or its variables were stored in the project panel. */
+  readonly projectSavedEvent = output<{
+    project?: ProjectView;
+    variables?: PromptStudioVariablePair[];
+  }>();
 
   protected readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
   private readonly translate = inject(TranslateService);
@@ -155,6 +167,26 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly rowItem = { tag: "ngx-decaf-harness-prompt-studio-row" };
   /** Largest list read at once. */
   readonly pageLimit = PAGE_LIMIT;
+
+  /** The project whose panel is shown: the one chosen in the select. */
+  protected readonly currentProject = computed<ProjectView | null>(
+    () => this.projects().find((project) => project.id === this.projectId()) ?? null
+  );
+
+  /** Opens the project panel. */
+  protected openProjectPanel(): void {
+    if (!this.currentProject()) return;
+    this.projectPanelOpen.set(true);
+  }
+
+  /** Routes a stored project or variable change to the owner. */
+  protected handleProjectSaved(payload: {
+    project?: ProjectView;
+    variables?: PromptStudioVariablePair[];
+  }): void {
+    this.projectSavedEvent.emit(payload);
+    this.changedEvent.emit();
+  }
 
   /** Options of the project select. */
   protected readonly projectOptions = computed(() =>

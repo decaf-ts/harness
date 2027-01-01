@@ -1,0 +1,251 @@
+/**
+ * @module harness-prompt-studio/ui/components/project-settings
+ * @description Project panel of Prompt Studio: project name, id, creation date and variables
+ * with add, edit and delete.
+ * @summary Saving the name sends `PATCH /projects/:id`; saving the variables sends
+ * `PUT /prompt-studio/projects/:id/variables`. A name outside the variable syntax, a duplicate
+ * or a blank name is refused on the screen and nothing is sent.
+ */
+import { CommonModule } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  DestroyRef,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfInputFieldComponent,
+  DcfTranslatePipe,
+  Dynamic,
+  generateRandomValue,
+  mergeTheme,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import type { PromptStudioVariablePair } from "../../../shared/contracts";
+import { isTemplateVarName } from "../../../shared/template";
+import { promptStudioErrorMessage } from "../../helpers/error";
+import { promptStudioDate } from "../../helpers/format";
+import { promptStudioLanguage } from "../../helpers/language";
+import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import {
+  harnessPromptStudioProjectSettingsTheme,
+  type IHarnessPromptStudioProjectSettingsTheme,
+} from "./theme";
+
+/**
+ * @description Project panel (`ngx-decaf-harness-prompt-studio-project-settings`)
+ * @class DcfHarnessPromptStudioProjectSettingsComponent
+ * @category Harness UI
+ */
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-prompt-studio-project-settings",
+  standalone: true,
+  imports: [CommonModule, DcfButtonComponent, DcfInputFieldComponent, DcfTranslatePipe],
+  templateUrl: "./project-settings.component.html",
+  styleUrl: "./project-settings.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessPromptStudioProjectSettingsTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessPromptStudioProjectSettingsTheme>(() =>
+    mergeTheme<IHarnessPromptStudioProjectSettingsTheme>(
+      harnessPromptStudioProjectSettingsTheme,
+      this.theme()
+    )
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-prompt-studio-project-settings-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
+
+  /** The project shown. */
+  readonly project = input<ProjectView | null>(null);
+  /** Stored variables of the project. */
+  readonly variables = input<Record<string, string>>({});
+  /** Whether the controls are disabled (another project is loading). */
+  readonly disabled = input(false);
+
+  /** Emitted after the name or the variables were stored. */
+  readonly savedEvent = output<{
+    project?: ProjectView;
+    variables?: PromptStudioVariablePair[];
+  }>();
+
+  private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
+  private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
+
+  /** Name typed in the name field. */
+  protected readonly nameDraft = signal("");
+  /** Variables being edited, in stored order. */
+  protected readonly variableDrafts = signal<PromptStudioVariablePair[]>([]);
+  /** Names whose value is being edited. */
+  protected readonly editing = signal<Set<string>>(new Set());
+  /** New variable name typed in the add row. */
+  protected readonly newName = signal("");
+  /** New variable value typed in the add row. */
+  protected readonly newValue = signal("");
+  /** Refusal of the name or of the variables. */
+  protected readonly error = signal<string | null>(null);
+  /** Whether a request is in flight. */
+  protected readonly busy = signal(false);
+
+  /** Creation date of the project, written in the active language. */
+  protected readonly createdOn = computed(() => {
+    const project = this.project();
+    if (!project) return "";
+    return promptStudioDate(project.createdAt, this.language());
+  });
+
+  constructor() {
+    effect(() => {
+      const project = this.project();
+      const variables = this.variables() ?? {};
+      untracked(() => {
+        this.nameDraft.set(project?.name ?? "");
+        this.variableDrafts.set(
+          Object.entries(variables).map(([name, value]) => ({ name, value }))
+        );
+        this.editing.set(new Set());
+      });
+    });
+  }
+
+  /** Keeps the project name typed. */
+  protected handleNameInput(event: unknown): void {
+    this.nameDraft.set(readInput(event));
+  }
+
+  /** Stores the project name through `PATCH /projects/:id`. */
+  protected async saveName(): Promise<void> {
+    const project = this.project();
+    if (!project || this.disabled() || this.busy()) return;
+    const name = this.nameDraft().trim();
+    this.error.set(null);
+    if (!name.length) {
+      this.error.set(this.translate.instant("harness.promptStudio.nameRequired"));
+      return;
+    }
+    this.busy.set(true);
+    try {
+      const updated = await this.transport.updateProject(project.id, { name });
+      this.savedEvent.emit({ project: updated ?? { ...project, name } });
+    } catch (failure) {
+      this.error.set(
+        promptStudioErrorMessage(failure, this.translate.instant("harness.promptStudio.error"))
+      );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /** Keeps the value typed in a variable row. */
+  protected handleVariableInput(name: string, event: unknown): void {
+    const value = readInput(event);
+    this.variableDrafts.update((rows) =>
+      rows.map((row) => (row.name === name ? { ...row, value } : row))
+    );
+  }
+
+  /** Keeps the name of the new variable. */
+  protected handleNewName(event: unknown): void {
+    this.newName.set(readInput(event));
+  }
+
+  /** Keeps the value of the new variable. */
+  protected handleNewValue(event: unknown): void {
+    this.newValue.set(readInput(event));
+  }
+
+  /** Opens the value of a variable row for editing. */
+  protected edit(name: string): void {
+    if (this.disabled()) return;
+    const next = new Set(this.editing());
+    next.add(name);
+    this.editing.set(next);
+  }
+
+  /** Removes a variable from the draft list. */
+  protected remove(name: string): void {
+    if (this.disabled()) return;
+    this.error.set(null);
+    this.variableDrafts.update((rows) => rows.filter((row) => row.name !== name));
+    const next = new Set(this.editing());
+    next.delete(name);
+    this.editing.set(next);
+  }
+
+  /** Adds the typed variable to the draft list after checking its name. */
+  protected addVariable(): void {
+    if (this.disabled()) return;
+    const name = this.newName().trim();
+    this.error.set(null);
+    if (!isTemplateVarName(name)) {
+      this.error.set(this.translate.instant("harness.promptStudio.projectSettings.badName"));
+      return;
+    }
+    if (this.variableDrafts().some((row) => row.name === name)) {
+      this.error.set(this.translate.instant("harness.promptStudio.projectSettings.duplicateName"));
+      return;
+    }
+    this.variableDrafts.update((rows) => [...rows, { name, value: this.newValue() }]);
+    this.newName.set("");
+    this.newValue.set("");
+  }
+
+  /** Stores the variable list through `PUT /prompt-studio/projects/:id/variables`. */
+  protected async saveVariables(): Promise<void> {
+    const project = this.project();
+    if (!project || this.disabled() || this.busy()) return;
+    this.error.set(null);
+    for (const row of this.variableDrafts()) {
+      if (!isTemplateVarName(row.name)) {
+        this.error.set(this.translate.instant("harness.promptStudio.projectSettings.badName"));
+        return;
+      }
+    }
+    this.busy.set(true);
+    try {
+      const pairs = this.variableDrafts().map((row) => ({ name: row.name, value: row.value }));
+      const saved = await this.transport.putProjectVariables(project.id, pairs);
+      const variables = Array.isArray(saved) ? saved : pairs;
+      this.variableDrafts.set(variables.map((row) => ({ ...row })));
+      this.editing.set(new Set());
+      this.savedEvent.emit({ variables });
+    } catch (failure) {
+      this.error.set(
+        promptStudioErrorMessage(failure, this.translate.instant("harness.promptStudio.error"))
+      );
+    } finally {
+      this.busy.set(false);
+    }
+  }
+}
+
+/** Value of an input event, as a string. */
+function readInput(event: unknown): string {
+  const value =
+    event && typeof event === "object" && "value" in event
+      ? (event as { value?: unknown }).value
+      : event;
+  return value === null || value === undefined ? "" : String(value);
+}

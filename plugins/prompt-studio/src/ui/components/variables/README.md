@@ -1,0 +1,21 @@
+# Prompt Studio variables tab (`ngx-decaf-harness-prompt-studio-variables`)
+
+Variables tab of the editor: the prompt variables, editable one value at a time, and the project
+variables, read only, with a link to the project panel.
+
+## Consumer API
+
+- Inputs: `promptVariables`, `projectVariables`, `disabled`, plus the component contract inputs.
+- Outputs: `promptVariableChange` `{ name, scope: "prompt", value }`, `openProjectEvent`.
+
+## Behaviour contracts
+
+- Each prompt variable row has a field and Save (`prompt-studio-prompt-variable-save-<name>`);
+  project values are text (no input) and the link emits `openProjectEvent`.
+- After a save the server returns the prompt variables synced with the saved texts: a new
+  `{{name}}` appears with `""` and an unused one is dropped (see `variables-tab.spec.ts`).
+
+## Contract spec
+
+`variables.component.spec.ts` proves C32 and `variables-tab.spec.ts` proves C28. Run:
+`npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/variables/*.spec.ts'`.

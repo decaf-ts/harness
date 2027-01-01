@@ -28,7 +28,9 @@
       "selectPrompt": "Choose a prompt or create one.",
       "loading": "Loading…",
       "tabs": {
-        "prompt": "Prompt",
+        "messages": "Messages",
+        "variables": "Variables",
+        "evaluators": "Evaluators",
         "details": "Details"
       },
       "details": {
@@ -49,7 +51,8 @@
         "userPlaceholder": "User message",
         "save": "Save",
         "saving": "Saving…",
-        "stale": "The prompt changed meanwhile. It was reloaded; your text is kept."
+        "stale": "The prompt changed meanwhile. It was reloaded; your text is kept.",
+        "shortcuts": "Ctrl or Cmd + Enter saves · Ctrl or Cmd + Shift + Enter saves and adds a block"
       },
       "generate": "Generate",
       "generating": "Generating…",
@@ -128,7 +131,96 @@
       },
       "error": "Something went wrong.",
       "notFound": "Prompt not found. It may have been deleted.",
-      "nameRequired": "The name is required."
+      "nameRequired": "The name is required.",
+      "message": {
+        "system": "System Message",
+        "user": "User Message",
+        "collapse": "Collapse message",
+        "expand": "Expand message",
+        "copy": "Copy message"
+      },
+      "block": {
+        "addBlock": "Add Block",
+        "addText": "Text",
+        "addData": "Data",
+        "dataSoon": "Available soon",
+        "menu": "Block actions",
+        "moveUp": "Move up",
+        "moveDown": "Move down",
+        "rename": "Rename",
+        "renameTitle": "Rename block",
+        "name": "Block name",
+        "mute": "Mute",
+        "unmute": "Unmute",
+        "delete": "Delete block",
+        "deleteTitle": "Delete {name}",
+        "deleteText": "The block and its variants leave this message. Completions keep their frozen text.",
+        "deleteConfirm": "Delete",
+        "collapse": "Collapse block",
+        "expand": "Expand block",
+        "copy": "Copy block",
+        "copied": "Copied",
+        "drag": "Drag block",
+        "insert": "Insert block",
+        "placeholder": "Write the prompt text…",
+        "textLabel": "Block text",
+        "unnamed": "Block#{id}",
+        "dataNote": "Data blocks arrive in a later step."
+      },
+      "variant": {
+        "group": "Variants",
+        "menu": "Variant actions",
+        "add": "Add variant",
+        "default": "Variant {number}",
+        "history": "History",
+        "rename": "Rename",
+        "renameTitle": "Rename variant",
+        "name": "Variant name",
+        "clear": "Clear",
+        "duplicate": "Duplicate",
+        "delete": "Delete"
+      },
+      "variables": {
+        "prompt": "Prompt variables",
+        "project": "Project variables",
+        "noPrompt": "No prompt variable yet. Type {{name}} in a block to create one.",
+        "noProject": "This project has no variables yet.",
+        "openProject": "Project settings",
+        "value": "Value",
+        "saveValue": "Save",
+        "popoverLabel": "Variable",
+        "suggestLabel": "Variable names",
+        "scope": {
+          "prompt": "Prompt",
+          "project": "Project"
+        }
+      },
+      "preview": {
+        "open": "Preview",
+        "title": "Preview",
+        "hash": "SHA-256",
+        "copy": "Copy",
+        "copyHash": "Copy hash",
+        "copySystem": "Copy system message",
+        "copyUser": "Copy user message"
+      },
+      "projectSettings": {
+        "open": "Project settings",
+        "title": "Project settings",
+        "project": "Project",
+        "name": "Name",
+        "id": "Id",
+        "createdOn": "Created on",
+        "variableName": "Variable name",
+        "add": "Add",
+        "edit": "Edit",
+        "saveVariables": "Save variables",
+        "badName": "Use a name like [A-Za-z_][A-Za-z0-9_]{0,63}.",
+        "duplicateName": "This variable already exists."
+      },
+      "evaluators": {
+        "none": "No evaluator yet."
+      }
     }
   }
 }

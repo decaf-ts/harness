@@ -8199,6 +8199,218 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-prompt-studio-block": {
+    "class": "DcfHarnessPromptStudioBlockComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/block/block.component.ts",
+    "inputs": {
+      "block": {
+        "type": "PromptStudioBlock",
+        "default": null,
+        "required": true
+      },
+      "canMoveDown": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "canMoveUp": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "dirty": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "promptVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "text": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioBlockTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-block-${generateRandomValue()}`",
+        "required": false
+      },
+      "versions": {
+        "type": "Record<string, number>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {
+      "addVariantEvent": {
+        "type": "{ variantId: string }"
+      },
+      "clearVariantEvent": {
+        "type": "string"
+      },
+      "deleteEvent": {
+        "type": "void"
+      },
+      "deleteVariantEvent": {
+        "type": "string"
+      },
+      "duplicateVariantEvent": {
+        "type": "{ variantId: string; newId: string }"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "moveEvent": {
+        "type": "\"up\" | \"down\""
+      },
+      "muteEvent": {
+        "type": "void"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "renameEvent": {
+        "type": "{ name: string }"
+      },
+      "renameVariantEvent": {
+        "type": "{ variantId: string; name: string }"
+      },
+      "saveAndAddEvent": {
+        "type": "void"
+      },
+      "saveEvent": {
+        "type": "void"
+      },
+      "selectVariantEvent": {
+        "type": "string"
+      },
+      "textChange": {
+        "type": "{ id: string; value: string }"
+      },
+      "variableValueChange": {
+        "type": "IPromptStudioVariableChange"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-block-menu": {
+    "class": "DcfHarnessPromptStudioBlockMenuComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/block-menu/block-menu.component.ts",
+    "inputs": {
+      "canMoveDown": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "canMoveUp": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "iconTrigger": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "mode": {
+        "type": "\"add\" | \"block\"",
+        "default": "\"block\"",
+        "required": false
+      },
+      "muted": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioBlockMenuTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-block-menu-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "selectEvent": {
+        "type": "PromptStudioBlockMenuAction"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-prompt-studio-completion-card": {
     "class": "DcfHarnessPromptStudioCompletionCardComponent",
     "entry": "prompt-studio",
@@ -8418,9 +8630,19 @@
         "default": "true",
         "required": false
       },
+      "evaluatorCount": {
+        "type": "number",
+        "default": "0",
+        "required": false
+      },
       "locale": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
         "required": false
       },
       "prompt": {
@@ -8465,20 +8687,214 @@
       }
     },
     "outputs": {
+      "addVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "clearVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "duplicateVariantEvent": {
+        "type": "{ blockId: string; variantId: string; newId: string; }"
+      },
       "localeChange": {
         "type": "string"
+      },
+      "messagesChange": {
+        "type": "PromptStudioMessage[]"
       },
       "notesEvent": {
         "type": "{ notes: string }"
       },
+      "openProjectEvent": {
+        "type": "void"
+      },
       "refreshingChange": {
         "type": "boolean"
+      },
+      "saveAndAddEvent": {
+        "type": "void"
       },
       "saveEvent": {
         "type": "void"
       },
       "textChange": {
         "type": "{ id: string; value: string }"
+      },
+      "variableChangeEvent": {
+        "type": "IPromptStudioVariableChange"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-fingerprint": {
+    "class": "DcfHarnessPromptStudioFingerprintComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/fingerprint/fingerprint.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "hash": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioFingerprintTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-fingerprint-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-message": {
+    "class": "DcfHarnessPromptStudioMessageComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/message/message.component.ts",
+    "inputs": {
+      "blocks": {
+        "type": "readonly PromptStudioBlock[]",
+        "default": "[]",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "dirtyVariants": {
+        "type": "readonly string[]",
+        "default": "[]",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "promptVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "role": {
+        "type": "PromptStudioMessageRole",
+        "default": null,
+        "required": true
+      },
+      "texts": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioMessageTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-message-${generateRandomValue()}`",
+        "required": false
+      },
+      "versions": {
+        "type": "Record<string, number>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {
+      "addVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "blocksChange": {
+        "type": "{ role: PromptStudioMessageRole; blocks: PromptStudioBlock[] }"
+      },
+      "clearVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "deleteVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "dropEvent": {
+        "type": "{ fromRole: PromptStudioMessageRole; toRole: PromptStudioMessageRole; fromIndex: number; toIndex: number; }"
+      },
+      "duplicateVariantEvent": {
+        "type": "{ blockId: string; variantId: string; newId: string; }"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "renameVariantEvent": {
+        "type": "{ blockId: string; variantId: string; name: string }"
+      },
+      "saveAndAddEvent": {
+        "type": "{ blockId: string }"
+      },
+      "saveEvent": {
+        "type": "void"
+      },
+      "selectVariantEvent": {
+        "type": "{ blockId: string; variantId: string }"
+      },
+      "textChange": {
+        "type": "{ id: string; value: string }"
+      },
+      "variableValueChange": {
+        "type": "IPromptStudioVariableChange"
       }
     },
     "internal": true
@@ -8560,6 +8976,142 @@
       },
       "paramsChange": {
         "type": "IPromptStudioParamChange"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-preview": {
+    "class": "DcfHarnessPromptStudioPreviewComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/preview/preview.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "prompt": {
+        "type": "PromptStudioPromptView | null",
+        "default": "null",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "texts": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioPreviewTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-preview-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "copyEvent": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-project-settings": {
+    "class": "DcfHarnessPromptStudioProjectSettingsComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/project-settings/project-settings.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "project": {
+        "type": "ProjectView | null",
+        "default": "null",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioProjectSettingsTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-project-settings-${generateRandomValue()}`",
+        "required": false
+      },
+      "variables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "savedEvent": {
+        "type": "{ project?: ProjectView; variables?: PromptStudioVariablePair[]; }"
       }
     },
     "internal": true
@@ -8666,6 +9218,16 @@
         "default": "null",
         "required": false
       },
+      "projectPanelOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
       "projects": {
         "type": "readonly ProjectView[]",
         "default": "[]",
@@ -8716,8 +9278,240 @@
       "projectChange": {
         "type": "string"
       },
+      "projectPanelOpenChange": {
+        "type": "boolean"
+      },
+      "projectSavedEvent": {
+        "type": "{ project?: ProjectView; variables?: PromptStudioVariablePair[]; }"
+      },
       "refreshingChange": {
         "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-variable-popover": {
+    "class": "DcfHarnessPromptStudioVariablePopoverComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/variable-popover/variable-popover.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "editing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "saving": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "suggestionOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "suggestions": {
+        "type": "readonly PromptStudioVariableOffer[]",
+        "default": "[]",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioVariablePopoverTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-variable-popover-${generateRandomValue()}`",
+        "required": false
+      },
+      "variable": {
+        "type": "PromptStudioVariableInfo | null",
+        "default": "null",
+        "required": false
+      }
+    },
+    "outputs": {
+      "closeEvent": {
+        "type": "void"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "pickEvent": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "valueChange": {
+        "type": "IPromptStudioVariableChange"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-variables": {
+    "class": "DcfHarnessPromptStudioVariablesComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/variables/variables.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "projectVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "promptVariables": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioVariablesTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-variables-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "openProjectEvent": {
+        "type": "void"
+      },
+      "promptVariableChange": {
+        "type": "IPromptStudioVariableChange"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-variant-bar": {
+    "class": "DcfHarnessPromptStudioVariantBarComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/variant-bar/variant-bar.component.ts",
+    "inputs": {
+      "block": {
+        "type": "PromptStudioBlock",
+        "default": null,
+        "required": true
+      },
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioVariantBarTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-variant-bar-${generateRandomValue()}`",
+        "required": false
+      },
+      "versions": {
+        "type": "Record<string, number>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {
+      "addEvent": {
+        "type": "void"
+      },
+      "clearEvent": {
+        "type": "string"
+      },
+      "deleteEvent": {
+        "type": "string"
+      },
+      "duplicateEvent": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "renameEvent": {
+        "type": "{ variantId: string; name: string }"
+      },
+      "selectEvent": {
+        "type": "string"
       }
     },
     "internal": true
@@ -11194,6 +11988,11 @@
       "error": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "extensions": {
+        "type": "readonly Extension[]",
+        "default": "[]",
         "required": false
       },
       "height": {

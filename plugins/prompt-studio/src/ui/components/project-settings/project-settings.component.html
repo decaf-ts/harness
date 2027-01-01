@@ -1,0 +1,128 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-project-settings"
+>
+  @if (project(); as current) {
+    <section [class]="resolvedTheme().section" data-testid="prompt-studio-project-identity">
+      <h3 [class]="resolvedTheme().heading">
+        {{ "harness.promptStudio.projectSettings.project" | translate }}
+      </h3>
+      <div [class]="resolvedTheme().row">
+        <ngx-decaf-input
+          [className]="resolvedTheme().field"
+          [name]="uid() + '-name'"
+          label="harness.promptStudio.projectSettings.name"
+          [value]="nameDraft()"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-project-name-input"
+          (inputEvent)="handleNameInput($event)"
+        ></ngx-decaf-input>
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.renameSave"
+          [disabled]="disabled() || busy()"
+          data-testid="prompt-studio-project-name-save"
+          (clickEvent)="saveName()"
+        ></ngx-decaf-button>
+      </div>
+      <div [class]="resolvedTheme().row">
+        <span [class]="resolvedTheme().label">{{ "harness.promptStudio.projectSettings.id" | translate }}</span>
+        <span [class]="resolvedTheme().value" data-testid="prompt-studio-project-id">{{ current.id }}</span>
+      </div>
+      <div [class]="resolvedTheme().row">
+        <span [class]="resolvedTheme().label">{{ "harness.promptStudio.projectSettings.createdOn" | translate }}</span>
+        <span [class]="resolvedTheme().value" data-testid="prompt-studio-project-created">{{ createdOn() }}</span>
+      </div>
+    </section>
+
+    <section [class]="resolvedTheme().section" data-testid="prompt-studio-project-variables-section">
+      <h3 [class]="resolvedTheme().heading">
+        {{ "harness.promptStudio.variables.project" | translate }}
+      </h3>
+      @for (row of variableDrafts(); track row.name) {
+        <div [class]="resolvedTheme().row" [attr.data-testid]="'prompt-studio-project-var-row-' + row.name">
+          <span [class]="resolvedTheme().label">{{ "{{" }}{{ row.name }}{{ "}}" }}</span>
+          @if (editing().has(row.name)) {
+            <ngx-decaf-input
+              [className]="resolvedTheme().field"
+              [name]="uid() + '-var-' + row.name"
+              label="harness.promptStudio.variables.value"
+              [value]="row.value"
+              [disabled]="disabled()"
+              [attr.data-testid]="'prompt-studio-project-var-input-' + row.name"
+              (inputEvent)="handleVariableInput(row.name, $event)"
+            ></ngx-decaf-input>
+          } @else {
+            <span [class]="resolvedTheme().value" [attr.data-testid]="'prompt-studio-project-var-value-' + row.name">{{
+              row.value
+            }}</span>
+          }
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            size="small"
+            label="harness.promptStudio.projectSettings.edit"
+            [disabled]="disabled()"
+            [attr.data-testid]="'prompt-studio-project-var-edit-' + row.name"
+            (clickEvent)="edit(row.name)"
+          ></ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            fill="outline"
+            color="danger"
+            size="small"
+            label="harness.promptStudio.delete"
+            [disabled]="disabled()"
+            [attr.data-testid]="'prompt-studio-project-var-delete-' + row.name"
+            (clickEvent)="remove(row.name)"
+          ></ngx-decaf-button>
+        </div>
+      }
+      <div [class]="resolvedTheme().row">
+        <ngx-decaf-input
+          [className]="resolvedTheme().field"
+          [name]="uid() + '-new-name'"
+          label="harness.promptStudio.projectSettings.variableName"
+          [value]="newName()"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-project-var-add-name"
+          (inputEvent)="handleNewName($event)"
+        ></ngx-decaf-input>
+        <ngx-decaf-input
+          [className]="resolvedTheme().field"
+          [name]="uid() + '-new-value'"
+          label="harness.promptStudio.variables.value"
+          [value]="newValue()"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-project-var-add-value"
+          (inputEvent)="handleNewValue($event)"
+        ></ngx-decaf-input>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.projectSettings.add"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-project-var-add"
+          (clickEvent)="addVariable()"
+        ></ngx-decaf-button>
+      </div>
+      <div [class]="resolvedTheme().actions">
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.projectSettings.saveVariables"
+          [disabled]="disabled() || busy()"
+          data-testid="prompt-studio-project-vars-save"
+          (clickEvent)="saveVariables()"
+        ></ngx-decaf-button>
+      </div>
+    </section>
+    @if (error()) {
+      <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-project-error">{{ error() }}</p>
+    }
+  }
+</div>

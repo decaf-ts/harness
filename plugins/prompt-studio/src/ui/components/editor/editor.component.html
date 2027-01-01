@@ -1,33 +1,53 @@
 <div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-editor">
   <ngx-decaf-tab
-    [items]="tabItems"
+    [items]="tabItems()"
     [activeIndex]="activeTab()"
     (activeIndexChange)="activeTab.set($event)"
     data-testid="prompt-studio-tabs"
   >
     <ng-template let-index="index">
       @if (index === 0) {
-        <div [class]="resolvedTheme().form" data-testid="prompt-studio-prompt-tab">
-          <ngx-decaf-text-area
-            name="prompt-studio-system"
-            label="harness.promptStudio.editor.system"
-            placeholder="harness.promptStudio.editor.systemPlaceholder"
-            [rows]="5"
-            [value]="systemText()"
-            [disabled]="disabled()"
-            data-testid="prompt-studio-system"
-            (inputEvent)="handleText(systemId(), $event)"
-          ></ngx-decaf-text-area>
-          <ngx-decaf-text-area
-            name="prompt-studio-user"
-            label="harness.promptStudio.editor.user"
-            placeholder="harness.promptStudio.editor.userPlaceholder"
-            [rows]="8"
-            [value]="userText()"
-            [disabled]="disabled()"
-            data-testid="prompt-studio-user"
-            (inputEvent)="handleText(userId(), $event)"
-          ></ngx-decaf-text-area>
+        <div [class]="resolvedTheme().form" data-testid="prompt-studio-messages-tab">
+          <div cdkDropListGroup [class]="resolvedTheme().messages">
+            <ngx-decaf-harness-prompt-studio-message
+              role="system"
+              [blocks]="systemBlocks()"
+              [texts]="texts()"
+              [versions]="prompt()?.versions ?? {}"
+              [promptVariables]="prompt()?.variables ?? {}"
+              [projectVariables]="projectVariables()"
+              [dirtyVariants]="dirtyVariants()"
+              [disabled]="disabled()"
+              (blocksChange)="handleBlocksChange($event)"
+              (dropEvent)="handleDrop($event)"
+              (textChange)="textChange.emit($event)"
+              (saveEvent)="handleSave()"
+              (saveAndAddEvent)="handleSaveAndAdd($event.blockId)"
+              (variableValueChange)="variableChangeEvent.emit($event)"
+              (addVariantEvent)="addVariantEvent.emit($event)"
+              (duplicateVariantEvent)="duplicateVariantEvent.emit($event)"
+              (clearVariantEvent)="clearVariantEvent.emit($event)"
+            ></ngx-decaf-harness-prompt-studio-message>
+            <ngx-decaf-harness-prompt-studio-message
+              role="user"
+              [blocks]="userBlocks()"
+              [texts]="texts()"
+              [versions]="prompt()?.versions ?? {}"
+              [promptVariables]="prompt()?.variables ?? {}"
+              [projectVariables]="projectVariables()"
+              [dirtyVariants]="dirtyVariants()"
+              [disabled]="disabled()"
+              (blocksChange)="handleBlocksChange($event)"
+              (dropEvent)="handleDrop($event)"
+              (textChange)="textChange.emit($event)"
+              (saveEvent)="handleSave()"
+              (saveAndAddEvent)="handleSaveAndAdd($event.blockId)"
+              (variableValueChange)="variableChangeEvent.emit($event)"
+              (addVariantEvent)="addVariantEvent.emit($event)"
+              (duplicateVariantEvent)="duplicateVariantEvent.emit($event)"
+              (clearVariantEvent)="clearVariantEvent.emit($event)"
+            ></ngx-decaf-harness-prompt-studio-message>
+          </div>
           <div [class]="resolvedTheme().actions">
             <ngx-decaf-button
               type="button"
@@ -39,7 +59,22 @@
               (clickEvent)="handleSave()"
             ></ngx-decaf-button>
           </div>
+          <p [class]="resolvedTheme().shortcuts" data-testid="prompt-studio-shortcuts">
+            {{ "harness.promptStudio.editor.shortcuts" | translate }}
+          </p>
         </div>
+      } @else if (index === 1) {
+        <ngx-decaf-harness-prompt-studio-variables
+          [promptVariables]="prompt()?.variables ?? {}"
+          [projectVariables]="projectVariables()"
+          [disabled]="disabled()"
+          (promptVariableChange)="variableChangeEvent.emit($event)"
+          (openProjectEvent)="openProjectEvent.emit()"
+        ></ngx-decaf-harness-prompt-studio-variables>
+      } @else if (index === 2) {
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-evaluators-tab">
+          {{ "harness.promptStudio.evaluators.none" | translate }}
+        </p>
       } @else {
         <ngx-decaf-harness-prompt-studio-details
           [prompt]="prompt()"

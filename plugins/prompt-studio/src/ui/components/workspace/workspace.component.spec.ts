@@ -6,6 +6,7 @@
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
+import { EditorView } from "@codemirror/view";
 import { Subject } from "rxjs";
 import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import {
@@ -29,7 +30,6 @@ import {
   promptStudioPrompt,
   promptStudioSummary,
 } from "../../testing/fake-transport";
-import { PROMPT_STUDIO_SYSTEM_DRAFT_ID } from "../editor/editor.component";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
 import { DcfHarnessPromptStudioWorkspaceComponent } from "./workspace.component";
 
@@ -62,6 +62,31 @@ interface IMountOptions {
 }
 
 let routerNavigate: ReturnType<typeof vi.spyOn>;
+
+async function blockView(blockId = "user-block"): Promise<EditorView> {
+  await vi.waitFor(() => {
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(
+      host.querySelector(`[data-testid="prompt-studio-block-editor-${blockId}"] .cm-editor`)
+    ).not.toBeNull();
+  }, 4000);
+  return blockViewSync(blockId);
+}
+
+function blockViewSync(blockId = "user-block"): EditorView {
+  const host = fixture.nativeElement as HTMLElement;
+  return EditorView.findFromDOM(
+    host.querySelector(
+      `[data-testid="prompt-studio-block-editor-${blockId}"] .cm-editor`
+    ) as HTMLElement
+  )!;
+}
+
+function setBlockText(view: EditorView, text: string): void {
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+  fixture.detectChanges();
+}
 
 async function mount(options: IMountOptions = {}): Promise<void> {
   transport = fakePromptStudioTransport({
@@ -196,16 +221,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       (entry) => entry.textContent?.includes("Alpha")
     )!;
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
-    }, 4000);
-    const user = host.querySelector<HTMLTextAreaElement>(
-      '[data-testid="prompt-studio-user"] textarea'
-    )!;
-    user.value = "Typed before generating";
-    user.dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+    const view = await blockView();
+    setBlockText(view, "Typed before generating");
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!.click();
     await vi.waitFor(() => expect(transport["generate"]).toHaveBeenCalledWith("p1"), 4000);
     expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
@@ -224,16 +241,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       (entry) => entry.textContent?.includes("Alpha")
     )!;
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
-    }, 4000);
-    const user = host.querySelector<HTMLTextAreaElement>(
-      '[data-testid="prompt-studio-user"] textarea'
-    )!;
-    user.value = "Typed before generating";
-    user.dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+    const view = await blockView();
+    setBlockText(view, "Typed before generating");
     transport["getPrompt"].mockResolvedValueOnce({ ...VIEW, revision: 2 });
     transport["patchPrompt"].mockRejectedValueOnce(
       new PromptStudioRequestError(409, "stale revision")
@@ -252,16 +261,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       (entry) => entry.textContent?.includes("Alpha")
     )!;
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
-    }, 4000);
-    const user = host.querySelector<HTMLTextAreaElement>(
-      '[data-testid="prompt-studio-user"] textarea'
-    )!;
-    user.value = "Typed before rename";
-    user.dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+    const view = await blockView();
+    setBlockText(view, "Typed before rename");
     transport["getPrompt"].mockResolvedValueOnce({
       ...VIEW,
       name: "Renamed",
@@ -275,12 +276,11 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         "Renamed"
       );
     }, 4000);
-    expect(
-      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!.value
-    ).toBe("Typed before rename");
-    expect(
-      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!.value
-    ).toBe("Server system");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(blockViewSync("user-block").state.doc.toString()).toBe("Typed before rename");
+      expect(blockViewSync("sys-block").state.doc.toString()).toBe("Server system");
+    }, 4000);
   });
 
   it("pages completions 20 at a time and shows the server cost total", async () => {
@@ -375,16 +375,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       (entry) => entry.textContent?.includes("Alpha")
     )!;
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
-    await vi.waitFor(() => {
-      fixture.detectChanges();
-      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
-    }, 4000);
-    const user = host.querySelector<HTMLTextAreaElement>(
-      '[data-testid="prompt-studio-user"] textarea'
-    )!;
-    user.value = "My typed text";
-    user.dispatchEvent(new Event("input"));
-    fixture.detectChanges();
+    const view = await blockView();
+    setBlockText(view, "My typed text");
     transport["getPrompt"].mockResolvedValueOnce({
       ...VIEW,
       name: "Reloaded name",
@@ -400,16 +392,15 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
       "Reloaded name"
     );
-    expect(
-      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!.value
-    ).toBe("My typed text");
-    expect(
-      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!.value
-    ).toBe("Server changed system");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(blockViewSync("user-block").state.doc.toString()).toBe("My typed text");
+      expect(blockViewSync("sys-block").state.doc.toString()).toBe("Server changed system");
+    }, 4000);
     expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
   });
 
-  it("saves a system message typed on a prompt with no system block", async () => {
+  it("adds a system block, types its text and stores the messages and texts", async () => {
     transport["getPrompt"].mockResolvedValueOnce({
       ...VIEW,
       messages: [
@@ -418,7 +409,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
           role: "user",
           blocks: [
             {
-              id: "ub",
+              id: "user-block",
               kind: "text",
               muted: false,
               activeId: "user-v1",
@@ -436,14 +427,26 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(host.querySelector('[data-testid="prompt-studio-system"] textarea')).not.toBeNull();
+      expect(host.querySelector('[data-testid="prompt-studio-message-blocks-system"]')).not.toBeNull();
     }, 4000);
-    const system = host.querySelector<HTMLTextAreaElement>(
-      '[data-testid="prompt-studio-system"] textarea'
-    )!;
-    system.value = "System typed";
-    system.dispatchEvent(new Event("input"));
+    const systemMessage = host.querySelector('[data-testid="prompt-studio-message-system"]')!;
+    systemMessage.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-add-block"] button')!.click();
     fixture.detectChanges();
+    document.body.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-menu-text"]')!.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector(
+          '[data-testid="prompt-studio-message-blocks-system"] [data-testid^="prompt-studio-block-editor-"] .cm-editor'
+        )
+      ).not.toBeNull();
+    }, 4000);
+    const editorHost = host.querySelector(
+      '[data-testid="prompt-studio-message-blocks-system"] [data-testid^="prompt-studio-block-editor-"] .cm-editor'
+    ) as HTMLElement;
+    const view = EditorView.findFromDOM(editorHost)!;
+    setBlockText(view, "System typed");
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
     await vi.waitFor(() => {
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
@@ -456,7 +459,6 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     expect(patch.messages[0].blocks).toHaveLength(1);
     const variantId = patch.messages[0].blocks[0].activeId;
     expect(patch.texts[variantId]).toBe("System typed");
-    expect(patch.texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID]).toBeUndefined();
   });
 
   describe("acceptance fixes", () => {
@@ -471,13 +473,11 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
       }, 4000);
     };
-    const userField = (): HTMLTextAreaElement =>
-      host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!;
-    const typeUser = (value: string): void => {
-      const field = userField();
-      field.value = value;
-      field.dispatchEvent(new Event("input"));
-      fixture.detectChanges();
+    const userField = (): EditorView => blockViewSync("user-block");
+    const userText = (): string => userField().state.doc.toString();
+    const typeUser = async (value: string): Promise<void> => {
+      const view = await blockView("user-block");
+      setBlockText(view, value);
     };
 
     it("serializes rapid parameter saves with the latest revision and stores the final value [finding 1]", async () => {
@@ -513,7 +513,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
 
     it("keeps text typed while a save is in flight and stores the final text [finding 2a]", async () => {
       await openRow("Alpha");
-      typeUser("First");
+      await typeUser("First");
       let resolvePatch: ((view: unknown) => void) | null = null;
       transport["patchPrompt"].mockImplementationOnce(
         (_id: string, patch: Record<string, unknown>) =>
@@ -523,13 +523,13 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       );
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
       await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
-      typeUser("First and more");
+      await typeUser("First and more");
       resolvePatch!({});
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.disabled).toBe(false);
       }, 4000);
-      expect(userField().value).toBe("First and more");
+      expect(userText()).toBe("First and more");
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
       await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2), 4000);
       const second = transport["patchPrompt"].mock.calls[1][1] as {
@@ -558,7 +558,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         promptViews: { p1: VIEW, p2: beta },
       });
       await openRow("Alpha");
-      typeUser("Typed before switch");
+      await typeUser("Typed before switch");
       await openRow("Beta");
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
       const patch = transport["patchPrompt"].mock.calls[0][1] as { texts: Record<string, string> };
@@ -566,7 +566,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       await openRow("Alpha");
       await vi.waitFor(() => {
         fixture.detectChanges();
-        expect(userField().value).toBe("Typed before switch");
+        expect(userText()).toBe("Typed before switch");
       }, 4000);
     });
 
@@ -637,7 +637,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
 
     it("shows a refusal without internal prefixes [low]", async () => {
       await openRow("Alpha");
-      typeUser("Text");
+      await typeUser("Text");
       transport["patchPrompt"].mockRejectedValueOnce(
         new PromptStudioRequestError(
           422,
@@ -734,7 +734,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       await openRow("Alpha");
       expect(router.url).toBe("/studio/prompts/p1");
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
-      expect(userField().value).toBe("User text");
+      expect(userText()).toBe("User text");
       expect(document.querySelectorAll('[data-testid="prompt-studio-workspace"]').length).toBe(1);
       expect(document.querySelectorAll('[data-testid="prompt-studio-title"]').length).toBe(1);
 
@@ -745,14 +745,14 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         fixture.detectChanges();
         expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Beta");
       }, 4000);
-      expect(userField().value).toBe("Beta user");
+      expect(userText()).toBe("Beta user");
       router.url = "/studio/prompts/p1";
       events.next(new NavigationEnd(3, router.url, router.url));
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
       }, 4000);
-      expect(userField().value).toBe("User text");
+      expect(userText()).toBe("User text");
 
       router.url = "/studio/prompts";
       events.next(new NavigationEnd(4, router.url, router.url));
@@ -805,7 +805,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!;
       const generateButton = (): HTMLButtonElement =>
         host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!;
-      expect(userField().disabled).toBe(false);
+      expect((await blockView()).state.readOnly).toBe(false);
       expect(saveButton().disabled).toBe(false);
       expect(generateButton().disabled).toBe(false);
       expect(selectorButton().disabled).toBe(false);
@@ -831,15 +831,12 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
 
       // The address names Beta but Alpha is still the loaded prompt: nothing is editable.
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
-      expect(userField().disabled).toBe(true);
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
-          .disabled
-      ).toBe(true);
+      expect((await blockView()).state.readOnly).toBe(true);
+      expect((await blockView("sys-block")).state.readOnly).toBe(true);
       expect(selectorButton().disabled).toBe(true);
       expect(saveButton().disabled).toBe(true);
       expect(generateButton().disabled).toBe(true);
-      typeUser("Dropped while loading");
+      await typeUser("Dropped while loading");
       await (fixture.componentInstance as unknown as { generate(): Promise<void> }).generate();
       fixture.detectChanges();
       expect(transport["patchPrompt"]).not.toHaveBeenCalled();
@@ -852,15 +849,15 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
           "Beta"
         );
       }, 4000);
-      expect(userField().value).toBe("Beta user");
-      expect(userField().disabled).toBe(false);
+      expect(userText()).toBe("Beta user");
+      expect((await blockView()).state.readOnly).toBe(false);
       expect(selectorButton().disabled).toBe(false);
       expect(saveButton().disabled).toBe(false);
       expect(generateButton().disabled).toBe(false);
 
       // A prompt already opened once is disabled the same way while it reloads.
       await openRow("Alpha");
-      expect(userField().value).toBe("User text");
+      expect(userText()).toBe("User text");
       let releaseAgain: ((view: PromptStudioPromptView) => void) | null = null;
       transport["getPrompt"].mockImplementationOnce(
         () =>
@@ -871,9 +868,9 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       openBetaRow();
       await vi.waitFor(() => {
         fixture.detectChanges();
-        expect(userField().disabled).toBe(true);
+        expect(blockViewSync("user-block").state.readOnly).toBe(true);
       }, 4000);
-      typeUser("Dropped again");
+      await typeUser("Dropped again");
       releaseAgain!(BETA);
       await vi.waitFor(() => {
         fixture.detectChanges();
@@ -881,8 +878,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
           "Beta"
         );
       }, 4000);
-      expect(userField().value).toBe("Beta user");
-      typeUser("Beta typed");
+      expect(userText()).toBe("Beta user");
+      await typeUser("Beta typed");
       saveButton().click();
       await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
       const patch = transport["patchPrompt"].mock.calls[0] as [string, { texts: Record<string, string> }];

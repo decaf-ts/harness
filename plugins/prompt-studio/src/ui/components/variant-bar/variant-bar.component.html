@@ -1,0 +1,100 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-variant-bar"
+>
+  <div [class]="resolvedTheme().chips" role="group" [attr.aria-label]="'harness.promptStudio.variant.group' | translate">
+    @for (variant of block().variants; track variant.id; let index = $index) {
+      <span [class]="resolvedTheme().chipWrap" [attr.data-testid]="'prompt-studio-variant-wrap-' + variant.id">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().chip + (variant.id === block().activeId ? ' ' + resolvedTheme().chipActive : '')"
+          [ariaPressed]="variant.id === block().activeId"
+          [disabled]="disabled()"
+          [attr.data-testid]="'prompt-studio-variant-' + variant.id"
+          (clickEvent)="select(variant.id)"
+        >
+          <span>{{ variantLabel(variant, index) }}</span>
+          @if (versionOf(variant.id) > 1) {
+            <span
+              [class]="resolvedTheme().version"
+              [attr.data-testid]="'prompt-studio-variant-version-' + variant.id"
+              >(v{{ versionOf(variant.id) }})</span
+            >
+          }
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().menuTrigger"
+          [ariaLabel]="'harness.promptStudio.variant.menu' | translate"
+          [ariaExpanded]="menuVariant() === variant.id"
+          [disabled]="disabled()"
+          [attr.data-testid]="'prompt-studio-variant-menu-' + variant.id"
+          (clickEvent)="openMenu(variant.id, $event)"
+        >
+          <ngx-decaf-icon name="dots-vertical" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+    }
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().add"
+      [ariaLabel]="'harness.promptStudio.variant.add' | translate"
+      [disabled]="disabled()"
+      data-testid="prompt-studio-variant-add"
+      (clickEvent)="add()"
+    >
+      <ngx-decaf-icon name="plus" [size]="12" aria-hidden="true" />
+    </ngx-decaf-button>
+  </div>
+
+  <ngx-decaf-harness-menu
+    [open]="menuVariant() !== null"
+    [items]="menuItems()"
+    label="harness.promptStudio.variant.menu"
+    [anchor]="menuAnchor()"
+    testId="prompt-studio-variant-menu"
+    (selectEvent)="handleMenu($event)"
+    (closeEvent)="menuVariant.set(null)"
+  ></ngx-decaf-harness-menu>
+
+  <ngx-decaf-harness-modal
+    [open]="renameOpen()"
+    [title]="'harness.promptStudio.variant.renameTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-variant-rename-modal"
+    (openChange)="renameOpen.set($event)"
+  >
+    @if (renameOpen()) {
+      <div [class]="resolvedTheme().modalBody">
+        <ngx-decaf-input
+          [name]="uid() + '-rename'"
+          label="harness.promptStudio.variant.name"
+          [value]="renameValue()"
+          data-testid="prompt-studio-variant-rename-input"
+          (inputEvent)="handleRenameInput($event)"
+        ></ngx-decaf-input>
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-variant-rename-cancel"
+        (clickEvent)="cancelRename()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.renameSave"
+        data-testid="prompt-studio-variant-rename-save"
+        (clickEvent)="saveRename()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+</div>

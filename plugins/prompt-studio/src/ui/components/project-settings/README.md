@@ -1,0 +1,23 @@
+# Prompt Studio project panel (`ngx-decaf-harness-prompt-studio-project-settings`)
+
+Panel of the project of the open prompt: name (editable), id, creation date and the project
+variables with add, edit and delete. Opened from the side menu button (`prompt-studio-project-settings-open`)
+in its modal, and from the Variables tab link.
+
+## Consumer API
+
+- Inputs: `project` (`ProjectView | null`), `variables` (`Record<string, string>`), `disabled`,
+  plus the component contract inputs.
+- Output: `savedEvent` `{ project?, variables? }` after a store.
+
+## Behaviour contracts
+
+- Saving the name sends `PATCH /projects/:id` through `updateProject`; saving the variables sends
+  `PUT /prompt-studio/projects/:id/variables` with the name/value pairs.
+- A blank name, a name outside `[A-Za-z_][A-Za-z0-9_]{0,63}` or a duplicate variable name is
+  refused on the panel and nothing is sent.
+
+## Contract spec
+
+`project-settings.component.spec.ts` proves C33. Run:
+`npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/project-settings/*.spec.ts'`.

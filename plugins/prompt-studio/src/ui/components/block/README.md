@@ -1,0 +1,30 @@
+# Prompt Studio block (`ngx-decaf-harness-prompt-studio-block`)
+
+One block of a message: header with drag handle, collapse, name, token count, copy and block menu;
+variant bar and text editor (variable highlight, popover and `{{` completion) for a text block.
+
+## Consumer API
+
+- Inputs: `block` (required), `text` (draft of the active variant), `promptVariables`,
+  `projectVariables`, `versions`, `disabled`, `dirty`, `canMoveUp`, `canMoveDown`, plus the
+  component contract inputs.
+- Outputs: `textChange` `{ id, value }`, `selectVariantEvent`, `addVariantEvent` `{ variantId }`,
+  `duplicateVariantEvent` `{ variantId, newId }`, `clearVariantEvent`, `deleteVariantEvent`,
+  `renameVariantEvent`, `moveEvent` `"up" | "down"`, `renameEvent` `{ name }`, `muteEvent`,
+  `deleteEvent`, `saveEvent`, `saveAndAddEvent`, `variableValueChange`.
+
+## Behaviour contracts
+
+- An unnamed block shows `Block#` plus the first 6 characters of its id; the token count and
+  header copy use `estimateContent` / the shared scanner with variables resolved.
+- Ctrl/Cmd+Enter emits `saveEvent`; Ctrl/Cmd+Shift+Enter emits `saveAndAddEvent`; leaving the editor
+  with `dirty` emits `saveEvent`.
+- Muting marks the block `data-muted="true"` and adds the faded class; delete asks confirmation in
+  a modal first.
+- Do not regress: new variant ids are generated here and passed to the owner, which creates the
+  text (`""` for a new variant, the copied text for a duplicate).
+
+## Contract spec
+
+`block.component.spec.ts` proves C3, C4, C5, C6, C7, C8, C9, C10, C22 and C23. Run:
+`npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'`.

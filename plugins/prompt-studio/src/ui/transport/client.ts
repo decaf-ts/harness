@@ -12,6 +12,7 @@ import type {
   PromptStudioPromptPatch,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioVariablePair,
 } from "../../shared/contracts.js";
 
 /**
@@ -69,6 +70,28 @@ export class PromptStudioClient {
       "GET",
       `/prompt-studio/projects/${encodeURIComponent(projectId)}/datasets`
     );
+  }
+
+  getProjectVariables(projectId: string): Promise<PromptStudioVariablePair[]> {
+    return this.request(
+      "GET",
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/variables`
+    );
+  }
+
+  putProjectVariables(
+    projectId: string,
+    variables: PromptStudioVariablePair[]
+  ): Promise<PromptStudioVariablePair[]> {
+    return this.request(
+      "PUT",
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/variables`,
+      { variables }
+    );
+  }
+
+  updateProject(id: string, body: { name?: string }): Promise<ProjectView> {
+    return this.request("PATCH", `/projects/${encodeURIComponent(id)}`, body);
   }
 
   getPrompt(id: string): Promise<PromptStudioPromptView> {
@@ -159,6 +182,9 @@ export type PromptStudioTransport = Pick<
   | "listPrompts"
   | "createPrompt"
   | "listDatasets"
+  | "getProjectVariables"
+  | "putProjectVariables"
+  | "updateProject"
   | "getPrompt"
   | "patchPrompt"
   | "duplicatePrompt"

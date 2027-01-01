@@ -1,0 +1,96 @@
+<section
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  [attr.data-testid]="'prompt-studio-message-' + role()"
+>
+  <header [class]="resolvedTheme().header">
+    <h3 [class]="resolvedTheme().title" [attr.data-testid]="'prompt-studio-message-title-' + role()">
+      {{ titleKey() | translate }}
+    </h3>
+    <span [class]="resolvedTheme().tokens" [attr.data-testid]="'prompt-studio-message-tokens-' + role()">{{
+      tokens()
+    }}</span>
+    <span [class]="resolvedTheme().actions">
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="resolvedTheme().control"
+        [ariaLabel]="(collapsed() ? 'harness.promptStudio.message.expand' : 'harness.promptStudio.message.collapse') | translate"
+        [ariaExpanded]="!collapsed()"
+        [ngx-decaf-tooltip]="{ text: ((collapsed() ? 'harness.promptStudio.message.expand' : 'harness.promptStudio.message.collapse') | translate), limit: 0, position: 'bottom' }"
+        [attr.data-testid]="'prompt-studio-message-collapse-' + role()"
+        (clickEvent)="collapsed.set(!collapsed())"
+      >
+        <ngx-decaf-icon [name]="collapsed() ? 'chevron-right' : 'chevron-down'" [size]="12" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="resolvedTheme().control"
+        [ariaLabel]="'harness.promptStudio.message.copy' | translate"
+        [ngx-decaf-tooltip]="{ text: (copied() ? ('harness.promptStudio.block.copied' | translate) : ('harness.promptStudio.message.copy' | translate)), limit: 0, position: 'bottom' }"
+        [attr.data-testid]="'prompt-studio-message-copy-' + role()"
+        (clickEvent)="copyMessage()"
+      >
+        <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+      </ngx-decaf-button>
+    </span>
+  </header>
+
+  @if (!collapsed()) {
+    <div [class]="resolvedTheme().body">
+      <div
+        cdkDropList
+        [cdkDropListData]="role()"
+        [cdkDropListDisabled]="disabled()"
+        [class]="resolvedTheme().body"
+        [attr.data-testid]="'prompt-studio-message-blocks-' + role()"
+        (cdkDropListDropped)="handleDrop($event)"
+      >
+        @for (block of blocks(); track block.id; let index = $index) {
+          @if (index > 0) {
+            <div [class]="resolvedTheme().insert" [attr.data-testid]="'prompt-studio-insert-' + role() + '-' + index">
+              <ngx-decaf-harness-prompt-studio-block-menu
+                mode="add"
+                [iconTrigger]="true"
+                [disabled]="disabled()"
+                (selectEvent)="handleInsert(index, $event)"
+              ></ngx-decaf-harness-prompt-studio-block-menu>
+            </div>
+          }
+          <ngx-decaf-harness-prompt-studio-block
+            [block]="block"
+            [text]="texts()[block.activeId] || ''"
+            [promptVariables]="promptVariables()"
+            [projectVariables]="projectVariables()"
+            [versions]="versions()"
+            [disabled]="disabled()"
+            [dirty]="dirtyVariants().includes(block.activeId)"
+            [canMoveUp]="index > 0"
+            [canMoveDown]="index < blocks().length - 1"
+            (moveEvent)="handleMove(block.id, $event)"
+            (muteEvent)="handleMute(block.id)"
+            (renameEvent)="handleRename(block.id, $event.name)"
+            (deleteEvent)="handleDelete(block.id)"
+            (textChange)="textChange.emit($event)"
+            (selectVariantEvent)="handleSelectVariant(block.id, $event)"
+            (addVariantEvent)="handleAddVariant(block.id, $event.variantId)"
+            (renameVariantEvent)="handleRenameVariant(block.id, $event.variantId, $event.name)"
+            (clearVariantEvent)="handleClearVariant(block.id, $event)"
+            (duplicateVariantEvent)="handleDuplicateVariant(block.id, $event.variantId, $event.newId)"
+            (deleteVariantEvent)="handleDeleteVariant(block.id, $event)"
+            (saveEvent)="saveEvent.emit()"
+            (saveAndAddEvent)="saveAndAddEvent.emit({ blockId: block.id })"
+            (variableValueChange)="variableValueChange.emit($event)"
+          ></ngx-decaf-harness-prompt-studio-block>
+        }
+      </div>
+      <div [class]="resolvedTheme().add">
+        <ngx-decaf-harness-prompt-studio-block-menu
+          mode="add"
+          [disabled]="disabled()"
+          (selectEvent)="handleAdd($event)"
+        ></ngx-decaf-harness-prompt-studio-block-menu>
+      </div>
+    </div>
+  }
+</section>

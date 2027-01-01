@@ -1,0 +1,7 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-fingerprint"
+>
+  <span [class]="resolvedTheme().label">{{ label | translate }}</span>
+  <span [class]="resolvedTheme().hash" data-testid="prompt-studio-fingerprint-hash">{{ hash() }}</span>
+</div>

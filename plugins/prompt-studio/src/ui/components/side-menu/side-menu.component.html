@@ -16,12 +16,23 @@
     label="harness.promptStudio.project"
     placeholder="harness.promptStudio.projectPlaceholder"
     [disableClear]="true"
+    [controlled]="true"
     [translatable]="false"
     [options]="projectOptions()"
     [value]="projectId()"
     data-testid="prompt-studio-project"
     (changeEvent)="handleProject($event)"
   ></ngx-decaf-select>
+
+  <ngx-decaf-button
+    type="button"
+    fill="outline"
+    size="small"
+    label="harness.promptStudio.projectSettings.open"
+    [disabled]="!currentProject()"
+    data-testid="prompt-studio-project-settings-open"
+    (clickEvent)="openProjectPanel()"
+  ></ngx-decaf-button>
 
   <ngx-decaf-searchbar
     [className]="resolvedTheme().search"
@@ -183,5 +194,20 @@
         (clickEvent)="confirmDelete()"
       ></ngx-decaf-button>
     </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [(open)]="projectPanelOpen"
+    [title]="'harness.promptStudio.projectSettings.title' | translate"
+    size="default"
+    data-testid="prompt-studio-project-modal"
+  >
+    @if (projectPanelOpen()) {
+      <ngx-decaf-harness-prompt-studio-project-settings
+        [project]="currentProject()"
+        [variables]="projectVariables()"
+        (savedEvent)="handleProjectSaved($event)"
+      ></ngx-decaf-harness-prompt-studio-project-settings>
+    }
   </ngx-decaf-harness-modal>
 </div>

@@ -1,0 +1,46 @@
+<span [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-block-menu">
+  @if (iconTrigger()) {
+    <ngx-decaf-button
+      #trigger
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().iconTrigger"
+      [disabled]="disabled()"
+      [ariaLabel]="'harness.promptStudio.block.insert' | translate"
+      [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.block.insert' | translate), limit: 0, position: 'bottom' }"
+      [ariaExpanded]="open()"
+      [attr.data-testid]="'prompt-studio-block-insert'"
+      (clickEvent)="toggle()"
+    >
+      <ngx-decaf-icon name="plus" [size]="14" aria-hidden="true" />
+    </ngx-decaf-button>
+  } @else {
+    <ngx-decaf-button
+      #trigger
+      type="button"
+      fill="outline"
+      size="small"
+      [label]="menuLabel()"
+      [disabled]="disabled()"
+      [ariaLabel]="
+        mode() === 'add'
+          ? ('harness.promptStudio.block.addBlock' | translate)
+          : ('harness.promptStudio.block.menu' | translate)
+      "
+      [ariaExpanded]="open()"
+      [attr.data-testid]="
+        mode() === 'add' ? 'prompt-studio-add-block' : 'prompt-studio-block-actions'
+      "
+      (clickEvent)="toggle()"
+    ></ngx-decaf-button>
+  }
+  <ngx-decaf-harness-menu
+    [open]="open()"
+    [items]="items()"
+    [label]="menuLabel()"
+    [anchor]="anchor()"
+    [testId]="'prompt-studio-block-menu'"
+    (selectEvent)="handleSelect($event)"
+    (closeEvent)="open.set(false)"
+  ></ngx-decaf-harness-menu>
+</span>
