@@ -101,6 +101,8 @@ export default [
       "**/dist",
       "**/angular-lib",
       "**/angular-lib/**",
+      "**/.*/worktrees/**",
+      "**/.claude/**",
       "**/.dsh-screens",
       "**/.dsh-screens/**",
       "docs",
