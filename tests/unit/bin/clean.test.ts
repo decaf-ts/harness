@@ -133,7 +133,6 @@ describe("bin/clean.mjs", () => {
     const kept = [
       "workdocs/reports/keep.txt",
       "node_modules/keep/a",
-      "angular-lib/keep/a",
       "lib/keep/a",
       "dist/keep/a",
       "graphify-out/a",

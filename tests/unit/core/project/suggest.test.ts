@@ -111,6 +111,33 @@ describe("readRemoteOrigin", () => {
       rmSync(root, { recursive: true, force: true });
     }
   });
+
+  it.skipIf(process.platform === "win32")("does not hand the server environment to the git call", async () => {
+    const root = mkdtempSync(join(tmpdir(), "harness-git-env-"));
+    const bin = join(root, "bin");
+    mkdirSync(bin, { recursive: true });
+    const fakeGit = join(bin, "git");
+    writeFileSync(fakeGit, '#!/bin/sh\nprintf "%s:%s\\n" "${LLM_KEY_FOR_TEST:-absent}" "${GIT_DIR:-absent}"\n', "utf8");
+    chmodSync(fakeGit, 0o755);
+    const folder = join(root, "folder");
+    mkdirSync(folder, { recursive: true });
+    const originalPath = process.env.PATH ?? "";
+    const previousKey = process.env.LLM_KEY_FOR_TEST;
+    const previousGitDir = process.env.GIT_DIR;
+    process.env.PATH = `${bin}:${originalPath}`;
+    process.env.LLM_KEY_FOR_TEST = "secret-value";
+    process.env.GIT_DIR = join(root, "redirected");
+    try {
+      await expect(readRemoteOrigin(folder)).resolves.toBe("absent:absent");
+    } finally {
+      process.env.PATH = originalPath;
+      if (previousKey === undefined) delete process.env.LLM_KEY_FOR_TEST;
+      else process.env.LLM_KEY_FOR_TEST = previousKey;
+      if (previousGitDir === undefined) delete process.env.GIT_DIR;
+      else process.env.GIT_DIR = previousGitDir;
+      rmSync(root, { recursive: true, force: true });
+    }
+  });
 });
 
 describe("ProjectService.suggestFor (the rule)", () => {

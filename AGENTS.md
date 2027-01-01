@@ -443,9 +443,8 @@ workdocs/      evidence, reports, screenshot comparisons (not published)
 ## Frontend (`src/frontend`, rebuild in progress)
 
 `src/frontend` is the new Angular client, a consumer of `@decaf-ts/for-angular`
-(the sibling `decaf/for-angular` library checkout of the development workspace,
-read-only from here; its `AGENTS.md` and skills are the source these rules come
-from).
+(installed from npm; the rules below come from that library's `AGENTS.md` and
+skills).
 
 **Project-local skills are mandatory.** Before any frontend edit, invoke (or, on
 "Unknown skill", read `workdocs/ai/skills/<name>/SKILL.md`) every matching skill,
@@ -525,8 +524,8 @@ Hard rules (from the library contract):
   `@decaf-ts/harness-files/ui`.
   Never import from `@decaf-ts/for-angular/harness-ui`, `.../gen-ui`, `.../slots`, `.../agent`
   or `.../files`:
-  those library entries resolve through the `node_modules` symlink to the old
-  `angular-lib` build and are stale. Look for a ready component in `plugins/*/src/ui`,
+  those entries belonged to the old local library build, are not published, and are
+  gone. Look for a ready component in `plugins/*/src/ui`,
   change it where it is; a change made only in the library has to be rebuilt and copied
   back by hand, which is the work this rule avoids. Other library entries (for example
   the `terminal` emulator) stay in `@decaf-ts/for-angular` until the owner moves them.
@@ -564,27 +563,13 @@ The package root (`src/index.ts`) exports `./shared` (including `llmProvider`)
 plus the plugin context types; the public shared subpath is
 `@decaf-ts/harness/shared`.
 
-## Decaf packages with a pending release
+## Decaf libraries
 
-npm does not have everything this repository needs yet. Three `@decaf-ts` packages come from a local build of their own
-checkout; every other one is used exactly as published (compared with npm on 2026-12-29). Each of the three has the same
-version number on npm and locally, so the version does not tell them apart.
-
-| Package | npm | Build from | What npm lacks | Bring it here |
-|:--|:--|:--|:--|:--|
-| `@decaf-ts/for-angular` | 1.7.2 | branch `DECAF-26_newForAngular` | the whole new library: Ionic 9, the shell, the entries `terminal`, `barcode`, `charts`, `kanban` | `npm run lib:sync` (into `angular-lib/`, linked from `node_modules`) |
-| `@decaf-ts/for-nest` | 1.2.0 | `master` (from `27c48c5`) | `invokeRuntimeController`, `buildModelController`, `controllerFilter`; without them the server neither compiles nor starts | by hand, below: it has no sync script |
-| `@decaf-ts/integrations` | 1.8.1 | branch `fix/egress-embedded-ipv4` | the egress fix for private IPv4 inside IPv6 and for `fec0::/10`; without it the harness runs, less protected | `npm run integrations:sync` |
-
-- `npm install` and `npm ci` put the npm copies back: bring the three again after each of them. The two scripts ask for the
-  path of the checkout once and keep it in `.env.local`.
-- `lib:sync` stops the server on port 4210; restart the server after `for-nest` or `integrations`.
-- `for-nest`, in its checkout: `npm ci`, `npm run build:prod`, `npm pack`. Then here:
-  `tar -xzf <the .tgz> -C node_modules/@decaf-ts/for-nest --strip-components=1`.
-- Keep `legacy-peer-deps=true` in `.npmrc`: the published `for-angular` accepts only Ionic 8.
-- Not needed yet: the WebSocket branches of `for-nest` (`DECAF-895-websocket-events`) and `for-http`
-  (`DECAF-895-http-request-config`). The harness uses its own WebSocket side and the published `for-http`.
-- When a package is released, raise its version in `package.json` and take its row out of this table.
+Every `@decaf-ts` library comes from npm; there is no local build or sync script. To pick up a
+release, raise its version in every `package.json` that names it (root and plugins) and update
+`package-lock.json` with npm. Keep `legacy-peer-deps=true` in `.npmrc` while the published peer
+ranges do not all resolve against the pins (for example `@decaf-ts/cli` `^0.14.2-0` against the
+installed `0.14.1`); without it npm stops or installs extra copies of `@decaf-ts/*`.
 
 ## Commands
 
@@ -618,7 +603,7 @@ version number on npm and locally, so the version does not tell them apart.
   with finished installers moved to `desktop/`, `desktop/.cache`, Angular
   caches). `-- --light` removes only the light group, `-- --dry-run` lists
   sizes; never removes installers at `desktop/*.deb`, `node_modules`,
-  `angular-lib`, `lib`, `dist`, `workdocs/**`, `graphify-out`, `.codegraph`,
+  `lib`, `dist`, `workdocs/**`, `graphify-out`, `.codegraph`,
   worktrees, env files, harness homes or any versioned file. A successful
   `desktop:deb` runs the light clean of `desktop/`; a failed one leaves all.
 - `npm run hooks:install` — run once per clone; sets `core.hooksPath` to

@@ -1,6 +1,7 @@
 <div
   [class]="resolvedTheme().root + ' ' + className()"
   data-testid="settings-item"
+  [attr.data-name]="kind() ? name() : null"
 >
   <div [class]="resolvedTheme().text">
     <label

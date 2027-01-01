@@ -110,6 +110,18 @@ class PageProbe extends HarnessPageModel {
   @uislot(PartComponent, 'right', { a: 1 }, { id: 'x' }) override right!: string;
 }
 
+@uilayout('ngx-decaf-section', 1)
+@model()
+class BasePageModel extends HarnessPageModel {
+  @uislot(PartComponent, 'top', { label: 'base' }) override top!: string;
+}
+
+@uilayout('ngx-decaf-section', 1)
+@model()
+class ChildPageModel extends BasePageModel {
+  @uislot(PartComponent, 'bottom', { label: 'child' }) override bottom!: string;
+}
+
 describe('@uislot', () => {
   it.each([
     ['component', ComponentsLayout, 'dcf-probe-part'],
@@ -148,6 +160,10 @@ describe('@uislot', () => {
       { property: 'top', slot: 'top', component: PartComponent },
       { property: 'right', slot: 'right', component: PartComponent, props: { a: 1 }, id: 'x' },
     ]);
+  });
+
+  it('records the regions of a @model() base and of its @model() subclass, base first', () => {
+    expect(getModelUiSlots(ChildPageModel).map(({ slot }) => slot)).toEqual(['top', 'bottom']);
   });
 
   it('refuses a model for a region, and a model with no @uilayout', () => {

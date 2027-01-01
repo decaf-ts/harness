@@ -79,7 +79,8 @@ describe('HarnessWorkspacesList new-workspace action', () => {
     const fixture = mountHarness(HarnessWorkspacesList);
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     openDialog(fixture);
-    expect(byTestId(fixture, 'new-workspace-form')?.getAttribute('role')).toBe('dialog');
+    expect(byTestId(fixture, 'new-workspace-form')).not.toBeNull();
+    expect(byTestId(fixture, 'modal-dialog')?.getAttribute('role')).toBe('dialog');
     expect(navigate).not.toHaveBeenCalled();
   });
 
@@ -99,7 +100,7 @@ describe('HarnessWorkspacesList new-workspace action', () => {
     instance.handleSubmit();
     fixture.detectChanges();
 
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/created' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/created', projectId: null });
     expect(api.workspaces).toHaveBeenCalledTimes(2);
     expect(fixture.componentInstance.workspaces().map((workspace) => workspace.workspaceId)).toEqual(['ws-1', 'w1']);
     expect(fixture.componentInstance.createOpen()).toBe(false);
