@@ -32,3 +32,10 @@
 ## Fixed outside this file
 
 - `tests/unit/structure/child-environment.test.ts` (2): `src/backend/core/project/suggest.ts` now builds the `git` environment with `childEnvironment()` and clears inherited `GIT_*` names; fixed at the source.
+
+## Date-dependent usage spec (found 2027-01-01)
+
+`plugins/usage/src/ui/components/screens/screens.component.spec.ts` > "the period and the provider
+read again, and month and day stay" fails on the first day of a month: `OLD` (line 35) is
+`max(1, today - 2)`, which is today on day 1, so "today" adds both rows ($15.00 instead of $10.00).
+This branch does not change `plugins/usage`.
