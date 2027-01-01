@@ -35,7 +35,9 @@ export type PromptStudioMergeNoticeKind =
   | "delete-reverted"
   | "recovered-variant"
   | "item-conflict"
-  | "affix-conflict";
+  | "affix-conflict"
+  | "item-deleted"
+  | "item-backup-kept";
 
 /** One conflict resolved by a merge or a dataset replay, shown to the person as a notice. */
 export interface PromptStudioMergeNotice {
@@ -45,7 +47,9 @@ export interface PromptStudioMergeNotice {
    * document changed elsewhere and its text was kept as a non-active variant; `item-conflict`:
    * a stale dataset item edit was kept as a new version beside the other tab's text;
    * `affix-conflict`: another tab changed the dataset prefix or suffix meanwhile, so the stored
-   * value was kept instead of overwriting it. */
+   * value was kept instead of overwriting it; `item-deleted`: the item was deleted elsewhere, so
+   * its unsaved text could not be stored; `item-backup-kept`: a replayed draft met a newer server
+   * text or another draft, so the server text stayed current. */
   readonly kind: PromptStudioMergeNoticeKind;
   /** Block whose variant or presence was resolved (prompt document notices). */
   readonly blockId?: string;
@@ -57,6 +61,8 @@ export interface PromptStudioMergeNotice {
   readonly datasetId?: string;
   /** Item whose stale text was kept as a new version (dataset notices). */
   readonly itemId?: string;
+  /** Text or affix value kept for the person when a draft could not be stored. */
+  readonly text?: string;
 }
 
 /**
@@ -71,6 +77,8 @@ export function promptStudioNoticeKey(notice: PromptStudioMergeNotice): string {
   if (notice.kind === "recovered-variant") return "harness.promptStudio.merge.recoveredVariant";
   if (notice.kind === "item-conflict") return "harness.promptStudio.merge.itemConflict";
   if (notice.kind === "affix-conflict") return "harness.promptStudio.merge.affixConflict";
+  if (notice.kind === "item-deleted") return "harness.promptStudio.merge.itemDeleted";
+  if (notice.kind === "item-backup-kept") return "harness.promptStudio.merge.itemBackupKept";
   return "harness.promptStudio.merge.deleteReverted";
 }
 

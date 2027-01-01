@@ -62,7 +62,9 @@
         "dismiss": "Dispensar",
         "recoveredVariant": "Texto não salvo recuperado de um rascunho foi mantido como uma nova variante.",
         "itemConflict": "Outra aba alterou o mesmo item ao mesmo tempo. Seu texto foi mantido como uma nova versão.",
-        "affixConflict": "Outra aba alterou o prefixo ou o sufixo ao mesmo tempo. O valor armazenado está sendo mostrado."
+        "affixConflict": "Outra aba alterou o prefixo ou o sufixo ao mesmo tempo. O valor armazenado está sendo mostrado.",
+        "itemDeleted": "Outra aba excluiu este item. Seu texto não salvo não foi armazenado e está mantido abaixo:",
+        "itemBackupKept": "Outra aba salvou um texto mais novo para este item. Esse texto está sendo mostrado; o texto do seu rascunho está mantido abaixo:"
       },
       "generate": "Gerar",
       "generating": "Gerando…",

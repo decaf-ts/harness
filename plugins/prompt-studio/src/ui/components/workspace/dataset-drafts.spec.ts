@@ -188,6 +188,19 @@ describe("PromptStudioDatasetDrafts", () => {
     expect(store.affixValue("d1", "prefix", store.view("d1")?.prefix ?? "")).toBe("");
   });
 
+  it("[fix3] drops the draft of an item deleted elsewhere with a notice and does not block", async () => {
+    store.attach(view());
+    await api().deleteItem("i1");
+    store.changeItem("i1", "typed before delete");
+    expect(await store.flush(["d1"])).toBe(true);
+    expect(store.itemDraft("i1")).toBeUndefined();
+    expect(store.item("i1")).toBeUndefined();
+    expect(store.hasDirty()).toBe(false);
+    const notice = store.notices().find((row) => row.notice.kind === "item-deleted")?.notice;
+    expect(notice).toMatchObject({ datasetId: "d1", itemId: "i1", text: "typed before delete" });
+    expect(readDatasetBackups(localStorage, "d1")).toHaveLength(0);
+  });
+
   it("[F6-keepalive] skips keepalive bodies over 64 KiB and sends small drafts", () => {
     const huge = "y".repeat(70_000);
     store.attach(

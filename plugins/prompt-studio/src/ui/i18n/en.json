@@ -62,7 +62,9 @@
         "dismiss": "Dismiss",
         "recoveredVariant": "Unsaved text recovered from a draft was kept as a new variant.",
         "itemConflict": "Another tab changed the same item at the same time. Your text was kept as a new version.",
-        "affixConflict": "Another tab changed the prefix or suffix at the same time. The stored value is shown."
+        "affixConflict": "Another tab changed the prefix or suffix at the same time. The stored value is shown.",
+        "itemDeleted": "Another tab deleted this item. Your unsaved text was not stored and is kept below:",
+        "itemBackupKept": "Another tab saved a newer text for this item. That text is shown; your saved draft text is kept below:"
       },
       "generate": "Generate",
       "generating": "Generating…",

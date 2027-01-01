@@ -473,6 +473,18 @@ describe("DcfHarnessPromptStudioDatasetComponent", () => {
     );
   });
 
+  it("[fix3] shows a notice with the text of an item deleted elsewhere", async () => {
+    const editor = await itemEditor("i1");
+    await (transport as unknown as { deleteItem(id: string): Promise<void> }).deleteItem("i1");
+    setEditorText(editor, "ghost text");
+    keydown(editor, { ctrlKey: true });
+    await until(() =>
+      expect(byTestId("prompt-studio-dataset-notice")?.getAttribute("data-kind")).toBe("item-deleted")
+    );
+    expect(byTestId("prompt-studio-notice-text")?.textContent).toBe("ghost text");
+    expect(byTestId("prompt-studio-dataset-error")).toBeNull();
+  });
+
   it("[F6] the backup stores only dirty items, not every item twice", async () => {
     const editor = await itemEditor("i1");
     setEditorText(editor, "dirty item text");

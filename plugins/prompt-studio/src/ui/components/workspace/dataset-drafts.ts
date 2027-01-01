@@ -379,9 +379,15 @@ export class PromptStudioDatasetDrafts {
 
   /** Merge notices pushed by saves and replays; duplicates are skipped. */
   private pushNotice(notice: PromptStudioMergeNotice): void {
-    const key = `${notice.kind}:${notice.datasetId ?? ""}:${notice.itemId ?? ""}`;
+    const key = `${notice.kind}:${notice.datasetId ?? ""}:${notice.itemId ?? ""}:${notice.text ?? ""}`;
     this.notices.update((rows) => {
-      if (rows.some((row) => `${row.notice.kind}:${row.notice.datasetId ?? ""}:${row.notice.itemId ?? ""}` === key)) {
+      if (
+        rows.some(
+          (row) =>
+            `${row.notice.kind}:${row.notice.datasetId ?? ""}:${row.notice.itemId ?? ""}:${row.notice.text ?? ""}` ===
+            key
+        )
+      ) {
         return rows;
       }
       return [...rows, { id: ++this.noticeSeq, notice }];
@@ -663,6 +669,10 @@ export class PromptStudioDatasetDrafts {
       });
     } catch (error) {
       this.sentItems.delete(itemId);
+      if (error instanceof PromptStudioRequestError && error.status === 404) {
+        this.dropDeletedItem(itemId, datasetId, sent);
+        return "saved";
+      }
       this.restoreItemDraft(itemId, sent);
       this.error.set(
         promptStudioErrorMessage(error, this.host.translate.instant("harness.promptStudio.error"))
@@ -693,6 +703,16 @@ export class PromptStudioDatasetDrafts {
     }
     this.backup([datasetId]);
     return "saved";
+  }
+
+  /**
+   * Drops the draft of an item the server answered `404` for (deleted elsewhere), removing it from
+   * the view, and keeps its unsaved text in a notice so nothing is lost silently.
+   */
+  private dropDeletedItem(itemId: string, datasetId: string, text: string): void {
+    this.removeItem(itemId);
+    this.pushNotice({ kind: "item-deleted", datasetId, itemId, text });
+    this.backup([datasetId]);
   }
 
   /** Keeps the text being saved as a draft again when its request failed and the typing had matched it. */

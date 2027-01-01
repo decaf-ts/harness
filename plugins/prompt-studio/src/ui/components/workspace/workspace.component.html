@@ -83,7 +83,12 @@
               data-testid="prompt-studio-merge-notice"
               [attr.data-kind]="row.notice.kind"
             >
-              <span>{{ noticeKey(row.notice) | translate }}</span>
+              <span class="flex min-w-0 flex-col gap-1">
+                <span>{{ noticeKey(row.notice) | translate }}</span>
+                @if (row.notice.text !== undefined) {
+                  <span class="whitespace-pre-wrap break-words text-sm" data-testid="prompt-studio-notice-text">{{ row.notice.text }}</span>
+                }
+              </span>
               <ngx-decaf-button
                 type="button"
                 fill="clear"
@@ -105,7 +110,12 @@
               data-testid="prompt-studio-merge-notice"
               [attr.data-kind]="row.notice.kind"
             >
-              <span>{{ noticeKey(row.notice) | translate }}</span>
+              <span class="flex min-w-0 flex-col gap-1">
+                <span>{{ noticeKey(row.notice) | translate }}</span>
+                @if (row.notice.text !== undefined) {
+                  <span class="whitespace-pre-wrap break-words text-sm" data-testid="prompt-studio-notice-text">{{ row.notice.text }}</span>
+                }
+              </span>
               <ngx-decaf-button
                 type="button"
                 fill="clear"
