@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-foundation proofs
 
-**HEAD**: 26acfdbe7
+**HEAD**: 788c6621f
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 104 pass, 0 fail
@@ -124,34 +124,34 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  2 passed (2)
-   Start at  21:41:51
-   Duration  325ms (transform 51ms, setup 12ms, import 220ms, tests 3ms, environment 0ms)
+   Start at  22:19:52
+   Duration  404ms (transform 66ms, setup 18ms, import 276ms, tests 3ms, environment 0ms)
 ```
 
 `Run providers-params` - exit 0
 
 ```
-
-stdout | plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] a model whose capability lacks penalties omits them from the request
 INFO SdkLlmService.stream - Completed row completion {"finishReason":"stop","outputTokens":7}
 
- ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > anthropic-messages > [C4] sends its wire fields and omits the parameters it does not take 15ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > openai-responses > [C3] sends a web search with no context size where the protocol takes no size 8ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > anthropic-messages > [C4] exposes only the parameters the protocol takes 1ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > anthropic-messages > [C4] sends its wire fields and omits the parameters it does not take 17ms
  ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > anthropic-messages > [C4] sends a web search with no context size where the protocol takes no size 4ms
  ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] exposes only the parameters the protocol takes 1ms
- ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] sends its wire fields and omits the parameters it does not take 12ms
- ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] sends a web search with no context size where the protocol takes no size 3ms
- ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] a model whose capability lacks penalties omits them from the request 4ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] sends its wire fields and omits the parameters it does not take 15ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] sends a web search with no context size where the protocol takes no size 4ms
+ ✓ |main| plugins/providers/tests/unit/supported-parameters.test.ts > supported parameters of the protocol adapters > google-generative-ai > [C5] a model whose capability lacks penalties omits them from the request 5ms
 
  Test Files  1 passed (1)
       Tests  11 passed (11)
-   Start at  21:41:52
-   Duration  562ms (transform 139ms, setup 13ms, import 338ms, tests 125ms, environment 0ms)
+   Start at  22:19:53
+   Duration  669ms (transform 168ms, setup 15ms, import 402ms, tests 156ms, environment 0ms)
 ```
 
 `Run anthropic-json` - exit 0
 
 ```
-INFO SdkLlmService.initialize - Initializing row LLM service {"model":"claude-sonnet-4-5","baseUrl":"http://127.0.0.1:41959/api/anthropic","hasApiKey":true,"hasCredentialReference":false}
+INFO SdkLlmService.initialize - Initializing row LLM service {"model":"claude-sonnet-4-5","baseUrl":"http://127.0.0.1:37197/api/anthropic","hasApiKey":true,"hasCredentialReference":false}
 
 stdout | plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] asks Anthropic for JSON output with the adapter's open-object schema and returns the JSON answer
 INFO SdkLlmService.stream - Streaming row completion {"model":"claude-sonnet-4-5","path":"/chat/completions","messages":1,"tools":0}
@@ -159,13 +159,13 @@ INFO SdkLlmService.stream - Streaming row completion {"model":"claude-sonnet-4-5
 stdout | plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] asks Anthropic for JSON output with the adapter's open-object schema and returns the JSON answer
 INFO SdkLlmService.stream - Completed row completion {"finishReason":"stop","outputTokens":7}
 
- ✓ |main| plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] probes that the installed SDK ignores a responseFormat with no schema 30ms
- ✓ |main| plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] asks Anthropic for JSON output with the adapter's open-object schema and returns the JSON answer 11ms
+ ✓ |main| plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] probes that the installed SDK ignores a responseFormat with no schema 34ms
+ ✓ |main| plugins/providers/tests/unit/anthropic-json.test.ts > Anthropic JSON mode > [C6] asks Anthropic for JSON output with the adapter's open-object schema and returns the JSON answer 12ms
 
  Test Files  1 passed (1)
       Tests  2 passed (2)
-   Start at  21:41:52
-   Duration  524ms (transform 144ms, setup 17ms, import 372ms, tests 42ms, environment 0ms)
+   Start at  22:19:54
+   Duration  590ms (transform 172ms, setup 17ms, import 424ms, tests 48ms, environment 0ms)
 ```
 
 `Run core-gate` - exit 0
@@ -174,12 +174,12 @@ INFO SdkLlmService.stream - Completed row completion {"finishReason":"stop","out
 stdout | tests/unit/core/llm/llm-call-gate.test.ts > server start registers the LlmCallGate checks > [C7] stops a budget cap and reports when the cap only asks
 INFO HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/unit/core/llm/llm-call-gate.test.ts > server start registers the LlmCallGate checks > [C7] stops a budget cap and reports when the cap only asks 712ms
+ ✓ |main| tests/unit/core/llm/llm-call-gate.test.ts > server start registers the LlmCallGate checks > [C7] stops a budget cap and reports when the cap only asks 892ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  21:41:53
-   Duration  4.55s (transform 1.56s, setup 13ms, import 552ms, tests 3.90s, environment 0ms)
+   Start at  22:19:55
+   Duration  5.42s (transform 1.83s, setup 14ms, import 589ms, tests 4.72s, environment 0ms)
 
 stderr | tests/unit/core/llm/llm-call-gate.test.ts > server start registers the LlmCallGate checks > [C7] passes an active project, stops a paused or archived project with its reason
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
@@ -192,20 +192,20 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 
 ```
 stdout | plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C11] keeps a used version immutable and updates an unused head in place
-update [2027-01-01T00:41:59.547Z] ram adapter.anonymous - {"model":"PromptStudioVersion","operation":"update"}
+update [2027-01-01T01:20:02.129Z] ram adapter.anonymous - {"model":"PromptStudioVersion","operation":"update"}
 
 stdout | plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C11] keeps a used version immutable and updates an unused head in place
-create [2027-01-01T00:41:59.548Z] ram adapter.anonymous - {"model":"PromptStudioVersion","operation":"create"}
+create [2027-01-01T01:20:02.134Z] ram adapter.anonymous - {"model":"PromptStudioVersion","operation":"create"}
 
  ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C9] bundles the services, controller and seven closed tables 1ms
- ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C9] round-trips every stored field of the seven tables through the fs adapter 23ms
- ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C10] refuses to create a prompt, dataset or completion without projectId and stores no row 4ms
- ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C11] keeps a used version immutable and updates an unused head in place 10ms
+ ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C9] round-trips every stored field of the seven tables through the fs adapter 24ms
+ ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C10] refuses to create a prompt, dataset or completion without projectId and stores no row 5ms
+ ✓ |main| plugins/prompt-studio/tests/unit/models.test.ts > Prompt Studio stored models > [C11] keeps a used version immutable and updates an unused head in place 17ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  21:41:58
-   Duration  631ms (transform 96ms, setup 16ms, import 473ms, tests 44ms, environment 0ms)
+   Start at  22:20:01
+   Duration  689ms (transform 111ms, setup 17ms, import 521ms, tests 55ms, environment 0ms)
 ```
 
 `Run ps-api` - exit 0
@@ -216,10 +216,10 @@ WARN MockLlmService.stream - Aborted mock completion {"model":"mock-model"}
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-api.test.ts > Prompt Studio API > [C46] answers 409 cancelling a completion that is not queued or running
 ERROR MockLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
 Error: [ConnectionError][503] boom
- at MockLlmClient.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1001:19)
+ at MockLlmClient.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1002:19)
  at stream.next (<anonymous>)
- at MockLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1388:30)
- at async PromptRunService.execute (file:///tmp/harness-ps-api-d6URaZ/home/plugins/module-cache/decaf-ts_harness-prompt-studio/ef3c5254be1927740e142a3cae929034e01e9e28bb83c20d326b4a4c48b1b216/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:219:30)
+ at MockLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1389:30)
+ at async PromptRunService.execute (file:///tmp/harness-ps-api-C5PPDP/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a71c3f6ea593344a30b30e935ebf1cd6b8584d4b46460f8e5a1c9d19d574ec97/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:288:30)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-api.test.ts > Prompt Studio API > [C46] answers 409 cancelling a completion that is not queued or running
 WARN MockLlmService.stream - Aborted mock completion {"model":"mock-model"}
@@ -231,15 +231,15 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 `Run ps-updates` - exit 0
 
 ```
-   Duration  3.65s (transform 38ms, setup 14ms, import 541ms, tests 3.01s, environment 0ms)
+   Duration  4.06s (transform 49ms, setup 20ms, import 609ms, tests 3.33s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-updates.test.ts > Prompt Studio updates > [C50] registers the PromptStudio update source, accepts stored prompts, publishes state changes without a piece and re-reads completions on the open page
 ERROR ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
 Error: [ConnectionError][503] LLM provider error: update failure
  at parseOpenAiFrame (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:598:15)
- at ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1393:37)
+ at ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1394:37)
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
- at async PromptRunService.execute (file:///tmp/harness-ps-updates-X9sJw0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/ef3c5254be1927740e142a3cae929034e01e9e28bb83c20d326b4a4c48b1b216/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:219:30)
+ at async PromptRunService.execute (file:///tmp/harness-ps-updates-qKJBAv/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a71c3f6ea593344a30b30e935ebf1cd6b8584d4b46460f8e5a1c9d19d574ec97/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:288:30)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-updates.test.ts > Prompt Studio updates > [C50] registers the PromptStudio update source, accepts stored prompts, publishes state changes without a piece and re-reads completions on the open page
 WARN ChatCompletionsLlmService.stream - Aborted updates completion {"model":"slow-model"}
@@ -251,20 +251,20 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 `Run ps-run` - exit 0
 
 ```
-   Duration  3.48s (transform 35ms, setup 14ms, import 549ms, tests 2.82s, environment 0ms)
 
-stderr | tests/integration/plugins/prompt-studio/prompt-studio-run.test.ts > Prompt Studio runs > [C54] stores the provider error on failed without the API key
-ERROR ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
-Error: [ConnectionError][503] LLM provider error: Upstream refused the request for key sk-integration-secret-key-123
- at parseOpenAiFrame (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:598:15)
- at ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1393:37)
+stderr | tests/integration/plugins/prompt-studio/prompt-studio-run.test.ts > Prompt Studio runs > [params] freezes only the parameters the chosen model takes and sends
+ERROR SdkLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
+Error: [ConnectionError][503] LLM provider error: Expected a normalized Anthropic stream error
+ at SdkClient.failure (file:///tmp/harness-ps-run-yDxZE8/home/plugins/module-cache/decaf-ts_harness-providers/bc36d10c6399715fd34aeb537f08f29f6c517b15d93d3689f198c004f7d9ac46/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/providers/lib/esm/backend/llm/sdk-client.js:237:16)
+ at SdkClient.stream (file:///tmp/harness-ps-run-yDxZE8/home/plugins/module-cache/decaf-ts_harness-providers/bc36d10c6399715fd34aeb537f08f29f6c517b15d93d3689f198c004f7d9ac46/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/providers/lib/esm/backend/llm/sdk-client.js:323:24)
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
- at async PromptRunService.execute (file:///tmp/harness-ps-run-F6PlVT/home/plugins/module-cache/decaf-ts_harness-prompt-studio/ef3c5254be1927740e142a3cae929034e01e9e28bb83c20d326b4a4c48b1b216/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:219:30)
-
-stderr | tests/integration/plugins/prompt-studio/prompt-studio-run.test.ts > Prompt Studio runs > [C56] records cost once with the completion identity, stores it, keeps it with collection off and reports it with no session or agent
-WARN HarnessPromptStudioRuns - Could not record the completion cost {"completionId":"completion-de70da8f-4a23-47ee-a4fb-be272e262f6a","error":"cost collection is off"}
+ at async SdkLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1389:30)
+ at async PromptRunService.execute (file:///tmp/harness-ps-run-yDxZE8/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a71c3f6ea593344a30b30e935ebf1cd6b8584d4b46460f8e5a1c9d19d574ec97/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:288:30)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-run.test.ts > Prompt Studio runs
+WARN TaskEngine<ram>.stop - stop method called when task engine was not running
+
+stderr | tests/integration/plugins/prompt-studio/prompt-studio-run.test.ts > Prompt Studio runs with cost collection off
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
@@ -278,8 +278,8 @@ INFO HarnessServerBootstrap - Harness server stopped
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  21:42:14
-   Duration  7.40s (transform 43ms, setup 24ms, import 534ms, tests 6.74s, environment 0ms)
+   Start at  22:20:19
+   Duration  6.94s (transform 34ms, setup 12ms, import 511ms, tests 6.34s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-queue.test.ts > Prompt Studio queue > [C60] cancels a running completion, aborts its call and keeps it cancelled
 WARN ChatCompletionsLlmService.stream - Aborted queue completion {"model":"slow-model"}
@@ -292,8 +292,8 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 
 ```
       Tests  2 passed (2)
-   Start at  21:42:22
-   Duration  4.01s (transform 76ms, setup 16ms, import 638ms, tests 3.25s, environment 0ms)
+   Start at  22:20:26
+   Duration  3.17s (transform 53ms, setup 12ms, import 526ms, tests 2.54s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-restart.test.ts > Prompt Studio restart recovery > [C61] a server start sets every queued completion to interrupted
 WARN TaskEngine<fs>.stop - stop method called when task engine was not running
@@ -345,7 +345,7 @@ Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
   - ESM syntax in a file loaded as CommonJS (src/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 stderr | ../../plugins/chat/src/ui/services/harness-client-commands.service.spec.ts > DcfHarnessClientCommandsService > merges rows into the menu and never shadows a host command
-ERROR [2027-01-01T00:43:57.340Z] buildCommandMenuRows - Client command "/fast" collides with a host command
+ERROR [2027-01-01T01:21:40.146Z] buildCommandMenuRows - Client command "/fast" collides with a host command
 ```
 
 `npm run test:frontend -- '../../../plugins/chat/src/ui/components/model-selector/model-selector.component.spec` - exit 0
@@ -379,13 +379,13 @@ Could not parse CSS stylesheet
 Not implemented: navigation to another Document
 Not implemented: navigation to another Document
 Could not parse CSS stylesheet
-Could not parse CSS stylesheet
 Not implemented: navigation to another Document
 Could not parse CSS stylesheet
 Could not parse CSS stylesheet
 Could not parse CSS stylesheet
+Could not parse CSS stylesheet
 stderr | ../../plugins/chat/src/ui/services/harness-client-commands.service.spec.ts > DcfHarnessClientCommandsService > merges rows into the menu and never shadows a host command
-ERROR [2027-01-01T00:45:16.540Z] buildCommandMenuRows - Client command "/fast" collides with a host command
+ERROR [2027-01-01T01:22:58.053Z] buildCommandMenuRows - Client command "/fast" collides with a host command
 ```
 
 `npm run test:frontend -- '../../../plugins/workspaces/src/ui/services/workspace.service.spec.ts'` - exit 0
@@ -456,8 +456,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  21:47:16
-   Duration  980ms (transform 57ms, setup 13ms, import 196ms, tests 680ms, environment 0ms)
+   Start at  22:25:02
+   Duration  1.03s (transform 55ms, setup 14ms, import 194ms, tests 719ms, environment 0ms)
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/side-menu/*.spec.ts'` - exit 0
@@ -568,8 +568,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  21:50:35
-   Duration  285ms (transform 15ms, setup 14ms, import 128ms, tests 51ms, environment 0ms)
+   Start at  22:28:12
+   Duration  272ms (transform 15ms, setup 13ms, import 124ms, tests 47ms, environment 0ms)
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/cost-estimate/*.spec.ts'` - exit 0
@@ -595,21 +595,21 @@ Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 `npm run build:plugins && grep -q "harness-prompt-studio" src/frontend/src/app/plugins/plugins.generated.ts` - exit 0
 
 ```
-INFO [2027-01-01T00:52:23.622Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
-INFO [2027-01-01T00:52:24.251Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-01T00:52:24.381Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
-INFO [2027-01-01T00:52:25.010Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
-INFO [2027-01-01T00:52:25.066Z] Command - Scripts built successfully.
+INFO [2027-01-01T01:30:00.130Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
+INFO [2027-01-01T01:30:00.740Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-01T01:30:00.850Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
+INFO [2027-01-01T01:30:01.439Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
+INFO [2027-01-01T01:30:01.495Z] Command - Scripts built successfully.
 
 > @decaf-ts/harness-workspaces@0.3.1-0 build
 > build-scripts --dev --buildMode build
 
-INFO [2027-01-01T00:52:25.400Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
-INFO [2027-01-01T00:52:26.238Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
-INFO [2027-01-01T00:52:26.770Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-01T00:52:26.808Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
-INFO [2027-01-01T00:52:27.316Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
-INFO [2027-01-01T00:52:27.329Z] Command - Scripts built successfully.
+INFO [2027-01-01T01:30:01.796Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
+INFO [2027-01-01T01:30:02.652Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
+INFO [2027-01-01T01:30:03.199Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-01T01:30:03.239Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
+INFO [2027-01-01T01:30:03.766Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
+INFO [2027-01-01T01:30:03.779Z] Command - Scripts built successfully.
 ```
 
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tes` - exit 0
@@ -620,8 +620,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  21:52:27
-   Duration  6.98s (transform 185ms, setup 31ms, import 630ms, tests 9.38s, environment 0ms)
+   Start at  22:30:04
+   Duration  7.14s (transform 212ms, setup 38ms, import 673ms, tests 9.69s, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/README.md && test -s plugins/prompt-studio/AGENTS.md && grep -q "prompt-studio" ` - exit 0
