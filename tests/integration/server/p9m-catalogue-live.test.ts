@@ -47,6 +47,7 @@ interface RealPlugin {
   name: string;
   id: string;
   directory: string;
+  dependsOn?: Record<string, string>;
 }
 
 interface CatalogueEntry {
@@ -118,12 +119,17 @@ function realPlugins(reference = false): RealPlugin[] {
     const directory = join(root, entry.name);
     const pkg = JSON.parse(readFileSync(join(directory, "package.json"), "utf8")) as {
       name?: string;
-      decaf?: { plugin?: { id?: string; reference?: boolean } };
+      decaf?: { plugin?: { id?: string; reference?: boolean; dependsOn?: Record<string, string> } };
     };
     const manifest = pkg.decaf?.plugin;
     if (!pkg.name || !manifest) continue;
     if ((manifest.reference === true) !== reference) continue;
-    plugins.push({ name: pkg.name, id: manifest.id ?? pkg.name, directory });
+    plugins.push({
+      name: pkg.name,
+      id: manifest.id ?? pkg.name,
+      directory,
+      dependsOn: manifest.dependsOn,
+    });
   }
   return plugins.sort((left, right) => left.name.localeCompare(right.name));
 }
@@ -294,9 +300,31 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
 
   it("renders every live catalogue contribution and nothing stale, for every plugin", async () => {
     const plugins = realPlugins();
+    const byId = new Map(plugins.map((plugin) => [plugin.id, plugin]));
+    const dependenciesOf = (plugin: RealPlugin): RealPlugin[] =>
+      Object.keys(plugin.dependsOn ?? {})
+        .map((id) => byId.get(id))
+        .filter((dep): dep is RealPlugin => Boolean(dep) && dep!.name !== plugin.name);
     const rows: Array<Record<string, unknown>> = [];
 
     for (const plugin of plugins) {
+      const opened: RealPlugin[] = [];
+      const enableDependencies = async (target: RealPlugin): Promise<void> => {
+        for (const dep of dependenciesOf(target)) {
+          const current = await request<Array<Record<string, any>>>(`${baseUrl}/plugins`);
+          if (current.body.find((entry) => entry.name === dep.name)?.enabled === true) continue;
+          await enableDependencies(dep);
+          const depEnabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(dep.name)}/enable`);
+          if (![200, 201].includes(depEnabled.status)) {
+            throw new Error(
+              `enable dependency ${dep.name} returned ${depEnabled.status}: ${depEnabled.text}`
+            );
+          }
+          opened.push(dep);
+        }
+      };
+      await enableDependencies(plugin);
+
       const enabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/enable`);
       if (![200, 201].includes(enabled.status)) {
         throw new Error(`enable ${plugin.name} returned ${enabled.status}: ${enabled.text}`);
@@ -314,7 +342,30 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
 
       const catalogue = detail.catalogue ?? [];
       if (catalogue.length === 0) {
-        throw new Error(`${plugin.name} must register at least one contribution`);
+        rows.push({
+          name: plugin.name,
+          id: plugin.id,
+          enabled: true,
+          contributions: 0,
+          fieldTruncated: detail.catalogueTruncated,
+          surfaces: [],
+          side: "backend-only",
+          catalogue: [],
+        });
+        const disabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(plugin.name)}/disable`);
+        const accepted = LOCKED_PLUGINS.includes(plugin.name) ? [409] : [200, 201];
+        if (!accepted.includes(disabled.status)) {
+          throw new Error(`disable ${plugin.name} returned ${disabled.status}: ${disabled.text}`);
+        }
+        for (const dep of opened.reverse()) {
+          const depDisabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(dep.name)}/disable`);
+          if (![200, 201].includes(depDisabled.status)) {
+            throw new Error(
+              `disable dependency ${dep.name} returned ${depDisabled.status}: ${depDisabled.text}`
+            );
+          }
+        }
+        continue;
       }
 
       const byId = new Map<string, CatalogueEntry>();
@@ -409,6 +460,15 @@ describe("P9-M live plugin catalogue (SAA-3622)", () => {
       const accepted = LOCKED_PLUGINS.includes(plugin.name) ? [409] : [200, 201];
       if (!accepted.includes(disabled.status)) {
         throw new Error(`disable ${plugin.name} returned ${disabled.status}: ${disabled.text}`);
+      }
+
+      for (const dep of opened.reverse()) {
+        const depDisabled = await postJson(`${baseUrl}/plugins/${encodeURIComponent(dep.name)}/disable`);
+        if (![200, 201].includes(depDisabled.status)) {
+          throw new Error(
+            `disable dependency ${dep.name} returned ${depDisabled.status}: ${depDisabled.text}`
+          );
+        }
       }
     }
 

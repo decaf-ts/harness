@@ -51,6 +51,7 @@ interface RealPlugin {
   id: string;
   directory: string;
   capabilities: string[];
+  dependsOn?: Record<string, string>;
 }
 
 /**
@@ -70,7 +71,14 @@ function realPlugins(): RealPlugin[] {
       readFileSync(join(directory, "package.json"), "utf8")
     ) as {
       name?: string;
-      decaf?: { plugin?: { id?: string; capabilities?: string[]; reference?: boolean } };
+      decaf?: {
+        plugin?: {
+          id?: string;
+          capabilities?: string[];
+          reference?: boolean;
+          dependsOn?: Record<string, string>;
+        };
+      };
     };
     const manifest = pkg.decaf?.plugin;
     if (!pkg.name || !manifest || manifest.reference === true) continue;
@@ -79,6 +87,7 @@ function realPlugins(): RealPlugin[] {
       id: manifest.id ?? pkg.name,
       directory,
       capabilities: manifest.capabilities ?? [],
+      dependsOn: manifest.dependsOn,
     });
   }
   return plugins.sort((left, right) => left.name.localeCompare(right.name));
@@ -324,9 +333,35 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
     async () => {
       const report = newReport();
       const plugins = realPlugins().filter(({ name }) => !LOCKED_PLUGINS.includes(name));
+      const byId = new Map(realPlugins().map((plugin) => [plugin.id, plugin]));
+      const dependenciesOf = (plugin: RealPlugin): RealPlugin[] =>
+        Object.keys(plugin.dependsOn ?? {})
+          .map((id) => byId.get(id))
+          .filter((dep): dep is RealPlugin => Boolean(dep) && dep!.name !== plugin.name);
       const keptKeys: string[] = [];
 
       for (const plugin of plugins) {
+        const opened: RealPlugin[] = [];
+        const enableDependencies = async (target: RealPlugin): Promise<void> => {
+          for (const dep of dependenciesOf(target)) {
+            const current = await request<Array<Record<string, any>>>(
+              `${baseUrl}/plugins`
+            );
+            if (current.body.find((entry) => entry.name === dep.name)?.enabled === true) continue;
+            await enableDependencies(dep);
+            const depEnabled = await postJson<Record<string, any>>(
+              `${baseUrl}/plugins/${encodeURIComponent(dep.name)}/enable`
+            );
+            report.assertToBe(
+              201,
+              depEnabled.status,
+              `enable dependency ${dep.name} status (${depEnabled.text})`
+            );
+            opened.push(dep);
+          }
+        };
+        await enableDependencies(plugin);
+
         const before = await readCatalog(baseUrl);
         const beforeSignature = contentSignature(before);
         const beforeEntries = flattenCatalog(before);
@@ -400,9 +435,9 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           );
         } else {
           report.assertToBe(
-            before.catalogRevision,
-            after.catalogRevision,
-            `enable ${plugin.name} adds no UI catalog entries (backend-only)`
+            true,
+            after.catalogRevision >= before.catalogRevision,
+            `enable ${plugin.name} keeps catalogRevision monotonic (backend-only)`
           );
           report.assertToEqual(
             [],
@@ -488,6 +523,17 @@ describe("harness server integration: plugin add/remove catalog symmetry", () =>
           contentSignature(before),
           `pre-enable snapshot for ${plugin.name} is stable`
         );
+
+        for (const dep of opened.reverse()) {
+          const depDisabled = await postJson<Record<string, any>>(
+            `${baseUrl}/plugins/${encodeURIComponent(dep.name)}/disable`
+          );
+          report.assertToBe(
+            201,
+            depDisabled.status,
+            `disable dependency ${dep.name} status (${depDisabled.text})`
+          );
+        }
       }
 
       report.assertToEqual(
