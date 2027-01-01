@@ -11,7 +11,7 @@ First-grade, OpenSky-independent control plugin for the decaf harness (`dcp-1`).
   `/control/v1/subscriptions/:id/events`,
   `/control/v1/wait`, `/control/v1/jobs`, `/control/v1/voice/resolve`
 - no dependency on `opensky`; the optional `@decaf-ts/harness-opensky` plugin
-  declares `dependsOn: { "control": "^1" }` and contributes only the `desktop`
+  declares `dependsOn: { "control": "^1.0.1-0" }` and contributes only the `desktop`
   surface.
 
 ## Automatic contribution-backed surfaces

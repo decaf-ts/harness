@@ -414,6 +414,6 @@ describe("OpenSky desktop ops through real ControlService policy", () => {
   });
 
   it("keeps the opensky manifest dependency independent from control", () => {
-    expect(OPENSKY_DEPENDS_ON).toEqual({ control: "^1" });
+    expect(OPENSKY_DEPENDS_ON).toEqual({ control: "^1.0.1-0" });
   });
 });

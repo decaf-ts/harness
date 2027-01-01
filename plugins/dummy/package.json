@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-dummy",
-  "version": "0.3.1-0",
+  "version": "0.3.1-1",
   "description": "Reference plugin, to read and to copy",
   "type": "module",
   "main": "./dist/index.js",

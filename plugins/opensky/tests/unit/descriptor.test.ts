@@ -42,7 +42,7 @@ describe("OpenSky desktop surface descriptor", () => {
     expect(descriptor.tags).toEqual(["control", "os", "desktop"]);
     expect(DESKTOP_SURFACE_DESCRIPTOR).toEqual(descriptor);
     expect(OPENSKY_PLUGIN_ID).toBe("opensky");
-    expect(OPENSKY_DEPENDS_ON).toEqual({ control: "^1" });
+    expect(OPENSKY_DEPENDS_ON).toEqual({ control: "^1.0.1-0" });
     expect(Object.isFrozen(OPENSKY_DEPENDS_ON)).toBe(true);
   });
 

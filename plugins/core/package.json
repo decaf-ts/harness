@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-core",
-  "version": "0.1.1-1",
+  "version": "0.1.1-2",
   "description": "Core plugin of the decaf harness: general and theme settings, their route and page, and the settings components every plugin uses",
   "type": "module",
   "sideEffects": false,
@@ -85,7 +85,7 @@
     "@decaf-ts/for-angular": "^1.7.3-4",
     "@decaf-ts/for-nest": "^1.2.1-0",
     "@decaf-ts/harness": "^0.5.4-0",
-    "@decaf-ts/integrations": "^1.8.2-8",
+    "@decaf-ts/integrations": "^1.8.2-9",
     "@nestjs/common": "^12.5.1",
     "@ngx-translate/core": "^17.0.0",
     "@types/mdast": "^4.0.4",

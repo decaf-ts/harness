@@ -66,11 +66,11 @@ export const OPENSKY_CONTROL_PLUGIN_ID = "control";
  * @memberOf module:harness-opensky
  * @category OpenSky
  */
-export const OPENSKY_CONTROL_VERSION_RANGE = "^1";
+export const OPENSKY_CONTROL_VERSION_RANGE = "^1.0.1-0";
 
 /**
  * @description Frozen plugin dependency map declared by OpenSky.
- * @summary Declares a `control` dependency pinned to the `^1` range; it mirrors
+ * @summary Declares a `control` dependency pinned to the `^1.0.1-0` range; it mirrors
  * `package.json#decaf.plugin.dependsOn`.
  * @constant
  * @type {Readonly<Record<string, string>>}

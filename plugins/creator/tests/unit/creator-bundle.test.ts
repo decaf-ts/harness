@@ -420,7 +420,7 @@ describe("creator manifest", () => {
     const plugin = manifest.decaf.plugin;
 
     expect(manifest.name).toBe("@decaf-ts/harness-creator");
-    expect(manifest.version).toBe("0.4.1-0");
+    expect(manifest.version).toBe("0.4.1-1");
     expect(manifest.private).not.toBe(true);
     expect(plugin.apiVersion).toBe(2);
     expect(plugin.id).toBe("creator");

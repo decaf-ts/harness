@@ -1,7 +1,7 @@
 # @decaf-ts/harness-opensky
 
 OpenSky desktop and OS control surface provider for the decaf harness. The plugin depends on the
-`control` plugin (`decaf.plugin.dependsOn: { "control": "^1" }`) and contributes only the `desktop`
+`control` plugin (`decaf.plugin.dependsOn: { "control": "^1.0.1-0" }`) and contributes only the `desktop`
 control surface; the control plugin owns the `dcp-1` routes, policy, approvals and surface registry.
 
 ## Manifest
