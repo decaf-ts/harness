@@ -642,6 +642,36 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(second.revision).toBe(2);
     });
 
+    it("keeps a text reverted while its save is in flight and stores the final text [fix2]", async () => {
+      await openRow("Alpha");
+      await typeUser("First");
+      let resolvePatch: ((view: unknown) => void) | null = null;
+      transport["patchPrompt"].mockImplementationOnce(
+        (_id: string, patch: Record<string, unknown>) =>
+          new Promise((resolve) => {
+            resolvePatch = () => resolve({ ...VIEW, revision: 2, texts: patch["texts"] });
+          })
+      );
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
+      // Typed back to the stored text while "First" is still being sent: it stays dirty.
+      await typeUser("User text");
+      resolvePatch!({});
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.disabled).toBe(false);
+      }, 4000);
+      expect(userText()).toBe("User text");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2), 4000);
+      const second = transport["patchPrompt"].mock.calls[1][1] as {
+        texts: Record<string, string>;
+        revision: number;
+      };
+      expect(second.texts["user-v1"]).toBe("User text");
+      expect(second.revision).toBe(2);
+    });
+
     it("saves typed text before opening another prompt and shows it again on return [finding 2b]", async () => {
       const beta = promptStudioPrompt({
         id: "p2",

@@ -140,6 +140,54 @@ describe("PromptStudioDatasetDrafts", () => {
     expect(readDatasetBackups(localStorage, "d1")).toHaveLength(0);
   });
 
+  it("[fix2] keeps a reverted item text while its save is in flight and stores the final text", async () => {
+    store.attach(view());
+    const original = transport["patchItem"].getMockImplementation()! as unknown as (
+      id: string,
+      body: never
+    ) => Promise<ReturnType<typeof promptStudioItem>>;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    transport["patchItem"].mockImplementationOnce(async (id: string, body: never) => {
+      await gate;
+      return original(id, body);
+    });
+    store.changeItem("i1", "mistake");
+    const saving = store.saveItem("i1");
+    await vi.waitFor(() => expect(transport["patchItem"]).toHaveBeenCalledTimes(1));
+    expect(store.itemDraft("i1")).toBe("mistake");
+    // Typed back to the last confirmed text while "mistake" is still being sent: it stays dirty.
+    store.changeItem("i1", "first");
+    expect(store.itemDraft("i1")).toBe("first");
+    release();
+    expect(await saving).toBe(true);
+    expect(store.item("i1")?.text).toBe("first");
+    expect(store.itemDraft("i1")).toBeUndefined();
+  });
+
+  it("[fix2-affix] keeps a cleared prefix while its save is in flight and stores the final value", async () => {
+    store.attach(view());
+    const original = transport["patchDataset"].getMockImplementation()! as unknown as (
+      id: string,
+      body: never
+    ) => Promise<ReturnType<typeof promptStudioDatasetView>>;
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    transport["patchDataset"].mockImplementationOnce(async (id: string, body: never) => {
+      await gate;
+      return original(id, body);
+    });
+    store.changeAffix("d1", "prefix", "oops");
+    const saving = store.saveAffix("d1", "prefix");
+    await vi.waitFor(() => expect(transport["patchDataset"]).toHaveBeenCalledTimes(1));
+    store.changeAffix("d1", "prefix", "");
+    expect(store.affixValue("d1", "prefix", store.view("d1")?.prefix ?? "")).toBe("");
+    release();
+    expect(await saving).toBe(true);
+    expect(store.view("d1")?.prefix).toBe("");
+    expect(store.affixValue("d1", "prefix", store.view("d1")?.prefix ?? "")).toBe("");
+  });
+
   it("[F6-keepalive] skips keepalive bodies over 64 KiB and sends small drafts", () => {
     const huge = "y".repeat(70_000);
     store.attach(

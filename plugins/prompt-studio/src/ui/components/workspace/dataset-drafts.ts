@@ -98,6 +98,10 @@ export class PromptStudioDatasetDrafts {
 
   /** Base metadata of dirty item drafts (captured when the draft starts, or replayed). */
   private readonly bases = new Map<string, IItemBase>();
+  /** Text of an item currently being saved, by item id: the draft is compared with it. */
+  private readonly sentItems = new Map<string, string>();
+  /** Affix values currently being saved, by dataset id: drafts are compared with them. */
+  private readonly sentAffix = new Map<string, { prefix?: string; suffix?: string }>();
   /** Sequence of notice rows, so their ids are stable. */
   private noticeSeq = 0;
   /** Serialized chain of save runs. */
@@ -127,6 +131,23 @@ export class PromptStudioDatasetDrafts {
     return "";
   }
 
+  /** Text an item draft is compared with: the text being saved while a save is in flight, else the stored one. */
+  private storedItemText(item: PromptStudioItemView): string {
+    const sent = this.sentItems.get(item.id);
+    return sent !== undefined ? sent : item.text ?? "";
+  }
+
+  /** Affix value a draft is compared with: the value being saved while in flight, else the stored one. */
+  private storedAffixValue(
+    datasetId: string,
+    kind: "prefix" | "suffix",
+    view: PromptStudioDatasetView
+  ): string {
+    const sent = this.sentAffix.get(datasetId);
+    if (sent && hasOwn(sent, kind)) return sent[kind] ?? "";
+    return view[kind] ?? "";
+  }
+
   /** Own draft text of an item, or `undefined` when it has none. */
   itemDraft(itemId: string): string | undefined {
     const drafts = this.drafts();
@@ -150,7 +171,7 @@ export class PromptStudioDatasetDrafts {
     const ids: string[] = [];
     for (const [itemId, draft] of Object.entries(this.drafts())) {
       const item = this.item(itemId);
-      if (item && draft !== (item.text ?? "")) ids.push(itemId);
+      if (item && draft !== this.storedItemText(item)) ids.push(itemId);
     }
     return ids;
   }
@@ -160,15 +181,19 @@ export class PromptStudioDatasetDrafts {
     const scope = datasetIds && datasetIds.length ? new Set(datasetIds) : null;
     for (const itemId of Object.keys(this.drafts())) {
       const item = this.item(itemId);
-      if (!item || this.drafts()[itemId] === (item.text ?? "")) continue;
+      if (!item || this.drafts()[itemId] === this.storedItemText(item)) continue;
       if (!scope || scope.has(item.datasetId)) return true;
     }
     for (const [datasetId, draft] of Object.entries(this.affix())) {
       if (scope && !scope.has(datasetId)) continue;
       const view = this.view(datasetId);
       if (!view) continue;
-      if (hasOwn(draft, "prefix") && draft.prefix !== (view.prefix ?? "")) return true;
-      if (hasOwn(draft, "suffix") && draft.suffix !== (view.suffix ?? "")) return true;
+      if (hasOwn(draft, "prefix") && draft.prefix !== this.storedAffixValue(datasetId, "prefix", view)) {
+        return true;
+      }
+      if (hasOwn(draft, "suffix") && draft.suffix !== this.storedAffixValue(datasetId, "suffix", view)) {
+        return true;
+      }
     }
     return false;
   }
@@ -212,7 +237,7 @@ export class PromptStudioDatasetDrafts {
         changed = true;
         continue;
       }
-      if (item.datasetId === datasetId && draft === (item.text ?? "")) {
+      if (item.datasetId === datasetId && draft === this.storedItemText(item)) {
         changed = true;
         continue;
       }
@@ -220,15 +245,21 @@ export class PromptStudioDatasetDrafts {
     }
     if (changed) this.drafts.set(nextDrafts);
     for (const itemId of [...this.bases.keys()]) {
-      if (!hasOwn(nextDrafts, itemId)) this.bases.delete(itemId);
+      if (!hasOwn(nextDrafts, itemId) && !this.sentItems.has(itemId)) this.bases.delete(itemId);
     }
     const affix = this.affix()[datasetId];
     if (affix) {
       const next: { prefix?: string; suffix?: string } = {};
-      if (hasOwn(affix, "prefix") && affix.prefix !== (view.prefix ?? "")) {
+      if (
+        hasOwn(affix, "prefix") &&
+        affix.prefix !== this.storedAffixValue(datasetId, "prefix", view)
+      ) {
         next.prefix = affix.prefix;
       }
-      if (hasOwn(affix, "suffix") && affix.suffix !== (view.suffix ?? "")) {
+      if (
+        hasOwn(affix, "suffix") &&
+        affix.suffix !== this.storedAffixValue(datasetId, "suffix", view)
+      ) {
         next.suffix = affix.suffix;
       }
       if (!hasOwn(next, "prefix") && !hasOwn(next, "suffix")) {
@@ -245,17 +276,17 @@ export class PromptStudioDatasetDrafts {
   changeItem(itemId: string, value: string): void {
     const item = this.item(itemId);
     if (!item) return;
-    if (value === (item.text ?? "")) {
+    if (value === this.storedItemText(item)) {
       this.drafts.update((rows) => {
         if (!hasOwn(rows, itemId)) return rows;
         const next = { ...rows };
         delete next[itemId];
         return next;
       });
-      this.bases.delete(itemId);
+      if (!this.sentItems.has(itemId)) this.bases.delete(itemId);
       return;
     }
-    if (!hasOwn(this.drafts(), itemId)) {
+    if (!hasOwn(this.drafts(), itemId) && !this.bases.has(itemId)) {
       this.bases.set(itemId, {
         text: item.text ?? "",
         version: item.version,
@@ -269,7 +300,7 @@ export class PromptStudioDatasetDrafts {
   changeAffix(datasetId: string, kind: "prefix" | "suffix", value: string): void {
     const view = this.view(datasetId);
     if (!view) return;
-    const stored = view[kind] ?? "";
+    const stored = this.storedAffixValue(datasetId, kind, view);
     this.affix.update((rows) => {
       const current = rows[datasetId] ? { ...rows[datasetId] } : {};
       if (value === stored) delete current[kind];
@@ -379,13 +410,15 @@ export class PromptStudioDatasetDrafts {
       if (!view) continue;
       const dirtyItems: string[] = [];
       for (const item of view.items ?? []) {
-        if (hasOwn(drafts, item.id) && drafts[item.id] !== (item.text ?? "")) {
+        if (hasOwn(drafts, item.id) && drafts[item.id] !== this.storedItemText(item)) {
           dirtyItems.push(item.id);
         }
       }
       const draft = affixRows[id] ?? {};
-      const prefixDirty = hasOwn(draft, "prefix") && draft.prefix !== (view.prefix ?? "");
-      const suffixDirty = hasOwn(draft, "suffix") && draft.suffix !== (view.suffix ?? "");
+      const prefixDirty =
+        hasOwn(draft, "prefix") && draft.prefix !== this.storedAffixValue(id, "prefix", view);
+      const suffixDirty =
+        hasOwn(draft, "suffix") && draft.suffix !== this.storedAffixValue(id, "suffix", view);
       if (!dirtyItems.length && !prefixDirty && !suffixDirty) {
         removeDatasetBackup(storage, id, writerId);
         continue;
@@ -444,7 +477,7 @@ export class PromptStudioDatasetDrafts {
     for (const [itemId, draft] of Object.entries(drafts)) {
       const item = this.item(itemId);
       if (!item || (scope && !scope.has(item.datasetId))) continue;
-      if (draft === (item.text ?? "")) continue;
+      if (draft === this.storedItemText(item)) continue;
       const base = this.bases.get(itemId) ?? {
         text: item.text ?? "",
         version: item.version,
@@ -469,10 +502,10 @@ export class PromptStudioDatasetDrafts {
         suffix?: string;
         baseUpdatedAt: number;
       } = { baseUpdatedAt: view.updatedAt };
-      if (hasOwn(draft, "prefix") && draft.prefix !== (view.prefix ?? "")) {
+      if (hasOwn(draft, "prefix") && draft.prefix !== this.storedAffixValue(datasetId, "prefix", view)) {
         patch.prefix = draft.prefix;
       }
-      if (hasOwn(draft, "suffix") && draft.suffix !== (view.suffix ?? "")) {
+      if (hasOwn(draft, "suffix") && draft.suffix !== this.storedAffixValue(datasetId, "suffix", view)) {
         patch.suffix = draft.suffix;
       }
       if (patch.prefix === undefined && patch.suffix === undefined) continue;
@@ -496,7 +529,7 @@ export class PromptStudioDatasetDrafts {
         for (let pass = 0; pass < 100; pass++) {
           const draft = this.itemDraft(itemId);
           const item = this.item(itemId);
-          if (!item || draft === undefined || draft === (item.text ?? "")) return true;
+          if (!item || draft === undefined || draft === this.storedItemText(item)) return true;
           const outcome = await this.saveItemOnce(itemId);
           if (outcome === "failed") return false;
           if (outcome === "skipped") {
@@ -522,13 +555,14 @@ export class PromptStudioDatasetDrafts {
           const view = this.view(datasetId);
           const draft = this.affix()[datasetId];
           if (!view || !draft || !hasOwn(draft, kind)) return true;
-          if (draft[kind] === (view[kind] ?? "")) return true;
+          if (draft[kind] === this.storedAffixValue(datasetId, kind, view)) return true;
           const outcome = await this.saveAffixOnce(datasetId, kind);
           if (outcome === "failed") return false;
           if (outcome === "skipped") {
             const current = this.affix()[datasetId];
-            if (!current || !hasOwn(current, kind)) return true;
-            if (current[kind] === (this.view(datasetId)?.[kind] ?? "")) return true;
+            const fresh = this.view(datasetId);
+            if (!current || !hasOwn(current, kind) || !fresh) return true;
+            if (current[kind] === this.storedAffixValue(datasetId, kind, fresh)) return true;
             return false;
           }
         }
@@ -558,7 +592,7 @@ export class PromptStudioDatasetDrafts {
         const itemIds = Object.keys(this.drafts()).filter((itemId) => {
           const item = this.item(itemId);
           if (!item || !inScope(item.datasetId)) return false;
-          return this.drafts()[itemId] !== (item.text ?? "");
+          return this.drafts()[itemId] !== this.storedItemText(item);
         });
         const affixTargets: Array<{ datasetId: string; kind: "prefix" | "suffix" }> = [];
         for (const [datasetId, draft] of Object.entries(this.affix())) {
@@ -566,7 +600,7 @@ export class PromptStudioDatasetDrafts {
           const view = this.view(datasetId);
           if (!view) continue;
           for (const kind of ["prefix", "suffix"] as const) {
-            if (hasOwn(draft, kind) && draft[kind] !== (view[kind] ?? "")) {
+            if (hasOwn(draft, kind) && draft[kind] !== this.storedAffixValue(datasetId, kind, view)) {
               affixTargets.push({ datasetId, kind });
             }
           }
@@ -619,6 +653,7 @@ export class PromptStudioDatasetDrafts {
       updatedAt: item.updatedAt,
     };
     const sent = draft;
+    this.sentItems.set(itemId, sent);
     let updated: PromptStudioItemView;
     try {
       updated = await this.host.transport.patchItem(itemId, {
@@ -627,11 +662,14 @@ export class PromptStudioDatasetDrafts {
         baseUpdatedAt: base.updatedAt,
       });
     } catch (error) {
+      this.sentItems.delete(itemId);
+      this.restoreItemDraft(itemId, sent);
       this.error.set(
         promptStudioErrorMessage(error, this.host.translate.instant("harness.promptStudio.error"))
       );
       return "failed";
     }
+    this.sentItems.delete(itemId);
     const currentDraft = this.itemDraft(itemId);
     this.applyItemUpdate(updated);
     if (currentDraft === undefined || currentDraft === sent || currentDraft === (updated.text ?? "")) {
@@ -657,6 +695,21 @@ export class PromptStudioDatasetDrafts {
     return "saved";
   }
 
+  /** Keeps the text being saved as a draft again when its request failed and the typing had matched it. */
+  private restoreItemDraft(itemId: string, sent: string): void {
+    const item = this.item(itemId);
+    if (!item || (item.text ?? "") === sent) return;
+    if (this.itemDraft(itemId) !== undefined) return;
+    if (!this.bases.has(itemId)) {
+      this.bases.set(itemId, {
+        text: item.text ?? "",
+        version: item.version,
+        updatedAt: item.updatedAt,
+      });
+    }
+    this.drafts.update((rows) => ({ ...rows, [itemId]: sent }));
+  }
+
   /** Saves one affix field once; a stale `409` reloads the dataset and keeps the stored value. */
   private async saveAffixOnce(
     datasetId: string,
@@ -668,6 +721,7 @@ export class PromptStudioDatasetDrafts {
     const sent = draft[kind] ?? "";
     if (sent === (view[kind] ?? "")) return "skipped";
     this.backup([datasetId]);
+    this.setSentAffix(datasetId, kind, sent);
     let updated: PromptStudioDatasetView;
     try {
       updated = await this.host.transport.patchDataset(datasetId, {
@@ -675,6 +729,8 @@ export class PromptStudioDatasetDrafts {
         baseUpdatedAt: view.updatedAt,
       });
     } catch (error) {
+      this.clearSentAffix(datasetId, kind);
+      this.restoreAffixDraft(datasetId, kind, sent);
       if (error instanceof PromptStudioRequestError && error.status === 409) {
         return this.resolveAffixConflict(datasetId, view);
       }
@@ -683,6 +739,7 @@ export class PromptStudioDatasetDrafts {
       );
       return "failed";
     }
+    this.clearSentAffix(datasetId, kind);
     this.setView(updated);
     this.affix.update((rows) => {
       const current = rows[datasetId];
@@ -697,6 +754,36 @@ export class PromptStudioDatasetDrafts {
     });
     this.backup([datasetId]);
     return "saved";
+  }
+
+  /** Marks one affix field as being saved, so a draft is compared with its sent value. */
+  private setSentAffix(datasetId: string, kind: "prefix" | "suffix", value: string): void {
+    const current = { ...(this.sentAffix.get(datasetId) ?? {}) };
+    current[kind] = value;
+    this.sentAffix.set(datasetId, current);
+  }
+
+  /** Clears the in-flight mark of one affix field. */
+  private clearSentAffix(datasetId: string, kind: "prefix" | "suffix"): void {
+    const current = this.sentAffix.get(datasetId);
+    if (!current) return;
+    const next = { ...current };
+    delete next[kind];
+    if (hasOwn(next, "prefix") || hasOwn(next, "suffix")) this.sentAffix.set(datasetId, next);
+    else this.sentAffix.delete(datasetId);
+  }
+
+  /** Keeps the value being saved as a draft again when its request failed and the field had matched it. */
+  private restoreAffixDraft(datasetId: string, kind: "prefix" | "suffix", sent: string): void {
+    const view = this.view(datasetId);
+    if (!view || (view[kind] ?? "") === sent) return;
+    const draft = this.affix()[datasetId];
+    if (draft && hasOwn(draft, kind)) return;
+    this.affix.update((rows) => {
+      const current = { ...(rows[datasetId] ?? {}) };
+      current[kind] = sent;
+      return { ...rows, [datasetId]: current };
+    });
   }
 
   /**
