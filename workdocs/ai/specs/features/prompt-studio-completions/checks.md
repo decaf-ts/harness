@@ -218,7 +218,7 @@ Proof: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/
 ## Handoff
 
 - **Settled mid-build:** none
-**Dispatched:** claudep implementer ps-s4-build (Build)
+**Dispatched:** claudep implementer ps-s4-build (Build); independent Verifier (with real-app walk)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** not yet; checks written ahead of the build; screens are proven by component and page specs and the page is to be walked in the running app when the build runs
