@@ -46,21 +46,57 @@ function finiteNumber(value: unknown, parameter: string): number {
   return value;
 }
 
+function sameValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return (
+      left.length === right.length &&
+      left.every((entry, index) => sameValue(entry, right[index]))
+    );
+  }
+  if (
+    left !== null &&
+    right !== null &&
+    typeof left === "object" &&
+    typeof right === "object" &&
+    !Array.isArray(left) &&
+    !Array.isArray(right)
+  ) {
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const keys = Object.keys(leftRecord);
+    return (
+      keys.length === Object.keys(rightRecord).length &&
+      keys.every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(rightRecord, key) &&
+          sameValue(leftRecord[key], rightRecord[key])
+      )
+    );
+  }
+  return false;
+}
+
 /**
  * @description Validate a parameter object for a chosen model
  * @summary Range checks always run. When `supported` is given (the adapter
  * answered for the chosen model), the protocol-limited parameters it leaves
- * out are refused naming the parameter. A protocol that clamps temperature
- * above 1 is named by `maxTemperature`.
+ * out are refused naming the parameter, unless `stored` holds the same value
+ * unchanged: that stored value is accepted and kept. A protocol that clamps
+ * temperature above 1 is named by `maxTemperature`.
  * @param {unknown} input - the parameter object.
- * @param {Object} [context] - model context; `supported` is the adapter answer.
- * @param {Object} [context] - optional supported list and temperature ceiling.
+ * @param {Object} [context] - model context; `supported` is the adapter answer,
+ * `stored` the parameters already saved on the prompt.
  * @return {PromptStudioParams} the normalized parameter object.
  * @throws {PromptStudioUnprocessableError} naming the parameter.
  */
 export function validateParams(
   input: unknown,
-  context: { supported?: readonly string[]; maxTemperature?: number } = {}
+  context: {
+    supported?: readonly string[];
+    maxTemperature?: number;
+    stored?: PromptStudioParams;
+  } = {}
 ): PromptStudioParams {
   if (input === undefined || input === null) return {};
   if (typeof input !== "object" || Array.isArray(input)) {
@@ -77,6 +113,15 @@ export function validateParams(
       (request) => PARAMETER_BY_REQUEST[request] === key
     );
     if (supported && requestName && !supported.has(requestName)) {
+      const stored = context.stored as Record<string, unknown> | undefined;
+      if (
+        stored &&
+        Object.prototype.hasOwnProperty.call(stored, key) &&
+        sameValue(stored[key], value)
+      ) {
+        out[key] = stored[key];
+        continue;
+      }
       fail(key, "is not taken by the chosen model");
     }
     switch (key) {

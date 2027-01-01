@@ -383,6 +383,45 @@ describe("Prompt Studio API", () => {
     expect(read.body.params).toEqual({});
   });
 
+  it("[C28] accepts and keeps an unchanged stored parameter the chosen model does not take", async () => {
+    const projectId = await project("Stored untaken parameter");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const stored = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: 1,
+      params: { seed: 7, temperature: 0.5 },
+    });
+    expect(stored.status, stored.text).toBe(200);
+    expect(stored.body.params).toEqual({ seed: 7, temperature: 0.5 });
+    const switched = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: stored.body.revision,
+      provider: "mock",
+      model: "mock-model",
+    });
+    expect(switched.status, switched.text).toBe(200);
+    expect(switched.body.params).toEqual({ seed: 7, temperature: 0.5 });
+    const unchanged = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: switched.body.revision,
+      params: { seed: 7, temperature: 0.3 },
+    });
+    expect(unchanged.status, unchanged.text).toBe(200);
+    expect(unchanged.body.params).toEqual({ seed: 7, temperature: 0.3 });
+    const changed = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: unchanged.body.revision,
+      params: { seed: 8, temperature: 0.3 },
+    });
+    expect(changed.status).toBe(422);
+    expect(changed.text).toContain("seed");
+    const outOfRange = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: unchanged.body.revision,
+      params: { seed: 7, temperature: 3 },
+    });
+    expect(outOfRange.status).toBe(422);
+    expect(outOfRange.text).toContain("temperature");
+    const read = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    expect(read.body.revision).toBe(unchanged.body.revision);
+    expect(read.body.params).toEqual({ seed: 7, temperature: 0.3 });
+  });
+
   it("[C29] duplicates blocks, variants, latest texts, variables and evaluators with no completion", async () => {
     const projectId = await project("Duplicate prompt");
     const fixture = await createPrompt(baseUrl, projectId, "Original");

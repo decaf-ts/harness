@@ -506,6 +506,7 @@ export class PromptStudioService extends Service {
             ? { supported: capabilities.supported }
             : {}),
           maxTemperature: capabilities.maxTemperature ?? 2,
+          stored: row.params ?? {},
         });
         changed = true;
       }
