@@ -1,6 +1,6 @@
 # Prompt Studio datasets verification
 
-**Verdict**: FAIL
+**Verdict**: CHANGES REQUIRED
 **Proofs**: `proofs.md` at 050531e83
 **Verifier**: independent sub-agent (author != verifier)
 
@@ -78,6 +78,15 @@ Walked the real app at `4f325120f` (docs-only commits after the proofs) with fre
 | **minor** - Dataset rename window is titled "Rename prompt" | Side menu dataset -> Rename. `plugins/prompt-studio/src/ui/components/side-menu/side-menu.component.html:131` | own title key for datasets | 92def40143323a45d33beadfa6e94559bf8a956b |
 | **minor** - Default `Item N` names follow the filtered position while searching | Items `alpha`,`beta`: search `beta` shows it as `Item 1` (was `Item 2`). `plugins/prompt-studio/src/ui/components/dataset/dataset.component.html:194` | index from the unfiltered list | 92def40143323a45d33beadfa6e94559bf8a956b |
 | **minor** - C9/C10, C22, C38 tests do not hold their claims | See `## Checks` | page-level template test; assert version rows by the deleted ids; fail one of more than 4 | a5aa83c570225167908c5809e06e073a05912bbb, 92def40143323a45d33beadfa6e94559bf8a956b |
+| **major** (re-check) - Dataset page opened by address (reload, bookmark) has no project: side menu empty, New Prompt and Datasets + do nothing. Present since the first build; round 1 missed it | Open or reload `/studio/prompts/datasets/<id>` (5/5). `plugins/prompt-studio/src/ui/components/workspace/workspace.component.ts:862-865` returns after `datasetDesk.open` without loading a project | load the dataset's project, as `openPrompt` does | |
+| **major** (re-check) - Reverting a field while its save is in flight is lost | Delay item PATCH 3s; in a data block type `mistake`, blur, retype `original`, blur: editor and server end `mistake` (3/3, page and block). Same for Prefix typed then cleared: ends `oops`. `plugins/prompt-studio/src/ui/components/workspace/dataset-drafts.ts:248` and `:275` drop the draft because it equals the not-yet-updated stored value | keep the draft while a save of that entity is in flight | |
+| **minor** (re-check) - Item deleted in another tab while a draft exists traps the prompt until reload | Type in a data block, `DELETE` the item, blur: dataset link and New Prompt refused with `Unknown item` | drop the draft on 404 with a notice | |
+| **minor** (re-check) - Two tabs with unsaved Prefix while saves fail: only one survives replay | Both closed, reopen: one value saved, conflict notice, the other gone from storage. Item texts keep both as versions | name the discarded value in the notice | |
+| **minor** (re-check) - A replayed old backup becomes the current item text over a newer one | Newer text stays only as the previous version; no screen shows item versions. A notice appears | design choice to confirm | |
+
+## Re-check at `c302d610b`
+
+Round 1 findings 1-12 no longer reproduce in the real app (back, slow leave, two tabs, stale view, failed suffix save, quota, delete all, Ctrl+Enter, rename, dialog title; item numbering and chip colour by code and computed style). Repeated ordinary edits created no extra version and no notice; server down keeps the draft and saves it later.
 
 ## Probed and held
 
