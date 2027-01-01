@@ -214,6 +214,16 @@ export interface PromptStudioDatasetInput {
   name?: string;
   prefix?: string;
   suffix?: string;
+  /** `updatedAt` of the dataset the editor was based on, on patch only. */
+  baseUpdatedAt?: number;
+}
+
+function validateBaseUpdatedAt(value: unknown): number | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    throw new PromptStudioValidationError("baseUpdatedAt must be a non-negative integer");
+  }
+  return value;
 }
 
 function rejectUnknownKeys(
@@ -258,8 +268,10 @@ export function validateDatasetCreateInput(input: unknown): PromptStudioDatasetI
 
 /**
  * @description Validate the body of `PATCH /prompt-studio/datasets/:id`
- * @summary Accepts `name`, `prefix` and `suffix`; an unknown field, a non-string field, a blank
- * name or a name longer than 200 characters answers `400`.
+ * @summary Accepts `name`, `prefix`, `suffix` and the optional `baseUpdatedAt` (the dataset
+ * `updatedAt` the editor was based on); an unknown field, a non-string field, a blank name, a
+ * name longer than 200 characters or a `baseUpdatedAt` that is not a non-negative integer
+ * answers `400`.
  * @param {unknown} input - the request body.
  * @return {PromptStudioDatasetInput} the validated fields.
  * @function validateDatasetPatchInput
@@ -268,7 +280,7 @@ export function validateDatasetPatchInput(input: unknown): PromptStudioDatasetIn
   if (!isPlainObject(input)) {
     throw new PromptStudioValidationError("The request body must be an object");
   }
-  rejectUnknownKeys(input, ["name", "prefix", "suffix"], "The dataset body");
+  rejectUnknownKeys(input, ["name", "prefix", "suffix", "baseUpdatedAt"], "The dataset body");
   const out: PromptStudioDatasetInput = {};
   if (input.name !== undefined) out.name = validateName(input.name, true)!;
   for (const key of ["prefix", "suffix"] as const) {
@@ -278,6 +290,8 @@ export function validateDatasetPatchInput(input: unknown): PromptStudioDatasetIn
     }
     out[key] = input[key] as string;
   }
+  const baseUpdatedAt = validateBaseUpdatedAt(input.baseUpdatedAt);
+  if (baseUpdatedAt !== undefined) out.baseUpdatedAt = baseUpdatedAt;
   return out;
 }
 
@@ -293,6 +307,8 @@ export interface PromptStudioItemPatchInput {
   text?: string;
   name?: string;
   baseVersion?: number;
+  /** `updatedAt` of the item the editor was based on. */
+  baseUpdatedAt?: number;
 }
 
 function validateItemName(value: unknown): string | undefined {
@@ -345,9 +361,10 @@ export function validateItemCreateInput(input: unknown): PromptStudioItemCreateI
 
 /**
  * @description Validate the body of `PATCH /prompt-studio/items/:id`
- * @summary Accepts `text`, `name` and the optional `baseVersion` (the head version number the
- * editor was based on); a non-string text or name, a `baseVersion` that is not a positive integer
- * or an unknown field answers `400`.
+ * @summary Accepts `text`, `name`, the optional `baseVersion` (the head version number the
+ * editor was based on) and the optional `baseUpdatedAt` (the item `updatedAt` the editor was
+ * based on); a non-string text or name, a `baseVersion` that is not a positive integer, a
+ * `baseUpdatedAt` that is not a non-negative integer or an unknown field answers `400`.
  * @param {unknown} input - the request body.
  * @return {PromptStudioItemPatchInput} the validated fields.
  * @function validateItemPatchInput
@@ -356,7 +373,7 @@ export function validateItemPatchInput(input: unknown): PromptStudioItemPatchInp
   if (!isPlainObject(input)) {
     throw new PromptStudioValidationError("The request body must be an object");
   }
-  rejectUnknownKeys(input, ["text", "name", "baseVersion"], "The item body");
+  rejectUnknownKeys(input, ["text", "name", "baseVersion", "baseUpdatedAt"], "The item body");
   const out: PromptStudioItemPatchInput = {};
   const text = validateItemText(input.text);
   if (text !== undefined) out.text = text;
@@ -372,5 +389,7 @@ export function validateItemPatchInput(input: unknown): PromptStudioItemPatchInp
     }
     out.baseVersion = input.baseVersion;
   }
+  const baseUpdatedAt = validateBaseUpdatedAt(input.baseUpdatedAt);
+  if (baseUpdatedAt !== undefined) out.baseUpdatedAt = baseUpdatedAt;
   return out;
 }

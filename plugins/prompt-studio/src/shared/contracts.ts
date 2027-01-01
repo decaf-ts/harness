@@ -136,6 +136,11 @@ export interface PromptStudioItemView {
   text: string;
   /** Head version number (1 when the item has no version yet). */
   version: number;
+  /**
+   * Set only on the answer of `PATCH /prompt-studio/items/:id` when a stale base created a
+   * new version instead of overwriting the head (both edits kept).
+   */
+  conflict?: boolean;
   createdAt: number;
   updatedAt: number;
 }

@@ -332,6 +332,8 @@ describe("Prompt Studio datasets API", () => {
       { prefix: 7 },
       { suffix: true },
       { name: "x".repeat(201) },
+      { baseUpdatedAt: -1 },
+      { baseUpdatedAt: "now" },
       { unknown: "field" },
     ]) {
       const refused = await api(baseUrl, "PATCH", `/prompt-studio/datasets/${dataset.id}`, body);
@@ -416,7 +418,7 @@ describe("Prompt Studio datasets API", () => {
     });
     expect(patched.status, patched.text).toBe(200);
     expect(patched.body).toMatchObject({ name: "Renamed item", text: "new", version: 1 });
-    for (const body of [{ text: 9 }, { name: 9 }]) {
+    for (const body of [{ text: 9 }, { name: 9 }, { baseUpdatedAt: -1 }, { baseUpdatedAt: "x" }]) {
       const refused = await api(baseUrl, "PATCH", `/prompt-studio/items/${item.id}`, body);
       expect(refused.status, JSON.stringify(body)).toBe(400);
     }
@@ -579,8 +581,12 @@ describe("Prompt Studio datasets API", () => {
   it("[C22] deletes every item of a dataset keeping the dataset; 404 for an unknown dataset", async () => {
     const projectId = await project("Dataset clear");
     const dataset = await createDataset(projectId);
-    await addItem(dataset.id, { text: "one" });
-    await addItem(dataset.id, { text: "two" });
+    const first = await addItem(dataset.id, { text: "one" });
+    const second = await addItem(dataset.id, { text: "two" });
+    const deletedIds = [first.id, second.id];
+    const service = await studio();
+    const before = await service.select(PromptStudioVersion);
+    expect(before.filter((row: any) => deletedIds.includes(row.ownerId))).toHaveLength(2);
     const cleared = await api(baseUrl, "DELETE", `/prompt-studio/datasets/${dataset.id}/items`);
     expect(cleared.status, cleared.text).toBe(200);
     expect(cleared.body.deleted).toBe(2);
@@ -588,15 +594,65 @@ describe("Prompt Studio datasets API", () => {
     expect(view.id).toBe(dataset.id);
     expect(view.itemCount).toBe(0);
     expect(view.items).toEqual([]);
-    const service = await studio();
-    const versions = await service.select(
-      (await import("@decaf-ts/harness-prompt-studio/shared")).PromptStudioVersion
-    );
-    expect(versions.filter((row: any) => row.ownerId?.startsWith("item-")).map((row: any) => row.ownerId)).not.toContain(
-      view.items[0]?.id
-    );
+    const after = await service.select(PromptStudioVersion);
+    expect(after.filter((row: any) => deletedIds.includes(row.ownerId))).toHaveLength(0);
     const missing = await api(baseUrl, "DELETE", `/prompt-studio/datasets/unknown-ds/items`);
     expect(missing.status).toBe(404);
+  });
+
+  it("[F3] a stale item base never overwrites: both unused-head texts are kept as versions", async () => {
+    const projectId = await project("Item stale base");
+    const dataset = await createDataset(projectId);
+    const created = await addItem(dataset.id, { text: "base" });
+    const first = await api(baseUrl, "PATCH", `/prompt-studio/items/${created.id}`, {
+      text: "FROM TAB B",
+      baseVersion: created.version,
+      baseUpdatedAt: created.updatedAt,
+    });
+    expect(first.status, first.text).toBe(200);
+    expect(first.body).toMatchObject({ text: "FROM TAB B", version: 1 });
+    expect(first.body.conflict).toBeUndefined();
+    const stale = await api(baseUrl, "PATCH", `/prompt-studio/items/${created.id}`, {
+      text: "FROM TAB A",
+      baseVersion: created.version,
+      baseUpdatedAt: created.updatedAt,
+    });
+    expect(stale.status, stale.text).toBe(200);
+    expect(stale.body).toMatchObject({ text: "FROM TAB A", version: 2, conflict: true });
+    const view = await getDataset(dataset.id);
+    expect(view.items[0]).toMatchObject({ id: created.id, text: "FROM TAB A", version: 2 });
+    const service = await studio();
+    const versions = (await service.select(PromptStudioVersion)).filter(
+      (row: any) => row.ownerId === created.id
+    );
+    expect(versions.map((row: any) => [row.number, row.body]).sort()).toEqual([
+      [1, "FROM TAB B"],
+      [2, "FROM TAB A"],
+    ]);
+  });
+
+  it("[F3-dataset] a dataset write with a stale base answers 409 and stores nothing", async () => {
+    const projectId = await project("Dataset stale base");
+    const dataset = await createDataset(projectId);
+    const first = await api(baseUrl, "PATCH", `/prompt-studio/datasets/${dataset.id}`, {
+      prefix: "[",
+      baseUpdatedAt: dataset.updatedAt,
+    });
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.prefix).toBe("[");
+    const stale = await api(baseUrl, "PATCH", `/prompt-studio/datasets/${dataset.id}`, {
+      suffix: "]",
+      baseUpdatedAt: dataset.updatedAt,
+    });
+    expect(stale.status).toBe(409);
+    const view = await getDataset(dataset.id);
+    expect(view).toMatchObject({ prefix: "[", suffix: "" });
+    const fresh = await api(baseUrl, "PATCH", `/prompt-studio/datasets/${dataset.id}`, {
+      suffix: "]",
+      baseUpdatedAt: first.body.updatedAt,
+    });
+    expect(fresh.status, fresh.text).toBe(200);
+    expect(fresh.body).toMatchObject({ prefix: "[", suffix: "]" });
   });
 
   it("[C46] deleting all items keeps the dataset and data blocks that use it compose as empty", async () => {

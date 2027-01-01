@@ -327,9 +327,15 @@ export function fakePromptStudioTransport(
       return { ...refreshStats(view), items: view.items.map((item) => ({ ...item })) };
     }),
     patchDataset: vi.fn(
-      async (id: string, body: { name?: string; prefix?: string; suffix?: string }) => {
+      async (
+        id: string,
+        body: { name?: string; prefix?: string; suffix?: string; baseUpdatedAt?: number }
+      ) => {
         const view = datasetViews.get(id);
         if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+        if (typeof body?.baseUpdatedAt === "number" && body.baseUpdatedAt !== view.updatedAt) {
+          throw new PromptStudioRequestError(409, "The dataset changed meanwhile");
+        }
         if (typeof body?.name === "string") view.name = body.name;
         if (typeof body?.prefix === "string") view.prefix = body.prefix;
         if (typeof body?.suffix === "string") view.suffix = body.suffix;
@@ -379,28 +385,39 @@ export function fakePromptStudioTransport(
     patchItem: vi.fn(
       async (
         id: string,
-        body: { text?: string; name?: string; baseVersion?: number }
+        body: { text?: string; name?: string; baseVersion?: number; baseUpdatedAt?: number }
       ) => {
         for (const view of datasetViews.values()) {
           const index = view.items.findIndex((item) => item.id === id);
           if (index < 0) continue;
           const item = view.items[index];
-          const next = { ...item, updatedAt: item.updatedAt + 1 };
+          const next: PromptStudioItemView & { conflict?: boolean } = {
+            ...item,
+            updatedAt: item.updatedAt + 1,
+          };
           if (typeof body?.name === "string") next.name = body.name;
           if (typeof body?.text === "string") {
             if (body.text !== item.text) {
-              const staleBase =
-                body.baseVersion !== undefined &&
-                body.baseVersion !== item.version &&
-                item.text !== body.text;
-              next.version = staleBase ? item.version + 1 : item.version === 1 ? 1 : item.version;
-              if (!staleBase && body.baseVersion === undefined) next.version = item.version + 1;
+              const staleByVersion =
+                body.baseVersion !== undefined && body.baseVersion !== item.version;
+              const staleByRevision =
+                body.baseUpdatedAt !== undefined && body.baseUpdatedAt !== item.updatedAt;
+              const staleBase = staleByVersion || staleByRevision;
+              if (staleBase) {
+                next.version = item.version + 1;
+                next.conflict = true;
+              } else {
+                next.version = item.version === 1 ? 1 : item.version;
+                if (body.baseVersion === undefined) next.version = item.version + 1;
+              }
             }
             next.text = body.text;
           }
-          view.items[index] = next;
+          const stored = { ...next };
+          delete stored.conflict;
+          view.items[index] = stored;
           refreshStats(view);
-          return { ...next };
+          return next;
         }
         throw new PromptStudioRequestError(404, "Item not found");
       }

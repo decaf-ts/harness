@@ -407,23 +407,39 @@ describe("Prompt Studio batches", () => {
 
   it("[C38] when one completion of a batch fails the rest still runs and ends done", async () => {
     const projectId = await project("Batch failure");
-    const fixture = await variantsPrompt(projectId, ["One", "Two"], {
+    const texts = ["One", "Two", "Three", "Four", "Five", "Six"];
+    const fixture = await variantsPrompt(projectId, texts, {
       provider: "local",
       model: "alpha",
     });
     fake.requests.length = 0;
     fake.replies.length = 0;
-    fake.replies.push({ error: "upstream failed this call" }, { text: "fine" });
+    fake.resetConcurrency();
+    fake.replies.push(
+      { error: "upstream failed this call", delayMs: 120 },
+      { text: "fine 2", delayMs: 120 },
+      { text: "fine 3", delayMs: 120 },
+      { text: "fine 4", delayMs: 120 },
+      { text: "fine 5", delayMs: 120 },
+      { text: "fine 6", delayMs: 120 }
+    );
     const created = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/batches`, {
       blockId: fixture.blockId,
     });
     expect(created.status, created.text).toBe(202);
-    const done = await waitBatch(fixture.id, created.body.batchId, 20000);
-    const statuses = done.map((row: any) => row.status).sort();
-    expect(statuses).toEqual(["done", "failed"]);
-    const failed = done.find((row: any) => row.status === "failed");
-    expect(failed.error).toContain("upstream failed this call");
-    expect(done.find((row: any) => row.status === "done").output).toBe("fine");
+    const done = await waitBatch(fixture.id, created.body.batchId, 30000);
+    const failed = done.filter((row: any) => row.status === "failed");
+    const finished = done.filter((row: any) => row.status === "done");
+    expect(failed).toHaveLength(1);
+    expect(finished).toHaveLength(5);
+    expect(failed[0].error).toContain("upstream failed this call");
+    expect(finished.map((row: any) => row.output).sort()).toEqual([
+      "fine 2",
+      "fine 3",
+      "fine 4",
+      "fine 5",
+      "fine 6",
+    ]);
   });
 
   it("[C39] when the gate refuses a completion of a batch just before it starts it becomes failed with the reason and no model call is made for it", async () => {

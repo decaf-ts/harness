@@ -89,14 +89,20 @@ export class PromptStudioClient {
     return this.request("GET", `/prompt-studio/datasets/${encodeURIComponent(id)}`);
   }
 
+  /**
+   * Saves dataset fields. With `keepalive` the request survives the page unloading. The optional
+   * `baseUpdatedAt` makes the server refuse with `409` when another tab changed the dataset.
+   */
   patchDataset(
     id: string,
-    body: { name?: string; prefix?: string; suffix?: string }
+    body: { name?: string; prefix?: string; suffix?: string; baseUpdatedAt?: number },
+    options: { keepalive?: boolean } = {}
   ): Promise<PromptStudioDatasetView> {
     return this.request(
       "PATCH",
       `/prompt-studio/datasets/${encodeURIComponent(id)}`,
-      body
+      body,
+      options
     );
   }
 
@@ -124,11 +130,12 @@ export class PromptStudioClient {
 
   /**
    * Saves an item text or name. With `keepalive` the request survives the page unloading. The
-   * optional `baseVersion` lets the server keep both edits when another tab changed the item.
+   * optional `baseVersion` and `baseUpdatedAt` let the server keep both edits when another tab
+   * changed the item.
    */
   patchItem(
     id: string,
-    body: { text?: string; name?: string; baseVersion?: number },
+    body: { text?: string; name?: string; baseVersion?: number; baseUpdatedAt?: number },
     options: { keepalive?: boolean } = {}
   ): Promise<PromptStudioItemView> {
     return this.request(

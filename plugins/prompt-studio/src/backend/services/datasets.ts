@@ -229,9 +229,12 @@ export async function getDataset(
 
 /**
  * @description Store the name, prefix and suffix of a dataset
+ * @summary A `baseUpdatedAt` naming a dataset `updatedAt` that changed meanwhile answers
+ * `409` and stores nothing, so a stale tab never overwrites a newer affix. The stored
+ * `updatedAt` always moves forward.
  * @param {PromptStudioService} studio - owner of the tables.
  * @param {string} id - dataset id.
- * @param {unknown} input - body with `name`, `prefix` and/or `suffix`.
+ * @param {unknown} input - body with `name`, `prefix`, `suffix` and/or `baseUpdatedAt`.
  * @param {...any} args - trailing decaf contextual arguments.
  * @return {Promise<PromptStudioDatasetView>} the updated dataset.
  */
@@ -245,12 +248,17 @@ export async function patchDataset(
   const patch = validateDatasetPatchInput(input);
   return studio.withProjectQueue(found.projectId, async () => {
     const row = await requireDataset(studio, id, ...args);
+    if (patch.baseUpdatedAt !== undefined && patch.baseUpdatedAt !== row.updatedAt) {
+      throw new PromptStudioConflictError(
+        "The dataset changed meanwhile; reload it and try again"
+      );
+    }
     const next = new PromptStudioDataset({
       ...row,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.prefix !== undefined ? { prefix: patch.prefix } : {}),
       ...(patch.suffix !== undefined ? { suffix: patch.suffix } : {}),
-      updatedAt: Date.now(),
+      updatedAt: Math.max(Date.now(), (row.updatedAt ?? 0) + 1),
     });
     const updated = await studio.repo(PromptStudioDataset).update(next, ...(args as []));
     return datasetView(studio, updated as PromptStudioDataset, ...args);
@@ -391,13 +399,17 @@ export async function createItem(
  * @description Store the text and name of an item
  * @summary Text follows the version rule of variants: an unchanged text reuses the head version,
  * a changed used head creates the next version and a changed unused head is overwritten in place.
- * With `baseVersion` naming a head that changed meanwhile (and whose body differs) the text is
- * stored as a new version instead, keeping both edits. `413` for a text over 200000 characters.
+ * A stale base (`baseVersion` naming a head version that changed meanwhile, or `baseUpdatedAt`
+ * naming an item `updatedAt` that changed meanwhile, with a body differing from the sent text)
+ * never overwrites the head: the text is stored as a new version instead, keeping both edits,
+ * and the answered item carries `conflict: true`. The stored `updatedAt` always moves forward.
+ * `413` for a text over 200000 characters.
  * @param {PromptStudioService} studio - owner of the tables.
  * @param {string} id - item id.
- * @param {unknown} input - body with `text`, `name` and/or `baseVersion`.
+ * @param {unknown} input - body with `text`, `name`, `baseVersion` and/or `baseUpdatedAt`.
  * @param {...any} args - trailing decaf contextual arguments.
- * @return {Promise<PromptStudioItemView>} the updated item.
+ * @return {Promise<PromptStudioItemView>} the updated item, with `conflict: true` when a stale
+ * base created a new version.
  */
 export async function patchItem(
   studio: PromptStudioService,
@@ -417,29 +429,38 @@ export async function patchItem(
   return studio.withProjectQueue(dataset.projectId, async () => {
     const row = await studio.readRow<PromptStudioItem>(PromptStudioItem, id, ...args);
     if (!row) throw new PromptStudioNotFoundError(`Unknown item "${id}"`);
-    const now = Date.now();
+    const updatedAt = Math.max(Date.now(), (row.updatedAt ?? 0) + 1);
     const next = new PromptStudioItem({
       ...row,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
-      updatedAt: now,
+      updatedAt,
     });
     const updated = await studio.repo(PromptStudioItem).update(next, ...(args as []));
+    let conflict = false;
     if (patch.text !== undefined) {
       const head = await studio.latestVersion(id, ...args);
-      const staleBase =
+      const staleByVersion =
         patch.baseVersion !== undefined &&
         head !== undefined &&
-        head.number !== patch.baseVersion &&
+        head.number !== patch.baseVersion;
+      const staleByRevision =
+        patch.baseUpdatedAt !== undefined &&
+        head !== undefined &&
+        row.updatedAt !== patch.baseUpdatedAt;
+      const staleBase =
+        (staleByVersion || staleByRevision) &&
+        head !== undefined &&
         (head.body ?? "") !== patch.text;
       if (staleBase && head) {
+        conflict = true;
         await studio.repo(PromptStudioVersion).create(
           new PromptStudioVersion({
             id: `version-${identifier()}`,
             ownerId: id,
             number: head.number + 1,
             body: patch.text,
-            createdAt: now,
-            updatedAt: now,
+            createdAt: updatedAt,
+            updatedAt,
           }),
           ...(args as [])
         );
@@ -447,7 +468,8 @@ export async function patchItem(
         await studio.saveVersionRow(id, patch.text, ...args);
       }
     }
-    return itemView(studio, updated as PromptStudioItem, ...args);
+    const view = await itemView(studio, updated as PromptStudioItem, ...args);
+    return conflict ? { ...view, conflict: true } : view;
   });
 }
 
