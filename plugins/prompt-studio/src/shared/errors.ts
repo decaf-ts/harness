@@ -32,6 +32,13 @@ export class PromptStudioConflictError extends PromptStudioError {
   }
 }
 
+/** Raised when a Prompt Studio request carries a value over its limit (413). */
+export class PromptStudioTooLargeError extends PromptStudioError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PromptStudioTooLargeError", 413);
+  }
+}
+
 /** Raised when a Prompt Studio request has an invalid value or unsupported parameter (422). */
 export class PromptStudioUnprocessableError extends PromptStudioError {
   constructor(msg: string | Error | unknown) {

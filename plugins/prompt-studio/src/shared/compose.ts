@@ -18,6 +18,19 @@ import { setOwnProperty } from "./own.js";
 import { sha256Hex } from "./sha256.js";
 import { substituteTemplate } from "./template.js";
 
+/**
+ * The part of a dataset row composition reads for a data block: its affix and the ids of its
+ * items in item order. An item id absent from `itemIds` means the dataset no longer has it.
+ */
+export interface PromptStudioDatasetData {
+  readonly prefix: string;
+  readonly suffix: string;
+  readonly itemIds: readonly string[];
+}
+
+/** Dataset data by dataset id, for the data blocks of a prompt. */
+export type PromptStudioDatasetDataMap = ReadonlyMap<string, PromptStudioDatasetData>;
+
 /** The part of a version row composition reads (the stored row or a draft text). */
 export interface PromptStudioVersionLike {
   readonly id: string;
@@ -97,14 +110,19 @@ export function versionsFromTexts(
 
 /**
  * @description Compose the frozen sent text, fragments, variables and hash of a prompt
- * @summary Only active, non-muted blocks enter the sent request. A block with no version yet
- * contributes nothing. Variables are substituted into fragment text, a non-empty prompt value
- * winning over a project value of the same name (an empty prompt value is unset). The hash is the
- * SHA-256 of the JSON of `sent`.
+ * @summary Only active, non-muted blocks enter the sent request. A text block with no version yet
+ * contributes nothing; a data block contributes nothing when its dataset is unknown or its active
+ * item is no longer in the dataset. Variables are substituted into text block fragment text, a
+ * non-empty prompt value winning over a project value of the same name (an empty prompt value is
+ * unset). A data block is inserted literally as one whole: the dataset prefix, the active item's
+ * latest text and the suffix, with no variable scanning. The hash is the SHA-256 of the JSON of
+ * `sent`.
  * @param {Pick<PromptStudioPromptView, "messages" | "variables">} prompt - messages and variables.
  * @param {ReadonlyMap<string, PromptStudioVersionLike>} versions - latest version by owner id.
  * @param {PromptStudioVariables} projectVariables - variables of the project.
  * @param {Map<string, string>} [itemNames] - item name by item id, for data blocks.
+ * @param {ReadonlyMap<string, PromptStudioDatasetData>} [datasets] - dataset affix and item ids by
+ * dataset id, for data blocks.
  * @return {ComposedPrompt} the frozen fields.
  * @function composePrompt
  */
@@ -112,7 +130,8 @@ export function composePrompt(
   prompt: Pick<PromptStudioPromptView, "messages" | "variables">,
   versions: ReadonlyMap<string, PromptStudioVersionLike>,
   projectVariables: PromptStudioVariables,
-  itemNames: Map<string, string> = new Map()
+  itemNames: Map<string, string> = new Map(),
+  datasets: PromptStudioDatasetDataMap = new Map()
 ): ComposedPrompt {
   const { values, list: variables } = resolveVariables(
     projectVariables,
@@ -127,10 +146,18 @@ export function composePrompt(
       if (block.muted) continue;
       const version = versions.get(block.activeId);
       if (!version) continue;
-      const refName =
-        block.kind === "data"
-          ? itemNames.get(block.activeId)
-          : block.variants?.find((variant) => variant.id === block.activeId)?.name;
+      let text: string;
+      let refName: string | undefined;
+      if (block.kind === "data") {
+        const dataset = block.datasetId ? datasets.get(block.datasetId) : undefined;
+        if (!dataset || !dataset.itemIds.includes(block.activeId)) continue;
+        // Data items are inserted literally: no `{{name}}` inside them is scanned.
+        text = `${dataset.prefix ?? ""}${version.body ?? ""}${dataset.suffix ?? ""}`;
+        refName = itemNames.get(block.activeId);
+      } else {
+        refName = block.variants?.find((variant) => variant.id === block.activeId)?.name;
+        text = substituteTemplate(version.body ?? "", values);
+      }
       const fragment: PromptStudioFragment = {
         role: message.role,
         blockId: block.id,
@@ -139,7 +166,7 @@ export function composePrompt(
         ...(refName !== undefined ? { refName } : {}),
         versionId: version.id,
         versionNumber: version.number,
-        text: substituteTemplate(version.body ?? "", values),
+        text,
       };
       fragments.push(fragment);
       usedVersionIds.push(version.id);

@@ -14,6 +14,9 @@ import type {
   PromptStudioCompletionView,
   PromptStudioCostTotal,
   PromptStudioDatasetSummary,
+  PromptStudioDatasetView,
+  PromptStudioDeletedCount,
+  PromptStudioItemView,
   PromptStudioMessage,
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
@@ -33,9 +36,24 @@ import { PromptStudioItem } from "../../shared/models/PromptStudioItem.js";
 import { PromptStudioProject } from "../../shared/models/PromptStudioProject.js";
 import { PromptStudioPrompt } from "../../shared/models/PromptStudioPrompt.js";
 import { PromptStudioVersion } from "../../shared/models/PromptStudioVersion.js";
-import { composePrompt, type ComposedPrompt } from "../../shared/compose.js";
+import {
+  composePrompt,
+  type ComposedPrompt,
+  type PromptStudioDatasetData,
+} from "../../shared/compose.js";
 import { setOwnProperty } from "../../shared/own.js";
 import { templateVarNames } from "../../shared/template.js";
+import {
+  createDataset,
+  createItem,
+  deleteDataset,
+  deleteDatasetItems,
+  deleteItem,
+  getDataset,
+  listDatasets,
+  patchDataset,
+  patchItem,
+} from "./datasets.js";
 import {
   cloneJson,
   isPlainObject,
@@ -127,15 +145,15 @@ export class PromptStudioService extends Service {
     return run;
   }
 
-  private repo(model: any): ModelService<any> {
+  repo(model: any): ModelService<any> {
     return ModelService.forModel<any, ModelService<any>>(model);
   }
 
-  private async select<M>(model: any, ...args: any[]): Promise<M[]> {
+  async select<M>(model: any, ...args: any[]): Promise<M[]> {
     return (await this.repo(model).select().execute(...(args as []))) as M[];
   }
 
-  private async readRow<M>(model: any, id: string, ...args: any[]): Promise<M | undefined> {
+  async readRow<M>(model: any, id: string, ...args: any[]): Promise<M | undefined> {
     try {
       return (await this.repo(model).read(id, ...(args as []))) as M;
     } catch (error: unknown) {
@@ -149,7 +167,7 @@ export class PromptStudioService extends Service {
     }
   }
 
-  private async deleteRow(model: any, id: string, ...args: any[]): Promise<void> {
+  async deleteRow(model: any, id: string, ...args: any[]): Promise<void> {
     try {
       await this.repo(model).delete(id, ...(args as []));
     } catch (error: unknown) {
@@ -775,7 +793,7 @@ export class PromptStudioService extends Service {
     }
   }
 
-  private async saveVersionRow(
+  async saveVersionRow(
     ownerId: string,
     body: string,
     ...args: any[]
@@ -873,81 +891,70 @@ export class PromptStudioService extends Service {
     projectId: string,
     ...args: MaybeContextualArg<any>[]
   ): Promise<PromptStudioDatasetSummary[]> {
-    await this.logCtx(args, "listDatasets", true);
-    await this.ensureProject(projectId, ...args);
-    const datasets = (
-      await this.select<PromptStudioDataset>(PromptStudioDataset, ...args)
-    )
-      .filter((dataset) => dataset.projectId === projectId)
-      .sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
-    const items = await this.select<PromptStudioItem>(PromptStudioItem, ...args);
-    return datasets.map((dataset) => ({
-      id: dataset.id,
-      projectId: dataset.projectId,
-      name: dataset.name,
-      prefix: dataset.prefix ?? "",
-      suffix: dataset.suffix ?? "",
-      createdAt: dataset.createdAt,
-      updatedAt: dataset.updatedAt,
-      itemCount: items.filter((item) => item.datasetId === dataset.id).length,
-    }));
+    return listDatasets(this, projectId, ...args);
   }
 
-  /** Create a dataset (used by spec 3 and by tests). */
   async createDataset(
     projectId: string,
-    input: { name: string; prefix?: string; suffix?: string },
+    input: unknown,
     ...args: MaybeContextualArg<any>[]
-  ): Promise<PromptStudioDataset> {
-    await this.logCtx(args, "createDataset", true);
-    await this.ensureProject(projectId, ...args);
-    const now = Date.now();
-    return this.repo(PromptStudioDataset).create(
-      new PromptStudioDataset({
-        id: `dataset-${identifier()}`,
-        projectId,
-        name: input.name,
-        prefix: input.prefix ?? "",
-        suffix: input.suffix ?? "",
-        createdAt: now,
-        updatedAt: now,
-      }),
-      ...(args as [])
-    );
+  ): Promise<PromptStudioDatasetView> {
+    return createDataset(this, projectId, input, ...args);
   }
 
-  /** Create an item of a dataset and its first empty version. */
+  async getDataset(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDatasetView> {
+    return getDataset(this, id, ...args);
+  }
+
+  async patchDataset(
+    id: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDatasetView> {
+    return patchDataset(this, id, input, ...args);
+  }
+
+  async deleteDataset(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    return deleteDataset(this, id, ...args);
+  }
+
+  async deleteDatasetItems(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDeletedCount> {
+    return deleteDatasetItems(this, id, ...args);
+  }
+
   async createItem(
     datasetId: string,
-    input: { name?: string; order?: number },
+    input: unknown,
     ...args: MaybeContextualArg<any>[]
-  ): Promise<PromptStudioItem> {
-    await this.logCtx(args, "createItem", true);
-    const dataset = await this.readRow<PromptStudioDataset>(
-      PromptStudioDataset,
-      datasetId,
-      ...args
-    );
-    if (!dataset) {
-      throw new PromptStudioNotFoundError(`Unknown dataset "${datasetId}"`);
-    }
-    const id = `item-${identifier()}`;
-    const now = Date.now();
-    const item = await this.repo(PromptStudioItem).create(
-      new PromptStudioItem({
-        id,
-        datasetId,
-        ...(input.name !== undefined ? { name: input.name } : {}),
-        order: input.order ?? 0,
-        createdAt: now,
-        updatedAt: now,
-      }),
-      ...(args as [])
-    );
-    await this.saveVersionRow(item.id, "", ...(args as []));
-    return item;
+  ): Promise<PromptStudioItemView> {
+    return createItem(this, datasetId, input, ...args);
   }
 
+  async patchItem(
+    id: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioItemView> {
+    return patchItem(this, id, input, ...args);
+  }
+
+  async deleteItem(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    return deleteItem(this, id, ...args);
+  }
+
+  /** Item names by item id, for data block fragments. */
   async itemNames(ids: string[], ...args: any[]): Promise<Map<string, string>> {
     const wanted = new Set(ids);
     const items = (await this.select<PromptStudioItem>(PromptStudioItem, ...args)).filter(
@@ -960,6 +967,7 @@ export class PromptStudioService extends Service {
     return names;
   }
 
+  /** Alias of {@link versionsForOwners} kept for the run service and the tests. */
   async versionsFor(ownerIds: string[], ...args: any[]): Promise<Map<string, PromptStudioVersion>> {
     return this.versionsForOwners(ownerIds, ...args);
   }
@@ -1311,6 +1319,37 @@ export class PromptStudioService extends Service {
     }));
   }
 
+  /**
+   * @description Affix and item ids of datasets, for composing data blocks
+   * @summary Items of each dataset are listed in item order (top first).
+   * @param {string[]} datasetIds - dataset ids referenced by data blocks.
+   * @param {...any} args - trailing decaf contextual arguments.
+   * @return {Promise<Map<string, PromptStudioDatasetData>>} data by dataset id; an unknown id is absent.
+   */
+  async datasetData(
+    datasetIds: string[],
+    ...args: any[]
+  ): Promise<Map<string, PromptStudioDatasetData>> {
+    const wanted = new Set((datasetIds ?? []).filter((id) => typeof id === "string" && id.length));
+    const map = new Map<string, PromptStudioDatasetData>();
+    if (!wanted.size) return map;
+    const datasets = (
+      await this.select<PromptStudioDataset>(PromptStudioDataset, ...args)
+    ).filter((dataset) => wanted.has(dataset.id));
+    const items = await this.select<PromptStudioItem>(PromptStudioItem, ...args);
+    for (const dataset of datasets) {
+      map.set(dataset.id, {
+        prefix: dataset.prefix ?? "",
+        suffix: dataset.suffix ?? "",
+        itemIds: items
+          .filter((item) => item.datasetId === dataset.id)
+          .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
+          .map((item) => item.id),
+      });
+    }
+    return map;
+  }
+
   /** Compose a prompt inside the project queue and freeze the completion fields. */
   async composeAndCreate(
     promptId: string,
@@ -1338,10 +1377,20 @@ export class PromptStudioService extends Service {
           )
         ),
       ];
+      const datasetIds = [
+        ...new Set(
+          (current.messages ?? []).flatMap((message) =>
+            (message.blocks ?? [])
+              .filter((block) => block.kind === "data" && block.datasetId)
+              .map((block) => block.datasetId as string)
+          )
+        ),
+      ];
       const versions = await this.versionsForOwners(activeIds);
       const projectVariables = await this.projectVariables(current.projectId);
       const itemNames = await this.itemNames(dataIds);
-      const composed = composePrompt(current, versions, projectVariables, itemNames);
+      const datasets = await this.datasetData(datasetIds);
+      const composed = composePrompt(current, versions, projectVariables, itemNames, datasets);
       return build(current, composed);
     });
   }

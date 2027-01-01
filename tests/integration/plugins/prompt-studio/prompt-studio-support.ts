@@ -316,3 +316,136 @@ export async function startFakeLlm(): Promise<FakeLlm> {
     },
   };
 }
+
+/** Creates a dataset under a project and answers its view. */
+export async function createDataset(
+  baseUrl: string,
+  projectId: string,
+  body: unknown = {}
+): Promise<any> {
+  const created = await api(
+    baseUrl,
+    "POST",
+    `/prompt-studio/projects/${projectId}/datasets`,
+    body
+  );
+  if (created.status !== 201) {
+    throw new Error(`dataset create failed: ${created.status} ${created.text}`);
+  }
+  return created.body;
+}
+
+/** Adds an item to a dataset and answers its view. */
+export async function addDatasetItem(
+  baseUrl: string,
+  datasetId: string,
+  body: unknown = {}
+): Promise<any> {
+  const created = await api(baseUrl, "POST", `/prompt-studio/datasets/${datasetId}/items`, body);
+  if (created.status !== 201) {
+    throw new Error(`item create failed: ${created.status} ${created.text}`);
+  }
+  return created.body;
+}
+
+/** Reads a dataset view. */
+export async function readDataset(baseUrl: string, id: string): Promise<any> {
+  const response = await api(baseUrl, "GET", `/prompt-studio/datasets/${id}`);
+  if (response.status !== 200) {
+    throw new Error(`dataset read failed: ${response.status} ${response.text}`);
+  }
+  return response.body;
+}
+
+/** Reads a prompt view. */
+export async function readPrompt(baseUrl: string, id: string): Promise<any> {
+  const response = await api(baseUrl, "GET", `/prompt-studio/prompts/${id}`);
+  if (response.status !== 200) {
+    throw new Error(`prompt read failed: ${response.status} ${response.text}`);
+  }
+  return response.body;
+}
+
+/** PATCHes a prompt with its current revision (and optional extra body). */
+export async function patchPromptBody(
+  baseUrl: string,
+  id: string,
+  body: Record<string, unknown>
+): Promise<any> {
+  const current = await readPrompt(baseUrl, id);
+  const patched = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${id}`, {
+    revision: current.revision,
+    ...body,
+  });
+  if (patched.status !== 200) {
+    throw new Error(`prompt patch failed: ${patched.status} ${patched.text}`);
+  }
+  return patched.body;
+}
+
+/**
+ * Creates a prompt with a system message (empty) and a user message holding a text block plus a
+ * data block over the dataset. Answers the prompt fixture, the text variant id and the data block.
+ */
+export async function promptWithDataBlock(
+  baseUrl: string,
+  projectId: string,
+  datasetId: string,
+  items: Array<{ id: string }>,
+  options: {
+    provider?: string;
+    model?: string;
+    text?: string;
+    activeId?: string;
+    name?: string;
+    textBlocks?: Array<{ id: string; activeId: string; variants: Array<{ id: string; name?: string }> }>;
+  } = {}
+): Promise<{ id: string; dataBlockId: string; textVariantId: string }> {
+  const fixture = await createPrompt(
+    baseUrl,
+    projectId,
+    options.name ?? `Prompt ${Math.random().toString(36).slice(2, 8)}`
+  );
+  const textVariantId = fixture.variantId;
+  const texts: Record<string, string> = { [textVariantId]: options.text ?? "Hello" };
+  const extraBlocks = (options.textBlocks ?? []).map((block) => {
+    for (const variant of block.variants) texts[variant.id] = texts[variant.id] ?? "";
+    return {
+      id: block.id,
+      kind: "text" as const,
+      muted: false,
+      activeId: block.activeId,
+      variants: block.variants,
+    };
+  });
+  await patchPromptBody(baseUrl, fixture.id, {
+    provider: options.provider ?? "mock",
+    model: options.model ?? "mock-model",
+    messages: [
+      { role: "system", blocks: [] },
+      {
+        role: "user",
+        blocks: [
+          ...extraBlocks,
+          {
+            id: "text-block",
+            kind: "text",
+            muted: false,
+            activeId: textVariantId,
+            variants: [{ id: textVariantId }],
+          },
+          {
+            id: "data-block",
+            kind: "data",
+            datasetId,
+            muted: false,
+            activeId: options.activeId ?? items[0]?.id ?? "item-missing",
+            variants: [],
+          },
+        ],
+      },
+    ],
+    texts,
+  });
+  return { id: fixture.id, dataBlockId: "data-block", textVariantId };
+}

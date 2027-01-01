@@ -208,3 +208,150 @@ export function validateTexts(value: unknown): Record<string, string> {
   }
   return out;
 }
+
+/** Dataset fields accepted on create and patch. */
+export interface PromptStudioDatasetInput {
+  name?: string;
+  prefix?: string;
+  suffix?: string;
+}
+
+function rejectUnknownKeys(
+  source: Record<string, unknown>,
+  allowed: readonly string[],
+  what: string
+): void {
+  for (const key of Object.keys(source)) {
+    if (!allowed.includes(key)) {
+      throw new PromptStudioValidationError(`${what} does not take "${key}"`);
+    }
+  }
+}
+
+/**
+ * @description Validate the body of `POST /prompt-studio/projects/:projectId/datasets`
+ * @summary Only `name` is accepted; an absent body or name creates a default dataset. An unknown
+ * field, a non-string name, a blank name or a name longer than 200 characters answers `400`.
+ * @param {unknown} input - the request body.
+ * @return {PromptStudioDatasetInput} the validated fields.
+ * @function validateDatasetCreateInput
+ */
+export function validateDatasetCreateInput(input: unknown): PromptStudioDatasetInput {
+  const body = input === undefined || input === null ? {} : input;
+  if (!isPlainObject(body)) {
+    throw new PromptStudioValidationError("The request body must be an object");
+  }
+  rejectUnknownKeys(body, ["name"], "The dataset body");
+  const name = validateName(body.name, false);
+  return name === undefined ? {} : { name };
+}
+
+/**
+ * @description Validate the body of `PATCH /prompt-studio/datasets/:id`
+ * @summary Accepts `name`, `prefix` and `suffix`; an unknown field, a non-string field, a blank
+ * name or a name longer than 200 characters answers `400`.
+ * @param {unknown} input - the request body.
+ * @return {PromptStudioDatasetInput} the validated fields.
+ * @function validateDatasetPatchInput
+ */
+export function validateDatasetPatchInput(input: unknown): PromptStudioDatasetInput {
+  if (!isPlainObject(input)) {
+    throw new PromptStudioValidationError("The request body must be an object");
+  }
+  rejectUnknownKeys(input, ["name", "prefix", "suffix"], "The dataset body");
+  const out: PromptStudioDatasetInput = {};
+  if (input.name !== undefined) out.name = validateName(input.name, true)!;
+  for (const key of ["prefix", "suffix"] as const) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== "string") {
+      throw new PromptStudioValidationError(`${key} must be a string`);
+    }
+    out[key] = input[key] as string;
+  }
+  return out;
+}
+
+/** Item fields accepted on create. */
+export interface PromptStudioItemCreateInput {
+  text?: string;
+  name?: string;
+}
+
+/** Item fields accepted on patch. */
+export interface PromptStudioItemPatchInput extends PromptStudioItemCreateInput {
+  baseVersion?: number;
+}
+
+function validateItemName(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    throw new PromptStudioValidationError("name must be a string");
+  }
+  if (value.length > PROMPT_STUDIO_LIMITS.nameMax) {
+    throw new PromptStudioValidationError(
+      `name must be at most ${PROMPT_STUDIO_LIMITS.nameMax} characters`
+    );
+  }
+  return value;
+}
+
+function validateItemText(value: unknown): string | undefined {
+  if (value === undefined) return undefined;
+  if (typeof value !== "string") {
+    throw new PromptStudioValidationError("text must be a string");
+  }
+  return value;
+}
+
+/**
+ * @description Validate the body of `POST /prompt-studio/datasets/:id/items`
+ * @summary Accepts `text` and `name`; a non-string field or an unknown field answers `400`.
+ * @param {unknown} input - the request body.
+ * @return {PromptStudioItemCreateInput} the validated fields.
+ * @function validateItemCreateInput
+ */
+export function validateItemCreateInput(input: unknown): PromptStudioItemCreateInput {
+  const body = input === undefined || input === null ? {} : input;
+  if (!isPlainObject(body)) {
+    throw new PromptStudioValidationError("The request body must be an object");
+  }
+  rejectUnknownKeys(body, ["text", "name"], "The item body");
+  const out: PromptStudioItemCreateInput = {};
+  const text = validateItemText(body.text);
+  if (text !== undefined) out.text = text;
+  const name = validateItemName(body.name);
+  if (name !== undefined) out.name = name;
+  return out;
+}
+
+/**
+ * @description Validate the body of `PATCH /prompt-studio/items/:id`
+ * @summary Accepts `text`, `name` and the optional `baseVersion` (the head version number the
+ * editor was based on); a non-string text or name, a `baseVersion` that is not a positive integer
+ * or an unknown field answers `400`.
+ * @param {unknown} input - the request body.
+ * @return {PromptStudioItemPatchInput} the validated fields.
+ * @function validateItemPatchInput
+ */
+export function validateItemPatchInput(input: unknown): PromptStudioItemPatchInput {
+  if (!isPlainObject(input)) {
+    throw new PromptStudioValidationError("The request body must be an object");
+  }
+  rejectUnknownKeys(input, ["text", "name", "baseVersion"], "The item body");
+  const out: PromptStudioItemPatchInput = {};
+  const text = validateItemText(input.text);
+  if (text !== undefined) out.text = text;
+  const name = validateItemName(input.name);
+  if (name !== undefined) out.name = name;
+  if (input.baseVersion !== undefined) {
+    if (
+      typeof input.baseVersion !== "number" ||
+      !Number.isInteger(input.baseVersion) ||
+      input.baseVersion < 1
+    ) {
+      throw new PromptStudioValidationError("baseVersion must be a positive integer");
+    }
+    out.baseVersion = input.baseVersion;
+  }
+  return out;
+}

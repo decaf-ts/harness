@@ -23,4 +23,6 @@ export const PROMPT_STUDIO_LIMITS = {
   completionsPageMax: 100,
   maxStop: 4,
   maxRequests: null,
+  datasetItemsMax: 500,
+  itemTextMax: 200000,
 } as const;

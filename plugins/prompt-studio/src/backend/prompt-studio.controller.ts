@@ -13,8 +13,13 @@ import {
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import type {
+  PromptStudioBatchCancelView,
+  PromptStudioBatchView,
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
+  PromptStudioDatasetView,
+  PromptStudioDeletedCount,
+  PromptStudioItemView,
   PromptStudioModelInfo,
   PromptStudioPromptView,
   PromptStudioPromptSummary,
@@ -78,6 +83,77 @@ export class PromptStudioController {
     @Param("projectId") projectId: string
   ): Promise<PromptStudioDatasetSummary[]> {
     return studio().listDatasets(projectId);
+  }
+
+  @Post("projects/:projectId/datasets")
+  createDataset(
+    @Param("projectId") projectId: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioDatasetView> {
+    return studio().createDataset(projectId, body);
+  }
+
+  @Get("datasets/:id")
+  getDataset(@Param("id") id: string): Promise<PromptStudioDatasetView> {
+    return studio().getDataset(id);
+  }
+
+  @Patch("datasets/:id")
+  patchDataset(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioDatasetView> {
+    return studio().patchDataset(id, body);
+  }
+
+  @Delete("datasets/:id/items")
+  deleteDatasetItems(
+    @Param("id") id: string
+  ): Promise<PromptStudioDeletedCount> {
+    return studio().deleteDatasetItems(id);
+  }
+
+  @Delete("datasets/:id")
+  @HttpCode(204)
+  async deleteDataset(@Param("id") id: string): Promise<void> {
+    await studio().deleteDataset(id);
+  }
+
+  @Post("datasets/:id/items")
+  createItem(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioItemView> {
+    return studio().createItem(id, body);
+  }
+
+  @Patch("items/:id")
+  patchItem(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioItemView> {
+    return studio().patchItem(id, body);
+  }
+
+  @Delete("items/:id")
+  @HttpCode(204)
+  async deleteItem(@Param("id") id: string): Promise<void> {
+    await studio().deleteItem(id);
+  }
+
+  @Post("prompts/:id/batches")
+  @HttpCode(202)
+  createBatch(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioBatchView> {
+    return runs().createBatch(id, body);
+  }
+
+  @Post("batches/:id/cancel")
+  @HttpCode(200)
+  cancelBatch(@Param("id") id: string): Promise<PromptStudioBatchCancelView> {
+    return runs().cancelBatch(id);
   }
 
   @Get("prompts/:id")

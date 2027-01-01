@@ -127,6 +127,51 @@ export interface PromptStudioDatasetSummary {
   itemCount: number;
 }
 
+/** One item of a dataset, with its latest text and head version number. */
+export interface PromptStudioItemView {
+  id: string;
+  datasetId: string;
+  name?: string;
+  order: number;
+  text: string;
+  /** Head version number (1 when the item has no version yet). */
+  version: number;
+  createdAt: number;
+  updatedAt: number;
+}
+
+/** One prompt that uses a dataset in a data block. */
+export interface PromptStudioDatasetPromptRef {
+  id: string;
+  name: string;
+}
+
+/** One dataset with its items, token statistics and the prompts using it. */
+export interface PromptStudioDatasetView extends PromptStudioDatasetSummary {
+  items: PromptStudioItemView[];
+  /** Average token count of the latest item texts, rounded. */
+  averageTokenCount: number;
+  /** Median token count of the latest item texts. */
+  medianTokenCount: number;
+  prompts: PromptStudioDatasetPromptRef[];
+}
+
+/** Deleted rows count answered by `DELETE /prompt-studio/datasets/:id/items`. */
+export interface PromptStudioDeletedCount {
+  deleted: number;
+}
+
+/** Answer of `POST /prompt-studio/prompts/:id/batches`. */
+export interface PromptStudioBatchView {
+  batchId: string;
+  completions: PromptStudioCompletionView[];
+}
+
+/** Answer of `POST /prompt-studio/batches/:id/cancel`. */
+export interface PromptStudioBatchCancelView {
+  cancelled: number;
+}
+
 export interface PromptStudioCompletionView {
   id: string;
   projectId: string;
