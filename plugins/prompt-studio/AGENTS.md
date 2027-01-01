@@ -58,9 +58,11 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   keymap, never inserting a newline). Text, message and prompt-variable PATCHes carry the prompt
   `revision`; the workspace keeps one draft per prompt id that owns the whole document (messages,
   texts, variables) and its last server-confirmed copy: every structural edit autosaves in the
-  same serialized queue and a server answer or reload never drops a local change. A `{{name}}` the
-  project defines does not create a prompt variable (an explicit non-empty prompt value still
-  wins); variables named `__proto__` stay own entries everywhere.
+  same serialized queue and a server answer or reload never drops a local change; a document save
+  refused with `409` is retried once at the merged revision, duplicate waits for the pending saves,
+  and the last clicked prompt wins. A `{{name}}` the project defines does not create a prompt
+  variable (an explicit non-empty prompt value still wins; the variable popover offers "Override in
+  prompt" for it); variables named `__proto__` stay own entries everywhere.
 - `src/shared/template.ts` is the one variable scanner (`{{name}}`, `[A-Za-z_][A-Za-z0-9_]{0,63}`,
   `\{{name}}` literal, unclosed group ends at a newline, own properties only) used by highlight
   (`variable-popover`, CodeMirror extensions loaded lazily), completion, composition

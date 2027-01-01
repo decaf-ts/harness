@@ -3,8 +3,9 @@
  * @description Side menu of Prompt Studio: project, search, prompts and datasets.
  * @summary Composes the library list, searchbar and core menu. Lists the prompts and datasets
  * of the chosen project with their counts, keeps only the names matching the search ignoring
- * case, creates prompts, and runs rename, duplicate and delete (with a confirmation window)
- * through the plugin transport. Only the confirmed delete sends `DELETE`.
+ * case, creates prompts, emits `duplicateEvent` for Duplicate (the owner waits for pending saves
+ * and copies), and runs rename and delete (with a confirmation window) through the plugin
+ * transport. Only the confirmed delete sends `DELETE`.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -125,7 +126,9 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly newPromptEvent = output<void>();
   /** Emitted when a prompt row is opened. */
   readonly openPromptEvent = output<string>();
-  /** Emitted after a prompt was created, renamed, duplicated or deleted. */
+  /** Emitted when Duplicate is chosen: the owner duplicates after its pending saves settle. */
+  readonly duplicateEvent = output<string>();
+  /** Emitted after a prompt was created, renamed or deleted. */
   readonly changedEvent = output<void>();
   /** Emitted with the prompt deleted. */
   readonly deletedEvent = output<string>();
@@ -158,8 +161,6 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   protected readonly deleteOpen = signal(false);
   /** Refusals shown in the delete window. */
   protected readonly deleteError = signal<string | null>(null);
-  /** A duplicate or other action failure. */
-  protected readonly actionError = signal<string | null>(null);
   /** Whether a request is in flight. */
   protected readonly busy = signal(false);
 
@@ -275,7 +276,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       return;
     }
     if (item.id === "duplicate") {
-      void this.duplicate(open.id);
+      this.duplicateEvent.emit(open.id);
       return;
     }
     if (item.id === "delete") {
@@ -324,22 +325,6 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     this.renameOpen.set(false);
     this.renameTarget.set(null);
     this.renameError.set(null);
-  }
-
-  /** Copies the chosen prompt. */
-  protected async duplicate(id: string): Promise<void> {
-    this.actionError.set(null);
-    this.busy.set(true);
-    try {
-      await this.transport.duplicatePrompt(id);
-      this.changedEvent.emit();
-    } catch (error) {
-      this.actionError.set(
-        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
-      );
-    } finally {
-      this.busy.set(false);
-    }
   }
 
   /** Confirms the delete of the chosen prompt. */

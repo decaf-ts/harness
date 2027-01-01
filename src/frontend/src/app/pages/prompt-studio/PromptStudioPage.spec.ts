@@ -258,16 +258,20 @@ describe("PromptStudioPage", () => {
       const user = await blockEditor("user-block");
       const system = await blockEditor("sys-block");
       setBlockText(user, "Typed while stale");
-      transport["getPrompt"].mockResolvedValueOnce({
+      const reloaded = {
         ...VIEW,
         name: "Reloaded",
         revision: 2,
         texts: { "sys-v1": "Server system", "user-v1": "Server user" },
-      });
-      transport["patchPrompt"].mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
+      };
+      transport["getPrompt"].mockResolvedValue(reloaded);
+      transport["patchPrompt"]
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"))
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
       await vi.waitFor(() => {
         fixture.detectChanges();
+        expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2);
         expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
       }, 4000);
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
@@ -275,7 +279,6 @@ describe("PromptStudioPage", () => {
       );
       expect(user.state.doc.toString()).toBe("Typed while stale");
       expect(system.state.doc.toString()).toBe("Server system");
-      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
 
     it("keeps the typed system text of a prompt on a 409 stale revision [C80]", async () => {
@@ -283,16 +286,20 @@ describe("PromptStudioPage", () => {
       const system = await blockEditor("sys-block");
       const user = await blockEditor("user-block");
       setBlockText(system, "System typed");
-      transport["getPrompt"].mockResolvedValueOnce({
+      const reloaded = {
         ...VIEW,
         name: "Reloaded",
         revision: 2,
         texts: { "sys-v1": "Server system", "user-v1": "Server user" },
-      });
-      transport["patchPrompt"].mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
+      };
+      transport["getPrompt"].mockResolvedValue(reloaded);
+      transport["patchPrompt"]
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"))
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
       await vi.waitFor(() => {
         fixture.detectChanges();
+        expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2);
         expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
       }, 4000);
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
@@ -300,7 +307,6 @@ describe("PromptStudioPage", () => {
       );
       expect(system.state.doc.toString()).toBe("System typed");
       expect(user.state.doc.toString()).toBe("Server user");
-      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
 
     it("shows the new completion state from the update source PromptStudio without reload [C88]", async () => {

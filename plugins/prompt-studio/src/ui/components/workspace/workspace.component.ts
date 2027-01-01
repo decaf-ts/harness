@@ -13,11 +13,13 @@
  * the same value on both sides. One PATCH per prompt runs at a time addressed to that prompt id
  * with its latest revision; a document save reads the current draft when the request is sent, so a
  * save queued behind a `409` reload carries the merged document. A `409` stale revision reloads the
- * prompt and keeps the local changes.
- * Opening another prompt flushes pending text first. The workspace follows the address
- * (`/studio/prompts/:promptId`) on every navigation, so what is shown always matches the URL and
- * only one workspace stays mounted. An unknown or deleted prompt shows a not-found state with the
- * default project loaded.
+ * prompt and keeps the local changes, then retries a document save once at the merged revision.
+ * Opening another prompt flushes pending text first, and the last open wins: an earlier open still
+ * waiting for a pending save or a slow answer drops its late result. Duplicating a prompt waits for
+ * the pending saves of the open prompt first, so the copy carries what the screen shows. The
+ * workspace follows the address (`/studio/prompts/:promptId`) on every navigation, so what is shown
+ * always matches the URL and only one workspace stays mounted. An unknown or deleted prompt shows a
+ * not-found state with the default project loaded.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -185,6 +187,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly stateById = new Map<string, IPromptDraft>();
   /** Save queue of every prompt id with a PATCH in flight or waiting. */
   private readonly queues = new Map<string, IPatchQueue>();
+  /** Ticket of the last open request: a stale open drops its late result so the last click wins. */
+  private openToken = 0;
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
   protected readonly costs = computed<PromptStudioCost[]>(() =>
@@ -330,6 +334,23 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     void this.refreshProject();
   }
 
+  /**
+   * Duplicates a prompt after the pending saves of the open prompt settle, so the copy carries
+   * what the screen shows instead of the server state from before those saves.
+   */
+  protected async handleDuplicate(id: string): Promise<void> {
+    if (!(await this.flushPending())) return;
+    this.actionError.set(null);
+    try {
+      await this.transport.duplicatePrompt(id);
+      await this.refreshProject();
+    } catch (error) {
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
+    }
+  }
+
   protected handleDeleted(id: string): void {
     this.prompts.update((rows) => rows.filter((row) => row.id !== id));
     this.stateById.delete(id);
@@ -427,9 +448,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     options: { fromRoute?: boolean } = {}
   ): Promise<boolean> {
     if (!id) return false;
+    // Every open takes a ticket: while an earlier open waits for a pending save or a slow answer,
+    // a newer click (Alpha, Beta, Alpha) is the one that stays on screen.
+    const ticket = ++this.openToken;
     if (this.selectedId() && this.selectedId() !== id) {
       if (!(await this.flushPending())) return false;
+      if (ticket !== this.openToken) return false;
     }
+    if (ticket !== this.openToken) return false;
     const previousId = this.selectedId();
     this.selectedId.set(id);
     this.notFound.set(false);
@@ -437,7 +463,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.actionError.set(null);
     try {
       const view = initial ?? (await this.transport.getPrompt(id));
-      if (this.selectedId() !== id) return false;
+      if (ticket !== this.openToken || this.selectedId() !== id) return false;
       const existing = this.stateById.get(id);
       if (existing) {
         this.mergeServerView(existing, view, { keepDrafts: true, keepFields: true });
@@ -449,12 +475,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       if (view.projectId && view.projectId !== this.projectId()) {
         this.projectId.set(view.projectId);
         await this.loadProject(view.projectId);
+        if (ticket !== this.openToken) return false;
       }
       this.subscribeUpdates(id);
       this.completionPage.set(1);
       await this.loadCompletions(id, 1);
       return true;
     } catch (error) {
+      if (ticket !== this.openToken) return false;
       if (this.selectedId() === id) {
         if (error instanceof PromptStudioRequestError && error.status === 404) {
           this.stopUpdates?.();
@@ -790,10 +818,10 @@ export class DcfHarnessPromptStudioWorkspaceComponent
             if (error instanceof PromptStudioRequestError && error.status === 409) {
               if (this.selectedId() === id) this.stale.set(true);
               await this.reloadPrompt(id, true);
-              // A structural edit refused as stale is sent once more with the merged document,
-              // rebuilt from the draft, so the edit the screen already shows is stored without a
-              // second Save press.
-              if (!retried && queued.structural) {
+              // A document save refused as stale (a structural edit, typed text or prompt
+              // variables) is sent once more with the merged document, rebuilt from the draft, so
+              // the edit the screen already shows is stored without a second Save press.
+              if (!retried && (queued.structural || queued.document)) {
                 retried = true;
                 if (this.selectedId() === id) this.syncSelected();
                 continue;
@@ -1067,6 +1095,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   private clearSelection(): void {
+    this.openToken += 1;
     this.stopUpdates?.();
     this.stopUpdates = null;
     this.selectedId.set("");

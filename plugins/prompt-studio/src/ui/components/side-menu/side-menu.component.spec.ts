@@ -179,10 +179,13 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     );
     await until(() => expect(changed.length).toBe(1));
 
+    const duplicated: string[] = [];
+    fixture.componentInstance.duplicateEvent.subscribe((id) => duplicated.push(id));
     await openMenu("p1");
     byTestId("prompt-studio-prompt-menu-duplicate")!.click();
-    await until(() => expect(transport["duplicatePrompt"]).toHaveBeenCalledWith("p1"));
-    await until(() => expect(changed.length).toBe(2));
+    await until(() => expect(duplicated).toEqual(["p1"]));
+    expect(transport["duplicatePrompt"]).not.toHaveBeenCalled();
+    expect(changed.length).toBe(1);
 
     const deleted: string[] = [];
     fixture.componentInstance.deletedEvent.subscribe((id) => deleted.push(id));

@@ -20,7 +20,10 @@ names offered while typing `{{` in a block editor.
 - Prompt and project marks use distinct theme classes from `theme.ts` with a `dark:` pair; both
   pairs contrast at 4.5:1 or more in light and dark (proved in the spec).
 - The prompt scope wins over the project scope for a name in both.
-- Pressing a highlighted variable opens the value field; Save emits `valueChange`.
+- Pressing a highlighted variable opens the value field; Save emits `valueChange` in the scope
+  shown. For a project-scoped variable the edit offers "Override in prompt": the scope badge
+  switches to Prompt and Save emits `{ scope: "prompt" }`, so a name the project defines gets a
+  prompt value that wins (a non-empty prompt value is kept by the server).
 
 ## Contract spec
 

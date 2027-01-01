@@ -9,8 +9,8 @@ Project select, search field, prompts and datasets of the chosen project. Compos
 - Inputs: `projects` (`ProjectView[]`), `projectId`, `prompts` (`PromptStudioPromptSummary[]`),
   `datasets` (`PromptStudioDatasetSummary[]`), `selectedPromptId`, `loading`, `error`, plus the
   component contract inputs (`theme`, `className`, `uid`, `locale`, `refreshing`, `enableDarkMode`).
-- Outputs: `projectChange(id)`, `newPromptEvent`, `openPromptEvent(id)`, `changedEvent`
-  (after a rename, duplicate or delete), `deletedEvent(id)`.
+- Outputs: `projectChange(id)`, `newPromptEvent`, `openPromptEvent(id)`, `duplicateEvent(id)`
+  (Duplicate chosen), `changedEvent` (after a rename or delete), `deletedEvent(id)`.
 
 ## Behaviour contracts
 
@@ -18,8 +18,8 @@ Project select, search field, prompts and datasets of the chosen project. Compos
   only rows whose name contains the text, ignoring case (`noMatch` when the section empties).
 - "New Prompt" emits `newPromptEvent`; the owner creates the prompt.
 - Each prompt row menu offers Rename, Duplicate and Delete. Rename reads the prompt (`getPrompt`)
-  for its current revision before `patchPrompt`, Duplicate calls `duplicatePrompt`; both emit
-  `changedEvent`. Delete opens
+  for its current revision before `patchPrompt` and emits `changedEvent`; Duplicate emits
+  `duplicateEvent` and the owner calls `duplicatePrompt` once its pending saves settle. Delete opens
   a confirmation window first: only the confirmed button sends `DELETE`, then emits `deletedEvent`
   and `changedEvent`.
 - **Do not regress:** the core menu emits `closeEvent` before `selectEvent`; the selected prompt is

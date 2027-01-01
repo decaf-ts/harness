@@ -9271,6 +9271,9 @@
       "deletedEvent": {
         "type": "string"
       },
+      "duplicateEvent": {
+        "type": "string"
+      },
       "localeChange": {
         "type": "string"
       },

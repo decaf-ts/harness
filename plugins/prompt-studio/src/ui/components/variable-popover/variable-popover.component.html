@@ -40,7 +40,7 @@
         >
         <span [class]="resolvedTheme().scope" data-testid="prompt-studio-variable-scope">
           <ngx-decaf-badge fill="light" color="primary">{{
-            scopeKey(current.scope) | translate
+            scopeKey(effectiveScope()) | translate
           }}</ngx-decaf-badge>
         </span>
       </div>
@@ -57,6 +57,17 @@
           ></ngx-decaf-input>
         </div>
         <div [class]="resolvedTheme().actions">
+          @if (current.scope === "project" && !overridePrompt()) {
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              label="harness.promptStudio.variables.overridePrompt"
+              [disabled]="saving()"
+              data-testid="prompt-studio-variable-override"
+              (clickEvent)="override()"
+            ></ngx-decaf-button>
+          }
           <ngx-decaf-button
             type="button"
             fill="outline"

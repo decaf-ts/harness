@@ -61,6 +61,7 @@ interface IMountOptions {
   routePrompt?: string;
   prompts?: ReturnType<typeof promptStudioSummary>[];
   promptViews?: Record<string, ReturnType<typeof promptStudioPrompt>>;
+  projectVariables?: Record<string, Record<string, string>>;
   fakeRouter?: { url: string; events: Subject<NavigationEnd> };
 }
 
@@ -112,6 +113,7 @@ async function mount(options: IMountOptions = {}): Promise<void> {
     },
     datasets: {},
     promptViews: options.promptViews ?? { p1: VIEW },
+    ...(options.projectVariables ? { projectVariables: options.projectVariables } : {}),
     completions: {
       p1: [promptStudioCompletion({ id: "c1", promptId: "p1", status: "running" })],
     },
@@ -256,10 +258,10 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
     const view = await blockView();
     setBlockText(view, "Typed before generating");
-    transport["getPrompt"].mockResolvedValueOnce({ ...VIEW, revision: 2 });
-    transport["patchPrompt"].mockRejectedValueOnce(
-      new PromptStudioRequestError(409, "stale revision")
-    );
+    transport["getPrompt"].mockResolvedValue({ ...VIEW, revision: 2 });
+    transport["patchPrompt"]
+      .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"))
+      .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"));
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -382,7 +384,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     );
   });
 
-  it("reloads on a 409 stale revision and keeps the typed text", async () => {
+  it("reloads on a 409 stale revision, keeps the typed text and retries the save once", async () => {
     const host = fixture.nativeElement as HTMLElement;
     const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
       (entry) => entry.textContent?.includes("Alpha")
@@ -390,13 +392,26 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
     const view = await blockView();
     setBlockText(view, "My typed text");
-    transport["getPrompt"].mockResolvedValueOnce({
+    const reloaded = {
       ...VIEW,
       name: "Reloaded name",
       revision: 2,
       texts: { "sys-v1": "Server changed system", "user-v1": "Server user" },
-    });
-    transport["patchPrompt"].mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"));
+    };
+    transport["getPrompt"].mockResolvedValueOnce(reloaded);
+    let releaseRetry!: () => void;
+    const retryGate = new Promise<void>((resolve) => (releaseRetry = resolve));
+    transport["patchPrompt"]
+      .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"))
+      .mockImplementation(async (_id: string, patch: Record<string, unknown>) => {
+        await retryGate;
+        return {
+          ...reloaded,
+          revision: 3,
+          messages: (patch["messages"] as never) ?? reloaded.messages,
+          texts: (patch["texts"] as never) ?? reloaded.texts,
+        };
+      });
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -410,7 +425,20 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(blockViewSync("user-block").state.doc.toString()).toBe("My typed text");
       expect(blockViewSync("sys-block").state.doc.toString()).toBe("Server changed system");
     }, 4000);
-    expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+    await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2), 4000);
+    const retried = transport["patchPrompt"].mock.calls[1][1] as {
+      texts: Record<string, string>;
+      revision: number;
+    };
+    expect(retried.revision).toBe(2);
+    expect(retried.texts["user-v1"]).toBe("My typed text");
+    expect(retried.texts["sys-v1"]).toBe("Server changed system");
+    releaseRetry();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.componentInstance["saving"]()).toBe(false);
+      expect(host.querySelector('[data-testid="prompt-studio-stale"]')).toBeNull();
+    }, 4000);
   });
 
   it("adds a system block, types its text and stores the messages and texts", async () => {
@@ -1443,7 +1471,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       }, 4000);
     });
 
-    it("[N8] text typed in a block another tab deleted is kept and saved", async () => {
+    it("[N8] text typed in a block another tab deleted is kept and saved by the 409 retry", async () => {
       const extra = {
         id: "user-extra",
         kind: "text" as const,
@@ -1476,16 +1504,13 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         texts: { ...VIEW.texts },
       });
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
-      await waitPatchCount(1);
+      await waitPatchCount(2);
       await waitIdle();
       await vi.waitFor(() => {
         fixture.detectChanges();
         expect(userBlockEditors()).toHaveLength(2);
         expect(blockViewSync("user-extra").state.doc.toString()).toBe("Typed in deleted block");
       }, 4000);
-      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
-      await waitPatchCount(2);
-      await waitIdle();
       const saved = patchCalls()[1];
       expect(saved.revision).toBe(2);
       expect(userMessageOf(saved).blocks.map((block: any) => block.id)).toEqual([
@@ -1698,6 +1723,199 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(block.variants.map((variant: any) => variant.id)).toContain(addedId);
       expect(clearPatch.texts?.[addedId]).toBe("");
       expect(clearPatch.messages).toBeDefined();
+    });
+
+    const openRowMenu = (name: string, item: string): void => {
+      const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+        (entry) => entry.textContent?.includes(name)
+      )!;
+      row.querySelector<HTMLButtonElement>('[data-action="menu"] button')!.click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-prompt-menu-${item}"]`)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it("[N4] duplicate waits for the pending save so the copy carries the typed text", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Typed before duplicate");
+      const held = holdNextPatch();
+      pressKey(view, "Enter", { ctrlKey: true });
+      await waitPatchCount(1);
+      let copied: PromptStudioPromptView | null = null;
+      const readPrompt = transport["getPrompt"] as unknown as (
+        id: string
+      ) => Promise<PromptStudioPromptView>;
+      transport["duplicatePrompt"].mockImplementationOnce(async (id: string) => {
+        copied = structuredClone(await readPrompt(id));
+        return { ...copied!, id: `${id}-copy`, name: `${copied!.name} (copy)` };
+      });
+      openRowMenu("Alpha", "duplicate");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      fixture.detectChanges();
+      expect(transport["duplicatePrompt"]).not.toHaveBeenCalled();
+      held.release();
+      await vi.waitFor(() => expect(transport["duplicatePrompt"]).toHaveBeenCalledWith("p1"), 4000);
+      await waitIdle();
+      const snapshot = copied as PromptStudioPromptView | null;
+      expect(snapshot).not.toBeNull();
+      expect(snapshot?.texts["user-v1"]).toBe("Typed before duplicate");
+    });
+
+    it("[N5] the last clicked prompt wins while the previous open waits for a delayed save", async () => {
+      const events = new Subject<NavigationEnd>();
+      const router = { url: "/studio/prompts", events };
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({
+        fakeRouter: router,
+        prompts: [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          promptStudioSummary({ id: "p2", name: "Beta", revision: 1, completionCount: 0 }),
+        ],
+        promptViews: {
+          p1: VIEW,
+          p2: promptStudioPrompt({
+            id: "p2",
+            name: "Beta",
+            revision: 1,
+            texts: { "sys-v1": "Beta system", "user-v1": "Beta user" },
+          }),
+        },
+      });
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Kept across quick clicks");
+      const held = holdNextPatch();
+      pressKey(view, "Enter", { ctrlKey: true });
+      await waitPatchCount(1);
+      const clickRow = (name: string): void => {
+        const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+          (entry) => entry.textContent?.includes(name)
+        )!;
+        row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+        fixture.detectChanges();
+      };
+      clickRow("Beta");
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
+      clickRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+          "Alpha"
+        );
+      }, 4000);
+      held.release();
+      await waitIdle();
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+        "Alpha"
+      );
+      expect(router.url).toBe("/studio/prompts/p1");
+      expect(transport["getPrompt"]).not.toHaveBeenCalledWith("p2");
+      expect(blockViewSync("user-block").state.doc.toString()).toBe("Kept across quick clicks");
+      expect(transport["duplicatePrompt"]).not.toHaveBeenCalled();
+    });
+
+    it("[N9] a text-only save refused with 409 is retried after the merge at the reloaded revision", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Typed on a stale tab");
+      const sent: PatchBody[] = [];
+      transport["patchPrompt"].mockImplementation(
+        async (id: string, patch: Record<string, unknown>) => {
+          const body = patch as PatchBody;
+          sent.push(body);
+          await new Promise((resolve) => setTimeout(resolve, 35));
+          if (sent.length === 1) {
+            throw new PromptStudioRequestError(409, "stale revision");
+          }
+          return {
+            ...VIEW,
+            id,
+            revision: (body.revision ?? 1) + 1,
+            messages: (body.messages as never) ?? VIEW.messages,
+            texts: body.texts ?? VIEW.texts,
+            variables: body.variables ?? VIEW.variables,
+          };
+        }
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { ...VIEW.texts, "sys-v1": "Other tab system" },
+      });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      expect(sent[0].messages).toBeDefined();
+      expect(sent[1].revision).toBe(2);
+      expect(sent[1].texts?.["sys-v1"]).toBe("Other tab system");
+      expect(sent[1].texts?.["user-v1"]).toBe("Typed on a stale tab");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(blockViewSync("sys-block").state.doc.toString()).toBe("Other tab system");
+        expect(blockViewSync("user-block").state.doc.toString()).toBe("Typed on a stale tab");
+      }, 4000);
+    });
+
+    it("[N6] overriding a project variable stores a prompt value that wins, with a delayed save", async () => {
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({
+        promptViews: {
+          p1: promptStudioPrompt({
+            id: "p1",
+            name: "Alpha",
+            revision: 1,
+            texts: { "sys-v1": "System text", "user-v1": "Hello {{place}}" },
+          }),
+        },
+        projectVariables: { default: { place: "Project place" } },
+      });
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      await vi.waitFor(() => expect(view.state.doc.toString()).toBe("Hello {{place}}"), 4000);
+      (view as unknown as { posAtCoords(coords: { x: number; y: number }): number }).posAtCoords =
+        () => 8;
+      view.contentDOM.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, clientX: 2, clientY: 2 })
+      );
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host().querySelector('[data-testid="prompt-studio-variable-value-input"] input')
+        ).not.toBeNull();
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-variable-scope"]')?.textContent).toContain(
+        "Project"
+      );
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variable-override"] button')!
+        .click();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-variable-scope"]')?.textContent).toContain(
+        "Prompt"
+      );
+      const input = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-variable-value-input"] input'
+      )!;
+      input.value = "Prompt place";
+      input.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      const held = holdNextPatch();
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variable-save"] button')!.click();
+      await waitPatchCount(1);
+      expect(held.sent()?.variables?.["place"]).toBe("Prompt place");
+      held.release();
+      await waitIdle();
+      expect(fixture.componentInstance["prompt"]()?.variables["place"]).toBe("Prompt place");
     });
   });
 });

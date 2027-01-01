@@ -87,6 +87,41 @@ describe("DcfHarnessPromptStudioVariablePopoverComponent", () => {
     expect(changes).toEqual([{ name: "topic", scope: "project", value: "Basketball" }]);
     fixture.destroy();
   });
+
+  it("[N6] offers an override in prompt for a project variable and saves it as prompt scope", () => {
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessPromptStudioVariablePopoverComponent],
+      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+    });
+    translate();
+    const fixture = TestBed.createComponent(DcfHarnessPromptStudioVariablePopoverComponent);
+    fixture.componentRef.setInput("variable", { name: "place", scope: "project", value: "Lisbon" });
+    fixture.componentRef.setInput("editing", true);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const changes: IPromptStudioVariableChange[] = [];
+    fixture.componentInstance.valueChange.subscribe((change) => changes.push(change));
+    expect(host.querySelector('[data-testid="prompt-studio-variable-scope"]')?.textContent).toContain(
+      "Project"
+    );
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variable-override"] button')!
+      .click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="prompt-studio-variable-scope"]')?.textContent).toContain(
+      "Prompt"
+    );
+    expect(host.querySelector('[data-testid="prompt-studio-variable-override"]')).toBeNull();
+    const input = host.querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-variable-value-input"] input'
+    )!;
+    input.value = "Porto";
+    input.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variable-save"] button')!.click();
+    expect(changes).toEqual([{ name: "place", scope: "prompt", value: "Porto" }]);
+    fixture.destroy();
+  });
 });
 
 describe("DcfHarnessPromptStudioBlockComponent variables", () => {
@@ -245,6 +280,12 @@ describe("DcfHarnessPromptStudioBlockComponent variables", () => {
         host().querySelector('[data-testid="prompt-studio-variable-value-input"] input')
       ).not.toBeNull();
     }, 4000);
+    // Leaving the editor toward the value field or the Save button keeps the panel open.
+    view.dom.dispatchEvent(new MouseEvent("mouseleave"));
+    fixture.detectChanges();
+    expect(
+      host().querySelector('[data-testid="prompt-studio-variable-value-input"] input')
+    ).not.toBeNull();
     const changes: IPromptStudioVariableChange[] = [];
     fixture.componentInstance.variableValueChange.subscribe((change) => changes.push(change));
     const input = host().querySelector<HTMLInputElement>(

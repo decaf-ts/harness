@@ -55,8 +55,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - Text typed while a save is in flight is kept: on success the saved texts are the new base and
   every draft that differs from what was sent stays in the field and stays dirty.
 - Opening another prompt, switching project or creating a prompt saves pending typed text first;
-  a refused save keeps the open prompt and its text. A pending patch of the prompt being left stays
-  addressed to that prompt and never writes into the prompt opened afterwards.
+  a refused save keeps the open prompt and its text. Only the last open request stays on screen
+  when prompt rows are clicked faster than the save latency. A pending patch of the prompt being
+  left stays addressed to that prompt and never writes into the prompt opened afterwards.
 - While the prompt in the address is not the one loaded on screen (`switching`: a prompt is
   still loading, or another one is still shown), the editor, the model bar, Save and Generate
   are disabled and drop edits and generation: nothing typed or generated lands on the wrong
@@ -74,8 +75,12 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   both changed the same item means local wins (typed text is kept, AC 11), and a block another tab
   added is never deleted by a tab that never saw it. A block or variant edited on one side
   (including the text of a variant) and deleted on the other is kept with the edit, both directions.
-  The screen shows the merged document, notices the stale save, and a structural edit refused with
-  409 is retried once at the merged revision; a text-only save is not retried.
+  The screen shows the merged document, notices the stale save, and a document save (structural
+  edit, typed text or prompt variables) refused with 409 is retried once at the merged revision.
+- Duplicate waits for the pending saves of the open prompt before calling `duplicatePrompt`, so the
+  copy carries what the screen shows. An open still waiting for a pending save drops its late
+  result when another prompt is clicked: the last click wins. A project variable offers an
+  "Override in prompt" action, so a name the project defines gets a prompt value that wins.
 - Preview, block highlight and the model bar resolve variables with `resolveVariables`: a non-empty
   prompt value wins over the project value, and an empty prompt value counts as unset when the
   project defines the name (AC 31, AC 22).

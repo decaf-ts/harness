@@ -281,11 +281,13 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
 
   /** Shows a hovered variable, skipping repeated events of the same variable. */
   private setHover(variable: PromptStudioVariableInfo | null): void {
+    // While a value is edited the panel stays pinned: leaving the editor toward the value field,
+    // the override or the Save button clears the editor's hover and must not close the panel.
+    if (this.editingVariable()) return;
     const key = variable ? `${variable.scope}:${variable.name}:${variable.value}` : "";
     if (key === this.lastHoverKey) return;
     this.lastHoverKey = key;
     this.activeVariable.set(variable);
-    if (!variable) this.editingVariable.set(false);
   }
 
   /** Emits the text typed in the active variant. */

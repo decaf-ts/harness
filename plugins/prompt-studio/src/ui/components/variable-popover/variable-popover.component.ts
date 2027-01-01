@@ -4,8 +4,10 @@
  * list of variable names offered while typing `{{`.
  * @summary Shows the prompt or project scope beside the name and the value of the variable.
  * When the person presses the highlighted variable the value turns into a field and Save emits
- * `valueChange`; the owner stores it in the prompt or project variables. The suggestion list
- * offers the prompt and project names and emits the chosen one.
+ * `valueChange`; the owner stores it in the prompt or project variables. For a project-scoped
+ * variable the edit also offers "Override in prompt", which turns the scope into prompt and makes
+ * Save emit a prompt-scoped change, so a name the project defines can still get a prompt value
+ * that wins. The suggestion list offers the prompt and project names and emits the chosen one.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -105,11 +107,24 @@ export class DcfHarnessPromptStudioVariablePopoverComponent implements IDecafCom
 
   /** Draft value of the edit field. */
   protected readonly draft = signal("");
+  /** Whether the person asked to override a project-scoped variable in the prompt. */
+  protected readonly overridePrompt = signal(false);
+
+  /** Scope shown and saved: the prompt once the person asks to override a project variable. */
+  protected readonly effectiveScope = computed<"prompt" | "project">(() => {
+    const variable = this.variable();
+    if (!variable) return "prompt";
+    return variable.scope === "project" && !this.overridePrompt() ? "project" : "prompt";
+  });
 
   constructor() {
     effect(() => {
       const variable = this.variable();
-      untracked(() => this.draft.set(variable?.value ?? ""));
+      this.editing();
+      untracked(() => {
+        this.draft.set(variable?.value ?? "");
+        this.overridePrompt.set(false);
+      });
     });
   }
 
@@ -118,6 +133,12 @@ export class DcfHarnessPromptStudioVariablePopoverComponent implements IDecafCom
     return scope === "project"
       ? "harness.promptStudio.variables.scope.project"
       : "harness.promptStudio.variables.scope.prompt";
+  }
+
+  /** Turns a project-scoped variable edit into a prompt override (the prompt value wins). */
+  protected override(): void {
+    if (this.variable()?.scope !== "project") return;
+    this.overridePrompt.set(true);
   }
 
   /** Keeps the value typed in the edit field. */
@@ -129,11 +150,15 @@ export class DcfHarnessPromptStudioVariablePopoverComponent implements IDecafCom
     this.draft.set(value === null || value === undefined ? "" : String(value));
   }
 
-  /** Emits the new value of the variable. */
+  /** Emits the new value of the variable, in the scope shown (prompt when overridden). */
   protected save(): void {
     const variable = this.variable();
     if (!variable || this.saving()) return;
-    this.valueChange.emit({ name: variable.name, scope: variable.scope, value: this.draft() });
+    this.valueChange.emit({
+      name: variable.name,
+      scope: this.effectiveScope(),
+      value: this.draft(),
+    });
   }
 
   /** Closes the edit without storing. */

@@ -46,11 +46,6 @@
   @if (error()) {
     <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-side-error">{{ error() }}</p>
   }
-  @if (actionError()) {
-    <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-action-error">
-      {{ actionError() }}
-    </p>
-  }
 
   @if (loading()) {
     <p role="status" aria-live="polite" [class]="resolvedTheme().note">{{ "harness.promptStudio.loading" | translate }}</p>

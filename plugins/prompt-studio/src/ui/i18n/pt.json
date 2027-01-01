@@ -188,6 +188,7 @@
         "openProject": "Configurações do projeto",
         "value": "Valor",
         "saveValue": "Salvar",
+        "overridePrompt": "Sobrescrever no prompt",
         "popoverLabel": "Variável",
         "suggestLabel": "Nomes de variáveis",
         "scope": {
