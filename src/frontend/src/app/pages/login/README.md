@@ -24,7 +24,8 @@ from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
 - Account present (`account: true`): `[data-testid="login-sign-in-form"]` draws
   `AccountSignInForm` with its submit; wrong or limited errors appear above it
   (`[data-testid="login-error"]`) and keep the user name.
-- Token configured (`token: true`): `[data-testid="login-token-button"]` opens the
+- Brand (`[data-testid="login-brand"]`) over the heading.
+- Once the server answers, `[data-testid="login-token-button"]` opens the
   shared `ngx-decaf-harness-modal` with `AccountTokenForm`; a wrong token is told inside
   the modal (`[data-testid="login-token-error"]`) and is not saved. Escape closes the
   modal and returns focus to the button. A right token is saved and the page loads

@@ -120,7 +120,7 @@ design; update it with every token or menu change.
     never its value) with `admitted`, `account`, `session` and `limited` (whether the caller is an
     admitted remote device with limited access). The login screen lives in the
     application (`src/frontend/src/app/pages/login`, route `/login`): it draws the password form and,
-    only when `token` is true, "Sign in with a token" opening the shared modal with the token form;
+    under the brand, "Sign in with a token" (always, once the server answers) opening the shared modal with the token form;
     both decorated forms, their handlers and the root `DcfHarnessAuthService` live in the core
     plugin (`@decaf-ts/harness-core/ui/shell`), so they draw with every plugin off. A typed token
     is checked with `GET /auth/session` before it is kept; a wrong token is told in the modal and

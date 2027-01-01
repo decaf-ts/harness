@@ -2,8 +2,8 @@
  * @module app/pages/login/login.page
  * @description Login screen of the harness client (`/login`).
  * @summary The core plugin serves the two decorated form models, their handlers and the sign-in
- * state; this page mounts them. The account form is drawn first and, under it, the token button
- * only when the server has a token configured. The button opens the shared token modal with the
+ * state; this page mounts them. Under the brand, the account form is drawn first and, under it, the
+ * token button, once the server answers. The button opens the shared token modal with the
  * token form; a wrong token is told inside it. With no account the page says the account is
  * created on the computer with `harness account set`; an unreadable account is told as such. An
  * admitted caller is sent on to the requested address instead of being shown the login screen.
@@ -71,9 +71,6 @@ export class DcfHarnessLoginPageComponent {
 
   /** Whether the server already admits this caller: the screen is left at once. */
   protected readonly admitted = computed(() => this.answer()?.admitted === true);
-
-  /** Whether the token button is shown: the server has a token configured. */
-  protected readonly tokenShown = computed(() => this.answer()?.token === true);
 
   /** Translation key of the account sign-in error, when there is one. */
   protected readonly signInError = signal<string | null>(null);

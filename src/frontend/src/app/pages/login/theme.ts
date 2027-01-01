@@ -8,6 +8,9 @@
  * @interface IHarnessLoginTheme
  * @property {string} page - Centring frame of the screen.
  * @property {string} column - Column holding the title, the form or notice and the token button.
+ * @property {string} brand - Logo and name of the application, centred over the heading.
+ * @property {string} brandLogo - Logo of the brand.
+ * @property {string} brandName - Name of the brand.
  * @property {string} title - Page heading.
  * @property {string} subtitle - One line under the heading.
  * @property {string} notice - Panel with the account-missing or unreadable text.
@@ -21,6 +24,9 @@
 export interface IHarnessLoginTheme {
   readonly page: string;
   readonly column: string;
+  readonly brand: string;
+  readonly brandLogo: string;
+  readonly brandName: string;
   readonly title: string;
   readonly subtitle: string;
   readonly notice: string;
@@ -40,6 +46,9 @@ export interface IHarnessLoginTheme {
 export const harnessLoginTheme = {
   page: "flex min-h-screen w-full items-center justify-center bg-[var(--dcf-harness-bg)] px-4 py-10 text-[var(--dcf-harness-fg)]",
   column: "flex w-full max-w-sm flex-col gap-4",
+  brand: "m-0 mb-4 flex flex-col items-center gap-3 text-[var(--dcf-harness-fg)]",
+  brandLogo: "size-14 shrink-0",
+  brandName: "text-2xl font-semibold leading-6",
   title: "m-0 text-2xl font-semibold text-[var(--dcf-harness-fg)]",
   subtitle: "m-0 text-sm text-[var(--dcf-harness-fg-muted)]",
   notice:

@@ -2738,7 +2738,6 @@
   "login": {
     "title": "Entrar",
     "subtitle": "Use a conta deste computador ou um token de acesso.",
-    "subtitleAccount": "Use a conta deste computador.",
     "username": "Usuário",
     "password": "Senha",
     "token": "Token de acesso",

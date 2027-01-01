@@ -25,7 +25,6 @@ const EN = {
   login: {
     title: "Sign in",
     subtitle: "Use the account of this computer or an access token.",
-    subtitleAccount: "Use the account of this computer.",
     username: "User name",
     password: "Password",
     token: "Access token",
@@ -194,39 +193,14 @@ describe("login screen [C24]", () => {
     expect(find(form, '[data-testid="submit-btn"]')).not.toBeNull();
   });
 
-  it("[C24] shows the token button only when the server has a token configured", async () => {
-    const without = await open({
+  it("[C24] shows the brand and the token button with or without a configured token", async () => {
+    const { root } = await open({
       session: { admitted: false, account: true, session: false, token: false },
     });
-    expect(find(without.root, '[data-testid="login-token-button"]')).toBeNull();
-
-    fixture?.destroy();
-    fixture = undefined;
-    document.body.replaceChildren();
-    const withToken = await open({
-      session: { admitted: false, account: true, session: false, token: true },
-    });
-    await until(() => expect(find(withToken.root, '[data-testid="login-token-button"]')).not.toBeNull());
-    expect(find(withToken.root, '[data-testid="login-token-button"]')?.textContent).toContain(
-      "Sign in with a token"
-    );
-  });
-
-  it("[C24] says only the account without a token and keeps the token sentence with one", async () => {
-    const without = await open({
-      session: { admitted: false, account: true, session: false, token: false },
-    });
-    expect(find(without.root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
-      "Use the account of this computer."
-    );
-
-    fixture?.destroy();
-    fixture = undefined;
-    document.body.replaceChildren();
-    const withToken = await open({
-      session: { admitted: false, account: true, session: false, token: true },
-    });
-    expect(find(withToken.root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
+    await until(() => expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull());
+    expect(find(root, '[data-testid="login-token-button"]')?.textContent).toContain("Sign in with a token");
+    expect(find(root, '[data-testid="login-brand"] img')).not.toBeNull();
+    expect(find(root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
       "Use the account of this computer or an access token."
     );
   });
@@ -322,14 +296,5 @@ describe("login screen [C24]", () => {
     expect(find(root, '[data-testid="login-sign-in-form"]')).toBeNull();
     expect(find(root, "form")).toBeNull();
     expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull();
-  });
-
-  it("[C24] with no account and no token shows the harness account set line and no token button", async () => {
-    const { root } = await open({
-      session: { admitted: false, account: false, session: false, token: false },
-    });
-    await until(() => expect(find(root, '[data-testid="login-account-missing"]')).not.toBeNull());
-    expect(find(root, '[data-testid="login-account-missing"]')!.textContent).toContain("harness account set");
-    expect(find(root, '[data-testid="login-token-button"]')).toBeNull();
   });
 });

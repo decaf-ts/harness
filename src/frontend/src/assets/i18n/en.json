@@ -2738,7 +2738,6 @@
   "login": {
     "title": "Sign in",
     "subtitle": "Use the account of this computer or an access token.",
-    "subtitleAccount": "Use the account of this computer.",
     "username": "User name",
     "password": "Password",
     "token": "Access token",

@@ -1,12 +1,16 @@
 <main [class]="theme.page" data-testid="login-page">
   @if (!admitted()) {
   <section [class]="theme.column" aria-labelledby="login-title">
+    <p [class]="theme.brand" data-testid="login-brand">
+      <img [class]="theme.brandLogo" src="assets/images/decaf-logo-icon.svg" alt="" />
+      <span [class]="theme.brandName">{{ "shell.menuActions.brand" | translate }}</span>
+    </p>
     <header class="flex flex-col gap-1">
       <h1 id="login-title" [class]="theme.title" data-testid="login-title">
         {{ "login.title" | translate }}
       </h1>
       <p [class]="theme.subtitle" data-testid="login-subtitle">
-        {{ (tokenShown() ? "login.subtitle" : "login.subtitleAccount") | translate }}
+        {{ "login.subtitle" | translate }}
       </p>
     </header>
 
@@ -35,7 +39,7 @@
       </div>
     }
 
-    @if (tokenShown()) {
+    @if (answer()) {
       <ngx-decaf-button
         type="button"
         fill="outline"
