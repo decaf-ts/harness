@@ -5,8 +5,10 @@
  * of the prompt (a disabled evaluator is not run and stores no result); every evaluator starts at
  * once, each finishes on its own with its own `passed`, `failed` or `error` status, the result
  * freezes the evaluator name, kind, config and version number, and every state change publishes
- * `changed()` with no piece on the prompt's `PromptStudio` item. A server start sets every result
- * left `running` to `error` with reason `interrupted`.
+ * `changed()` with no piece on the prompt's `PromptStudio` item. Judge (LLM) evaluators run one
+ * after another, so each one's cost is recorded before the next asks the budget gate; the other
+ * kinds stay concurrent. A server start sets every result left `running` to `error` with reason
+ * `interrupted`.
  */
 import type { PromptStudioEvaluationState } from "../../shared/contracts.js";
 import { cloneEvaluatorConfig } from "../../shared/evaluators.js";
@@ -78,57 +80,65 @@ export async function runCompletionEvaluations(
     sent: started.sent ?? [],
     variables: started.variables ?? [],
   };
-  await Promise.all(
-    evaluators.map(async (runtime) => {
-      let outcome;
-      if (!runtime.config) {
+  const runOne = async (runtime: (typeof evaluators)[number]): Promise<void> => {
+    let outcome;
+    if (!runtime.config) {
+      outcome = {
+        status: "error" as const,
+        reason: `The stored config of evaluator "${runtime.name}" does not match its kind`,
+        score: undefined as number | undefined,
+      };
+    } else {
+      try {
+        outcome = await evaluateEvaluator(
+          {
+            id: runtime.id,
+            kind: runtime.kind,
+            config: runtime.config,
+          },
+          input
+        );
+      } catch (error: unknown) {
         outcome = {
           status: "error" as const,
-          reason: `The stored config of evaluator "${runtime.name}" does not match its kind`,
-          score: undefined as number | undefined,
+          reason: error instanceof Error ? error.message : String(error),
+          score: undefined,
         };
-      } else {
-        try {
-          outcome = await evaluateEvaluator(
-            {
-              id: runtime.id,
-              kind: runtime.kind,
-              config: runtime.config,
-            },
-            input
-          );
-        } catch (error: unknown) {
-          outcome = {
-            status: "error" as const,
-            reason: error instanceof Error ? error.message : String(error),
-            score: undefined,
-          };
-        }
       }
-      const finished = await studio.withCompletionQueue(completionId, async () => {
-        const current = await studio.readCompletion(completionId);
-        if (!current) return undefined;
-        const evaluations = evaluationsOf(current);
-        const target = evaluations.find(
-          (entry) => entry.evaluatorId === runtime.id
-        );
-        if (!target) return undefined;
-        target.status = outcome.status;
-        if (outcome.reason !== undefined) target.reason = outcome.reason;
-        else delete target.reason;
-        if (typeof outcome.score === "number") target.score = outcome.score;
-        else delete target.score;
-        return studio.updateCompletion(
-          new PromptStudioCompletion({
-            ...current,
-            evaluations,
-            updatedAt: Date.now(),
-          })
-        );
-      });
-      if (finished) emit(finished.promptId);
-    })
-  );
+    }
+    const finished = await studio.withCompletionQueue(completionId, async () => {
+      const current = await studio.readCompletion(completionId);
+      if (!current) return undefined;
+      const evaluations = evaluationsOf(current);
+      const target = evaluations.find(
+        (entry) => entry.evaluatorId === runtime.id
+      );
+      if (!target) return undefined;
+      target.status = outcome.status;
+      if (outcome.reason !== undefined) target.reason = outcome.reason;
+      else delete target.reason;
+      if (typeof outcome.score === "number") target.score = outcome.score;
+      else delete target.score;
+      return studio.updateCompletion(
+        new PromptStudioCompletion({
+          ...current,
+          evaluations,
+          updatedAt: Date.now(),
+        })
+      );
+    });
+    if (finished) emit(finished.promptId);
+  };
+  // Judge checks call a model and record a cost row; run them one after another so the next one
+  // asks the budget gate with the cost of the one before. The other kinds stay concurrent.
+  const judges = evaluators.filter((runtime) => runtime.kind === "judge");
+  const others = evaluators.filter((runtime) => runtime.kind !== "judge");
+  await Promise.all([
+    (async () => {
+      for (const runtime of judges) await runOne(runtime);
+    })(),
+    ...others.map((runtime) => runOne(runtime)),
+  ]);
 }
 
 /**

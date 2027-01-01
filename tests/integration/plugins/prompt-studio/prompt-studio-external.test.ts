@@ -1,5 +1,6 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
+import { createRequire } from "node:module";
 import { createServer, type Server } from "node:http";
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { resetHarnessProcessState } from "../../server/server-support";
@@ -19,6 +20,28 @@ import {
 } from "./prompt-studio-support";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
+
+// Public-looking host name that passes the static egress check; the resolver below answers it
+// with a loopback address, so only the run-time DNS guard can stop it. Patched on the CommonJS
+// exports of `node:dns` before the egress module loads its named import.
+const STUB_HOST = "external-check.example";
+const STUB_ADDRESS = "127.0.0.1";
+const dnsRegistry = createRequire(import.meta.url)("node:dns") as typeof import("node:dns");
+const originalLookup = dnsRegistry.lookup;
+dnsRegistry.lookup = ((
+  hostname: string,
+  options: number | { all?: boolean } | undefined,
+  callback: (...args: any[]) => void
+) => {
+  if (String(hostname).toLowerCase() !== STUB_HOST) {
+    return (originalLookup as any).call(dnsRegistry, hostname, options, callback);
+  }
+  if (options && typeof options === "object" && options.all) {
+    callback(null, [{ address: STUB_ADDRESS, family: 4 }]);
+  } else {
+    callback(null, STUB_ADDRESS, 4);
+  }
+}) as typeof dnsRegistry.lookup;
 
 const env = prepareEnv("harness-ps-external-");
 
@@ -220,7 +243,9 @@ describe("Prompt Studio external evaluator", () => {
     await configurePrompt(baseUrl, fixture, "Check runtime");
     setPrivateHosts(true);
     const loopback = await addEvaluator(fixture.id, `${serverUrl}/runtime-loopback`);
-    const hostnameUrl = serverUrl.replace("127.0.0.1", "localhost");
+    // A public-looking name that resolves (stubbed resolver) to loopback: it passes the static
+    // URL check and only the run-time DNS guard refuses it.
+    const hostnameUrl = serverUrl.replace("127.0.0.1", STUB_HOST);
     const hostname = await addEvaluator(fixture.id, `${hostnameUrl}/runtime-hostname`);
     const privateHost = await addEvaluator(fixture.id, "http://10.0.0.1:9/check");
     const linkLocal = await addEvaluator(fixture.id, "http://169.254.169.254/latest");
@@ -263,6 +288,11 @@ describe("Prompt Studio external evaluator", () => {
     for (const evaluator of all) {
       const blocked = await evaluate(evaluator.id, `Blocked ${evaluator.id}`);
       expect(blocked.status, evaluator.id).toBe("error");
+      if (evaluator.id === hostname.id) {
+        expect(blocked.reason, "stubbed name resolved to loopback").toContain(
+          "resolves to blocked address"
+        );
+      }
     }
     expect(captured).toHaveLength(0);
     setPrivateHosts(true);
