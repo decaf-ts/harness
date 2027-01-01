@@ -104,3 +104,107 @@ not available (the harness exposes no token counter to this delegate; per-slice 
 `DcfHarnessPromptStudioFingerprintComponent`, and the prompt-studio transport/client helpers.
 
 STATUS: DONE
+
+## Fix round: verifier findings (F1-F10)
+
+Code index: `composePrompt resolveVariables PromptStudioService patchPrompt validateVariables workspace draft patch queue applyServerAnswer mergeServerView variable-extension keymap variable-popover theme message editor` -> located the whole-document draft and save queue in `workspace.component.ts`, PATCH variable sync in `PromptStudioService.ts`, validation in `validation.ts`, variable marks/source/keymap in `variable-popover/`, block keydown and variant handlers in `block`/`message`.
+
+### Changes and notes
+
+- `f7679e06b` `DECAF-895 fix(prompt-studio): keep project-defined and __proto__ variables on save` (F4, F9)
+  - `plugins/prompt-studio/src/shared/own.ts` (`setOwnProperty`, `copyOwnRecord`): own-property writes so
+    `{{__proto__}}` survives validation, variable sync, composition and UI drafts.
+  - `PromptStudioService.patchPrompt`: a `{{name}}` the project already defines is not created as a
+    prompt variable; an explicit non-empty prompt value still wins and an empty prompt value drops so
+    the project value applies. Other new names are listed with `""`.
+  - `validation.ts`, `compose.ts`, `variables.component.ts`, fake transport: own-property writes.
+  - `plan.md` AC 22 amended to the orchestrator ruling; `checks.md` C55/C56 and integration tests
+    `[C55]`/`[C56]` added.
+- `1f4ad44d6` `DECAF-895 fix(prompt-studio): bind editor save and completion keys, readable variable marks` (F5, F6, F7)
+  - `variable-extension.ts` keymap: `Mod-Enter` saves, `Shift-Mod-Enter` saves and adds a block,
+    `ArrowDown`/`ArrowUp` move the active `{{` offer, `Enter` accepts it, `Escape` closes; the host
+    `block.component.ts` keydown skips `defaultPrevented`.
+  - `variable-popover` gains `activeIndex` for `aria-selected`; block passes its active offer.
+  - `variable-popover/theme.ts` marks use Tailwind palette pairs with `dark:` pairs (prompt primary,
+    project secondary-light with ring); spec computes WCAG contrast in light and dark (>= 4.5:1).
+  - `checks.md` C57-C60; specs in block/variable-popover.
+- `f3a5d8594` `DECAF-895 fix(prompt-studio): autosave the whole draft and never drop local changes` (F1, F2, F3, F8)
+  - Workspace draft is keyed by prompt id and owns messages, texts, variables against saved snapshots;
+    `dirtyVariants` is a computed passed to the editor; `editor` input replaces the self-comparison.
+  - Structural changes (add/mute/rename/move/delete block, add/duplicate/select/clear variant) queue a
+    PATCH with messages+texts in the same serialized queue; server answer keeps local values edited
+    during flight or still unsaved; 409 reload keeps dirty messages/texts; prune drops removed variants.
+  - `message` emits add/duplicate events before `updateBlock` so the owner has text when the structural
+    save runs; clear sends messages with texts.
+  - Workspace spec drives real UI actions with held PATCH responses and a 409; READMEs and
+    `plugins/prompt-studio/AGENTS.md` updated; `api.json` regenerated.
+- `d5ba37bf5` `DECAF-895 test(prompt-studio): drive the page spec through block editors`
+  - `PromptStudioPage.spec.ts` updated from removed textarea selectors to the CodeMirror block editors
+    (pre-existing failing spec: old UI selectors); removed an unused variable flagged by eslint in
+    `prompt-studio-editor-run.test.ts`.
+
+### Deviations and difficulties
+
+- F5/F7 are bound in the prompt-studio variable-extension keymap (library component untouched); the
+  core `text-editor` was already extension-capable, so no change there.
+- `ui-skill` regenerates `plugins/core/src/ui/components/settings/item/README.md` (pre-existing stale
+  generated table on the branch, unrelated to this spec); restored to keep scope. `ui-skill.test.ts`
+  with `DECAF_FOR_ANGULAR_DIR` set reports only that pre-existing stale-guide entry; structure suite
+  without the env passes.
+- Integration tests boot the built plugin `dist`, so `npm --prefix plugins/prompt-studio run build`
+  ran before the C55/C56 tests.
+- Real-app walk: fresh temp home/db under scratchpad, `HARNESS__PORT=3099`, web 4210, fake
+  OpenAI-compatible provider on 127.0.0.1:18099 (no real key), own processes stopped after; all
+  repros matched the unit specs; `src/frontend/src/environments/environment.ts` restored afterwards.
+  Contrast measured from computed colors converted through canvas: dark 14.86 / 14.25, light 14.84 /
+  13.13 for project and prompt marks.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: AC 22 wording amended per the orchestrator ruling (`{{name}}` defined
+  by the project does not create a prompt variable; explicit non-empty prompt value still wins; empty
+  prompt value drops so the project value applies); C55 proves both.
+- DECISION FLAGGED FOR REVIEW: F9 solved with own-property writes (`Object.defineProperty`) instead of
+  excluding `__proto__`; `__proto__` is a valid prompt/project variable name and stays own.
+- DECISION FLAGGED FOR REVIEW: F10 has no code commit; closed by the real-app walk above.
+
+### Changed files (fix round)
+
+`plugins/prompt-studio/src/shared/own.ts`, `plugins/prompt-studio/src/shared/compose.ts`,
+`plugins/prompt-studio/src/shared/index.ts`, `plugins/prompt-studio/src/backend/validation.ts`,
+`plugins/prompt-studio/src/backend/services/PromptStudioService.ts`,
+`plugins/prompt-studio/src/ui/components/workspace/*`, `editor/*`, `message/*`, `block/*`,
+`variable-popover/*`, `variables/*`, `plugins/prompt-studio/src/ui/testing/fake-transport.ts`,
+`plugins/prompt-studio/AGENTS.md`, READMEs of those components,
+`tests/integration/plugins/prompt-studio/prompt-studio-editor-api.test.ts`,
+`tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts`,
+`src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`,
+`workdocs/ai/skills/harness-ui/api.json`,
+`workdocs/ai/specs/features/prompt-studio-editor/{plan.md,checks.md,REPORT.md,verification.md}`.
+
+### Proof results (fix round)
+
+- `npx vitest run tests/unit/structure` — 47 files, 658 tests passed.
+- `npx vitest run plugins/prompt-studio/tests tests/integration/plugins/prompt-studio` — 12 files, 107 tests passed.
+- `npm run test:frontend -- '../../../plugins/prompt-studio/**/*.spec.ts' '**/prompt-studio/**/*.spec.ts' '../../../plugins/core/src/ui/components/text-editor/**/*.spec.ts'` — 20 files, 130 tests passed.
+- `npm --prefix plugins/prompt-studio run build` passed.
+- `npx tsc -p tsconfig.json --noEmit` and `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` passed.
+- `npx eslint plugins/prompt-studio/src plugins/prompt-studio/tests src/frontend/src/app/pages/prompt-studio tests/integration/plugins/prompt-studio` — 0 errors.
+- `DECAF_FOR_ANGULAR_DIR=/home/demerson/development/pdm/decaf/decaf-ts/for-angular/.claude/worktrees/ui-skill npm run ui-skill` ran; unrelated settings item README restored.
+- Real-app walk: F1a/F1b text typed in new block during held save kept in UI and stored on next Save;
+  F1c 409 keeps new block and typed text and next Save stores both; F2 add/mute/rename/move/variant/delete
+  all stored by PATCH and survive reload; F3 blur saves (server stored, reload shows); F4 project
+  `place` previews PROJECT-PLACE, prompt variables omit it; F5 Ctrl+Enter saves without newline;
+  F6 contrast >= 13:1 both themes; F7 offers 3, arrows/Enter complete `{{who}}`, Escape closes;
+  F8 clear just-added variant during held add answers no alert, server stores empty variant;
+  F9 `__proto__` own key ""; F10 Generate after structural edit sends both blocks and renders FAKE ANSWER.
+
+## Token report (fix round)
+
+not available (no counter exposed to this delegate).
+
+## Documented symbols (fix round)
+
+`setOwnProperty`, `copyOwnRecord`, `PromptStudioVariableSource.save`, `PromptStudioVariableSource.saveAndAdd`, `PromptStudioSuggestion.active`, `DcfHarnessPromptStudioVariablePopoverComponent.activeIndex`, `DcfHarnessPromptStudioEditorComponent.dirtyVariants`, `DcfHarnessPromptStudioBlockComponent.suggestionActive`, `DcfHarnessPromptStudioWorkspaceComponent.dirtyVariants`, `resolveVariables`, `validateVariables`, `validateProjectVariablesInput`.
+
+STATUS: DONE
