@@ -167,6 +167,12 @@ Proof: run ps-editor-api | ✓ [C44]
 **C45** - `PATCH /prompt-studio/prompts/:id` with the current `revision` accepts and stores `variables` beside `messages` and `texts`, and answers `400` storing nothing for a malformed `variables` list (Shape 1, Surface)
 Proof: run ps-editor-api | ✓ [C45]
 
+**C55** - A `{{name}}` the project already defines does not create a prompt variable (the project value applies), an explicit non-empty prompt value still wins, and a prompt variable left empty for a project-defined name drops (AC 22, AC 29)
+Proof: run ps-editor-api | ✓ [C55]
+
+**C56** - A variable named `__proto__` stays an own entry in the prompt variables and in the project variables (AC 22, Surface)
+Proof: run ps-editor-api | ✓ [C56]
+
 ### S4 - preview and counts
 
 **C46** - Pressing "Preview" opens a dialog showing the SHA-256 hash, the composed system and user text, and a copy control on each (AC 30)

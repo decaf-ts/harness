@@ -34,6 +34,7 @@ import { PromptStudioProject } from "../../shared/models/PromptStudioProject.js"
 import { PromptStudioPrompt } from "../../shared/models/PromptStudioPrompt.js";
 import { PromptStudioVersion } from "../../shared/models/PromptStudioVersion.js";
 import { composePrompt, type ComposedPrompt } from "../../shared/compose.js";
+import { setOwnProperty } from "../../shared/own.js";
 import { templateVarNames } from "../../shared/template.js";
 import {
   cloneJson,
@@ -516,7 +517,9 @@ export class PromptStudioService extends Service {
         requested.variables !== undefined
       ) {
         // Prompt variables follow the saved texts: a new `{{name}}` joins with an empty value
-        // and one no text uses any more is dropped on this save.
+        // and one no text uses any more is dropped on this save. A name the project already
+        // defines does not create a prompt variable (the project value applies); a prompt entry
+        // with a non-empty value still wins and is kept.
         const variantIds = textVariantIds(next.messages ?? []);
         const versions = await this.versionsForOwners(variantIds, ...ctxArgs);
         const used: string[] = [];
@@ -525,13 +528,23 @@ export class PromptStudioService extends Service {
             if (!used.includes(name)) used.push(name);
           }
         }
+        const projectVariables = await this.projectVariables(next.projectId, ...ctxArgs);
+        const projectDefines = (name: string): boolean =>
+          Object.prototype.hasOwnProperty.call(projectVariables, name);
         const base = requestedVariables ?? next.variables ?? {};
         const variables: Record<string, string> = {};
         for (const name of Object.keys(base)) {
-          if (used.includes(name)) variables[name] = base[name];
+          if (!used.includes(name)) continue;
+          const value = base[name];
+          if (projectDefines(name) && (value === undefined || value === null || value === "")) {
+            continue;
+          }
+          setOwnProperty(variables, name, value);
         }
         for (const name of used) {
-          if (!Object.prototype.hasOwnProperty.call(variables, name)) variables[name] = "";
+          if (Object.prototype.hasOwnProperty.call(variables, name)) continue;
+          if (projectDefines(name)) continue;
+          setOwnProperty(variables, name, "");
         }
         if (JSON.stringify(next.variables ?? {}) !== JSON.stringify(variables)) {
           next.variables = variables;

@@ -13,6 +13,7 @@ import type {
   PromptStudioVariableValue,
   PromptStudioVariables,
 } from "./contracts.js";
+import { setOwnProperty } from "./own.js";
 import { sha256Hex } from "./sha256.js";
 import { substituteTemplate } from "./template.js";
 
@@ -57,7 +58,8 @@ export function resolveVariables(
     const inPrompt = Object.prototype.hasOwnProperty.call(promptVariables ?? {}, name);
     const raw = inPrompt ? promptVariables[name] : projectVariables[name];
     const value = raw === undefined || raw === null ? "" : String(raw);
-    values[name] = value;
+    // Own property even for a name such as `__proto__`.
+    setOwnProperty(values, name, value);
     list.push({ name, scope: inPrompt ? "prompt" : "project", value });
   }
   return { values, list };

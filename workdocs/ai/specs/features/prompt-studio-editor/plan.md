@@ -148,7 +148,7 @@ A value is written once and reused.
 **Acceptance Criteria**
 
 21. WHEN a person types `{{` in a block THEN the system SHALL offer the prompt and project variable names and complete the chosen one with `}}`
-22. WHEN a saved text holds a new `{{name}}` THEN the system SHALL list `name` among the prompt variables with an empty value
+22. WHEN a saved text holds a new `{{name}}` THEN the system SHALL list `name` among the prompt variables with an empty value; a `{{name}}` the project already defines SHALL NOT create a prompt variable, so the project highlight and value apply (an explicit non-empty prompt value still wins)
 23. The system SHALL highlight every `{{name}}` in the editor, project and prompt ones distinguishably
 24. WHEN a person points at or focuses a highlighted variable THEN the system SHALL show its scope and value; pressing it lets the person change the value there
 25. WHEN the Variables tab is open THEN the system SHALL show the prompt variables, editable, and the project variables, read only, with a link to the project panel

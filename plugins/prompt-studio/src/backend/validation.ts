@@ -1,6 +1,7 @@
 import { PROMPT_STUDIO_LIMITS } from "../shared/constants.js";
 import type { PromptStudioMessage } from "../shared/contracts.js";
 import { PromptStudioValidationError } from "../shared/errors.js";
+import { setOwnProperty } from "../shared/own.js";
 import { isTemplateVarName } from "../shared/template.js";
 
 export function isPlainObject(value: unknown): value is Record<string, unknown> {
@@ -139,7 +140,7 @@ export function validateVariables(value: unknown): Record<string, string> {
     if (typeof raw !== "string") {
       throw new PromptStudioValidationError(`variables["${name}"] must be a string`);
     }
-    out[name] = raw;
+    setOwnProperty(out, name, raw);
   }
   return out;
 }
@@ -175,7 +176,7 @@ export function validateProjectVariablesInput(value: unknown): Record<string, st
     if (Object.prototype.hasOwnProperty.call(out, entry.name)) {
       throw new PromptStudioValidationError(`Duplicate variable name "${entry.name}"`);
     }
-    out[entry.name] = entry.value;
+    setOwnProperty(out, entry.name, entry.value);
   }
   return out;
 }

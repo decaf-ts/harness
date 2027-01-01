@@ -612,4 +612,57 @@ describe("Prompt Studio editor API", () => {
       expect(unchanged.texts[fixture.variantId]).toBe(after.texts[fixture.variantId]);
     }
   });
+
+  it("[C55] a name the project defines does not create a prompt variable; an explicit prompt value still wins", async () => {
+    const projectId = await project("Project variable shadow");
+    const saved = await api(baseUrl, "PUT", `/prompt-studio/projects/${projectId}/variables`, {
+      variables: [{ name: "place", value: "PROJECT-PLACE" }],
+    });
+    expect(saved.status, saved.text).toBe(200);
+    const fixture = await createPrompt(baseUrl, projectId);
+    const patched = await patchPrompt(fixture.id, {
+      texts: { [fixture.variantId]: "at {{place}} for {{other}}" },
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(patched.body.variables).toEqual({ other: "" });
+    expect(Object.prototype.hasOwnProperty.call(patched.body.variables, "place")).toBe(false);
+    expect((await readPrompt(fixture.id)).variables).toEqual({ other: "" });
+
+    const explicit = await patchPrompt(fixture.id, {
+      texts: { [fixture.variantId]: "at {{place}}" },
+      variables: { place: "PROMPT-PLACE" },
+    });
+    expect(explicit.status, explicit.text).toBe(200);
+    expect(explicit.body.variables).toEqual({ place: "PROMPT-PLACE" });
+
+    const cleared = await patchPrompt(fixture.id, {
+      texts: { [fixture.variantId]: "at {{place}} {{other}}" },
+      variables: { place: "", other: "X" },
+    });
+    expect(cleared.status, cleared.text).toBe(200);
+    expect(cleared.body.variables).toEqual({ other: "X" });
+    const listed = await api(baseUrl, "GET", `/prompt-studio/projects/${projectId}/variables`);
+    expect(listed.body).toEqual([{ name: "place", value: "PROJECT-PLACE" }]);
+  });
+
+  it("[C56] keeps a variable named __proto__ as an own entry in the prompt and the project", async () => {
+    const projectId = await project("Proto variable");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const patched = await patchPrompt(fixture.id, {
+      texts: { [fixture.variantId]: "x {{__proto__}} y" },
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(Object.prototype.hasOwnProperty.call(patched.body.variables, "__proto__")).toBe(true);
+    expect(Object.getOwnPropertyDescriptor(patched.body.variables, "__proto__")?.value).toBe("");
+    const stored = await readPrompt(fixture.id);
+    expect(Object.prototype.hasOwnProperty.call(stored.variables, "__proto__")).toBe(true);
+
+    const put = await api(baseUrl, "PUT", `/prompt-studio/projects/${projectId}/variables`, {
+      variables: [{ name: "__proto__", value: "project value" }],
+    });
+    expect(put.status, put.text).toBe(200);
+    expect(put.body).toEqual([{ name: "__proto__", value: "project value" }]);
+    const listed = await api(baseUrl, "GET", `/prompt-studio/projects/${projectId}/variables`);
+    expect(listed.body).toEqual([{ name: "__proto__", value: "project value" }]);
+  });
 });
