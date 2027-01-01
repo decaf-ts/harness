@@ -207,6 +207,12 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
       fixture.componentRef.setInput("model", event.model);
       fixture.detectChanges();
     });
+    const emitted: PromptStudioParams[] = [];
+    fixture.componentInstance.paramsChange.subscribe((event) => {
+      emitted.push(event);
+      fixture.componentRef.setInput("params", event);
+      fixture.detectChanges();
+    });
     host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
     fixture.detectChanges();
     const target = [...host.querySelectorAll<HTMLElement>("[data-model-id]")].find(
@@ -224,6 +230,18 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     expect(fixture.componentInstance["params"]().webSearch).toEqual({ contextSize: "high" });
     expect(fixture.componentInstance["effectiveParams"]()).toEqual({ temperature: 0.6 });
     expect(byTestId(host, "prompt-studio-chip-temperature")!.textContent).toContain("0.6");
+
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-temperature"] button')!.click();
+    fixture.detectChanges();
+    const field = host.querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-param-input-temperature"] input'
+    )!;
+    field.value = "0.9";
+    field.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    expect(emitted.at(-1)).toEqual({ webSearch: { contextSize: "high" }, temperature: 0.9 });
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({ temperature: 0.9 });
+    expect(byTestId(host, "prompt-studio-not-sent-webSearch")).not.toBeNull();
   });
 
   it("opens each parameter chip with its range and default and edits the parameter [C85]", async () => {
@@ -307,13 +325,31 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     type("seed", "42");
     expect(changes.at(-1)?.seed).toBe(42);
 
+    const pick = async (key: string, text: string): Promise<void> => {
+      byTestId(host, `prompt-studio-param-input-${key}`)!
+        .querySelector<HTMLElement>('[role="combobox"]')!
+        .click();
+      await vi.waitFor(() => {
+        expect(document.querySelector('[role="option"]')).not.toBeNull();
+      }, 4000);
+      const option = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (entry) => entry.textContent?.trim() === text
+      )!;
+      option.click();
+      fixture.detectChanges();
+    };
+
     open("reasoningEffort");
     expect(byTestId(host, "prompt-studio-param-input-reasoningEffort")!.tagName).toBe("NGX-DECAF-SELECT");
     expect(byTestId(host, "prompt-studio-param-default-reasoningEffort")!.textContent).toContain("medium");
+    await pick("reasoningEffort", "high");
+    expect(changes.at(-1)?.reasoningEffort).toBe("high");
 
     open("webSearch");
     expect(byTestId(host, "prompt-studio-param-input-webSearch")!.tagName).toBe("NGX-DECAF-SELECT");
     expect(byTestId(host, "prompt-studio-param-default-webSearch")!.textContent).toContain("medium");
+    await pick("webSearch", "High");
+    expect(changes.at(-1)?.webSearch).toEqual({ contextSize: "high" });
 
     const json = open("jsonMode");
     const checkbox = json.querySelector<HTMLInputElement>('input[type="checkbox"]')!;

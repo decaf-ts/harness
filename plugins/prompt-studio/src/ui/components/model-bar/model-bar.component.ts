@@ -508,8 +508,10 @@ export class DcfHarnessPromptStudioModelBarComponent {
   }
 
   private updateParam(key: PromptStudioParamKey, value: unknown): void {
+    // Stored parameters the chosen model does not take are kept: the patch carries them back
+    // unchanged and the model bar still marks them as not sent.
     const next: Record<string, unknown> = {
-      ...(this.effectiveParams() as Record<string, unknown>),
+      ...(this.params() as Record<string, unknown>),
     };
     if (value === undefined || value === null || value === "") {
       delete next[key];

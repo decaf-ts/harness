@@ -31,7 +31,8 @@ No form field for a key, address or URL exists here.
   chat composer default opens upward and would clip at the top of the Prompt Studio page.
 - **Do not regress:** a stored parameter the chosen model does not take stays in the input, is
   listed as not sent, and `effectiveParams` omits it from the request; `paramsChange` starts from
-  `effectiveParams`.
+  the full stored `params` so editing another parameter keeps the untaken stored value in the
+  patch.
 - The parameter panel is a `role="group"` popover with an id referenced by `aria-controls` of the
   chip: never `role="menu"` (axe `aria-required-children` failure with inputs inside).
 - `modelInfo` carries `protocol` and `maxTemperature` (optional fields added to the shared contract
