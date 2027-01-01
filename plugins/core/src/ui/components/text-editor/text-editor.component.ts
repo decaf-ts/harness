@@ -237,6 +237,10 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       const placeholder = this.placeholder();
       untracked(() => this.editor?.setPlaceholder(placeholder));
     });
+    effect(() => {
+      const extensions = this.extensions();
+      untracked(() => this.editor?.setExtensions(extensions));
+    });
     afterNextRender(() => void this.mountEditor());
     inject(DestroyRef).onDestroy(() => {
       // Hand over what belongs to the file before the view goes: cursor, undo history and scroll.
@@ -317,6 +321,8 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
     editor.setDark(untracked(() => this.media.isDarkModeSignal()));
     editor.setAttributes(this.contentAttributes());
     editor.setPlaceholder(this.placeholder());
+    // The extensions may have arrived while CodeMirror was loading: apply the latest ones now.
+    editor.setExtensions(untracked(() => this.extensions()));
     this.ready.set(true);
   }
 

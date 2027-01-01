@@ -179,6 +179,22 @@ describe("DcfHarnessTextEditorComponent extensions", () => {
     expect(fixture.nativeElement.querySelector(".cm-content .probe-mark")).toBeNull();
   });
 
+  it("[C13] applies extensions that arrive after the editor mounted", async () => {
+    mount("Hello {{name}}", { language: "plain", label: "" });
+    await vi.waitFor(() => expect(fixture.componentInstance.hasEditor()).toBe(true));
+    expect(fixture.nativeElement.querySelector(".cm-content .late-mark")).toBeNull();
+    const probe = await markMatches(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}/, () => "late-mark");
+    fixture.componentRef.setInput("extensions", [probe]);
+    fixture.detectChanges();
+    await vi.waitFor(
+      () => expect(fixture.nativeElement.querySelector(".cm-content .late-mark")).not.toBeNull(),
+      4000
+    );
+    expect(fixture.nativeElement.querySelector(".cm-content .late-mark")?.textContent).toBe(
+      "{{name}}"
+    );
+  });
+
   it("[C30] renders the highlight decorations of the extensions with their distinguishable classes", async () => {
     const { EditorView } = await import("@codemirror/view");
     const probe = await markMatches(/\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/, (match) =>

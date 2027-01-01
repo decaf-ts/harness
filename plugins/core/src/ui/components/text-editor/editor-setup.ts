@@ -42,6 +42,8 @@ export interface TextEditorHandle {
   setAttributes(attributes: Readonly<Record<string, string>>): void;
   /** Replaces the placeholder of the empty document. */
   setPlaceholder(text: string): void;
+  /** Replaces the extra CodeMirror extensions of the caller. */
+  setExtensions(extensions: readonly Extension[]): void;
   /** Puts the lines on screen and marks them for {@link FLASH_MS}. */
   reveal(start: number, end: number): void;
   /** Current scroll offset of the editor body. */
@@ -111,7 +113,9 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
   const palette = new Compartment();
   const attributes = new Compartment();
   const placeholderSlot = new Compartment();
+  const extra = new Compartment();
   const editable = new Compartment();
+  let currentExtensions: readonly Extension[] = options.extensions ?? [];
   let currentReadOnly = options.readOnly;
   let currentDark = options.dark;
   let currentPlaceholder = options.placeholder ?? "";
@@ -164,7 +168,7 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
       (script
         ? [js.javascript({ typescript: script.includes("t"), jsx: script.endsWith("x") })]
         : [])),
-    ...(options.extensions ?? []),
+    extra.of(currentExtensions),
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => (options.events.save(), true) },
       ...search.searchKeymap,
@@ -272,6 +276,10 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
       editor.dispatch({
         effects: placeholderSlot.reconfigure(placeholderExtension(text)),
       });
+    },
+    setExtensions: (extensions) => {
+      currentExtensions = extensions;
+      editor.dispatch({ effects: extra.reconfigure([...extensions]) });
     },
     reveal: (start, end) => {
       const last = editor.state.doc.lines;
