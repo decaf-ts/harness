@@ -210,6 +210,56 @@ describe("PromptStudioDatasetDrafts", () => {
     expect(store.affixValue("d1", "prefix", store.view("d1")?.prefix ?? "")).toBe("");
   });
 
+  it("[fix5] two tabs with an unsaved prefix keep both backups and name the discarded value", async () => {
+    const first = createStore("w-a");
+    first.attach(view());
+    const second = createStore("w-b");
+    second.attach(view());
+    first.changeAffix("d1", "prefix", "AAA");
+    first.backup(["d1"]);
+    second.changeAffix("d1", "prefix", "BBB");
+    second.backup(["d1"]);
+    const next = createStore("w-new");
+    next.attach(view());
+    expect(await next.flush(["d1"])).toBe(true);
+    await vi.waitFor(() =>
+      expect(readDatasetBackups(localStorage, "d1").map((entry) => entry.writerId)).toEqual(["w-b"])
+    );
+    expect(next.view("d1")?.prefix).toBe("AAA");
+    expect(next.affixValue("d1", "prefix", next.view("d1")?.prefix ?? "")).toBe("AAA");
+    expect(transport["patchDataset"]).toHaveBeenCalledWith("d1", {
+      prefix: "AAA",
+      baseUpdatedAt: NOW,
+    });
+    const notice = next.notices().find((row) => row.notice.kind === "affix-conflict")?.notice;
+    expect(notice).toMatchObject({ datasetId: "d1", text: "BBB" });
+  });
+
+  it("[fix5-fail] a failed replay save keeps every writer's backup", async () => {
+    const first = createStore("w-a");
+    first.attach(view());
+    const second = createStore("w-b");
+    second.attach(view());
+    first.changeAffix("d1", "prefix", "AAA");
+    first.backup(["d1"]);
+    second.changeAffix("d1", "prefix", "BBB");
+    second.backup(["d1"]);
+    const patch = transport["patchDataset"].getMockImplementation()!;
+    transport["patchDataset"].mockRejectedValue(new Error("Failed to fetch"));
+    const next = createStore("w-new");
+    next.attach(view());
+    expect(await next.flush(["d1"])).toBe(false);
+    expect(next.affixValue("d1", "prefix", next.view("d1")?.prefix ?? "")).toBe("AAA");
+    const notice = next.notices().find((row) => row.notice.kind === "affix-conflict")?.notice;
+    expect(notice).toMatchObject({ datasetId: "d1", text: "BBB" });
+    expect(
+      readDatasetBackups(localStorage, "d1")
+        .map((entry) => entry.writerId)
+        .sort()
+    ).toEqual(["w-a", "w-b", "w-new"]);
+    transport["patchDataset"].mockImplementation(patch as never);
+  });
+
   it("[fix3] drops the draft of an item deleted elsewhere with a notice and does not block", async () => {
     store.attach(view());
     await api().deleteItem("i1");
