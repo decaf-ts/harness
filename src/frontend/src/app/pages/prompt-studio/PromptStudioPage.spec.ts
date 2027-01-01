@@ -78,6 +78,14 @@ const VIEW = promptStudioPrompt({
   texts: { "sys-v1": "System text", "user-v1": "User text" },
 });
 
+function deferred<T>(): { promise: Promise<T>; resolve: (value: T) => void } {
+  let resolve!: (value: T) => void;
+  const promise = new Promise<T>((done) => {
+    resolve = done;
+  });
+  return { promise, resolve };
+}
+
 describe("PromptStudioPage", () => {
   it("places the workspace of the plugin with @uislot and the route carries the guard and menu entry [C70]", async () => {
     const page = tree();
@@ -344,6 +352,34 @@ describe("PromptStudioPage", () => {
       expect(
         host().querySelector('[data-testid="prompt-studio-completion-output"]')?.textContent
       ).toContain("Answer ready");
+    });
+
+    it("[C48] an open page re-reads completions and ratings on a PromptStudio update without reload", async () => {
+      await openAlpha();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-completion-c1"]')).not.toBeNull();
+      }, 4000);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-variant-ratings-sys-v1"]')).toBeNull();
+      }, 4000);
+      const ratingCalls = transport["getRatings"].mock.calls.length;
+      const listCalls = transport["listCompletions"].mock.calls.length;
+      transport["getRatings"].mockResolvedValue({
+        "sys-v1": { great: 1, good: 0, neutral: 0, bad: 0 },
+      });
+      observed!.changed();
+      await vi.waitFor(() => {
+        expect(transport["getRatings"].mock.calls.length).toBeGreaterThan(ratingCalls);
+        expect(transport["listCompletions"].mock.calls.length).toBeGreaterThan(listCalls);
+      }, 4000);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host().querySelector('[data-testid="prompt-studio-variant-ratings-sys-v1"]')
+        ).not.toBeNull();
+      }, 4000);
     });
   });
 });
@@ -682,6 +718,162 @@ describe("PromptStudioPage completion list controls", () => {
     expect(pressed("prompt-studio-grade-filter-great")).toBe("false");
     expect(pressed("prompt-studio-archive-view")).toBe("false");
     expect(pressed("prompt-studio-block-highlight-user-block")).toBe("false");
+  });
+
+  it("[finding 1] drops a late list answer of an earlier search", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    const first = deferred<any>();
+    const second = deferred<any>();
+    transport["listCompletions"]
+      .mockReturnValueOnce(first.promise)
+      .mockReturnValueOnce(second.promise);
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-completions-search"] input'
+    )!;
+    input.value = "about";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, { search: "about" })
+    );
+    input.value = "about bananas";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, {
+        search: "about bananas",
+      })
+    );
+    second.resolve({
+      rows: [done("c1", { output: "About bananas", createdAt: 4 })],
+      total: 1,
+      allTotal: 4,
+      costs: [],
+      unpricedCount: 0,
+    });
+    await waitCards(["c1"]);
+    first.resolve({
+      rows: [done("c2", { createdAt: 3 }), done("c3", { createdAt: 2 })],
+      total: 2,
+      allTotal: 4,
+      costs: [],
+      unpricedCount: 0,
+    });
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    fixture.detectChanges();
+    expect(cardIds()).toEqual(["c1"]);
+    expect(
+      host().querySelector('[data-testid="prompt-studio-completions-total"]')?.textContent?.trim()
+    ).toBe("1 completions");
+  });
+
+  it("[finding 2] emptying the last page reloads the last page that still has completions", async () => {
+    const rows = Array.from({ length: 21 }, (_, index) =>
+      done(`c${String(index + 1).padStart(2, "0")}`, {
+        output: `Answer ${index + 1}`,
+        createdAt: 100 - index,
+      })
+    );
+    await setup(rows);
+    await waitCards(rows.slice(0, 20).map((row) => row.id));
+    press('[data-testid="prompt-studio-pager-older"]');
+    await waitCards(["c21"]);
+    press('[data-testid="prompt-studio-completion-c21"] [data-testid="prompt-studio-completion-archive"]');
+    await vi.waitFor(() =>
+      expect(transport["patchCompletion"]).toHaveBeenCalledWith("c21", { archived: true })
+    );
+    await waitCards(rows.slice(0, 20).map((row) => row.id));
+    expect(host().querySelector('[data-testid="prompt-studio-no-match"]')).toBeNull();
+    expect(host().querySelector('[data-testid="prompt-studio-pager"]')).toBeNull();
+    expect(
+      host().querySelector('[data-testid="prompt-studio-completions-total"]')?.textContent?.trim()
+    ).toBe("20 completions");
+  });
+
+  it("[finding 5] clears the highlight when the block's active variant changes", async () => {
+    const view = promptStudioPrompt({
+      id: "p1",
+      name: "Alpha",
+      revision: 1,
+      texts: {
+        "sys-v1": "System text",
+        "user-v1": "User text",
+        "user-v2": "Other text",
+      },
+      versions: { "sys-v1": 1, "user-v1": 1, "user-v2": 1 },
+      messages: [
+        {
+          role: "system",
+          blocks: [
+            {
+              id: "sys-block",
+              kind: "text",
+              muted: false,
+              activeId: "sys-v1",
+              variants: [{ id: "sys-v1" }],
+            },
+          ],
+        },
+        {
+          role: "user",
+          blocks: [
+            {
+              id: "user-block",
+              kind: "text",
+              muted: false,
+              activeId: "user-v1",
+              variants: [{ id: "user-v1" }, { id: "user-v2" }],
+            },
+          ],
+        },
+      ],
+    });
+    await setup(SEED(), view);
+    await waitCards(["c1", "c2", "c3"]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-variant-user-v2"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-block-highlight-user-block"]');
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, { ref: "user-v1" })
+    );
+    await waitCards(["c1", "c3"]);
+    press('[data-testid="prompt-studio-variant-user-v2"]');
+    await vi.waitFor(() => {
+      const list = transport["listCompletions"].mock.calls;
+      const last = list[list.length - 1];
+      expect(last).toEqual(["p1", 1, 20]);
+    }, 4000);
+    await waitCards(["c1", "c2", "c3"]);
+    fixture.detectChanges();
+    const highlight = host().querySelector<HTMLElement>(
+      '[data-testid="prompt-studio-block-highlight-user-block"]'
+    )!;
+    const control = highlight.querySelector<HTMLElement>("button, [aria-pressed]") ?? highlight;
+    expect(control.getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("[finding 7] says every completion is archived and points to the archive view", async () => {
+    await setup([
+      done("c4", {
+        output: "Archived needle",
+        rating: "bad",
+        refs: "user-v1",
+        createdAt: 1,
+        archivedAt: 1_700_000_500_000,
+      }),
+    ]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-all-archived"]')?.textContent).toContain(
+        "Every completion is archived."
+      );
+    }, 4000);
+    expect(host().querySelector('[data-testid="prompt-studio-no-match"]')).toBeNull();
+    press('[data-testid="prompt-studio-show-archived"]');
+    await waitCards(["c4"]);
   });
 
   it("[C31] list mode control offers Minimal, Details and Details + Fragments and draws each", async () => {

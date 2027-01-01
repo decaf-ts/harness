@@ -403,6 +403,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   /** Whether the prompt has no completion at all (labels, search and highlight aside). */
   protected readonly noCompletionsAtAll = this.completionDesk.noCompletionsAtAll;
 
+  /** Whether the active list is empty only because every completion is archived. */
+  protected readonly allArchived = this.completionDesk.allArchived;
+
   /** Completion of the open prompt waiting for delete confirmation. */
   protected readonly deleteTarget = this.completionDesk.deleteTarget;
 
@@ -1050,6 +1053,32 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.drafts.set({ ...state.texts });
     this.dirty.set(new Set(dirtyTextIds(state)));
     this.updateSaving();
+    this.syncHighlightRef();
+  }
+
+  /**
+   * Clears the highlight visibly when its ref is no longer the active ref of any block of the
+   * open prompt (another variant was selected, the variant or item was deleted, or the server
+   * view dropped the block), reloading the list without the ref filter.
+   */
+  private syncHighlightRef(): void {
+    const highlight = this.completionDesk.highlightRef();
+    if (!highlight) return;
+    const state = this.selectedDraft();
+    if (!state) return;
+    const activeRefs = new Set<string>();
+    for (const message of state.messages ?? []) {
+      for (const block of message.blocks ?? []) {
+        if (block.activeId) activeRefs.add(block.activeId);
+      }
+    }
+    if (activeRefs.has(highlight)) return;
+    this.completionDesk.highlightRef.set("");
+    this.completionDesk.page.set(1);
+    const promptId = this.selectedId();
+    if (promptId && this.loadedId() === promptId) {
+      void this.completionDesk.load(promptId, 1);
+    }
   }
 
   /**

@@ -4,8 +4,10 @@
  * rating bars, list mode and format, archive, restore and delete.
  * @summary The server owns filtering and counting; this desk keeps the current page, the matching
  * count and the total count of every completion of the prompt, and calls the transport with the
- * filters in the shape the routes expect. Signal aliases in the workspace expose the state to the
- * template.
+ * filters in the shape the routes expect. List answers are kept in request order (a late answer
+ * of an earlier request is dropped), an emptied last page reloads the last page with rows, and
+ * `allArchived` tells the empty active list apart from an empty prompt. Signal aliases in the
+ * workspace expose the state to the template.
  */
 import { computed, signal } from "@angular/core";
 import type { TranslateService } from "@ngx-translate/core";
@@ -147,6 +149,16 @@ export class PromptStudioCompletionDesk {
       !this.highlightRef()
   );
 
+  /** Whether the active list is empty only because every completion is archived. */
+  readonly allArchived = computed<boolean>(
+    () =>
+      !this.archivedView() &&
+      this.allTotal() > 0 &&
+      !this.search().trim() &&
+      !this.ratingFilter().length &&
+      !this.highlightRef()
+  );
+
   /** Completion of the open prompt waiting for delete confirmation. */
   readonly deleteTarget = computed<PromptStudioCompletionView | null>(() => {
     const id = this.deleteCompletionId();
@@ -154,6 +166,9 @@ export class PromptStudioCompletionDesk {
   });
 
   constructor(private readonly deps: IPromptStudioCompletionDeskDeps) {}
+
+  /** Sequence of the newest list request; older answers are dropped when they arrive. */
+  private loadSequence = 0;
 
   /** Filters of the completion list as the server expects them, or `undefined` when none is set. */
   filters(): PromptStudioCompletionFilters | undefined {
@@ -189,19 +204,32 @@ export class PromptStudioCompletionDesk {
     this.deleteAllOpen.set(false);
   }
 
-  /** Loads a page of completions with the active filters; a late answer of another prompt is dropped. */
+  /**
+   * Loads a page of completions with the active filters. Answers are kept in request order: a
+   * late answer of an earlier request or of another prompt is dropped. When the requested page is
+   * now past the last page of the matching rows (its last rows were archived, deleted or rated
+   * out of the filter), the last page is loaded instead so the person never stays on an empty
+   * page with no pager.
+   */
   async load(promptId: string, page: number = this.page()): Promise<void> {
+    const sequence = ++this.loadSequence;
     const { transport, translate, setError, setCount } = this.deps;
     try {
       const filters = this.filters();
       const result = filters
         ? await transport.listCompletions(promptId, page, PROMPT_STUDIO_COMPLETION_PAGE_SIZE, filters)
         : await transport.listCompletions(promptId, page, PROMPT_STUDIO_COMPLETION_PAGE_SIZE);
-      if (this.deps.promptId() !== promptId) return;
+      if (sequence !== this.loadSequence || this.deps.promptId() !== promptId) return;
       const total = typeof result?.total === "number" ? result.total : 0;
+      const rows = Array.isArray(result?.rows) ? result.rows : [];
+      const pages = Math.max(1, Math.ceil(total / PROMPT_STUDIO_COMPLETION_PAGE_SIZE));
+      if (!rows.length && page > pages) {
+        await this.load(promptId, pages);
+        return;
+      }
       const allTotal = typeof result?.allTotal === "number" ? result.allTotal : total;
       this.page.set(page);
-      this.rows.set(Array.isArray(result?.rows) ? result.rows : []);
+      this.rows.set(rows);
       this.total.set(total);
       this.allTotal.set(allTotal);
       this.unpricedCount.set(typeof result?.unpricedCount === "number" ? result.unpricedCount : 0);
@@ -210,7 +238,7 @@ export class PromptStudioCompletionDesk {
       // menu never shows a stale count after Generate, Cancel or any other change of the list.
       setCount(promptId, allTotal);
     } catch (error) {
-      if (this.deps.promptId() === promptId) {
+      if (sequence === this.loadSequence && this.deps.promptId() === promptId) {
         setError(promptStudioErrorMessage(error, translate.instant("harness.promptStudio.completions")));
       }
     }

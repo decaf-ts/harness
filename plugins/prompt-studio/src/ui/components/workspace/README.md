@@ -130,7 +130,10 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   shown without reload. Cancel on a queued or running completion card calls
   `POST /prompt-studio/completions/:id/cancel` and reloads the completions.
 - Completions are paged 20 at a time through `GET /prompt-studio/prompts/:id/completions?page=&limit=`;
-  the Newer/Older pager appears when the prompt has more than one page. The Details tab shows the
+  the Newer/Older pager appears when the prompt has more than one page. List answers are kept in
+  request order (a request sequence): a late answer of an earlier search or filter is dropped,
+  and when the requested page is past the last page of matching rows (its rows were archived,
+  deleted or rated out of the filter) the last page with rows is loaded instead. The Details tab shows the
   `costs` and the `unpricedCount` the server sums over every completion of the prompt, not the
   values of the loaded page, and `allTotal` (every completion, archived included) as its total.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions. The prompt
@@ -150,7 +153,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   }` is passed.
 - The block highlight control (`highlightEvent` of the editor) toggles `highlightRef` and filters
   by `ref`; pressing it again clears it. Opening another prompt or clearing the filters resets the
-  highlight, search, grades and archive view.
+  highlight, search, grades and archive view. When the highlighted ref is no longer the active ref
+  of any block of the prompt (another variant or item was selected, or the variant, item or block
+  was removed), the highlight is cleared and the list reloads without the `ref` filter.
 - The header shows the matching total (`prompt-studio-completions-total`, `list.total`), the archive
   view toggle and Delete all (`prompt-studio-delete-all`) once the prompt has any completion.
 - Rating a completion on a card (`ratedEvent`) re-reads the completions and
@@ -164,8 +169,11 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - The chosen list mode and format are stored in this browser (`localStorage`
   `dcf-harness.prompt-studio.completion-mode` and `-format`), so they survive a reload.
 - Empty states: with no completion at all (`allTotalCompletions() === 0` and no filter) the page
-  shows "No completions yet" (`prompt-studio-no-completions`); with active filters matching
-  nothing it shows `prompt-studio-no-match` and the clear-filters control.
+  shows "No completions yet" (`prompt-studio-no-completions`); when the active list is empty only
+  because every completion is archived it shows "Every completion is archived."
+  (`prompt-studio-all-archived`) with a "Show archived" control (`prompt-studio-show-archived`);
+  with active filters matching nothing it shows `prompt-studio-no-match` and the clear-filters
+  control.
 
 ## Gotchas
 

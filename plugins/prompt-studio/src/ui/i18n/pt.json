@@ -379,6 +379,8 @@
         "archiveView": "Arquivadas",
         "clearFilters": "Limpar filtros",
         "noMatch": "Nenhuma completion corresponde a estes filtros.",
+        "allArchived": "Todas as completions estão arquivadas.",
+        "showArchived": "Ver arquivadas",
         "deleteAll": "Excluir todas",
         "delete": "Excluir",
         "deleteAllTitle": "Excluir todas as completions",

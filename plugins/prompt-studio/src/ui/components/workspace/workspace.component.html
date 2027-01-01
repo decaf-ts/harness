@@ -310,6 +310,18 @@
           <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-completions">
             {{ "harness.promptStudio.noCompletions" | translate }}
           </p>
+        } @else if (allArchived()) {
+          <p [class]="resolvedTheme().note" role="status" data-testid="prompt-studio-all-archived">
+            {{ "harness.promptStudio.list.allArchived" | translate }}
+          </p>
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            size="small"
+            [label]="'harness.promptStudio.list.showArchived'"
+            data-testid="prompt-studio-show-archived"
+            (clickEvent)="completionDesk.toggleArchiveView()"
+          ></ngx-decaf-button>
         } @else {
           <p [class]="resolvedTheme().note" role="status" data-testid="prompt-studio-no-match">
             {{ "harness.promptStudio.list.noMatch" | translate }}
