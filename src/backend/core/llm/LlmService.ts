@@ -282,6 +282,8 @@ export type LlmStreamChunk =
  * @summary Projected from the accumulated stream state: the synthesized
  * assistant message (with `toolCalls` and `reasoningContent` when present),
  * the token usage, the normalized finish reason, and every collected logprob.
+ * `model` is the model the stream reported as serving the answer, when it
+ * reported one; otherwise it is the requested model.
  * @interface LlmResponse
  * @category Llm
  */
@@ -290,6 +292,8 @@ export interface LlmResponse {
   usage: LlmUsage;
   finishReason: LlmFinishReason;
   logprobs: LlmLogprob[];
+  /** Model that served the answer, from the stream; the requested model when none was reported. */
+  model?: string;
 }
 
 /**
@@ -1289,6 +1293,7 @@ export function responseFromStream(
     usage: { ...state.usage },
     finishReason: state.finishReason,
     logprobs: [...state.logprobs],
+    ...(state.model ? { model: state.model } : {}),
   };
 }
 

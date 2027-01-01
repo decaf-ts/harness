@@ -221,6 +221,17 @@ export class PromptRunService extends Service {
     }
   }
 
+  /** Model that served the answer: the stream's reported model, else the requested one. */
+  private servedModel(answered: any, requested: string): string {
+    const candidates = [answered?.model, answered?.message?.model];
+    for (const candidate of candidates) {
+      if (typeof candidate === "string" && candidate.trim().length) {
+        return candidate.trim();
+      }
+    }
+    return requested;
+  }
+
   private async execute(id: string, controller: AbortController): Promise<void> {
     const prompts = this.prompts();
     const initial = await prompts.readCompletion(id);
@@ -326,11 +337,7 @@ export class PromptRunService extends Service {
           new PromptStudioCompletion({
             ...current,
             status: "done",
-            answeredModel:
-              typeof answered?.message?.model === "string" &&
-              answered.message.model.trim().length
-                ? answered.message.model
-                : row.model,
+            answeredModel: this.servedModel(answered, row.model),
             output,
             usage: cloneJson(usage),
             priceKnown,

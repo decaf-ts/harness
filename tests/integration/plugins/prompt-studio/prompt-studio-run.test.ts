@@ -193,7 +193,7 @@ describe("Prompt Studio runs", () => {
     const done = await generateFor(fixture.id, ["done"]);
     expect(done.status).toBe("done");
     expect(done.output).toBe("The final answer");
-    expect(done.answeredModel).toBe("beta");
+    expect(done.answeredModel).toBe("beta-served-2026");
     expect(done.usage).toMatchObject({ inputTokens: 120, outputTokens: 30 });
     expect(typeof done.durationMs).toBe("number");
     expect(done.durationMs).toBeGreaterThanOrEqual(0);
