@@ -162,6 +162,7 @@
   [open]="!!window()"
   (closeEvent)="state.editingModel.set(null)"
   [title]="(window()?.record ? 'harness.ai.providers.editModelTitle' : 'harness.ai.providers.addModel') | translate"
+  maxHeight="auto"
 >
   @if (window(); as open) {
     <div data-testid="provider-model-window">
