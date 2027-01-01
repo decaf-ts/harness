@@ -1,6 +1,6 @@
 # Prompt Studio datasets verification
 
-**Verdict**: CHANGES REQUIRED
+**Verdict**: PASS
 **Proofs**: `proofs.md` at 050531e83
 **Verifier**: independent sub-agent (author != verifier)
 
@@ -83,6 +83,12 @@ Walked the real app at `4f325120f` (docs-only commits after the proofs) with fre
 | **minor** (re-check) - Item deleted in another tab while a draft exists traps the prompt until reload | Type in a data block, `DELETE` the item, blur: dataset link and New Prompt refused with `Unknown item` | drop the draft on 404 with a notice | a5542046c693caaf0bfc0b5bb281e572ca6f58e4 |
 | **minor** (re-check) - Two tabs with unsaved Prefix while saves fail: only one survives replay | Both closed, reopen: one value saved, conflict notice, the other gone from storage. Item texts keep both as versions | name the discarded value in the notice | 4addbd1e8465c6f8637a30ed58628af54e716f40, 3f8d2103ad9ef77aec71913d44e3035505a511e4 |
 | **minor** (re-check) - A replayed old backup becomes the current item text over a newer one | Newer text stays only as the previous version; no screen shows item versions. A notice appears | design choice to confirm | 4addbd1e8465c6f8637a30ed58628af54e716f40 |
+
+## Final re-check at `7239bf38f`
+
+The two majors and three minors of the second round no longer reproduce in the real app. A pass of ordinary editing (Ctrl+Enter, blur, reload while focused, item rename, data block, browser Back) raised no notice and created no version.
+
+Accepted minor, not blocking: an unused backup is never removed, so its notice returns on every open, also after Dismiss; for a deleted item nothing on screen can clear it. A "Discard" action would.
 
 ## Re-check at `c302d610b`
 
