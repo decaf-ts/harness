@@ -1,6 +1,6 @@
 # decaf-dialog-swap proofs
 
-**HEAD**: af3edf724
+**HEAD**: 0efb931d9
 **Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
 **Shell**: /bin/sh
 **Result**: 35 pass, 0 fail

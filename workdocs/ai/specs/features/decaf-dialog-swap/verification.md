@@ -1,7 +1,7 @@
 # decaf-dialog-swap verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at ec748e1c7
+**Verdict**: PASS (every finding closed; 35 of 35 proofs pass at 0efb931d9. The gate still reports a dirty tree: files of other work left uncommitted in the checkout)
+**Proofs**: `proofs.md` at 0efb931d9
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -37,3 +37,4 @@
 | C18's walk did not cover the entry PIN window named by AC 18 | `checks.md` Handoff `**Abandoned:**` and `**Walked:**` (checks only) | walk the entry PIN window in the temporary home with the remote plugin enabled, or amend the check to name only the checks window | 5cf01258a - `checks.md` Handoff records the entry PIN window walked in the temporary home with the remote plugin enabled (`POST /plugins/remote/enable`): Settings > Remote control, Entry PIN label opened `Choose the entry PIN`, and Cancel removed `[data-testid="remote-entry-pin-dialog"]` with no `[role=dialog]` left; `entry-pin-light.png` and `entry-pin-dark.png` saved; Handoff `Abandoned` now none |
 | C19's walk measured one window kind only | `checks.md` Handoff `**Walked:**` - delete-conversation dialog, 4 text elements | measure the description, placeholder and disabled text of one form and one large window in light and dark | 5cf01258a - `checks.md` Handoff records contrast over the delete-conversation question, the New command form, the git file large/blank window, the entry PIN window and the login token window in light and dark; all text elements pass 4.5:1 (minimum light 6.58:1, dark 5.09:1), and the only disabled control (icon-only Save in the git file window) is recorded at 3.49:1 light / 4.89:1 dark as non-text |
 | Duplicate wait step in the new login focus spec | `src/frontend/src/app/pages/login/login.page.spec.ts:280-281` - the same `await until(...)` on the token input twice | remove one line | 37fa1afb4 - the duplicate `await until(...)` line was removed |
+| After the first fix, a click on the dialog background still moved the focus to the token field (found by the orchestrator review) | `login.page.ts` at `37fa1afb4` - the `focusin` listener outlived the observer and re-armed it whenever the dialog section took the focus | make the move happen once per opening and assert that a later focus on the dialog stays | 0efb931d9 - `finish()` removes the listener and the observer; `login.page.spec.ts` focuses the dialog after the field and asserts it keeps the focus |
