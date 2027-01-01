@@ -256,3 +256,44 @@ not available (no counter exposed to this delegate).
 ### Documented symbols (fix round N4-N9)
 
 `DcfHarnessPromptStudioWorkspaceComponent.handleDuplicate`, `DcfHarnessPromptStudioWorkspaceComponent.openPrompt`, `DcfHarnessPromptStudioSideMenuComponent.duplicateEvent`, `DcfHarnessPromptStudioVariablePopoverComponent.overridePrompt`, `DcfHarnessPromptStudioVariablePopoverComponent.effectiveScope`, `DcfHarnessPromptStudioVariablePopoverComponent.override`, `DcfHarnessPromptStudioBlockComponent.setHover`.
+
+## Fix round: acceptance review findings (1-10)
+
+Code index: `mergePromptDocument workspace.component merge.ts variable-popover theme project-settings projectVariables duplicatePrompt hasUnsavedDocument mergeServerView stale` -> located the whole-draft save queue and leave paths in `workspace.component.ts`, the role-by-role merge in `merge.ts`, the project-variable PUT reads in `workspace.component.ts` and `project-settings.component.ts`, the variable marks in `variable-popover/theme.ts`, the popover edit state in `block.component.ts`/`variable-popover.component.ts`, and the stale handling in `flushQueue`.
+
+### Changes and notes
+
+- Finding 1 (leaving saves): `workspace/document.ts` (new, pure helpers extracted from the 1500-line component: draft shape, pending patch, unsaved check covering document, notes, provider/model and params); `ngOnInit` registers `beforeunload` (keepalive PATCH when dirty, `preventDefault` while a save is in flight) and the destroy hook flushes; `followAddress` saves before clearing the selection on `/studio/prompts` (sync clear when clean); `PromptStudioClient.patchPrompt` accepts `{ keepalive }`.
+- Finding 2 (same variant edited in two tabs): `merge.ts` keeps the local text in the variant and appends the server text as a new non-active variant of the same block, returning a `variant-conflict` notice.
+- Finding 3 (move against edit): `mergeMessages` merges blocks by identity across both messages and assigns the role by base/local/server, so a moved block appears once in the moved message with the other tab's edit.
+- Finding 4 (project variables): workspace popover edit and project panel read the current server list and apply only the intended change before `PUT`.
+- Finding 5 (dark highlight): prompt mark uses `bg-purple-600 text-white dark:bg-purple-400 dark:text-purple-950`, project mark `bg-blue-600 text-white dark:bg-blue-400 dark:text-blue-950`; C60 test computes text contrast >= 4.5:1 and background vs editor surface >= 3:1 in both themes.
+- Finding 6 (copy pending): `hasUnsavedDocument` includes notes, provider/model and params; `pendingPatchOf` builds them; duplicate/leave flush all.
+- Finding 7 (late GET): `mergeServerView` ignores a view whose revision is older than the known one.
+- Finding 8 (popover): block `activate` switches the variable while editing; an effect re-resolves the active variable when prompt/project variables change.
+- Finding 9 (stale notice): after the retry is exhausted a second 409 sets `editor.saveConflict`; the notice clears when the reload leaves nothing unsaved or a save succeeds.
+- Finding 10 (delete vs edit notices): merge returns `edit-kept`/`delete-reverted` notices; workspace renders `prompt-studio-merge-notice` rows with a dismiss button that stays until dismissed.
+- Texts added to `en.json`/`pt.json`; READMEs of workspace, variable-popover, project-settings and block, `plugins/prompt-studio/AGENTS.md` and `PARITY.md` updated.
+
+### Proof results (acceptance fix round)
+
+- `npx vitest run plugins/prompt-studio/tests/unit/merge.test.ts` — 9 passed.
+- `npx vitest run plugins/prompt-studio/tests tests/integration/plugins/prompt-studio` — 13 files, 117 passed.
+- `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/**/*.spec.ts' '**/prompt-studio/**/*.spec.ts' '../../../plugins/core/src/ui/components/text-editor/*.spec.ts'` — 20 files, 158 passed.
+- `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tests/unit/structure/own-texts.test.ts tests/unit/structure/tags-held.test.ts` — 4 files, 344 passed.
+- `npx tsc -p tsconfig.json --noEmit`, `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`, `(cd src/frontend && npx tsc -p tsconfig.spec.json --noEmit)` — passed.
+- `./node_modules/.bin/eslint src plugins harness-plugin-sdk desktop/server` — 0 errors (41 pre-existing warnings); max-lines config passed.
+- Real-app walk (temp `HARNESS__HOME`/`PERSISTENCE__ROOT` in `/tmp/ps-walk-*`, `HARNESS__PORT=3096`, web 4210, own process group stopped, `environment.ts` restored): F1 typed text survived reload, leave to Home, and Prompt Studio list (server stored); F2 two tabs edited the same variant: tab B kept its text, tab A's text became non-active `var-zcju6pcb`, `variant-conflict` notice shown and dismissed; F3 stale tab dragged the block to System after tab B edited it: one block in System, server stored the edit, no duplicate/alerts; F4 project panel and popover variable edits kept `addedElsewhere`/`otherTab` added by another session.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: prompt/project highlight marks use Tailwind purple/blue solid pairs instead of the harness `primary`/`secondary-light` scales (the `primary` scale resolves to a neutral gray in this palette, invisible in dark) vs keeping theme scales — passed text contrast >= 4.5:1 and surface contrast >= 3:1 in both themes; the C60 spec models the exact palette values and surfaces.
+- DECISION FLAGGED FOR REVIEW: the guarantee for reload/close is keepalive PATCH when dirty plus `beforeunload` blocking while a save is in flight, vs always blocking — keeps the page unloadable when the send is safe.
+
+### Token report (acceptance fix round)
+
+not available (no counter exposed to this delegate).
+
+### Documented symbols (acceptance fix round)
+
+`IPromptDraft`, `IQueuedPatch`, `IPatchQueue`, `ISentPatch`, `IPendingChange`, `draftFromView`, `mergeQueuedPatch`, `sameParamValue`, `promptIdFromAddress`, `copyVariables`, `cloneMessages`, `pruneDocumentTexts`, `documentTexts`, `dirtyTextIds`, `documentDiffers`, `pendingPatchOf`, `hasUnsavedDocument` (`workspace/document.ts`), `PromptStudioMergeNoticeKind`, `PromptStudioMergeNotice`, `PromptStudioMergedDocument`, `mergePromptDocument` (`merge.ts`), `PromptStudioClient.patchPrompt` (`keepalive`), `DcfHarnessPromptStudioWorkspaceComponent.beforeUnload/sendOnLeave/saveThenClear/dismissNotice/noticeKey/pushNotices/refreshStale/mergeNotices`, `DcfHarnessPromptStudioBlockComponent.resolveVariable`/`variableKey`, `DcfHarnessPromptStudioProjectSettingsComponent.saveVariables`, `DcfHarnessPromptStudioVariablePopoverComponent` mark theme slots.

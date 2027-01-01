@@ -12,8 +12,10 @@ in its modal, and from the Variables tab link.
 
 ## Behaviour contracts
 
-- Saving the name sends `PATCH /projects/:id` through `updateProject`; saving the variables sends
-  `PUT /prompt-studio/projects/:id/variables` with the name/value pairs.
+- Saving the name sends `PATCH /projects/:id` through `updateProject`; saving the variables reads
+  the current server list and sends `PUT /prompt-studio/projects/:id/variables` with only the
+  intended change applied on top of it (added, edited and removed against the list shown), so a
+  variable another tab added meanwhile is kept.
 - A blank name, a name outside `[A-Za-z_][A-Za-z0-9_]{0,63}` or a duplicate variable name is
   refused on the panel and nothing is sent.
 

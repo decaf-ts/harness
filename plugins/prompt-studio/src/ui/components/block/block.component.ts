@@ -7,6 +7,8 @@
  * Enter emits `saveEvent`; Ctrl or Cmd + Shift + Enter emits `saveAndAddEvent`; leaving the
  * editor with changes saves the variant. Muting draws the block faded; deleting asks first in a
  * confirmation window. An unnamed block shows `Block#` and the first 6 characters of its id.
+ * Pressing another highlighted variable while one is edited switches the popover edit to it, and
+ * the active variable follows the resolved scope and value when the owner stores a change.
  */
 import { CommonModule } from "@angular/common";
 import { DragDropModule } from "@angular/cdk/drag-drop";
@@ -216,7 +218,9 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     names: () => this.availableNames(),
     hover: (variable) => this.setHover(variable),
     activate: (variable) => {
-      this.setHover(variable);
+      // Pressing another highlighted variable while a value is edited switches the edit to it.
+      this.lastHoverKey = variableKey(variable);
+      this.activeVariable.set(variable);
       this.editingVariable.set(true);
     },
     suggest: (suggestion: PromptStudioSuggestion | null) => {
@@ -240,9 +244,19 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
       this.editorExtensions.set(built.extensions);
     });
     effect(() => {
-      this.promptVariables();
-      this.projectVariables();
-      untracked(() => this.variableExtensions?.refresh());
+      const prompt = this.promptVariables();
+      const project = this.projectVariables();
+      untracked(() => {
+        this.variableExtensions?.refresh();
+        // A saved value (and a prompt override) reaches the popover: keep the active variable in
+        // step with the resolved scope and value.
+        const current = this.activeVariable();
+        if (!current) return;
+        const resolved = this.resolveVariable(current.name, prompt, project);
+        if (!resolved) return;
+        this.lastHoverKey = variableKey(resolved);
+        this.activeVariable.set(resolved);
+      });
     });
     this.destroyRef.onDestroy(() => {
       this.destroyed = true;
@@ -251,12 +265,14 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   }
 
   /** Variable info of a name, prompt scope winning over project scope. */
-  private resolveVariable(name: string): PromptStudioVariableInfo | null {
-    const prompt = this.promptVariables();
+  private resolveVariable(
+    name: string,
+    prompt: Record<string, string> = this.promptVariables(),
+    project: Record<string, string> = this.projectVariables()
+  ): PromptStudioVariableInfo | null {
     if (Object.prototype.hasOwnProperty.call(prompt ?? {}, name)) {
       return { name, scope: "prompt", value: prompt[name] ?? "" };
     }
-    const project = this.projectVariables();
     if (Object.prototype.hasOwnProperty.call(project ?? {}, name)) {
       return { name, scope: "project", value: project[name] ?? "" };
     }
@@ -284,7 +300,7 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     // While a value is edited the panel stays pinned: leaving the editor toward the value field,
     // the override or the Save button clears the editor's hover and must not close the panel.
     if (this.editingVariable()) return;
-    const key = variable ? `${variable.scope}:${variable.name}:${variable.value}` : "";
+    const key = variableKey(variable);
     if (key === this.lastHoverKey) return;
     this.lastHoverKey = key;
     this.activeVariable.set(variable);
@@ -413,4 +429,9 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   protected handleVariableClose(): void {
     this.editingVariable.set(false);
   }
+}
+
+/** Identity key of a hovered or edited variable, or `""` for none. */
+function variableKey(variable: PromptStudioVariableInfo | null): string {
+  return variable ? `${variable.scope}:${variable.name}:${variable.value}` : "";
 }

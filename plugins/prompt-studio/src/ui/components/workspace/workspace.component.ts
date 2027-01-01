@@ -19,7 +19,12 @@
  * the pending saves of the open prompt first, so the copy carries what the screen shows. The
  * workspace follows the address (`/studio/prompts/:promptId`) on every navigation, so what is shown
  * always matches the URL and only one workspace stays mounted. An unknown or deleted prompt shows a
- * not-found state with the default project loaded.
+ * not-found state with the default project loaded. Leaves always save the dirty draft: going back
+ * to the list flushes first, destroying the component flushes, and a page unload sends the pending
+ * draft with a keepalive request (or blocks with `beforeunload` while a save is in flight). A
+ * server view older than the known revision is ignored, and conflicts resolved by keeping both
+ * sides (the same variant text edited on both tabs, an edit against a delete) show a notice that
+ * stays until dismissed.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -71,7 +76,26 @@ import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.
 import type { IPromptStudioParamChange } from "../model-bar/theme";
 import { DcfHarnessPromptStudioPreviewComponent } from "../preview/preview.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
-import { mergePromptDocument } from "./merge";
+import {
+  mergePromptDocument,
+  type PromptStudioMergeNotice,
+} from "./merge";
+import {
+  cloneMessages,
+  copyVariables,
+  dirtyTextIds,
+  documentTexts,
+  draftFromView,
+  hasUnsavedDocument,
+  mergeQueuedPatch,
+  pendingPatchOf,
+  pruneDocumentTexts,
+  promptIdFromAddress,
+  sameParamValue,
+  type IPromptDraft,
+  type IPatchQueue,
+  type ISentPatch,
+} from "./document";
 import {
   harnessPromptStudioWorkspaceTheme,
   type IHarnessPromptStudioWorkspaceTheme,
@@ -178,6 +202,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly saving = signal(false);
   protected readonly generating = signal(false);
   protected readonly stale = signal(false);
+  /** Notices of merge conflicts resolved by keeping both sides; each stays until dismissed. */
+  protected readonly mergeNotices = signal<readonly IMergeNoticeRow[]>([]);
   protected readonly notFound = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
@@ -189,6 +215,18 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly queues = new Map<string, IPatchQueue>();
   /** Ticket of the last open request: a stale open drops its late result so the last click wins. */
   private openToken = 0;
+  /** Sequence of merge notice rows, so their ids are stable. */
+  private noticeSeq = 0;
+  /** Sends pending edits with a keepalive request on unload; blocks while a save is in flight. */
+  private readonly beforeUnload = (event: Event): void => {
+    if (!this.selectedDraft()) return;
+    if (this.saving()) {
+      event.preventDefault();
+      (event as BeforeUnloadEvent).returnValue = "";
+      return;
+    }
+    this.sendOnLeave();
+  };
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
   protected readonly costs = computed<PromptStudioCost[]>(() =>
@@ -201,7 +239,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   );
 
   ngOnInit(): void {
-    this.destroyRef.onDestroy(() => this.stopUpdates?.());
+    this.destroyRef.onDestroy(() => {
+      this.stopUpdates?.();
+      window.removeEventListener("beforeunload", this.beforeUnload);
+      void this.flushPending();
+    });
+    window.addEventListener("beforeunload", this.beforeUnload);
     const routePrompt = this.route?.snapshot?.paramMap?.get("promptId") ?? "";
     const initial =
       routePrompt || promptIdFromAddress(this.router?.url ?? "") || this.promptId();
@@ -213,7 +256,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           filter((event): event is NavigationEnd => event instanceof NavigationEnd),
           takeUntilDestroyed(this.destroyRef)
         )
-        .subscribe((event) => this.followAddress(event.urlAfterRedirects));
+        .subscribe((event) => void this.followAddress(event.urlAfterRedirects));
     }
   }
 
@@ -284,11 +327,16 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     if (change.scope === "project") {
       const projectId = this.projectId();
       if (!projectId) return;
-      const pairs = Object.entries({
-        ...this.projectVariables(),
-        [change.name]: change.value,
-      }).map(([name, value]) => ({ name, value }));
       try {
+        // The PUT replaces the whole list: read the current server list and apply only this
+        // change on top of it, so a variable another tab added meanwhile is never deleted.
+        const current = await this.transport.getProjectVariables(projectId);
+        const merged = new Map<string, string>();
+        for (const pair of Array.isArray(current) ? current : []) {
+          merged.set(pair.name, pair.value);
+        }
+        merged.set(change.name, change.value);
+        const pairs = [...merged.entries()].map(([name, value]) => ({ name, value }));
         const saved = await this.transport.putProjectVariables(projectId, pairs);
         if (this.projectId() === projectId) {
           this.setProjectVariables(Array.isArray(saved) ? saved : pairs);
@@ -561,10 +609,17 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   /** Follows a change of the address: the open prompt always matches the URL. */
-  private followAddress(url: string): void {
+  private async followAddress(url: string): Promise<void> {
     const id = promptIdFromAddress(url);
     if (id === this.selectedId()) return;
     if (!id) {
+      // Going back to the list saves the dirty editor before the prompt leaves the screen.
+      const previous = this.selectedId();
+      const state = this.selectedDraft();
+      if (state && pendingPatchOf(state)) {
+        void this.saveThenClear(previous);
+        return;
+      }
       this.clearSelection();
       return;
     }
@@ -574,6 +629,17 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         this.navigateToPrompt(previous, true);
       }
     });
+  }
+
+  /** Saves the dirty draft before returning to the prompt list; a refused save keeps it open. */
+  private async saveThenClear(previous: string): Promise<void> {
+    if (!(await this.flushPending())) {
+      if (previous && this.selectedId() === previous) {
+        this.navigateToPrompt(previous, true);
+      }
+      return;
+    }
+    if (this.selectedId() === previous) this.clearSelection();
   }
 
   private async start(routePrompt: string): Promise<void> {
@@ -826,6 +892,20 @@ export class DcfHarnessPromptStudioWorkspaceComponent
                 if (this.selectedId() === id) this.syncSelected();
                 continue;
               }
+              // The conflict notice follows the real state: it clears when the reload merged
+              // everything (nothing left to save) and says plainly that the retry failed while
+              // local changes remain unsaved.
+              if (this.selectedId() === id) {
+                this.syncSelected();
+                if (hasUnsavedDocument(state)) {
+                  this.stale.set(true);
+                  this.actionError.set(
+                    this.translate.instant("harness.promptStudio.editor.saveConflict")
+                  );
+                } else {
+                  this.stale.set(false);
+                }
+              }
             } else if (this.selectedId() === id) {
               this.actionError.set(
                 promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.editor.save"))
@@ -985,6 +1065,15 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     view: PromptStudioPromptView,
     options: { keepDrafts: boolean; keepFields: boolean }
   ): void {
+    // A late answer carrying an older revision than the one already known is ignored: it must not
+    // show stale text over a newer server state.
+    if (
+      typeof view.revision === "number" &&
+      typeof state.revision === "number" &&
+      view.revision < state.revision
+    ) {
+      return;
+    }
     const savedMessagesBefore = state.savedMessages;
     const savedTextsBefore = state.savedTexts;
     const savedVariablesBefore = state.savedVariables;
@@ -1011,6 +1100,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       state.messages = merged.messages;
       state.texts = merged.texts;
       state.variables = merged.variables;
+      this.pushNotices(merged.notices);
     }
     state.savedMessages = serverMessages;
     state.savedTexts = serverTexts;
@@ -1043,12 +1133,43 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
-  /** Saves pending local changes before leaving the open prompt; a refused save keeps it open. */
+  /**
+   * Saves pending local changes (document parts, notes, provider/model and params) before leaving
+   * the open prompt; a refused save keeps it open.
+   */
   private async flushPending(): Promise<boolean> {
+    const id = this.selectedId();
     const state = this.selectedDraft();
-    if (!state) return true;
-    if (!hasUnsavedDocument(state)) return true;
-    return this.persistDraft();
+    if (!id || !state) return true;
+    const pending = pendingPatchOf(state);
+    if (!pending) return true;
+    return this.patch(
+      id,
+      Object.keys(pending.patch).length ? pending.patch : null,
+      { document: pending.document }
+    );
+  }
+
+  /**
+   * Sends the pending draft of the open prompt with a keepalive request, so the text typed before
+   * a reload or tab close reaches the server after the page is gone.
+   */
+  private sendOnLeave(): void {
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    const pending = pendingPatchOf(state);
+    if (!pending) return;
+    const body: Record<string, unknown> = {
+      ...pending.patch,
+      ...(pending.document ? this.documentPatch(state) : {}),
+      revision: state.revision,
+    };
+    try {
+      void this.transport.patchPrompt(id, body as never, { keepalive: true }).catch(() => undefined);
+    } catch {
+      // A failed leave save must not stop the page from unloading.
+    }
   }
 
   private navigateToPrompt(id: string, replace = false): void {
@@ -1075,7 +1196,10 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       } else {
         this.mergeServerView(state, view, { keepDrafts, keepFields: false });
       }
-      if (this.selectedId() === id) this.syncSelected();
+      if (this.selectedId() === id) {
+        this.syncSelected();
+        this.refreshStale(id);
+      }
     } catch (error) {
       if (this.selectedId() === id) {
         this.actionError.set(
@@ -1083,6 +1207,39 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         );
       }
     }
+  }
+
+  /** Adds merge conflict notices, skipping one already shown for the same conflict. */
+  private pushNotices(notices: readonly PromptStudioMergeNotice[] | undefined): void {
+    if (!notices || !notices.length) return;
+    this.mergeNotices.update((rows) => {
+      const next = [...rows];
+      for (const notice of notices) {
+        const key = `${notice.kind}:${notice.blockId}:${notice.variantId ?? ""}:${notice.newVariantId ?? ""}`;
+        if (next.some((row) => row.key === key)) continue;
+        next.push({ id: ++this.noticeSeq, key, notice });
+      }
+      return next;
+    });
+  }
+
+  /** Dismisses one merge notice. */
+  protected dismissNotice(id: number): void {
+    this.mergeNotices.update((rows) => rows.filter((row) => row.id !== id));
+  }
+
+  /** Translation key of a merge notice. */
+  protected noticeKey(notice: PromptStudioMergeNotice): string {
+    if (notice.kind === "variant-conflict") return "harness.promptStudio.merge.variantConflict";
+    if (notice.kind === "edit-kept") return "harness.promptStudio.merge.editKept";
+    return "harness.promptStudio.merge.deleteReverted";
+  }
+
+  /** Clears the stale notice once no local change is left to save. */
+  private refreshStale(id: string): void {
+    if (this.selectedId() !== id) return;
+    const state = this.stateById.get(id);
+    if (!state || !hasUnsavedDocument(state)) this.stale.set(false);
   }
 
   private subscribeUpdates(promptId: string): void {
@@ -1118,245 +1275,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 /** Completions read per page. */
 const COMPLETION_PAGE_SIZE = 20;
 
-/** Local draft of one prompt, keyed by prompt id. */
-interface IPromptDraft {
-  /** Last prompt view answered by the server. */
-  view: PromptStudioPromptView;
-  /** Latest revision known for the prompt. */
-  revision: number;
-  /** Local messages; the editor's structure edits land here and autosave from here. */
-  messages: PromptStudioMessage[];
-  /** Local text by variant id, including variants not yet confirmed by the server. */
-  texts: Record<string, string>;
-  /** Local prompt variables. */
-  variables: Record<string, string>;
-  /** Last messages confirmed by the server. */
-  savedMessages: PromptStudioMessage[];
-  /** Last texts by variant id confirmed by the server. */
-  savedTexts: Record<string, string>;
-  /** Last prompt variables confirmed by the server. */
-  savedVariables: Record<string, string>;
-  /** Draft parameters: the stored ones with the local edits merged. */
-  params: Record<string, unknown>;
-  /** Parameter keys edited locally since the last save that carried them. */
-  dirtyParams: Set<string>;
-  /** Draft provider. */
-  provider: string;
-  /** Draft model. */
-  model: string;
-  /** Whether the provider/model pair changed locally and is not saved yet. */
-  dirtyModel: boolean;
-  /** Draft notes. */
-  notes: string;
-  /** Whether the notes changed locally and are not saved yet. */
-  dirtyNotes: boolean;
-}
-
-/** Pending patch of one prompt's save queue. */
-interface IQueuedPatch {
-  /**
-   * Fields of the PATCH body, without the revision. Empty for a document save, whose document
-   * fields are built from the current draft when the request is sent.
-   */
-  patch: Record<string, unknown>;
-  /** Whether the patch saves the whole document, built from the current draft when sent. */
-  document?: boolean;
-  /** Whether the patch carries a structural edit (messages), retried once after a stale 409. */
-  structural?: boolean;
-}
-
-/** Per-prompt save queue: one PATCH in flight, patches queued meanwhile merged. */
-interface IPatchQueue {
-  queued: IQueuedPatch | null;
-  waiters: Array<(ok: boolean) => void>;
-  running: boolean;
-}
-
-/** What a PATCH carried when it was sent, to clear only the edits it confirms. */
-interface ISentPatch {
-  readonly texts?: Record<string, string>;
-  readonly messages?: PromptStudioMessage[];
-  readonly variables?: Record<string, string>;
-  readonly params?: Record<string, unknown>;
-  readonly provider?: string;
-  readonly model?: string;
-  readonly notes?: string;
-}
-
-/** Draft of a prompt view received from the server. */
-function draftFromView(view: PromptStudioPromptView): IPromptDraft {
-  const messages = cloneMessages(view.messages ?? []);
-  const texts = copyVariables(view.texts ?? {});
-  const variables = copyVariables(view.variables ?? {});
-  const draft: IPromptDraft = {
-    view,
-    revision: view.revision,
-    messages: cloneMessages(messages),
-    texts: { ...texts },
-    variables: copyVariables(variables),
-    savedMessages: messages,
-    savedTexts: texts,
-    savedVariables: copyVariables(variables),
-    params: { ...((view.params ?? {}) as Record<string, unknown>) },
-    dirtyParams: new Set(),
-    provider: view.provider ?? "",
-    model: view.model ?? "",
-    dirtyModel: false,
-    notes: view.notes ?? "",
-    dirtyNotes: false,
-  };
-  pruneDocumentTexts(draft);
-  return draft;
-}
-
-/** Merges a new patch into a queued one: later keys win; the flags are sticky. */
-function mergeQueuedPatch(
-  previous: IQueuedPatch | null,
-  incoming: IQueuedPatch
-): IQueuedPatch {
-  if (!previous) return incoming;
-  return {
-    patch: { ...previous.patch, ...incoming.patch },
-    document: !!(previous.document || incoming.document),
-    structural: !!(previous.structural || incoming.structural),
-  };
-}
-
-/** Whether two parameter values are the same, comparing arrays and plain objects by content. */
-function sameParamValue(left: unknown, right: unknown): boolean {
-  if (left === right) return true;
-  if (Array.isArray(left) && Array.isArray(right)) {
-    return (
-      left.length === right.length &&
-      left.every((entry, index) => sameParamValue(entry, right[index]))
-    );
-  }
-  if (
-    left !== null &&
-    right !== null &&
-    typeof left === "object" &&
-    typeof right === "object" &&
-    !Array.isArray(left) &&
-    !Array.isArray(right)
-  ) {
-    const leftRecord = left as Record<string, unknown>;
-    const rightRecord = right as Record<string, unknown>;
-    const keys = Object.keys(leftRecord);
-    return (
-      keys.length === Object.keys(rightRecord).length &&
-      keys.every(
-        (key) =>
-          Object.prototype.hasOwnProperty.call(rightRecord, key) &&
-          sameParamValue(leftRecord[key], rightRecord[key])
-      )
-    );
-  }
-  return false;
-}
-
-/** Prompt id named by a `/studio/prompts/:promptId` address, or `""` when it names none. */
-function promptIdFromAddress(url: string): string {
-  const path = (url || "").split(/[?#]/)[0];
-  const match = /^\/studio\/prompts\/([^/]+)\/?$/.exec(path);
-  if (!match) return "";
-  try {
-    return decodeURIComponent(match[1]);
-  } catch {
-    return match[1];
-  }
-}
-
-/** Own-property check for a string-keyed record. */
-function hasOwn(target: Readonly<Record<string, unknown>>, key: string): boolean {
-  return Object.prototype.hasOwnProperty.call(target, key);
-}
-
-/** Copy of a variable or text map, keeping own entries such as `__proto__`. */
-function copyVariables(source: Readonly<Record<string, string>> | undefined | null): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [key, value] of Object.entries(source ?? {})) {
-    setOwnProperty(out, key, value === undefined || value === null ? "" : String(value));
-  }
-  return out;
-}
-
-/** Deep copy of a message list, so draft edits never touch the server view. */
-function cloneMessages(messages: readonly PromptStudioMessage[]): PromptStudioMessage[] {
-  return (messages ?? []).map((message) => ({
-    role: message.role,
-    blocks: (message.blocks ?? []).map((block) => ({
-      ...block,
-      variants: (block.variants ?? []).map((variant) => ({ ...variant })),
-    })),
-  }));
-}
-
-/** Drops texts of variants no longer in the draft messages and fills in the missing ones. */
-function pruneDocumentTexts(state: IPromptDraft): void {
-  const texts: Record<string, string> = {};
-  for (const message of state.messages) {
-    for (const block of message.blocks) {
-      if (block.kind !== "text") continue;
-      for (const variant of block.variants) {
-        const id = variant.id;
-        const value = hasOwn(state.texts, id)
-          ? state.texts[id]
-          : hasOwn(state.savedTexts, id)
-            ? state.savedTexts[id]
-            : "";
-        setOwnProperty(texts, id, value);
-      }
-    }
-  }
-  state.texts = texts;
-}
-
-/** Texts of the text variants present in the draft messages, by variant id. */
-function documentTexts(state: IPromptDraft): Record<string, string> {
-  const texts: Record<string, string> = {};
-  for (const message of state.messages) {
-    for (const block of message.blocks) {
-      if (block.kind !== "text") continue;
-      for (const variant of block.variants) {
-        const id = variant.id;
-        const value = hasOwn(state.texts, id)
-          ? state.texts[id]
-          : hasOwn(state.savedTexts, id)
-            ? state.savedTexts[id]
-            : "";
-        setOwnProperty(texts, id, value);
-      }
-    }
-  }
-  return texts;
-}
-
-/** Variant ids whose draft text differs from the last server-confirmed text. */
-function dirtyTextIds(state: IPromptDraft): string[] {
-  const ids: string[] = [];
-  for (const message of state.messages) {
-    for (const block of message.blocks) {
-      if (block.kind !== "text") continue;
-      for (const variant of block.variants) {
-        const id = variant.id;
-        const local = hasOwn(state.texts, id) ? state.texts[id] : "";
-        const saved = hasOwn(state.savedTexts, id) ? state.savedTexts[id] : "";
-        if (local !== saved && !ids.includes(id)) ids.push(id);
-      }
-    }
-  }
-  return ids;
-}
-
-/** Whether the draft holds local changes not yet confirmed by the server. */
-function hasUnsavedDocument(state: IPromptDraft): boolean {
-  if (!sameParamValue(state.messages, state.savedMessages)) return true;
-  if (dirtyTextIds(state).length) return true;
-  const names = new Set([...Object.keys(state.variables), ...Object.keys(state.savedVariables)]);
-  for (const name of names) {
-    const local = hasOwn(state.variables, name) ? state.variables[name] : undefined;
-    const saved = hasOwn(state.savedVariables, name) ? state.savedVariables[name] : undefined;
-    if (local !== saved) return true;
-  }
-  return false;
+/** One merge conflict notice shown on screen until dismissed. */
+interface IMergeNoticeRow {
+  readonly id: number;
+  readonly key: string;
+  readonly notice: PromptStudioMergeNotice;
 }

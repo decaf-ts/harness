@@ -52,7 +52,14 @@
         "save": "Save",
         "saving": "Saving…",
         "stale": "The prompt changed meanwhile. It was reloaded; your text is kept.",
+        "saveConflict": "The prompt changed again while saving. Your changes are kept on screen but not saved; press Save to store them.",
         "shortcuts": "Ctrl or Cmd + Enter saves · Ctrl or Cmd + Shift + Enter saves and adds a block"
+      },
+      "merge": {
+        "variantConflict": "Another tab changed the same variant at the same time. Your text was kept and the other text was added as a new variant.",
+        "editKept": "A block another tab deleted was kept because you edited it.",
+        "deleteReverted": "A block you deleted was kept because another tab edited it.",
+        "dismiss": "Dismiss"
       },
       "generate": "Generate",
       "generating": "Generating…",

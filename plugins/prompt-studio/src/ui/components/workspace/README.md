@@ -34,9 +34,16 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   flight, or before a 409 reload, stays in the draft and its dirty state.
 - The project variables are read on project open/refresh from
   `GET /prompt-studio/projects/:id/variables`; a value changed on the Variables tab or in a block
-  popover goes to `PATCH` (prompt scope) or `PUT` (project scope). The side menu opens the project
+  popover goes to `PATCH` (prompt scope) or `PUT` (project scope). Before the `PUT` replaces the
+  list, the current server list is read and only the intended change is applied on top of it, so a
+  variable another tab added meanwhile is never deleted. The side menu opens the project
   panel (`projectPanelOpen`); a stored name or variable change updates the projects list and the
   project variables.
+- Every way of leaving saves the dirty editor: going back to the prompt list flushes before the
+  selection clears, destroying the workspace flushes, and a page unload (`beforeunload`) sends the
+  pending draft with a `keepalive` PATCH or blocks while a save is in flight. The pending check
+  (`hasUnsavedDocument`) covers the document parts, notes, provider/model and params, so a
+  duplicate, a prompt switch or a leave flushes all of them.
 - Preview opens `ngx-decaf-harness-prompt-studio-preview` with the draft messages, texts and
   project variables. The model bar receives the resolved variables (prompt wins over project).
 
@@ -70,17 +77,25 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - An unknown or deleted prompt (404 on the route) shows the not-found state
   (`prompt-studio-not-found`) and still loads the default project in the side menu.
 - A `409` reloads the prompt and merges the document three ways (`merge.ts`): base = last
-  server-confirmed snapshot, local draft, server view, keyed by block and variant id and by text and
-  variable name. A side that did not change an item takes the other side's add, delete or edit;
-  both changed the same item means local wins (typed text is kept, AC 11), and a block another tab
-  added is never deleted by a tab that never saw it. A block or variant edited on one side
-  (including the text of a variant) and deleted on the other is kept with the edit, both directions.
-  The screen shows the merged document, notices the stale save, and a document save (structural
-  edit, typed text or prompt variables) refused with 409 is retried once at the merged revision.
+  server-confirmed snapshot, local draft, server view. Blocks merge by identity across both
+  messages, so a move on one tab against an edit on the other keeps one block in the moved
+  message; variants merge by id and texts and variables by key. A side that did not change an item
+  takes the other side's add, delete or edit; both changed the same variant text means the local
+  text stays in the variant and the server text becomes a new non-active variant of the same block,
+  with a notice; a block another tab added is never deleted by a tab that never saw it. A block or
+  variant edited on one side (including the text of a variant) and deleted on the other is kept
+  with the edit, both directions, with a notice (`data-kind` `edit-kept` / `delete-reverted`).
+  Notices stay until dismissed. The screen shows the merged document, and a document save
+  (structural edit, typed text or prompt variables) refused with 409 is retried once at the merged
+  revision; the stale notice clears when a save succeeds or the reload leaves nothing unsaved, and
+  a retry that 409s again says plainly that the changes were not stored.
+- A server view whose `revision` is older than the one already known is ignored, so a late GET
+  never shows stale text over a newer server state.
 - Duplicate waits for the pending saves of the open prompt before calling `duplicatePrompt`, so the
-  copy carries what the screen shows. An open still waiting for a pending save drops its late
-  result when another prompt is clicked: the last click wins. A project variable offers an
-  "Override in prompt" action, so a name the project defines gets a prompt value that wins.
+  copy carries what the screen shows, notes, provider/model and params included. An open still
+  waiting for a pending save drops its late result when another prompt is clicked: the last click
+  wins. A project variable offers an "Override in prompt" action, so a name the project defines
+  gets a prompt value that wins.
 - Preview, block highlight and the model bar resolve variables with `resolveVariables`: a non-empty
   prompt value wins over the project value, and an empty prompt value counts as unset when the
   project defines the name (AC 31, AC 22).
@@ -114,5 +129,6 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 ## Contract spec
 
 `workspace.component.spec.ts` and `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`
-prove C70, C73, C76, C80 and C88. Run:
+prove C70, C73, C76, C80 and C88, plus the acceptance review fixes of findings 1-4, 6, 7, 9 and 10
+(leave saving, merge conflicts and notices, older revision guard, stale notice). Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts' '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'`.

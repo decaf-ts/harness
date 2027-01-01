@@ -112,11 +112,57 @@ describe("Prompt Studio document merge against a delete", () => {
     expect(merged.texts).toEqual({ v1: "one", v2: "two edited on server" });
   });
 
-  it("keeps the local edit when both sides edited the same text", () => {
+  it("keeps the local edit and the server edit as a new non-active variant when both sides edited the same text", () => {
     const base = doc([block("b1", [{ id: "v1" }])], { v1: "base" });
     const local = doc([block("b1", [{ id: "v1" }])], { v1: "local edit" });
     const server = doc([block("b1", [{ id: "v1" }])], { v1: "server edit" });
     const merged = mergePromptDocument(base, local, server);
-    expect(merged.texts).toEqual({ v1: "local edit" });
+    const blocks = userBlocks(merged);
+    expect(blocks).toHaveLength(1);
+    const variants = blocks[0].variants.map((variant) => variant.id);
+    expect(variants).toHaveLength(2);
+    expect(variants[0]).toBe("v1");
+    const kept = variants[1];
+    expect(blocks[0].activeId).toBe("v1");
+    expect(merged.texts).toEqual({ v1: "local edit", [kept]: "server edit" });
+    expect(merged.notices).toEqual([
+      { kind: "variant-conflict", blockId: "b1", variantId: "v1", newVariantId: kept },
+    ]);
+  });
+
+  it("merges a block moved by one tab and edited by the other by identity across both messages", () => {
+    const base = doc([block("b1", [{ id: "v1" }])], { v1: "base" });
+    const local: PromptStudioDocumentParts = {
+      messages: [
+        { role: "system", blocks: [block("b1", [{ id: "v1" }])] },
+        { role: "user", blocks: [] },
+      ],
+      texts: { v1: "base" },
+      variables: {},
+    };
+    const server = doc([block("b1", [{ id: "v1" }], { name: "Edited" })], { v1: "server edit" });
+    const merged = mergePromptDocument(base, local, server);
+    const allIds = merged.messages.flatMap((message) =>
+      (message.blocks ?? []).map((entry) => entry.id)
+    );
+    expect(allIds).toEqual(["b1"]);
+    const system = merged.messages.find((message) => message.role === "system")!;
+    const user = merged.messages.find((message) => message.role === "user")!;
+    expect(system.blocks.map((entry) => entry.id)).toEqual(["b1"]);
+    expect(user.blocks).toEqual([]);
+    expect(system.blocks[0].name).toBe("Edited");
+    expect(merged.texts).toEqual({ v1: "server edit" });
+  });
+
+  it("reports an edit kept against a delete and a delete reverted by an edit", () => {
+    const base = doc([block("b1", [{ id: "v1" }])], { v1: "base" });
+    const edited = doc([block("b1", [{ id: "v1" }])], { v1: "typed locally" });
+    const deleted = doc([], {});
+    expect(mergePromptDocument(base, edited, deleted).notices).toEqual([
+      { kind: "edit-kept", blockId: "b1" },
+    ]);
+    expect(mergePromptDocument(base, deleted, edited).notices).toEqual([
+      { kind: "delete-reverted", blockId: "b1" },
+    ]);
   });
 });

@@ -2,9 +2,11 @@
  * @module harness-prompt-studio/ui/components/project-settings
  * @description Project panel of Prompt Studio: project name, id, creation date and variables
  * with add, edit and delete.
- * @summary Saving the name sends `PATCH /projects/:id`; saving the variables sends
- * `PUT /prompt-studio/projects/:id/variables`. A name outside the variable syntax, a duplicate
- * or a blank name is refused on the screen and nothing is sent.
+ * @summary Saving the name sends `PATCH /projects/:id`; saving the variables reads the current
+ * server list and sends `PUT /prompt-studio/projects/:id/variables` with only the intended change
+ * (variables added, edited or removed against the list shown) applied on top of it, so a variable
+ * another tab added meanwhile is kept. A name outside the variable syntax, a duplicate or a blank
+ * name is refused on the screen and nothing is sent.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -212,7 +214,12 @@ export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafCom
     this.newValue.set("");
   }
 
-  /** Stores the variable list through `PUT /prompt-studio/projects/:id/variables`. */
+  /**
+   * Stores the variable changes through `PUT /prompt-studio/projects/:id/variables`. The PUT
+   * replaces the whole list, so only the intended change (variables added, edited or removed
+   * against the list shown) is applied on top of the current server list, and a variable another
+   * tab added meanwhile is kept.
+   */
   protected async saveVariables(): Promise<void> {
     const project = this.project();
     if (!project || this.disabled() || this.busy()) return;
@@ -225,7 +232,23 @@ export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafCom
     }
     this.busy.set(true);
     try {
-      const pairs = this.variableDrafts().map((row) => ({ name: row.name, value: row.value }));
+      const original = this.variables() ?? {};
+      const drafts = this.variableDrafts().map((row) => ({ name: row.name, value: row.value }));
+      const draftNames = new Set(drafts.map((row) => row.name));
+      const removed = Object.keys(original).filter((name) => !draftNames.has(name));
+      const changed = drafts.filter(
+        (row) =>
+          !Object.prototype.hasOwnProperty.call(original, row.name) ||
+          original[row.name] !== row.value
+      );
+      const current = await this.transport.getProjectVariables(project.id);
+      const merged = new Map<string, string>();
+      for (const pair of Array.isArray(current) ? current : []) {
+        merged.set(pair.name, pair.value);
+      }
+      for (const name of removed) merged.delete(name);
+      for (const row of changed) merged.set(row.name, row.value);
+      const pairs = [...merged.entries()].map(([name, value]) => ({ name, value }));
       const saved = await this.transport.putProjectVariables(project.id, pairs);
       const variables = Array.isArray(saved) ? saved : pairs;
       this.variableDrafts.set(variables.map((row) => ({ ...row })));

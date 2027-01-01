@@ -59,10 +59,18 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `revision`; the workspace keeps one draft per prompt id that owns the whole document (messages,
   texts, variables) and its last server-confirmed copy: every structural edit autosaves in the
   same serialized queue and a server answer or reload never drops a local change; a document save
-  refused with `409` is retried once at the merged revision, duplicate waits for the pending saves,
-  and the last clicked prompt wins. A `{{name}}` the project defines does not create a prompt
-  variable (an explicit non-empty prompt value still wins; the variable popover offers "Override in
-  prompt" for it); variables named `__proto__` stay own entries everywhere.
+  refused with `409` is retried once at the merged revision, duplicate waits for the pending saves
+  (notes, provider/model and params included), and the last clicked prompt wins. Leaving always
+  saves the dirty draft: back to the list flushes first, destroying the workspace flushes, and a
+  page unload sends the pending draft with a keepalive PATCH or blocks while a save is in flight.
+  Merging is by block identity across both messages; when both tabs edit the same variant text the
+  local text stays in the variant and the server text becomes a new non-active variant, and an edit
+  against a delete keeps the edit, each reported by a notice that stays until dismissed. A server
+  view older than the known revision is ignored; the stale notice clears once nothing is unsaved
+  or on a successful save, and a retry that 409s again says the changes were not stored. A
+  `{{name}}` the project defines does not create a prompt variable (an explicit non-empty prompt
+  value still wins; the variable popover offers "Override in prompt" for it); variables named
+  `__proto__` stay own entries everywhere.
 - `src/shared/template.ts` is the one variable scanner (`{{name}}`, `[A-Za-z_][A-Za-z0-9_]{0,63}`,
   `\{{name}}` literal, unclosed group ends at a newline, own properties only) used by highlight
   (`variable-popover`, CodeMirror extensions loaded lazily), completion, composition
@@ -71,7 +79,9 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   one blank line, hash is SHA-256 of `JSON.stringify(sent)`.
 - `GET`/`PUT /prompt-studio/projects/:projectId/variables` read and replace the project variables
   (name/value pairs; `400` for a bad name, non-string, duplicate or malformed body; `404` unknown
-  project; `401`/`403` default-deny). The project panel (`project-settings`, opened from the side
+  project; `401`/`403` default-deny). The screen applies only its intended change on top of the
+  current server list before the `PUT` (workspace popover edit and project panel), so a variable
+  another tab added meanwhile is kept. The project panel (`project-settings`, opened from the side
   menu or the Variables tab link) shows name, id, creation date and variables and saves the name
   with `PATCH /projects/:id`. Preview (`preview` + `fingerprint`) composes with the same function
   Generate uses.

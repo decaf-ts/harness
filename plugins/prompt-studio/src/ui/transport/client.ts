@@ -98,8 +98,21 @@ export class PromptStudioClient {
     return this.request("GET", `/prompt-studio/prompts/${encodeURIComponent(id)}`);
   }
 
-  patchPrompt(id: string, patch: PromptStudioPromptPatch): Promise<PromptStudioPromptView> {
-    return this.request("PATCH", `/prompt-studio/prompts/${encodeURIComponent(id)}`, patch);
+  /**
+   * Saves a prompt. With `keepalive` the request survives the page unloading (leaving the editor
+   * on reload or close sends the pending draft this way).
+   */
+  patchPrompt(
+    id: string,
+    patch: PromptStudioPromptPatch,
+    options: { keepalive?: boolean } = {}
+  ): Promise<PromptStudioPromptView> {
+    return this.request(
+      "PATCH",
+      `/prompt-studio/prompts/${encodeURIComponent(id)}`,
+      patch,
+      options
+    );
   }
 
   duplicatePrompt(id: string): Promise<PromptStudioPromptView> {
@@ -139,7 +152,12 @@ export class PromptStudioClient {
     );
   }
 
-  private async request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  private async request<T>(
+    method: string,
+    path: string,
+    body?: unknown,
+    options: { keepalive?: boolean } = {}
+  ): Promise<T> {
     const response = await fetch(`${this.baseUrl}${path}`, {
       method,
       headers: {
@@ -148,6 +166,7 @@ export class PromptStudioClient {
         ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      ...(options.keepalive ? { keepalive: true } : {}),
     });
     if (!response.ok) {
       let detail = `${response.status} ${response.statusText}`.trim();

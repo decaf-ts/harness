@@ -54,6 +54,28 @@
           {{ "harness.promptStudio.editor.stale" | translate }}
         </p>
       }
+      @if (mergeNotices().length) {
+        <div class="flex flex-col gap-2" data-testid="prompt-studio-merge-notices">
+          @for (row of mergeNotices(); track row.id) {
+            <div
+              [class]="resolvedTheme().notice + ' flex items-center justify-between gap-2'"
+              role="status"
+              data-testid="prompt-studio-merge-notice"
+              [attr.data-kind]="row.notice.kind"
+            >
+              <span>{{ noticeKey(row.notice) | translate }}</span>
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                size="small"
+                label="harness.promptStudio.merge.dismiss"
+                data-testid="prompt-studio-merge-notice-dismiss"
+                (clickEvent)="dismissNotice(row.id)"
+              ></ngx-decaf-button>
+            </div>
+          }
+        </div>
+      }
       @if (actionError()) {
         <p [class]="resolvedTheme().alert" role="alert" data-testid="prompt-studio-action-error">
           {{ actionError() }}

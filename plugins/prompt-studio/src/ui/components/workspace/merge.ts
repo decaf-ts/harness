@@ -2,11 +2,13 @@
  * @module harness-prompt-studio/ui/components/workspace/merge
  * @description Three-way merge of a Prompt Studio prompt document between the last saved snapshot
  * (base), the local draft and a server view.
- * @summary Blocks and variants merge by id; texts and variables merge by key. A side that did
- * not change an item takes the other side's add, delete or edit. When both sides changed the same
- * item the local side wins, so typed text (AC 11) is never lost, and an item another client added
- * is never deleted by a tab that never saw it. A block or variant deleted on one side and edited
- * on the other, its variant text included, is kept with the edit in both directions.
+ * @summary Blocks merge by identity across both messages (a block moved by one side and edited by
+ * the other appears once, in the moved message, with the edit); variants merge by id; texts and
+ * variables merge by key. A side that did not change an item takes the other side's add, delete or
+ * edit. When both sides changed the same variant text since the base, the local text stays in the
+ * variant and the server text is kept as a new non-active variant of the same block, reported as a
+ * notice. A block or variant deleted on one side and edited on the other, its variant text
+ * included, is kept with the edit in both directions and reported as a notice.
  */
 import type {
   PromptStudioBlock,
@@ -22,37 +24,165 @@ export interface PromptStudioDocumentParts {
   variables: Record<string, string>;
 }
 
+/** What the three-way merge had to resolve without losing data. */
+export type PromptStudioMergeNoticeKind =
+  | "variant-conflict"
+  | "edit-kept"
+  | "delete-reverted";
+
+/** One conflict resolved by the merge, shown to the person as a notice. */
+export interface PromptStudioMergeNotice {
+  /** `variant-conflict`: both sides edited the same variant text; `edit-kept`: an edit from
+   * this tab beat a delete made elsewhere; `delete-reverted`: a delete made here was reverted by
+   * an edit made elsewhere. */
+  readonly kind: PromptStudioMergeNoticeKind;
+  /** Block whose variant or presence was resolved. */
+  readonly blockId: string;
+  /** Variant edited on both sides or deleted against an edit, when the block itself survived. */
+  readonly variantId?: string;
+  /** New non-active variant that keeps the server text of a variant text conflict. */
+  readonly newVariantId?: string;
+}
+
+/** Merged document with the conflicts resolved on the way. */
+export interface PromptStudioMergedDocument extends PromptStudioDocumentParts {
+  /** Conflicts resolved by keeping both sides' data. */
+  readonly notices: readonly PromptStudioMergeNotice[];
+}
+
+/** One block inside one of the messages of a role. */
+interface IRoledBlock {
+  readonly role: PromptStudioMessage["role"];
+  readonly block: PromptStudioBlock;
+}
+
 /**
  * @description Merge the local draft over a server view using the last saved snapshot as base.
- * @summary A side that did not change an item takes the other side's add, delete or edit; both
- * changed the same item means the local side wins; a block or variant (or its text) edited on one
- * side and deleted on the other is kept with the edit, in both directions.
+ * @summary A side that did not change an item takes the other side's add, delete or edit; a block
+ * is merged by its id across both messages, so a move on one side against an edit on the other
+ * keeps one block in the moved message. Both sides changing the same variant text keeps the local
+ * text in the variant and appends the server text as a new non-active variant of the same block.
+ * A block or variant (or its text) edited on one side and deleted on the other is kept with the
+ * edit, in both directions. Every conflict resolved without losing data is reported in `notices`.
  * @param {PromptStudioDocumentParts} base - last document confirmed by the server.
  * @param {PromptStudioDocumentParts} local - current local draft.
  * @param {PromptStudioDocumentParts} server - document received from the server.
- * @return {PromptStudioDocumentParts} merged document with local changes kept.
+ * @return {PromptStudioMergedDocument} merged document with local changes kept and its notices.
  * @function mergePromptDocument
  */
 export function mergePromptDocument(
   base: PromptStudioDocumentParts,
   local: PromptStudioDocumentParts,
   server: PromptStudioDocumentParts
-): PromptStudioDocumentParts {
+): PromptStudioMergedDocument {
   const baseTexts = base.texts ?? {};
   const localTexts = local.texts ?? {};
   const serverTexts = server.texts ?? {};
-  const messages = mergeMessages(
-    base.messages ?? [],
-    local.messages ?? [],
-    server.messages ?? [],
-    baseTexts,
-    localTexts,
-    serverTexts
-  );
+  const baseMessages = base.messages ?? [];
+  const localMessages = local.messages ?? [];
+  const serverMessages = server.messages ?? [];
+  const notices: PromptStudioMergeNotice[] = [];
+
+  const baseMap = flattenBlocks(baseMessages);
+  const localMap = flattenBlocks(localMessages);
+  const serverMap = flattenBlocks(serverMessages);
+
+  const roles: PromptStudioMessage["role"][] = [];
+  for (const message of [...localMessages, ...serverMessages, ...baseMessages]) {
+    if (!roles.includes(message.role)) roles.push(message.role);
+  }
+
+  const ids = new Set([...baseMap.keys(), ...localMap.keys(), ...serverMap.keys()]);
+  const mergedBlocks = new Map<string, PromptStudioBlock>();
+  const roleById = new Map<string, PromptStudioMessage["role"]>();
+
+  for (const id of ids) {
+    const baseEntry = baseMap.get(id);
+    const localEntry = localMap.get(id);
+    const serverEntry = serverMap.get(id);
+    const item = mergeBlock(
+      baseEntry?.block,
+      localEntry?.block,
+      serverEntry?.block,
+      baseTexts,
+      localTexts,
+      serverTexts
+    );
+    if (!item) continue;
+    if (baseEntry && localEntry && !serverEntry) {
+      if (blockChanged(localEntry.block, baseEntry.block, localTexts, baseTexts)) {
+        notices.push({ kind: "edit-kept", blockId: id });
+      }
+    } else if (baseEntry && !localEntry && serverEntry) {
+      if (blockChanged(serverEntry.block, baseEntry.block, serverTexts, baseTexts)) {
+        notices.push({ kind: "delete-reverted", blockId: id });
+      }
+    } else if (baseEntry && localEntry && serverEntry) {
+      notices.push(...variantDeleteNotices(id, baseEntry, localEntry, serverEntry, baseTexts, localTexts, serverTexts));
+    }
+    mergedBlocks.set(id, item);
+    roleById.set(id, decideRole(baseEntry?.role, localEntry?.role, serverEntry?.role));
+  }
+
+  const variantOwner = new Map<string, string>();
+  for (const [blockId, block] of mergedBlocks) {
+    for (const variant of block.variants ?? []) variantOwner.set(variant.id, blockId);
+  }
+
+  const addedTexts: Array<{ id: string; value: string }> = [];
+  for (const variantId of [...variantOwner.keys()]) {
+    if (!hasOwn(localTexts, variantId) || !hasOwn(serverTexts, variantId)) continue;
+    const baseValue = hasOwn(baseTexts, variantId) ? baseTexts[variantId] : undefined;
+    const localValue = localTexts[variantId];
+    const serverValue = serverTexts[variantId];
+    const localChanged = localValue !== baseValue;
+    const serverChanged = serverValue !== baseValue;
+    if (!localChanged || !serverChanged || localValue === serverValue) continue;
+    const owner = mergedBlocks.get(variantOwner.get(variantId)!);
+    if (!owner) continue;
+    const taken = new Set<string>([
+      ...variantOwner.keys(),
+      ...Object.keys(baseTexts),
+      ...Object.keys(localTexts),
+      ...Object.keys(serverTexts),
+      ...addedTexts.map((entry) => entry.id),
+    ]);
+    const newVariantId = freshVariantId(taken);
+    owner.variants = [...(owner.variants ?? []), { id: newVariantId }];
+    variantOwner.set(newVariantId, owner.id);
+    addedTexts.push({ id: newVariantId, value: serverValue });
+    notices.push({
+      kind: "variant-conflict",
+      blockId: owner.id,
+      variantId,
+      newVariantId,
+    });
+  }
+
+  const messages: PromptStudioMessage[] = roles.map((role) => {
+    const present = new Set<string>();
+    for (const [id, assigned] of roleById) {
+      if (assigned === role && mergedBlocks.has(id)) present.add(id);
+    }
+    const order = mergeOrder(
+      idsOfRole(baseMessages, role),
+      idsOfRole(localMessages, role),
+      idsOfRole(serverMessages, role),
+      present
+    );
+    return {
+      role,
+      blocks: order.map((id) => mergedBlocks.get(id)!).filter(Boolean),
+    };
+  });
+
+  const texts = mergeTexts(baseTexts, localTexts, serverTexts, new Set(variantOwner.keys()));
+  for (const entry of addedTexts) setOwnProperty(texts, entry.id, entry.value);
   return {
     messages,
-    texts: mergeTexts(baseTexts, localTexts, serverTexts, variantIdsOf(messages)),
+    texts,
     variables: mergeRecord(base.variables ?? {}, local.variables ?? {}, server.variables ?? {}),
+    notices,
   };
 }
 
@@ -63,16 +193,90 @@ function pick<T>(base: T | undefined, local: T | undefined, server: T | undefine
   return local;
 }
 
-/** Variant ids of the text blocks present in a merged message list. */
-function variantIdsOf(messages: readonly PromptStudioMessage[]): Set<string> {
-  const ids = new Set<string>();
-  for (const message of messages) {
+/** Blocks of every message by id, with the role of their message. */
+function flattenBlocks(messages: readonly PromptStudioMessage[]): Map<string, IRoledBlock> {
+  const map = new Map<string, IRoledBlock>();
+  for (const message of messages ?? []) {
     for (const block of message.blocks ?? []) {
-      if (block.kind !== "text") continue;
-      for (const variant of block.variants ?? []) ids.add(variant.id);
+      if (!map.has(block.id)) map.set(block.id, { role: message.role, block });
     }
   }
-  return ids;
+  return map;
+}
+
+/** Ids of the blocks of one message role, in order. */
+function idsOfRole(messages: readonly PromptStudioMessage[], role: PromptStudioMessage["role"]): string[] {
+  return (messages.find((message) => message.role === role)?.blocks ?? []).map((block) => block.id);
+}
+
+/**
+ * Message role a surviving block belongs to. A move by one side wins over the other side's
+ * untouched role; when both sides moved the same block to different messages the local move wins.
+ */
+function decideRole(
+  baseRole: PromptStudioMessage["role"] | undefined,
+  localRole: PromptStudioMessage["role"] | undefined,
+  serverRole: PromptStudioMessage["role"] | undefined
+): PromptStudioMessage["role"] {
+  if (localRole && serverRole) {
+    if (localRole === serverRole) return localRole;
+    if (baseRole) {
+      const localMoved = localRole !== baseRole;
+      const serverMoved = serverRole !== baseRole;
+      if (localMoved && !serverMoved) return localRole;
+      if (serverMoved && !localMoved) return serverRole;
+    }
+    return localRole;
+  }
+  return localRole ?? serverRole ?? baseRole ?? "user";
+}
+
+/** Notices of a variant deleted on one side and edited on the other, inside a surviving block. */
+function variantDeleteNotices(
+  blockId: string,
+  baseEntry: IRoledBlock,
+  localEntry: IRoledBlock,
+  serverEntry: IRoledBlock,
+  baseTexts: Readonly<Record<string, string>>,
+  localTexts: Readonly<Record<string, string>>,
+  serverTexts: Readonly<Record<string, string>>
+): PromptStudioMergeNotice[] {
+  const baseVariants = mapById(baseEntry.block.variants ?? []);
+  const localVariants = mapById(localEntry.block.variants ?? []);
+  const serverVariants = mapById(serverEntry.block.variants ?? []);
+  const notices: PromptStudioMergeNotice[] = [];
+  const ids = new Set([
+    ...baseVariants.keys(),
+    ...localVariants.keys(),
+    ...serverVariants.keys(),
+  ]);
+  for (const variantId of ids) {
+    const base = baseVariants.get(variantId);
+    if (!base) continue;
+    const local = localVariants.get(variantId);
+    const server = serverVariants.get(variantId);
+    if (local && !server) {
+      if (variantChanged(local, base, localTexts, baseTexts)) {
+        notices.push({ kind: "edit-kept", blockId, variantId });
+      }
+    } else if (!local && server) {
+      if (variantChanged(server, base, serverTexts, baseTexts)) {
+        notices.push({ kind: "delete-reverted", blockId, variantId });
+      }
+    }
+  }
+  return notices;
+}
+
+/** Variant id not used by any variant or text of the document. */
+function freshVariantId(taken: ReadonlySet<string>): string {
+  for (let attempt = 0; attempt < 100; attempt++) {
+    const id = `var-${Math.random().toString(36).slice(2, 10)}`;
+    if (!taken.has(id)) return id;
+  }
+  let index = 1;
+  while (taken.has(`var-conflict-${index}`)) index++;
+  return `var-conflict-${index}`;
 }
 
 /** Deep equality for the plain JSON shapes of a prompt document. */
@@ -188,35 +392,6 @@ function blockChanged(
   return (block.variants ?? []).some(
     (variant) => !sameValue(textOf(texts, variant.id), textOf(baseTexts, variant.id))
   );
-}
-
-/** Messages of a role in one message list. */
-function blocksOf(messages: readonly PromptStudioMessage[], role: string): PromptStudioBlock[] {
-  return messages.find((message) => message.role === role)?.blocks ?? [];
-}
-
-/** Merge of the message lists, role by role. */
-function mergeMessages(
-  base: readonly PromptStudioMessage[],
-  local: readonly PromptStudioMessage[],
-  server: readonly PromptStudioMessage[],
-  baseTexts: Readonly<Record<string, string>>,
-  localTexts: Readonly<Record<string, string>>,
-  serverTexts: Readonly<Record<string, string>>
-): PromptStudioMessage[] {
-  const roles: PromptStudioMessage["role"][] = [];
-  for (const message of [...local, ...server, ...base]) {
-    if (!roles.includes(message.role)) roles.push(message.role);
-  }
-  return roles.map((role) => ({
-    role,
-    blocks: mergeList(
-      blocksOf(base, role),
-      blocksOf(local, role),
-      blocksOf(server, role),
-      (b, l, s) => mergeBlock(b, l, s, baseTexts, localTexts, serverTexts)
-    ),
-  }));
 }
 
 /** Merge of two keyed lists with order; the merge callback decides each item's presence and content. */

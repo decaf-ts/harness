@@ -140,4 +140,34 @@ describe("Project panel from the side menu", () => {
       ])
     );
   });
+
+  it("[finding 4] saves only the intended change on top of the current server variables", async () => {
+    transport["getProjectVariables"].mockResolvedValueOnce([
+      { name: "api", value: "old" },
+      { name: "addedElsewhere", value: "kept" },
+    ]);
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const panel = document.body;
+    const edit = panel.querySelector<HTMLElement>('[data-testid="prompt-studio-project-var-edit-api"]');
+    (edit!.querySelector("button") ?? edit!).click();
+    await until(() =>
+      expect(
+        panel.querySelector('[data-testid="prompt-studio-project-var-input-api"] input')
+      ).not.toBeNull()
+    );
+    const valueInput = panel.querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-project-var-input-api"] input'
+    )!;
+    valueInput.value = "new";
+    valueInput.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    panel.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-vars-save"] button')!.click();
+    await until(() =>
+      expect(transport["putProjectVariables"]).toHaveBeenCalledWith("default", [
+        { name: "api", value: "new" },
+        { name: "addedElsewhere", value: "kept" },
+      ])
+    );
+  });
 });

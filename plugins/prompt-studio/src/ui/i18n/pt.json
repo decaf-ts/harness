@@ -52,7 +52,14 @@
         "save": "Salvar",
         "saving": "Salvando…",
         "stale": "O prompt mudou nesse meio-tempo. Ele foi recarregado; seu texto foi mantido.",
+        "saveConflict": "O prompt mudou de novo ao salvar. Suas mudanças continuam na tela mas não foram salvas; pressione Salvar para gravá-las.",
         "shortcuts": "Ctrl ou Cmd + Enter salva · Ctrl ou Cmd + Shift + Enter salva e adiciona um bloco"
+      },
+      "merge": {
+        "variantConflict": "Outra aba alterou a mesma variante ao mesmo tempo. Seu texto foi mantido e o outro texto foi adicionado como uma nova variante.",
+        "editKept": "Um bloco excluído por outra aba foi mantido porque você o editou.",
+        "deleteReverted": "Um bloco que você excluiu foi mantido porque outra aba o editou.",
+        "dismiss": "Dispensar"
       },
       "generate": "Gerar",
       "generating": "Gerando…",

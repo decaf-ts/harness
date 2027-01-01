@@ -1918,4 +1918,430 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(fixture.componentInstance["prompt"]()?.variables["place"]).toBe("Prompt place");
     });
   });
+
+  describe("acceptance review fixes", () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const openRow = async (name: string): Promise<void> => {
+      const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+        (entry) => entry.textContent?.includes(name)
+      )!;
+      row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
+      }, 4000);
+    };
+    const patchCalls = (): Record<string, unknown>[] =>
+      transport["patchPrompt"].mock.calls.map((call) => call[1] as Record<string, unknown>);
+    const waitIdle = async (): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+    };
+    const waitPatchCount = async (count: number): Promise<void> => {
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(count), 4000);
+    };
+    const holdNextPatch = (): { release: () => void; sent: () => Record<string, unknown> | null } => {
+      const original = transport["patchPrompt"].getMockImplementation() as (
+        id: string,
+        patch: Record<string, unknown>
+      ) => Promise<unknown>;
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let sent: Record<string, unknown> | null = null;
+      transport["patchPrompt"].mockImplementationOnce(
+        async (id: string, patch: Record<string, unknown>) => {
+          sent = patch;
+          await gate;
+          return original(id, patch);
+        }
+      );
+      return { release: () => release(), sent: () => sent };
+    };
+    const typeUser = async (value: string): Promise<void> => {
+      const view = await blockView("user-block");
+      setBlockText(view, value);
+    };
+    const userText = (): string => blockViewSync("user-block").state.doc.toString();
+    const openRowMenu = (name: string, item: string): void => {
+      const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+        (entry) => entry.textContent?.includes(name)
+      )!;
+      row.querySelector<HTMLButtonElement>('[data-action="menu"] button')!.click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-prompt-menu-${item}"]`)!
+        .click();
+      fixture.detectChanges();
+    };
+    const openBlockMenu = (blockId: string, action: string): void => {
+      host()
+        .querySelector<HTMLButtonElement>(
+          `[data-testid="prompt-studio-block-${blockId}"] [data-testid="prompt-studio-block-actions"] button`
+        )!
+        .click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-block-menu-${action}"]`)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it("[finding 1] saves typed text when the workspace is destroyed", async () => {
+      await openRow("Alpha");
+      await typeUser("Typed before leaving");
+      fixture.destroy();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalled(), 4000);
+      const patch = patchCalls()[0] as { texts?: Record<string, string> };
+      expect(patch.texts?.["user-v1"]).toBe("Typed before leaving");
+    });
+
+    it("[finding 1] saves typed text when going back to the prompt list", async () => {
+      const events = new Subject<NavigationEnd>();
+      const router = { url: "/studio/prompts", events };
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({ fakeRouter: router });
+      await openRow("Alpha");
+      await typeUser("Typed before back");
+      router.url = "/studio/prompts";
+      events.next(new NavigationEnd(2, router.url, router.url));
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalled(), 4000);
+      const patch = patchCalls()[0] as { texts?: Record<string, string> };
+      expect(patch.texts?.["user-v1"]).toBe("Typed before back");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')).toBeNull();
+      }, 4000);
+    });
+
+    it("[finding 1] sends a keepalive save on unload and blocks while a save is in flight", async () => {
+      await openRow("Alpha");
+      await typeUser("Reload text");
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      expect(event.defaultPrevented).toBe(false);
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+      const keepalive = transport["patchPrompt"].mock.calls[0] as [
+        string,
+        { texts?: Record<string, string> },
+        { keepalive?: boolean },
+      ];
+      expect(keepalive[0]).toBe("p1");
+      expect(keepalive[1].texts?.["user-v1"]).toBe("Reload text");
+      expect(keepalive[2]).toEqual({ keepalive: true });
+
+      const held = holdNextPatch();
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      const blocked = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(blocked);
+      expect(blocked.defaultPrevented).toBe(true);
+      held.release();
+      await waitIdle();
+    });
+
+    it("[finding 2] keeps both texts when two tabs edit the same variant and shows a notice until dismissed", async () => {
+      await openRow("Alpha");
+      await typeUser("Local text");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { "sys-v1": "System text", "user-v1": "Server text" },
+      });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const retried = patchCalls()[1] as {
+        messages: { role: string; blocks: { activeId: string; variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      const user = retried.messages.find((message) => message.role === "user")!;
+      const block = user.blocks[0];
+      expect(block.activeId).toBe("user-v1");
+      expect(block.variants).toHaveLength(2);
+      expect(block.variants[0].id).toBe("user-v1");
+      const extra = block.variants[1].id;
+      expect(retried.texts["user-v1"]).toBe("Local text");
+      expect(retried.texts[extra]).toBe("Server text");
+      expect(userText()).toBe("Local text");
+      const notice = host().querySelector('[data-testid="prompt-studio-merge-notice"]');
+      expect(notice).not.toBeNull();
+      expect(notice?.textContent).toContain("Another tab changed the same variant");
+
+      // The notice stays through a later save until dismissed.
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(3);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-merge-notice"]')).not.toBeNull();
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-merge-notice-dismiss"] button')!
+        .click();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-merge-notice"]')).toBeNull();
+    });
+
+    it("[finding 3] a local move against a server edit keeps one block in the moved message", async () => {
+      await openRow("Alpha");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { ...VIEW.texts, "user-v1": "Server edited" },
+      });
+      const instance = fixture.componentInstance as unknown as {
+        handleMessagesChange(messages: unknown[]): void;
+      };
+      instance.handleMessagesChange([
+        { role: "system", blocks: [...VIEW.messages[0].blocks, ...VIEW.messages[1].blocks] },
+        { role: "user", blocks: [] },
+      ]);
+      await waitPatchCount(2);
+      await waitIdle();
+      const retried = patchCalls()[1] as {
+        messages: { role: string; blocks: { id: string }[] }[];
+        texts: Record<string, string>;
+      };
+      const allIds = retried.messages.flatMap((message) => message.blocks.map((block) => block.id));
+      expect(allIds).toEqual(["sys-block", "user-block"]);
+      const system = retried.messages.find((message) => message.role === "system")!;
+      const user = retried.messages.find((message) => message.role === "user")!;
+      expect(system.blocks.map((block) => block.id)).toEqual(["sys-block", "user-block"]);
+      expect(user.blocks).toEqual([]);
+      expect(retried.texts["user-v1"]).toBe("Server edited");
+    });
+
+    it("[finding 4] a project variable change keeps variables another tab added", async () => {
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({ projectVariables: { default: { place: "old" } } });
+      await openRow("Alpha");
+      transport["getProjectVariables"].mockResolvedValueOnce([
+        { name: "place", value: "old" },
+        { name: "addedElsewhere", value: "kept" },
+      ]);
+      const instance = fixture.componentInstance as unknown as {
+        handleVariableChange(change: {
+          name: string;
+          scope: "prompt" | "project";
+          value: string;
+        }): Promise<void>;
+      };
+      await instance.handleVariableChange({ name: "place", scope: "project", value: "new" });
+      expect(transport["putProjectVariables"]).toHaveBeenCalledWith("default", [
+        { name: "place", value: "new" },
+        { name: "addedElsewhere", value: "kept" },
+      ]);
+      expect(fixture.componentInstance["projectVariables"]()["addedElsewhere"]).toBe("kept");
+    });
+
+    it("[finding 6] duplicate waits for pending notes, model and params so the copy carries them", async () => {
+      await openRow("Alpha");
+      const readPrompt = transport["getPrompt"] as unknown as (
+        id: string
+      ) => Promise<PromptStudioPromptView>;
+      let copied: PromptStudioPromptView | null = null;
+      transport["duplicatePrompt"].mockImplementationOnce(async (id: string) => {
+        copied = structuredClone(await readPrompt(id));
+        return { ...copied!, id: `${id}-copy`, name: `${copied!.name} (copy)` };
+      });
+      const held = holdNextPatch();
+      const instance = fixture.componentInstance as unknown as {
+        handleNotes(change: { notes: string }): Promise<void>;
+        handleModelChange(change: { provider: string; model: string }): Promise<void>;
+        handleParamsChange(change: { key: string; value: unknown }): Promise<void>;
+      };
+      void instance.handleNotes({ notes: "Pending notes" });
+      await waitPatchCount(1);
+      void instance.handleModelChange({ provider: "openai", model: "gpt-test" });
+      void instance.handleParamsChange({ key: "maxTokens", value: 42 });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-row"]')).not.toBeNull();
+      }, 4000);
+      openRowMenu("Alpha", "duplicate");
+      await new Promise((resolve) => setTimeout(resolve, 40));
+      fixture.detectChanges();
+      expect(transport["duplicatePrompt"]).not.toHaveBeenCalled();
+      held.release();
+      await vi.waitFor(() => expect(transport["duplicatePrompt"]).toHaveBeenCalledWith("p1"), 4000);
+      await waitIdle();
+      const snapshot = copied as PromptStudioPromptView | null;
+      expect(snapshot).not.toBeNull();
+      expect(snapshot!.notes).toBe("Pending notes");
+      expect(snapshot!.provider).toBe("openai");
+      expect(snapshot!.model).toBe("gpt-test");
+      expect(snapshot!.params).toEqual({ maxTokens: 42 });
+    });
+
+    it("[finding 7] ignores a late server view with an older revision", async () => {
+      await openRow("Alpha");
+      await typeUser("Newer text");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(1);
+      await waitIdle();
+      expect(userText()).toBe("Newer text");
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        name: "Stale Title",
+        revision: 1,
+        texts: { "sys-v1": "Stale system", "user-v1": "Stale text" },
+      });
+      const readsBefore = transport["getPrompt"].mock.calls.length;
+      fixture.componentInstance["handleChanged"]();
+      await vi.waitFor(
+        () => expect(transport["getPrompt"].mock.calls.length).toBeGreaterThan(readsBefore),
+        4000
+      );
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      fixture.detectChanges();
+      expect(userText()).toBe("Newer text");
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+        "Alpha"
+      );
+    });
+
+    it("[finding 9] a second 409 says the retry did not store the changes", async () => {
+      await openRow("Alpha");
+      await typeUser("Retry twice");
+      transport["patchPrompt"]
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"))
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"));
+      transport["getPrompt"]
+        .mockResolvedValueOnce({ ...VIEW, revision: 2 })
+        .mockResolvedValueOnce({ ...VIEW, revision: 3 });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent
+      ).toContain("The prompt changed again while saving");
+      expect(userText()).toBe("Retry twice");
+    });
+
+    it("[finding 9] the conflict notice clears when the reload leaves nothing unsaved", async () => {
+      await openRow("Alpha");
+      transport["patchPrompt"]
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"))
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"));
+      transport["getPrompt"]
+        .mockResolvedValueOnce({ ...VIEW, revision: 2 })
+        .mockResolvedValueOnce({
+          ...VIEW,
+          revision: 3,
+          messages: [
+            VIEW.messages[0],
+            { role: "user", blocks: [{ ...VIEW.messages[1].blocks[0], muted: true }] },
+          ],
+        });
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-stale"]')).toBeNull();
+    });
+
+    it("[finding 10] says when a local edit beats a delete and when a local delete is reverted", async () => {
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const twoBlocks = {
+        ...VIEW,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "Second block" },
+      };
+      transport["getPrompt"].mockResolvedValueOnce(twoBlocks);
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(blockViewSync("user-extra").state.doc.toString()).toBe("Second block");
+      }, 4000);
+      setBlockText(blockViewSync("user-extra"), "Typed in deleted block");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { ...VIEW.texts },
+      });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const kept = host().querySelector(
+        '[data-testid="prompt-studio-merge-notice"][data-kind="edit-kept"]'
+      );
+      expect(kept).not.toBeNull();
+      expect(kept?.textContent).toContain("was kept because you edited it");
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-merge-notice-dismiss"] button')!
+        .click();
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-merge-notice"]')).toBeNull();
+    });
+
+    it("[finding 10] says when a local delete is reverted by an edit elsewhere", async () => {
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const twoBlocks = {
+        ...VIEW,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "Second block" },
+      };
+      transport["getPrompt"].mockResolvedValueOnce(twoBlocks);
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(blockViewSync("user-extra").state.doc.toString()).toBe("Second block");
+      }, 4000);
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...twoBlocks,
+        revision: 2,
+        texts: { ...twoBlocks.texts, "extra-v1": "Edited by tab A" },
+      });
+      openBlockMenu("user-extra", "delete");
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-delete-confirm"] button')!
+        .click();
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const reverted = host().querySelector(
+        '[data-testid="prompt-studio-merge-notice"][data-kind="delete-reverted"]'
+      );
+      expect(reverted).not.toBeNull();
+      expect(reverted?.textContent).toContain("was kept because another tab edited it");
+    });
+  });
 });

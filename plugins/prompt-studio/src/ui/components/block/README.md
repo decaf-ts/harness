@@ -21,6 +21,9 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
   with `dirty` emits `saveEvent`. Both shortcuts are bound in the CodeMirror keymap of the variable
   extensions (`Mod-Enter`, `Shift-Mod-Enter`), so they never insert a newline; the host keydown
   listener also ignores events already handled by CodeMirror (`defaultPrevented`).
+- Pressing another highlighted variable while a value is edited switches the popover to that
+  variable; when `promptVariables` or `projectVariables` change, the active variable is resolved
+  again so the popover shows the stored scope and value.
 - Muting marks the block `data-muted="true"` and adds the faded class; delete asks confirmation in
   a modal first.
 - Do not regress: new variant ids are generated here and passed to the owner, which creates the
