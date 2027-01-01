@@ -4509,6 +4509,11 @@
         "default": null,
         "required": false
       },
+      "kind": {
+        "type": "FolderFieldKind",
+        "default": "\"folder\"",
+        "required": false
+      },
       "label": {
         "type": "string | undefined",
         "default": null,
@@ -4656,6 +4661,11 @@
       },
       "required": {
         "type": "boolean | undefined",
+        "default": null,
+        "required": false
+      },
+      "rootPath": {
+        "type": "string",
         "default": null,
         "required": false
       },
@@ -6401,7 +6411,7 @@
         "type": "number"
       },
       "statsEvent": {
-        "type": "{ readonly added: number; readonly removed: number; }"
+        "type": "{ readonly added: number; readonly removed: number }"
       }
     },
     "internal": true
@@ -9817,6 +9827,11 @@
         "default": null,
         "required": false
       },
+      "rootPath": {
+        "type": "string | (() => string)",
+        "default": null,
+        "required": false
+      },
       "rows": {
         "type": "number",
         "default": null,
@@ -9829,6 +9844,11 @@
       },
       "startEmpty": {
         "type": "boolean",
+        "default": null,
+        "required": false
+      },
+      "startPath": {
+        "type": "string",
         "default": null,
         "required": false
       },
