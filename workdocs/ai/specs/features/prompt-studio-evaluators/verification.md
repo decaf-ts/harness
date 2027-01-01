@@ -1,7 +1,7 @@
 # Prompt Studio evaluators verification
 
 **Verdict**: FAIL
-**Proofs**: `proofs.md` at 4501d7c2a (HEAD 74b859fba adds only proofs)
+**Proofs**: `proofs.md` at 9733dfdce (64 pass)
 **Verifier**: independent sub-agent (author != verifier), with a real-app walk (isolated home, fake OpenAI-compatible provider and external service on 127.0.0.1:3098)
 
 ## Checks
@@ -24,10 +24,10 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 | C12 | `ev` [C12] | yes |
 | C13 | `evaluator-list.component.spec.ts` [C13] | yes |
 | C14 | `evaluator-form.component.spec.ts` [C14] | yes - does not notice the unlabelled switches (F4) |
-| C15 | `evaluator-list.component.spec.ts` [C15] | yes - rule asserted only as truthy, so wrong wording passes (F11) |
+| C15 | `evaluator-list.component.spec.ts` [C15] | yes |
 | C16 | `evaluator-form.component.spec.ts` [C16] | yes |
 | C17 | `PromptStudioPage.spec.ts` [C17] | yes |
-| C18 | `ev` [C18] | no - sees all four `running` and the final statuses; passes although the checks run one after another (F6) |
+| C18 | `ev` [C18] | yes - round 2: a fast result is required while the slow judge runs |
 | C19 | `ev` [C19] | yes |
 | C20 | `types` [C20] | yes |
 | C21 | `prompt-studio-evaluator-restart.test.ts` [C21] | yes |
@@ -45,7 +45,7 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 | C33 | `ev` [C33] | yes |
 | C34 | `ext` [C34] | yes |
 | C35 | `ext` [C35] | yes |
-| C36 | `ext` [C36] | no - claim is a host that resolves to a private address; only IP literals are tried, so it passes with DNS checking removed (F13) |
+| C36 | `ext` [C36] | no - the added hostname is `localhost`, which the static URL check refuses at run time before any DNS lookup; still passes with DNS checking removed (R3) |
 | C37 | `ext` [C37] | yes |
 | C38 | `ext` [C38] | yes |
 | C39 | `ext` [C39] | yes |
@@ -53,7 +53,7 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 | C41 | `judge` [C41] | yes |
 | C42 | `judge` [C42] | yes |
 | C43 | `judge` [C43] | yes |
-| C44 | `judge` [C44] | no - the claim says no amount, never 0; the test asserts `totalCost` is 0 for the unpriced row (with `priceKnown: false`) |
+| C44 | `judge` [C44] | yes - round 2: claim reworded, `quote` asserted without amount |
 | C45 | `evals` [C45] | yes |
 | C46 | `evals` [C46] | yes |
 | C47 | `evals` [C47] | yes |
@@ -62,14 +62,30 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 | C50 | `seam` [C50] | yes |
 | C51 | grep proof | yes |
 | C52 | file proof | yes |
-| C53 | `own-texts.test.ts` | yes - keys exist; two are rendered untranslated (F2) |
+| C53 | `own-texts.test.ts` | yes |
 | C54 | grep proof | yes |
 | C55 | structure tests | yes |
 | C56 | `ev` [C56] | yes |
 | C57 | `ev` [C57] | yes |
-| C58 | `ev` [C58] | no - server half only; no test that the open page re-reads (walked, holds) (F14) |
+| C58 | `ev` [C58] | yes - round 2: `PromptStudioPage.spec.ts` [C58] re-reads the completion on the update |
 
 ## Findings
+
+### Round 2 (commits e7eb71748..9733dfdce), open
+
+| Finding | Evidence | Fix | Closed |
+| --- | --- | --- | --- |
+| R1 high: "Keep Editing" after browser Back shows an entirely blank form | Walk, real clicks: edit, type name, Back, Keep Editing. Name, Type, units and values all show placeholders although the draft is intact (Save still stores it). The typed input looks lost and retyping would overwrite it. Seen twice | keep the form rendered, or re-bind the fields after a cancelled navigation | |
+| R2 high: closing the discard question with its X still loses the form (F1 not fully fixed) | Walk: edit, type, Escape, X of "Discard changes?": form gone, input lost, Edit does nothing until reload. Same X during a Back question leaves the navigation promise unresolved and the form on screen with the address already changed. `evaluator-form.component.ts`: only `keepEditing`/`confirmDiscard` settle; the discard dialog close does neither | handle the discard dialog close as Keep Editing; test that path | |
+| R3 low: C36 still has no test of a name resolving to a blocked address | `assertEgressUrl("http://localhost:1/x")` throws statically | use a resolver stub or a name that passes the static check | |
+| R4 minor: parallel judges all pass the budget gate before any cost is recorded | `evaluations.ts` `Promise.all`, `judge-score.ts` check then record: near a limit up to 6 calls go where 1 went. A limit already reached still blocks | run judge checks one after another | |
+| R5 minor: after a stale `409`, Cancel then Edit reopens old row values until the list reloads | `handleStale` updates only the base, not the list (code read) | emit `changedEvent` there | |
+
+### Round 1, as re-checked
+
+Fixed in the real app: F0, F2, F3 (API), F4, F5, F6, F7, F11, F14, dirty Back and reload now ask. F1 fixed for Keep Editing, not for the dialog X (R2). F13 not fixed (R3).
+
+### Round 1
 
 Paths are under `plugins/prompt-studio/src/` unless they start with `src/`.
 
@@ -100,7 +116,14 @@ Paths are under `plugins/prompt-studio/src/` unless they start with `src/`.
 - Eval suites: `custom` refused `400`; `llm-judge` scores through the named provider.
 - Dark theme (default) legible; 390 px list and form usable, no horizontal scroll.
 
+## Round 2 walk
+
+- All twelve kinds created through the form and run, results correct; mixed-unit Length survives edit and rename.
+- Four completions with six checks each and ratings during the run: every result kept.
+- No false question on unchanged forms; toggle then edit and save gives no `409` on six kinds.
+
 ## Not checked
+
 
 - Creating each kind through the form, editing an executed config to v2 in the UI, two tabs in the UI (API only).
 - Light theme, pt texts on screen, limited device in the UI, desktop pack, restart with a running result in the real app (test only), DNS rebinding between resolve and connect.
