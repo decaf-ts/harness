@@ -81,6 +81,8 @@ export interface TextEditorOptions {
    * to JavaScript or TypeScript by the extension of `path`.
    */
   readonly language?: readonly Extension[];
+  /** Extra CodeMirror extensions of the caller (decorations, keymaps, autocomplete), applied at mount. */
+  readonly extensions?: readonly Extension[];
   /** A {@link TextEditorHandle.snapshot} to start from instead of `text`. */
   readonly state?: { readonly doc?: string };
   readonly events: TextEditorEvents;
@@ -162,6 +164,7 @@ export async function createTextEditor(options: TextEditorOptions): Promise<Text
       (script
         ? [js.javascript({ typescript: script.includes("t"), jsx: script.endsWith("x") })]
         : [])),
+    ...(options.extensions ?? []),
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => (options.events.save(), true) },
       ...search.searchKeymap,

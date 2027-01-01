@@ -49,6 +49,8 @@ export function promptStudioPrompt(
     variables: {},
     messages: promptStudioMessages(),
     texts: { "sys-v1": "You are helpful.", "user-v1": "Hello {{name}}" },
+    versions: { "sys-v1": 1, "user-v1": 1 },
+    evaluatorCount: 0,
     createdAt: now,
     updatedAt: now,
     ...overrides,

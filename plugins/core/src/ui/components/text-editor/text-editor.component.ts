@@ -37,6 +37,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
+import type { Extension } from "@codemirror/state";
 import { DcfHarnessMarkdownComponent } from "../markdown/markdown.component";
 import { createTextEditor } from "./editor-setup";
 import type { TextEditorHandle, TextEditorSelection } from "./editor-setup";
@@ -119,6 +120,8 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
   readonly path = input("");
   /** A language key (`markdown`, `plain`, `ts`, ...) when there is no path. */
   readonly language = input("");
+  /** Extra CodeMirror extensions of the caller (decorations, keymaps, autocomplete), applied at mount. */
+  readonly extensions = input<readonly Extension[]>([]);
   /** Label of the field, as text or translation key. */
   readonly label = input("");
   /** Whether the label carries the required mark. */
@@ -285,6 +288,7 @@ export class DcfHarnessTextEditorComponent implements IDecafComponent {
       wrap: this.wrap(),
       path: target,
       language: resolved,
+      extensions: this.extensions(),
       state: this.state()?.doc === text ? this.state() : undefined,
       events: {
         change: (text) => {

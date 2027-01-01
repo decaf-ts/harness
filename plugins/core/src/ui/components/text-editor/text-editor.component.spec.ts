@@ -131,3 +131,78 @@ describe("DcfHarnessTextEditorComponent", () => {
     expect(fixture.nativeElement.querySelector('[data-testid="text-editor-preview"]')).toBeNull();
   });
 });
+
+/** Extension that marks every match of `pattern` with the class its match picks. */
+async function markMatches(
+  pattern: RegExp,
+  className: (match: RegExpExecArray) => string
+): Promise<unknown> {
+  const { StateField } = await import("@codemirror/state");
+  const { Decoration, EditorView } = await import("@codemirror/view");
+  const build = (text: string) => {
+    const marks: ReturnType<typeof Decoration.mark>[] = [];
+    const ranges: Array<{ from: number; to: number; value: ReturnType<typeof Decoration.mark> }> = [];
+    for (const match of text.matchAll(new RegExp(pattern.source, pattern.flags.includes("g") ? pattern.flags : pattern.flags + "g"))) {
+      const from = match.index ?? 0;
+      const to = from + match[0].length;
+      if (to <= from) continue;
+      const mark = Decoration.mark({ class: className(match as unknown as RegExpExecArray) });
+      marks.push(mark);
+      ranges.push({ from, to, value: mark });
+    }
+    void marks;
+    return Decoration.set(ranges.map(({ from, to, value }) => value.range(from, to)), true);
+  };
+  return StateField.define({
+    create: (state) => build(state.doc.toString()),
+    update: (value, transaction) =>
+      transaction.docChanged ? build(transaction.state.doc.toString()) : value,
+    provide: (field) => EditorView.decorations.from(field),
+  });
+}
+
+describe("DcfHarnessTextEditorComponent extensions", () => {
+  it("[C13] applies the extensions input to the editor and leaves the editor unchanged without it", async () => {
+    const probe = await markMatches(/\{\{[A-Za-z_][A-Za-z0-9_]*\}\}/, () => "probe-mark");
+    mount("Hello {{name}}", { language: "plain", label: "", extensions: [probe] });
+    await vi.waitFor(() => expect(fixture.componentInstance.hasEditor()).toBe(true));
+    await vi.waitFor(() =>
+      expect(fixture.nativeElement.querySelector(".cm-content .probe-mark")).not.toBeNull()
+    );
+    const marked = [...fixture.nativeElement.querySelectorAll(".cm-content .probe-mark")];
+    expect(marked).toHaveLength(1);
+    expect(marked[0].textContent).toBe("{{name}}");
+    fixture.destroy();
+
+    mount("Hello {{name}}", { language: "plain", label: "" });
+    await vi.waitFor(() => expect(fixture.componentInstance.hasEditor()).toBe(true));
+    expect(fixture.nativeElement.querySelector(".cm-content .probe-mark")).toBeNull();
+  });
+
+  it("[C30] renders the highlight decorations of the extensions with their distinguishable classes", async () => {
+    const { EditorView } = await import("@codemirror/view");
+    const probe = await markMatches(/\{\{([A-Za-z_][A-Za-z0-9_]*)\}\}/, (match) =>
+      match[1] === "project" ? "var-project" : "var-prompt"
+    );
+    mount("{{prompt}} and {{project}} and {{project}}", {
+      language: "plain",
+      label: "",
+      extensions: [probe],
+    });
+    await vi.waitFor(() => expect(fixture.componentInstance.hasEditor()).toBe(true));
+    const view = EditorView.findFromDOM(
+      fixture.nativeElement.querySelector(".cm-editor") as HTMLElement
+    )!;
+    expect(view.state.doc.toString()).toBe("{{prompt}} and {{project}} and {{project}}");
+    await vi.waitFor(() => expect(fixture.nativeElement.querySelector(".var-project")).not.toBeNull());
+    const prompt = fixture.nativeElement.querySelector(".cm-content .var-prompt") as HTMLElement;
+    const projects = [...fixture.nativeElement.querySelectorAll(".cm-content .var-project")];
+    expect(prompt.textContent).toBe("{{prompt}}");
+    expect(projects.map((node: HTMLElement) => node.textContent)).toEqual([
+      "{{project}}",
+      "{{project}}",
+    ]);
+    expect(prompt.classList.contains("var-project")).toBe(false);
+    expect(projects[0].classList.contains("var-prompt")).toBe(false);
+  });
+});
