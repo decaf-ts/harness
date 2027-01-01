@@ -8,11 +8,7 @@ import type { DcfHarnessGitCommitDialogComponent as CommitDialog } from "./commi
 
 type CommitDialogCtor = typeof CommitDialog;
 
-const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  getNgxToast: () => ({ success: toastSuccess }),
-}));
+const toastSuccess = vi.fn();
 
 const FILES: GitPanelFile[] = [
   { path: "src/a.ts", letter: "", counts: { additions: 1, deletions: 1 }, xy: "M ", staged: true, signature: ":1:1" },
@@ -44,6 +40,9 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   beforeEach(async () => {
     transport = fakeTransport();
+    // The toast is spied instead of mocking the shared module: the modules of a run are shared
+    // between the spec files of a worker, and a module mock would reach the specs that run later.
+    vi.spyOn(await import("@decaf-ts/for-angular"), "getNgxToast").mockReturnValue({ success: toastSuccess } as never);
     toastSuccess.mockReset();
     await TestBed.configureTestingModule({
       imports: [DcfHarnessGitCommitDialogComponent],
@@ -55,7 +54,10 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     translate.use("en");
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fixture?.destroy();
+  });
 
   async function mount(inputs: Record<string, unknown> = {}): Promise<void> {
     fixture = TestBed.createComponent(DcfHarnessGitCommitDialogComponent);
