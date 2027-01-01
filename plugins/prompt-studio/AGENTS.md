@@ -202,24 +202,32 @@ provider/model and a blocked external URL; a prompt keeps at most six evaluators
   is recorded in `harness-cost`. The plugin (`backend/services/evaluator-types.ts`) runs the
   other kinds (yaml/fast-xml-parser for format, duration and cost checks on the completion) and
   routes regex/schema/judge through `EvalService`. External evaluators
-  (`ExternalEvaluatorClient`) validate the URL at save with `assertEgressUrl`, re-check the
-  project is not stopped, POST `{version, output, variables, sent}` once with no redirects (`3xx`
-  is an error), a 64 kB answer cap, timeout 1–30 s and require JSON `{ passed: boolean }`.
+  (`ExternalEvaluatorClient`) validate the URL at save with `assertEgressUrl`, re-check it at
+  run time through `egressFetchOnce` (a host resolving to a blocked address sends nothing), check
+  the project is not stopped, POST `{version, output, variables, sent}` once with no redirects
+  (`3xx` is an error), a 64 kB answer cap, timeout 1–30 s and require JSON
+  `{ passed: boolean }`.
 - Run: `PromptRunService` starts `runCompletionEvaluations` after the completion is stored: it
-  writes all `running` entries, marks the evaluator versions used, runs every enabled evaluator
-  at once (`Promise.all`) so each finishes on its own, updates its entry through the completion
-  queue and emits `PromptStudio` `changed()` per update (`emitPromptStudioChanged`); none enabled
-  writes nothing. `interruptLive` turns running evaluations into `error` with reason
-  `interrupted`.
+  writes all `running` entries, marks the evaluator versions used, runs the non-judge evaluators
+  at once (`Promise.all`) and the judge (LLM) evaluators of one completion one after another so
+  each judge's cost is recorded before the next asks `harness-llm-call-gate`; each finishes on
+  its own, updates its entry through the completion queue and emits `PromptStudio` `changed()`
+  per update (`emitPromptStudioChanged`); none enabled writes nothing. `interruptLive` turns
+  running evaluations into `error` with reason `interrupted`.
 - UI: `evaluator-list` (Evaluators tab: empty explanation, Add New, rows with kind icon, name,
-  "Version (vN)", rule in words, description, switcher sending `PATCH enabled`, edit) and
+  "Version (vN)", rule in words, description, switcher sending `PATCH enabled`, edit, which asks
+  the transport for the stored row before opening the form so a stale `409` followed by closing
+  and reopening shows the other tab's values) and
   `evaluator-form` (shared `ngx-decaf-harness-modal`: name, type (12 kinds, no Code),
   description, only the chosen type's fields with one unit per length bound, judge provider and
   model through `ngx-decaf-harness-chat-model-selector` over configured providers, edit version
   and EXECUTED/NOT EXECUTED, `baseVersion`/`baseUpdatedAt` on save with `409` reload keeping
-  typed text, limit `409` message on create, discard confirmation on unsaved close (Keep editing
-  reopens the form with the typed text), translated dialog titles, visible switch labels,
-  `leavePromptStudioGuard` on the route and `beforeunload`). `editor` renders the list on tab 2
+  typed text, limit `409` message on create, discard confirmation on unsaved close where only
+  the explicit Discard button discards and closing the question any other way keeps editing and
+  cancels a pending navigation, fields re-bound to the draft after a cancelled navigation because
+  the library clears field values on every navigation start, translated dialog titles, visible
+  switch labels, `leavePromptStudioGuard` on the route and `beforeunload`). `editor` renders the
+  list on tab 2
   and emits `evaluatorsChangedEvent`; `workspace` loads `listEvaluators` on open and on updates.
   `completion-card` draws one status icon per evaluation result with tooltip type, name,
   translated rule, status and reason; `evaluatorRule` accepts a translator for the UI keys

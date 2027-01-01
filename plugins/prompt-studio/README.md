@@ -38,14 +38,17 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - `evaluator-list` (`ngx-decaf-harness-evaluator-list`): evaluators of the prompt on the
   Evaluators tab; empty state with explanation and Add New, one row per evaluator with kind icon,
   name, "Version (vN)", translated one-line rule, description, on/off switch (`PATCH enabled`) and
-  edit; hosts the evaluator form and reports changes with `changedEvent`.
+  edit, which reloads the stored row before opening the form; hosts the evaluator form and
+  reports changes with `changedEvent`.
 - `evaluator-form` (`ngx-decaf-harness-evaluator-form`): add/edit form of an evaluator; asks
   name, type and description, offers the twelve kinds (Length, Regex, Boolean, Text, Number, JSON,
   Format, LLM, Time, External, Schema, Cost) and only the chosen type's fields (each length bound
   keeps its own unit; the judge chooses configured provider/model through the chat model picker);
   shows the config version and EXECUTED / NOT EXECUTED on edit; sends `baseVersion` and
   `baseUpdatedAt` so a stale tab gets `409` and reloads the head keeping typed text; asks before
-  discarding unsaved input and guards route changes and reload with the form open.
+  discarding unsaved input (only the explicit Discard button discards; closing the question any
+  other way keeps editing and cancels a pending navigation), re-binds the fields after a
+  cancelled navigation and guards route changes and reload with the form open.
 - `rating` (`...-rating`): four-level rating control (Great, Good, Neutral, Bad) with the grade
   colour dot, icon, visible name, label and tooltip; pressing a grade sends `PATCH`, pressing the
   set grade sends `{ rating: null }`; `rating/theme.ts` owns the grade colour and card-edge tokens.
