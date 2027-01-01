@@ -57,7 +57,10 @@
         "label": "Modelo",
         "params": "Parâmetros",
         "notSent": "não enviado",
-        "jsonNotice": "Algumas APIs exigem a palavra \"json\" no prompt com o modo JSON ligado."
+        "jsonNotice": "Algumas APIs exigem a palavra \"json\" no prompt com o modo JSON ligado.",
+        "priceUnknown": "Preço desconhecido",
+        "inputPrice": "Entrada {price} / 1M tokens",
+        "outputPrice": "Saída {price} / 1M tokens"
       },
       "param": {
         "open": "Abrir parâmetro",
@@ -101,6 +104,19 @@
         "priceUnknown": "Preço desconhecido",
         "none": "Nenhum",
         "error": "Erro"
+      },
+      "estimate": {
+        "label": "Estimativa",
+        "open": "Abrir a estimativa de custo",
+        "title": "Estimativa de custo",
+        "contextCost": "Custo do contexto",
+        "contextDetail": "{tokens} tokens de entrada × {price} / 1M",
+        "minimumTotal": "Total mínimo",
+        "minimumDetail": "mais 1 token de saída",
+        "maximumTotal": "Total máximo",
+        "maximumDetail": "mais {tokens} tokens de saída",
+        "tokensNote": "Os tokens são estimados em 4 caracteres cada.",
+        "pricesNote": "Os preços podem estar desatualizados."
       }
     }
   }

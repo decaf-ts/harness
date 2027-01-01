@@ -24,7 +24,12 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - `editor` (`...-editor`): library tabs with the prompt tab and the Details tab.
 - `details` (`...-details`): created on, total completions, inference cost per currency and notes.
 - `model-bar` (`...-model-bar`): chat model selector with shared favourites (CLI providers left
-  out), parameter chips with ranges and defaults, stored-not-sent marking, JSON mode notice.
+  out), the input and output price per 1M tokens of the chosen model (or "Price unknown"), the
+  hosted cost estimate, parameter chips with ranges and defaults, stored-not-sent marking and JSON
+  mode notice.
+- `cost-estimate` (`...-cost-estimate`): range and breakdown of the estimated cost per completion
+  from `estimateContent` (4 characters per token) and the model price; nothing without a known
+  price.
 - `completion-card` (`...-completion-card`): output, model, sent parameters, duration, tokens/s,
   tokens in/out, cost and relative time.
 

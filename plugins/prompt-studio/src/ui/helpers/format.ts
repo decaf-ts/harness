@@ -31,6 +31,27 @@ export function formatPromptStudioMoney(amount: number, currency: string, langua
 }
 
 /**
+ * @description Writes an estimated amount with enough digits to keep its tiny fractions
+ * @param {number} amount - the amount.
+ * @param {string} currency - ISO currency code.
+ * @param {string} [language] - language tag of the current UI.
+ * @return {string} the formatted amount; falls back to `code amount` when the formatter refuses the currency.
+ * @function formatPromptStudioEstimate
+ */
+export function formatPromptStudioEstimate(amount: number, currency: string, language = ""): string {
+  try {
+    return new Intl.NumberFormat(language || undefined, {
+      style: "currency",
+      currency,
+      minimumFractionDigits: 2,
+      maximumFractionDigits: 6,
+    }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(6)}`;
+  }
+}
+
+/**
  * @description Writes a moment relative to now
  * @param {number} at - the moment, in epoch milliseconds.
  * @param {number} now - the reference moment, in epoch milliseconds.

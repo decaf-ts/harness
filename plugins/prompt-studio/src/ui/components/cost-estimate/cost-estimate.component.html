@@ -1,0 +1,87 @@
+@if (estimate(); as est) {
+  <span
+    [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+    data-testid="prompt-studio-cost-estimate"
+  >
+    <ngx-decaf-button
+      type="button"
+      [unstyled]="true"
+      [className]="resolvedTheme().trigger"
+      [attr.aria-label]="'harness.promptStudio.estimate.open' | translate"
+      data-testid="prompt-studio-cost-estimate-trigger"
+      (clickEvent)="openBreakdown()"
+    >
+      <span>{{ "harness.promptStudio.estimate.label" | translate }}</span>
+      <span [class]="resolvedTheme().range" data-testid="prompt-studio-cost-estimate-range">{{
+        rangeText()
+      }}</span>
+    </ngx-decaf-button>
+
+    <ngx-decaf-harness-modal
+      [(open)]="open"
+      [title]="'harness.promptStudio.estimate.title' | translate"
+      size="small"
+      data-testid="prompt-studio-cost-estimate-modal"
+    >
+      @if (open()) {
+        <ngx-decaf-card [className]="resolvedTheme().card">
+          <dl [class]="resolvedTheme().rows">
+            <div [class]="resolvedTheme().row" data-testid="prompt-studio-cost-estimate-context">
+              <dt [class]="resolvedTheme().term">
+                {{ "harness.promptStudio.estimate.contextCost" | translate }}
+              </dt>
+              <dd [class]="resolvedTheme().amount" data-testid="prompt-studio-cost-estimate-context-amount">
+                {{ money(est.contextCost, est.currency) }}
+              </dd>
+              <dd [class]="resolvedTheme().detail" data-testid="prompt-studio-cost-estimate-context-detail">
+                {{
+                  "harness.promptStudio.estimate.contextDetail"
+                    | translate
+                      : {
+                          tokens: est.inputTokens,
+                          price: pricePerMillion(est.inputPerMillion, est.currency)
+                        }
+                }}
+              </dd>
+            </div>
+            <div [class]="resolvedTheme().row" data-testid="prompt-studio-cost-estimate-min">
+              <dt [class]="resolvedTheme().term">
+                {{ "harness.promptStudio.estimate.minimumTotal" | translate }}
+              </dt>
+              <dd [class]="resolvedTheme().amount" data-testid="prompt-studio-cost-estimate-min-amount">
+                {{ money(est.minTotal, est.currency) }}
+              </dd>
+              <dd [class]="resolvedTheme().detail" data-testid="prompt-studio-cost-estimate-min-detail">
+                {{ "harness.promptStudio.estimate.minimumDetail" | translate }}
+              </dd>
+            </div>
+            @if (est.maxTotal !== null) {
+              <div [class]="resolvedTheme().row" data-testid="prompt-studio-cost-estimate-max">
+                <dt [class]="resolvedTheme().term">
+                  {{ "harness.promptStudio.estimate.maximumTotal" | translate }}
+                </dt>
+                <dd [class]="resolvedTheme().amount" data-testid="prompt-studio-cost-estimate-max-amount">
+                  {{ money(est.maxTotal, est.currency) }}
+                </dd>
+                <dd [class]="resolvedTheme().detail" data-testid="prompt-studio-cost-estimate-max-detail">
+                  {{
+                    "harness.promptStudio.estimate.maximumDetail"
+                      | translate: { tokens: est.maxTokens }
+                  }}
+                </dd>
+              </div>
+            }
+          </dl>
+          <div [class]="resolvedTheme().notes">
+            <p data-testid="prompt-studio-cost-estimate-note-tokens">
+              {{ "harness.promptStudio.estimate.tokensNote" | translate }}
+            </p>
+            <p data-testid="prompt-studio-cost-estimate-note-prices">
+              {{ "harness.promptStudio.estimate.pricesNote" | translate }}
+            </p>
+          </div>
+        </ngx-decaf-card>
+      }
+    </ngx-decaf-harness-modal>
+  </span>
+}

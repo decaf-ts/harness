@@ -7,7 +7,8 @@ No form field for a key, address or URL exists here.
 
 ## Consumer API
 
-- Inputs: `provider`, `model`, `params` (`PromptStudioParams`), plus the component contract inputs.
+- Inputs: `provider`, `model`, `params` (`PromptStudioParams`), `messages`, `texts` and
+  `variables` (for the input estimate of the cost estimate), plus the component contract inputs.
 - Outputs: `modelChange` `{ provider, model }`, `paramsChange` `PromptStudioParams`.
 - Public computed for the owner and specs: `chatModels`, `effectiveParams`, `notSent`.
 
@@ -21,6 +22,13 @@ No form field for a key, address or URL exists here.
   `maxTemperature`, clamped on edit), top P `0` to `1`, penalties `-2` to `2`, seed `0+`, stop
   sequences one per line up to 4.
 - JSON mode on shows the notice that some APIs require the word "json" in the prompt.
+- The price row shows the input and output price per 1M tokens from the model info, formatted with
+  the currency, or "Price unknown" when `priceKnown` is not true or a price is missing; an unknown
+  price is never shown as `0`. The row also holds `ngx-decaf-harness-prompt-studio-cost-estimate`
+  (see `../cost-estimate/README.md`) with the text of the active, non-muted blocks and the
+  `maxTokens` of the stored params.
+- The selector receives a `theme` override for `panelPopover` so the panel opens downward; the
+  chat composer default opens upward and would clip at the top of the Prompt Studio page.
 - **Do not regress:** a stored parameter the chosen model does not take stays in the input, is
   listed as not sent, and `effectiveParams` omits it from the request; `paramsChange` starts from
   `effectiveParams`.
@@ -31,5 +39,5 @@ No form field for a key, address or URL exists here.
 
 ## Contract spec
 
-`model-bar.component.spec.ts` proves C81–C86. Run:
+`model-bar.component.spec.ts` proves C81–C86 and C90. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/model-bar/*.spec.ts'`.

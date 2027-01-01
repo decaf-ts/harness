@@ -57,7 +57,10 @@
         "label": "Model",
         "params": "Parameters",
         "notSent": "not sent",
-        "jsonNotice": "Some APIs require the word \"json\" in the prompt when JSON mode is on."
+        "jsonNotice": "Some APIs require the word \"json\" in the prompt when JSON mode is on.",
+        "priceUnknown": "Price unknown",
+        "inputPrice": "Input {price} / 1M tokens",
+        "outputPrice": "Output {price} / 1M tokens"
       },
       "param": {
         "open": "Open parameter",
@@ -101,6 +104,19 @@
         "priceUnknown": "Price unknown",
         "none": "None",
         "error": "Error"
+      },
+      "estimate": {
+        "label": "Estimate",
+        "open": "Open the cost estimate",
+        "title": "Cost estimate",
+        "contextCost": "Context cost",
+        "contextDetail": "{tokens} input tokens × {price} / 1M",
+        "minimumTotal": "Minimum total",
+        "minimumDetail": "plus 1 output token",
+        "maximumTotal": "Maximum total",
+        "maximumDetail": "plus {tokens} output tokens",
+        "tokensNote": "Tokens are estimated at 4 characters each.",
+        "pricesNote": "Prices may be out of date."
       }
     }
   }

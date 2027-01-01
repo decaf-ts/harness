@@ -3,8 +3,9 @@
  * @description Model and parameter bar of the Prompt Studio prompt editor.
  * @summary Offers the models of the provider list (CLI providers left out) through the chat model
  * selector with the shared favourites, edits every parameter the chosen protocol takes, keeps a
- * stored parameter the new model does not take but marks it as not sent, and shows the JSON mode
- * notice.
+ * stored parameter the new model does not take but marks it as not sent, shows the JSON mode
+ * notice, shows the input and output price per 1M tokens of the chosen model (or price unknown) and
+ * the cost estimate per completion.
  */
 import {
   ChangeDetectionStrategy,
@@ -40,12 +41,17 @@ import type {
 } from "@decaf-ts/harness-chat/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type {
+  PromptStudioMessage,
   PromptStudioModelInfo,
   PromptStudioParams,
+  PromptStudioVariables,
 } from "../../../shared/contracts";
 import { PARAMETER_BY_REQUEST } from "../../../shared/params";
+import { formatPromptStudioMoney } from "../../helpers/format";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { DcfHarnessPromptStudioCostEstimateComponent } from "../cost-estimate/cost-estimate.component";
 import {
+  harnessPromptStudioModelBarSelectorTheme,
   harnessPromptStudioModelBarTheme,
   type IHarnessPromptStudioModelBarTheme,
   type PromptStudioParamKey,
@@ -89,6 +95,15 @@ const PARAMETER_DEFINITIONS: readonly IParamDefinition[] = [
 
 const WEB_SEARCH_SIZES = ["low", "medium", "high"] as const;
 
+const VARIABLE_TOKEN = /\{\{\s*([A-Za-z0-9_.-]+)\s*\}\}/g;
+
+/** Substitutes the variables of the prompt into a text, as the server does when it composes. */
+function substituteVariables(text: string, values: PromptStudioVariables): string {
+  return text.replace(VARIABLE_TOKEN, (whole, name: string) =>
+    Object.prototype.hasOwnProperty.call(values, name) ? values[name] : whole
+  );
+}
+
 /**
  * @description Model and parameter bar of the Prompt Studio editor
  * @class DcfHarnessPromptStudioModelBarComponent
@@ -108,6 +123,7 @@ const WEB_SEARCH_SIZES = ["low", "medium", "high"] as const;
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfHarnessChatModelSelectorComponent,
+    DcfHarnessPromptStudioCostEstimateComponent,
   ],
   templateUrl: "./model-bar.component.html",
   styleUrl: "./model-bar.component.scss",
@@ -123,6 +139,12 @@ export class DcfHarnessPromptStudioModelBarComponent {
   readonly provider = input<string>("");
   readonly model = input<string>("");
   readonly params = input<PromptStudioParams>({});
+  /** Messages of the prompt, for the input estimate of the cost estimate. */
+  readonly messages = input<PromptStudioMessage[]>([]);
+  /** Draft texts by variant id, for the input estimate of the cost estimate. */
+  readonly texts = input<Record<string, string>>({});
+  /** Variables of the prompt, substituted into the estimated text. */
+  readonly variables = input<PromptStudioVariables>({});
 
   readonly modelChange = output<{ provider: string; model: string }>();
   readonly paramsChange = output<PromptStudioParams>();
@@ -137,6 +159,9 @@ export class DcfHarnessPromptStudioModelBarComponent {
   protected readonly resolvedTheme = computed<IHarnessPromptStudioModelBarTheme>(
     () => ({ ...harnessPromptStudioModelBarTheme, ...(this.theme() ?? {}) })
   );
+
+  /** Selector theme: its panel opens downward in the model bar. */
+  protected readonly selectorTheme = harnessPromptStudioModelBarSelectorTheme;
 
   protected readonly descriptors = signal<LlmProviderDescriptor[]>([]);
   protected readonly info = signal<PromptStudioModelInfo | null>(null);
@@ -167,6 +192,22 @@ export class DcfHarnessPromptStudioModelBarComponent {
           item.id === model && (item.providerId ?? item.provider) === provider
       ) ?? model
     );
+  });
+
+  /** Text the estimate counts: the active, non-muted blocks with their variables substituted. */
+  readonly promptText = computed<string>(() => {
+    const values = this.variables();
+    const texts = this.texts();
+    const pieces: string[] = [];
+    for (const message of this.messages() ?? []) {
+      for (const block of message.blocks ?? []) {
+        if (block.muted) continue;
+        const raw = texts[block.activeId] ?? "";
+        const text = substituteVariables(raw, values);
+        if (text.trim().length) pieces.push(text);
+      }
+    }
+    return pieces.join("\n\n");
   });
 
   /** Highest temperature the chosen protocol takes. */
@@ -337,6 +378,41 @@ export class DcfHarnessPromptStudioModelBarComponent {
       const provider = this.provider();
       const model = this.model();
       untracked(() => void this.loadInfo(provider, model));
+    });
+  }
+
+  /** Whether the model info carries a usable known price. */
+  protected priceKnown(info: PromptStudioModelInfo): boolean {
+    return (
+      info.priceKnown === true &&
+      typeof info.inputPerMillion === "number" &&
+      Number.isFinite(info.inputPerMillion) &&
+      info.inputPerMillion >= 0 &&
+      typeof info.outputPerMillion === "number" &&
+      Number.isFinite(info.outputPerMillion) &&
+      info.outputPerMillion >= 0
+    );
+  }
+
+  /** Input price text per 1M tokens. */
+  protected inputPriceText(info: PromptStudioModelInfo): string {
+    return this.translate.instant("harness.promptStudio.modelBar.inputPrice", {
+      price: formatPromptStudioMoney(
+        info.inputPerMillion as number,
+        info.currency || "USD",
+        this.translate.currentLang ?? ""
+      ),
+    });
+  }
+
+  /** Output price text per 1M tokens. */
+  protected outputPriceText(info: PromptStudioModelInfo): string {
+    return this.translate.instant("harness.promptStudio.modelBar.outputPrice", {
+      price: formatPromptStudioMoney(
+        info.outputPerMillion as number,
+        info.currency || "USD",
+        this.translate.currentLang ?? ""
+      ),
     });
   }
 

@@ -26,6 +26,7 @@ export class PromptStudioPlugin extends HarnessPlugin {
     "ngx-decaf-harness-prompt-studio-editor",
     "ngx-decaf-harness-prompt-studio-details",
     "ngx-decaf-harness-prompt-studio-model-bar",
+    "ngx-decaf-harness-prompt-studio-cost-estimate",
     "ngx-decaf-harness-prompt-studio-completion-card",
   ];
 

@@ -26,8 +26,14 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
 
 ## Gotchas
 
+- A new prompt has a system message with no blocks (`messages[0].blocks = []`). The editor binds
+  its System field to the draft id `PROMPT_STUDIO_SYSTEM_DRAFT_ID`; on Save, a non-empty system
+  draft adds a text block with a new variant id to the system message and its text to `texts`, so
+  the patch stores both. An empty system draft is dropped and no block is created.
+- Below `md` the side menu stacks above the editor instead of clipping it.
 - **Do not regress:** only variants typed since the last save or reload (`dirty`) override the
-  texts coming from a `409` reload; untyped fields take the reloaded server text.
+  texts coming from a `409` reload; untyped fields take the reloaded server text. A dirty system
+  draft survives a reload while the prompt still has no system block.
 
 ## Contract spec
 

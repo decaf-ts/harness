@@ -51,6 +51,9 @@
         [provider]="current.provider ?? ''"
         [model]="current.model ?? ''"
         [params]="current.params"
+        [messages]="current.messages"
+        [texts]="drafts()"
+        [variables]="current.variables"
         (modelChange)="handleModelChange($event)"
         (paramsChange)="handleParamsChange($event)"
       ></ngx-decaf-harness-prompt-studio-model-bar>

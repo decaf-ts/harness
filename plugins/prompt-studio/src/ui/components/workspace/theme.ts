@@ -35,8 +35,8 @@ export interface IHarnessPromptStudioWorkspaceTheme {
 }
 
 export const harnessPromptStudioWorkspaceTheme = {
-  root: "flex h-full min-h-0 w-full min-w-0 overflow-hidden text-sm text-[var(--dcf-harness-fg)]",
-  side: "flex w-72 shrink-0 flex-col overflow-y-auto border-r border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-surface)] p-3",
+  root: "flex h-full min-h-0 w-full min-w-0 flex-col overflow-y-auto text-sm text-[var(--dcf-harness-fg)] md:flex-row md:overflow-hidden",
+  side: "flex w-full shrink-0 flex-col overflow-y-auto border-b border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-surface)] p-3 md:w-72 md:border-r md:border-b-0",
   main: "flex min-w-0 flex-1 flex-col gap-3 overflow-y-auto p-4",
   header: "flex min-w-0 flex-wrap items-center justify-between gap-2",
   title: "m-0 min-w-0 truncate text-base font-semibold text-[var(--dcf-harness-fg)]",

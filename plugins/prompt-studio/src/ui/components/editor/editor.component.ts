@@ -30,6 +30,9 @@ import type { PromptStudioCost } from "../../helpers/format";
 import { DcfHarnessPromptStudioDetailsComponent } from "../details/details.component";
 import { harnessPromptStudioEditorTheme, type IHarnessPromptStudioEditorTheme } from "./theme";
 
+/** Draft id of the system message while the prompt has no system block yet. */
+export const PROMPT_STUDIO_SYSTEM_DRAFT_ID = "__prompt_studio_system__";
+
 /** The tab entries: the prompt and its details. */
 const TAB_ITEMS = [
   { title: "harness.promptStudio.tabs.prompt" },
@@ -96,8 +99,10 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   /** Active tab: 0 the prompt, 1 the details. */
   protected readonly activeTab = signal(0);
 
-  /** Variant shown for the system message. */
-  protected readonly systemId = computed(() => this.activeId("system"));
+  /** Variant shown for the system message; a draft id while the system message has no block. */
+  protected readonly systemId = computed(
+    () => this.activeId("system") ?? PROMPT_STUDIO_SYSTEM_DRAFT_ID
+  );
   /** Variant shown for the user message. */
   protected readonly userId = computed(() => this.activeId("user"));
   /** Text of the system variant. */

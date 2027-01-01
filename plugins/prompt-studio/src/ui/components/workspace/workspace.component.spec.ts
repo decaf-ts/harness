@@ -26,6 +26,7 @@ import {
   promptStudioPrompt,
   promptStudioSummary,
 } from "../../testing/fake-transport";
+import { PROMPT_STUDIO_SYSTEM_DRAFT_ID } from "../editor/editor.component";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
 import { DcfHarnessPromptStudioWorkspaceComponent } from "./workspace.component";
 
@@ -189,5 +190,55 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!.value
     ).toBe("Server changed system");
     expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+  });
+
+  it("saves a system message typed on a prompt with no system block", async () => {
+    transport["getPrompt"].mockResolvedValueOnce({
+      ...VIEW,
+      messages: [
+        { role: "system", blocks: [] },
+        {
+          role: "user",
+          blocks: [
+            {
+              id: "ub",
+              kind: "text",
+              muted: false,
+              activeId: "user-v1",
+              variants: [{ id: "user-v1" }],
+            },
+          ],
+        },
+      ],
+      texts: { "user-v1": "User text" },
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-system"] textarea')).not.toBeNull();
+    }, 4000);
+    const system = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="prompt-studio-system"] textarea'
+    )!;
+    system.value = "System typed";
+    system.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+    await vi.waitFor(() => {
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+    });
+    const patch = transport["patchPrompt"].mock.calls[0][1] as {
+      messages: { role: string; blocks: { activeId: string }[] }[];
+      texts: Record<string, string>;
+    };
+    expect(patch.messages[0].role).toBe("system");
+    expect(patch.messages[0].blocks).toHaveLength(1);
+    const variantId = patch.messages[0].blocks[0].activeId;
+    expect(patch.texts[variantId]).toBe("System typed");
+    expect(patch.texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID]).toBeUndefined();
   });
 });

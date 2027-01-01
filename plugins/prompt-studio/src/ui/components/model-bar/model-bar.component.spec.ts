@@ -376,4 +376,41 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     expect(byTestId(host, "prompt-studio-not-sent-frequencyPenalty")).not.toBeNull();
     expect(byTestId(host, "prompt-studio-not-sent-seed")).not.toBeNull();
   });
+
+  it("shows the input and output price per 1M tokens of the chosen model, or price unknown, never 0 [C90]", async () => {
+    const priced = await mount({
+      info: () =>
+        info({
+          priceKnown: true,
+          inputPerMillion: 2,
+          outputPerMillion: 8,
+          currency: "USD",
+        }),
+    });
+    const transport = priced.componentInstance["transport"] as unknown as {
+      modelInfo: { mock: { calls: unknown[][] } };
+    };
+    expect(transport.modelInfo.mock.calls[0]).toEqual(["openai", "m-a"]);
+    const host = priced.nativeElement as HTMLElement;
+    const input = byTestId(host, "prompt-studio-price-input")!;
+    const output = byTestId(host, "prompt-studio-price-output")!;
+    expect(input.textContent).toContain("$2.00");
+    expect(input.textContent).toContain("1M");
+    expect(output.textContent).toContain("$8.00");
+    expect(output.textContent).toContain("1M");
+    expect(byTestId(host, "prompt-studio-price-unknown")).toBeNull();
+
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+    const unknown = await mount({
+      info: () => info({ priceKnown: false, inputPerMillion: undefined, outputPerMillion: undefined, currency: undefined }),
+    });
+    const unknownHost = unknown.nativeElement as HTMLElement;
+    const badge = byTestId(unknownHost, "prompt-studio-price-unknown")!;
+    expect(badge.textContent).toContain("Price unknown");
+    expect(badge.textContent).not.toContain("0");
+    expect(byTestId(unknownHost, "prompt-studio-price-input")).toBeNull();
+    expect(byTestId(unknownHost, "prompt-studio-price-output")).toBeNull();
+    expect(byTestId(unknownHost, "prompt-studio-cost-estimate")).toBeNull();
+  });
 });

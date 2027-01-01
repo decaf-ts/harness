@@ -6,11 +6,43 @@
       [model]="selectedModel()"
       [favorites]="favorites()"
       [showContextWindow]="true"
+      [theme]="selectorTheme"
       [ariaLabel]="'harness.promptStudio.modelBar.label' | translate"
       (modelChange)="handleModel($event)"
       (favoriteToggleEvent)="handleFavorite($event)"
     ></ngx-decaf-harness-chat-model-selector>
   </div>
+
+  @if (info(); as current) {
+    <div [class]="resolvedTheme().price" data-testid="prompt-studio-price">
+      @if (priceKnown(current)) {
+        <ngx-decaf-badge
+          fill="light"
+          color="primary"
+          data-testid="prompt-studio-price-input"
+          >{{ inputPriceText(current) }}</ngx-decaf-badge
+        >
+        <ngx-decaf-badge
+          fill="light"
+          color="primary"
+          data-testid="prompt-studio-price-output"
+          >{{ outputPriceText(current) }}</ngx-decaf-badge
+        >
+      } @else {
+        <ngx-decaf-badge
+          fill="light"
+          color="warning"
+          data-testid="prompt-studio-price-unknown"
+          >{{ "harness.promptStudio.modelBar.priceUnknown" | translate }}</ngx-decaf-badge
+        >
+      }
+      <ngx-decaf-harness-prompt-studio-cost-estimate
+        [info]="current"
+        [text]="promptText()"
+        [maxTokens]="params().maxTokens"
+      ></ngx-decaf-harness-prompt-studio-cost-estimate>
+    </div>
+  }
 
   @if (chips().length) {
     <div

@@ -17,6 +17,9 @@ export type { IHarnessPromptStudioEditorTheme } from "./components/editor/theme"
 export { DcfHarnessPromptStudioDetailsComponent } from "./components/details/details.component";
 export { harnessPromptStudioDetailsTheme } from "./components/details/theme";
 export type { IHarnessPromptStudioDetailsTheme } from "./components/details/theme";
+export { DcfHarnessPromptStudioCostEstimateComponent } from "./components/cost-estimate/cost-estimate.component";
+export { harnessPromptStudioCostEstimateTheme } from "./components/cost-estimate/theme";
+export type { IHarnessPromptStudioCostEstimateTheme } from "./components/cost-estimate/theme";
 export { DcfHarnessPromptStudioModelBarComponent } from "./components/model-bar/model-bar.component";
 export { harnessPromptStudioModelBarTheme } from "./components/model-bar/theme";
 export type { IHarnessPromptStudioModelBarTheme, PromptStudioParamKey } from "./components/model-bar/theme";
@@ -27,6 +30,7 @@ export { PromptStudioClient, PromptStudioRequestError } from "./transport/client
 export type { PromptStudioTransport } from "./transport/client";
 export { PROMPT_STUDIO_TRANSPORT } from "./transport/token";
 export {
+  formatPromptStudioEstimate,
   formatPromptStudioMoney,
   promptStudioAgo,
   promptStudioCosts,

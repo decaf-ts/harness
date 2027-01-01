@@ -43,7 +43,10 @@ import { promptStudioCosts, type PromptStudioCost } from "../../helpers/format";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
-import { DcfHarnessPromptStudioEditorComponent } from "../editor/editor.component";
+import {
+  DcfHarnessPromptStudioEditorComponent,
+  PROMPT_STUDIO_SYSTEM_DRAFT_ID,
+} from "../editor/editor.component";
 import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 import {
@@ -177,7 +180,41 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected async save(): Promise<void> {
-    await this.patch({ texts: { ...this.drafts() } });
+    const current = this.prompt();
+    if (!current) return;
+    const patch: Record<string, unknown> = { texts: { ...this.drafts() } };
+    const systemDraft = this.drafts()[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+    if (systemDraft !== undefined) {
+      const hasSystem = hasSystemVariant(current.messages);
+      const texts = { ...this.drafts() };
+      delete texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+      if (!hasSystem && systemDraft.trim().length) {
+        const variantId = `var-${generateRandomValue()}`;
+        const block = {
+          id: `block-${generateRandomValue()}`,
+          kind: "text" as const,
+          muted: false,
+          activeId: variantId,
+          variants: [{ id: variantId }],
+        };
+        const messages = [...(current.messages ?? [])];
+        const index = messages.findIndex((message) => message.role === "system");
+        if (index >= 0) {
+          messages[index] = { ...messages[index], blocks: [...(messages[index].blocks ?? []), block] };
+        } else {
+          messages.unshift({ role: "system", blocks: [block] });
+        }
+        texts[variantId] = systemDraft;
+        patch["messages"] = messages;
+      }
+      this.drafts.update((value) => {
+        const next = { ...value };
+        delete next[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+        return next;
+      });
+      patch["texts"] = texts;
+    }
+    await this.patch(patch);
   }
 
   protected async handleNotes(change: { notes: string }): Promise<void> {
@@ -354,7 +391,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       const previous = this.drafts();
       this.prompt.set(view);
       if (keepDrafts) {
-        const typed = keepIds(previous, view.texts, this.dirty());
+        const typed = keepIds(
+          previous,
+          view.texts,
+          this.dirty(),
+          !hasSystemVariant(view.messages)
+        );
         this.drafts.set({ ...(view.texts ?? {}), ...typed });
         this.dirty.set(new Set(Object.keys(typed)));
       } else {
@@ -394,15 +436,28 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 }
 
+/** Whether a message list holds a system block with an active variant. */
+function hasSystemVariant(messages: PromptStudioPromptView["messages"]): boolean {
+  return (messages ?? []).some(
+    (message) =>
+      message.role === "system" &&
+      (message.blocks ?? []).some((block) => !!block.activeId)
+  );
+}
+
 /** Typed drafts restricted to the variants the reloaded prompt still has. */
 function keepIds(
   drafts: Record<string, string>,
   texts: Record<string, string>,
-  dirty: ReadonlySet<string>
+  dirty: ReadonlySet<string>,
+  keepSystemDraft = false
 ): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [id, value] of Object.entries(drafts)) {
-    if (dirty.has(id) && id in texts) out[id] = value;
+    if (!dirty.has(id)) continue;
+    if (id in texts || (keepSystemDraft && id === PROMPT_STUDIO_SYSTEM_DRAFT_ID)) {
+      out[id] = value;
+    }
   }
   return out;
 }
