@@ -66,7 +66,8 @@ export class SkillSettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.skills.customRoots.label",
     helperText: "settings.skills.customRoots.description",
-    type: "folders",
+    type: "text",
+    kind: "folders",
   })
   customRoots: string | string[] = "";
 

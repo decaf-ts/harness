@@ -200,7 +200,6 @@ describe('DcfHarnessFolderFieldComponent', () => {
   it('opens the chooser without a start path when the typed value is not absolute and retries a 400 without it', async () => {
     api.hostDirectoryPickAvailable.mockReturnValue(of({ available: true }));
     api.hostDirectoryPick.mockReturnValueOnce(throwError(() => ({ status: 400, message: 'bad path' })));
-    api.hostDirectoryPick.mockReturnValueOnce(of({ path: null }));
     const fixture = await mount({ value: 'relative/path' });
     button(fixture, '[data-folder-pick] button').click();
     await settle(fixture);
