@@ -7,7 +7,8 @@
  * type icon, name, "(vN)", the rule in words and the description; the on/off switch owns the
  * `PATCH /prompt-studio/evaluators/:id { enabled }` and the list reports every change with
  * `changedEvent` so its owner reloads the list and the Evaluators tab count. The evaluator form is
- * hosted by the list in add and edit modes.
+ * hosted by the list in add and edit modes; Edit reloads the stored row before opening the form, so
+ * a stale save followed by closing and reopening shows the other tab's values.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -194,10 +195,23 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     this.formOpen.set(true);
   }
 
-  /** Opens the form in edit mode for one evaluator. */
-  protected openEdit(evaluator: PromptStudioEvaluatorView): void {
+  /** Opens the form in edit mode for one evaluator, reloading its stored row first. */
+  protected async openEdit(evaluator: PromptStudioEvaluatorView): Promise<void> {
     if (this.disabled()) return;
-    this.editing.set(evaluator);
+    let row = evaluator;
+    try {
+      const rows = await this.transport.listEvaluators(
+        this.promptId() || evaluator.promptId
+      );
+      const fresh = (rows ?? []).find((entry) => entry.id === evaluator.id);
+      if (fresh) {
+        row = fresh;
+        this.overrides.update((current) => ({ ...current, [fresh.id]: fresh }));
+      }
+    } catch {
+      // the row the caller has is used when the reload fails
+    }
+    this.editing.set(row);
     this.formOpen.set(true);
   }
 

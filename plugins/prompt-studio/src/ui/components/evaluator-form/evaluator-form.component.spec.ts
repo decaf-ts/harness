@@ -5,6 +5,7 @@
  * reloads the head version as the new base.
  */
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { NavigationCancel, NavigationStart, Router } from "@angular/router";
 import { I18nParser } from "@decaf-ts/for-angular";
 import {
   TranslateService,
@@ -377,6 +378,80 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
       .click();
     fixture.detectChanges();
     expect(discardDialog()).toBeNull();
+  });
+
+  it("keeps editing and cancels a pending navigation when the discard question closes by its X", async () => {
+    open(promptStudioEvaluator({ id: "ev-1", promptId: "p1" }));
+    type("name", "Changed");
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(discardDialog()).not.toBeNull();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-close"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(discardDialog()).toBeNull();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+
+    const leaving = leavePromptStudioGuard(
+      null as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ) as Promise<boolean>;
+    fixture.detectChanges();
+    expect(discardDialog()).not.toBeNull();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-close"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    const settled = await Promise.race([
+      leaving,
+      new Promise<string>((resolve) => setTimeout(() => resolve("pending"), 200)),
+    ]);
+    expect(settled).toBe(false);
+    expect(discardDialog()).toBeNull();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+  });
+
+  it("re-binds the fields to the draft after a cancelled navigation", async () => {
+    open(promptStudioEvaluator({ id: "ev-1", promptId: "p1" }));
+    type("name", "Changed");
+    const router = TestBed.inject(Router) as unknown as {
+      _events: { next: (event: unknown) => void };
+    };
+    router._events.next(new NavigationStart(1, "/studio/prompts"));
+    fixture.detectChanges();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("");
+
+    // Keep editing after the Back question re-binds the fields.
+    const leaving = leavePromptStudioGuard(
+      null as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ) as Promise<boolean>;
+    fixture.detectChanges();
+    keepEditing().click();
+    fixture.detectChanges();
+    expect(await leaving).toBe(false);
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+
+    // A navigation cancelled by someone else re-binds them too.
+    router._events.next(new NavigationStart(2, "/studio/prompts"));
+    fixture.detectChanges();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("");
+    router._events.next(new NavigationCancel(2, "/studio/prompts", "another guard"));
+    fixture.detectChanges();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
   });
 
   it("shows translated dialog titles for the discard and delete confirmations", () => {

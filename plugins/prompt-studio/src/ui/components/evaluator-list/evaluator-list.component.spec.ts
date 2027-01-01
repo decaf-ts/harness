@@ -114,7 +114,7 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-body"]')).not.toBeNull();
   });
 
-  it("[C14] Edit reopens the form after keeping the typed edits from the X and after discarding", () => {
+  it("[C14] Edit reopens the form after keeping the typed edits from the X and after discarding", async () => {
     const evaluator = promptStudioEvaluator({
       id: "ev-1",
       promptId: "p1",
@@ -123,6 +123,11 @@ describe("DcfHarnessEvaluatorListComponent", () => {
       config: CONFIGS["text"],
     });
     fixture.componentRef.setInput("evaluators", [evaluator]);
+    const patchEvaluator = transport["patchEvaluator"] as unknown as (
+      id: string,
+      body: Record<string, unknown>
+    ) => Promise<unknown>;
+    await patchEvaluator("ev-1", { name: "Editable", config: CONFIGS["text"] });
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const edit = (): HTMLButtonElement =>
@@ -133,8 +138,10 @@ describe("DcfHarnessEvaluatorListComponent", () => {
       host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-field-name"] input')!;
 
     edit().click();
-    fixture.detectChanges();
-    expect(body()).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(body()).not.toBeNull();
+    });
     name().value = "Changed";
     name().dispatchEvent(new Event("input"));
     fixture.detectChanges();
@@ -167,9 +174,76 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     expect(body()).toBeNull();
 
     edit().click();
-    fixture.detectChanges();
-    expect(body()).not.toBeNull();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(body()).not.toBeNull();
+    });
     expect(name().value).toBe("Editable");
+  });
+
+  it("reloads the stored evaluator so reopening after a stale 409 shows the other tab's values", async () => {
+    const evaluator = promptStudioEvaluator({
+      id: "ev-1",
+      promptId: "p1",
+      name: "Original",
+      description: "Old",
+      kind: "text",
+      config: CONFIGS["text"],
+      configVersion: 2,
+    });
+    fixture.componentRef.setInput("evaluators", [evaluator]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const edit = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-edit"] button')!;
+    const body = (): Element | null =>
+      host.querySelector('[data-testid="prompt-studio-evaluator-form-body"]');
+    const name = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-field-name"] input')!;
+    const description = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-evaluator-field-description"] input'
+      )!;
+
+    edit().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(body()).not.toBeNull();
+    });
+    name().value = "Mine";
+    name().dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    const patchEvaluator = transport["patchEvaluator"] as unknown as (
+      id: string,
+      body: Record<string, unknown>
+    ) => Promise<unknown>;
+    await patchEvaluator("ev-1", { name: "Other tab", description: "Other text" });
+
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-save"] button')!
+      .click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-stale"]')).not.toBeNull()
+    );
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-cancel"] button')!
+      .click();
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard-confirm"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(body()).toBeNull();
+
+    edit().click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(body()).not.toBeNull();
+    });
+    expect(name().value).toBe("Other tab");
+    expect(description().value).toBe("Other text");
   });
 
   it("[C15] every kind row shows its icon, name, version, rule, description and toggle sends PATCH enabled", async () => {

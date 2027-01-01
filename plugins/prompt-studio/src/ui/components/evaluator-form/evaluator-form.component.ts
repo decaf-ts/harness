@@ -10,7 +10,10 @@
  * version and updatedAt, keeps the typed values and asks for review instead of overwriting; a
  * create refused with `409` shows the six-evaluator limit message. Closing with unsaved input
  * asks whether to discard it, including a browser Back or a page unload (leave guard and
- * `beforeunload`).
+ * `beforeunload`). Only the explicit Discard button discards: closing the discard question
+ * any other way keeps editing and cancels a pending navigation. A cancelled navigation
+ * re-binds the fields to the draft (the library clears its field values on every navigation
+ * start).
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -26,6 +29,8 @@ import {
   signal,
   untracked,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { NavigationCancel, Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfCheckboxComponent,
@@ -405,8 +410,12 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
   private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
   private readonly translate = inject(TranslateService);
   private readonly providersApi = inject(HARNESS_PROVIDERS_API, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
   protected readonly favoritesService = inject(DcfHarnessChatModelFavoritesService);
+
+  /** Generation of the field controls; bumping it recreates them so they rebind to the draft. */
+  protected readonly fieldCycles = signal([0]);
 
   /** Dialog open state; the dialog writes it false on a user exit and `requestClose` reopens it. */
   protected readonly shown = signal(false);
@@ -547,6 +556,13 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     });
     this.unregisterLeave = registerPromptStudioLeaveHandler(() => this.confirmLeave());
     window.addEventListener("beforeunload", this.beforeUnload);
+    this.router?.events
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((event) => {
+        if (event instanceof NavigationCancel && this.open() && this.shown()) {
+          this.rebindFields();
+        }
+      });
     void this.loadProviders();
   }
 
@@ -847,6 +863,16 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     this.discardOpen.set(false);
     this.shown.set(true);
     this.settleLeave(false);
+    this.rebindFields();
+  }
+
+  /**
+   * Recreates the field controls so their `value` bindings take the draft again.
+   * @summary The library clears the value of every form field when a navigation starts; a
+   * navigation that ends cancelled leaves the draft intact with empty controls on screen.
+   */
+  private rebindFields(): void {
+    this.fieldCycles.update(([cycle]) => [cycle + 1]);
   }
 
   /** Closes the form and reports it. */

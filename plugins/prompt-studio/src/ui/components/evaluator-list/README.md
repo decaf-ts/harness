@@ -49,6 +49,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   `{ enabled }` and shows the stored row at once; a refusal shows the message in an alert.
   `changedEvent` fires after the answer so the owner reloads the list and the Evaluators tab count.
 - **At the limit:** with six evaluators Add New is disabled (a prompt keeps at most six).
+- **Edit reloads first:** the edit action asks the transport for `listEvaluators(promptId)` and
+  opens the form with the stored row (falling back to the row it has when the read fails), so
+  closing after a stale `409` and clicking Edit again shows the other tab's values, not the old
+  row the list received before.
 - **Test ids:** `prompt-studio-evaluators`, `prompt-studio-evaluators-empty`,
   `prompt-studio-evaluator-add`, `prompt-studio-evaluator-row` (`data-kind`,
   `data-evaluator-id`), `prompt-studio-evaluator-icon`, `-name`, `-version`, `-kind`, `-rule`,
@@ -67,9 +71,9 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 ## Tests
 
 `evaluator-list.component.spec.ts` proves C13 (empty state and Add New opening the form), C14
-(Edit reopens the form after keeping typed edits from the X and after discarding) and C15 (all
-twelve kinds with icon, name, "(vN)", translated rule, description and a toggle that sends
-`PATCH` enabled). Run it with:
+(Edit reopens the form after keeping typed edits from the X and after discarding), the stored row
+reload before reopening after a stale `409` and C15 (all twelve kinds with icon, name, "(vN)",
+translated rule, description and a toggle that sends `PATCH` enabled). Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'

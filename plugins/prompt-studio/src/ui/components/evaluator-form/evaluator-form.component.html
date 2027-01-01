@@ -33,6 +33,7 @@
       </p>
     }
 
+    @for (cycle of fieldCycles(); track cycle) {
     <div [class]="resolvedTheme().fields">
       <ngx-decaf-input
         type="text"
@@ -532,6 +533,7 @@
         }
       }
     </div>
+    }
 
     @if (formError()) {
       <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-evaluator-form-error">{{
@@ -579,6 +581,7 @@
   [title]="'harness.promptStudio.evaluators.discardTitle' | translate"
   size="small"
   data-testid="prompt-studio-evaluator-discard"
+  (closeEvent)="keepEditing()"
 >
   <p [class]="resolvedTheme().confirm">
     {{ "harness.promptStudio.evaluators.discardText" | translate }}

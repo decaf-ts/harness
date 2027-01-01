@@ -67,11 +67,17 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   reload notice (`harness.promptStudio.evaluators.stale`); the next save sends the new bases.
 - **Unsaved input (do not regress):** closing with a draft that differs from the opening snapshot
   (Cancel, X, Escape or backdrop) opens the discard confirmation ("Keep editing" / "Discard")
-  over the closed form; Keep editing brings the form back with the typed text, Discard closes
-  without saving. Leaving the route asks the same question through `leavePromptStudioGuard`
+  over the closed form; only the explicit Discard button discards: closing the discard question
+  with its X, Escape or the backdrop keeps editing and resolves a pending route navigation as
+  stay. Keep editing brings the form back with the typed text; Discard closes without saving.
+  Leaving the route asks the same question through `leavePromptStudioGuard`
   (`@decaf-ts/harness-prompt-studio/ui/shell`), and a browser reload or close triggers
-  `beforeunload` while the form is dirty. The delete action asks in its own confirmation modal
-  before sending `DELETE`; dialog titles are translated keys (`discardTitle`, `deleteTitle`).
+  `beforeunload` while the form is dirty. A cancelled navigation re-binds the fields to the draft:
+  the library clears the value of every form field on a navigation start, so the field controls
+  are recreated (`fieldCycles`) when a navigation is cancelled or Keep editing is chosen, otherwise
+  the draft stays intact while the inputs show placeholders. The delete action asks in its own
+  confirmation modal before sending `DELETE`; dialog titles are translated keys (`discardTitle`,
+  `deleteTitle`).
 - **Test ids:** `prompt-studio-evaluator-form`, `-form-body`, `-form-version`, `-form-executed`,
   `-form-stale`, `-form-error`, `prompt-studio-evaluator-field-<name>` (`name`, `kind`,
   `description`, `mode`, `text`, `caseSensitive`, `negate`, `min-op`, `min-value`, `min-unit`,
@@ -96,7 +102,8 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 
 `evaluator-form.component.spec.ts` proves C14 (exactly the twelve kinds and only the chosen
 type's fields), C16 (version and EXECUTED / NOT EXECUTED), per-bound length units, the Keep
-editing flow from X and Escape, translated dialog titles, visible switch labels, the judge model
+editing flow from X and Escape and from the discard question's X, the field re-bind after a
+cancelled navigation, translated dialog titles, visible switch labels, the judge model
 picker, the stale `baseUpdatedAt` base reload, the route leave guard and `beforeunload`, and the
 six-evaluator limit `409` message. Run it with:
 
