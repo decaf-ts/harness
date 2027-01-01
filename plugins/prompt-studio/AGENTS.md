@@ -40,6 +40,39 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   Completions take their cost from `CostService` (`record`, or `quote` with cost collection off or
   when `record` refuses); an answer that reports no usage (all-zero counts) stores no usage and
   `priceKnown: false` with no amount, never a zero cost.
+- Completions (spec 4): `src/backend/services/completions.ts` is the owner of the completion
+  routes and their helpers (`listCompletions`, `ratingsForPrompt`, `getCompletion`,
+  `patchCompletion`, `deleteCompletion`, `deletePromptCompletions`, `variantVersions`), called by
+  `PromptStudioService` and the controller. `GET /prompt-studio/prompts/:id/completions` takes
+  `page`, `limit` (1..100), `rating[]` (the four grades), `search` (output contains, ignoring
+  case), `ref` (matches a `refs` segment) and `archived` (`true`/`false`); it returns the matching
+  `rows`, `total` (matching), `allTotal` (every completion, archived included), `costs` and
+  `unpricedCount` (both over every completion of the prompt). `GET /prompt-studio/prompts/:id/ratings`
+  counts the stored grades by `fragments[].refId` across every completion of the prompt, archived
+  included. `PATCH /prompt-studio/completions/:id` accepts `rating` (grade or `null`) and `archived`
+  (boolean); clearing stores `null` in the row and `completionView`/`isArchived` treat `null` as
+  absent (decaf update with `undefined` does not clear a stored optional field). `DELETE` of one
+  completion answers `204`, of all of a prompt answers `{ deleted }`; both answer `409` while a
+  completion is `queued` or `running` and delete nothing then. `GET /prompt-studio/variants/:id/versions`
+  lists a variant's versions newest first (`{ id, number, body, usedAt? }`), `404` when unknown.
+  Deleting completions never touches version rows (`usedAt` stays) and keeps cost rows.
+  `PromptStudioSource.emitPromptStudioChanged(promptId)` publishes a changed update with no piece;
+  the open workspace re-reads completions and ratings on it.
+- UI (spec 4): `rating` (grade control; `rating/theme.ts` owns grade colours, card-edge tokens and
+  icons), `fragments` (frozen trail; popover role, text and marked variable values),
+  `prompt-dialog` (hash, frozen texts, output, counts, tokens, copy controls), `version-history`
+  (newest first, head current, copy, library artifact diff; loaded on open, stale answers dropped).
+  `completion-card` takes `mode` (`minimal | details | details-fragments`) and `format` (`text |
+  markdown`), applies the rating edge colour, draws JSON as a code block in both formats, collapses
+  its body and emits `ratedEvent`, `archiveEvent`, `restoreEvent`, `deleteEvent`. `variant-bar`
+  receives `ratings` and shows a bar under each variant chip; History opens `version-history`.
+  `block` receives `ratings` and `highlightRef`, emits `highlightEvent` with its active ref and
+  shows item rating bars. `workspace` owns the filters (search, grades, highlight, archive view,
+  clear), the mode/format choice in `localStorage` (`dcf-harness.prompt-studio.completion-mode`,
+  `-format`), the matching/all totals, delete confirmations (cancel sends nothing; a `409` keeps
+  the rows and shows the error in `prompt-studio-action-error`), archive/restore and rating
+  reloads. Empty states: "No completions yet" with no completion at all, no-match message plus
+  clear-filters control when filters match nothing.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
   `priceKnown`, `inputPerMillion`, `outputPerMillion`, `currency`) from
   `GET /prompt-studio/models/info` and never renders a key or address field; the picker is

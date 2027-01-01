@@ -2,8 +2,8 @@
 
 `@decaf-ts/harness-prompt-studio`: write prompts inside a project, run them against a chosen
 model and read the stored answer with its tokens, time and cost. The plugin owns the stored
-prompts, versions, completions, datasets, items and evaluators, the `prompt-studio` routes and
-the `PromptStudio` update source.
+prompts, versions, completions (with rating, archive and frozen fragments), datasets, items and
+evaluators, the `prompt-studio` routes and the `PromptStudio` update source.
 
 ## UI (`@decaf-ts/harness-prompt-studio/ui`)
 
@@ -30,8 +30,23 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - `cost-estimate` (`...-cost-estimate`): range and breakdown of the estimated cost per completion
   from `estimateContent` (4 characters per token) and the model price; nothing without a known
   price.
-- `completion-card` (`...-completion-card`): output, model, sent parameters, duration, tokens/s,
-  tokens in/out, cost and relative time.
+- `completion-card` (`...-completion-card`): output (Text raw, Markdown through the markdown
+  reader, JSON as a code block), model, sent parameters, duration, tokens/s, tokens in/out, cost
+  and relative time; Minimal/Details/Details + Fragments modes, collapse, copy, Completion prompt,
+  rating edge, archive/restore and delete.
+- `rating` (`...-rating`): four-level rating control (Great, Good, Neutral, Bad) with the grade
+  colour dot, icon, visible name, label and tooltip; pressing a grade sends `PATCH`, pressing the
+  set grade sends `{ rating: null }`; `rating/theme.ts` owns the grade colour and card-edge tokens.
+- `fragments` (`...-fragments`): frozen fragments trail of a completion (`(vN)` only above 1) with
+  a popover showing the message role and resolved text, variable values marked.
+- `prompt-dialog` (`...-prompt-dialog`): hash, frozen system and user text, output, character and
+  word counts, input/output tokens and a copy control on each text.
+- `version-history` (`...-version-history`): every version of a variant newest first, the head
+  marked current, a copy control and the library `ngx-decaf-harness-git-artifact-diff` against the
+  previous version; opened from History in the variant menu.
+- Completion list controls in `workspace`: search, grade filter, block highlight, archive view,
+  clear filters, list mode/format kept in `localStorage`, total display, delete confirmations, and
+  the rating bar under every variant and item chip (`variant-bar`, `block`).
 
 Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
 helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.
