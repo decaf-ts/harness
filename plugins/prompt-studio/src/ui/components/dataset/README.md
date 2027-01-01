@@ -48,10 +48,14 @@ create, rename, duplicate, collapse, delete, search and versioned text edits.
   `workspace/backup.ts`) holding only dirty items and dirty affix fields so a large dataset backup
   stays small. Leaving by any way backs up; a page unload sends keepalive requests only for bodies
   under the browser limit (larger drafts rely on the backup), and opening a dataset refreshes the
-  server view and replays every entry (server still at the stored base takes the draft; a moved
-  item creates a new version keeping both; a moved affix keeps the server value and shows a
-  conflict notice). A failed replay keeps the entry; a `409` on a dataset save reloads and retries
-  only the fields the server did not change.
+  server view and replays every entry: server still at the stored base takes the draft; a server
+  moved past the base keeps its text and shows the old draft text in an `item-backup-kept` or
+  `affix-conflict` notice (the notice carries the kept `text`); another writer's different value
+  never replaces the adopted one and its backup entry is kept until it is used. A failed replay
+  keeps the entries; a `409` on a dataset save reloads and retries only the fields the server did
+  not change. Drafts compare with the value being saved while a request is in flight, so reverting
+  to the last server text stays dirty; a `404` on an item save (deleted elsewhere) drops the draft
+  with an `item-deleted` notice carrying the text.
 - The dataset menu offers "Collapse items", "Expand items", "Delete all items" and "Delete
   dataset"; both deletes ask confirmation first, "Delete all items" keeps the dataset, and a
   refused delete (dataset used by a data block, `409`) shows the message and removes nothing.

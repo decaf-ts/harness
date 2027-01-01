@@ -66,7 +66,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 ## Behaviour contracts
 
 - Loads the projects on start and opens project `default` (`Default`) when none is chosen; prompts
-  and datasets are read and new prompts are created in it.
+  and datasets are read and new prompts are created in it. Opening a prompt or dataset address loads
+  that item's project (from its `projectId`) with its lists, so a reload or bookmark keeps the side
+  menu and the New buttons working.
 - New Prompt calls `createPrompt(projectId)` without a name (the server generates it), refreshes the
   lists and opens the created prompt; the editor then shows its empty system and user texts.
 - One owner keeps the local draft and the save queue of every prompt id (texts, params,
@@ -180,8 +182,13 @@ variants, kept entry on failed replay save). Run:
   keepalive and replay to `PromptStudioDatasetDrafts` (`workspace/dataset-drafts.ts`), the same
   owner the dataset page uses through its `draftStore` input. Item saves send `baseVersion` and
   `baseUpdatedAt`; dataset prefix/suffix saves send `baseUpdatedAt` and a stale base gets `409`.
-  The dataset page and the workspace share notices (`item-conflict`, `affix-conflict`) and a
-  failed save or backup keeps the draft and blocks leaving while the save is in flight.
+  The dataset page and the workspace share notices (`item-conflict`, `affix-conflict`,
+  `item-deleted`, `item-backup-kept`; a notice may carry the kept `text`) and a failed save or
+  backup keeps the draft and blocks leaving while the save is in flight. A draft is compared with
+  the value being saved while its request is in flight (a revert to the last stored text stays
+  dirty); an item answered `404` drops its draft with a notice showing the text; replay keeps the
+  server text when it moved past the backup's base, keeps another writer's backup until it is used
+  and names the discarded value in the notice.
 - Data block edits from the prompt workspace go through the same store; the workspace keeps
   `leaving` locks on the editor and dataset page while a leave is in flight, refreshes dataset
   views on update events (including renames from the side menu) and replays backups against the

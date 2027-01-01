@@ -125,4 +125,9 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   keepalive (only bodies under the browser limit) and replay local backups (`workspace/backup.ts`,
   key `dcf-harness.prompt-studio.dataset-backup.<datasetId>.<writerId>`, dirty items and affix
   only) against the fresh server view; conflict notices use `PromptStudioMergeNoticeKind`
-  `item-conflict` and `affix-conflict`.
+  `item-conflict`, `affix-conflict`, `item-deleted` and `item-backup-kept` (with the kept `text`
+  when a draft could not be stored). Drafts compare with the value being saved while its request is
+  in flight (reverting to the last stored text stays dirty); an item answered `404` drops its draft
+  with a notice showing the text; a replay over a server moved past the backup's base keeps the
+  server text and shows the draft text, and another writer's backup entry is never deleted without
+  being used; opening a prompt or dataset address loads that item's project.

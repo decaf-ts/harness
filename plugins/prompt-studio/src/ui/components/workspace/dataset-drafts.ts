@@ -11,8 +11,12 @@
  * base answers `409`, the store reloads the dataset and keeps the newer stored value with an
  * affix-conflict notice. Leaving flushes until no draft differs from the server. Opening a
  * dataset replays every backup entry of it: the server at the entry's base takes the draft, a
- * server that moved never loses its text (an item draft becomes a new version; a changed affix
- * keeps the stored value with a notice), and an entry is removed only after acceptance.
+ * server that moved past the base keeps its text and shows the old draft text in a notice
+ * (`item-backup-kept` / `affix-conflict` with `text`), another writer's different value never
+ * replaces the adopted one, and an entry is removed only after it is used and accepted. Drafts
+ * compare with the value being saved while its request is in flight, so a revert to the last
+ * stored text stays dirty; an item answered `404` (deleted elsewhere) drops its draft with an
+ * `item-deleted` notice carrying the text.
  */
 import { signal } from "@angular/core";
 import type { TranslateService } from "@ngx-translate/core";

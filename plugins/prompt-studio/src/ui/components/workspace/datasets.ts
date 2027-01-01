@@ -8,7 +8,8 @@
  * and affix) live in `PromptStudioDatasetDrafts`, shared with the dataset page component: item
  * saves carry the head version and `updatedAt` as base, affix saves carry the dataset `updatedAt`,
  * leaving flushes until no draft differs, and views are always re-read when a prompt opens or
- * another tab may have changed a dataset.
+ * another tab may have changed a dataset. Opening a dataset of another project loads that project's
+ * lists, so an address opened directly keeps the side menu and the New buttons working.
  */
 import { computed, signal } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
