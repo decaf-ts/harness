@@ -19,15 +19,18 @@ Check every input in the installed `.d.ts` and the component README (`node_modul
 | Surface / box | `ngx-decaf-card` (`title`, `description`, `size`, `className`); never a hand-made bordered box |
 | Button | `ngx-decaf-button` (`color`, `fill`, `size`, `startIcon`, `endIcon`, `label`, `ariaLabel`); icon-only needs `ariaLabel` (translated) | |
 | Status chip | `ngx-decaf-badge` (`content`, `color`, `fill`, `startIcon`) | |
+| Long list of variable-height rows (hundreds or thousands) | `*dcfVirtualFor` (`let row of rows(); key: keyOf; estimate: n \| fn; overscan: px; scroller: el`), a structural directive with no CDK dependency; rows keep their own template and measured heights by key, and `scrollTo(key)` reveals a row. Details: `src/lib/directives/virtual-for/README.md` |
 | List fed by a handler | `ngx-decaf-list` with `customSource: true` (or `source`), `type: 'infinite' |
 | Empty state | list `empty` input, or `ngx-decaf-empty-state` | |
 | Single field outside a model form | `ngx-decaf-crud-field` (`type`: text, number, date, datetime-local, select, textarea, checkbox, radio, ...) | |
+| Folder path field with chooser or folder tree | `ngx-decaf-folder-input` (`handlers`: `listFolders` tree, `createFolder`, `pickFolder` chooser — browser chooser by default; `rootPath` bounds the tree on screen only) | |
 | Toggle switch | crud-field `type: 'checkbox'`, `switcher: true`; standalone: `ngx-decaf-checkbox [switcher]="true"` and listen to `(changeEvent)` (`{ value: 'true' |
 | Conditional fields | `@uion({ [ComponentEventNames.Change]: () => Handler })` on the driver field; the handler finds siblings with `component.findComponent(name)`, sets `visibility.set({ hidden })` and disables the hidden control (a disabled control is not submitted) |
 | Static hide / show by operation | `@hideOn`, `@hideFor`, `@hidden`, `@showFor`, `@renderIf`; `includeHidden: true` keeps a hidden field submitted |
 | Disable submit while busy | the crud-form `disabledRegistry` model (`{ submit?, secondary? }`); a disabled submit never runs |
 | View switcher | `ngx-decaf-tab` (`items`, `[(activeIndex)]`, `mode`: `default` / `toggle` / `button`, `tabChangeEvent`) | |
 | Dialog | `getNgxModalComponent({ tag, title, globals }, ionicModalOptions, getDbAdapterEnvInjector())`; it presents itself; read the result with `await modal.onDidDismiss()` |
+| Dialog frame around content the caller owns (no model) | `ngx-decaf-dialog` with `[(open)]`; top layer, stackable, resizable. Details: `src/lib/components/dialog/README.md` |
 | Yes/no confirmation | `presentModalConfirm(props, role?, injector?)` |
 | Toast | `getNgxToast().success(msg)` / `.error` / `.warn` / `.inform` / `.show`; `create(options)` presents itself, do not call `present()` again |
 | Route and element access | `@uiguard`, `@uicanactivate`..., `*visibleWhen` |

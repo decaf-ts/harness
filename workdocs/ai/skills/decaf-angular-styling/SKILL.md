@@ -79,6 +79,8 @@ Roles: `primary`, `secondary`, `tertiary` (brand); `success`, `warning`, `danger
 
 Spacing sizes run `xsmall`, `small`, base (no suffix), `medium`, `large`, `xlarge`, `2xlarge` (`$dcf-spacement-*`).
 
+Menu and row tokens: `--dcf-color-text-muted` (muted text), `--dcf-color-surface-hover` (the row under the pointer, 6% of the text colour mixed into `--dcf-color-surface`) and `--dcf-color-danger-text` (danger text) are declared in `variables.scss` for both palettes and keep 4.5:1 on the box and on the pointer row (locked by `src/lib/tokens.spec.ts`).
+
 Adding a token:
 
 1. Check `DESIGN.md` and both source files first; reuse an existing role or step.
@@ -147,6 +149,11 @@ Defined in `src/assets/theme/variables.scss`; contract in `DESIGN.md` (Layout, T
 - Inline icon affordances (clear buttons, chevrons, select panel filter, alert/toast close, stepper, tile delete) are fractions of T, not fixed sizes.
 - Side menu: rows 8/9, header button and rail item 1, row icons and arrows 7/18, header and rail icons 4/9, logo 2/3; labels are `text-sm` (never `text-theme-*`). The rail has a 4px scrollbar with equal gutter on both sides; open gaps and insets are theme slots (`list`, `nestedList`, `itemsInset`).
 - Consumer overrides: see `decaf-angular-overrides` (Sizing tokens).
+
+## Disabled controls
+
+- Form fields never use opacity for the disabled state: use `DISABLED_FIELD_CLASSES` (field surface) or `DISABLED_TEXT_CLASSES` (text only) from `src/lib/shared/constants.ts`; both keep 4.5:1 (locked by `tokens.spec.ts`).
+- A tooltip is built only while shown and positioned by `openOverlayPanel` (`directives/overlay-panel`); never write a second copy of that positioning.
 
 ## Text-field focus pattern
 

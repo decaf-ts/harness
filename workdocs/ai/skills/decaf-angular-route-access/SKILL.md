@@ -92,7 +92,7 @@ The app guard remains the decision maker and reads `route.routeConfig` and `rout
 
 The third `@uiguard` argument accepts either a bare function (the `canActivate` callback) or an
 `IUiGuardSlots` object keyed by `canActivate`, `canActivateChild`, `canMatch`, and `canDeactivate`.
-Route decorator interfaces live in `src/lib/engine/uidecorators/interfaces.ts`.
+The Angular-narrowed route decorator interfaces live in `src/lib/engine/uidecorators/interfaces.ts`; the framework-neutral decorators and readers come from `@decaf-ts/ui-decorators`.
 
 ## Template side — `*visibleWhen`
 

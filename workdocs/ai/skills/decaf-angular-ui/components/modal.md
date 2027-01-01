@@ -10,6 +10,8 @@ components:
         use: ngx-decaf-modal-confirm
       - when: a persistent message stays in the page flow
         use: ngx-decaf-alert
+      - when: the caller only needs a dialog frame around its own template content
+        use: ngx-decaf-dialog
   - selector: ngx-decaf-modal-confirm
     intent: Confirmation dialog with a translated CRUD message, optional confirmation code and confirm/cancel buttons.
     triggers: [confirmar exclusão, diálogo de confirmação, confirm action dialog, delete confirmation]
@@ -74,6 +76,7 @@ Class `DcfModalComponent` · entry `@decaf-ts/for-angular`.
 | Input | Type | Default | Required |
 | --- | --- | --- | --- |
 | `baseClassName` | `string` | `''` | no |
+| `blank` | `boolean` | `false` | no |
 | `blockOperations` | `CrudOperations[]` | `[]` | no |
 | `borders` | `boolean \| undefined` | `false` | no |
 | `breakpoint` | `UIMediaBreakPointsType \| string \| undefined` | `UIMediaBreakPoints.MEDIUM` | no |
@@ -173,6 +176,7 @@ Class `DcfModalConfirmComponent` · entry `@decaf-ts/for-angular`.
 | --- | --- | --- | --- |
 | `alert` | `boolean` | `false` | no |
 | `baseClassName` | `string` | `''` | no |
+| `blank` | `boolean` | `false` | no |
 | `blockOperations` | `CrudOperations[]` | `[]` | no |
 | `borders` | `boolean \| undefined` | `false` | no |
 | `breakpoint` | `UIMediaBreakPointsType \| string \| undefined` | `UIMediaBreakPoints.MEDIUM` | no |

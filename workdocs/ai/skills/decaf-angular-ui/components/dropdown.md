@@ -10,6 +10,8 @@ components:
         use: ngx-decaf-menu
       - when: a side panel with filters or details is needed
         use: ngx-decaf-offcanvas
+      - when: the menu opens by right click on an area or needs submenus, search or shortcut keys
+        use: ngx-decaf-context-menu
   - selector: ngx-decaf-dropdown-item
     intent: One action row inside ngx-decaf-dropdown that emits a click or navigates to a route.
     triggers: [item de menu suspenso, opção de menu de ações, dropdown item, menu option row]

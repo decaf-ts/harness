@@ -41,6 +41,7 @@ For `mode="push"` place the component as a flex sibling of the content; it anima
 - `fullscreen` only applies to `slide`/`none`; `push` stays in flow.
 - Outside close is confirmed on `click` (armed on `pointerdown`), so a drag or a lone `pointerup` never closes the panel.
 - The panel shadow is state-driven; do not move it into the `panel` base slot.
+- `maxHeight` and `offsetTop` (CSS lengths) cap and shift the panel; the body scrolls and the header/footer stay visible. Both are ignored while `fullscreen` is on. `offsetTop` moves the top edge down and caps the height at `calc(100% - offsetTop)`, so the bottom never overflows.
 
 ## Accessibility
 
@@ -81,11 +82,13 @@ Class `DcfOffcanvasComponent` · entry `@decaf-ts/for-angular`.
 | `label` | `string \| undefined` | — | no |
 | `locale` | `string` | `''` | no |
 | `mapper` | `MapperLike \| undefined` | `undefined` | no |
+| `maxHeight` | `string \| undefined` | — | no |
 | `mode` | `OffcanvasMode` | `'slide'` | no |
 | `model` | `Model \| string \| undefined` | `undefined` | no |
 | `modelId` | `PrimaryKeyType` | `''` | no |
 | `modelName` | `string` | `''` | no |
 | `name` | `string` | `'OffcanvasComponent'` | no |
+| `offsetTop` | `string \| undefined` | — | no |
 | `operation` | `string` | `''` | no |
 | `operations` | `CrudOperations[]` | `[OperationKeys.READ]` | no |
 | `overlay` | `boolean` | `false` | no |

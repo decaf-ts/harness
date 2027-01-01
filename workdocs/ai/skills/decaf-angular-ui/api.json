@@ -14,6 +14,16 @@
         "default": "''",
         "required": false
       },
+      "height": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "minHeight": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
       "mode": {
         "type": "'formula' | 'code'",
         "default": "'code'",
@@ -81,6 +91,51 @@
     },
     "outputs": {},
     "internal": true
+  },
+  "app-graph-canvas-dock": {
+    "class": "GraphCanvasDockComponent",
+    "entry": "diagrams",
+    "file": "src/diagrams/components/graph/components/graph-canvas-dock/graph-canvas-dock.component.ts",
+    "inputs": {},
+    "outputs": {},
+    "internal": false
+  },
+  "app-graph-canvas-rail": {
+    "class": "GraphCanvasRailComponent",
+    "entry": "diagrams",
+    "file": "src/diagrams/components/graph/components/graph-canvas-rail/graph-canvas-rail.component.ts",
+    "inputs": {
+      "canEdit": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "paletteOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "panelOpen": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      }
+    },
+    "outputs": {
+      "addNodeEvent": {
+        "type": "void"
+      },
+      "addNoteEvent": {
+        "type": "void"
+      },
+      "panelToggleEvent": {
+        "type": "void"
+      },
+      "searchEvent": {
+        "type": "void"
+      }
+    },
+    "internal": false
   },
   "app-graph-code-parameter": {
     "class": "GraphCodeParameterComponent",
@@ -470,6 +525,21 @@
     "entry": "diagrams",
     "file": "src/diagrams/components/graph/components/graph-node-inspection/graph-node-inline-editor.component.ts",
     "inputs": {
+      "codeEditorHeight": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "codeEditorMinHeight": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "flat": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "nodeData": {
         "type": "GraphDemoNodeData | GraphRendererNodeData | null",
         "default": "null",
@@ -506,6 +576,61 @@
     "entry": "diagrams",
     "file": "src/diagrams/components/graph/components/graph-node-inspection/graph-node-inspection.component.ts",
     "inputs": {
+      "dockExpanded": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "runState": {
+        "type": "GraphInspectionRunState",
+        "default": "'idle'",
+        "required": false
+      },
+      "validationIssues": {
+        "type": "GraphRunValidationIssue[]",
+        "default": "[]",
+        "required": false
+      },
+      "workflowInputFields": {
+        "type": "WorkflowInputFieldDefinition[]",
+        "default": "[]",
+        "required": false
+      },
+      "workflowInputForm": {
+        "type": "FormGroup | null",
+        "default": "null",
+        "required": false
+      }
+    },
+    "outputs": {
+      "expandEvent": {
+        "type": "void"
+      },
+      "retryEvent": {
+        "type": "void"
+      }
+    },
+    "internal": true
+  },
+  "app-graph-node-template": {
+    "class": "GraphNodeTemplateComponent",
+    "entry": "diagrams",
+    "file": "src/diagrams/components/graph/components/graph-node-template/graph-node-template.component.ts",
+    "inputs": {
+      "node": {
+        "type": "Node<GraphDemoNodeData>",
+        "default": null,
+        "required": true
+      }
+    },
+    "outputs": {},
+    "internal": true
+  },
+  "app-graph-node-view": {
+    "class": "GraphNodeViewComponent",
+    "entry": "diagrams",
+    "file": "src/diagrams/components/graph/components/graph-node-view/graph-node-view.component.ts",
+    "inputs": {
       "runState": {
         "type": "GraphInspectionRunState",
         "default": "'idle'",
@@ -532,20 +657,6 @@
         "type": "void"
       }
     },
-    "internal": true
-  },
-  "app-graph-node-template": {
-    "class": "GraphNodeTemplateComponent",
-    "entry": "diagrams",
-    "file": "src/diagrams/components/graph/components/graph-node-template/graph-node-template.component.ts",
-    "inputs": {
-      "node": {
-        "type": "Node<GraphDemoNodeData>",
-        "default": null,
-        "required": true
-      }
-    },
-    "outputs": {},
     "internal": true
   },
   "app-graph-notice-parameter": {
@@ -733,9 +844,24 @@
     "entry": "diagrams",
     "file": "src/diagrams/components/graph/components/graph-port-field/graph-port-field.component.ts",
     "inputs": {
+      "codeEditorHeight": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "codeEditorMinHeight": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
       "field": {
         "type": "GraphPortFieldConfig",
         "default": null,
+        "required": false
+      },
+      "flat": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "previewContext": {
@@ -764,10 +890,20 @@
         "default": "[]",
         "required": false
       },
+      "canRun": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
       "graphRoot": {
         "type": "unknown",
         "default": null,
         "required": true
+      },
+      "isRunning": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
       },
       "outputs": {
         "type": "Record<string, unknown> | null",
@@ -806,6 +942,9 @@
         "type": "void"
       },
       "retryRunResultEvent": {
+        "type": "void"
+      },
+      "runWorkflowEvent": {
         "type": "void"
       }
     },
@@ -967,9 +1106,6 @@
         "type": "GraphToolbarRestoreSnapshot"
       },
       "runWorkflowEvent": {
-        "type": "void"
-      },
-      "saveWorkflowEvent": {
         "type": "void"
       }
     },
@@ -5436,6 +5572,255 @@
     },
     "internal": false
   },
+  "ngx-decaf-ascii": {
+    "class": "DcfAsciiComponent",
+    "entry": "ascii",
+    "file": "src/ascii/components/ascii/ascii.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "events": {
+        "type": "Record<string, UIFunctionLike>",
+        "default": null,
+        "required": false
+      },
+      "fps": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "handlers": {
+        "type": "Record<string, UIFunctionLike>",
+        "default": null,
+        "required": false
+      },
+      "label": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "mono": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "options": {
+        "type": "MountOptions | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "piece": {
+        "type": "AsciiPieceInput | null | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IAsciiTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-ascii-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "eventsChange": {
+        "type": "Record<string, UIFunctionLike>"
+      },
+      "handlersChange": {
+        "type": "Record<string, UIFunctionLike>"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": false
+  },
+  "ngx-decaf-ascii-banner": {
+    "class": "DcfAsciiBannerComponent",
+    "entry": "ascii",
+    "file": "src/ascii/components/ascii-banner/ascii-banner.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "color": {
+        "type": "BannerOptions['color']",
+        "default": "undefined",
+        "required": false
+      },
+      "effect": {
+        "type": "BannerOptions['effect']",
+        "default": "undefined",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "events": {
+        "type": "Record<string, UIFunctionLike>",
+        "default": null,
+        "required": false
+      },
+      "fill": {
+        "type": "BannerOptions['fill']",
+        "default": "undefined",
+        "required": false
+      },
+      "font": {
+        "type": "BannerOptions['font']",
+        "default": "undefined",
+        "required": false
+      },
+      "fps": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "gap": {
+        "type": "BannerOptions['gap']",
+        "default": "undefined",
+        "required": false
+      },
+      "glint": {
+        "type": "BannerOptions['glint']",
+        "default": "undefined",
+        "required": false
+      },
+      "handlers": {
+        "type": "Record<string, UIFunctionLike>",
+        "default": null,
+        "required": false
+      },
+      "label": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "max": {
+        "type": "BannerOptions['max']",
+        "default": "undefined",
+        "required": false
+      },
+      "mono": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "name": {
+        "type": "BannerOptions['name']",
+        "default": "undefined",
+        "required": false
+      },
+      "options": {
+        "type": "BannerOptions",
+        "default": null,
+        "required": false
+      },
+      "pad": {
+        "type": "BannerOptions['pad']",
+        "default": "undefined",
+        "required": false
+      },
+      "pixel": {
+        "type": "BannerOptions['pixel']",
+        "default": "undefined",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "shadow": {
+        "type": "BannerOptions['shadow']",
+        "default": "undefined",
+        "required": false
+      },
+      "shadowColor": {
+        "type": "BannerOptions['shadowColor']",
+        "default": "undefined",
+        "required": false
+      },
+      "size": {
+        "type": "BannerOptions['size']",
+        "default": "undefined",
+        "required": false
+      },
+      "speed": {
+        "type": "BannerOptions['speed']",
+        "default": "undefined",
+        "required": false
+      },
+      "text": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IAsciiBannerTheme>",
+        "default": null,
+        "required": false
+      },
+      "type": {
+        "type": "BannerOptions['type']",
+        "default": "undefined",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-ascii-banner-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "eventsChange": {
+        "type": "Record<string, UIFunctionLike>"
+      },
+      "handlersChange": {
+        "type": "Record<string, UIFunctionLike>"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": false
+  },
   "ngx-decaf-badge": {
     "class": "DcfBadgeComponent",
     "entry": "lib",
@@ -8665,6 +9050,111 @@
     "outputs": {},
     "internal": false
   },
+  "ngx-decaf-context-menu": {
+    "class": "DcfContextMenuComponent",
+    "entry": "lib",
+    "file": "src/lib/components/context-menu/context-menu.component.ts",
+    "inputs": {
+      "anchor": {
+        "type": "HTMLElement | null",
+        "default": "null",
+        "required": false
+      },
+      "beside": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "items": {
+        "type": "readonly IContextMenuItem[]",
+        "default": null,
+        "required": true
+      },
+      "label": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "labelParams": {
+        "type": "Readonly<Record<string, string>> | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "placement": {
+        "type": "ContextMenuPlacement",
+        "default": "'bottom'",
+        "required": false
+      },
+      "point": {
+        "type": "IContextMenuPoint | null",
+        "default": "null",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "searchable": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IContextMenuTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-context-menu-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "actionEvent": {
+        "type": "IContextMenuItem"
+      },
+      "closeEvent": {
+        "type": "void"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "selectEvent": {
+        "type": "IContextMenuItem"
+      }
+    },
+    "internal": false
+  },
   "ngx-decaf-cron-builder": {
     "class": "DcfCronBuilderComponent",
     "entry": "cron",
@@ -11470,6 +11960,199 @@
       },
       "visibilityChange": {
         "type": "UIVisibilityProps | undefined"
+      }
+    },
+    "internal": false
+  },
+  "ngx-decaf-dialog": {
+    "class": "DcfDialogComponent",
+    "entry": "lib",
+    "file": "src/lib/components/dialog/dialog.component.ts",
+    "inputs": {
+      "animation": {
+        "type": "DialogAnimation",
+        "default": "DIALOG_DEFAULT_ANIMATION",
+        "required": false
+      },
+      "backdropBlur": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "bodySize": {
+        "type": "'default' | 'blank'",
+        "default": "'default'",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "closeDisabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "closeLabel": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "closeOnEscape": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "collapseLabel": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "contentClassName": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "description": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "expandLabel": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "fullscreenToggle": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "headless": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "maxHeight": {
+        "type": "'inherit' | 'auto'",
+        "default": "'inherit'",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "resizable": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "shortcutModal": {
+        "type": "string | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "size": {
+        "type": "DialogSize",
+        "default": "'default'",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IDialogTheme>",
+        "default": null,
+        "required": false
+      },
+      "title": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "titleClassName": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-dialog-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "closeEvent": {
+        "type": "void"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": false
+  },
+  "ngx-decaf-dialog-section": {
+    "class": "DcfDialogSectionComponent",
+    "entry": "lib",
+    "file": "src/lib/components/dialog-section/dialog-section.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IDialogSectionTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-dialog-section-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
       }
     },
     "internal": false
@@ -15693,6 +16376,11 @@
         "default": "''",
         "required": false
       },
+      "loading": {
+        "type": "'eager' | 'lazy'",
+        "default": "'lazy'",
+        "required": false
+      },
       "src": {
         "type": "string",
         "default": null,
@@ -15731,6 +16419,11 @@
         "type": "{ src: string; alt?: string; caption?: string }[]",
         "default": null,
         "required": true
+      },
+      "loading": {
+        "type": "'eager' | 'lazy'",
+        "default": "'lazy'",
+        "required": false
       },
       "theme": {
         "type": "Partial<IImageGridTheme>",
@@ -19056,6 +19749,11 @@
         "default": "''",
         "required": false
       },
+      "blank": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "blockOperations": {
         "type": "CrudOperations[]",
         "default": "[]",
@@ -19441,6 +20139,11 @@
       "baseClassName": {
         "type": "string",
         "default": "''",
+        "required": false
+      },
+      "blank": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "blockOperations": {
@@ -21422,6 +22125,11 @@
         "default": "undefined",
         "required": false
       },
+      "maxHeight": {
+        "type": "string | undefined",
+        "default": null,
+        "required": false
+      },
       "mode": {
         "type": "OffcanvasMode",
         "default": "'slide'",
@@ -21445,6 +22153,11 @@
       "name": {
         "type": "string",
         "default": "'OffcanvasComponent'",
+        "required": false
+      },
+      "offsetTop": {
+        "type": "string | undefined",
+        "default": null,
         "required": false
       },
       "operation": {
@@ -27966,6 +28679,60 @@
     },
     "internal": false
   },
+  "ngx-decaf-skeleton": {
+    "class": "DcfSkeletonComponent",
+    "entry": "lib",
+    "file": "src/lib/components/skeleton/skeleton.component.ts",
+    "inputs": {
+      "animated": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "className": {
+        "type": "string",
+        "default": "''",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "height": {
+        "type": "string | number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "label": {
+        "type": "string | undefined",
+        "default": null,
+        "required": false
+      },
+      "lines": {
+        "type": "number",
+        "default": "1",
+        "required": false
+      },
+      "shape": {
+        "type": "SkeletonShape",
+        "default": "'text'",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<ISkeletonTheme>",
+        "default": null,
+        "required": false
+      },
+      "width": {
+        "type": "string | number | undefined",
+        "default": "undefined",
+        "required": false
+      }
+    },
+    "outputs": {},
+    "internal": false
+  },
   "ngx-decaf-spinner": {
     "class": "DcfSpinnerComponent",
     "entry": "lib",
@@ -28226,6 +28993,11 @@
       "activeIndex": {
         "type": "number",
         "default": "0",
+        "required": false
+      },
+      "ariaLabel": {
+        "type": "string | undefined",
+        "default": "undefined",
         "required": false
       },
       "className": {
