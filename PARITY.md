@@ -938,8 +938,9 @@ npm run parity:all          # both gates
 ```
 
 CI: `.github/workflows/parity-gates.yml` builds the plugin packages and the
-library, runs both parity gates and the screen suite, and uploads
-`workdocs/parity/evidence/**` plus the summaries.
+library, ensures the Angular builder exists and builds the Angular client
+(proving the production client compiles), runs both parity gates and the
+screen suite, and uploads `workdocs/parity/evidence/**` plus the summaries.
 
 ## 4.3 Plugin-engine validation: extension surfaces, panels and slots
 

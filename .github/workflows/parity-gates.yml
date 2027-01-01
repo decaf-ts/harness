@@ -2,8 +2,10 @@ name: harness parity + demo gates
 
 # Phase-8 (SAA-2210) parity/demo CI gate plus the whole screen test suite.
 #
-# Runs the per-plugin transcript-parity and REST/SSE-contract gates (evidence
-# uploaded per plugin) and the Angular screen suite (`npm run test:frontend`).
+# Ensures the Angular builder exists and builds the Angular client (proving the
+# production client compiles), then runs the per-plugin transcript-parity and
+# REST/SSE-contract gates (evidence uploaded per plugin) and the Angular screen
+# suite (`npm run test:frontend`).
 # The workflow works in two checkout shapes:
 #   * the decaf-ts umbrella (harness/ is a submodule with sibling modules), or
 #   * the standalone harness repo (siblings are cloned/built on demand).
@@ -66,6 +68,93 @@ jobs:
       - name: Build harness library
         working-directory: ${{ env.HARNESS_DIR }}
         run: npm run build
+
+      - name: Ensure Angular builder exists
+        working-directory: ${{ env.HARNESS_DIR }}/src/frontend
+        run: |
+          if ! node -e "require.resolve('@angular/build')" >/dev/null 2>&1; then
+            npm install --no-save @angular/build@21.2.31 @angular/cli@21.2.31
+          fi
+
+      - name: Build Angular client
+        working-directory: ${{ env.HARNESS_DIR }}/src/frontend
+        run: |
+          # Angular 21.2.x (@angular/build esbuild) leaks esbuild service refs
+          # when sibling components share an identical inline stylesheet: the
+          # stylesheet cache is not atomic, so concurrent bundling creates
+          # contexts that are never disposed and the esbuild service child keeps
+          # the CLI process alive forever *after* the bundle is written. The
+          # build itself succeeds; only the process exit hangs.
+          #
+          # Run the build, wait for Angular's own terminal status line, then
+          # reap just the leaked esbuild service inside this build's process
+          # tree so the CLI can drain and exit with its real status. We never
+          # override the exit code or force success: a genuine failure reports
+          # `Application bundle generation failed`, exits non-zero, and leaves
+          # no bundle, and the artifact assertion below fails the step.
+          set +e
+          set -u
+
+          NG=(npx ng)
+
+          LOG="$(mktemp)"
+          "${NG[@]}" build --configuration development --output-path ../../dist/client >"$LOG" 2>&1 &
+          NG_PID=$!
+
+          descendants() {
+            local parent="$1" child
+            for child in $(pgrep -P "$parent" 2>/dev/null); do
+              echo "$child"
+              descendants "$child"
+            done
+          }
+
+          # Wait for the build to reach a terminal state (success, failure, or
+          # the CLI exiting on its own if a future Angular closes the service).
+          terminal=""
+          for _ in $(seq 1 600); do
+            if grep -q 'Application bundle generation complete' "$LOG" 2>/dev/null; then
+              terminal=complete; break
+            fi
+            if grep -q 'Application bundle generation failed' "$LOG" 2>/dev/null; then
+              terminal=failed; break
+            fi
+            if ! kill -0 "$NG_PID" 2>/dev/null; then
+              terminal=exited; break
+            fi
+            sleep 1
+          done
+
+          # Reap only esbuild service processes spawned by this build.
+          for pid in $(descendants "$NG_PID"); do
+            if tr '\0' ' ' <"/proc/$pid/cmdline" 2>/dev/null | grep -q 'esbuild --service'; then
+              kill -TERM "$pid" 2>/dev/null || true
+            fi
+          done
+
+          # Give the CLI a bounded window to observe the service exit and drain.
+          for _ in $(seq 1 60); do
+            kill -0 "$NG_PID" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$NG_PID" 2>/dev/null; then
+            echo "::error::ng build did not exit after the bundle was produced (terminal=${terminal:-none})"
+            for pid in $(descendants "$NG_PID"); do kill -KILL "$pid" 2>/dev/null || true; done
+            kill -KILL "$NG_PID" 2>/dev/null || true
+            wait "$NG_PID" 2>/dev/null || true
+            cat "$LOG"
+            exit 1
+          fi
+          wait "$NG_PID"; rc=$?
+
+          cat "$LOG"
+          if [ "$rc" -ne 0 ]; then
+            exit "$rc"
+          fi
+          if [ ! -f ../../dist/client/browser/main.js ]; then
+            echo "::error::Angular client build produced no dist/client/browser/main.js (terminal=${terminal:-none})"
+            exit 1
+          fi
 
       - name: Transcript parity (per plugin, with negative proof)
         working-directory: ${{ env.HARNESS_DIR }}
