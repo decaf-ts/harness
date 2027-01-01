@@ -233,9 +233,13 @@ export async function getCompletion(
 
 /**
  * @description Store a rating (`null` clears) or the archive state of one completion
- * @summary `rating` must be one of the four grades or `null`; `archived` must be a boolean
- * (`true` sets `archivedAt`, `false` clears it). Any other value answers `400` and stores nothing.
- * A stored change announces the prompt on the `PromptStudio` update source.
+ * @summary Runs in the per-completion queue shared with the run writes, so a rating or archive
+ * pressed on a running completion never overwrites the run's final write and the run never drops
+ * the person's patch. `rating` must be one of the four grades or `null`; `archived` must be a
+ * boolean (`true` sets `archivedAt`, `false` clears it). Any other value answers `400` and stores
+ * nothing. Only the fields this patch owns (`rating`, `archivedAt`, `updatedAt`) change on the
+ * row read inside the queue. A stored change announces the prompt on the `PromptStudio` update
+ * source.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} id - the completion id.
  * @param {unknown} input - patch body with `rating` and/or `archived`.
@@ -248,48 +252,51 @@ export async function patchCompletion(
   input: unknown,
   ...args: any[]
 ): Promise<PromptStudioCompletionView> {
-  const row = await studio.readCompletion(id, ...args);
-  if (!row) throw new PromptStudioNotFoundError(`Unknown completion "${id}"`);
-  if (!isPlainObject(input)) {
-    throw new PromptStudioValidationError("The request body must be an object");
-  }
-  const requested = input as Record<string, unknown>;
-  const hasRating = Object.prototype.hasOwnProperty.call(requested, "rating");
-  const hasArchived = Object.prototype.hasOwnProperty.call(requested, "archived");
-  let nextRating: PromptStudioRating | null | undefined;
-  if (hasRating) {
-    if (requested.rating === null) {
-      nextRating = null;
-    } else if (isRating(requested.rating)) {
-      nextRating = requested.rating;
-    } else {
-      throw new PromptStudioValidationError(
-        "rating must be one of great, good, neutral or bad, or null"
-      );
+  return studio.withCompletionQueue(id, async () => {
+    const row = await studio.readCompletion(id, ...args);
+    if (!row) throw new PromptStudioNotFoundError(`Unknown completion "${id}"`);
+    if (!isPlainObject(input)) {
+      throw new PromptStudioValidationError("The request body must be an object");
     }
-  }
-  let nextArchivedAt: number | null | undefined;
-  if (hasArchived) {
-    if (typeof requested.archived !== "boolean") {
-      throw new PromptStudioValidationError("archived must be a boolean");
+    const requested = input as Record<string, unknown>;
+    const hasRating = Object.prototype.hasOwnProperty.call(requested, "rating");
+    const hasArchived = Object.prototype.hasOwnProperty.call(requested, "archived");
+    let nextRating: PromptStudioRating | null | undefined;
+    if (hasRating) {
+      if (requested.rating === null) {
+        nextRating = null;
+      } else if (isRating(requested.rating)) {
+        nextRating = requested.rating;
+      } else {
+        throw new PromptStudioValidationError(
+          "rating must be one of great, good, neutral or bad, or null"
+        );
+      }
     }
-    nextArchivedAt = requested.archived ? (row.archivedAt ?? Date.now()) : null;
-  }
-  if (!hasRating && !hasArchived) return studio.completionView(row);
-  const next = new PromptStudioCompletion({
-    ...row,
-    ...(hasRating ? { rating: nextRating as PromptStudioRating } : {}),
-    ...(hasArchived ? { archivedAt: nextArchivedAt as number } : {}),
-    updatedAt: Date.now(),
+    let nextArchivedAt: number | null | undefined;
+    if (hasArchived) {
+      if (typeof requested.archived !== "boolean") {
+        throw new PromptStudioValidationError("archived must be a boolean");
+      }
+      nextArchivedAt = requested.archived ? (row.archivedAt ?? Date.now()) : null;
+    }
+    if (!hasRating && !hasArchived) return studio.completionView(row);
+    const next = new PromptStudioCompletion({
+      ...row,
+      ...(hasRating ? { rating: nextRating as PromptStudioRating } : {}),
+      ...(hasArchived ? { archivedAt: nextArchivedAt as number } : {}),
+      updatedAt: Date.now(),
+    });
+    const updated = await studio.updateCompletion(next, ...args);
+    emitPromptStudioChanged(updated.promptId);
+    return studio.completionView(updated);
   });
-  const updated = await studio.updateCompletion(next, ...args);
-  emitPromptStudioChanged(updated.promptId);
-  return studio.completionView(updated);
 }
 
 /**
  * @description Delete one finished completion, keeping its cost row and version `usedAt`
- * @summary A queued or running completion answers `409` and is kept; an unknown id answers `404`.
+ * @summary Runs in the per-completion queue shared with the run writes. A queued or running
+ * completion answers `409` and is kept; an unknown id answers `404`.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} id - the completion id.
  * @param {...any} args - trailing decaf contextual arguments.
@@ -300,21 +307,24 @@ export async function deleteCompletion(
   id: string,
   ...args: any[]
 ): Promise<void> {
-  const row = await studio.readCompletion(id, ...args);
-  if (!row) throw new PromptStudioNotFoundError(`Unknown completion "${id}"`);
-  if (row.status === "queued" || row.status === "running") {
-    throw new PromptStudioConflictError(
-      `Completion "${id}" is ${row.status} and cannot be deleted`
-    );
-  }
-  await studio.deleteRow(PromptStudioCompletion, id, ...args);
-  emitPromptStudioChanged(row.promptId);
+  await studio.withCompletionQueue(id, async () => {
+    const row = await studio.readCompletion(id, ...args);
+    if (!row) throw new PromptStudioNotFoundError(`Unknown completion "${id}"`);
+    if (row.status === "queued" || row.status === "running") {
+      throw new PromptStudioConflictError(
+        `Completion "${id}" is ${row.status} and cannot be deleted`
+      );
+    }
+    await studio.deleteRow(PromptStudioCompletion, id, ...args);
+    emitPromptStudioChanged(row.promptId);
+  });
 }
 
 /**
  * @description Delete every completion of a prompt
  * @summary Refused whole with `409` (nothing deleted) while any completion of the prompt is
- * queued or running; cost rows and the versions' `usedAt` stay. An unknown prompt answers `404`.
+ * queued or running; cost rows and the versions' `usedAt` stay. Every deletion runs in the
+ * per-completion queue shared with the run writes. An unknown prompt answers `404`.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} promptId - the prompt.
  * @param {...any} args - trailing decaf contextual arguments.
@@ -332,11 +342,17 @@ export async function deletePromptCompletions(
       "The prompt has a queued or running completion"
     );
   }
+  let deleted = 0;
   for (const row of rows) {
-    await studio.deleteRow(PromptStudioCompletion, row.id, ...args);
+    await studio.withCompletionQueue(row.id, async () => {
+      const current = await studio.readCompletion(row.id, ...args);
+      if (!current) return;
+      await studio.deleteRow(PromptStudioCompletion, row.id, ...args);
+      deleted += 1;
+    });
   }
-  if (rows.length) emitPromptStudioChanged(promptId);
-  return { deleted: rows.length };
+  if (deleted) emitPromptStudioChanged(promptId);
+  return { deleted };
 }
 
 /**

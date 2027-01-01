@@ -76,7 +76,6 @@ export class PromptRunService extends Service {
   private readonly running = new Map<string, AbortController>();
   private readonly executions = new Set<Promise<void>>();
   private readonly cancelled = new Set<string>();
-  private readonly locks = new Map<string, Promise<void>>();
   private lastTimestamp = 0;
   private startLine: Promise<void> = Promise.resolve();
   private stopped = false;
@@ -101,16 +100,7 @@ export class PromptRunService extends Service {
   }
 
   private serializeCompletion<T>(id: string, work: () => Promise<T>): Promise<T> {
-    const previous = this.locks.get(id) ?? Promise.resolve();
-    const run = previous.catch(() => undefined).then(work);
-    this.locks.set(
-      id,
-      run.then(
-        () => undefined,
-        () => undefined
-      )
-    );
-    return run;
+    return this.prompts().withCompletionQueue(id, work);
   }
 
   /**

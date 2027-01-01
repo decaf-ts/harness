@@ -136,6 +136,7 @@ function defaultMessages(): PromptStudioMessage[] {
 export class PromptStudioService extends Service {
   private persistence?: ModelService<PromptStudioPrompt>;
   private readonly queues = new Map<string, Promise<void>>();
+  private readonly completionQueues = new Map<string, Promise<void>>();
 
   constructor() {
     super();
@@ -147,6 +148,28 @@ export class PromptStudioService extends Service {
     const run = previous.catch(() => undefined).then(work);
     this.queues.set(
       projectId,
+      run.then(
+        () => undefined,
+        () => undefined
+      )
+    );
+    return run;
+  }
+
+  /**
+   * @description Serialize work on one completion
+   * @summary The run writes (queue, start, finish, cancel) and the person's rating, archive and
+   * delete patches of a completion go through this one queue, so a patch and a final run write
+   * never read and overwrite each other.
+   * @param {string} id - the completion id.
+   * @param {() => Promise<T>} work - the work to run when the previous one ended.
+   * @return {Promise<T>} the result of `work`.
+   */
+  withCompletionQueue<T>(id: string, work: () => Promise<T>): Promise<T> {
+    const previous = this.completionQueues.get(id) ?? Promise.resolve();
+    const run = previous.catch(() => undefined).then(work);
+    this.completionQueues.set(
+      id,
       run.then(
         () => undefined,
         () => undefined
@@ -736,7 +759,9 @@ export class PromptStudioService extends Service {
         await this.deleteRow(PromptStudioVersion, version.id, ...ctxArgs);
       }
       for (const completion of completions) {
-        await this.deleteRow(PromptStudioCompletion, completion.id, ...ctxArgs);
+        await this.withCompletionQueue(completion.id, async () => {
+          await this.deleteRow(PromptStudioCompletion, completion.id, ...ctxArgs);
+        });
       }
       for (const evaluator of evaluators) {
         await this.deleteRow(PromptStudioEvaluator, evaluator.id, ...ctxArgs);

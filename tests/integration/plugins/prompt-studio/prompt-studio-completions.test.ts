@@ -722,6 +722,98 @@ describe("Prompt Studio completions", () => {
     expect(after.body[0].body).toBe("Kept text");
   });
 
+  it("[C45] list totals and costs count archived completions too", async () => {
+    const projectId = await project("Archived costs");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Archived cost");
+    const active = await generateDone(fixture.id, "Active answer");
+    const archived = await generateDone(fixture.id, "Archived answer");
+    const before = await listCompletions(fixture.id);
+    expect(before.allTotal).toBe(2);
+    expect(before.total).toBe(2);
+    const patched = await api(baseUrl, "PATCH", `/prompt-studio/completions/${archived.id}`, {
+      archived: true,
+    });
+    expect(patched.status, patched.text).toBe(200);
+    const activeList = await listCompletions(fixture.id);
+    expect(activeList.total).toBe(1);
+    expect(activeList.allTotal).toBe(2);
+    expect(activeList.costs).toEqual(before.costs);
+    expect(activeList.costs).toHaveLength(1);
+    expect(activeList.costs[0].cost).toBeCloseTo(
+      (active.cost as number) + (archived.cost as number),
+      10
+    );
+    const archivedList = await listCompletions(fixture.id, "archived=true");
+    expect(archivedList.total).toBe(1);
+    expect(archivedList.costs).toEqual(before.costs);
+  });
+
+  it("[finding 3] rating a running completion never overwrites the run's final write", async () => {
+    const projectId = await project("Running rating");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Slow rate", {}, "slow", "slow-model");
+    fake.replies.length = 0;
+    fake.replies.push({ text: "Finished answer", delayMs: 500 });
+    const created = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(created.status, created.text).toBe(202);
+    await waitFor(
+      async () => {
+        const page = await listCompletions(fixture.id);
+        return page.rows.find((row: any) => row.id === created.body.id)?.status === "running"
+          ? true
+          : undefined;
+      },
+      5000,
+      "running completion"
+    );
+    const studio = await libService<any>("harness-prompt-studio");
+    const original = studio.updateCompletion.bind(studio);
+    let releaseWrite!: () => void;
+    const held = new Promise<void>((resolve) => {
+      releaseWrite = resolve;
+    });
+    let heldOnce = false;
+    studio.updateCompletion = async (row: any, ...args: any[]) => {
+      if (
+        !heldOnce &&
+        row?.id === created.body.id &&
+        row?.status === "running" &&
+        row?.rating === "great"
+      ) {
+        heldOnce = true;
+        await held;
+      }
+      return original(row, ...args);
+    };
+    let patch: Awaited<ReturnType<typeof api>>;
+    try {
+      const pending = api(baseUrl, "PATCH", `/prompt-studio/completions/${created.body.id}`, {
+        rating: "great",
+      });
+      await waitFor(() => (heldOnce ? true : undefined), 5000, "rating write held");
+      await waitFor(
+        () => (fake.requests.length > 0 && fake.active === 0 ? true : undefined),
+        5000,
+        "answer finished"
+      );
+      await new Promise((resolve) => setTimeout(resolve, 150));
+      releaseWrite();
+      patch = await pending;
+    } finally {
+      releaseWrite?.();
+      studio.updateCompletion = original;
+    }
+    expect(patch.status, patch.text).toBe(200);
+    expect(patch.body.rating).toBe("great");
+    const done = await waitCompletion(baseUrl, fixture.id, created.body.id);
+    expect(done.status, JSON.stringify(done)).toBe("done");
+    expect(done.rating).toBe("great");
+    expect(done.output).toContain("Finished answer");
+    const deleted = await api(baseUrl, "DELETE", `/prompt-studio/completions/${created.body.id}`);
+    expect(deleted.status, deleted.text).toBe(204);
+  });
+
   it("[C46] every new completion route answers 401 with no session", async () => {
     for (const [method, path, body] of ROUTES) {
       const response = await api(baseUrl, method, path, body, { auth: false });
