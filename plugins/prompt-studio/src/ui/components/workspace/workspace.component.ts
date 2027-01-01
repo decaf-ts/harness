@@ -1267,12 +1267,15 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const accepted: IPromptStudioBackup[] = [];
     const notices: PromptStudioMergeNotice[] = [];
     let changed = false;
+    let draftTaken = false;
     for (const entry of entries) {
       if (sameDocumentParts(entry.local, server)) {
         removePromptBackup(storage, id, entry.writerId);
         continue;
       }
-      if (entry.baseRevision === view.revision) {
+      // Only one draft may become the document; a second one would silently replace the first.
+      if (entry.baseRevision === view.revision && !draftTaken) {
+        draftTaken = true;
         working.messages = cloneMessages(entry.local.messages);
         working.texts = copyVariables(entry.local.texts);
         working.variables = copyVariables(entry.local.variables);
@@ -1285,11 +1288,15 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         changed = true;
         accepted.push(entry);
       } else if (recovered === "present") {
-        // Every changed text already exists among the variants: nothing is lost.
-        removePromptBackup(storage, id, entry.writerId);
+        // Every changed text already exists among the variants. That may be a draft not saved
+        // yet, so the entry goes only after the save (or now, when there is nothing to save).
+        accepted.push(entry);
       }
     }
-    if (!changed) return false;
+    if (!changed) {
+      for (const entry of accepted) removePromptBackup(storage, id, entry.writerId);
+      return false;
+    }
     state.view = view;
     state.revision = view.revision;
     state.messages = working.messages;

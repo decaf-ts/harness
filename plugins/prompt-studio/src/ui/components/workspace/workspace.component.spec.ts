@@ -3007,5 +3007,32 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       ).not.toBeNull();
       expect(storedBackups("p1")).toHaveLength(0);
     });
+
+    it("(d) keeps both drafts when two entries share the server revision", async () => {
+      await openRow("Alpha");
+      dropComponent(true);
+      await mount({ transport });
+      const parts = (user: string) => ({
+        messages: structuredClone(VIEW.messages),
+        texts: { "sys-v1": "System text", "user-v1": user },
+        variables: {},
+      });
+      for (const [writerId, typed] of [["tab-a", "From A"], ["tab-b", "From B"]]) {
+        writePromptBackup(localStorage, {
+          promptId: "p1",
+          writerId,
+          baseRevision: 1,
+          base: parts("User text"),
+          local: parts(typed),
+        });
+      }
+      transport["patchPrompt"].mockClear();
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      const texts = (patchCalls()[0] as { texts: Record<string, string> }).texts;
+      expect(Object.values(texts)).toEqual(expect.arrayContaining(["From A", "From B"]));
+      expect(storedBackups("p1")).toHaveLength(0);
+    });
   });
 });
