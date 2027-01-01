@@ -281,6 +281,12 @@ describe("login screen [C24]", () => {
     await until(() =>
       expect(document.activeElement).toBe(find(root, '[data-testid="login-token-form"] input'))
     );
+
+    // A click on the dialog background focuses the dialog section: it stays there.
+    const dialog = find(root, '[role="dialog"]')!;
+    dialog.focus();
+    fixture!.detectChanges();
+    expect(document.activeElement).toBe(dialog);
   });
 
   it("does not move the focus to the token field when the user moved it before the field was drawn", async () => {

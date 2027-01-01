@@ -96,7 +96,8 @@ export class DcfHarnessLoginPageComponent {
     });
     // The dialog focuses its empty autofocus anchor when it opens, before the renderer has
     // drawn the token field. Move focus to the field only while the dialog still holds the
-    // focus, and stop watching once focus goes elsewhere, the field is focused or the dialog closes.
+    // focus, once per opening: after the field is focused, focus leaves or 5 s pass, a click
+    // on the dialog itself must keep the focus there.
     effect((onCleanup) => {
       if (!this.tokenOpen()) return;
       const host = this.host.nativeElement;
@@ -106,7 +107,8 @@ export class DcfHarnessLoginPageComponent {
         host.querySelector<HTMLElement>('[data-testid="login-token-form"] input:not([disabled])');
       let observer: MutationObserver | undefined;
       let timer: ReturnType<typeof setTimeout> | undefined;
-      const stopObserving = (): void => {
+      const finish = (): void => {
+        document.removeEventListener("focusin", onFocusIn, true);
         observer?.disconnect();
         observer = undefined;
         if (timer !== undefined) {
@@ -122,13 +124,16 @@ export class DcfHarnessLoginPageComponent {
       };
       const startObserving = (): void => {
         if (observer || !this.tokenOpen() || document.activeElement !== dialog()) return;
-        if (focusField()) return;
+        if (focusField()) {
+          finish();
+          return;
+        }
         observer = new MutationObserver(() => {
           if (!this.tokenOpen() || document.activeElement !== dialog()) {
-            stopObserving();
+            finish();
             return;
           }
-          if (focusField()) stopObserving();
+          if (focusField()) finish();
         });
         observer.observe(host, {
           childList: true,
@@ -137,18 +142,15 @@ export class DcfHarnessLoginPageComponent {
           attributeFilter: ["disabled"],
         });
         // The form is drawn on the next turns; never keep watching for the whole dialog lifetime.
-        timer = setTimeout(stopObserving, 5000);
+        timer = setTimeout(finish, 5000);
       };
       const onFocusIn = (): void => {
         if (document.activeElement === dialog()) startObserving();
-        else stopObserving();
+        else if (observer) finish();
       };
       document.addEventListener("focusin", onFocusIn, true);
       if (document.activeElement === dialog()) startObserving();
-      onCleanup(() => {
-        document.removeEventListener("focusin", onFocusIn, true);
-        stopObserving();
-      });
+      onCleanup(finish);
     });
   }
 
