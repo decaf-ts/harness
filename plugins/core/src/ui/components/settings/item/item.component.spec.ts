@@ -176,7 +176,7 @@ describe("DcfHarnessSettingsItemComponent", () => {
     const renderer = TestBed.createComponent(DcfRendererComponent);
     renderer.componentRef.setInput("definition", {
       tag: "ngx-decaf-harness-settings-item",
-      props: { name: "outputDir", label: "Output", helperText: "Where", type: "folder", value: "/start", formControl: folder },
+      props: { name: "outputDir", label: "Output", helperText: "Where", type: "text", kind: "folder", value: "/start", formControl: folder },
     });
     const root = renderer.nativeElement as HTMLElement;
     await vi.waitFor(() => {
@@ -188,7 +188,7 @@ describe("DcfHarnessSettingsItemComponent", () => {
     const fileRenderer = TestBed.createComponent(DcfRendererComponent);
     fileRenderer.componentRef.setInput("definition", {
       tag: "ngx-decaf-harness-settings-item",
-      props: { name: "chromePath", label: "Chrome", type: "file", value: "", formControl: new FormControl("") },
+      props: { name: "chromePath", label: "Chrome", type: "text", kind: "file", value: "", formControl: new FormControl("") },
     });
     const fileRoot = fileRenderer.nativeElement as HTMLElement;
     await vi.waitFor(() => {
@@ -202,7 +202,7 @@ describe("DcfHarnessSettingsItemComponent", () => {
     const listRenderer = TestBed.createComponent(DcfRendererComponent);
     listRenderer.componentRef.setInput("definition", {
       tag: "ngx-decaf-harness-settings-item",
-      props: { name: "customRoots", label: "Roots", type: "folders", value: "/a, /b", formControl: roots },
+      props: { name: "customRoots", label: "Roots", type: "text", kind: "folders", value: "/a, /b", formControl: roots },
     });
     const listRoot = listRenderer.nativeElement as HTMLElement;
     const rowInputs = () => Array.from(listRoot.querySelectorAll<HTMLInputElement>('[data-testid^="settings-folder-root-"] input'));

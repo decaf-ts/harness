@@ -7,7 +7,7 @@
 - Declared in a settings model, it draws the decaf input itself:
   `@uielement("ngx-decaf-harness-settings-item", { label, helperText, type, options, ... })`. The
   engine gives it the props and the form control; `checkbox` (any boolean) is drawn by
-  `ngx-decaf-checkbox`, `folder` and `file` by the shared folder field
+  `ngx-decaf-checkbox`, `kind: "folder"` and `kind: "file"` by the shared folder field
   (`ngx-decaf-harness-folder-field`: tree and chooser, or chooser only for a file; `startPath` and
   `rootPath` are inputs of this row, `rootPath` may be a function), `folders` by a list of folder
   fields with an Add folder button and a remove button on each row that names its folder (comma
@@ -20,7 +20,7 @@
   (`translatable: false` keeps the texts as given). The library would translate the list once when it
   loads, so the row translates it and passes `translatable: false` to the control.
 - In a template, it draws the control projected in it.
-- A `folder`, `file` or `folders` row saves when a folder or file is committed or chosen (the
+- A `kind: "folder"`, `"file"` or `"folders"` row saves when a folder or file is committed or chosen (the
   folder field emits `changeEvent` and the row dispatches `change` on its control so the settings
   form commits); typing alone saves nothing. Add and remove of a `folders` row save at once.
 - `restoreValue` (a string in the `@uielement` props) puts a **Restore default** button under the
@@ -106,6 +106,7 @@ for the user's own names) and an accessible name for a control with several focu
 | `enabledBy` | `string` | — | no |
 | `formControl` | `FormControl \| undefined` | — | no |
 | `helperText` | `string \| undefined` | — | no |
+| `kind` | `"folder" \| "file" \| "folders" \| undefined` | — | no |
 | `label` | `string` | `""` | no |
 | `literal` | `boolean` | `false` | no |
 | `locale` | `string` | `""` | no |

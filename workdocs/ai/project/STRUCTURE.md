@@ -18,7 +18,7 @@
 | `src/frontend/` | Angular app: shell, pages, harness-api.client.ts, harness-agent-chat.transport.ts, runtime/connection/sse-stream.ts, i18n en/pt | codegraph paths; src/frontend/tsconfig.json |
 | `harness-plugin-sdk/` | npm workspace: thin adapter of the integrations plugin SDK + skills BundledSkillProvider | README:42; package.json workspaces |
 | `plugins/` | 27 npm-workspace plugin packages (list in STACK.md §2b) | ls plugins/; scripts.build:plugins |
-| `bin/` | harness.cjs, mmpm.cjs, server.cjs, init-env.mjs, patch-env.mjs, ng-serve.mjs, vite-runner.mjs, check-decaf-packages.cjs, release-workspaces.cjs, lib-sync.sh | ls bin/; package.json scripts |
+| `bin/` | harness.cjs, mmpm.cjs, server.cjs, init-env.mjs, patch-env.mjs, ng-serve.mjs, vite-runner.mjs, check-decaf-packages.cjs, release-workspaces.cjs, link-angular.mjs | ls bin/; package.json scripts |
 | `tests/` | unit/, integration/, e2e/, parity/, fixtures/ | ls tests/; test scripts |
 | `workdocs/` | Human docs (architecture.md, plugin-development.md), parity evidence, AI project docs | README:58-63; PARITY.md 4.2 |
 | `.harness/` | Default fs-adapter data root (PERSISTENCE__ROOT=./.harness/data); per-model dirs named after tables | .env.template:45; ls .harness/data/fs/ |
@@ -53,7 +53,7 @@ covered by tests/unit/structure/import-boundaries.test.ts (AGENTS.md Module boun
 - Dirs kebab-case; plugin packages named @decaf-ts/harness-<name>
 - Aliases: @harness/stories/*, @harness/testing/* (tsconfig.json), plugin entries @decaf-ts/harness-<id>/ui; slots: @decaf-ts/harness-core/ui/slots
 - Tests: .test.ts under tests/; *.spec.ts beside Angular sources only (AGENTS.md Conventions)
-- Build output (lib/, dist/, .angular/, angular-lib/, .codegraph, graphify-out) is never source: never document conventions from it
+- Build output (lib/, dist/, .angular/, .codegraph, graphify-out) is never source: never document conventions from it
 
 ### 5. Evidence
 

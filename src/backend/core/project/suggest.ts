@@ -27,13 +27,16 @@ export type RemoteOriginRunner = (
   options: { cwd: string; timeout: number }
 ) => Promise<{ stdout?: string | Buffer }>;
 
-/** The builder's environment without inherited `GIT_*` variables: none of them may redirect it. */
-function gitEnvironment(): NodeJS.ProcessEnv {
+/**
+ * Explicit entries that remove every inherited `GIT_*` variable from the git call, so no
+ * inherited variable redirects it (repository, config, index or hooks).
+ */
+function withoutInheritedGitVariables(): NodeJS.ProcessEnv {
   const overrides: NodeJS.ProcessEnv = {};
   for (const key of Object.keys(process.env)) {
-    if (key.startsWith("GIT_")) overrides[key] = undefined;
+    if (key.toUpperCase().startsWith("GIT_")) overrides[key] = undefined;
   }
-  return childEnvironment(overrides);
+  return overrides;
 }
 
 const defaultRunner: RemoteOriginRunner = (args, options) =>
@@ -46,7 +49,7 @@ const defaultRunner: RemoteOriginRunner = (args, options) =>
         timeout: options.timeout,
         windowsHide: true,
         maxBuffer: 4096,
-        env: gitEnvironment(),
+        env: childEnvironment(withoutInheritedGitVariables()),
       },
       (error, stdout) => {
         if (error) reject(error);

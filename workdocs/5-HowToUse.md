@@ -19,7 +19,7 @@ This guide covers installing, configuring, building, running, and extending `@de
 ## Requirements
 
 - Node.js `>= 20` and npm `>= 10` (see `engines` in `package.json`).
-- A checkout of the `for-angular` repository on the branch `DECAF-26_newForAngular`. The new `@decaf-ts/for-angular` is not in production yet: the version on npm is the old one, so the client uses a local build of it (see [Installation](#installation)).
+- The `@decaf-ts` libraries come from npm; no local library build is needed.
 
 ## Installation
 
@@ -27,17 +27,13 @@ From the `harness/` directory:
 
 ```bash
 npm run init       # install, build the plugins and the library, write .env.local
-npm run lib:sync   # build the new for-angular and link it here
 ```
 
-To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. Run `npm run lib:sync` again after every install.
+To install the dependencies only, use `npm ci` or `npm install`, or `npm run do-install` with the scaffold-managed `.npmtoken`. If a checkout still has the old local link of `@decaf-ts/for-angular` in `node_modules` (pointing at `angular-lib/`), a normal `npm install` (or `npm ci`) replaces it with the npm package.
 
-When a sibling `for-angular` checkout has matching installed `@angular/*` packages (for example in the decaf-ts workspace's local symlink farm), the `postinstall` hook (`npm run link:angular`) links `node_modules/@angular/<package>` to the sibling's packages so both trees resolve one physical `@angular/core`. Run `npm run link:angular` manually after an `--ignore-scripts` install or after the umbrella `npm run npm-link`. Installs without a sibling `for-angular` checkout are left unchanged. This links only `node_modules/@angular/*`; `@decaf-ts/*` dependencies always resolve from the npm registry. The same hook also points `src/frontend/node_modules` at the root `node_modules` so the Angular project resolves the single installed copy when it is absent after a fresh install.
+The `postinstall` hook (`npm run link:angular`) points `src/frontend/node_modules` at the root `node_modules` so the Angular project resolves the single installed copy when it is absent after a fresh install. Run `npm run link:angular` manually after an `--ignore-scripts` install.
 
-> **Temporary: the new for-angular is not in production yet.** Until it is published, two things are needed:
->
-> - **`legacy-peer-deps=true` in `.npmrc`.** The harness uses Ionic 9 and the published `for-angular` accepts only Ionic 8, so without this option npm stops with `ERESOLVE`. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.
-> - **`npm run lib:sync` after an install.** npm puts the published `for-angular` in place of the link to the local build (`angular-lib/`). The command builds the `for-angular` checkout and links it again. It asks for the path of that checkout once and keeps it in `.env.local` (`DECAF_FOR_ANGULAR_DIR`). It also stops the server on port 4210: start it again.
+> **`legacy-peer-deps=true` in `.npmrc`.** Keep it while the published pre-release peer ranges do not all resolve against the pins (for example `@decaf-ts/cli` `^0.14.2-0` against the installed `0.14.1`); without it npm stops with `ERESOLVE` or installs extra copies of the `@decaf-ts/*` libraries. It is already set: do not remove it, and do not use `--force`, which runs npm out of memory.
 
 ## Building
 

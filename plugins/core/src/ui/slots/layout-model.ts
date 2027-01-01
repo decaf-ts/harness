@@ -56,7 +56,11 @@ function selectorOf(component: unknown): string | undefined {
   return annotations?.[0]?.selector;
 }
 
-/** Declarations recorded per model constructor, in declaration order. */
+/**
+ * Declarations recorded per model prototype, in declaration order. Keyed by the prototype rather than the
+ * constructor: `@model()` returns a wrapper constructor that shares the prototype of the original class but
+ * no longer keeps the original in its constructor chain.
+ */
 const MODEL_UI_SLOTS = new WeakMap<object, UiSlotEntry[]>();
 
 /** Default properties for uislot decorator. */
@@ -105,7 +109,6 @@ export function uislot(component: unknown, ...args: unknown[]): PropertyDecorato
     const isModel = typeof component === 'function' && component.prototype instanceof Model;
     if (name !== 'main' && target instanceof HarnessPageModel) {
       if (isModel) throw new Error(`@uislot: no selector found for the component of "${property}"`);
-      const owner = (target as { constructor: object }).constructor;
       const entry: UiSlotEntry = {
         property,
         slot: name,
@@ -113,7 +116,7 @@ export function uislot(component: unknown, ...args: unknown[]): PropertyDecorato
         ...(props ? { props } : {}),
         ...(options ?? {}),
       };
-      MODEL_UI_SLOTS.set(owner, [...(MODEL_UI_SLOTS.get(owner) ?? []), entry]);
+      MODEL_UI_SLOTS.set(target, [...(MODEL_UI_SLOTS.get(target) ?? []), entry]);
       return;
     }
     // Drawn in place: declare what the engine's renderer reads, record nothing for the shell.
@@ -147,10 +150,11 @@ export function uislot(component: unknown, ...args: unknown[]): PropertyDecorato
  */
 export function getModelUiSlots(model: object): readonly UiSlotEntry[] {
   const chain: object[] = [];
-  for (let current: object | null = model; current && current !== Function.prototype; current = Object.getPrototypeOf(current)) {
+  const start = (model as { prototype?: object }).prototype ?? model;
+  for (let current: object | null = start; current && current !== Object.prototype; current = Object.getPrototypeOf(current)) {
     chain.unshift(current);
   }
-  return chain.reduce<UiSlotEntry[]>((all, ctor) => [...all, ...(MODEL_UI_SLOTS.get(ctor) ?? [])], []);
+  return chain.reduce<UiSlotEntry[]>((all, proto) => [...all, ...(MODEL_UI_SLOTS.get(proto) ?? [])], []);
 }
 
 /**

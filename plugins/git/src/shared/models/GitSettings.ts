@@ -121,7 +121,8 @@ export class GitSettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", {
     label: "harness.git.settings.worktreesPath.label",
     helperText: "harness.git.settings.worktreesPath.description",
-    type: "folder",
+    type: "text",
+    kind: "folder",
   })
   worktreesPath!: string;
 

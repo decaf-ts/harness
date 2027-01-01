@@ -59,6 +59,7 @@ externals/
 /.harness
 /.harness-*/angular-lib/
 /.codegraph
+# Left by the removed `lib:sync` script; safe to delete once the packages come from npm.
 /angular-lib
 
 

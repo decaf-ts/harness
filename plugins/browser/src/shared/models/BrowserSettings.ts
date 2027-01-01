@@ -78,7 +78,7 @@ export class BrowserSettings extends Model {
 
   /** Optional absolute path of the Chrome executable. */
   @prop()
-  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.chromePath", type: "file" })
+  @uielement("ngx-decaf-harness-settings-item", { label: "browser.settings.chromePath", type: "text", kind: "file" })
   chromePath?: string;
 
   /** Whether Chromium runs headless. */
@@ -142,7 +142,8 @@ export class BrowserSettings extends Model {
   @prop()
   @uielement("ngx-decaf-harness-settings-item", {
     label: "browser.settings.outputDir",
-    type: "folder",
+    type: "text",
+    kind: "folder",
     rootPath: () => browserOutputDirRoot(),
   })
   outputDir?: string;

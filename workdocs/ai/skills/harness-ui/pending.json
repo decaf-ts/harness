@@ -3,7 +3,7 @@
     "rule": "native-element",
     "file": "plugins/browser/src/ui/components/panel/panel.component.html",
     "name": "button",
-    "count": 11
+    "count": 3
   },
   {
     "rule": "native-element",

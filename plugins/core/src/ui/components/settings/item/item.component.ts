@@ -3,9 +3,10 @@
  * @description One field of a settings card.
  * @summary Label and helper on the left, the control on the right. A model declares it in
  * `@uielement` and it draws the decaf input of the field; a template may project a control instead.
- * `type` `folder` and `file` draw the shared folder field (tree and chooser, or chooser only for a
- * file), with `startPath` and `rootPath`; `type` `folders` draws a list of folder fields with Add
- * folder and a remove button on each row (comma-separated text in the form control).
+ * `kind` `folder` and `file` draw the shared folder field (tree and chooser, or chooser only for a
+ * file), with `startPath` and `rootPath`; `kind` `folders` draws a list of folder fields with Add
+ * folder and a remove button on each row (comma-separated text in the form control). The model
+ * keeps `type: "text"` so the form validation expects a string.
  * The control gets no label and no helper of its own: the row draws both and names the control with them.
  * While the plugin of the page is off the row looks disabled (muted label, disabled control), unless it is `usableWhileOff`.
  */
@@ -129,6 +130,12 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   readonly operation = input<string>();
   /** Kind of input: `checkbox` for a boolean, `select`, `number`, `text`, ... */
   readonly type = input<unknown>();
+  /**
+   * Kind of path control of the row: `folder` and `file` draw the shared folder field, `folders` a
+   * list of folder fields. Kept apart from `type` (which stays `text`): the settings form uses
+   * `type` to validate the control and knows no folder kind.
+   */
+  readonly kind = input<"folder" | "file" | "folders">();
   readonly value = input<unknown>();
   readonly options = input<unknown>();
   readonly startEmpty = input<boolean>();
@@ -197,8 +204,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   /** Decaf input of a declared field, without label and helper; none when the control is projected. */
   protected readonly field = computed<FieldDefinition | undefined>(() => {
     if (!this.name()) return undefined;
-    if (this.type() === "folders") return undefined;
-    if (this.type() === "folder" || this.type() === "file") {
+    if (this.kind() === "folders") return undefined;
+    if (this.kind() === "folder" || this.kind() === "file") {
       const props = {
         formControl: this.formControl(),
         name: this.name(),
@@ -206,7 +213,7 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
         required: this.required() || undefined,
         disabled: this.disabled(),
         readonly: this.readonly(),
-        kind: this.type() === "file" ? "file" : "folder",
+        kind: this.kind(),
         startPath: this.startPath(),
         rootPath: this.resolvedRootPath(),
         testId: "settings-folder-field",
@@ -265,8 +272,8 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
   private readonly held = signal(false);
   /** Whether the row looks disabled. */
   protected readonly faded = computed(() => this.off() && !this.usableWhileOff());
-  /** Whether the field is a list of folders (`type` `folders`). */
-  protected readonly isFolders = computed(() => this.type() === "folders");
+  /** Whether the field is a list of folders (`kind` `folders`). */
+  protected readonly isFolders = computed(() => this.kind() === "folders");
   /** Rows of a `folders` field: the folders of the comma-separated control value, an added row may be blank. */
   protected readonly roots = signal<string[]>([]);
   /** Text last written into the control by this row, so its own change does not drop an added blank row. */
@@ -385,10 +392,13 @@ export class DcfHarnessSettingsItemComponent implements IDecafComponent {
     }
   }
 
-  /** Tells the form that the value of a `folders` field is ready to be saved. */
+  /**
+   * Tells the form that the value of a `folders` field is ready to be saved. The event leaves the
+   * row itself, not its folder field: dispatching on the field would re-enter its own change
+   * handler and loop.
+   */
   private commitRoots(): void {
-    const control = this.controlElement().nativeElement.querySelector<HTMLElement>(CONTROL);
-    control?.dispatchEvent(new Event("change", { bubbles: true }));
+    this.controlElement().nativeElement.dispatchEvent(new Event("change", { bubbles: true }));
   }
 
   /** Takes the text typed in a row of a `folders` field, without writing the control yet. */

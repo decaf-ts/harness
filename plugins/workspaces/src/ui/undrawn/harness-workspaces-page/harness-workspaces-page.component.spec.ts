@@ -888,7 +888,8 @@ describe('HarnessWorkspacesPage', () => {
     expect(byTestId(fixture, 'new-workspace-form')).toBeNull();
     innerButton(byTestId(fixture, 'new-workspace-open')).click();
     fixture.detectChanges();
-    expect(byTestId(fixture, 'new-workspace-form')?.getAttribute('role')).toBe('dialog');
+    expect(byTestId(fixture, 'new-workspace-form')).not.toBeNull();
+    expect(byTestId(fixture, 'modal-dialog')?.getAttribute('role')).toBe('dialog');
 
     const dialog = fixture.debugElement.query(
       (node) => node.name === 'ngx-decaf-harness-new-workspace-dialog'
