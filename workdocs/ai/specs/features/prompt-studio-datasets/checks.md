@@ -226,7 +226,7 @@ Proof: `for d in dataset affix-templates; do test -s plugins/prompt-studio/src/u
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** none
+**Dispatched:** claudep implementer ps-s3-build (Build, page prompts/prompt-studio-datasets-build.md)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** nothing yet
