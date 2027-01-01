@@ -179,9 +179,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     await this.patch({ params });
   }
 
-  protected async save(): Promise<void> {
+  protected async save(): Promise<boolean> {
     const current = this.prompt();
-    if (!current) return;
+    if (!current) return false;
     const patch: Record<string, unknown> = { texts: { ...this.drafts() } };
     const systemDraft = this.drafts()[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
     if (systemDraft !== undefined) {
@@ -207,14 +207,20 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         texts[variantId] = systemDraft;
         patch["messages"] = messages;
       }
+      patch["texts"] = texts;
+    }
+    const saved = await this.patch(patch);
+    // The system draft is dropped only once the save went through: a refused save (409 or
+    // 422) reloads or reports the error and the typed system text stays in the field.
+    if (saved) {
       this.drafts.update((value) => {
+        if (!(PROMPT_STUDIO_SYSTEM_DRAFT_ID in value)) return value;
         const next = { ...value };
         delete next[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
         return next;
       });
-      patch["texts"] = texts;
     }
-    await this.patch(patch);
+    return saved;
   }
 
   protected async handleNotes(change: { notes: string }): Promise<void> {
@@ -265,6 +271,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.generating.set(true);
     this.actionError.set(null);
     try {
+      if (!(await this.save())) return;
       await this.transport.generate(current.id);
       await this.loadCompletions(current.id);
     } catch (error) {
@@ -334,7 +341,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
     const selected = this.selectedId();
     if (selected && this.prompts().some((row) => row.id === selected)) {
-      await this.reloadPrompt(selected);
+      await this.reloadPrompt(selected, true);
     }
   }
 
@@ -351,9 +358,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
-  private async patch(patch: Record<string, unknown>): Promise<void> {
+  private async patch(patch: Record<string, unknown>): Promise<boolean> {
     const current = this.prompt();
-    if (!current) return;
+    if (!current) return false;
     this.saving.set(true);
     this.actionError.set(null);
     try {
@@ -369,6 +376,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         }
         this.stale.set(false);
       }
+      return true;
     } catch (error) {
       if (
         error instanceof PromptStudioRequestError &&
@@ -379,6 +387,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       } else {
         this.actionError.set(messageOf(error, "harness.promptStudio.editor.save"));
       }
+      return false;
     } finally {
       this.saving.set(false);
     }

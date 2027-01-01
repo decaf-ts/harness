@@ -136,6 +136,99 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     );
   });
 
+  it("saves the typed text before generating", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
+    }, 4000);
+    const user = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="prompt-studio-user"] textarea'
+    )!;
+    user.value = "Typed before generating";
+    user.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!.click();
+    await vi.waitFor(() => expect(transport["generate"]).toHaveBeenCalledWith("p1"), 4000);
+    expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+    const patch = transport["patchPrompt"].mock.calls[0][1] as {
+      texts: Record<string, string>;
+    };
+    expect(patch.texts["user-v1"]).toBe("Typed before generating");
+    expect(transport["patchPrompt"].mock.invocationCallOrder[0]).toBeLessThan(
+      transport["generate"].mock.invocationCallOrder[0]
+    );
+  });
+
+  it("does not generate when the save before generating hits a stale revision", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
+    }, 4000);
+    const user = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="prompt-studio-user"] textarea'
+    )!;
+    user.value = "Typed before generating";
+    user.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    transport["getPrompt"].mockResolvedValueOnce({ ...VIEW, revision: 2 });
+    transport["patchPrompt"].mockRejectedValueOnce(
+      new PromptStudioRequestError(409, "stale revision")
+    );
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
+    }, 4000);
+    expect(transport["generate"]).not.toHaveBeenCalled();
+  });
+
+  it("keeps the typed text when the prompt menu reloads the open prompt", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-user"] textarea')).not.toBeNull();
+    }, 4000);
+    const user = host.querySelector<HTMLTextAreaElement>(
+      '[data-testid="prompt-studio-user"] textarea'
+    )!;
+    user.value = "Typed before rename";
+    user.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    transport["getPrompt"].mockResolvedValueOnce({
+      ...VIEW,
+      name: "Renamed",
+      revision: 2,
+      texts: { "sys-v1": "Server system", "user-v1": "Server user" },
+    });
+    fixture.componentInstance["handleChanged"]();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+        "Renamed"
+      );
+    }, 4000);
+    expect(
+      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!.value
+    ).toBe("Typed before rename");
+    expect(
+      host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!.value
+    ).toBe("Server system");
+  });
+
   it("starts a completion and reloads the list", async () => {
     const host = fixture.nativeElement as HTMLElement;
     const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(

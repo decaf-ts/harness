@@ -19,6 +19,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
 - Save, notes, model and parameter changes PATCH with the current revision. A `409` reloads the
   prompt and keeps the text typed in the fields (dirty variants win over the reloaded texts),
   showing the stale notice; the refused save is not retried.
+- Generate saves the drafts first and only calls `POST /prompts/:id/completions` when that save went
+  through; a refused save (409 or 422) reloads or reports the error and starts no completion.
+- A reload caused by the prompt menu (rename, duplicate) keeps the typed drafts, as a `409` does.
 - The update source `PromptStudio` reloads the completions of the open prompt, so a new status is
   shown without reload.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions.
@@ -29,7 +32,8 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
 - A new prompt has a system message with no blocks (`messages[0].blocks = []`). The editor binds
   its System field to the draft id `PROMPT_STUDIO_SYSTEM_DRAFT_ID`; on Save, a non-empty system
   draft adds a text block with a new variant id to the system message and its text to `texts`, so
-  the patch stores both. An empty system draft is dropped and no block is created.
+  the patch stores both. An empty system draft is dropped and no block is created. The system draft
+  is removed from the drafts only after a successful save, so a refused save keeps the typed text.
 - Below `md` the side menu stacks above the editor instead of clipping it.
 - **Do not regress:** only variants typed since the last save or reload (`dirty`) override the
   texts coming from a `409` reload; untyped fields take the reloaded server text. A dirty system

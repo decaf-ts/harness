@@ -267,6 +267,62 @@ describe("PromptStudioPage", () => {
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
 
+    it("keeps the typed system text of a prompt with no system block on a 409 stale revision [C80]", async () => {
+      const noSystem = promptStudioPrompt({
+        id: "p1",
+        name: "Alpha",
+        revision: 1,
+        messages: [
+          { role: "system", blocks: [] },
+          {
+            role: "user",
+            blocks: [
+              {
+                id: "user-block",
+                kind: "text",
+                muted: false,
+                activeId: "user-v1",
+                variants: [{ id: "user-v1" }],
+              },
+            ],
+          },
+        ],
+        texts: { "user-v1": "User text" },
+      });
+      transport["getPrompt"].mockResolvedValueOnce(noSystem);
+      await openAlpha();
+      const system = host().querySelector<HTMLTextAreaElement>(
+        '[data-testid="prompt-studio-system"] textarea'
+      )!;
+      system.value = "System typed";
+      system.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...noSystem,
+        name: "Reloaded",
+        revision: 2,
+        texts: { "user-v1": "Server user" },
+      });
+      transport["patchPrompt"].mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+        "Reloaded"
+      );
+      expect(
+        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
+          .value
+      ).toBe("System typed");
+      expect(
+        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!
+          .value
+      ).toBe("Server user");
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+    });
+
     it("shows the new completion state from the update source PromptStudio without reload [C88]", async () => {
       await openAlpha();
       await vi.waitFor(() => {
