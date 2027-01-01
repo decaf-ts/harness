@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-evaluators proofs
 
-**HEAD**: 9733dfdce
+**HEAD**: 944863fd9
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 64 pass, 0 fail
@@ -79,19 +79,19 @@
 ```
  Test Files  1 passed (1)
       Tests  19 passed (19)
-   Start at  19:54:05
-   Duration  4.57s (transform 45ms, setup 13ms, import 576ms, tests 3.89s, environment 0ms)
+   Start at  20:40:28
+   Duration  4.52s (transform 43ms, setup 14ms, import 574ms, tests 3.84s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators > [C58] evaluation running and finished states publish changed() with no piece on the prompt item
-ERROR [2027-01-01T22:54:09.272Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
+ERROR [2027-01-01T23:40:32.525Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
 NotFoundException: Cannot GET /prompt-studio/completions/
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators > [C58] evaluation running and finished states publish changed() with no piece on the prompt item
-ERROR [2027-01-01T22:54:09.303Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
+ERROR [2027-01-01T23:40:32.555Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
 NotFoundException: Cannot GET /prompt-studio/completions/
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators
-WARN [2027-01-01T22:54:09.588Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:32.838Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-eval-types` - exit 0
@@ -110,94 +110,94 @@ WARN [2027-01-01T22:54:09.588Z] TaskEngine<ram>.stop - stop method called when t
 
  Test Files  1 passed (1)
       Tests  9 passed (9)
-   Start at  19:54:10
-   Duration  316ms (transform 26ms, setup 13ms, import 210ms, tests 7ms, environment 0ms)
+   Start at  20:40:33
+   Duration  322ms (transform 25ms, setup 13ms, import 213ms, tests 7ms, environment 0ms)
 ```
 
 `Run ps-eval-restart` - exit 0
 
 ```
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-INFO [2027-01-01T22:54:13.376Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T23:40:36.625Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted 1946ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted 1935ms
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  19:54:10
-   Duration  2.66s (transform 72ms, setup 13ms, import 587ms, tests 1.97s, environment 0ms)
+   Start at  20:40:33
+   Duration  2.65s (transform 73ms, setup 13ms, import 596ms, tests 1.96s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-WARN [2027-01-01T22:54:13.023Z] TaskEngine<fs>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:36.282Z] TaskEngine<fs>.stop - stop method called when task engine was not running
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-WARN [2027-01-01T22:54:13.373Z] TaskEngine<fs>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:36.622Z] TaskEngine<fs>.stop - stop method called when task engine was not running
 ```
 
 `Run eval-seam` - exit 0
 
 ```
 stdout | tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4
-update [2027-01-01T22:54:14.255Z] ram adapter.anonymous - {"model":"EvalRun","operation":"update"}
+update [2027-01-01T23:40:37.488Z] ram adapter.anonymous - {"model":"EvalRun","operation":"update"}
 
 stdout | tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4
-read [2027-01-01T22:54:14.255Z] ram adapter.anonymous - {"model":"EvalRun","operation":"read","id":"371d9c5d-0131-437d-a71c-a9c63a9f5163"}
+read [2027-01-01T23:40:37.488Z] ram adapter.anonymous - {"model":"EvalRun","operation":"read","id":"ca3c4352-0939-45cb-8395-e583c26cafba"}
 
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C49] is public, reached by Service.get, and scores exact, contains, regex and schema as 1 passed or 0 failed 24ms
+ ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C49] is public, reached by Service.get, and scores exact, contains, regex and schema as 1 passed or 0 failed 28ms
  ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C26] a regex check uses the core bounded worker and a time out answers status error 51ms
  ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C27] a schema check passes only when the output parses as a JSON object holding every required key 1ms
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4 36ms
+ ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4 34ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  19:54:13
-   Duration  440ms (transform 46ms, setup 13ms, import 221ms, tests 113ms, environment 0ms)
+   Start at  20:40:37
+   Duration  438ms (transform 46ms, setup 13ms, import 221ms, tests 115ms, environment 0ms)
 ```
 
 `Run ps-external` - exit 0
 
 ```
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-INFO [2027-01-01T22:54:20.356Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T23:40:43.611Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-INFO [2027-01-01T22:54:20.356Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T23:40:43.611Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator > [C39] sends no key, token, cookie or stored header and only the four body fields 139ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator > [C39] sends no key, token, cookie or stored header and only the four body fields 129ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  19:54:14
-   Duration  5.74s (transform 36ms, setup 13ms, import 540ms, tests 5.10s, environment 0ms)
+   Start at  20:40:37
+   Duration  5.76s (transform 37ms, setup 14ms, import 537ms, tests 5.12s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-WARN [2027-01-01T22:54:20.351Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:43.606Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-judge` - exit 0
 
 ```
-stderr | tests/integration/plugins/prompt-studio/prompt-studio-judge.test.ts > Prompt Studio LLM judge > [C42] an unparseable answer, a missing criterion, a score outside 1 to 5 or a failed call answers error
-ERROR [2027-01-01T22:54:23.807Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
+ERROR [2027-01-01T23:40:47.066Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
 Error: [ConnectionError][503] LLM request failed with status 500: {"error":{"message":"boom"}}
  at ChatCompletionsClient.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:894:23)
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
  at async ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1389:30)
  at async runJudgeScore (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/eval/judge-score.js:136:20)
- at async runJudge (file:///tmp/harness-ps-judge-SeJhm5/home/plugins/module-cache/decaf-ts_harness-prompt-studio/49ec035584bb8f8a6fd0137bf51929b65eca6e4ba124e881b96f8841c29a230d/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:349:20)
- at async evaluateEvaluator (file:///tmp/harness-ps-judge-SeJhm5/home/plugins/module-cache/decaf-ts_harness-prompt-studio/49ec035584bb8f8a6fd0137bf51929b65eca6e4ba124e881b96f8841c29a230d/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:411:24)
- at async file:///tmp/harness-ps-judge-SeJhm5/home/plugins/module-cache/decaf-ts_harness-prompt-studio/49ec035584bb8f8a6fd0137bf51929b65eca6e4ba124e881b96f8841c29a230d/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:74:27
+ at async runJudge (file:///tmp/harness-ps-judge-BtN5O0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/cdb65e2c7c6798daf1b6e9bf9250a86a9014b82ab11621567beb659072c97eb0/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:349:20)
+ at async evaluateEvaluator (file:///tmp/harness-ps-judge-BtN5O0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/cdb65e2c7c6798daf1b6e9bf9250a86a9014b82ab11621567beb659072c97eb0/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:411:24)
+ at async runOne (file:///tmp/harness-ps-judge-BtN5O0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/cdb65e2c7c6798daf1b6e9bf9250a86a9014b82ab11621567beb659072c97eb0/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:74:27)
+ at async file:///tmp/harness-ps-judge-BtN5O0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/cdb65e2c7c6798daf1b6e9bf9250a86a9014b82ab11621567beb659072c97eb0/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:121:17
  at async Promise.all (index 0)
- at async runCompletionEvaluations (file:///tmp/harness-ps-judge-SeJhm5/home/plugins/module-cache/decaf-ts_harness-prompt-studio/49ec035584bb8f8a6fd0137bf51929b65eca6e4ba124e881b96f8841c29a230d/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:63:5)
+ at async runCompletionEvaluations (file:///tmp/harness-ps-judge-BtN5O0/home/plugins/module-cache/decaf-ts_harness-prompt-studio/cdb65e2c7c6798daf1b6e9bf9250a86a9014b82ab11621567beb659072c97eb0/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:118:5)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-judge.test.ts > Prompt Studio LLM judge
-WARN [2027-01-01T22:54:25.494Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:48.811Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run evals-judge` - exit 0
 
 ```
-ERROR [2027-01-01T22:54:28.480Z] - Unhandled error on POST /evals | Unhandled error on POST /evals - Stack trace:
+ERROR [2027-01-01T23:40:51.745Z] - Unhandled error on POST /evals | Unhandled error on POST /evals - Stack trace:
 Error: [EvalError][400] graders[0].kind "custom" is not supported
  at file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/eval/EvalService.js:301:19
  at Array.map (<anonymous>)
@@ -211,14 +211,12 @@ Error: [EvalError][400] graders[0].kind "custom" is not supported
  at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
 
 stderr | tests/integration/server/evals-judge.test.ts > Eval service LLM judge grader
-WARN [2027-01-01T22:54:28.489Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T23:40:51.755Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'` - exit 0
 
 ```
-    ../../plugins/workspaces/src/ui/components/list/list.component.ts:87:4:
-      87 │     DcfInputFieldComponent,
          ╵     ~~~~~~~~~~~~~~~~~~~~~~
 
 
@@ -232,26 +230,28 @@ WARN [2027-01-01T22:54:28.489Z] TaskEngine<ram>.stop - stop method called when t
 (!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
   - ESM syntax in a file loaded as CommonJS (src/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+stderr | ../../plugins/prompt-studio/src/ui/components/evaluator-list/evaluator-list.component.spec.ts > DcfHarnessEvaluatorListComponent > [C14] Edit reopens the form after keeping the typed edits from the X and after discarding
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'` - exit 0
 
 ```
-    ../../plugins/workspaces/src/ui/components/list/list.component.ts:87:4:
-      87 │     DcfInputFieldComponent,
-         ╵     ~~~~~~~~~~~~~~~~~~~~~~
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
+stderr | ../../plugins/prompt-studio/src/ui/components/evaluator-form/evaluator-form.component.spec.ts > DcfHarnessEvaluatorFormComponent > keeps editing and cancels a pending navigation when the discard question closes by its X
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
-▲ [WARNING] NG8113: DcfLabelComponent is not used within the template of DcfHarnessWorkspacesListComponent [plugin angular-compiler]
+stderr | ../../plugins/prompt-studio/src/ui/components/evaluator-form/evaluator-form.component.spec.ts > DcfHarnessEvaluatorFormComponent > re-binds the fields to the draft after a cancelled navigation
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
-    ../../plugins/workspaces/src/ui/components/list/list.component.ts:88:4:
-      88 │     DcfLabelComponent,
-         ╵     ~~~~~~~~~~~~~~~~~
+stderr | ../../plugins/prompt-studio/src/ui/components/evaluator-form/evaluator-form.component.spec.ts > DcfHarnessEvaluatorFormComponent > shows translated dialog titles for the discard and delete confirmations
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
-
-(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
-  - ESM syntax in a file loaded as CommonJS (src/vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
-Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+stderr | ../../plugins/prompt-studio/src/ui/components/evaluator-form/evaluator-form.component.spec.ts > DcfHarnessEvaluatorFormComponent > asks before a browser reload and before a route leaves while the form is dirty
+NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 ```
 
 `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'` - exit 0
@@ -314,8 +314,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  19:57:15
-   Duration  284ms (transform 13ms, setup 12ms, import 131ms, tests 51ms, environment 0ms)
+   Start at  20:43:37
+   Duration  284ms (transform 15ms, setup 15ms, import 130ms, tests 51ms, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/evaluator-list/README.md && test -s plugins/prompt-studio/src/` - exit 0
@@ -332,6 +332,6 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  19:57:15
-   Duration  8.16s (transform 162ms, setup 34ms, import 652ms, tests 10.88s, environment 0ms)
+   Start at  20:43:38
+   Duration  7.94s (transform 197ms, setup 34ms, import 639ms, tests 10.63s, environment 0ms)
 ```
