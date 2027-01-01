@@ -2461,7 +2461,7 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(read('ws-1', id)).toContain('typed and not sent');
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
     document.dispatchEvent(new Event('visibilitychange'));
     const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
     api.getSession.mockRejectedValue(gone);

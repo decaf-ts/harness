@@ -322,7 +322,7 @@ describe('DcfHarnessDraftsService kept drafts, picks and Fast mode', () => {
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(read('ws-1', 'source')).toContain('written before hiding');
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
   });
 
   it('keeps one text per conversation and includes the workspace of an unstarted one', async () => {

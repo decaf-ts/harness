@@ -28,6 +28,8 @@ beforeEach(() => {
 afterEach(() => {
   fixture.destroy();
   root.remove();
+  document.body.removeAttribute("tabindex");
+  document.body.blur();
 });
 
 it("draws nothing until something fails, then says what in our words, with one Retry, and takes no focus", () => {
