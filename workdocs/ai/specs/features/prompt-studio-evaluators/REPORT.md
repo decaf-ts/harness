@@ -43,3 +43,60 @@ All 58 checks C1–C58 pass; BUG-31-12-2026-01 and BUG-31-12-2026-03 moved to
 ## Tokens
 
 Input/output token counts: not available (harness exposes none).
+
+## Verification fixes (implementer)
+
+Executed `prompts/prompt-studio-evaluators-fix1.md` against `verification.md` (base
+`e7eb71748`, fix commit `f7c882cb3d4321d51c811c82d16747b4014b4aeb`, lint cleanup
+`c8100d55c`). All findings F0–F14 are closed; C18, C36, C44 and C58 now prove their claims.
+
+- **Fixes:** F0 per-bound length units (form + draft); F1 Keep editing reopens the form after
+  X/Escape/backdrop and preserves typed text; F2 dialog titles translated; F3 `baseUpdatedAt`
+  stale `409` on every PATCH with `updatedAt` bumped, form updates both bases and keeps typed
+  text; F4 visible switch labels; F5 invalid regex (`error` with `invalid regex`) refused at
+  save; F6 concurrent evaluator runs (`Promise.all`) with C18 asserting a fast result while a
+  slow judge runs; F7 judge provider/model through the existing chat model picker over configured
+  API providers (no CLI/ownTools), under a visible "Provider and model" label; F8 judge data
+  markers escaped in `buildJudgePrompt`; F9 `leavePromptStudioGuard` route guard and
+  `beforeunload`; F10 create `409` shows the six-evaluator limit message; F11 translated rule keys
+  (en/pt) with negated grammar and translated length/time units; F12 C44 check wording adjusted
+  (Proof line untouched) and test asserts `CostService.quote` `{ priceKnown: false }` with no
+  amount plus stored `priceKnown: false`; F13 C36 adds `localhost` hostname; F14 page spec
+  re-reads completion on a `PromptStudio` prompt update.
+- **Changed files:** `plugins/prompt-studio/src/backend/services/{PromptStudioService,evaluations,evaluators}.ts`,
+  `shared/evaluators.ts`, `ui/components/{completion-card,evaluator-form,evaluator-list}/...`,
+  `ui/helpers/evaluators.ts`, `ui/i18n/{en,pt}.json`, `ui/services/leave.guard.ts`,
+  `ui/shell.ts`, `ui/{testing/fake-transport,transport/client}.ts`, `src/backend/core/eval/judge.ts`,
+  `src/frontend/src/app/AppRoutes.ts`, `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`,
+  tests `prompt-studio-{evaluators,external,judge}.test.ts`, `tests/unit/structure/plugin-list.test.ts`,
+  `checks.md` (C44 wording), READMEs, `AGENTS.md`, `PARITY.md`.
+- **Docs/documented symbols:** READMEs of `evaluator-form`, `evaluator-list`, plugin `README.md`,
+  plugin `AGENTS.md`, `PARITY.md`; JSDoc updated on `evaluatorRule`/`EvaluatorRuleTranslator`,
+  `patchEvaluator`, `runCompletionEvaluations`, `buildJudgePrompt`,
+  `DcfHarnessEvaluatorFormComponent`, `leavePromptStudioGuard`/`registerPromptStudioLeaveHandler`,
+  `PromptStudioTransport.patchEvaluator`, fake transport and theme draft types.
+- **Proofs:** backend `prompt-studio-evaluators.test.ts`, `prompt-studio-external.test.ts`,
+  `prompt-studio-judge.test.ts`, `prompt-studio-evaluator-restart.test.ts` (32 tests pass);
+  frontend `evaluator-form` + `evaluator-list` specs (16 pass), `completion-card` + `model-bar`
+  (23 pass), `PromptStudioPage` (25 pass), `workspace` + `editor` (74 pass); related core eval
+  suites (18 pass); whole `npx vitest run tests/unit/structure` (47 files, 658 tests pass);
+  server/app typecheck clean; `npm run lint` 0 errors (41 pre-existing warnings).
+- **Real-app walk (isolated home, API 3096, web 4210, stopped afterwards):** all 12 kinds created
+  through the form across two prompts (Length mixed units saved intact; Time unit `s`; judge model
+  picked from the configured provider's picker); switches show visible labels; discard/delete
+  dialog titles translated; Keep editing from X and Escape keeps typed text and the form
+  reopens; stale save after another tab changed only the name shows the stale notice and keeps
+  typed text, next save succeeds; six-evaluator limit disables Add New; desktop dark and 390 px
+  form checked, screenshots deleted.
+- **Difficulties/decisions:** C43/C38 depended on sequential checks (slow first evaluator held the
+  run while paused); adapted to pause the project while the completion is still generating so
+  concurrent evaluators hit the paused gate with zero model/external calls. The judge picker
+  reuses `ngx-decaf-harness-chat-model-selector` instead of a new select. C44 check wording was
+  aligned with the CostService API (`quote` has no amount; row carries `priceKnown: false`).
+  `plugin-list.test.ts` exception `PROMPT_STUDIO_CONTRACT` now also allows the plugin's route
+  guard import in `AppRoutes.ts`, mirroring `WORKSPACES_CONTRACT`/`leaveWorkspaceGuard`. Lint
+  cleanup commit `c8100d55c` clears pre-existing unused-variable errors in test files.
+
+## Tokens
+
+Input/output token counts: not available (harness exposes none).
