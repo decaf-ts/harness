@@ -8334,6 +8334,11 @@
         "default": "[]",
         "required": false
       },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",
@@ -8401,6 +8406,11 @@
       "costs": {
         "type": "readonly PromptStudioCost[]",
         "default": "[]",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "enableDarkMode": {
@@ -8481,6 +8491,11 @@
       "className": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
         "required": false
       },
       "enableDarkMode": {
