@@ -2866,6 +2866,25 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
     expect(api.sessionApprovals.mock.calls.length).toBe(calls);
   });
 
+  it('does not read again once its pane injector is destroyed while a load is on its way', async () => {
+    build('ws-1', null);
+    let session!: (value: never) => void;
+    let events!: (value: never[]) => void;
+    api.getSession.mockImplementationOnce(() => new Promise<never>((resolve) => (session = resolve)));
+    api.history.mockImplementationOnce(() => new Promise<never[]>((resolve) => (events = resolve)));
+    const opening = service.openSession('source', 'Source', 'ws-1');
+    await vi.waitFor(() => expect(events).toBeDefined());
+    const reads = api.getSession.mock.calls.length;
+    const histories = api.history.mock.calls.length;
+    TestBed.inject(DcfHarnessPanesService).focusedInjector().destroy();
+    session(row('source', 'Source') as never);
+    events([]);
+    await opening;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.getSession.mock.calls.length).toBe(reads);
+    expect(api.history.mock.calls.length).toBe(histories);
+  });
+
     it('a refused message of a room keeps its text', async () => {
       const cases = [
         [400, 'Name an agent with @ to bring it into the room.', 'RoomEmptyError'],
