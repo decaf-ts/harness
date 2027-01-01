@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-completions proofs
 
-**HEAD**: 5b2bb3c39
+**HEAD**: 79abe0d9a
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 58 pass, 0 fail
@@ -73,19 +73,19 @@
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-completions.test.ts > Prompt Studio completions
-INFO [2027-01-01T20:24:13.027Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T20:42:24.557Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-completions.test.ts > Prompt Studio completions
-INFO [2027-01-01T20:24:13.028Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T20:42:24.558Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
       Tests  29 passed (29)
-   Start at  17:24:04
-   Duration  8.10s (transform 46ms, setup 13ms, import 572ms, tests 7.43s, environment 0ms)
+   Start at  17:42:16
+   Duration  8.05s (transform 46ms, setup 13ms, import 567ms, tests 7.38s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-completions.test.ts > Prompt Studio completions
-WARN [2027-01-01T20:24:13.022Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T20:42:24.553Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-search-perf` - exit 0
@@ -93,19 +93,19 @@ WARN [2027-01-01T20:24:13.022Z] TaskEngine<ram>.stop - stop method called when t
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-search-perf.test.ts > Prompt Studio completion search on the fs adapter
-INFO [2027-01-01T20:24:23.044Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T20:42:34.442Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-search-perf.test.ts > Prompt Studio completion search on the fs adapter
-INFO [2027-01-01T20:24:23.044Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T20:42:34.442Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  17:24:13
-   Duration  9.65s (transform 66ms, setup 14ms, import 585ms, tests 8.96s, environment 0ms)
+   Start at  17:42:25
+   Duration  9.49s (transform 68ms, setup 13ms, import 571ms, tests 8.82s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-search-perf.test.ts > Prompt Studio completion search on the fs adapter
-WARN [2027-01-01T20:24:23.039Z] TaskEngine<fs>.stop - stop method called when task engine was not running
+WARN [2027-01-01T20:42:34.437Z] TaskEngine<fs>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/rating/*.spec.ts'` - exit 0
@@ -276,8 +276,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  17:29:29
-   Duration  283ms (transform 14ms, setup 12ms, import 131ms, tests 53ms, environment 0ms)
+   Start at  17:47:49
+   Duration  287ms (transform 14ms, setup 13ms, import 130ms, tests 53ms, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/rating/README.md && test -s plugins/prompt-studio/src/ui/compo` - exit 0
@@ -294,6 +294,6 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  17:29:30
-   Duration  7.92s (transform 183ms, setup 29ms, import 623ms, tests 10.41s, environment 0ms)
+   Start at  17:47:50
+   Duration  8.00s (transform 194ms, setup 34ms, import 636ms, tests 10.58s, environment 0ms)
 ```
