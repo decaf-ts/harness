@@ -4,3 +4,30 @@
 model and read the stored answer with its tokens, time and cost. The plugin owns the stored
 prompts, versions, completions, datasets, items and evaluators, the `prompt-studio` routes and
 the `PromptStudio` update source.
+
+## UI (`@decaf-ts/harness-prompt-studio/ui`)
+
+The screen lives in `src/ui`: `PromptStudioPlugin` (`/ui/shell`) declares the id `prompt-studio`,
+its `en`/`pt` texts and the selectors of its components. `PromptStudioPage`
+(`src/frontend/src/app/pages/prompt-studio`) places the workspace with `@uislot`; the routes
+`/studio/prompts` and `/studio/prompts/:promptId` carry `promptStudioGuard` and the side menu entry
+`menu.promptStudio`, and `PLUGIN_PATHS` maps `studio/prompts` to `prompt-studio`.
+
+Components under `src/ui/components/` (each folder has its README and contract spec):
+
+- `workspace` (`ngx-decaf-harness-prompt-studio-workspace`): projects, prompts, datasets, editor,
+  completions and the `PromptStudio` update source; opens project `default` when none is chosen,
+  creates prompts in it, reloads on a `409` keeping typed text.
+- `side-menu` (`...-side-menu`): project select, search, lists with counts, rename, duplicate and
+  delete with confirmation (only the confirmed delete sends `DELETE`).
+- `row` (`...-row`): side-menu row drawn by the library list.
+- `editor` (`...-editor`): library tabs with the prompt tab and the Details tab.
+- `details` (`...-details`): created on, total completions, inference cost per currency and notes.
+- `model-bar` (`...-model-bar`): chat model selector with shared favourites (CLI providers left
+  out), parameter chips with ranges and defaults, stored-not-sent marking, JSON mode notice.
+- `completion-card` (`...-completion-card`): output, model, sent parameters, duration, tokens/s,
+  tokens in/out, cost and relative time.
+
+Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
+helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.
+
