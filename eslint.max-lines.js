@@ -57,7 +57,7 @@ const LONG_FILES = [
 ];
 
 export default [
-  { ignores: ["**/{dist,lib,build,coverage,docs,workdocs,upstream,vendor,.vendor,.angular}/**", "!src/**/lib/**"] },
+  { ignores: ["**/{dist,lib,build,coverage,docs,workdocs,upstream,angular-lib,vendor,.vendor,.angular}/**", "!src/**/lib/**"] },
   {
     files: ["**/*.ts"],
     ignores: ["**/*.{spec,test,d,generated}.ts", "**/{tests,stories,testing,skills}/**", ...LONG_FILES],

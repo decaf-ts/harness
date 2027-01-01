@@ -85,7 +85,7 @@
     "@angular/core": "^21.2.17",
     "@bwip-js/browser": "^4.11.4",
     "@decaf-ts/db-decorators": "^1.0.3-0",
-    "@decaf-ts/for-angular": "^1.7.3-13",
+    "@decaf-ts/for-angular": "^1.7.3-14",
     "@decaf-ts/for-nest": "^1.2.1-0",
     "@decaf-ts/harness": "^0.5.4-0",
     "@decaf-ts/harness-core": "^0.1.1-0",

@@ -99,6 +99,8 @@ export default [
       "**/build/**",
       "dist",
       "**/dist",
+      "**/angular-lib",
+      "**/angular-lib/**",
       "**/.dsh-screens",
       "**/.dsh-screens/**",
       "docs",
