@@ -37,14 +37,14 @@ export interface IHarnessPromptStudioCompletionCardTheme {
 }
 
 export const harnessPromptStudioCompletionCardTheme = {
-  root: "flex w-full min-w-0 flex-col gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-surface)] p-3 text-sm text-[var(--dcf-harness-fg)]",
+  root: "flex w-full min-w-0 flex-col gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] p-3 text-sm text-[var(--dcf-harness-fg)]",
   header: "flex min-w-0 flex-wrap items-center justify-between gap-2",
   model: "min-w-0 truncate font-medium text-[var(--dcf-harness-fg)]",
   status: "inline-flex shrink-0 items-center",
   actions: "flex shrink-0 items-center gap-2",
   time: "shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   output:
-    "m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-bg-subtle)] p-2 text-sm text-[var(--dcf-harness-fg)]",
+    "m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-fg)]",
   error: "m-0 whitespace-pre-wrap break-words text-sm text-error-600 dark:text-error-400",
   meta: "m-0 grid grid-cols-2 gap-x-4 gap-y-1 text-xs sm:grid-cols-3",
   metaItem: "flex min-w-0 flex-col",

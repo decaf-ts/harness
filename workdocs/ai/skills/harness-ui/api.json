@@ -8091,7 +8091,7 @@
       },
       "datasetLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "entryLabel": {
@@ -8106,7 +8106,7 @@
       },
       "gradersLabel": {
         "type": "string",
-        "default": "\"\u2014\"",
+        "default": "\"—\"",
         "required": false
       },
       "modelIds": {
@@ -8208,7 +8208,78 @@
         "required": false
       }
     },
-    "outputs": {},
+    "outputs": {
+      "cancelEvent": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-prompt-studio-cost-estimate": {
+    "class": "DcfHarnessPromptStudioCostEstimateComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/cost-estimate/cost-estimate.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "info": {
+        "type": "PromptStudioModelInfo | null",
+        "default": "null",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "maxTokens": {
+        "type": "number | undefined",
+        "default": "undefined",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "text": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioCostEstimateTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-cost-estimate-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
     "internal": true
   },
   "ngx-decaf-harness-prompt-studio-details": {
@@ -8263,8 +8334,14 @@
       }
     },
     "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
       "notesEvent": {
         "type": "{ notes: string }"
+      },
+      "refreshingChange": {
+        "type": "boolean"
       }
     },
     "internal": true
@@ -8331,8 +8408,14 @@
       }
     },
     "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
       "notesEvent": {
         "type": "{ notes: string }"
+      },
+      "refreshingChange": {
+        "type": "boolean"
       },
       "saveEvent": {
         "type": "void"
@@ -8363,6 +8446,11 @@
         "default": "\"\"",
         "required": false
       },
+      "messages": {
+        "type": "PromptStudioMessage[]",
+        "default": "[]",
+        "required": false
+      },
       "model": {
         "type": "string",
         "default": "\"\"",
@@ -8383,6 +8471,11 @@
         "default": "false",
         "required": false
       },
+      "texts": {
+        "type": "Record<string, string>",
+        "default": "{}",
+        "required": false
+      },
       "theme": {
         "type": "Partial<IHarnessPromptStudioModelBarTheme>",
         "default": null,
@@ -8390,7 +8483,12 @@
       },
       "uid": {
         "type": "string",
-        "default": "`dcf-harness-prompt-studio-model-bar-${generateRandomValue()}`",
+        "default": "\"\"",
+        "required": false
+      },
+      "variables": {
+        "type": "PromptStudioVariables",
+        "default": "{}",
         "required": false
       }
     },
@@ -8451,11 +8549,17 @@
       }
     },
     "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
       "menuEvent": {
         "type": "{ id: string; kind: \"prompt\" | \"dataset\"; title: string; anchor: HTMLElement | null; }"
       },
       "openEvent": {
         "type": "{ id: string; kind: \"prompt\" | \"dataset\"; }"
+      },
+      "refreshingChange": {
+        "type": "boolean"
       }
     },
     "internal": true
@@ -8538,6 +8642,9 @@
       "deletedEvent": {
         "type": "string"
       },
+      "localeChange": {
+        "type": "string"
+      },
       "newPromptEvent": {
         "type": "void"
       },
@@ -8546,6 +8653,9 @@
       },
       "projectChange": {
         "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
       }
     },
     "internal": true
@@ -8591,7 +8701,14 @@
         "required": false
       }
     },
-    "outputs": {},
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
     "internal": true
   },
   "ngx-decaf-harness-providers-accordion": {

@@ -62,7 +62,7 @@ export const harnessPromptStudioModelBarTheme = {
     "border-transparent! bg-primary-50 text-primary-700 dark:bg-primary-500/[0.12] dark:text-primary-300",
   chipValue: "max-w-32 truncate text-[var(--dcf-harness-fg-muted)]",
   panel:
-    "absolute top-full left-0 z-30 mt-1 flex w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-surface)] p-3 shadow-lg",
+    "absolute top-full left-0 z-30 mt-1 flex w-64 max-w-[calc(100vw-1rem)] flex-col gap-2 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] p-3 shadow-lg",
   panelRow: "flex flex-col gap-1",
   panelActions: "flex items-center justify-end",
   notSent: "flex min-w-0 flex-wrap items-center gap-1",
