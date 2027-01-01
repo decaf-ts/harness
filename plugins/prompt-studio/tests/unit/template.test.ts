@@ -98,6 +98,35 @@ describe("Prompt Studio template scanner and composition", () => {
     ]);
   });
 
+  it("[N2] treats an empty prompt value as unset when the project defines the name", () => {
+    const composed = composePrompt(
+      {
+        messages: [
+          {
+            role: "user",
+            blocks: [
+              {
+                id: "b1",
+                kind: "text",
+                muted: false,
+                activeId: "v1",
+                variants: [{ id: "v1" }],
+              },
+            ],
+          },
+        ],
+        variables: { city9: "", onlyPrompt: "" },
+      },
+      versions({ v1: "city={{city9}} p={{onlyPrompt}}" }),
+      { city9: "LISBON" }
+    );
+    expect(composed.sent[1].text).toBe("city=LISBON p=");
+    expect(composed.variables).toEqual([
+      { name: "city9", scope: "project", value: "LISBON" },
+      { name: "onlyPrompt", scope: "prompt", value: "" },
+    ]);
+  });
+
   it("[C38] joins the blocks of a message by one blank line and leaves out muted blocks and inactive variants", () => {
     const composed = composePrompt(
       {

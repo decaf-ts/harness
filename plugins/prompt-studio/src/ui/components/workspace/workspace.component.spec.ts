@@ -1174,23 +1174,252 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       );
       transport["getPrompt"].mockResolvedValueOnce({ ...VIEW, revision: 2 });
       await userAddBlock();
-      await vi.waitFor(() => {
-        fixture.detectChanges();
-        expect(host().querySelector('[data-testid="prompt-studio-stale"]')).not.toBeNull();
-      }, 4000);
+      await waitPatchCount(2);
       await waitIdle();
       fixture.detectChanges();
       expect(userBlockEditors()).toHaveLength(2);
+      // The structural edit is retried once with the merged document at the reloaded revision.
+      const retried = patchCalls()[1];
+      expect(retried.revision).toBe(2);
+      expect(userMessageOf(retried).blocks).toHaveLength(2);
+      const newId = userMessageOf(retried).blocks[1].activeId;
+      expect(retried.texts?.[newId]).toBe("");
       const secondView = EditorView.findFromDOM(userBlockEditors()[1])!;
       setBlockText(secondView, "Kept across 409");
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
-      await waitPatchCount(2);
+      await waitPatchCount(3);
       await waitIdle();
-      const saved = patchCalls()[1];
+      const saved = patchCalls()[2];
       expect(userMessageOf(saved).blocks).toHaveLength(2);
-      const newId = userMessageOf(saved).blocks[1].activeId;
       expect(saved.texts?.[newId]).toBe("Kept across 409");
       expect(secondView.state.doc.toString()).toBe("Kept across 409");
+    });
+
+    it("[N1] a stale structural edit merges with a block another tab added and keeps both", async () => {
+      await openRow("Alpha");
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const serverView = {
+        ...VIEW,
+        revision: 2,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "From tab A" },
+      };
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce(serverView);
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(userBlockEditors()).toHaveLength(2);
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-editor-user-extra"]')
+      ).not.toBeNull();
+      const retried = patchCalls()[1];
+      expect(retried.revision).toBe(2);
+      const blocks = userMessageOf(retried).blocks;
+      expect(blocks.map((block) => block.id)).toEqual(["user-block", "user-extra"]);
+      expect(blocks[0].muted).toBe(true);
+      expect(blocks[1].muted).toBe(false);
+      expect(retried.texts?.["extra-v1"]).toBe("From tab A");
+      expect(retried.texts?.["user-v1"]).toBe("User text");
+    });
+
+    it("[N1] a stale tab deleting its own block keeps a block another tab added", async () => {
+      await openRow("Alpha");
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const serverView = {
+        ...VIEW,
+        revision: 2,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "From tab A" },
+      };
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce(serverView);
+      openBlockMenu("user-block", "delete");
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-delete-confirm"] button')!
+        .click();
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const retried = patchCalls()[1];
+      expect(retried.revision).toBe(2);
+      const blocks = userMessageOf(retried).blocks;
+      expect(blocks.map((block) => block.id)).toEqual(["user-extra"]);
+      expect(retried.texts?.["extra-v1"]).toBe("From tab A");
+      expect(userBlockEditors()).toHaveLength(1);
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-editor-user-extra"]')
+      ).not.toBeNull();
+    });
+
+    it("[N1] both changed the same item: local wins and the other server changes are kept", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      setBlockText(view, "Local typed");
+      const serverView = {
+        ...VIEW,
+        revision: 2,
+        messages: [
+          VIEW.messages[0],
+          {
+            role: "user" as const,
+            blocks: [{ ...VIEW.messages[1].blocks[0], name: "Server name" }],
+          },
+        ],
+        texts: { "sys-v1": "Server system", "user-v1": "Server user" },
+      };
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce(serverView);
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const retried = patchCalls()[1];
+      const block = userMessageOf(retried).blocks[0];
+      expect(block.muted).toBe(true);
+      expect(block.name).toBe("Server name");
+      expect(retried.texts?.["user-v1"]).toBe("Local typed");
+      expect(retried.texts?.["sys-v1"]).toBe("Server system");
+      expect(blockViewSync("user-block").state.doc.toString()).toBe("Local typed");
+      expect(blockViewSync("sys-block").state.doc.toString()).toBe("Server system");
+    });
+
+    it("[N1] a block another tab deleted stays deleted while the local edit is kept", async () => {
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const twoBlocks = {
+        ...VIEW,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "Second block" },
+      };
+      transport["getPrompt"].mockResolvedValueOnce(twoBlocks);
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { ...VIEW.texts },
+      });
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      const retried = patchCalls()[1];
+      const blocks = userMessageOf(retried).blocks;
+      expect(blocks.map((block) => block.id)).toEqual(["user-block"]);
+      expect(blocks[0].muted).toBe(true);
+      expect(retried.texts?.["extra-v1"]).toBeUndefined();
+      expect(userBlockEditors()).toHaveLength(1);
+    });
+
+    it("[N3] a structural edit refused with 409 is retried only once", async () => {
+      await openRow("Alpha");
+      transport["patchPrompt"]
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"))
+        .mockRejectedValueOnce(new PromptStudioRequestError(409, "stale revision"));
+      transport["getPrompt"]
+        .mockResolvedValueOnce({ ...VIEW, revision: 2 })
+        .mockResolvedValueOnce({ ...VIEW, revision: 3 });
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(2);
+      await waitIdle();
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2);
+      expect(patchCalls()[1].revision).toBe(2);
+      // The edit stays on screen and is saved on the next Save with the newest revision.
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(3);
+      await waitIdle();
+      expect(patchCalls()[2].revision).toBe(3);
+      expect(userMessageOf(patchCalls()[2]).blocks[0].muted).toBe(true);
+    });
+
+    it("[N1] variants added on both sides merge by id with local text kept", async () => {
+      await openRow("Alpha");
+      const serverVariant = { id: "server-v2" };
+      const serverView = {
+        ...VIEW,
+        revision: 2,
+        messages: [
+          VIEW.messages[0],
+          {
+            role: "user" as const,
+            blocks: [
+              {
+                ...VIEW.messages[1].blocks[0],
+                activeId: "server-v2",
+                variants: [...VIEW.messages[1].blocks[0].variants, serverVariant],
+              },
+            ],
+          },
+        ],
+        texts: { ...VIEW.texts, "server-v2": "Server variant" },
+      };
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce(serverView);
+      host()
+        .querySelector<HTMLButtonElement>(
+          '[data-testid="prompt-studio-block-user-block"] [data-testid="prompt-studio-variant-add"] button'
+        )!
+        .click();
+      await waitPatchCount(1);
+      await waitIdle();
+      fixture.detectChanges();
+      const localVariantId = userMessageOf(patchCalls()[0]).blocks[0].variants[1].id;
+      // The first PATCH was refused: the retry carries both variants.
+      await waitPatchCount(2);
+      await waitIdle();
+      const retried = patchCalls()[1];
+      expect(retried.revision).toBe(2);
+      const block = userMessageOf(retried).blocks[0];
+      expect(block.variants.map((variant: any) => variant.id)).toEqual([
+        "user-v1",
+        localVariantId,
+        "server-v2",
+      ]);
+      expect(block.activeId).toBe(localVariantId);
+      expect(retried.texts?.["server-v2"]).toBe("Server variant");
     });
 
     it("[F2] adding, muting, renaming, moving and deleting a block each save by themselves", async () => {

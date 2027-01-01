@@ -67,6 +67,7 @@ import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.
 import type { IPromptStudioParamChange } from "../model-bar/theme";
 import { DcfHarnessPromptStudioPreviewComponent } from "../preview/preview.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
+import { mergePromptDocument } from "./merge";
 import {
   harnessPromptStudioWorkspaceTheme,
   type IHarnessPromptStudioWorkspaceTheme,
@@ -229,8 +230,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     pruneDocumentTexts(state);
     this.syncSelected();
     // Every structural edit (add, mute, delete, rename, drag, variant change) saves by itself,
-    // in the same serialized queue as the text saves.
-    void this.patch(id, this.documentPatch(state));
+    // in the same serialized queue as the text saves, and is retried once after a stale 409 reload.
+    void this.patch(id, this.documentPatch(state), { structural: true });
   }
 
   /** A new empty variant was added to a block. */
@@ -715,10 +716,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
    * revision; patches queued meanwhile merge into the next one, so the final value is stored and no
    * save races another with a stale revision.
    */
-  private patch(id: string, patch: Record<string, unknown>): Promise<boolean> {
+  private patch(
+    id: string,
+    patch: Record<string, unknown>,
+    options: { structural?: boolean } = {}
+  ): Promise<boolean> {
     if (!this.stateById.has(id)) return Promise.resolve(false);
     const queue = this.queueOf(id);
-    queue.queued = mergeQueuedPatch(queue.queued, { patch });
+    queue.queued = mergeQueuedPatch(queue.queued, { patch, structural: !!options.structural });
     this.updateSaving();
     return new Promise<boolean>((resolve) => {
       queue.waiters.push(resolve);
@@ -737,41 +742,55 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         const waiters = queue.waiters;
         queue.queued = null;
         queue.waiters = [];
-        const state = this.stateById.get(id);
-        if (!state) {
-          waiters.forEach((resolve) => resolve(false));
-          continue;
-        }
-        if (this.selectedId() === id) this.actionError.set(null);
-        const sent: ISentPatch = {
-          texts: queued.patch["texts"] as Record<string, string> | undefined,
-          messages: queued.patch["messages"] as PromptStudioMessage[] | undefined,
-          variables: queued.patch["variables"] as Record<string, string> | undefined,
-          params: queued.patch["params"] as Record<string, unknown> | undefined,
-          provider: queued.patch["provider"] as string | undefined,
-          model: queued.patch["model"] as string | undefined,
-          notes: queued.patch["notes"] as string | undefined,
-        };
         let ok = false;
-        try {
-          const updated = await this.transport.patchPrompt(id, {
-            ...queued.patch,
-            revision: state.revision,
-          });
-          this.applyServerAnswer(state, updated, sent);
-          if (this.selectedId() === id) {
-            this.stale.set(false);
-            this.syncSelected();
+        let retried = false;
+        for (;;) {
+          const state = this.stateById.get(id);
+          if (!state) {
+            ok = false;
+            break;
           }
-          ok = true;
-        } catch (error) {
-          if (error instanceof PromptStudioRequestError && error.status === 409) {
-            if (this.selectedId() === id) this.stale.set(true);
-            await this.reloadPrompt(id, true);
-          } else if (this.selectedId() === id) {
-            this.actionError.set(
-              promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.editor.save"))
-            );
+          if (this.selectedId() === id) this.actionError.set(null);
+          const sent: ISentPatch = {
+            texts: queued.patch["texts"] as Record<string, string> | undefined,
+            messages: queued.patch["messages"] as PromptStudioMessage[] | undefined,
+            variables: queued.patch["variables"] as Record<string, string> | undefined,
+            params: queued.patch["params"] as Record<string, unknown> | undefined,
+            provider: queued.patch["provider"] as string | undefined,
+            model: queued.patch["model"] as string | undefined,
+            notes: queued.patch["notes"] as string | undefined,
+          };
+          try {
+            const updated = await this.transport.patchPrompt(id, {
+              ...queued.patch,
+              revision: state.revision,
+            });
+            this.applyServerAnswer(state, updated, sent);
+            if (this.selectedId() === id) {
+              this.stale.set(false);
+              this.syncSelected();
+            }
+            ok = true;
+            break;
+          } catch (error) {
+            if (error instanceof PromptStudioRequestError && error.status === 409) {
+              if (this.selectedId() === id) this.stale.set(true);
+              await this.reloadPrompt(id, true);
+              const merged = this.stateById.get(id);
+              // A structural edit refused as stale is sent once more with the merged document,
+              // so the edit the screen already shows is stored without a second Save press.
+              if (!retried && queued.structural && merged) {
+                retried = true;
+                queued.patch = { ...queued.patch, ...this.documentPatch(merged) };
+                if (this.selectedId() === id) this.syncSelected();
+                continue;
+              }
+            } else if (this.selectedId() === id) {
+              this.actionError.set(
+                promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.editor.save"))
+              );
+            }
+            break;
           }
         }
         waiters.forEach((resolve) => resolve(ok));
@@ -914,9 +933,11 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   /**
-   * Merges a server view into a draft. With `keepDrafts` the local document changes (messages,
-   * texts and prompt variables that differ from the last server-confirmed values) win over the
-   * reloaded ones; with `keepFields` the dirty params, provider/model and notes also win.
+   * Merges a server view into a draft. With `keepDrafts` the messages, texts and prompt variables
+   * merge three ways between the last server-confirmed snapshot (base), the local draft and the
+   * reloaded view: a side that did not change an item takes the other side's add, delete or edit,
+   * and both changed means local wins. With `keepFields` the dirty params, provider/model and notes
+   * also win.
    */
   private mergeServerView(
     state: IPromptDraft,
@@ -937,33 +958,18 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       state.texts = serverTexts;
       state.variables = serverVariables;
     } else {
-      if (sameParamValue(state.messages, savedMessagesBefore)) {
-        state.messages = serverMessages;
-      }
-      const texts: Record<string, string> = {};
-      for (const [id, value] of Object.entries(state.texts)) {
-        const saved = Object.prototype.hasOwnProperty.call(savedTextsBefore, id)
-          ? savedTextsBefore[id]
-          : "";
-        if (value !== saved) setOwnProperty(texts, id, value);
-      }
-      for (const [id, value] of Object.entries(serverTexts)) {
-        if (!Object.prototype.hasOwnProperty.call(texts, id)) setOwnProperty(texts, id, value);
-      }
-      state.texts = texts;
-      const variables: Record<string, string> = {};
-      for (const [name, value] of Object.entries(state.variables)) {
-        const saved = Object.prototype.hasOwnProperty.call(savedVariablesBefore, name)
-          ? savedVariablesBefore[name]
-          : undefined;
-        if (saved === undefined || value !== saved) setOwnProperty(variables, name, value);
-      }
-      for (const [name, value] of Object.entries(serverVariables)) {
-        if (!Object.prototype.hasOwnProperty.call(variables, name)) {
-          setOwnProperty(variables, name, value);
-        }
-      }
-      state.variables = variables;
+      const merged = mergePromptDocument(
+        {
+          messages: savedMessagesBefore,
+          texts: savedTextsBefore,
+          variables: savedVariablesBefore,
+        },
+        { messages: state.messages, texts: state.texts, variables: state.variables },
+        { messages: serverMessages, texts: serverTexts, variables: serverVariables }
+      );
+      state.messages = merged.messages;
+      state.texts = merged.texts;
+      state.variables = merged.variables;
     }
     state.savedMessages = serverMessages;
     state.savedTexts = serverTexts;
@@ -1108,6 +1114,8 @@ interface IPromptDraft {
 interface IQueuedPatch {
   /** Fields of the PATCH body, without the revision. */
   patch: Record<string, unknown>;
+  /** Whether the patch carries a structural edit (messages), retried once after a stale 409. */
+  structural?: boolean;
 }
 
 /** Per-prompt save queue: one PATCH in flight, patches queued meanwhile merged. */
@@ -1160,7 +1168,10 @@ function mergeQueuedPatch(
   incoming: IQueuedPatch
 ): IQueuedPatch {
   if (!previous) return incoming;
-  return { patch: { ...previous.patch, ...incoming.patch } };
+  return {
+    patch: { ...previous.patch, ...incoming.patch },
+    structural: !!(previous.structural || incoming.structural),
+  };
 }
 
 /** Whether two parameter values are the same, comparing arrays and plain objects by content. */

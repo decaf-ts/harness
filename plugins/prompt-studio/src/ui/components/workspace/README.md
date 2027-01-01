@@ -66,8 +66,16 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   open prompt returns to `/studio/prompts`.
 - An unknown or deleted prompt (404 on the route) shows the not-found state
   (`prompt-studio-not-found`) and still loads the default project in the side menu.
-- A `409` reloads the prompt and keeps the text typed in the fields (dirty variants win over the
-  reloaded texts), showing the stale notice; the refused save is not retried.
+- A `409` reloads the prompt and merges the document three ways (`merge.ts`): base = last
+  server-confirmed snapshot, local draft, server view, keyed by block and variant id and by text and
+  variable name. A side that did not change an item takes the other side's add, delete or edit;
+  both changed the same item means local wins (typed text is kept, AC 11), and a block another tab
+  added is never deleted by a tab that never saw it. The screen shows the merged document, notices
+  the stale save, and a structural edit refused with 409 is retried once at the merged revision; a
+  text-only save is not retried.
+- Preview, block highlight and the model bar resolve variables with `resolveVariables`: a non-empty
+  prompt value wins over the project value, and an empty prompt value counts as unset when the
+  project defines the name (AC 31, AC 22).
 - Refusals show the detail or message of the error without internal prefixes
   (`[ClassName][status]`, `[ClassName] status |`).
 - Generate saves the drafts first and only calls `POST /prompts/:id/completions` when that save went
@@ -90,9 +98,10 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - A new prompt has a system message with no blocks (`messages[0].blocks = []`); a person adds a
   system block with Add Block, and the block is saved like any other structural change.
 - Below `md` the side menu stacks above the editor instead of clipping it.
-- **Do not regress:** local document changes made since the last server-confirmed document override
-  what a server answer or a `409` reload brings; everything else takes the reloaded server value.
-  A new block or variant typed into while a save is in flight is never dropped by the answer.
+- **Do not regress:** local document changes made since the last server-confirmed document win over
+  what a server answer or a `409` reload brings for the same item; an item only the server changed
+  takes the server value, and a new block or variant typed into while a save is in flight is never
+  dropped by the answer. A stale tab's save must never delete a block or version another tab added.
 
 ## Contract spec
 

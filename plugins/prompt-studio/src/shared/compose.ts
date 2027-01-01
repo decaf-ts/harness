@@ -4,7 +4,8 @@
  * @summary One pure function serves Generate (server) and Preview (screen), so both report the
  * same composed text and SHA-256 hash for the same stored prompt. Active unmuted blocks of a
  * message are joined by one blank line; `{{variables}}` are substituted in one pass by the shared
- * scanner, a prompt value winning over a project value of the same name.
+ * scanner, a non-empty prompt value winning over a project value of the same name and an empty
+ * prompt value counting as unset.
  */
 import type {
   PromptStudioFragment,
@@ -37,8 +38,9 @@ export interface ComposedPrompt {
 
 /**
  * @description Resolve the values of the project and prompt variables
- * @summary The prompt scope wins over the project scope for a name in both; an unset value is
- * an empty string. The list is sorted by name and names the scope each value came from.
+ * @summary A non-empty prompt value wins over the project scope for a name in both; an empty prompt
+ * value is unset, so a name the project defines takes the project value. An unset value is an empty
+ * string. The list is sorted by name and names the scope each value came from.
  * @param {PromptStudioVariables} projectVariables - variables of the project.
  * @param {PromptStudioVariables} promptVariables - variables of the prompt.
  * @return {{ values: Record<string, string>, list: PromptStudioVariableValue[] }} resolved values and list.
@@ -50,19 +52,27 @@ export function resolveVariables(
 ): { values: Record<string, string>; list: PromptStudioVariableValue[] } {
   const values: Record<string, string> = {};
   const list: PromptStudioVariableValue[] = [];
-  const names = new Set([
-    ...Object.keys(projectVariables ?? {}),
-    ...Object.keys(promptVariables ?? {}),
-  ]);
+  const project = projectVariables ?? {};
+  const prompt = promptVariables ?? {};
+  const names = new Set([...Object.keys(project), ...Object.keys(prompt)]);
   for (const name of [...names].sort()) {
-    const inPrompt = Object.prototype.hasOwnProperty.call(promptVariables ?? {}, name);
-    const raw = inPrompt ? promptVariables[name] : projectVariables[name];
-    const value = raw === undefined || raw === null ? "" : String(raw);
+    const inPrompt = Object.prototype.hasOwnProperty.call(prompt, name);
+    const inProject = Object.prototype.hasOwnProperty.call(project, name);
+    const promptValue = inPrompt ? toStringValue(prompt[name]) : "";
+    const projectValue = inProject ? toStringValue(project[name]) : "";
+    // An empty prompt value is unset when the project defines the name.
+    const useProject = inProject && (!inPrompt || promptValue === "");
+    const value = useProject ? projectValue : promptValue;
     // Own property even for a name such as `__proto__`.
     setOwnProperty(values, name, value);
-    list.push({ name, scope: inPrompt ? "prompt" : "project", value });
+    list.push({ name, scope: useProject ? "project" : "prompt", value });
   }
   return { values, list };
+}
+
+/** Variable value as a string, an unset value being the empty string. */
+function toStringValue(raw: unknown): string {
+  return raw === undefined || raw === null ? "" : String(raw);
 }
 
 /**
@@ -88,8 +98,9 @@ export function versionsFromTexts(
 /**
  * @description Compose the frozen sent text, fragments, variables and hash of a prompt
  * @summary Only active, non-muted blocks enter the sent request. A block with no version yet
- * contributes nothing. Variables are substituted into fragment text, a prompt value winning over
- * a project value of the same name. The hash is the SHA-256 of the JSON of `sent`.
+ * contributes nothing. Variables are substituted into fragment text, a non-empty prompt value
+ * winning over a project value of the same name (an empty prompt value is unset). The hash is the
+ * SHA-256 of the JSON of `sent`.
  * @param {Pick<PromptStudioPromptView, "messages" | "variables">} prompt - messages and variables.
  * @param {ReadonlyMap<string, PromptStudioVersionLike>} versions - latest version by owner id.
  * @param {PromptStudioVariables} projectVariables - variables of the project.
