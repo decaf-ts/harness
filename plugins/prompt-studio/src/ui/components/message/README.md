@@ -34,3 +34,6 @@ control between blocks, "Add Block", the token count, a collapse control and a c
   `{ blockId }`. Picking a chip updates `activeId` of the data block through `blocksChange`;
   composed text uses `composePrompt` with datasets (literal data). "Add" on a Data block emits
   `addDataRequestEvent` instead of creating a block; the workspace opens the select dataset modal.
+
+- Data blocks (spec 3): a data block with an `activeId` missing from the dataset resolves the first
+  item for its dirty check, matching the block's fallback, so the editor saves the shown item.

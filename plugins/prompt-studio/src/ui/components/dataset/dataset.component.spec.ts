@@ -187,6 +187,7 @@ describe("DcfHarnessPromptStudioDatasetComponent", () => {
       expect(transport["patchItem"]).toHaveBeenCalledWith("i1", {
         text: "Edited top item",
         baseVersion: 1,
+        baseUpdatedAt: 1_700_000_000_000,
       })
     );
     await until(() =>
@@ -202,6 +203,7 @@ describe("DcfHarnessPromptStudioDatasetComponent", () => {
     expect(transport["patchItem"]).toHaveBeenLastCalledWith("i1", {
       text: "Saved then add",
       baseVersion: 1,
+      baseUpdatedAt: 1_700_000_000_001,
     });
   });
 
@@ -372,5 +374,117 @@ describe("DcfHarnessPromptStudioDatasetComponent", () => {
     );
     expect(byTestId("prompt-studio-dataset-title")?.textContent?.trim()).toBe("Tickets");
     expect(byTestId("prompt-studio-dataset-item-count")?.textContent?.trim()).toBe("0");
+  });
+
+  it("[F5] a failed suffix save is backed up with its base and restored on reload", async () => {
+    const patch = transport["patchDataset"].getMockImplementation();
+    transport["patchDataset"].mockRejectedValueOnce(new Error("Failed to fetch"));
+    typeInto("prompt-studio-dataset-suffix", "]]");
+    const input = host().querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-suffix"] input')!;
+    input.dispatchEvent(new FocusEvent("blur"));
+    fixture.detectChanges();
+    await until(() =>
+      expect(byTestId("prompt-studio-dataset-error")?.textContent).toContain("Failed to fetch")
+    );
+    const backup = Object.keys(localStorage)
+      .filter((key) => key.startsWith("dcf-harness.prompt-studio.dataset-backup.d1."))
+      .map((key) => JSON.parse(localStorage.getItem(key)!));
+    expect(backup).toHaveLength(1);
+    expect(backup[0].base.suffix).toBe(">>");
+    expect(backup[0].local.suffix).toBe("]]");
+    expect(backup[0].base.prefix).toBe("<<");
+    expect(backup[0].local.prefix).toBe("<<");
+    // Reload: a new component replays the stored entry over the unchanged server view.
+    transport["patchDataset"].mockImplementation(patch!);
+    fixture.destroy();
+    document.body.replaceChildren();
+    await mount(view());
+    await until(() =>
+      expect(
+        host().querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-suffix"] input')!.value
+      ).toBe("]]")
+    );
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ suffix: "]]", baseUpdatedAt: expect.any(Number) })
+      )
+    );
+  });
+
+  it("[C9] picking an inline affixation template fills prefix and suffix on the dataset page", async () => {
+    click("prompt-studio-affix-double-curly");
+    await until(() =>
+      expect(
+        host().querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-prefix"] input')!.value
+      ).toBe("{{")
+    );
+    expect(
+      host().querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-suffix"] input')!.value
+    ).toBe("}}");
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ prefix: "{{", baseUpdatedAt: expect.any(Number) })
+      )
+    );
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ suffix: "}}", baseUpdatedAt: expect.any(Number) })
+      )
+    );
+    expect(byTestId("prompt-studio-dataset-preview")?.textContent?.trim()).toBe("{{abcdefghijkl}}");
+  });
+
+  it("[C10] picking a block affixation template fills prefix and suffix on their own lines", async () => {
+    click("prompt-studio-affix-dashed");
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ prefix: "---\n", baseUpdatedAt: expect.any(Number) })
+      )
+    );
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ suffix: "\n---", baseUpdatedAt: expect.any(Number) })
+      )
+    );
+    await until(() =>
+      expect(byTestId("prompt-studio-dataset-preview")?.textContent).toBe("---\nabcdefghijkl\n---")
+    );
+  });
+
+  it("[F12] default Item N names use the unfiltered list position while searching", () => {
+    typeInto("prompt-studio-dataset-search", "cd");
+    expect(byTestId("prompt-studio-dataset-item-i3")).not.toBeNull();
+    expect(byTestId("prompt-studio-dataset-item-name-i3")?.textContent?.trim()).toBe("Item 3");
+  });
+
+  it("[F5-keepalive] sendOnLeave sends the affix draft with keepalive and the server base", () => {
+    typeInto("prompt-studio-dataset-prefix", "{{");
+    fixture.componentInstance.backupDraft();
+    fixture.componentInstance.sendOnLeave();
+    expect(transport["patchDataset"]).toHaveBeenCalledWith(
+      "d1",
+      { prefix: "{{", baseUpdatedAt: 1_700_000_000_000 },
+      { keepalive: true }
+    );
+  });
+
+  it("[F6] the backup stores only dirty items, not every item twice", async () => {
+    const editor = await itemEditor("i1");
+    setEditorText(editor, "dirty item text");
+    fixture.componentInstance.backupDraft();
+    const keys = Object.keys(localStorage).filter((key) =>
+      key.startsWith("dcf-harness.prompt-studio.dataset-backup.d1.")
+    );
+    expect(keys).toHaveLength(1);
+    const stored = JSON.parse(localStorage.getItem(keys[0])!);
+    expect(Object.keys(stored.base.items)).toEqual(["i1"]);
+    expect(Object.keys(stored.local.items)).toEqual(["i1"]);
+    expect(stored.base.items.i1.text).toBe("abcdefghijkl");
+    expect(stored.local.items.i1.text).toBe("dirty item text");
   });
 });

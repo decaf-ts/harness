@@ -3,11 +3,12 @@
  * @description Dataset page of Prompt Studio: details with token statistics, prefix and suffix
  * with the wrapped first item preview, affixation templates, the prompts using the dataset and
  * the item list with create, rename, duplicate, collapse, delete, search and versioned text edits.
- * @summary The component owns the drafts of the open dataset (item texts, prefix and suffix) and
- * saves them through the plugin transport: item text follows the versioning rule (`baseVersion`
- * keeps both edits when another tab moved the item), an affix save sends only the changed field,
- * and leaving writes the dataset draft to `localStorage` (`workspace/backup.ts`) so typed text is
- * never lost; opening a dataset replays those entries.
+ * @summary The component draws the dataset from the shared `PromptStudioDatasetDrafts` owner (one
+ * owner of item text drafts, prefix and suffix drafts, their save queue and their local backups);
+ * item text saves carry `baseVersion` and `baseUpdatedAt`, affix saves carry the dataset
+ * `baseUpdatedAt`, stale saves keep both texts as versions or keep the newer stored affix with a
+ * notice, and leaving flushes until no draft differs. The page keeps its own structural actions
+ * (create, duplicate, delete, rename) and the search, collapse and window state.
  */
 import { CommonModule } from "@angular/common";
 import type { Extension } from "@codemirror/state";
@@ -48,16 +49,10 @@ import { promptStudioTokenCount } from "../../../shared/tokens";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioAffixTemplatesComponent } from "../affix-templates/affix-templates.component";
-import {
-  promptStudioStorage,
-  readDatasetBackups,
-  removeDatasetBackup,
-  removeDatasetBackups,
-  sameDatasetDraftState,
-  writeDatasetBackup,
-  type IPromptStudioDatasetBackup,
-  type IPromptStudioDatasetDraftState,
-} from "../workspace/backup";
+import { promptStudioStorage, removeDatasetBackups } from "../workspace/backup";
+import { PromptStudioDatasetDrafts } from "../workspace/dataset-drafts";
+import { promptStudioNoticeKey } from "../workspace/merge";
+import type { PromptStudioMergeNotice } from "../workspace/merge";
 import {
   harnessPromptStudioDatasetTheme,
   type IHarnessPromptStudioDatasetTheme,
@@ -111,6 +106,11 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
   readonly disabled = input(false);
   /** Writer id of the draft backup; defaults to a generated id of this instance. */
   readonly writerId = input("");
+  /**
+   * Shared draft and save owner of dataset texts (item texts, prefix and suffix). When absent
+   * (standalone use) the component creates one of its own.
+   */
+  readonly draftStore = input<PromptStudioDatasetDrafts | null>(null);
 
   /** Emitted after a change the side menu shows (name, item count). */
   readonly changedEvent = output<void>();
@@ -123,14 +123,10 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
 
-  /** Local copy of the dataset with the edits stored so far. */
-  protected readonly local = signal<PromptStudioDatasetView | null>(null);
-  /** Item text drafts by item id. */
-  protected readonly drafts = signal<Record<string, string>>({});
-  /** Prefix draft. */
-  protected readonly prefixDraft = signal("");
-  /** Suffix draft. */
-  protected readonly suffixDraft = signal("");
+  /** Id of the dataset loaded from the input. */
+  private readonly loadedId = signal("");
+  /** Item text drafts, affix drafts and canonical view of the shared owner. */
+  private readonly ownStore: PromptStudioDatasetDrafts;
   /** Search term filtering the item list. */
   protected readonly search = signal("");
   /** Ids of the collapsed items. */
@@ -172,13 +168,6 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
 
   /** Whether the component was destroyed, so late imports drop their result. */
   private destroyed = false;
-
-  /** Dataset id currently loaded from the input. */
-  private loadedId = "";
-  /** Base versions to send for replayed item drafts (keeps both when the server moved on). */
-  private readonly replayBaseVersions = new Map<string, number>();
-  /** Backup entries accepted on reopen, removed once their replay save succeeds. */
-  private replayEntries: IPromptStudioDatasetBackup[] = [];
   /** Id of this instance, used when no writer id input is given. */
   private readonly ownWriterId = generateRandomValue(12);
 
@@ -201,67 +190,12 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     },
   ]);
 
-  /** Items in list order (top first). */
-  protected readonly items = computed<PromptStudioItemView[]>(() =>
-    [...(this.local()?.items ?? [])].sort(
-      (left, right) => left.order - right.order || left.id.localeCompare(right.id)
-    )
-  );
-
-  /** Items kept by the search: name or latest text contains the term, ignoring case. */
-  protected readonly filteredItems = computed<PromptStudioItemView[]>(() => {
-    const term = this.search().trim().toLocaleLowerCase();
-    const all = this.items();
-    if (!term) return all;
-    return all.filter((item) => {
-      const name = (item.name ?? "").toLocaleLowerCase();
-      const text = (this.drafts()[item.id] ?? item.text ?? "").toLocaleLowerCase();
-      return name.includes(term) || text.includes(term);
-    });
-  });
-
-  /** Token count of the latest text of every item. */
-  private readonly itemTokens = computed<number[]>(() =>
-    this.items().map((item) =>
-      promptStudioTokenCount(this.drafts()[item.id] ?? item.text ?? "")
-    )
-  );
-
-  /** Item count shown. */
-  protected readonly itemCount = computed(() => this.items().length);
-  /** Average token count of the latest item texts, rounded. */
-  protected readonly averageTokens = computed(() => {
-    const tokens = this.itemTokens();
-    if (!tokens.length) return 0;
-    return Math.round(tokens.reduce((total, value) => total + value, 0) / tokens.length);
-  });
-  /** Median token count of the latest item texts. */
-  protected readonly medianTokens = computed(() => {
-    const tokens = [...this.itemTokens()].sort((a, b) => a - b);
-    if (!tokens.length) return 0;
-    const middle = Math.floor(tokens.length / 2);
-    return tokens.length % 2 === 1
-      ? tokens[middle]
-      : Math.round((tokens[middle - 1] + tokens[middle]) / 2);
-  });
-
-  /** Preview text: the first item wrapped by the current prefix and suffix. */
-  protected readonly previewText = computed(() => {
-    const first = this.items()[0];
-    if (!first) return "";
-    const text = this.drafts()[first.id] ?? first.text ?? "";
-    return `${this.prefixDraft()}${text}${this.suffixDraft()}`;
-  });
-
-  /** Whether any draft differs from the stored dataset. */
-  protected readonly dirty = computed(() => {
-    const view = this.local();
-    if (!view) return false;
-    if (this.prefixDraft() !== view.prefix || this.suffixDraft() !== view.suffix) return true;
-    return view.items.some((item) => (this.drafts()[item.id] ?? item.text ?? "") !== (item.text ?? ""));
-  });
-
   constructor() {
+    this.ownStore = new PromptStudioDatasetDrafts({
+      transport: this.transport,
+      translate: this.translate,
+      writerId: () => this.writer(),
+    });
     void import("@codemirror/view")
       .then(({ keymap }) => {
         if (this.destroyed) return;
@@ -288,7 +222,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     effect(() => {
       const view = this.dataset();
       untracked(() => {
-        if (view && view.id !== this.loadedId) this.load(view);
+        if (view && view.id !== this.loadedId()) this.activate(view);
       });
     });
     this.destroyRef.onDestroy(() => {
@@ -297,111 +231,119 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     });
   }
 
+  /** Shared draft owner when given, else this instance's own. */
+  private get owner(): PromptStudioDatasetDrafts {
+    return this.draftStore() ?? this.ownStore;
+  }
+
   /** Backup writer id of this instance. */
   private writer(): string {
     return this.writerId() || this.ownWriterId;
   }
 
-  /** Loads a dataset view: sorted items, saved texts, affix drafts and backup replay. */
-  private load(view: PromptStudioDatasetView): void {
-    this.loadedId = view.id;
-    const sorted = [...(view.items ?? [])].sort(
+  /** Dataset view shown: the canonical view of the shared owner, else the input. */
+  protected readonly local = computed<PromptStudioDatasetView | null>(() => {
+    const id = this.loadedId();
+    if (!id) return this.dataset();
+    return this.owner.views()[id] ?? null;
+  });
+
+  /** Merge notices of stale saves and replays. */
+  protected readonly notices = computed(() => this.owner.notices());
+
+  /** Items in list order (top first). */
+  protected readonly items = computed<PromptStudioItemView[]>(() =>
+    [...(this.local()?.items ?? [])].sort(
       (left, right) => left.order - right.order || left.id.localeCompare(right.id)
-    );
-    const local: PromptStudioDatasetView = {
-      ...view,
-      items: sorted.map((item) => ({ ...item })),
-      prompts: [...(view.prompts ?? [])],
-    };
-    this.local.set(local);
-    this.prefixDraft.set(view.prefix ?? "");
-    this.suffixDraft.set(view.suffix ?? "");
-    const drafts: Record<string, string> = {};
-    for (const item of sorted) drafts[item.id] = item.text ?? "";
-    this.drafts.set(drafts);
+    )
+  );
+
+  /** Items kept by the search: name or latest text contains the term, ignoring case. */
+  protected readonly filteredItems = computed<PromptStudioItemView[]>(() => {
+    const term = this.search().trim().toLocaleLowerCase();
+    const all = this.items();
+    if (!term) return all;
+    return all.filter((item) => {
+      const name = (item.name ?? "").toLocaleLowerCase();
+      const text = this.textOf(item).toLocaleLowerCase();
+      return name.includes(term) || text.includes(term);
+    });
+  });
+
+  /** Token count of the latest text of every item. */
+  private readonly itemTokens = computed<number[]>(() =>
+    this.items().map((item) => promptStudioTokenCount(this.textOf(item)))
+  );
+
+  /** Item count shown. */
+  protected readonly itemCount = computed(() => this.items().length);
+  /** Average token count of the latest item texts, rounded. */
+  protected readonly averageTokens = computed(() => {
+    const tokens = this.itemTokens();
+    if (!tokens.length) return 0;
+    return Math.round(tokens.reduce((total, value) => total + value, 0) / tokens.length);
+  });
+  /** Median token count of the latest item texts. */
+  protected readonly medianTokens = computed(() => {
+    const tokens = [...this.itemTokens()].sort((a, b) => a - b);
+    if (!tokens.length) return 0;
+    const middle = Math.floor(tokens.length / 2);
+    return tokens.length % 2 === 1
+      ? tokens[middle]
+      : Math.round((tokens[middle - 1] + tokens[middle]) / 2);
+  });
+
+  /** Prefix shown: its draft, else the stored prefix. */
+  protected readonly prefixDraft = computed(() => {
+    const view = this.local();
+    return view ? this.owner.affixValue(view.id, "prefix", view.prefix ?? "") : "";
+  });
+
+  /** Suffix shown: its draft, else the stored suffix. */
+  protected readonly suffixDraft = computed(() => {
+    const view = this.local();
+    return view ? this.owner.affixValue(view.id, "suffix", view.suffix ?? "") : "";
+  });
+
+  /** Preview text: the first item wrapped by the current prefix and suffix. */
+  protected readonly previewText = computed(() => {
+    const first = this.items()[0];
+    if (!first) return "";
+    const text = this.textOf(first);
+    return `${this.prefixDraft()}${text}${this.suffixDraft()}`;
+  });
+
+  /** Whether any draft of the dataset differs from the stored dataset. */
+  protected readonly dirty = computed(() => {
+    const view = this.local();
+    return view ? this.owner.dirtyFor(view.id) : false;
+  });
+
+  /** Loads a dataset view: resets the page state and attaches it to the shared owner. */
+  private activate(view: PromptStudioDatasetView): void {
+    this.loadedId.set(view.id);
+    if (this.draftStore()) {
+      if (!this.draftStore()!.view(view.id)) this.draftStore()!.setView(view);
+    } else {
+      this.ownStore.attach(view);
+    }
     this.collapsed.set(new Set());
     this.search.set("");
     this.actionError.set(null);
-    this.replayBaseVersions.clear();
-    this.replayBackups(local);
-  }
-
-  /**
-   * Replays every dataset backup entry over the fresh view: identical content removes the entry;
-   * a local item text becomes a draft saved with its base version (the server keeps both when the
-   * head moved); an affix applies only while the server still holds the base affix.
-   */
-  private replayBackups(view: PromptStudioDatasetView): void {
-    const storage = promptStudioStorage();
-    const entries = readDatasetBackups(storage, view.id);
-    if (!entries.length) return;
-    let applied = false;
-    const accepted: IPromptStudioDatasetBackup[] = [];
-    const drafts: Record<string, string> = { ...this.drafts() };
-    for (const entry of entries) {
-      const server: IPromptStudioDatasetDraftState = {
-        name: view.name,
-        prefix: view.prefix ?? "",
-        suffix: view.suffix ?? "",
-        items: Object.fromEntries(
-          view.items.map((item) => [item.id, { text: item.text ?? "", version: item.version }])
-        ),
-      };
-      if (sameDatasetDraftState(entry.local, server)) {
-        removeDatasetBackup(storage, view.id, entry.writerId);
-        continue;
-      }
-      for (const [itemId, localItem] of Object.entries(entry.local.items)) {
-        const baseItem = entry.base.items[itemId];
-        const serverItem = view.items.find((item) => item.id === itemId);
-        if (!baseItem || !serverItem || localItem.text === baseItem.text) continue;
-        if (drafts[itemId] === localItem.text) continue;
-        drafts[itemId] = localItem.text;
-        this.replayBaseVersions.set(itemId, baseItem.version);
-        applied = true;
-      }
-      if (
-        entry.local.prefix !== entry.base.prefix &&
-        (view.prefix ?? "") === entry.base.prefix
-      ) {
-        this.prefixDraft.set(entry.local.prefix);
-        applied = true;
-      }
-      if (
-        entry.local.suffix !== entry.base.suffix &&
-        (view.suffix ?? "") === entry.base.suffix
-      ) {
-        this.suffixDraft.set(entry.local.suffix);
-        applied = true;
-      }
-      accepted.push(entry);
-    }
-    if (!accepted.length) return;
-    this.drafts.set(drafts);
-    this.replayEntries = accepted;
-    if (!applied) {
-      for (const entry of accepted) removeDatasetBackup(storage, view.id, entry.writerId);
-      this.replayEntries = [];
-      return;
-    }
-    void this.flushPending().then((ok) => {
-      if (!ok) return;
-      for (const entry of this.replayEntries) {
-        removeDatasetBackup(promptStudioStorage(), view.id, entry.writerId);
-      }
-      this.replayEntries = [];
-    });
   }
 
   /** Text of an item as shown: its draft, else its stored latest text. */
   protected textOf(item: PromptStudioItemView): string {
-    return this.drafts()[item.id] ?? item.text ?? "";
+    return this.owner.textOf(item);
   }
 
-  /** Name of an item: its own when present, else `Item N` by its place in the list. */
-  protected nameOf(item: PromptStudioItemView, index: number): string {
+  /** Name of an item: its own when present, else `Item N` by its unfiltered list place. */
+  protected nameOf(item: PromptStudioItemView): string {
     if (item.name && item.name.length) return item.name;
-    return this.translate.instant("harness.promptStudio.dataset.itemDefault", { number: index + 1 });
+    const index = this.items().findIndex((entry) => entry.id === item.id);
+    return this.translate.instant("harness.promptStudio.dataset.itemDefault", {
+      number: (index < 0 ? 0 : index) + 1,
+    });
   }
 
   /** Token count shown in one item header. */
@@ -425,13 +367,13 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
   /** Text of an item changed in its editor. */
   protected handleItemText(itemId: string, value: string): void {
     if (this.disabled()) return;
-    this.drafts.update((rows) => ({ ...rows, [itemId]: value }));
+    this.owner.changeItem(itemId, value);
   }
 
   /** Item header buttons: keeps typed text before collapsing. */
   protected handleCollapse(event: Event, itemId: string): void {
     event.stopPropagation();
-    if (this.dirty()) void this.saveItem(itemId);
+    if (this.owner.itemDraft(itemId) !== undefined) void this.saveItem(itemId);
     this.toggleCollapsed(itemId);
   }
 
@@ -444,79 +386,45 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
 
   /** Saves one item text when it differs from the stored text. */
   protected async saveItem(itemId: string, options: { addNext?: boolean } = {}): Promise<boolean> {
-    const view = this.local();
-    if (!view || this.disabled()) return false;
-    const item = view.items.find((entry) => entry.id === itemId);
-    if (item) {
-      const draft = this.drafts()[itemId] ?? item.text ?? "";
-      if (draft !== (item.text ?? "")) {
-        const sent = draft;
-        const baseVersion = this.replayBaseVersions.get(itemId) ?? item.version;
-        try {
-          const updated = await this.transport.patchItem(itemId, { text: sent, baseVersion });
-          this.replayBaseVersions.delete(itemId);
-          this.applyItem(updated, sent);
-          this.syncOwnBackup();
-        } catch (error) {
-          this.actionError.set(
-            promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
-          );
-          return false;
-        }
-      }
+    if (!this.local() || this.disabled()) return false;
+    const ok = await this.owner.saveItem(itemId);
+    if (!ok) {
+      this.actionError.set(
+        this.owner.error() ??
+          this.translate.instant("harness.promptStudio.error")
+      );
+      return false;
     }
     if (options.addNext) return this.addItem();
     return true;
-  }
-
-  /** Applies a saved item view, keeping a draft typed meanwhile. */
-  private applyItem(updated: PromptStudioItemView, sentText: string): void {
-    this.local.update((view) =>
-      view
-        ? {
-            ...view,
-            items: view.items.map((entry) => (entry.id === updated.id ? { ...entry, ...updated } : entry)),
-          }
-        : view
-    );
-    this.drafts.update((rows) => {
-      const current = rows[updated.id];
-      if (current !== undefined && current !== sentText) return rows;
-      return { ...rows, [updated.id]: updated.text ?? "" };
-    });
   }
 
   /** Saves the prefix or suffix draft, sending only the changed field. */
   protected async saveAffix(kind: "prefix" | "suffix"): Promise<boolean> {
     const view = this.local();
     if (!view || this.disabled()) return false;
-    const draft = kind === "prefix" ? this.prefixDraft() : this.suffixDraft();
-    if (draft === (view[kind] ?? "")) return true;
-    try {
-      const updated = await this.transport.patchDataset(view.id, { [kind]: draft });
-      this.local.update((current) =>
-        current
-          ? { ...current, prefix: updated.prefix ?? current.prefix, suffix: updated.suffix ?? current.suffix }
-          : current
-      );
-      this.syncOwnBackup();
-      return true;
-    } catch (error) {
+    const ok = await this.owner.saveAffix(view.id, kind);
+    if (!ok) {
       this.actionError.set(
-        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+        this.owner.error() ?? this.translate.instant("harness.promptStudio.error")
       );
       return false;
     }
+    return true;
   }
 
   /** Prefix typed. */
   protected handlePrefix(event: unknown): void {
-    this.prefixDraft.set(this.inputValue(event));
+    const view = this.local();
+    if (!view || this.disabled()) return;
+    this.owner.changeAffix(view.id, "prefix", this.inputValue(event));
   }
 
   /** Suffix typed. */
   protected handleSuffix(event: unknown): void {
-    this.suffixDraft.set(this.inputValue(event));
+    const view = this.local();
+    if (!view || this.disabled()) return;
+    this.owner.changeAffix(view.id, "suffix", this.inputValue(event));
   }
 
   /** Search typed. */
@@ -533,25 +441,10 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
   protected async applyTemplate(pair: { prefix: string; suffix: string }): Promise<void> {
     const view = this.local();
     if (!view || this.disabled()) return;
-    this.prefixDraft.set(pair.prefix);
-    this.suffixDraft.set(pair.suffix);
-    const patch: { prefix?: string; suffix?: string } = {};
-    if (pair.prefix !== (view.prefix ?? "")) patch.prefix = pair.prefix;
-    if (pair.suffix !== (view.suffix ?? "")) patch.suffix = pair.suffix;
-    if (!Object.keys(patch).length) return;
-    try {
-      const updated = await this.transport.patchDataset(view.id, patch);
-      this.local.update((current) =>
-        current
-          ? { ...current, prefix: updated.prefix ?? current.prefix, suffix: updated.suffix ?? current.suffix }
-          : current
-      );
-      this.syncOwnBackup();
-    } catch (error) {
-      this.actionError.set(
-        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
-      );
-    }
+    this.owner.changeAffix(view.id, "prefix", pair.prefix);
+    this.owner.changeAffix(view.id, "suffix", pair.suffix);
+    await this.saveAffix("prefix");
+    await this.saveAffix("suffix");
   }
 
   /** Adds an empty item at the top of the list. */
@@ -561,10 +454,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.actionError.set(null);
     try {
       const created = await this.transport.createItem(view.id, {});
-      this.local.update((current) =>
-        current ? { ...current, items: [created, ...current.items] } : current
-      );
-      this.drafts.update((rows) => ({ ...rows, [created.id]: created.text ?? "" }));
+      this.insertItem(view.id, created);
       this.changedEvent.emit();
       return true;
     } catch (error) {
@@ -582,16 +472,20 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.actionError.set(null);
     try {
       const created = await this.transport.createItem(view.id, { text: this.textOf(item) });
-      this.local.update((current) =>
-        current ? { ...current, items: [created, ...current.items] } : current
-      );
-      this.drafts.update((rows) => ({ ...rows, [created.id]: created.text ?? "" }));
+      this.insertItem(view.id, created);
       this.changedEvent.emit();
     } catch (error) {
       this.actionError.set(
         promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
       );
     }
+  }
+
+  /** Adds a created item to the canonical view of the shared owner. */
+  private insertItem(datasetId: string, created: PromptStudioItemView): void {
+    const current = this.owner.view(datasetId);
+    if (!current) return;
+    this.owner.setView({ ...current, items: [created, ...(current.items ?? [])] });
   }
 
   /** Deletes an item after dropping its draft. */
@@ -601,16 +495,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.actionError.set(null);
     try {
       await this.transport.deleteItem(item.id);
-      this.local.update((current) =>
-        current
-          ? { ...current, items: current.items.filter((entry) => entry.id !== item.id) }
-          : current
-      );
-      this.drafts.update((rows) => {
-        const next = { ...rows };
-        delete next[item.id];
-        return next;
-      });
+      this.owner.removeItem(item.id);
       this.changedEvent.emit();
     } catch (error) {
       this.actionError.set(
@@ -640,16 +525,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
       const updated = await this.transport.patchItem(target.id, {
         name: this.renameItemValue().trim(),
       });
-      this.local.update((current) =>
-        current
-          ? {
-              ...current,
-              items: current.items.map((entry) =>
-                entry.id === target.id ? { ...entry, name: updated.name } : entry
-              ),
-            }
-          : current
-      );
+      this.owner.applyItemUpdate(updated);
       this.renameItemTarget.set(null);
     } catch (error) {
       this.actionError.set(
@@ -668,93 +544,33 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
   async flushPending(): Promise<boolean> {
     const view = this.local();
     if (!view) return true;
-    let ok = true;
-    for (const item of this.items()) {
-      if (!(await this.saveItem(item.id))) ok = false;
+    const ok = await this.owner.flush([view.id]);
+    if (!ok) {
+      this.actionError.set(
+        this.owner.error() ?? this.translate.instant("harness.promptStudio.error")
+      );
+      return false;
     }
-    if (!(await this.saveAffix("prefix"))) ok = false;
-    if (!(await this.saveAffix("suffix"))) ok = false;
-    if (ok) {
-      for (const entry of this.replayEntries) {
-        removeDatasetBackup(promptStudioStorage(), view.id, entry.writerId);
-      }
-      this.replayEntries = [];
-      this.removeOwnBackupIfClean();
-    }
-    return ok;
+    return true;
   }
 
   /** Writes the local backup of the open dataset when it holds unsaved changes. */
   backupDraft(): boolean {
     const view = this.local();
-    if (!view || !this.dirty()) return true;
-    return writeDatasetBackup(promptStudioStorage(), {
-      datasetId: view.id,
-      writerId: this.writer(),
-      base: this.draftState(view, (item) => item.text ?? ""),
-      local: this.draftState(view, (item) => this.textOf(item)),
-    });
+    if (!view) return true;
+    return this.owner.backup([view.id]);
   }
 
   /** Sends the pending drafts with keepalive requests when the page unloads. */
   sendOnLeave(): void {
     const view = this.local();
-    if (!view || !this.dirty()) return;
-    const patch: { prefix?: string; suffix?: string } = {};
-    if (this.prefixDraft() !== (view.prefix ?? "")) patch.prefix = this.prefixDraft();
-    if (this.suffixDraft() !== (view.suffix ?? "")) patch.suffix = this.suffixDraft();
-    if (Object.keys(patch).length) {
-      void this.transport.patchDataset(view.id, patch).catch(() => undefined);
-    }
-    for (const item of view.items) {
-      const draft = this.drafts()[item.id] ?? item.text ?? "";
-      if (draft === (item.text ?? "")) continue;
-      try {
-        void this.transport
-          .patchItem(item.id, { text: draft, baseVersion: item.version }, { keepalive: true })
-          .catch(() => undefined);
-      } catch {
-        // A failed leave save must not stop the page from unloading.
-      }
-    }
-  }
-
-  /** Snapshot of the dataset used by the backup. */
-  private draftState(
-    view: PromptStudioDatasetView,
-    textOf: (item: PromptStudioItemView) => string
-  ): IPromptStudioDatasetDraftState {
-    const items: IPromptStudioDatasetDraftState["items"] = {};
-    for (const item of view.items) {
-      Object.defineProperty(items, item.id, {
-        value: { text: textOf(item), version: item.version },
-        enumerable: true,
-        configurable: true,
-        writable: true,
-      });
-    }
-    return {
-      name: view.name,
-      prefix: this.prefixDraft(),
-      suffix: this.suffixDraft(),
-      items,
-    };
-  }
-
-  /** Removes this writer's backup once nothing is dirty. */
-  private syncOwnBackup(): void {
-    if (!this.dirty()) this.removeOwnBackupIfClean();
-  }
-
-  /** Removes this writer's backup entry when the local state matches the server. */
-  private removeOwnBackupIfClean(): void {
-    const view = this.local();
     if (!view) return;
-    const base = this.draftState(view, (item) => item.text ?? "");
-    const local = this.draftState(view, (item) => this.textOf(item));
-    if (sameDatasetDraftState(base, local)) {
-      removeDatasetBackup(promptStudioStorage(), view.id, this.writer());
-    }
+    this.owner.sendKeepalive([view.id]);
+  }
+
+  /** Whether a save queue of the shared owner is running. */
+  isSaving(): boolean {
+    return this.owner.saving();
   }
 
   /** Opens the dataset rename window. */
@@ -782,7 +598,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.busy.set(true);
     try {
       const updated = await this.transport.patchDataset(view.id, { name });
-      this.local.update((current) => (current ? { ...current, name: updated.name } : current));
+      this.owner.setView(updated);
       this.renameOpen.set(false);
       this.changedEvent.emit();
     } catch (error) {
@@ -838,6 +654,7 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     try {
       await this.transport.deleteDataset(view.id);
       removeDatasetBackups(promptStudioStorage(), view.id);
+      this.owner.forgetDataset(view.id);
       this.deleteOpen.set(false);
       this.deletedEvent.emit(view.id);
       this.changedEvent.emit();
@@ -864,13 +681,16 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.busy.set(true);
     try {
       await this.transport.deleteDatasetItems(view.id);
-      this.local.update((current) =>
-        current ? { ...current, items: [], itemCount: 0, averageTokenCount: 0, medianTokenCount: 0 } : current
-      );
-      this.drafts.set({});
+      this.owner.setView({
+        ...view,
+        items: [],
+        itemCount: 0,
+        averageTokenCount: 0,
+        medianTokenCount: 0,
+      });
       this.collapsed.set(new Set());
       this.deleteItemsOpen.set(false);
-      this.removeOwnBackupIfClean();
+      this.owner.backup([view.id]);
       this.changedEvent.emit();
     } catch (error) {
       this.deleteItemsError.set(
@@ -887,6 +707,16 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     this.deleteItemsError.set(null);
   }
 
+  /** Translation key of one merge notice. */
+  protected noticeKey(notice: PromptStudioMergeNotice): string {
+    return promptStudioNoticeKey(notice);
+  }
+
+  /** Dismisses one merge notice. */
+  protected dismissNotice(id: number): void {
+    this.owner.dismissNotice(id);
+  }
+
   /** Value carried by an input event of the library fields. */
   private inputValue(event: unknown): string {
     const value =
@@ -896,4 +726,3 @@ export class DcfHarnessPromptStudioDatasetComponent implements IDecafComponent {
     return value === null || value === undefined ? "" : String(value);
   }
 }
-

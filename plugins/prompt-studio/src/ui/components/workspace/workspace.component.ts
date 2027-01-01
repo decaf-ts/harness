@@ -92,6 +92,7 @@ import { DcfHarnessPromptStudioPreviewComponent } from "../preview/preview.compo
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 import {
   applyServerView,
+  promptStudioNoticeKey,
   type PromptStudioMergeNotice,
 } from "./merge";
 import {
@@ -111,6 +112,7 @@ import {
   dirtyTextIds,
   documentDiffers,
   draftFromView,
+  applyServerAnswer,
   hasUnsavedDocument,
   mergeQueuedPatch,
   pendingPatchOf,
@@ -118,7 +120,6 @@ import {
   datasetIdFromAddress,
   promptDocumentPatch,
   promptIdFromAddress,
-  sameParamValue,
   type IPromptDraft,
   type IPatchQueue,
   type ISentPatch,
@@ -251,6 +252,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly saving = signal(false);
   protected readonly generating = signal(false);
   protected readonly stale = signal(false);
+  /** Whether a leave is flushing drafts: the editors are locked meanwhile so nothing is typed after the last save. */
+  protected readonly leaving = signal(false);
   /** Notices of merge conflicts resolved by keeping both sides; each stays until dismissed. */
   protected readonly mergeNotices = signal<readonly IMergeNoticeRow[]>([]);
   protected readonly notFound = signal(false);
@@ -296,6 +299,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly datasetNotFound = this.datasetDesk.datasetNotFound;
   /** Item text drafts edited from data blocks, by item id. */
   protected readonly dataDrafts = this.datasetDesk.drafts;
+  /** Merge notices of the dataset text drafts (stale item or affix saves, replays). */
+  protected readonly datasetNotices = this.datasetDesk.draftStore.notices;
   /** Pending request of a new data block: the message role and its place. */
   protected readonly dataRequest = this.datasetDesk.request;
   /** Dataset chosen in the select dataset window. */
@@ -310,15 +315,21 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly beforeUnload = (event: Event): void => {
     if (this.selectedDatasetId()) {
       const component = this.datasetComponent();
-      if (!component) return;
-      component.backupDraft();
-      component.sendOnLeave();
+      const backedUp = component ? component.backupDraft() : this.datasetDesk.backupDrafts();
+      const saving = component ? component.isSaving() : this.datasetDesk.saving();
+      if (!backedUp || saving) {
+        event.preventDefault();
+        (event as BeforeUnloadEvent).returnValue = "";
+        return;
+      }
+      if (component) component.sendOnLeave();
+      else this.datasetDesk.sendOnLeave();
       return;
     }
     if (!this.selectedDraft()) return;
-    this.datasetDesk.backupDrafts();
     const backedUp = this.backupOpenDraft();
-    if (!backedUp || this.saving()) {
+    const datasetBackedUp = this.datasetDesk.backupDrafts();
+    if (!backedUp || !datasetBackedUp || this.saving() || this.datasetDesk.saving()) {
       event.preventDefault();
       (event as BeforeUnloadEvent).returnValue = "";
       return;
@@ -342,8 +353,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.stopUpdates?.();
       window.removeEventListener("beforeunload", this.beforeUnload);
       if (this.selectedDatasetId()) {
-        this.datasetComponent()?.backupDraft();
-        void this.datasetComponent()?.flushPending();
+        const component = this.datasetComponent();
+        if (component) {
+          component.backupDraft();
+          void component.flushPending();
+        } else if (this.selectedDatasetId()) {
+          this.datasetDesk.backupDrafts();
+          void this.datasetDesk.flush();
+        }
         return;
       }
       const id = this.selectedId();
@@ -396,6 +413,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     // Every structural edit (add, mute, delete, rename, drag, variant change) saves by itself,
     // in the same serialized queue as the text saves, and is retried once after a stale 409 reload.
     void this.patch(id, null, { document: true, structural: true });
+  }
+
+  /** Text of a data block item changed: locked while the prompt is leaving. */
+  protected handleDataTextChange(change: { itemId: string; value: string }): void {
+    if (this.switching() || this.leaving()) return;
+    this.datasetDesk.changeText(change);
   }
 
   /** A new empty variant was added to a block. */
@@ -491,20 +514,26 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   protected async handleProjectChange(projectId: string): Promise<void> {
     if (!projectId || projectId === this.projectId()) return;
-    if (this.selectedDatasetId() && !(await this.datasetDesk.leave())) return;
-    const previous = this.selectedId();
-    this.datasetDesk.backupDrafts();
-    this.backupOpenDraft();
-    if (!(await this.flushPending())) return;
-    if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
-    this.projectId.set(projectId);
-    this.clearSelection();
-    this.clearAddress();
-    await this.loadProject(projectId);
+    this.leaving.set(true);
+    try {
+      if (this.selectedDatasetId() && !(await this.datasetDesk.leave())) return;
+      const previous = this.selectedId();
+      this.datasetDesk.backupDrafts();
+      this.backupOpenDraft();
+      if (!(await this.flushPending())) return;
+      if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
+      this.projectId.set(projectId);
+      this.clearSelection();
+      this.clearAddress();
+      await this.loadProject(projectId);
+    } finally {
+      this.leaving.set(false);
+    }
   }
 
   protected handleChanged(): void {
     void this.refreshProject();
+    void this.datasetDesk.refreshViews();
   }
 
   /**
@@ -573,7 +602,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return false;
-    if (!(await this.datasetDesk.saveDrafts())) return false;
+    if (!(await this.datasetDesk.saveDrafts())) {
+      this.actionError.set(
+        this.datasetDesk.saveError() ??
+          this.translate.instant("harness.promptStudio.error")
+      );
+      return false;
+    }
     return this.patch(id, null, { document: true });
   }
 
@@ -596,10 +631,11 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected async newPrompt(): Promise<void> {
     const projectId = this.projectId();
     if (!projectId) return;
-    if (!(await this.datasetDesk.leave())) return;
-    if (!(await this.flushPending())) return;
-    this.actionError.set(null);
+    this.leaving.set(true);
     try {
+      if (!(await this.datasetDesk.leave())) return;
+      if (!(await this.flushPending())) return;
+      this.actionError.set(null);
       const created = await this.transport.createPrompt(projectId);
       await this.refreshProject();
       await this.openPrompt(created.id, created);
@@ -607,6 +643,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.actionError.set(
         promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
       );
+    } finally {
+      this.leaving.set(false);
     }
   }
 
@@ -621,7 +659,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const ticket = ++this.openToken;
     if (this.selectedDatasetId()) {
       const previousDataset = this.selectedDatasetId();
-      if (!(await this.datasetDesk.leave())) {
+      this.leaving.set(true);
+      let left: boolean;
+      try {
+        left = await this.datasetDesk.leave();
+      } finally {
+        this.leaving.set(false);
+      }
+      if (!left) {
         if (ticket === this.openToken) this.datasetDesk.navigate(previousDataset, true);
         return false;
       }
@@ -629,8 +674,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
     if (this.selectedId() && this.selectedId() !== id) {
       const previous = this.selectedId();
-      this.backupOpenDraft();
-      if (!(await this.flushPending())) return false;
+      this.leaving.set(true);
+      try {
+        this.backupOpenDraft();
+        this.datasetDesk.backupDrafts();
+        if (!(await this.flushPending())) return false;
+      } finally {
+        this.leaving.set(false);
+      }
       removePromptBackup(promptStudioStorage(), previous, this.writerId);
       if (ticket !== this.openToken) return false;
     }
@@ -762,11 +813,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const id = promptIdFromAddress(url);
     if (id === this.selectedId()) return;
     if (!id) {
-      // Going back to the list saves the dirty editor before the prompt leaves the screen.
+      // Going back to the list saves the dirty editor (document and dataset drafts) before the
+      // prompt leaves the screen.
       const previous = this.selectedId();
       const state = this.selectedDraft();
-      if (state && pendingPatchOf(state)) {
+      if ((state && pendingPatchOf(state)) || this.datasetDesk.hasDirty()) {
         this.backupOpenDraft();
+        this.datasetDesk.backupDrafts();
         void this.saveThenClear(previous);
         return;
       }
@@ -783,15 +836,21 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   /** Saves the dirty draft before returning to the prompt list; a refused save keeps it open. */
   private async saveThenClear(previous: string): Promise<void> {
-    this.backupOpenDraft();
-    if (!(await this.flushPending())) {
-      if (previous && this.selectedId() === previous) {
-        this.navigateToPrompt(previous, true);
+    this.leaving.set(true);
+    try {
+      this.backupOpenDraft();
+      this.datasetDesk.backupDrafts();
+      if (!(await this.flushPending())) {
+        if (previous && this.selectedId() === previous) {
+          this.navigateToPrompt(previous, true);
+        }
+        return;
       }
-      return;
+      if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
+      if (this.selectedId() === previous) this.clearSelection();
+    } finally {
+      this.leaving.set(false);
     }
-    if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
-    if (this.selectedId() === previous) this.clearSelection();
   }
 
   private async start(routePrompt: string, routeDataset = ""): Promise<void> {
@@ -1029,7 +1088,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
               ...patch,
               revision: state.revision,
             });
-            this.applyServerAnswer(state, updated, sent);
+            applyServerAnswer(state, updated, sent);
             this.syncOwnBackup(id, state);
             if (this.selectedId() === id) {
               this.stale.set(false);
@@ -1079,137 +1138,6 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
-  /**
-   * Applies a server answer. The revision always advances. The last server-confirmed document
-   * (`savedMessages`, `savedTexts`, `savedVariables`) takes what the answer holds, and the local
-   * document keeps every value that differs from what the request carried: a local change made
-   * while the request was in flight, or a local draft the request did not carry, is never dropped.
-   */
-  private applyServerAnswer(
-    state: IPromptDraft,
-    updated: PromptStudioPromptView,
-    sent: ISentPatch
-  ): void {
-    const savedMessagesBefore = state.savedMessages;
-    const savedTextsBefore = state.savedTexts;
-    const savedVariablesBefore = state.savedVariables;
-    state.view = updated;
-    state.revision = updated.revision;
-
-    const serverMessages = cloneMessages(updated.messages ?? []);
-    if (sent.messages !== undefined) {
-      if (sameParamValue(state.messages, sent.messages)) state.messages = serverMessages;
-    } else if (sameParamValue(state.messages, savedMessagesBefore)) {
-      state.messages = serverMessages;
-    }
-    state.savedMessages = serverMessages;
-
-    const serverTexts = copyVariables(updated.texts ?? {});
-    const texts: Record<string, string> = {};
-    const textIds = new Set([...Object.keys(state.texts), ...Object.keys(serverTexts)]);
-    for (const id of textIds) {
-      const localHas = Object.prototype.hasOwnProperty.call(state.texts, id);
-      const local = localHas ? state.texts[id] : undefined;
-      const sentHas = !!sent.texts && Object.prototype.hasOwnProperty.call(sent.texts, id);
-      const sentValue = sentHas ? sent.texts![id] : undefined;
-      const serverHas = Object.prototype.hasOwnProperty.call(serverTexts, id);
-      if (sentHas) {
-        if (localHas && local !== sentValue) {
-          setOwnProperty(texts, id, local!);
-          continue;
-        }
-        if (serverHas) setOwnProperty(texts, id, serverTexts[id]);
-        continue;
-      }
-      const saved =
-        Object.prototype.hasOwnProperty.call(savedTextsBefore, id) ? savedTextsBefore[id] : "";
-      if (localHas && (local ?? "") !== saved) {
-        setOwnProperty(texts, id, local!);
-        continue;
-      }
-      if (serverHas) setOwnProperty(texts, id, serverTexts[id]);
-    }
-    state.savedTexts = serverTexts;
-    state.texts = texts;
-
-    const serverVariables = copyVariables(updated.variables ?? {});
-    const variables: Record<string, string> = {};
-    const variableNames = new Set([
-      ...Object.keys(state.variables),
-      ...Object.keys(serverVariables),
-    ]);
-    for (const name of variableNames) {
-      const localHas = Object.prototype.hasOwnProperty.call(state.variables, name);
-      const local = localHas ? state.variables[name] : undefined;
-      const sentHas =
-        !!sent.variables && Object.prototype.hasOwnProperty.call(sent.variables, name);
-      const sentValue = sentHas ? sent.variables![name] : undefined;
-      const serverHas = Object.prototype.hasOwnProperty.call(serverVariables, name);
-      if (sentHas) {
-        if (localHas && local !== sentValue) {
-          setOwnProperty(variables, name, local!);
-          continue;
-        }
-        if (serverHas) setOwnProperty(variables, name, serverVariables[name]);
-        continue;
-      }
-      const localDirty =
-        localHas &&
-        (!Object.prototype.hasOwnProperty.call(savedVariablesBefore, name) ||
-          savedVariablesBefore[name] !== local);
-      if (localDirty) {
-        setOwnProperty(variables, name, local!);
-        continue;
-      }
-      if (serverHas) setOwnProperty(variables, name, serverVariables[name]);
-    }
-    state.savedVariables = serverVariables;
-    state.variables = variables;
-    pruneDocumentTexts(state);
-
-    const serverParams = { ...((updated.params ?? {}) as Record<string, unknown>) };
-    const params: Record<string, unknown> = { ...serverParams };
-    const dirtyParams = new Set<string>();
-    for (const key of state.dirtyParams) {
-      const localHas = Object.prototype.hasOwnProperty.call(state.params, key);
-      const local = localHas ? state.params[key] : undefined;
-      const sentHas =
-        !!sent.params && Object.prototype.hasOwnProperty.call(sent.params, key);
-      const sentValue = sentHas ? sent.params![key] : undefined;
-      if (sent.params && sameParamValue(sentValue, local)) continue;
-      if (localHas) params[key] = local;
-      else delete params[key];
-      dirtyParams.add(key);
-    }
-    state.params = params;
-    state.dirtyParams = dirtyParams;
-
-    if (state.dirtyModel) {
-      const confirmed =
-        sent.provider !== undefined &&
-        sent.model !== undefined &&
-        sent.provider === state.provider &&
-        sent.model === state.model;
-      if (confirmed) {
-        state.dirtyModel = false;
-        state.provider = updated.provider ?? state.provider;
-        state.model = updated.model ?? state.model;
-      }
-    } else {
-      state.provider = updated.provider ?? "";
-      state.model = updated.model ?? "";
-    }
-
-    if (state.dirtyNotes) {
-      if (sent.notes !== undefined && sent.notes === state.notes) {
-        state.dirtyNotes = false;
-        state.notes = updated.notes ?? state.notes;
-      }
-    } else {
-      state.notes = updated.notes ?? "";
-    }
-  }
-
   /** Merges a server view into a draft and shows the conflicts resolved by keeping both sides. */
   private mergeServerView(
     state: IPromptDraft,
@@ -1228,7 +1156,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return true;
-    if (!(await this.datasetDesk.saveDrafts())) return false;
+    if (!(await this.datasetDesk.saveDrafts())) {
+      this.actionError.set(
+        this.datasetDesk.saveError() ??
+          this.translate.instant("harness.promptStudio.error")
+      );
+      return false;
+    }
     const pending = pendingPatchOf(state);
     if (!pending) return true;
     return this.patch(
@@ -1362,10 +1296,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   /** Translation key of a merge notice. */
   protected noticeKey(notice: PromptStudioMergeNotice): string {
-    if (notice.kind === "variant-conflict") return "harness.promptStudio.merge.variantConflict";
-    if (notice.kind === "edit-kept") return "harness.promptStudio.merge.editKept";
-    if (notice.kind === "recovered-variant") return "harness.promptStudio.merge.recoveredVariant";
-    return "harness.promptStudio.merge.deleteReverted";
+    return promptStudioNoticeKey(notice);
+  }
+
+  /** Dismisses one dataset draft notice. */
+  protected dismissDatasetNotice(id: number): void {
+    this.datasetDesk.draftStore.dismissNotice(id);
   }
 
   /** Clears the stale notice once no local change is left to save. */
@@ -1409,12 +1345,17 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private async leavePromptForDataset(): Promise<boolean> {
     const previous = this.selectedId();
     if (!previous) return true;
-    this.datasetDesk.backupDrafts();
-    this.backupOpenDraft();
-    if (!(await this.flushPending())) return false;
-    removePromptBackup(promptStudioStorage(), previous, this.writerId);
-    if (this.selectedId() === previous) this.clearSelection();
-    return true;
+    this.leaving.set(true);
+    try {
+      this.datasetDesk.backupDrafts();
+      this.backupOpenDraft();
+      if (!(await this.flushPending())) return false;
+      removePromptBackup(promptStudioStorage(), previous, this.writerId);
+      if (this.selectedId() === previous) this.clearSelection();
+      return true;
+    } finally {
+      this.leaving.set(false);
+    }
   }
 
   /** Adds the block a data block request asked for to the open draft and saves it. */

@@ -3,16 +3,25 @@
  * @summary Affixation templates: each inline pair and each block marker fills the prefix and
  * suffix it declares, and a disabled component emits nothing.
  */
+import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { I18nParser } from "@decaf-ts/for-angular";
+import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import {
   TranslateService,
   provideTranslateParser,
   provideTranslateService,
 } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import { type PromptStudioTransport } from "../../transport/client";
+import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import {
+  fakePromptStudioTransport,
+  promptStudioDatasetView,
+  promptStudioItem,
+} from "../../testing/fake-transport";
+import { DcfHarnessPromptStudioDatasetComponent } from "../dataset/dataset.component";
 import { DcfHarnessPromptStudioAffixTemplatesComponent } from "./affix-templates.component";
 
 function translate(): void {
@@ -113,5 +122,102 @@ describe("DcfHarnessPromptStudioAffixTemplatesComponent", () => {
     expect(button?.disabled).toBe(true);
     button!.click();
     expect(picked).toEqual([]);
+  });
+});
+
+describe("affixation templates on the dataset page", () => {
+  let page: ComponentFixture<DcfHarnessPromptStudioDatasetComponent>;
+  let transport: ReturnType<typeof fakePromptStudioTransport>;
+
+  const mountPage = async (): Promise<HTMLElement> => {
+    TestBed.resetTestingModule();
+    transport = fakePromptStudioTransport({
+      datasetViews: {
+        d1: promptStudioDatasetView({
+          id: "d1",
+          name: "Tickets",
+          prefix: "",
+          suffix: "",
+          items: [promptStudioItem({ id: "i1", datasetId: "d1", order: 0, text: "greeting" })],
+        }),
+      },
+    });
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessPromptStudioDatasetComponent],
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
+      ],
+    });
+    NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+    translate();
+    page = TestBed.createComponent(DcfHarnessPromptStudioDatasetComponent);
+    document.body.appendChild(page.nativeElement);
+    page.componentRef.setInput("dataset", await (transport as unknown as PromptStudioTransport).getDataset("d1"));
+    page.detectChanges();
+    await vi.waitFor(() => {
+      page.detectChanges();
+      expect(
+        (page.nativeElement as HTMLElement).querySelector('[data-testid="prompt-studio-dataset-title"]')
+      ).not.toBeNull();
+    }, 4000);
+    return page.nativeElement as HTMLElement;
+  };
+
+  afterEach(() => {
+    page?.destroy();
+    page = undefined as never;
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it("[C9] the dataset page fills prefix and suffix from an inline template and stores them", async () => {
+    const host = await mountPage();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-affix-double-curly"] button')!.click();
+    page.detectChanges();
+    await vi.waitFor(() => {
+      page.detectChanges();
+      expect(
+        host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-prefix"] input')!.value
+      ).toBe("{{");
+    }, 4000);
+    expect(
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-dataset-suffix"] input')!.value
+    ).toBe("}}");
+    await vi.waitFor(() => {
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ prefix: "{{" })
+      );
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ suffix: "}}" })
+      );
+    }, 4000);
+    expect(
+      host.querySelector('[data-testid="prompt-studio-dataset-preview"]')?.textContent?.trim()
+    ).toBe("{{greeting}}");
+  });
+
+  it("[C10] the dataset page fills prefix and suffix from a block template and stores them", async () => {
+    const host = await mountPage();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-affix-quoted"] button')!.click();
+    page.detectChanges();
+    await vi.waitFor(() => {
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ prefix: '"""\n' })
+      );
+      expect(transport["patchDataset"]).toHaveBeenCalledWith(
+        "d1",
+        expect.objectContaining({ suffix: '\n"""' })
+      );
+    }, 4000);
+    await vi.waitFor(() => {
+      page.detectChanges();
+      expect(
+        host.querySelector('[data-testid="prompt-studio-dataset-preview"]')?.textContent?.trim()
+      ).toBe('"""\ngreeting\n"""');
+    }, 4000);
   });
 });

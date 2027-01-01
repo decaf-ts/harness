@@ -221,6 +221,22 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
     return this.datasets().find((dataset) => dataset.id === block.datasetId) ?? null;
   }
 
+  /**
+   * Active variant or item id of a block: for a data block the first remaining item is used when
+   * the stored active item no longer exists in the dataset.
+   */
+  protected activeIdOf(block: PromptStudioBlock): string {
+    if (block.kind !== "data") return block.activeId;
+    const dataset = this.datasetOf(block);
+    if (!dataset) return block.activeId;
+    const items = [...(dataset.items ?? [])].sort(
+      (left, right) => left.order - right.order || left.id.localeCompare(right.id)
+    );
+    return items.some((item) => item.id === block.activeId)
+      ? block.activeId
+      : items[0]?.id ?? block.activeId;
+  }
+
   /** Estimated tokens of the composed message. */
   protected readonly tokens = computed(() => estimateContent(this.composedText()));
 

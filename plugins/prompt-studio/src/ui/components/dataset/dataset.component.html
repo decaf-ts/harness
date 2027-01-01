@@ -43,6 +43,28 @@
     @if (actionError()) {
       <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dataset-error">{{ actionError() }}</p>
     }
+    @if (notices().length) {
+      <div class="flex flex-col gap-2" data-testid="prompt-studio-dataset-notices">
+        @for (row of notices(); track row.id) {
+          <div
+            [class]="resolvedTheme().alert + ' flex items-center justify-between gap-2'"
+            role="status"
+            data-testid="prompt-studio-dataset-notice"
+            [attr.data-kind]="row.notice.kind"
+          >
+            <span>{{ noticeKey(row.notice) | translate }}</span>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              label="harness.promptStudio.merge.dismiss"
+              data-testid="prompt-studio-dataset-notice-dismiss"
+              (clickEvent)="dismissNotice(row.id)"
+            ></ngx-decaf-button>
+          </div>
+        }
+      </div>
+    }
 
     <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row">
       <div [class]="resolvedTheme().column">
@@ -212,7 +234,7 @@
                 <span
                   [class]="resolvedTheme().itemTitle"
                   [attr.data-testid]="'prompt-studio-dataset-item-name-' + item.id"
-                  >{{ nameOf(item, index) }}</span
+                  >{{ nameOf(item) }}</span
                 >
                 @if (item.version > 1) {
                   <span
@@ -231,7 +253,7 @@
                     type="button"
                     [unstyled]="true"
                     [className]="resolvedTheme().iconButton"
-                    [ariaLabel]="('harness.promptStudio.dataset.duplicateItem' | translate) + ' ' + nameOf(item, index)"
+                    [ariaLabel]="('harness.promptStudio.dataset.duplicateItem' | translate) + ' ' + nameOf(item)"
                     [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.duplicateItem' | translate), limit: 0, position: 'bottom' }"
                     [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-dataset-item-duplicate-' + item.id"
@@ -243,7 +265,7 @@
                     type="button"
                     [unstyled]="true"
                     [className]="resolvedTheme().iconButton"
-                    [ariaLabel]="('harness.promptStudio.dataset.renameItem' | translate) + ' ' + nameOf(item, index)"
+                    [ariaLabel]="('harness.promptStudio.dataset.renameItem' | translate) + ' ' + nameOf(item)"
                     [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.renameItem' | translate), limit: 0, position: 'bottom' }"
                     [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-dataset-item-rename-' + item.id"
@@ -255,7 +277,7 @@
                     type="button"
                     [unstyled]="true"
                     [className]="resolvedTheme().iconButton"
-                    [ariaLabel]="('harness.promptStudio.dataset.deleteItem' | translate) + ' ' + nameOf(item, index)"
+                    [ariaLabel]="('harness.promptStudio.dataset.deleteItem' | translate) + ' ' + nameOf(item)"
                     [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.deleteItem' | translate), limit: 0, position: 'bottom' }"
                     [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-dataset-item-delete-' + item.id"

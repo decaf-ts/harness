@@ -28,26 +28,50 @@ export interface PromptStudioDocumentParts {
   variables: Record<string, string>;
 }
 
-/** What the three-way merge had to resolve without losing data. */
+/** What a merge or replay resolved without losing data. */
 export type PromptStudioMergeNoticeKind =
   | "variant-conflict"
   | "edit-kept"
   | "delete-reverted"
-  | "recovered-variant";
+  | "recovered-variant"
+  | "item-conflict"
+  | "affix-conflict";
 
-/** One conflict resolved by the merge, shown to the person as a notice. */
+/** One conflict resolved by a merge or a dataset replay, shown to the person as a notice. */
 export interface PromptStudioMergeNotice {
   /** `variant-conflict`: both sides edited the same variant text; `edit-kept`: an edit from
    * this tab beat a delete made elsewhere; `delete-reverted`: a delete made here was reverted by
    * an edit made elsewhere; `recovered-variant`: an unsaved draft was replayed over a server
-   * document changed elsewhere and its text was kept as a non-active variant. */
+   * document changed elsewhere and its text was kept as a non-active variant; `item-conflict`:
+   * a stale dataset item edit was kept as a new version beside the other tab's text;
+   * `affix-conflict`: another tab changed the dataset prefix or suffix meanwhile, so the stored
+   * value was kept instead of overwriting it. */
   readonly kind: PromptStudioMergeNoticeKind;
-  /** Block whose variant or presence was resolved. */
-  readonly blockId: string;
+  /** Block whose variant or presence was resolved (prompt document notices). */
+  readonly blockId?: string;
   /** Variant edited on both sides or deleted against an edit, when the block itself survived. */
   readonly variantId?: string;
   /** New non-active variant that keeps the server text of a variant text conflict. */
   readonly newVariantId?: string;
+  /** Dataset whose item or affix conflicted (dataset notices). */
+  readonly datasetId?: string;
+  /** Item whose stale text was kept as a new version (dataset notices). */
+  readonly itemId?: string;
+}
+
+/**
+ * @description Translation key of one merge or replay notice
+ * @param {PromptStudioMergeNotice} notice - the notice shown on screen.
+ * @return {string} the i18n key of its text.
+ * @function promptStudioNoticeKey
+ */
+export function promptStudioNoticeKey(notice: PromptStudioMergeNotice): string {
+  if (notice.kind === "variant-conflict") return "harness.promptStudio.merge.variantConflict";
+  if (notice.kind === "edit-kept") return "harness.promptStudio.merge.editKept";
+  if (notice.kind === "recovered-variant") return "harness.promptStudio.merge.recoveredVariant";
+  if (notice.kind === "item-conflict") return "harness.promptStudio.merge.itemConflict";
+  if (notice.kind === "affix-conflict") return "harness.promptStudio.merge.affixConflict";
+  return "harness.promptStudio.merge.deleteReverted";
 }
 
 /** Merged document with the conflicts resolved on the way. */

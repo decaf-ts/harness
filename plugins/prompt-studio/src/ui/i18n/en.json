@@ -60,7 +60,9 @@
         "editKept": "A block another tab deleted was kept because you edited it.",
         "deleteReverted": "A block you deleted was kept because another tab edited it.",
         "dismiss": "Dismiss",
-        "recoveredVariant": "Unsaved text recovered from a draft was kept as a new variant."
+        "recoveredVariant": "Unsaved text recovered from a draft was kept as a new variant.",
+        "itemConflict": "Another tab changed the same item at the same time. Your text was kept as a new version.",
+        "affixConflict": "Another tab changed the prefix or suffix at the same time. The stored value is shown."
       },
       "generate": "Generate",
       "generating": "Generating…",

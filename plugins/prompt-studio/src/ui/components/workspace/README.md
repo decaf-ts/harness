@@ -173,3 +173,16 @@ variants, kept entry on failed replay save). Run:
   `PromptStudio` update source of the open prompt.
 - Renaming a dataset on its page refreshes the side menu list and the cached dataset views so data
   blocks show the new name; deleting the open dataset clears the page and returns to the list.
+
+## Datasets draft (spec 3 fixes)
+
+- The workspace desk (`PromptStudioDatasetDesk`) delegates every dataset draft, save, backup,
+  keepalive and replay to `PromptStudioDatasetDrafts` (`workspace/dataset-drafts.ts`), the same
+  owner the dataset page uses through its `draftStore` input. Item saves send `baseVersion` and
+  `baseUpdatedAt`; dataset prefix/suffix saves send `baseUpdatedAt` and a stale base gets `409`.
+  The dataset page and the workspace share notices (`item-conflict`, `affix-conflict`) and a
+  failed save or backup keeps the draft and blocks leaving while the save is in flight.
+- Data block edits from the prompt workspace go through the same store; the workspace keeps
+  `leaving` locks on the editor and dataset page while a leave is in flight, refreshes dataset
+  views on update events (including renames from the side menu) and replays backups against the
+  fresh server view.

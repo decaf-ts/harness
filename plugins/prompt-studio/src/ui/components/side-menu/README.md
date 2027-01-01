@@ -38,3 +38,7 @@ Project select, search field, prompts and datasets of the chosen project. Compos
 - Dataset rows have Rename and Delete in the row menu (no Duplicate): Rename sends
   `patchDataset(id, { name })`, Delete asks confirmation and sends `deleteDataset(id)`; both emit
   `changedEvent` after success.
+
+- Renaming a dataset opens the shared rename modal titled "Rename dataset" (prompts keep "Rename
+  prompt"); after the rename the owner refreshes the loaded prompt views so data blocks show the
+  new dataset name.

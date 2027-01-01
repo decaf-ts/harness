@@ -151,6 +151,7 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     await openMenu("p1");
     byTestId("prompt-studio-prompt-menu-rename")!.click();
     fixture.detectChanges();
+    expect(document.body.textContent).toContain("Rename prompt");
     const renameInput = host().querySelector<HTMLInputElement>(
       '[data-testid="prompt-studio-rename-input"] input'
     )!;
@@ -171,6 +172,7 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     await openMenu("p1");
     byTestId("prompt-studio-prompt-menu-rename")!.click();
     fixture.detectChanges();
+    expect(document.body.textContent).toContain("Rename prompt");
     const renameInput = host().querySelector<HTMLInputElement>(
       '[data-testid="prompt-studio-rename-input"] input'
     )!;
@@ -235,6 +237,8 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     );
     byTestId("prompt-studio-prompt-menu-rename")!.click();
     fixture.detectChanges();
+    expect(document.body.textContent).toContain("Rename dataset");
+    expect(document.body.textContent).not.toContain("Rename prompt");
     const renameInput = host().querySelector<HTMLInputElement>(
       '[data-testid="prompt-studio-rename-input"] input'
     )!;

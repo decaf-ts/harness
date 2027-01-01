@@ -35,7 +35,7 @@ export const harnessPromptStudioVariantBarTheme = {
     "inline-flex min-w-0 items-center rounded-full border border-[var(--dcf-harness-color-border)]",
   chip: "inline-flex min-w-0 items-center gap-1 rounded-full px-2 py-1 text-xs text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   chipActive:
-    "bg-[var(--dcf-harness-color-primary-tint)] font-medium text-[var(--dcf-harness-fg)]",
+    "bg-[var(--dcf-harness-accent-weak)] font-medium text-[var(--dcf-harness-fg)]",
   version: "text-[var(--dcf-harness-fg-muted)]",
   menuTrigger:
     "inline-flex size-[calc(var(--dcf-control-height)*0.75)] items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",

@@ -60,7 +60,9 @@
         "editKept": "Um bloco excluído por outra aba foi mantido porque você o editou.",
         "deleteReverted": "Um bloco que você excluiu foi mantido porque outra aba o editou.",
         "dismiss": "Dispensar",
-        "recoveredVariant": "Texto não salvo recuperado de um rascunho foi mantido como uma nova variante."
+        "recoveredVariant": "Texto não salvo recuperado de um rascunho foi mantido como uma nova variante.",
+        "itemConflict": "Outra aba alterou o mesmo item ao mesmo tempo. Seu texto foi mantido como uma nova versão.",
+        "affixConflict": "Outra aba alterou o prefixo ou o sufixo ao mesmo tempo. O valor armazenado está sendo mostrado."
       },
       "generate": "Gerar",
       "generating": "Gerando…",

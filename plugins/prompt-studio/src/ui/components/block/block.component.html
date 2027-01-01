@@ -130,11 +130,11 @@
                   [unstyled]="true"
                   [className]="
                     'inline-flex min-w-0 items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]' +
-                    (item.id === block().activeId
-                      ? ' bg-[var(--dcf-harness-color-primary-tint)] font-medium'
+                    (item.id === resolvedActiveId()
+                      ? ' border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-accent-weak)] font-medium text-[var(--dcf-harness-fg)]'
                       : '')
                   "
-                  [ariaPressed]="item.id === block().activeId"
+                  [ariaPressed]="item.id === resolvedActiveId()"
                   [disabled]="disabled()"
                   [attr.data-testid]="'prompt-studio-data-item-' + block().id + '-' + item.id"
                   (clickEvent)="selectDataItem(item.id)"
@@ -148,8 +148,9 @@
             }}</p>
             <ngx-decaf-harness-text-editor
               [value]="activeItemText()"
-              [documentId]="block().id + ':' + block().activeId"
+              [documentId]="documentId()"
               language="plain"
+              [extensions]="dataExtensions()"
               [ariaLabel]="('harness.promptStudio.block.dataTextLabel' | translate) + ' ' + blockLabel()"
               [placeholder]="'harness.promptStudio.dataset.dataPlaceholder' | translate"
               height="sm"

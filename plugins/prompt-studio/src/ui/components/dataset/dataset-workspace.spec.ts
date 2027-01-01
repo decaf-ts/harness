@@ -283,4 +283,37 @@ describe("workspace datasets", () => {
       ).toBe("Support")
     );
   });
+
+  it("[C43] renaming a dataset from the side menu updates the open prompt's data block", async () => {
+    await mount();
+    await openPrompt();
+    const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Tickets")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="menu"] button')!.click();
+    fixture.detectChanges();
+    await until(() =>
+      expect(host().querySelector('[data-testid="prompt-studio-prompt-menu-rename"]')).not.toBeNull()
+    );
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-prompt-menu-rename"]')!.click();
+    fixture.detectChanges();
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-rename-input"] input'
+    )!;
+    await until(() => expect(input.value).toBe("Tickets"));
+    input.value = "Support";
+    input.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    host()
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-rename-save"] button')!
+      .click();
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith("d1", { name: "Support" })
+    );
+    await until(() =>
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-dataset-data-block"]')?.textContent?.trim()
+      ).toBe("Support")
+    );
+  });
 });

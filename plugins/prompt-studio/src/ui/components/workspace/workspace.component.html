@@ -33,6 +33,8 @@
         <ngx-decaf-harness-prompt-studio-dataset
           [dataset]="selectedDataset"
           [writerId]="writerId"
+          [draftStore]="datasetDesk.draftStore"
+          [disabled]="leaving() || datasetDesk.leaving()"
           (changedEvent)="datasetDesk.changed()"
           (deletedEvent)="datasetDesk.deleted($event)"
           (openPromptEvent)="openPrompt($event)"
@@ -94,6 +96,28 @@
           }
         </div>
       }
+      @if (datasetNotices().length) {
+        <div class="flex flex-col gap-2" data-testid="prompt-studio-dataset-notices">
+          @for (row of datasetNotices(); track row.id) {
+            <div
+              [class]="resolvedTheme().notice + ' flex items-center justify-between gap-2'"
+              role="status"
+              data-testid="prompt-studio-merge-notice"
+              [attr.data-kind]="row.notice.kind"
+            >
+              <span>{{ noticeKey(row.notice) | translate }}</span>
+              <ngx-decaf-button
+                type="button"
+                fill="clear"
+                size="small"
+                label="harness.promptStudio.merge.dismiss"
+                data-testid="prompt-studio-merge-notice-dismiss"
+                (clickEvent)="dismissDatasetNotice(row.id)"
+              ></ngx-decaf-button>
+            </div>
+          }
+        </div>
+      }
       @if (actionError()) {
         <p [class]="resolvedTheme().alert" role="alert" data-testid="prompt-studio-action-error">
           {{ actionError() }}
@@ -107,7 +131,7 @@
         [messages]="current.messages"
         [texts]="modelBarTexts()"
         [variables]="resolvedVariables()"
-        [disabled]="switching()"
+        [disabled]="switching() || leaving()"
         (modelChange)="handleModelChange($event)"
         (paramsChange)="handleParamsChange($event)"
       ></ngx-decaf-harness-prompt-studio-model-bar>
@@ -124,7 +148,7 @@
         [unpricedCount]="unpricedCount()"
         [evaluatorCount]="current.evaluatorCount"
         [saving]="saving()"
-        [disabled]="switching()"
+        [disabled]="switching() || leaving()"
         (textChange)="handleTextChange($event)"
         (messagesChange)="handleMessagesChange($event)"
         (addVariantEvent)="handleAddVariant($event)"
@@ -132,7 +156,7 @@
         (clearVariantEvent)="handleClearVariant($event)"
         (addDataRequestEvent)="handleAddDataRequest($event)"
         (openDatasetEvent)="datasetDesk.open($event)"
-        (dataTextChange)="datasetDesk.changeText($event)"
+        (dataTextChange)="handleDataTextChange($event)"
         (executeAllEvent)="datasetDesk.executeAll($event.blockId)"
         (variableChangeEvent)="handleVariableChange($event)"
         (openProjectEvent)="projectPanelOpen.set(true)"

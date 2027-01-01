@@ -20,3 +20,6 @@ per-chip menu (History until spec 4, Rename, Clear, Duplicate, Delete) and `+` t
 
 `variant-bar.component.spec.ts` proves C14, C15, C16, C17, C19, C20 and C25. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/variant-bar/*.spec.ts'`.
+
+- The active chip uses the accent-weak token (`bg-[var(--dcf-harness-accent-weak)]`) in light and
+  dark, never the opaque `--dcf-harness-color-primary-tint` surface.

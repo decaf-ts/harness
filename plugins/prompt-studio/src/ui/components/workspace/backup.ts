@@ -380,13 +380,24 @@ function normalizeParts(parts: PromptStudioDocumentParts): PromptStudioDocumentP
   };
 }
 
-/** One item draft of a dataset backup: its text and the head version it was based on. */
+/**
+ * One item of a dataset backup: its text, the head version and the item `updatedAt` it was based
+ * on. Only the items that differ from the server are stored (the base side keeps the head the
+ * draft was based on; the local side keeps the draft text).
+ */
 export interface IPromptStudioDatasetBackupItem {
   readonly text: string;
   readonly version: number;
+  /** `updatedAt` of the item the draft was based on; absent in entries of older builds. */
+  readonly updatedAt?: number;
 }
 
-/** Draft of a dataset as a backup stores it: name, affix and item texts with their versions. */
+/**
+ * Draft of a dataset as a backup stores it: name, affix and only the dirty item texts with
+ * their base versions. Storing only dirty items keeps a large dataset (500 items of up to
+ * 200000 characters) within the `localStorage` quota; the base affix and the local affix stay
+ * distinct so a failed affix save can be replayed.
+ */
 export interface IPromptStudioDatasetDraftState {
   readonly name: string;
   readonly prefix: string;
@@ -398,9 +409,9 @@ export interface IPromptStudioDatasetDraftState {
 export interface IPromptStudioDatasetBackup {
   readonly datasetId: string;
   readonly writerId: string;
-  /** Last dataset content confirmed by the server (merge base). */
+  /** Last dataset content confirmed by the server (merge base) of the dirty entities. */
   readonly base: IPromptStudioDatasetDraftState;
-  /** Local draft when the page was left. */
+  /** Local draft of the dirty entities when the page was left. */
   readonly local: IPromptStudioDatasetDraftState;
 }
 
@@ -462,7 +473,12 @@ function normalizeDatasetDraft(value: unknown): IPromptStudioDatasetDraftState |
     if (!item || typeof item !== "object") return null;
     const row = item as Partial<IPromptStudioDatasetBackupItem>;
     if (typeof row.text !== "string" || typeof row.version !== "number") return null;
-    setOwnProperty(items, id, { text: row.text, version: row.version });
+    if (row.updatedAt !== undefined && typeof row.updatedAt !== "number") return null;
+    setOwnProperty(items, id, {
+      text: row.text,
+      version: row.version,
+      ...(row.updatedAt !== undefined ? { updatedAt: row.updatedAt } : {}),
+    });
   }
   return { name: state.name, prefix: state.prefix, suffix: state.suffix, items };
 }

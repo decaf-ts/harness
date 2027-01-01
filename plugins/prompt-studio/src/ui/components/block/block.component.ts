@@ -197,6 +197,8 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   protected readonly suggestionActive = signal(0);
   /** Extra CodeMirror extensions, loaded on demand. */
   protected readonly editorExtensions = signal<Extension[]>([]);
+  /** Save-shortcut extensions of a data block item editor (no variable scanning: items are literal). */
+  protected readonly dataExtensions = signal<Extension[]>([]);
 
   private variableExtensions: PromptStudioVariableExtensions | null = null;
   private lastHoverKey = "";
@@ -205,8 +207,22 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
 
   /** Active variant id of a text block. */
   protected readonly activeId = computed(() => this.block().activeId);
-  /** Editor document identity: a new variant starts a new undo history. */
-  protected readonly documentId = computed(() => `${this.block().id}:${this.activeId()}`);
+  /**
+   * Active item id of a data block: the stored id when the dataset still has that item, else the
+   * first remaining item (an item deleted with "Delete all items" or an unset active id).
+   */
+  protected readonly resolvedActiveId = computed(() => {
+    const items = this.datasetItems();
+    const id = this.block().activeId;
+    if (items.some((item) => item.id === id)) return id;
+    return items[0]?.id ?? "";
+  });
+  /** Editor document identity: a new variant or item starts a new undo history. */
+  protected readonly documentId = computed(() =>
+    this.block().kind === "data"
+      ? `${this.block().id}:${this.resolvedActiveId()}`
+      : `${this.block().id}:${this.activeId()}`
+  );
 
   /** Resolved variable values: the prompt scope wins over the project scope. */
   private readonly values = computed(
@@ -227,7 +243,7 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
 
   /** Latest text of the active item of a data block. */
   protected readonly activeItemText = computed(() => {
-    const id = this.activeId();
+    const id = this.resolvedActiveId();
     const draft = this.itemTexts()[id];
     if (draft !== undefined) return draft;
     return this.datasetItems().find((item) => item.id === id)?.text ?? "";
@@ -281,6 +297,29 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   };
 
   constructor() {
+    void import("@codemirror/view")
+      .then(({ keymap }) => {
+        if (this.destroyed) return;
+        this.dataExtensions.set([
+          keymap.of([
+            {
+              key: "Mod-Enter",
+              run: () => {
+                if (!this.disabled()) this.saveEvent.emit();
+                return true;
+              },
+            },
+            {
+              key: "Shift-Mod-Enter",
+              run: () => {
+                if (!this.disabled()) this.saveEvent.emit();
+                return true;
+              },
+            },
+          ]),
+        ]);
+      })
+      .catch(() => undefined);
     void promptStudioVariableExtensions(this.variableSource).then((built) => {
       if (this.destroyed) return;
       this.variableExtensions = built;
@@ -353,7 +392,9 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   protected handleText(value: string): void {
     if (this.disabled()) return;
     if (this.block().kind === "data") {
-      this.dataTextChange.emit({ itemId: this.activeId(), value });
+      const itemId = this.resolvedActiveId();
+      if (!itemId) return;
+      this.dataTextChange.emit({ itemId, value });
       return;
     }
     this.textChange.emit({ id: this.activeId(), value });

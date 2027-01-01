@@ -309,3 +309,140 @@ export function promptDocumentPatch(state: IPromptDraft): Record<string, unknown
     variables: copyVariables(state.variables),
   };
 }
+
+/**
+ * Applies a server answer to a prompt draft. The revision always advances. The last
+ * server-confirmed document (`savedMessages`, `savedTexts`, `savedVariables`) takes what the
+ * answer holds, and the local document keeps every value that differs from what the request
+ * carried: a local change made while the request was in flight, or a local draft the request did
+ * not carry, is never dropped.
+ * @param {IPromptDraft} state - the prompt draft to update.
+ * @param {PromptStudioPromptView} updated - the server view answered by the PATCH.
+ * @param {ISentPatch} sent - what the PATCH carried when it was sent.
+ * @return {void}
+ * @function applyServerAnswer
+ */
+export function applyServerAnswer(
+  state: IPromptDraft,
+  updated: PromptStudioPromptView,
+  sent: ISentPatch
+): void {
+  const savedMessagesBefore = state.savedMessages;
+  const savedTextsBefore = state.savedTexts;
+  const savedVariablesBefore = state.savedVariables;
+  state.view = updated;
+  state.revision = updated.revision;
+
+  const serverMessages = cloneMessages(updated.messages ?? []);
+  if (sent.messages !== undefined) {
+    if (sameParamValue(state.messages, sent.messages)) state.messages = serverMessages;
+  } else if (sameParamValue(state.messages, savedMessagesBefore)) {
+    state.messages = serverMessages;
+  }
+  state.savedMessages = serverMessages;
+
+  const serverTexts = copyVariables(updated.texts ?? {});
+  const texts: Record<string, string> = {};
+  const textIds = new Set([...Object.keys(state.texts), ...Object.keys(serverTexts)]);
+  for (const id of textIds) {
+    const localHas = Object.prototype.hasOwnProperty.call(state.texts, id);
+    const local = localHas ? state.texts[id] : undefined;
+    const sentHas = !!sent.texts && Object.prototype.hasOwnProperty.call(sent.texts, id);
+    const sentValue = sentHas ? sent.texts![id] : undefined;
+    const serverHas = Object.prototype.hasOwnProperty.call(serverTexts, id);
+    if (sentHas) {
+      if (localHas && local !== sentValue) {
+        setOwnProperty(texts, id, local!);
+        continue;
+      }
+      if (serverHas) setOwnProperty(texts, id, serverTexts[id]);
+      continue;
+    }
+    const saved =
+      Object.prototype.hasOwnProperty.call(savedTextsBefore, id) ? savedTextsBefore[id] : "";
+    if (localHas && (local ?? "") !== saved) {
+      setOwnProperty(texts, id, local!);
+      continue;
+    }
+    if (serverHas) setOwnProperty(texts, id, serverTexts[id]);
+  }
+  state.savedTexts = serverTexts;
+  state.texts = texts;
+
+  const serverVariables = copyVariables(updated.variables ?? {});
+  const variables: Record<string, string> = {};
+  const variableNames = new Set([
+    ...Object.keys(state.variables),
+    ...Object.keys(serverVariables),
+  ]);
+  for (const name of variableNames) {
+    const localHas = Object.prototype.hasOwnProperty.call(state.variables, name);
+    const local = localHas ? state.variables[name] : undefined;
+    const sentHas =
+      !!sent.variables && Object.prototype.hasOwnProperty.call(sent.variables, name);
+    const sentValue = sentHas ? sent.variables![name] : undefined;
+    const serverHas = Object.prototype.hasOwnProperty.call(serverVariables, name);
+    if (sentHas) {
+      if (localHas && local !== sentValue) {
+        setOwnProperty(variables, name, local!);
+        continue;
+      }
+      if (serverHas) setOwnProperty(variables, name, serverVariables[name]);
+      continue;
+    }
+    const localDirty =
+      localHas &&
+      (!Object.prototype.hasOwnProperty.call(savedVariablesBefore, name) ||
+        savedVariablesBefore[name] !== local);
+    if (localDirty) {
+      setOwnProperty(variables, name, local!);
+      continue;
+    }
+    if (serverHas) setOwnProperty(variables, name, serverVariables[name]);
+  }
+  state.savedVariables = serverVariables;
+  state.variables = variables;
+  pruneDocumentTexts(state);
+
+  const serverParams = { ...((updated.params ?? {}) as Record<string, unknown>) };
+  const params: Record<string, unknown> = { ...serverParams };
+  const dirtyParams = new Set<string>();
+  for (const key of state.dirtyParams) {
+    const localHas = Object.prototype.hasOwnProperty.call(state.params, key);
+    const local = localHas ? state.params[key] : undefined;
+    const sentHas =
+      !!sent.params && Object.prototype.hasOwnProperty.call(sent.params, key);
+    const sentValue = sentHas ? sent.params![key] : undefined;
+    if (sent.params && sameParamValue(sentValue, local)) continue;
+    if (localHas) params[key] = local;
+    else delete params[key];
+    dirtyParams.add(key);
+  }
+  state.params = params;
+  state.dirtyParams = dirtyParams;
+
+  if (state.dirtyModel) {
+    const confirmed =
+      sent.provider !== undefined &&
+      sent.model !== undefined &&
+      sent.provider === state.provider &&
+      sent.model === state.model;
+    if (confirmed) {
+      state.dirtyModel = false;
+      state.provider = updated.provider ?? state.provider;
+      state.model = updated.model ?? state.model;
+    }
+  } else {
+    state.provider = updated.provider ?? "";
+    state.model = updated.model ?? "";
+  }
+
+  if (state.dirtyNotes) {
+    if (sent.notes !== undefined && sent.notes === state.notes) {
+      state.dirtyNotes = false;
+      state.notes = updated.notes ?? state.notes;
+    }
+  } else {
+    state.notes = updated.notes ?? "";
+  }
+}

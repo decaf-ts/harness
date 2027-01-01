@@ -128,7 +128,7 @@
 
   <ngx-decaf-harness-modal
     [open]="renameOpen()"
-    [title]="'harness.promptStudio.renameTitle' | translate"
+    [title]="((renameTarget()?.kind === 'dataset' ? 'harness.promptStudio.dataset.renameTitle' : 'harness.promptStudio.renameTitle') | translate)"
     size="small"
     data-testid="prompt-studio-rename-modal"
     (openChange)="renameOpen.set($event)"

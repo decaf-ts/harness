@@ -2,13 +2,15 @@
  * @module harness-prompt-studio/ui/components/workspace/datasets
  * @description Dataset and data block state of the Prompt Studio workspace: the dataset page
  * (open, create, delete, leave), the dataset views of the data blocks of the open prompt, the
- * edited item texts with their backups, the select dataset window and batch actions.
+ * select dataset window and batch actions.
  * @summary One owner of the dataset state; the workspace supplies callbacks to its own prompt
- * state (save, apply a new data block, reload completions). Edited item texts are saved with the
- * item version as base, so two tabs editing the same item keep both texts; leaving writes a local
- * backup per dataset and replays it when the prompt or dataset opens again.
+ * state (save, apply a new data block, reload completions). All dataset text drafts (item texts
+ * and affix) live in `PromptStudioDatasetDrafts`, shared with the dataset page component: item
+ * saves carry the head version and `updatedAt` as base, affix saves carry the dataset `updatedAt`,
+ * leaving flushes until no draft differs, and views are always re-read when a prompt opens or
+ * another tab may have changed a dataset.
  */
-import { signal } from "@angular/core";
+import { computed, signal } from "@angular/core";
 import type { WritableSignal } from "@angular/core";
 import type { Router } from "@angular/router";
 import type { TranslateService } from "@ngx-translate/core";
@@ -22,13 +24,8 @@ import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import type { PromptStudioTransport } from "../../transport/client";
 import type { DcfHarnessPromptStudioDatasetComponent } from "../dataset/dataset.component";
-import {
-  promptStudioStorage,
-  readDatasetBackups,
-  removeDatasetBackup,
-  writeDatasetBackup,
-} from "./backup";
-import type { IPromptStudioDatasetDraftState } from "./backup";
+import { removeDatasetBackup, promptStudioStorage } from "./backup";
+import { PromptStudioDatasetDrafts } from "./dataset-drafts";
 import type { IPromptDraft } from "./document";
 
 /** Role and place of a data block requested by the editor. */
@@ -83,16 +80,19 @@ export function dataDatasetIds(messages: readonly PromptStudioMessage[]): string
  * @category Harness UI
  */
 export class PromptStudioDatasetDesk {
+  /** One draft and save owner of dataset item texts and affixes, shared with the dataset page. */
+  readonly draftStore: PromptStudioDatasetDrafts;
   /** Dataset open on its page; empty while a prompt or the list is shown. */
   readonly selectedDatasetId = signal("");
-  /** Dataset page view of the open dataset. */
-  readonly datasetView = signal<PromptStudioDatasetView | null>(null);
+  /** Dataset page view of the open dataset, read from the shared draft store. */
+  readonly datasetView = computed<PromptStudioDatasetView | null>(() => {
+    const id = this.selectedDatasetId();
+    return id ? this.draftStore.views()[id] ?? null : null;
+  });
   /** Whether the dataset of the address does not exist. */
   readonly datasetNotFound = signal(false);
-  /** Dataset views loaded for the data blocks of the open prompt. */
-  readonly views = signal<Record<string, PromptStudioDatasetView>>({});
-  /** Item text drafts edited from data blocks, by item id. */
-  readonly drafts = signal<Record<string, string>>({});
+  /** Whether the dataset page is leaving (its fields are locked while it flushes). */
+  readonly leaving = signal(false);
   /** Pending request of a new data block. */
   readonly request = signal<IPromptStudioDataRequest | null>(null);
   /** Dataset chosen in the select dataset window. */
@@ -100,24 +100,48 @@ export class PromptStudioDatasetDesk {
   /** Refusal shown in the select dataset window. */
   readonly selectError = signal<string | null>(null);
 
-  /** Base versions to send for replayed data item drafts. */
-  private readonly replayBaseVersions = new Map<string, number>();
+  /** Shared draft store. */
+  constructor(private readonly host: IPromptStudioDatasetHost) {
+    this.draftStore = new PromptStudioDatasetDrafts({
+      transport: host.transport,
+      translate: host.translate,
+      writerId: () => host.writerId,
+    });
+  }
 
-  constructor(private readonly host: IPromptStudioDatasetHost) {}
+  /** Dataset views as a map, for the workspace (item texts and affix of data blocks). */
+  get views() {
+    return this.draftStore.views;
+  }
+
+  /** Item text drafts edited from data blocks, by item id. */
+  get drafts() {
+    return this.draftStore.drafts;
+  }
+
+  /** Last dataset save error. */
+  get saveError() {
+    return this.draftStore.error;
+  }
+
+  /** Whether a dataset text save is in flight. */
+  get saving() {
+    return this.draftStore.saving;
+  }
 
   /** Dataset views as a list, for the editor and the preview. */
   list(): PromptStudioDatasetView[] {
-    return Object.values(this.views());
+    return Object.values(this.draftStore.views());
   }
 
   /** Item ids whose draft differs from the stored text, for the dirty variants list. */
   dirtyIds(): string[] {
-    const ids: string[] = [];
-    for (const [itemId, draft] of Object.entries(this.drafts())) {
-      const item = this.findItem(itemId);
-      if (item && draft !== (item.text ?? "")) ids.push(itemId);
-    }
-    return ids;
+    return this.draftStore.dirtyItemIds();
+  }
+
+  /** Whether any dataset text draft differs from the server. */
+  hasDirty(): boolean {
+    return this.draftStore.hasDirty();
   }
 
   /** Sorted items of a view. */
@@ -127,34 +151,19 @@ export class PromptStudioDatasetDesk {
 
   /** Item of any loaded dataset or of the open dataset page, by id. */
   findItem(itemId: string): PromptStudioItemView | undefined {
-    for (const view of [...Object.values(this.views()), this.datasetView()]) {
-      const item = view?.items?.find((entry) => entry.id === itemId);
-      if (item) return item;
-    }
-    return undefined;
-  }
-
-  /** Applies a saved item to every loaded view. */
-  private applyItem(itemId: string, updated: PromptStudioItemView): void {
-    const replace = (view: PromptStudioDatasetView): PromptStudioDatasetView => ({
-      ...view,
-      items: (view.items ?? []).map((entry) => (entry.id === itemId ? { ...entry, ...updated } : entry)),
-    });
-    this.views.update((rows) =>
-      Object.fromEntries(Object.entries(rows).map(([id, view]) => [id, replace(view)]))
-    );
-    const open = this.datasetView();
-    if (open) this.datasetView.set(replace(open));
+    return this.draftStore.item(itemId);
   }
 
   /** Text of an item changed in the editor. */
   changeText(change: { itemId: string; value: string }): void {
-    this.drafts.update((rows) => ({ ...rows, [change.itemId]: change.value }));
+    this.draftStore.changeItem(change.itemId, change.value);
   }
 
-  /** Resets the prompt-side data state when no prompt is open. */
+  /** Clears the prompt-side data state when no prompt is open, keeping dirty drafts. */
   clearPromptData(): void {
-    this.drafts.set({});
+    for (const id of Object.keys(this.draftStore.views())) {
+      this.draftStore.normalizeDrafts(id);
+    }
   }
 
   /** Opens the select dataset window for a data block request. */
@@ -184,10 +193,10 @@ export class PromptStudioDatasetDesk {
     if (!request || !datasetId || !promptId || !this.host.promptDraft()) return;
     this.selectError.set(null);
     try {
-      let view = this.views()[datasetId];
+      let view = this.draftStore.view(datasetId);
       if (!view) {
         view = await this.host.transport.getDataset(datasetId);
-        this.views.update((rows) => ({ ...rows, [datasetId]: view as PromptStudioDatasetView }));
+        this.draftStore.setView(view as PromptStudioDatasetView);
       }
       if (this.host.promptId() !== promptId) return;
       this.request.set(null);
@@ -201,163 +210,40 @@ export class PromptStudioDatasetDesk {
   }
 
   /**
-   * Loads the datasets of the data blocks of a draft and replays their backup entries: a local
-   * item text that differs from its base becomes a draft saved with the base version. Entries
-   * equal to the server are removed.
+   * Reads the datasets of the data blocks of a draft from the server (never reusing a cached
+   * view, so edits made on the dataset page or in another tab are shown) and replays their
+   * backup entries through the shared draft owner.
    */
   async ensureViews(messages: readonly PromptStudioMessage[]): Promise<void> {
     const ids = dataDatasetIds(messages);
-    const loaded: PromptStudioDatasetView[] = [];
     for (const id of ids) {
-      let view = this.views()[id];
-      if (!view) {
-        try {
-          view = await this.host.transport.getDataset(id);
-          this.views.update((rows) => ({ ...rows, [id]: view as PromptStudioDatasetView }));
-        } catch {
-          continue;
-        }
-      }
-      loaded.push(view);
-    }
-    if (!loaded.length) return;
-    const storage = promptStudioStorage();
-    const drafts: Record<string, string> = {};
-    const accepted: Array<{ datasetId: string; writerId: string }> = [];
-    let applied = false;
-    for (const view of loaded) {
-      const entries = readDatasetBackups(storage, view.id);
-      for (const entry of entries) {
-        let differs = false;
-        for (const [itemId, localItem] of Object.entries(entry.local.items)) {
-          const baseItem = entry.base.items[itemId];
-          const serverItem = view.items.find((item) => item.id === itemId);
-          if (!baseItem || !serverItem) continue;
-          if (localItem.text === baseItem.text) continue;
-          if (localItem.text === serverItem.text) continue;
-          drafts[itemId] = localItem.text;
-          this.replayBaseVersions.set(itemId, baseItem.version);
-          applied = true;
-          differs = true;
-        }
-        if (!differs) {
-          const localTexts = entry.local.items;
-          const sameItems = view.items.every(
-            (item) => localTexts[item.id]?.text === (item.text ?? "")
-          );
-          const sameAffix =
-            entry.local.prefix === (view.prefix ?? "") && entry.local.suffix === (view.suffix ?? "");
-          if (sameItems && sameAffix) {
-            removeDatasetBackup(storage, view.id, entry.writerId);
-            continue;
-          }
-        }
-        accepted.push({ datasetId: view.id, writerId: entry.writerId });
-      }
-    }
-    if (applied) {
-      this.drafts.update((rows) => ({ ...rows, ...drafts }));
-      const ok = await this.saveDrafts();
-      if (ok) {
-        for (const entry of accepted) {
-          removeDatasetBackup(promptStudioStorage(), entry.datasetId, entry.writerId);
-        }
-      }
-    } else {
-      for (const entry of accepted) {
-        removeDatasetBackup(storage, entry.datasetId, entry.writerId);
-      }
-    }
-  }
-
-  /** Saves edited item texts of data blocks under the versioning rule. */
-  async saveDrafts(): Promise<boolean> {
-    for (const [itemId, draft] of Object.entries(this.drafts())) {
-      const item = this.findItem(itemId);
-      if (!item || draft === (item.text ?? "")) continue;
-      const sent = draft;
-      const baseVersion = this.replayBaseVersions.get(itemId) ?? item.version;
       try {
-        const updated = await this.host.transport.patchItem(itemId, { text: sent, baseVersion });
-        this.replayBaseVersions.delete(itemId);
-        this.applyItem(itemId, updated);
-        this.drafts.update((rows) => {
-          const next = { ...rows };
-          if (next[itemId] === sent) delete next[itemId];
-          return next;
-        });
-        this.host.syncPrompt();
-      } catch (error) {
-        this.host.actionError.set(
-          promptStudioErrorMessage(error, this.host.translate.instant("harness.promptStudio.error"))
-        );
-        return false;
-      }
-    }
-    return true;
-  }
-
-  /** Writes the local backups of the edited data item drafts (one entry per dataset). */
-  backupDrafts(): void {
-    const byDataset = new Map<string, Array<[string, string]>>();
-    for (const [itemId, draft] of Object.entries(this.drafts())) {
-      const item = this.findItem(itemId);
-      if (!item || draft === (item.text ?? "")) continue;
-      const list = byDataset.get(item.datasetId) ?? [];
-      list.push([itemId, draft]);
-      byDataset.set(item.datasetId, list);
-    }
-    for (const [datasetId, entries] of byDataset) {
-      const view = [...Object.values(this.views()), this.datasetView()].find(
-        (row): row is PromptStudioDatasetView => !!row && row.id === datasetId
-      );
-      if (!view) continue;
-      const baseItems: IPromptStudioDatasetDraftState["items"] = {};
-      const localItems: IPromptStudioDatasetDraftState["items"] = {};
-      for (const item of view.items) {
-        for (const target of [baseItems, localItems]) {
-          Object.defineProperty(target, item.id, {
-            value: { text: item.text ?? "", version: item.version },
-            enumerable: true,
-            configurable: true,
-            writable: true,
-          });
-        }
-      }
-      for (const [itemId, draft] of entries) {
-        const base = baseItems[itemId];
-        if (base) localItems[itemId] = { text: draft, version: base.version };
-      }
-      writeDatasetBackup(promptStudioStorage(), {
-        datasetId,
-        writerId: this.host.writerId,
-        base: { name: view.name, prefix: view.prefix ?? "", suffix: view.suffix ?? "", items: baseItems },
-        local: { name: view.name, prefix: view.prefix ?? "", suffix: view.suffix ?? "", items: localItems },
-      });
-    }
-  }
-
-  /** Sends pending data item drafts with keepalive requests when the page unloads. */
-  sendOnLeave(): void {
-    for (const [itemId, draft] of Object.entries(this.drafts())) {
-      const item = this.findItem(itemId);
-      if (!item || draft === (item.text ?? "")) continue;
-      try {
-        void this.host.transport
-          .patchItem(itemId, { text: draft, baseVersion: item.version }, { keepalive: true })
-          .catch(() => undefined);
+        const view = await this.host.transport.getDataset(id);
+        this.draftStore.attach(view as PromptStudioDatasetView);
       } catch {
-        // A failed leave save must not stop the page from unloading.
+        // A dataset removed meanwhile stays out of the cache; the block renders without it.
       }
     }
   }
 
-  /** Removes this writer's dataset backup entries once the data drafts were saved. */
+  /** Saves every dirty dataset text draft, looping until no draft differs from the server. */
+  async saveDrafts(): Promise<boolean> {
+    return this.draftStore.flush();
+  }
+
+  /** Writes the local backups of the dirty dataset drafts; `false` when storage refused. */
+  backupDrafts(): boolean {
+    return this.draftStore.backup();
+  }
+
+  /** Sends pending dataset drafts with keepalive requests when the page unloads. */
+  sendOnLeave(): void {
+    this.draftStore.sendKeepalive();
+  }
+
+  /** Rewrites or removes this writer's dataset backups once the drafts are saved. */
   clearReplayedBackups(): void {
-    if (this.replayBaseVersions.size) return;
-    for (const datasetId of Object.keys(this.views())) {
-      removeDatasetBackup(promptStudioStorage(), datasetId, this.host.writerId);
-    }
+    this.draftStore.syncOwnBackups();
   }
 
   // ------------------------------------------------------------------ dataset page
@@ -414,17 +300,16 @@ export class PromptStudioDatasetDesk {
     this.selectedDatasetId.set(id);
     this.datasetNotFound.set(false);
     this.host.actionError.set(null);
+    this.draftStore.error.set(null);
     if (!options.fromRoute) this.navigate(id);
     try {
       const view = initial ?? (await this.host.transport.getDataset(id));
       if (this.selectedDatasetId() !== id) return false;
-      this.datasetView.set(view);
-      this.views.update((rows) => ({ ...rows, [id]: view }));
+      this.draftStore.attach(view as PromptStudioDatasetView);
       return true;
     } catch (error) {
       if (this.selectedDatasetId() !== id) return false;
       if (error instanceof PromptStudioRequestError && error.status === 404) {
-        this.datasetView.set(null);
         this.datasetNotFound.set(true);
         return false;
       }
@@ -439,7 +324,7 @@ export class PromptStudioDatasetDesk {
   async flush(): Promise<boolean> {
     if (!this.selectedDatasetId()) return true;
     const component = this.host.datasetComponent();
-    return component ? component.flushPending() : true;
+    return component ? component.flushPending() : this.draftStore.flush([this.selectedDatasetId()]);
   }
 
   /** Backs up and flushes the open dataset component, then clears the dataset page state. */
@@ -447,49 +332,57 @@ export class PromptStudioDatasetDesk {
     if (!this.selectedDatasetId()) return true;
     const component = this.host.datasetComponent();
     const previous = this.selectedDatasetId();
-    if (component) {
-      component.backupDraft();
-      if (!(await component.flushPending())) {
+    this.leaving.set(true);
+    try {
+      if (component) {
+        component.backupDraft();
+        if (!(await component.flushPending())) {
+          this.navigate(previous, true);
+          return false;
+        }
+      } else if (!(await this.draftStore.flush([previous]))) {
         this.navigate(previous, true);
         return false;
       }
+      this.clear();
+      return true;
+    } finally {
+      this.leaving.set(false);
     }
-    this.clear();
-    return true;
   }
 
   /** Clears the dataset page state. */
   clear(): void {
     this.selectedDatasetId.set("");
-    this.datasetView.set(null);
     this.datasetNotFound.set(false);
   }
 
   /** The dataset page stored a name or item change: refresh the list and the loaded views. */
   changed(): void {
     void this.refresh();
-    void this.refreshOpen();
+    void this.refreshViews();
   }
 
-  /** Re-reads the open dataset so the cached view (data blocks, menu) shows the stored name. */
-  private async refreshOpen(): Promise<void> {
-    const id = this.selectedDatasetId();
-    if (!id) return;
-    try {
-      const view = await this.host.transport.getDataset(id);
-      if (this.selectedDatasetId() !== id) return;
-      this.views.update((rows) => ({ ...rows, [id]: view }));
-      const open = this.datasetView();
-      if (open && open.id === id) this.datasetView.set(view);
-    } catch {
-      // A dataset removed meanwhile is handled by its delete event.
+  /** Re-reads every loaded dataset so data blocks show names and affix stored elsewhere. */
+  async refreshViews(): Promise<void> {
+    const ids = Object.keys(this.draftStore.views());
+    for (const id of ids) {
+      try {
+        const view = await this.host.transport.getDataset(id);
+        if (!this.draftStore.view(id)) continue;
+        this.draftStore.setView(view as PromptStudioDatasetView);
+      } catch {
+        // A dataset removed meanwhile is handled by its delete event.
+      }
     }
   }
 
   /** The dataset of the open page was deleted. */
   deleted(id: string): void {
     this.host.datasets.update((rows) => rows.filter((row) => row.id !== id));
-    this.views.update((rows) => {
+    removeDatasetBackup(promptStudioStorage(), id, this.host.writerId);
+    this.draftStore.forgetDataset(id);
+    this.draftStore.views.update((rows) => {
       const next = { ...rows };
       delete next[id];
       return next;

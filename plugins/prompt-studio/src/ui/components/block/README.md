@@ -19,8 +19,9 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
   header copy use `estimateContent` / the shared scanner with variables resolved.
 - Ctrl/Cmd+Enter emits `saveEvent`; Ctrl/Cmd+Shift+Enter emits `saveAndAddEvent`; leaving the editor
   with `dirty` emits `saveEvent`. Both shortcuts are bound in the CodeMirror keymap of the variable
-  extensions (`Mod-Enter`, `Shift-Mod-Enter`), so they never insert a newline; the host keydown
-  listener also ignores events already handled by CodeMirror (`defaultPrevented`).
+  extensions for text blocks and of a keymap-only extension for data blocks (`Mod-Enter`,
+  `Shift-Mod-Enter`), so they never insert a newline; the host keydown listener also ignores events
+  already handled by CodeMirror (`defaultPrevented`). A data block's keymap never scans variables.
 - Pressing another highlighted variable while a value is edited switches the popover to that
   variable; when `promptVariables` or `projectVariables` change, the active variable is resolved
   again so the popover shows the stored scope and value.
@@ -42,8 +43,12 @@ A `data` block (`block.kind === "data"`, `datasetId`, `activeId` = item id, `var
 dataset name as a link, one chip per item (`aria-pressed` on the active item), the prefix and
 suffix lines and the text editor of the active item; its tokens come from
 `promptStudioTokenCount(prefix + text + suffix)`; composition is literal, never scanning
-`{{name}}` inside the item. The block menu keeps "Execute for all variants" for every block; with
-no dataset it shows the select dataset note, with an empty dataset it shows the no-items note.
+`{{name}}` inside the item. When `activeId` is missing from the dataset (the active item was
+deleted elsewhere) the block resolves the first item, so the editor, header, chip and save events
+agree on that item. The selected chip and the variant bar's active chip use the accent-weak token
+(`bg-[var(--dcf-harness-accent-weak)]`), readable in light and dark. The block menu keeps
+"Execute for all variants" for every block; with no dataset it shows the select dataset note, with
+an empty dataset it shows the no-items note.
 
 ## Test
 
