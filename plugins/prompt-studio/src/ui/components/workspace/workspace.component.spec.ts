@@ -278,8 +278,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       );
     transport["listCompletions"].mockImplementation(async (_id: string, page = 1) =>
       page === 1
-        ? { rows: rows(1, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }] }
-        : { rows: rows(21, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }] }
+        ? { rows: rows(1, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }], unpricedCount: 7 }
+        : { rows: rows(21, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }], unpricedCount: 7 }
     );
     observed!.changed();
     await vi.waitFor(() => {
@@ -288,6 +288,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     }, 4000);
     expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 1, 20);
     expect(fixture.componentInstance["costs"]()).toEqual([{ currency: "USD", amount: 1.5 }]);
+    expect(fixture.componentInstance["unpricedCount"]()).toBe(7);
     expect(host.querySelector('[data-testid="prompt-studio-pager-page"]')?.textContent).toContain("1");
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-pager-older"] button')!.click();
     await vi.waitFor(() => {

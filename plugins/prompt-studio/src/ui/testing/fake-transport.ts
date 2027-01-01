@@ -203,7 +203,10 @@ export function fakePromptStudioTransport(
       const costs = [...totals.entries()]
         .sort(([left], [right]) => left.localeCompare(right))
         .map(([currency, cost]) => ({ currency, cost }));
-      return { rows: rows.slice(start, start + limit), total: rows.length, costs };
+      const unpricedCount = rows.filter(
+        (row) => row.status === "done" && row.priceKnown !== true
+      ).length;
+      return { rows: rows.slice(start, start + limit), total: rows.length, costs, unpricedCount };
     }),
     cancelCompletion: vi.fn(async (id: string) => promptStudioCompletion({ id, status: "cancelled" })),
     modelInfo: vi.fn(async (provider: string, model: string) =>

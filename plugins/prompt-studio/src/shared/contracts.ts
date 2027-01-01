@@ -158,6 +158,8 @@ export interface PromptStudioCompletionPage {
   total: number;
   /** Known costs of every completion of the prompt, not only of the page. */
   costs: PromptStudioCostTotal[];
+  /** Finished completions of the prompt with no known price, not only of the page. */
+  unpricedCount: number;
 }
 
 /** Answer of `GET /prompt-studio/models/info`. */

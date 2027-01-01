@@ -128,6 +128,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly dirty = signal<Set<string>>(new Set());
   protected readonly completions = signal<PromptStudioCompletionView[]>([]);
   protected readonly totalCompletions = signal(0);
+  /** Finished completions of the open prompt with no known price, counted by the server. */
+  protected readonly unpricedCount = signal(0);
   protected readonly completionPage = signal(1);
   protected readonly costTotals = signal<PromptStudioCostTotal[]>([]);
   protected readonly loading = signal(false);
@@ -287,6 +289,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.dirty.set(new Set());
           this.completions.set([]);
           this.totalCompletions.set(0);
+          this.unpricedCount.set(0);
           this.costTotals.set([]);
           this.notFound.set(true);
         } else {
@@ -433,6 +436,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.completionPage.set(page);
       this.completions.set(Array.isArray(result?.rows) ? result.rows : []);
       this.totalCompletions.set(total);
+      this.unpricedCount.set(typeof result?.unpricedCount === "number" ? result.unpricedCount : 0);
       this.costTotals.set(Array.isArray(result?.costs) ? result.costs : []);
       // The server count of completions of a prompt is `total`, kept in step so the side menu
       // never shows a stale count after Generate, Cancel or any other change of the list.
@@ -621,6 +625,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.dirty.set(new Set());
     this.completions.set([]);
     this.totalCompletions.set(0);
+    this.unpricedCount.set(0);
     this.completionPage.set(1);
     this.costTotals.set([]);
     this.stale.set(false);

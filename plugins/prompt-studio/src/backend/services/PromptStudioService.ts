@@ -1105,11 +1105,15 @@ export class PromptStudioService extends Service {
     const costs: PromptStudioCostTotal[] = [...costsByCurrency.entries()]
       .map(([currency, cost]) => ({ currency, cost }))
       .sort((left, right) => left.currency.localeCompare(right.currency));
+    const unpricedCount = rows.filter(
+      (row) => row.status === "done" && row.priceKnown !== true
+    ).length;
     const start = (page - 1) * limit;
     return {
       rows: rows.slice(start, start + limit).map((row) => this.completionView(row)),
       total: rows.length,
       costs,
+      unpricedCount,
     };
   }
 

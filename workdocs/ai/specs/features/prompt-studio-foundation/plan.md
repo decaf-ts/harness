@@ -114,7 +114,7 @@ because the device route list is default-deny (`src/shared/remote/device-routes.
 | `POST /prompt-studio/prompts/:id/duplicate` | - | prompt | `201`, `401`, `403`, `404` | signed in; else `401`, `403` |
 | `DELETE /prompt-studio/prompts/:id` | - | - | `204`, `401`, `403`, `404`, `409` | signed in; else `401`, `403` |
 | `POST /prompt-studio/prompts/:id/completions` | - | queued completion | `202`, `401`, `403`, `404`, `409`, `422` | signed in; else `401`, `403` |
-| `GET /prompt-studio/prompts/:id/completions` | `page`, `limit` | rows, total, `costs` (known cost totals per currency of the whole prompt) | `200`, `400`, `401`, `403`, `404` | signed in; else `401`, `403` |
+| `GET /prompt-studio/prompts/:id/completions` | `page`, `limit` | rows, total, `costs` (known cost totals per currency of the whole prompt), `unpricedCount` (finished completions of the whole prompt with no known price) | `200`, `400`, `401`, `403`, `404` | signed in; else `401`, `403` |
 | `POST /prompt-studio/completions/:id/cancel` | - | completion | `200`, `401`, `403`, `404`, `409` | signed in; else `401`, `403` |
 | `GET /prompt-studio/models/info` | `provider`, `model` | price, context window, efforts, supported parameters, `protocol`, `maxTemperature` | `200`, `400`, `401`, `403` | signed in; else `401`, `403` |
 | `GET /prompt-studio/projects/:projectId/datasets` | - | dataset list with item count | `200`, `401`, `403`, `404` | signed in; else `401`, `403` |

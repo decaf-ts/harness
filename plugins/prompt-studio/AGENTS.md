@@ -24,7 +24,9 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   (including dropped ones used by its completions), its completions and its evaluators, keeping
   dataset item versions and cost rows. A blank prompt name answers `400`.
 - `GET /prompt-studio/prompts/:id/completions` returns `costs` ({ currency, cost }[]) summed over
-  every completion of the prompt, not only the page; an unknown price adds nothing.
+  every completion of the prompt, not only the page; an unknown price adds nothing. It also
+  returns `unpricedCount`, the finished (`done`) completions of the whole prompt with no known
+  price, not only of the page.
 - A completion freezes `params` as only the sendable parameters of the chosen model (protocol
   `supportedParameters`, a stored `reasoningEffort` the model offers, and a temperature no higher
   than the protocol takes: 1 on `anthropic-messages`, 2 otherwise; a stored higher temperature

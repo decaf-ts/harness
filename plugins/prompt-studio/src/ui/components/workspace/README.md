@@ -40,7 +40,8 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
   `POST /prompt-studio/completions/:id/cancel` and reloads the completions.
 - Completions are paged 20 at a time through `GET /prompt-studio/prompts/:id/completions?page=&limit=`;
   the Newer/Older pager appears when the prompt has more than one page. The Details tab shows the
-  `costs` the server sums over every completion of the prompt, not the costs of the loaded page.
+  `costs` and the `unpricedCount` the server sums over every completion of the prompt, not the
+  values of the loaded page.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions. The prompt
   summary of the side menu takes the completion total of the server list after every load of
   completions, so its count is never stale after Generate or Cancel.
