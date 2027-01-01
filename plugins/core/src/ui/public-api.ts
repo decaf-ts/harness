@@ -70,6 +70,7 @@ export type {
   IHarnessOnboardingWizardTheme,
 } from "./components/onboarding/theme";
 export { DcfHarnessFolderFieldComponent } from "./components/folder-field/folder-field.component";
+export type { FolderFieldKind } from "./components/folder-field/folder-field.component";
 export { folderFieldTheme } from "./components/folder-field/theme";
 export type { IFolderFieldTheme } from "./components/folder-field/theme";
 export { DcfHarnessHomeRowComponent } from "./components/home-row/home-row.component";

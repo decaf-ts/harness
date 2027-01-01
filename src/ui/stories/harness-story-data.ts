@@ -2251,6 +2251,7 @@ export function createHarnessStoryApi(overrides: Partial<HarnessUiApi> = {}): Ha
         truncated: false,
       }),
     hostDirectoryCreate: (path: string, name: string) => of(`${path.replace(/\/+$/, '')}/${name}`),
+    projectSuggestion: () => of(null),
     workspaceFileMeta: (_workspaceId: string, query: { path?: string } = {}) => {
       const path = query.path && query.path.length ? query.path : 'README.md';
       const directory = Object.values(WORKSPACE_DIRECTORIES)

@@ -148,6 +148,7 @@ describe('DcfHarnessFolderFieldComponent', () => {
     expect(folderInput(fixture).textContent).toContain('Pick a folder.');
     expect(root(fixture).querySelector('[data-folder-pick]')).toBeNull();
     expect(api.hostDirectoryPickAvailable).toHaveBeenCalledTimes(1);
+    expect(api.hostDirectoryPickAvailable).toHaveBeenCalledWith('folder');
     const values: unknown[] = [];
     fixture.componentInstance.inputEvent.subscribe((event) => values.push(event.value));
     type(fixture, '/home/voce/projetos');
@@ -190,7 +191,7 @@ describe('DcfHarnessFolderFieldComponent', () => {
     const pick = button(fixture, '[data-folder-pick] button');
     pick.click();
     await settle(fixture);
-    expect(api.hostDirectoryPick).toHaveBeenCalledWith('/home/voce/projetos');
+    expect(api.hostDirectoryPick).toHaveBeenCalledWith('/home/voce/projetos', 'folder');
     expect(fixture.componentInstance.value()).toBe('/home/voce/novo');
     expect(inputOf(fixture).value).toBe('/home/voce/novo');
     expect(values).toEqual(['/home/voce/novo']);
@@ -203,7 +204,7 @@ describe('DcfHarnessFolderFieldComponent', () => {
     const fixture = await mount({ value: 'relative/path' });
     button(fixture, '[data-folder-pick] button').click();
     await settle(fixture);
-    expect(api.hostDirectoryPick).toHaveBeenLastCalledWith();
+    expect(api.hostDirectoryPick).toHaveBeenLastCalledWith(undefined, 'folder');
     expect(fixture.componentInstance.value()).toBe('relative/path');
 
     fixture.componentRef.setInput('value', '/does/not/exist');
@@ -214,8 +215,8 @@ describe('DcfHarnessFolderFieldComponent', () => {
     api.hostDirectoryPick.mockReturnValueOnce(of({ path: '/home/voce/escolhido' }));
     button(fixture, '[data-folder-pick] button').click();
     await settle(fixture);
-    expect(api.hostDirectoryPick).toHaveBeenNthCalledWith(1, '/does/not/exist');
-    expect(api.hostDirectoryPick).toHaveBeenNthCalledWith(2);
+    expect(api.hostDirectoryPick).toHaveBeenNthCalledWith(1, '/does/not/exist', 'folder');
+    expect(api.hostDirectoryPick).toHaveBeenNthCalledWith(2, undefined, 'folder');
     expect(fixture.componentInstance.value()).toBe('/home/voce/escolhido');
   });
 
@@ -366,6 +367,42 @@ describe('DcfHarnessFolderFieldComponent', () => {
     fixture.componentRef.setInput('theme', { root: 'custom-root-class' });
     fixture.detectChanges();
     expect(root(fixture).querySelector('.custom-root-class')).toBeTruthy();
+  });
+
+  it('keeps only the chooser button for a file field and asks the server for a file', async () => {
+    api.hostDirectoryPickAvailable.mockReturnValue(of({ available: true }));
+    api.hostDirectoryPick.mockReturnValue(of({ path: '/home/voce/tools/chrome' }));
+    const fixture = await mount({ kind: 'file', value: '/home/voce/tools/chrome' });
+    expect(api.hostDirectoryPickAvailable).toHaveBeenCalledWith('file');
+    expect(root(fixture).querySelector('[data-folder-toggle]')).toBeNull();
+    expect(root(fixture).querySelector('[data-folder-pick]')).not.toBeNull();
+    button(fixture, '[data-folder-pick] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryPick).toHaveBeenCalledWith('/home/voce/tools/chrome', 'file');
+    expect(api.hostDirectoryList).not.toHaveBeenCalled();
+    expect(fixture.componentInstance.value()).toBe('/home/voce/tools/chrome');
+  });
+
+  it('opens the tree at rootPath and never above it when the value is not an absolute folder inside it', async () => {
+    api.hostDirectoryList.mockReturnValue(
+      of({ path: '/home/voce/root', entries: [{ name: 'out', type: 'directory' }], truncated: false })
+    );
+    const fixture = await mount({ value: '.worktrees', rootPath: '/home/voce/root' });
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home/voce/root');
+    expect(root(fixture).querySelector('[data-folder-row="/home/voce/root/out"]')).not.toBeNull();
+    expect(root(fixture).querySelector<HTMLButtonElement>('[data-folder-up] button')?.disabled).toBe(true);
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+
+    api.hostDirectoryList.mockClear();
+    fixture.componentRef.setInput('value', '/elsewhere/folder');
+    fixture.detectChanges();
+    await fixture.whenStable();
+    button(fixture, '[data-folder-toggle] button').click();
+    await settle(fixture);
+    expect(api.hostDirectoryList).toHaveBeenLastCalledWith('/home/voce/root');
   });
 
   it('has no WCAG A/AA axe violations', async () => {

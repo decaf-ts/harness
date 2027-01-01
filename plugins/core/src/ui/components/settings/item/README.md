@@ -7,7 +7,12 @@
 - Declared in a settings model, it draws the decaf input itself:
   `@uielement("ngx-decaf-harness-settings-item", { label, helperText, type, options, ... })`. The
   engine gives it the props and the form control; `checkbox` (any boolean) is drawn by
-  `ngx-decaf-checkbox`, every other `type` by `ngx-decaf-crud-field`. Reference: `BrowserSettings`.
+  `ngx-decaf-checkbox`, `folder` and `file` by the shared folder field
+  (`ngx-decaf-harness-folder-field`: tree and chooser, or chooser only for a file; `startPath` and
+  `rootPath` are inputs of this row, `rootPath` may be a function), `folders` by a list of folder
+  fields with an Add folder button and a remove button on each row that names its folder (comma
+  separate text in the form control), every other `type` by `ngx-decaf-crud-field`. Reference:
+  `BrowserSettings`, `SkillSettings`.
 - A prop reaches the input only when the item declares it as an input: add the missing one there.
 - `options` (a list, or a function that gives one) go through `parseSelectOptions` of
   `@decaf-ts/harness-plugin-sdk/utils`: no option without a text, none repeated, a blank value is `default`.
@@ -15,12 +20,15 @@
   (`translatable: false` keeps the texts as given). The library would translate the list once when it
   loads, so the row translates it and passes `translatable: false` to the control.
 - In a template, it draws the control projected in it.
+- A `folder`, `file` or `folders` row saves when a folder or file is committed or chosen (the
+  folder field emits `changeEvent` and the row dispatches `change` on its control so the settings
+  form commits); typing alone saves nothing. Add and remove of a `folders` row save at once.
 - `restoreValue` (a string in the `@uielement` props) puts a **Restore default** button under the
   control, inside the control column: it is off while the control already holds that text (after
   `trim()`) or while the plugin of the page is off, and clicking it sets the control and dispatches
   `change` on the native field so the settings form saves once. No default, no button.
 - Inputs: `label`, `helperText` (text or translation key), `literal` (show both as given: a user's own names),
-  `required` (mark only), `usableWhileOff`, `restoreValue`, `theme`, `className`. `[itemText]` projects more lines under the helper.
+  `required` (mark only), `usableWhileOff`, `restoreValue`, `startPath`, `rootPath`, `theme`, `className`. `[itemText]` projects more lines under the helper.
 - A row of a list (Hooks, Skills, Commands): `[theme]="harnessSettingsRowTheme"`, inside a list with
   `harnessSettingsRowsClass`. An icon-only button of the row is `fill="outline" color="default" size="small"` with
   `[className]="harnessSettingsRowButtonClass"` (a square).
@@ -116,9 +124,11 @@ for the user's own names) and an accessible name for a control with several focu
 | `refreshing` | `boolean` | `false` | no |
 | `required` | `boolean` | `false` | no |
 | `restoreValue` | `string \| undefined` | — | no |
+| `rootPath` | `string \| (() => string)` | — | no |
 | `rows` | `number` | — | no |
 | `session` | `ReturnType<DcfRendererComponent["session"]>` | — | no |
 | `startEmpty` | `boolean` | — | no |
+| `startPath` | `string` | — | no |
 | `step` | `number` | — | no |
 | `switcher` | `boolean` | — | no |
 | `theme` | `Partial<IHarnessSettingsItemTheme>` | — | no |

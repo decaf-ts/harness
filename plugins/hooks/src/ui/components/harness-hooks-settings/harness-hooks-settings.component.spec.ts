@@ -107,6 +107,12 @@ describe("DcfHarnessHooksSettingsComponent", () => {
       "Your hooks 2",
       "Found in other tools",
     ]);
+    const cards = Array.from(view.el.querySelectorAll<HTMLElement>("ngx-decaf-harness-settings-card"));
+    expect(cards).toHaveLength(2);
+    for (const card of cards) expect(card.getAttribute("title")).toBeNull();
+    const legacyLabel = cards[1].querySelector("section")?.getAttribute("aria-labelledby");
+    expect(legacyLabel).toBeTruthy();
+    expect(view.el.querySelector(`[id="${legacyLabel}"]`)?.textContent?.trim()).toBe("Found in other tools");
     const [first] = view.all("hooks-row");
     expect(first.textContent).toContain("Event: PreToolUse");
     expect(first.textContent).toContain("Matcher: Bash");

@@ -15,11 +15,12 @@ const CATALOG = {
       "vendor/m": row({ input: 2, output: 6, cache_write: 3 }),
       free: row({ input: 0, output: 0 }),
       broken: row({ input: -1, output: 2 }),
+      str: row({ input: "1", output: 2 }),
       bare: row(),
     },
   },
-  "plan-a": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 1, output: 1 }), solo: row({ input: 5, output: 5 }) } },
-  "plan-b": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 0, output: 0 }) } },
+  "plan-a": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 1, output: 1 }), diff: row({ input: 1, output: 2 }), solo: row({ input: 5, output: 5 }) } },
+  "plan-b": { api: "https://twin.ai/v1", models: { same: row({ input: 1, output: 1 }), other: row({ input: 0, output: 0 }), diff: row({ input: 1, output: 3 }) } },
   local: { api: "http://localhost:1234/v1", models: { m: row({ input: 1, output: 1 }) } },
 };
 
@@ -71,8 +72,8 @@ describe("PriceCatalog", () => {
 
   it("leaves unknown an all-zero row, a bad rate, no cost, and a disagreement at one address", async () => {
     const { catalog } = await loaded();
-    expect(catalog.pricesFor("https://router.ai/api/v1", ["free", "broken", "bare", "toString"])).toEqual({});
-    expect(Object.keys(catalog.pricesFor("https://twin.ai/v1", ["same", "other", "solo"]))).toEqual(["same", "solo"]);
+    expect(catalog.pricesFor("https://router.ai/api/v1", ["free", "broken", "str", "bare", "toString"])).toEqual({});
+    expect(Object.keys(catalog.pricesFor("https://twin.ai/v1", ["same", "other", "diff", "solo"]))).toEqual(["same", "solo"]);
   });
 
   it("keeps the last good copy when a download fails, and has none before one", async () => {
@@ -85,6 +86,22 @@ describe("PriceCatalog", () => {
       answer = bad;
       await catalog.refresh();
       expect(Object.keys(catalog.pricesFor("https://api.openai.com/v1", ["gpt-x"]))).toEqual(["gpt-x"]);
+    }
+  });
+
+  it("refreshes after 24 hours, and after 1 hour when a download fails", async () => {
+    let answer = ok;
+    const { catalog } = catalogOf(() => answer());
+    open.push(catalog);
+    const spy = vi.spyOn(globalThis, "setTimeout");
+    try {
+      await catalog.refresh();
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), 24 * 3_600_000);
+      answer = () => new Response("no", { status: 500 });
+      await catalog.refresh();
+      expect(spy).toHaveBeenCalledWith(expect.any(Function), 3_600_000);
+    } finally {
+      spy.mockRestore();
     }
   });
 

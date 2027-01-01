@@ -1420,7 +1420,7 @@ export class HarnessProjectsPage implements IDecafComponent {
     this.addingFolder.set(true);
     this.diskError.set("");
     this.api
-      .createWorkspace({ path })
+      .createWorkspace({ path, projectId: null })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: (value) => {

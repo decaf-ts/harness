@@ -30,6 +30,7 @@ import {
   generateRandomValue,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import {
@@ -139,6 +140,7 @@ interface IFeedConfig {
     DcfButtonComponent,
     DcfDropdownComponent,
     DcfHarnessMenuComponent,
+    DcfHarnessModalComponent,
     DcfIconComponent,
     DcfHarnessBrowserChromeInstallComponent,
   ],
@@ -195,9 +197,6 @@ export class BrowserPanelComponent implements IDecafComponent {
     viewChild<ElementRef<HTMLCanvasElement>>("canvas");
   private readonly stageRef = viewChild<ElementRef<HTMLElement>>("stage");
   private readonly rootRef = viewChild<ElementRef<HTMLElement>>("root");
-  private readonly permButtonRef = viewChild("permButton", {
-    read: ElementRef,
-  });
 
   /** Viewer stream status. */
   protected readonly status = signal<BrowserViewerStatus>("connecting");
@@ -540,18 +539,6 @@ export class BrowserPanelComponent implements IDecafComponent {
   reopenData(): { initialUrl: string } | undefined {
     const url = this.url();
     return url ? { initialUrl: url } : undefined;
-  }
-
-  /**
-   * @description Handles Escape: closes the permissions modal, restoring focus. The menus close
-   * themselves.
-   * @param {Event} event - keydown event.
-   * @returns {void}
-   */
-  protected handleEscape(event: Event): void {
-    if (!this.permModal()) return;
-    event.preventDefault();
-    this.closePermissionsModal();
   }
 
   /**
@@ -1020,15 +1007,8 @@ export class BrowserPanelComponent implements IDecafComponent {
   protected handlePermMenuSelect(id: string): void {
     this.permOpen.set(false);
     if (id !== "site-permissions") return;
-    this.focusButton(this.permButtonRef());
     this.permModal.set(true);
     this.sendCommand({ t: "perm-list" });
-  }
-
-  /** Closes the permissions modal and restores focus. */
-  protected closePermissionsModal(): void {
-    this.permModal.set(false);
-    this.focusButton(this.permButtonRef());
   }
 
   /** Toggles the more-options menu. */
@@ -1450,11 +1430,5 @@ export class BrowserPanelComponent implements IDecafComponent {
     state: IBrowserPermStateEvent
   ): boolean {
     return row.supported && !state.insecure;
-  }
-
-  private focusButton(ref: ElementRef | undefined): void {
-    const host = ref?.nativeElement as HTMLElement | undefined;
-    const target = host?.querySelector<HTMLElement>("button") ?? host;
-    target?.focus?.();
   }
 }

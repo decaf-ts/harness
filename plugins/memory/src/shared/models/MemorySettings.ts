@@ -162,7 +162,7 @@ export class MemorySettings extends Model {
   @uielement("ngx-decaf-harness-settings-item", {
     label: "settings.memory.skillsCustomRoot.label",
     helperText: "settings.memory.skillsCustomRoot.description",
-    type: "text",
+    type: "folder",
   })
   skillsCustomRoot!: string;
 

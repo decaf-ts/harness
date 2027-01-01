@@ -372,7 +372,7 @@ describe('BrowserPanelComponent', () => {
     expect(feed.commands).toContainEqual({ t: 'perm-answer', id: 4, allow: true });
   });
 
-  it('opens the permissions modal, shows the 13 rows, applies changes and restores focus on Escape', async () => {
+  it('opens the permissions modal, shows the 13 rows, applies changes and closes on Escape', async () => {
     const { fixture, feed } = await mount();
     feed.emit(stateEvent());
     feed.emit(permState());
@@ -387,7 +387,9 @@ describe('BrowserPanelComponent', () => {
     fixture.detectChanges();
     expect(feed.commands).toContainEqual({ t: 'perm-list' });
     const modal = byTestId(fixture, 'browser-perm-modal')!;
-    expect(modal.querySelector('[role="dialog"]')?.getAttribute('aria-modal')).toBe('true');
+    const dialog = modal.closest('[role="dialog"]');
+    expect(dialog?.getAttribute('aria-modal')).toBe('true');
+    expect(dialog?.getAttribute('aria-label')).toBe('https://example.test');
     expect(modal.querySelectorAll('[data-testid="browser-perm-row"]')).toHaveLength(13);
     const firstSelect = modal.querySelector<HTMLSelectElement>('select')!;
     expect(firstSelect.getAttribute('aria-label')).toBe('browser.perm.rows.cameraMicrophone');
@@ -408,14 +410,13 @@ describe('BrowserPanelComponent', () => {
     expect(byTestId(fixture, 'browser-perm-fail')).toBeNull();
     const grantedSelect = modal.querySelector<HTMLSelectElement>('select')!;
     expect(grantedSelect.value).toBe('granted');
-    (modal.querySelector('[data-testid="browser-perm-reset"]') as HTMLButtonElement).click();
+    buttonInside(modal, 'browser-perm-reset')!.click();
     fixture.detectChanges();
     expect(feed.commands).toContainEqual({ t: 'perm-reset' });
     const root = byTestId(fixture, 'browser-panel')!;
-    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    root.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     fixture.detectChanges();
     expect(byTestId(fixture, 'browser-perm-modal')).toBeNull();
-    expect(document.activeElement).toBe(permButton);
   });
 
   it('annotates duplicate rows and disables rows on an insecure origin', async () => {

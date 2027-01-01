@@ -24,7 +24,7 @@ All routes answer 404 while the plugin is disabled, and use the authentication o
 | `POST /browser/view/:viewId/:command` | `{"ok": true}`; 404 without an open view, 422 malformed command, 423 refused address. The local port of the request is kept as the harness port before the command is looked at; a command with no port refuses every loopback address as the harness |
 | `GET /browser/sessions/:sessionId/tabs` | `{"tabs": [{"id", "title", "url", "active", "stopped"}]}`; never starts a browser |
 | `DELETE /browser/sessions/:sessionId` | `{"ok": true}`; ends the browser of the session and forgets its tabs |
-| `GET /browser/settings`, `PUT /browser/settings` | Settings with their defaults; 422 names the invalid field |
+| `GET /browser/settings`, `PUT /browser/settings` | Settings with their defaults and `outputDirRoot` (the folder `outputDir` must stay inside); 422 names the invalid field |
 | `GET /browser/chrome/status` | The browser found, or `no-chrome` with what was searched and how to install one |
 | `POST /browser/chrome/install` | 202 started, 200 already running or ready, 422 no build for this machine |
 | `GET /browser/chrome/install` | The present state of the install in JSON |

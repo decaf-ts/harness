@@ -27,8 +27,8 @@ export class BrowserSettingsController {
   constructor(private readonly context: DecafRequestContext) {}
 
   /**
-   * @description Read the settings, their defaults and whether the host has a display.
-   * @param {IBrowserHttpResponse} response - `200 {settings, defaults, display}`.
+   * @description Read the settings, their defaults, whether the host has a display and the folder `outputDir` must stay inside.
+   * @param {IBrowserHttpResponse} response - `200 {settings, defaults, display, outputDirRoot}`.
    */
   @Get("settings")
   async settings(@Res() response: IBrowserHttpResponse): Promise<void> {
@@ -36,6 +36,7 @@ export class BrowserSettingsController {
       settings: await settingsService().get(this.context),
       defaults: { ...DEFAULT_BROWSER_SETTINGS, id: undefined },
       display: settingsService().display(),
+      outputDirRoot: settingsService().outputDirRoot(),
     }));
   }
 

@@ -469,7 +469,7 @@ describe('HarnessProjectsPage', () => {
     fixture.componentInstance.diskPath.set('/disk');
     click(fixture, 'projects-create-add-folder');
     expect(api.createWorkspace).toHaveBeenCalledTimes(1);
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/disk' });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/disk', projectId: null });
     expect(byTestId(fixture, 'projects-create-folder-ws-9')).not.toBeNull();
 
     click(fixture, 'projects-create-submit');

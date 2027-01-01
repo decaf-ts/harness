@@ -1,10 +1,11 @@
 /**
  * @module harness-core/ui/components/folder-field
- * @description Field that holds the path of a folder of the server: typed, chosen in the folder tree or through the computer's chooser.
+ * @description Field that holds the path of a folder or a file of the server: typed, chosen in the folder tree or through the computer's chooser.
  * @summary Wraps the library `ngx-decaf-folder-input`: a value goes in and out, alone or through a `formControl`. It
  * does not know what the folder is for: the caller gives the texts and decides what the path means. The folder
- * listing and creation go through the host directory routes; the computer's folder chooser is offered only when the
- * server reports it available to the person at this computer.
+ * listing and creation go through the host directory routes; the computer's folder or file chooser is offered only
+ * when the server reports it available to the person at this computer. `kind` `file` keeps only the chooser button
+ * (no tree); `rootPath` bounds the tree to a folder.
  */
 import {
   ChangeDetectionStrategy,
@@ -28,10 +29,12 @@ import {
   FOLDER_INPUT_LIST_FOLDERS_HANDLER,
   FOLDER_INPUT_PICK_FOLDER_HANDLER,
   childFolder,
+  isInsideFolder,
   mergeTheme,
   parentFolder,
 } from "@decaf-ts/for-angular";
 import type {
+  CallbackRegistry,
   IFolderInputEntry,
   IFolderInputFolder,
   IFolderInputListing,
@@ -46,15 +49,20 @@ import type { IFolderFieldTheme } from "./theme";
 /** Absolute path shapes accepted as the start folder of the computer's chooser. */
 const ABSOLUTE_PATH = /^(?:\/|[A-Za-z]:[\\/]|\\\\)/;
 
+/** What the field holds: a folder (default) or a file. */
+export type FolderFieldKind = "folder" | "file";
+
 /**
- * @description Folder field (`ngx-decaf-harness-folder-field`)
+ * @description Folder or file field (`ngx-decaf-harness-folder-field`)
  * @summary Draws the library `ngx-decaf-folder-input` with the handlers of the host directory routes
- * (`listFolders`, `createFolder` and, when available, `pickFolder`). `value`, `label`, `placeholder`,
- * `helperText`, `required`, `disabled`, `readonly`, `error` and `formControl` are the ones of every
- * field of the library. `testId` is written to the folder input host; errors render in the field's
- * alert line wired in `aria-describedby` before the helper. `browse` off leaves a typed path only.
- * The computer chooser button is hidden when the server reports it unavailable, so the library
- * never falls back to the browser chooser (which gives a name, not a path).
+ * (`listFolders`, `createFolder` and, when available, `pickFolder`; for `kind` `file` only
+ * `pickFolder`). `value`, `label`, `placeholder`, `helperText`, `required`, `disabled`, `readonly`,
+ * `error` and `formControl` are the ones of every field of the library. `testId` is written to the
+ * folder input host; errors render in the field's alert line wired in `aria-describedby` before the
+ * helper. `browse` off leaves a typed path only. The computer chooser button is hidden when the
+ * server reports it unavailable, so the library never falls back to the browser chooser (which
+ * gives a name, not a path). `startPath` and `rootPath` bound the tree; a value that is not an
+ * absolute folder opens the tree and the chooser at `rootPath` or the server's default root.
  * @class DcfHarnessFolderFieldComponent
  * @extends DcfFormFieldDirective
  * @category Harness UI
@@ -84,8 +92,12 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
   readonly testId = input("folder-field");
   /** Whether the tree and the computer chooser are offered; off leaves a typed path only. */
   readonly browse = input(true);
-  /** Folder the tree shows first; the value of the field when it is not given. */
+  /** What the field holds: a folder (default) or a file; a file field has the chooser button and no tree. */
+  readonly kind = input<FolderFieldKind>("folder");
+  /** Folder the tree shows first; the value of the field when it is an absolute folder, else `rootPath`. */
   readonly startPath = input<string>();
+  /** Folder the tree starts at and cannot go above; a choice outside it is left for the server to refuse. */
+  readonly rootPath = input<string>();
   /** Error under the field, already translated; it also marks the input. */
   readonly errorText = input("");
 
@@ -96,6 +108,8 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
 
   /** Path shown in the input. */
   protected readonly text = computed(() => (this.value() ?? "").toString());
+  /** Whether the field holds a file path (`kind` `file`). */
+  protected readonly isFile = computed(() => this.kind() === "file");
   /** Whether the input is marked as wrong. */
   protected readonly invalid = computed(() => !!this.errorText() || this.error());
 
@@ -109,21 +123,35 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
       : { pickHost: "hidden", pickButton: "hidden", controlPick: "" }
   );
 
+  /**
+   * Folder the library tree starts at: the explicit `startPath`, else the typed value when it is
+   * an absolute folder inside `rootPath`, else `rootPath`. Without a value the library falls back
+   * to the typed text, which `listFolders` turns into the root or the server's default folder.
+   */
+  protected readonly treeStartPath = computed(() => {
+    const explicit = this.startPath()?.trim();
+    if (explicit) return explicit;
+    const value = this.text().trim();
+    if (ABSOLUTE_PATH.test(value) && this.insideRoot(value)) return value;
+    return this.rootPath()?.trim() || undefined;
+  });
+
   /** Handlers of the library folder input: host directory routes and the computer chooser. */
-  protected readonly folderHandlers = computed(() => {
-    const folder = {
+  protected readonly folderHandlers = computed<CallbackRegistry>(() => {
+    const pick: CallbackRegistry = this.pickAvailable()
+      ? {
+          [FOLDER_INPUT_PICK_FOLDER_HANDLER]: (value: string) =>
+            this.pickFolder(value),
+        }
+      : {};
+    if (this.isFile()) return pick;
+    return {
       [FOLDER_INPUT_LIST_FOLDERS_HANDLER]: (path?: string) =>
         this.listFolders(path),
       [FOLDER_INPUT_CREATE_FOLDER_HANDLER]: (parent: string, name: string) =>
         this.createFolder(parent, name),
+      ...pick,
     };
-    return this.pickAvailable()
-      ? {
-          ...folder,
-          [FOLDER_INPUT_PICK_FOLDER_HANDLER]: (value: string) =>
-            this.pickFolder(value),
-        }
-      : folder;
   });
 
   constructor() {
@@ -141,7 +169,7 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
       if (!this.browse() || this.askedAvailability) return;
       this.askedAvailability = true;
       this.api
-        .hostDirectoryPickAvailable()
+        .hostDirectoryPickAvailable(this.kind())
         .pipe(takeUntilDestroyed(this.destroyRef))
         .subscribe({
           next: (answer) => this.pickAvailable.set(!!answer?.available),
@@ -232,11 +260,28 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
     this.setValue(path);
   }
 
+  /** Whether the path is inside `rootPath` (always when no root is set). */
+  private insideRoot(path: string): boolean {
+    const root = this.rootPath()?.trim();
+    return !root || isInsideFolder(path, root);
+  }
+
+  /**
+   * Folder the listing starts at: an absolute folder inside `rootPath`, else `rootPath`, else
+   * nothing so the server opens its default folder (workspace or home).
+   */
+  private listRoot(path?: string): string | undefined {
+    const requested = path?.trim() || undefined;
+    const root = this.rootPath()?.trim() || undefined;
+    if (!requested || !ABSOLUTE_PATH.test(requested)) return root;
+    return this.insideRoot(requested) ? requested : root;
+  }
+
   /** Lists one folder for the folder tree, falling back to its nearest existing ancestor. */
   private async listFolders(
     path?: string
   ): Promise<IFolderInputListing> {
-    const requested = path?.trim() || undefined;
+    const requested = this.listRoot(path);
     try {
       return this.toListing(
         await firstValueFrom(this.api.hostDirectoryList(requested))
@@ -244,7 +289,7 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
     } catch (error) {
       if (!requested) throw new Error(harnessErrorMessage(error), { cause: error });
       const nearest = await this.nearestListing(requested);
-      if (nearest) return nearest;
+      if (nearest && this.insideRoot(nearest.path)) return nearest;
       throw new Error(harnessErrorMessage(error), { cause: error });
     }
   }
@@ -305,21 +350,30 @@ export class DcfHarnessFolderFieldComponent extends DcfFormFieldDirective {
     }
   }
 
-  /** Opens the computer's folder chooser through the server and answers the chosen path. */
+  /**
+   * Opens the computer's folder or file chooser through the server and answers the chosen path.
+   * An absolute typed value is the start path; otherwise `rootPath` is, when absolute.
+   */
   private async pickFolder(value: string): Promise<string | null> {
     const start = (value ?? "").trim();
-    const startPath = ABSOLUTE_PATH.test(start) ? start : undefined;
+    const root = this.rootPath()?.trim() || "";
+    const startPath = ABSOLUTE_PATH.test(start)
+      ? start
+      : ABSOLUTE_PATH.test(root)
+        ? root
+        : undefined;
+    const kind = this.kind();
     try {
       const answer = await firstValueFrom(
-        startPath
-          ? this.api.hostDirectoryPick(startPath)
-          : this.api.hostDirectoryPick()
+        this.api.hostDirectoryPick(startPath, kind)
       );
       return answer?.path ?? null;
     } catch (error) {
       if (startPath && (error as { status?: unknown } | null)?.status === 400) {
         try {
-          const retry = await firstValueFrom(this.api.hostDirectoryPick());
+          const retry = await firstValueFrom(
+            this.api.hostDirectoryPick(undefined, kind)
+          );
           return retry?.path ?? null;
         } catch (retryError) {
           throw new Error(harnessErrorMessage(retryError), { cause: retryError });

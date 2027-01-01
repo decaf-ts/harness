@@ -59,12 +59,6 @@ export interface IBrowserPanelTheme {
   readonly menu: string;
   readonly menuLabel: string;
   readonly menuItem: string;
-  readonly modalOverlay: string;
-  readonly modalPanel: string;
-  readonly modalHeader: string;
-  readonly modalTitle: string;
-  readonly modalBody: string;
-  readonly modalClose: string;
   readonly permHead: string;
   readonly permSection: string;
   readonly permNote: string;
@@ -195,13 +189,6 @@ export const browserPanelTheme = {
   menu: "absolute top-full left-0 w-64 z-40 mt-1 flex max-h-80 max-w-[calc(100vw-1rem)] flex-col gap-0.5 overflow-y-auto overscroll-contain rounded-[10px] border border-[var(--dcf-harness-color-border-overlay)] bg-[var(--dcf-harness-color-bg-elevated)] p-1.5 text-[length:calc(var(--dcf-font-size)*13/14)] [box-shadow:var(--dcf-harness-shadow-popover)]",
   menuLabel: "truncate px-2 py-1 text-[length:calc(var(--dcf-font-size)*11/14)] text-[var(--dcf-harness-fg-muted)]",
   menuItem: "flex w-full cursor-pointer items-center gap-2 rounded-md bg-transparent px-2 py-1.5 text-left text-[var(--dcf-harness-fg)] outline-hidden hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed disabled:opacity-50",
-  modalOverlay: "fixed inset-0 z-[1200] flex items-center justify-center bg-black/40 p-4 dark:bg-black/60",
-  modalPanel:
-    "flex max-h-[85vh] w-[min(560px,100%)] flex-col rounded-xl border border-gray-200 bg-white shadow-2xl dark:border-gray-700 dark:bg-gray-800",
-  modalHeader: "flex items-center justify-between gap-2 border-b border-gray-200 px-4 py-3 dark:border-gray-700",
-  modalTitle: "min-w-0 overflow-hidden text-ellipsis whitespace-nowrap text-base leading-[calc(var(--dcf-font-size)*20/14)] font-semibold text-gray-900 dark:text-white",
-  modalBody: "overflow-y-auto p-4",
-  modalClose: `inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-lg border-0 bg-transparent p-0 text-gray-500 hover:bg-gray-100 hover:text-gray-900 ${focusRing} dark:text-gray-400 dark:hover:bg-white/[0.06] dark:hover:text-gray-100`,
   permHead: "mb-3 flex items-center gap-3",
   permSection: "text-base leading-[calc(var(--dcf-font-size)*20/14)] font-semibold text-gray-900 dark:text-white",
   permNote: "mb-2 mt-1 text-[length:calc(var(--dcf-font-size)*13/14)] leading-[calc(var(--dcf-font-size)*16/14)] text-gray-500 dark:text-gray-400",

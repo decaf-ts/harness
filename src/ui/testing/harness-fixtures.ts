@@ -185,6 +185,7 @@ export type HarnessApiMethod =
   | 'hostDirectoryCreate'
   | 'hostDirectoryPickAvailable'
   | 'hostDirectoryPick'
+  | 'projectSuggestion'
   | 'workspaceFileMeta'
   | 'workspaceFileBlob'
   | 'workspaceFiles'
@@ -1568,6 +1569,7 @@ export function createHarnessApi<S = HarnessApiStub>(
     hostDirectoryCreate: spy(() => of('/tmp/created')),
     hostDirectoryPickAvailable: spy(() => of({ available: false })),
     hostDirectoryPick: spy(() => of({ path: null })),
+    projectSuggestion: spy(() => of(null)),
     workspaceFileMeta: spy(() => of({ path: 'README.md', type: 'file', size: 0, mtimeMs: 0 })),
     workspaceFileBlob: spy(() => of(new Blob([]))),
     workspaceFiles: spy(() => of(directoryResult())),
