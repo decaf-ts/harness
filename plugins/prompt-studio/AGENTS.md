@@ -61,16 +61,22 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   same serialized queue and a server answer or reload never drops a local change; a document save
   refused with `409` is retried once at the merged revision, duplicate waits for the pending saves
   (notes, provider/model and params included), and the last clicked prompt wins. Leaving always
-  saves the dirty draft: back to the list flushes first, destroying the workspace flushes, and a
-  page unload sends the pending draft with a keepalive PATCH or blocks while a save is in flight.
-  Merging is by block identity across both messages; when both tabs edit the same variant text the
-  local text stays in the variant and the server text becomes a new non-active variant, and an edit
-  against a delete keeps the edit, each reported by a notice that stays until dismissed. A server
-  view older than the known revision is ignored; the stale notice clears once nothing is unsaved
-  or on a successful save, and a retry that 409s again says the changes were not stored. A
-  `{{name}}` the project defines does not create a prompt variable (an explicit non-empty prompt
-  value still wins; the variable popover offers "Override in prompt" for it); variables named
-  `__proto__` stay own entries everywhere.
+  saves the dirty draft and first writes a synchronous local backup (`localStorage`:
+  `dcf-harness.prompt-studio.backup.<promptId>` with prompt id, base document and local draft):
+  back to the list, switching prompt or project, history navigation and destroy flush and retry a
+  stale save after the merge, and a page unload sends the pending draft with a keepalive PATCH or
+  blocks while a save is in flight or when the backup cannot be stored (quota). Opening a prompt
+  with a backup merges it three ways against the fresh server view and removes it only after the
+  server accepted the merged document; identical content is a no-op, a foreign prompt id is never
+  applied and backups of deleted prompts are removed. Merging is by block identity across both
+  messages; when both tabs edit the same variant text the local text stays in the variant and the
+  server text becomes a new non-active variant (skipped when that text already exists among the
+  block's variants), and an edit or move against a delete keeps the block with the edit, each
+  reported by a notice that stays until dismissed. A server view older than the known revision is
+  ignored; the stale notice clears once nothing is unsaved or on a successful save, and a retry
+  that 409s again says the changes were not stored. A `{{name}}` the project defines does not
+  create a prompt variable (an explicit non-empty prompt value still wins; the variable popover
+  offers "Override in prompt" for it); variables named `__proto__` stay own entries everywhere.
 - `src/shared/template.ts` is the one variable scanner (`{{name}}`, `[A-Za-z_][A-Za-z0-9_]{0,63}`,
   `\{{name}}` literal, unclosed group ends at a newline, own properties only) used by highlight
   (`variable-popover`, CodeMirror extensions loaded lazily), completion, composition

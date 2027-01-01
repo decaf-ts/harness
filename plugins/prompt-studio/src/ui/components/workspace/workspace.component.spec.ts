@@ -31,6 +31,7 @@ import {
   promptStudioSummary,
 } from "../../testing/fake-transport";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
+import { promptBackupKey, writePromptBackup } from "./backup";
 import { DcfHarnessPromptStudioWorkspaceComponent } from "./workspace.component";
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -63,6 +64,8 @@ interface IMountOptions {
   promptViews?: Record<string, ReturnType<typeof promptStudioPrompt>>;
   projectVariables?: Record<string, Record<string, string>>;
   fakeRouter?: { url: string; events: Subject<NavigationEnd> };
+  /** Reuse an existing fake transport (simulates a reload over the same server store). */
+  transport?: FakePromptStudioTransport;
 }
 
 let routerNavigate: ReturnType<typeof vi.spyOn>;
@@ -103,21 +106,23 @@ function blurEditor(view: EditorView): void {
 }
 
 async function mount(options: IMountOptions = {}): Promise<void> {
-  transport = fakePromptStudioTransport({
-    projects: [projectView()],
-    prompts: {
-      default:
-        options.prompts ?? [
-          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
-        ],
-    },
-    datasets: {},
-    promptViews: options.promptViews ?? { p1: VIEW },
-    ...(options.projectVariables ? { projectVariables: options.projectVariables } : {}),
-    completions: {
-      p1: [promptStudioCompletion({ id: "c1", promptId: "p1", status: "running" })],
-    },
-  });
+  transport =
+    options.transport ??
+    fakePromptStudioTransport({
+      projects: [projectView()],
+      prompts: {
+        default:
+          options.prompts ?? [
+            promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          ],
+      },
+      datasets: {},
+      promptViews: options.promptViews ?? { p1: VIEW },
+      ...(options.projectVariables ? { projectVariables: options.projectVariables } : {}),
+      completions: {
+        p1: [promptStudioCompletion({ id: "c1", promptId: "p1", status: "running" })],
+      },
+    });
   const routePrompt = options.routePrompt ?? null;
   const fake = options.fakeRouter;
   TestBed.configureTestingModule({
@@ -182,11 +187,13 @@ async function mount(options: IMountOptions = {}): Promise<void> {
 
 beforeEach(async () => {
   observed = null;
+  localStorage.clear();
   await mount();
 });
 
 afterEach(() => {
   fixture?.destroy();
+  localStorage.clear();
   document.body.replaceChildren();
   vi.restoreAllMocks();
 });
@@ -2342,6 +2349,349 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       );
       expect(reverted).not.toBeNull();
       expect(reverted?.textContent).toContain("was kept because another tab edited it");
+    });
+  });
+
+  describe("acceptance review fixes round 2", () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const findRow = (name: string): HTMLElement | undefined =>
+      [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find((entry) =>
+        entry.textContent?.includes(name)
+      );
+    const openRow = async (name: string): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(findRow(name)).toBeTruthy();
+      }, 4000);
+      findRow(name)!.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
+      }, 4000);
+    };
+    const patchCalls = (): Record<string, unknown>[] =>
+      transport["patchPrompt"].mock.calls.map((call) => call[1] as Record<string, unknown>);
+    const waitPatchCount = async (count: number): Promise<void> => {
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(count), 4000);
+    };
+    const waitIdle = async (): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+    };
+    const typeUser = async (value: string): Promise<void> => {
+      const view = await blockView("user-block");
+      setBlockText(view, value);
+    };
+    const userText = (): string => blockViewSync("user-block").state.doc.toString();
+    const unload = (): Event => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    };
+    const dropComponent = (keepFlush = false): void => {
+      if (!fixture) return;
+      if (!keepFlush) {
+        // A real reload kills pending requests before they answer.
+        vi.spyOn(
+          fixture.componentInstance as unknown as { flushPending(): Promise<boolean> },
+          "flushPending"
+        ).mockResolvedValue(false);
+      }
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    };
+    const saveOnServer = async (text: string): Promise<void> => {
+      const original = transport["patchPrompt"].getMockImplementation() as (
+        id: string,
+        patch: Record<string, unknown>
+      ) => Promise<unknown>;
+      await original("p1", {
+        messages: VIEW.messages,
+        texts: { "sys-v1": "System text", "user-v1": text },
+      });
+      transport["patchPrompt"].mockClear();
+    };
+    const backupTexts = (): { texts: Record<string, string>; messages: unknown[] } | null => {
+      const raw = localStorage.getItem(promptBackupKey("p1"));
+      if (!raw) return null;
+      const parsed = JSON.parse(raw) as {
+        local: { texts: Record<string, string>; messages: unknown[] };
+      };
+      return parsed.local;
+    };
+    const openRowMenu = (name: string, item: string): void => {
+      const row = findRow(name)!;
+      row.querySelector<HTMLButtonElement>('[data-action="menu"] button')!.click();
+      fixture.detectChanges();
+      document.body
+        .querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-prompt-menu-${item}"]`)!
+        .click();
+      fixture.detectChanges();
+    };
+
+    it("[blocker 1] keeps a large typed block in a local backup and restores it on the next open", async () => {
+      await openRow("Alpha");
+      const big = "x".repeat(70_000);
+      await typeUser(big);
+      // A keepalive body over the browser limit is refused: the backup keeps the text.
+      transport["patchPrompt"].mockImplementationOnce(async () => {
+        throw new TypeError("Request body too large for keepalive");
+      });
+      const event = unload();
+      expect(event.defaultPrevented).toBe(false);
+      expect(backupTexts()?.texts["user-v1"]).toBe(big);
+      transport["patchPrompt"].mockClear();
+      dropComponent();
+      await mount({ transport });
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      const patch = patchCalls()[0] as { texts?: Record<string, string> };
+      expect(patch.texts?.["user-v1"]).toBe(big);
+      expect(blockViewSync("user-block").state.doc.toString()).toBe(big);
+      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+    });
+
+    it("[blocker 1] blocks the unload when the local backup cannot be stored", async () => {
+      await openRow("Alpha");
+      await typeUser("Typed with full storage");
+      vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
+        throw new DOMException("Quota exceeded", "QuotaExceededError");
+      });
+      const event = unload();
+      expect(event.defaultPrevented).toBe(true);
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+    });
+
+    it("[blocker 2] merges a backup left by a stale tab against the fresh server view", async () => {
+      await openRow("Alpha");
+      await typeUser("Local typed");
+      await saveOnServer("Server text");
+      transport["patchPrompt"].mockImplementationOnce(async () => {
+        throw new PromptStudioRequestError(409, "stale revision");
+      });
+      unload();
+      expect(backupTexts()?.texts["user-v1"]).toBe("Local typed");
+      transport["patchPrompt"].mockClear();
+      dropComponent();
+      await mount({ transport });
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      fixture.detectChanges();
+      const patch = patchCalls()[0] as {
+        revision: number;
+        messages: { role: string; blocks: { activeId: string; variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(patch.revision).toBe(2);
+      const user = patch.messages.find((message) => message.role === "user")!;
+      const block = user.blocks[0];
+      expect(block.activeId).toBe("user-v1");
+      expect(block.variants).toHaveLength(2);
+      const extra = block.variants[1].id;
+      expect(patch.texts["user-v1"]).toBe("Local typed");
+      expect(patch.texts[extra]).toBe("Server text");
+      expect(userText()).toBe("Local typed");
+      expect(host().querySelector('[data-testid="prompt-studio-merge-notice"]')?.textContent).toContain(
+        "Another tab changed the same variant"
+      );
+      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+    });
+
+    it("[blocker 2] history back to Home merges and retries a stale save", async () => {
+      const events = new Subject<NavigationEnd>();
+      const router = { url: "/studio/prompts", events };
+      dropComponent(true);
+      await mount({ fakeRouter: router });
+      await openRow("Alpha");
+      await typeUser("Local typed");
+      await saveOnServer("Server text");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      router.url = "/";
+      events.next(new NavigationEnd(2, router.url, router.url));
+      await waitPatchCount(2);
+      await waitIdle();
+      const retried = patchCalls()[1] as {
+        revision: number;
+        messages: { role: string; blocks: { variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(retried.revision).toBe(2);
+      const user = retried.messages.find((message) => message.role === "user")!;
+      expect(user.blocks[0].variants).toHaveLength(2);
+      expect(retried.texts["user-v1"]).toBe("Local typed");
+      expect(retried.texts[user.blocks[0].variants[1].id]).toBe("Server text");
+      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+    });
+
+    it("[blocker 2] destroying the workspace merges and retries a stale save", async () => {
+      await openRow("Alpha");
+      await typeUser("Local typed");
+      await saveOnServer("Server text");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      fixture.destroy();
+      await waitPatchCount(2);
+      await vi.waitFor(
+        () => expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull(),
+        4000
+      );
+      const retried = patchCalls()[1] as {
+        revision: number;
+        messages: { role: string; blocks: { variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(retried.revision).toBe(2);
+      const user = retried.messages.find((message) => message.role === "user")!;
+      expect(user.blocks[0].variants).toHaveLength(2);
+      expect(retried.texts["user-v1"]).toBe("Local typed");
+      expect(retried.texts[user.blocks[0].variants[1].id]).toBe("Server text");
+    });
+
+    it("[blocker 2] treats a backup identical to the fresh server view as a no-op", async () => {
+      const baseMessages = structuredClone(VIEW.messages);
+      const localMessages = structuredClone(VIEW.messages);
+      expect(
+        writePromptBackup(localStorage, {
+          promptId: "p1",
+          base: {
+            messages: baseMessages,
+            texts: { "sys-v1": "System text", "user-v1": "User text" },
+            variables: {},
+          },
+          local: {
+            messages: localMessages,
+            texts: { "sys-v1": "System text", "user-v1": "Updated before reload" },
+            variables: {},
+          },
+        })
+      ).toBe(true);
+      transport["getPrompt"].mockImplementation(async (id: string) =>
+        id === "p1"
+          ? {
+              ...VIEW,
+              revision: 2,
+              texts: { "sys-v1": "System text", "user-v1": "Updated before reload" },
+            }
+          : VIEW
+      );
+      await openRow("Alpha");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      expect(userText()).toBe("Updated before reload");
+      const instance = fixture.componentInstance as unknown as {
+        prompt(): { messages: { role: string; blocks: { variants: unknown[] }[] }[] };
+      };
+      const userMessage = instance.prompt().messages.find((message) => message.role === "user")!;
+      expect(userMessage.blocks[0].variants).toHaveLength(1);
+      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+    });
+
+    it("[blocker 2] applies a backup only to the prompt id it names", async () => {
+      const p2View = promptStudioPrompt({
+        id: "p2",
+        name: "Beta",
+        texts: { "sys-v1": "System text", "user-v1": "Beta text" },
+      });
+      expect(
+        writePromptBackup(localStorage, {
+          promptId: "p1",
+          base: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "User text" },
+            variables: {},
+          },
+          local: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "Alpha backup text" },
+            variables: {},
+          },
+        })
+      ).toBe(true);
+      dropComponent(true);
+      await mount({
+        prompts: [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          promptStudioSummary({ id: "p2", name: "Beta", revision: 1, completionCount: 0 }),
+        ],
+        promptViews: { p1: VIEW, p2: p2View },
+      });
+      await openRow("Beta");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      expect(userText()).toBe("Beta text");
+      expect(localStorage.getItem(promptBackupKey("p1"))).not.toBeNull();
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      const patch = patchCalls()[0] as { texts?: Record<string, string> };
+      expect(patch.texts?.["user-v1"]).toBe("Alpha backup text");
+      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+    });
+
+    it("[blocker 2] ignores a backup whose stored prompt id differs from the key", async () => {
+      localStorage.setItem(
+        promptBackupKey("p1"),
+        JSON.stringify({
+          promptId: "p2",
+          base: { messages: VIEW.messages, texts: VIEW.texts, variables: {} },
+          local: {
+            messages: VIEW.messages,
+            texts: { "sys-v1": "System text", "user-v1": "Foreign text" },
+            variables: {},
+          },
+        })
+      );
+      await openRow("Alpha");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      expect(userText()).toBe("User text");
+      expect(localStorage.getItem(promptBackupKey("p1"))).not.toBeNull();
+    });
+
+    it("[blocker 2] removes the backup of a deleted prompt", async () => {
+      await openRow("Alpha");
+      expect(
+        writePromptBackup(localStorage, {
+          promptId: "p1",
+          base: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "User text" },
+            variables: {},
+          },
+          local: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "Unsaved" },
+            variables: {},
+          },
+        })
+      ).toBe(true);
+      openRowMenu("Alpha", "delete");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(document.body.querySelector('[data-testid="prompt-studio-delete-confirm"]')).not.toBeNull();
+      }, 4000);
+      document.body
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-delete-confirm"] button')!
+        .click();
+      await vi.waitFor(
+        () => expect(transport["deletePrompt"]).toHaveBeenCalledWith("p1"),
+        4000
+      );
+      await vi.waitFor(
+        () => expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull(),
+        4000
+      );
     });
   });
 });

@@ -165,4 +165,85 @@ describe("Prompt Studio document merge against a delete", () => {
       { kind: "delete-reverted", blockId: "b1" },
     ]);
   });
+
+  it("keeps a block moved by the local tab when the server deleted it, with an edit-kept notice", () => {
+    const base = doc([block("b1", [{ id: "v1" }])], { v1: "base" });
+    const moved: PromptStudioDocumentParts = {
+      messages: [
+        { role: "system", blocks: [block("b1", [{ id: "v1" }])] },
+        { role: "user", blocks: [] },
+      ],
+      texts: { v1: "base" },
+      variables: {},
+    };
+    const deleted = doc([], {});
+    const merged = mergePromptDocument(base, moved, deleted);
+    const system = merged.messages.find((message) => message.role === "system")!;
+    expect(system.blocks.map((entry) => entry.id)).toEqual(["b1"]);
+    expect(userBlocks(merged)).toEqual([]);
+    expect(merged.texts).toEqual({ v1: "base" });
+    expect(merged.notices).toEqual([{ kind: "edit-kept", blockId: "b1" }]);
+  });
+
+  it("keeps a block the server moved when the local tab deleted it, with a delete-reverted notice", () => {
+    const base = doc([block("b1", [{ id: "v1" }])], { v1: "base" });
+    const deleted = doc([], {});
+    const moved: PromptStudioDocumentParts = {
+      messages: [
+        { role: "system", blocks: [block("b1", [{ id: "v1" }])] },
+        { role: "user", blocks: [] },
+      ],
+      texts: { v1: "base" },
+      variables: {},
+    };
+    const merged = mergePromptDocument(base, deleted, moved);
+    const system = merged.messages.find((message) => message.role === "system")!;
+    expect(system.blocks.map((entry) => entry.id)).toEqual(["b1"]);
+    expect(userBlocks(merged)).toEqual([]);
+    expect(merged.texts).toEqual({ v1: "base" });
+    expect(merged.notices).toEqual([{ kind: "delete-reverted", blockId: "b1" }]);
+  });
+
+  it("does not add a conflict variant whose text already exists among the block's variants", () => {
+    const base = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "base", v2: "older" }
+    );
+    const local = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "local edit", v2: "older" }
+    );
+    const server = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "older", v2: "older" }
+    );
+    const merged = mergePromptDocument(base, local, server);
+    const variants = userBlocks(merged)[0].variants.map((variant) => variant.id);
+    expect(variants).toEqual(["v1", "v2"]);
+    expect(merged.texts).toEqual({ v1: "local edit", v2: "older" });
+    expect(merged.notices).toEqual([]);
+  });
+
+  it("still adds a conflict variant when the server text differs from every variant text", () => {
+    const base = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "base", v2: "older" }
+    );
+    const local = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "local edit", v2: "older" }
+    );
+    const server = doc(
+      [block("b1", [{ id: "v1" }, { id: "v2" }])],
+      { v1: "server edit", v2: "older" }
+    );
+    const merged = mergePromptDocument(base, local, server);
+    const variants = userBlocks(merged)[0].variants;
+    expect(variants).toHaveLength(3);
+    const added = variants[2].id;
+    expect(merged.texts).toEqual({ v1: "local edit", v2: "older", [added]: "server edit" });
+    expect(merged.notices).toEqual([
+      { kind: "variant-conflict", blockId: "b1", variantId: "v1", newVariantId: added },
+    ]);
+  });
 });

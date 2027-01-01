@@ -117,6 +117,7 @@ describe("PromptStudioPage", () => {
 
     beforeEach(async () => {
       observed = null;
+      localStorage.clear();
       transport = fakePromptStudioTransport({
         projects: [
           projectView({ id: "other", name: "Other", key: "OTH" }),
@@ -177,6 +178,7 @@ describe("PromptStudioPage", () => {
 
     afterEach(() => {
       fixture?.destroy();
+      localStorage.clear();
       document.body.replaceChildren();
       vi.restoreAllMocks();
     });

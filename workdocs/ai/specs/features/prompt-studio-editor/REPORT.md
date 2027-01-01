@@ -297,3 +297,73 @@ not available (no counter exposed to this delegate).
 ### Documented symbols (acceptance fix round)
 
 `IPromptDraft`, `IQueuedPatch`, `IPatchQueue`, `ISentPatch`, `IPendingChange`, `draftFromView`, `mergeQueuedPatch`, `sameParamValue`, `promptIdFromAddress`, `copyVariables`, `cloneMessages`, `pruneDocumentTexts`, `documentTexts`, `dirtyTextIds`, `documentDiffers`, `pendingPatchOf`, `hasUnsavedDocument` (`workspace/document.ts`), `PromptStudioMergeNoticeKind`, `PromptStudioMergeNotice`, `PromptStudioMergedDocument`, `mergePromptDocument` (`merge.ts`), `PromptStudioClient.patchPrompt` (`keepalive`), `DcfHarnessPromptStudioWorkspaceComponent.beforeUnload/sendOnLeave/saveThenClear/dismissNotice/noticeKey/pushNotices/refreshStale/mergeNotices`, `DcfHarnessPromptStudioBlockComponent.resolveVariable`/`variableKey`, `DcfHarnessPromptStudioProjectSettingsComponent.saveVariables`, `DcfHarnessPromptStudioVariablePopoverComponent` mark theme slots.
+
+## Fix round: acceptance review findings round 2 (blockers 1-2, minors 3-4)
+
+Code index: `DcfHarnessPromptStudioWorkspaceComponent beforeUnload flushPending mergePromptDocument workspace.component.ts merge.ts` -> CodeGraph warned the index predates the engine and comes from the main checkout, and no prompt-studio symbol was indexed there; located the workspace leave paths, merge and specs from the flow prompt hints and file reads.
+
+### Changes and notes
+
+- Blocker 1 (large prompt reload) and blocker 2 (stale tab reload/close/history/route leave) solved by one mechanism:
+  `plugins/prompt-studio/src/ui/components/workspace/backup.ts` (new) stores a synchronous local backup in
+  `localStorage` key `dcf-harness.prompt-studio.backup.<promptId>`: `promptId`, `base` (last server-confirmed
+  document parts) and `local` (local document draft), and nothing else. Every leave writes the backup
+  before any request (unload, destroy, history/route leave, switching prompt or project); `beforeunload`
+  also blocks while a save is in flight or when the write fails (quota). Opening a prompt with a backup
+  reads it only for its own prompt id, merges three ways against the fresh server view
+  (`mergePromptDocument`), pushes the existing merge notices, saves the merged document and removes the
+  backup only after the server accepted it; a merged document identical to the server view is a no-op
+  that removes the backup without a request. A foreign/malformed backup is ignored and kept; backups of
+  deleted prompts are removed on side-menu delete and on a `404` open. In-app leave paths (destroy,
+  history to list/Home, switching prompt/project) flush and retry a `409` after the merge like
+  back-to-list did.
+- Minor 3: `merge.ts` never adds a conflict variant whose server text already exists among the block's
+  variants (no new variant, no notice). The second case ("text this tab itself last saved and the other
+  tab merely replaced") is already covered when the server text equals the base: `serverChanged` is
+  false, so no conflict variant is added. When the server text differs from base and from every variant
+  text it is the other tab's only copy, and skipping it would lose data, so the conflict variant stays.
+- Minor 4: `merge.ts` treats a move between messages as a block edit (`entryChanged`): a local move
+  against a server delete keeps the block in the moved message with an `edit-kept` notice, and a local
+  delete against a server move keeps the server's block with a `delete-reverted` notice.
+- Docs: workspace header JSDoc, workspace README, `plugins/prompt-studio/AGENTS.md`, `PARITY.md`.
+
+### Tests
+
+- `plugins/prompt-studio/tests/unit/merge.test.ts`: move against delete both directions, conflict variant
+  skipped for text already among the block's variants, conflict variant still added for a new server text.
+- `plugins/prompt-studio/src/ui/components/workspace/workspace.component.spec.ts` round 2 cases: large
+  70k block restored from backup after a refused keepalive; quota blocks unload with no request; stale tab
+  backup merged against the fresh server view with the conflict notice and new variant; history back to
+  Home and destroy merge and retry a 409; backup identical to server is a no-op; backup applied only to
+  its prompt id; foreign `promptId` ignored and kept; deleted prompt backup removed. Specs clear
+  `localStorage` around each test; `PromptStudioPage.spec.ts` does the same.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: interpreted finding 4 as "a move is an edit", so delete against move keeps
+  the block with a notice in both directions (local move vs server delete -> `edit-kept`; local delete vs
+  server move -> `delete-reverted`) vs reading "delete wins with no notice" as a desired rule for one
+  direction; the parenthetical "(block kept, notice)" matches the edit rule of finding 10.
+- DECISION FLAGGED FOR REVIEW: the backup holds only the document parts (messages, texts, variables) vs
+  also notes/provider/model/params — those stay on the existing keepalive flush and are outside the
+  unsaved-text backup ("no secrets, nothing else").
+- DECISION FLAGGED FOR REVIEW: minor 3 partial by design: dedupe by existing variant text plus the
+  inherent base-equality skip; no further provably lossless skip exists for a server text absent from
+  base and from all variants.
+
+### Proof results (acceptance fix round 2)
+
+- `npx vitest run plugins/prompt-studio/tests/unit/merge.test.ts` — 13 passed.
+- `npx vitest run plugins/prompt-studio/tests tests/integration/plugins/prompt-studio tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts` — 15 files, 247 passed.
+- `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/**/*.spec.ts' '**/prompt-studio/**/*.spec.ts' '../../../plugins/core/src/ui/components/text-editor/*.spec.ts'` — 20 files, 167 passed (workspace spec 64).
+- `npx tsc -p tsconfig.json --noEmit`, `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)`, `(cd src/frontend && npx tsc -p tsconfig.spec.json --noEmit)` — passed.
+- `./node_modules/.bin/eslint src plugins harness-plugin-sdk desktop/server` — 0 errors (41 pre-existing warnings); max-lines config passed; `npm --prefix plugins/prompt-studio run build` passed.
+- Real-app walk (temp `HARNESS__HOME`/`PERSISTENCE__ROOT` in `/tmp/ps-fix2-*`, `HARNESS__PORT=3096`, web 4210, own process group stopped, `environment.ts` restored): blocker 1 typed 70k chars and reloaded at once — server stored the 70k text and the backup was removed; appending `Z` then saved 70001 chars ending in `Z` (CodeMirror renders the long line virtually, 5046 DOM chars); blocker 2 stale tab typed `TAB-B-LOCAL` then reloaded against `SERVER-ELSEWHERE` — both stored as 2 variants, local text active, conflict notice shown, backup removed; route leave via Home link with `HOME-LOCAL` and `SERVER-HOME` stored both variants and removed the backup.
+
+### Token report (fix round round 2)
+
+not available (no counter exposed to this delegate).
+
+### Documented symbols (fix round round 2)
+
+`PROMPT_STUDIO_BACKUP_PREFIX`, `IPromptStudioBackup`, `promptStudioStorage`, `promptBackupKey`, `writePromptBackup`, `readPromptBackup`, `removePromptBackup`, `sameDocumentParts` (`workspace/backup.ts`), `DcfHarnessPromptStudioWorkspaceComponent.beforeUnload`/`backupOpenDraft`/`applyBackup`/`sendOnLeave`/`saveThenClear`/`openPrompt`/`handleDeleted`/`handleProjectChange`, `PromptStudioMergeNotice` handling in `mergePromptDocument` (`entryChanged`, `mergedTextValue`).

@@ -5,10 +5,12 @@
  * @summary Blocks merge by identity across both messages (a block moved by one side and edited by
  * the other appears once, in the moved message, with the edit); variants merge by id; texts and
  * variables merge by key. A side that did not change an item takes the other side's add, delete or
- * edit. When both sides changed the same variant text since the base, the local text stays in the
- * variant and the server text is kept as a new non-active variant of the same block, reported as a
- * notice. A block or variant deleted on one side and edited on the other, its variant text
- * included, is kept with the edit in both directions and reported as a notice.
+ * edit. A move between messages counts as an edit of the block. When both sides changed the same
+ * variant text since the base, the local text stays in the variant and the server text is kept as
+ * a new non-active variant of the same block, reported as a notice, unless the block already keeps
+ * that server text among its variants. A block or variant deleted on one side and edited (or
+ * moved) on the other, its variant text included, is kept with the edit in both directions and
+ * reported as a notice.
  */
 import type {
   PromptStudioBlock,
@@ -100,23 +102,23 @@ export function mergePromptDocument(
     const baseEntry = baseMap.get(id);
     const localEntry = localMap.get(id);
     const serverEntry = serverMap.get(id);
+    const localChanged = entryChanged(localEntry, baseEntry, localTexts, baseTexts);
+    const serverChanged = entryChanged(serverEntry, baseEntry, serverTexts, baseTexts);
     const item = mergeBlock(
       baseEntry?.block,
       localEntry?.block,
       serverEntry?.block,
       baseTexts,
       localTexts,
-      serverTexts
+      serverTexts,
+      localChanged,
+      serverChanged
     );
     if (!item) continue;
     if (baseEntry && localEntry && !serverEntry) {
-      if (blockChanged(localEntry.block, baseEntry.block, localTexts, baseTexts)) {
-        notices.push({ kind: "edit-kept", blockId: id });
-      }
+      if (localChanged) notices.push({ kind: "edit-kept", blockId: id });
     } else if (baseEntry && !localEntry && serverEntry) {
-      if (blockChanged(serverEntry.block, baseEntry.block, serverTexts, baseTexts)) {
-        notices.push({ kind: "delete-reverted", blockId: id });
-      }
+      if (serverChanged) notices.push({ kind: "delete-reverted", blockId: id });
     } else if (baseEntry && localEntry && serverEntry) {
       notices.push(...variantDeleteNotices(id, baseEntry, localEntry, serverEntry, baseTexts, localTexts, serverTexts));
     }
@@ -130,16 +132,30 @@ export function mergePromptDocument(
   }
 
   const addedTexts: Array<{ id: string; value: string }> = [];
+  const addedById = new Map<string, string>();
+  const textsOfBlock = (block: PromptStudioBlock): Set<string> => {
+    const values = new Set<string>();
+    for (const variant of block.variants ?? []) {
+      const value = addedById.has(variant.id)
+        ? addedById.get(variant.id)
+        : mergedTextValue(baseTexts, localTexts, serverTexts, variant.id);
+      if (value !== undefined) values.add(value);
+    }
+    return values;
+  };
   for (const variantId of [...variantOwner.keys()]) {
     if (!hasOwn(localTexts, variantId) || !hasOwn(serverTexts, variantId)) continue;
     const baseValue = hasOwn(baseTexts, variantId) ? baseTexts[variantId] : undefined;
     const localValue = localTexts[variantId];
     const serverValue = serverTexts[variantId];
-    const localChanged = localValue !== baseValue;
-    const serverChanged = serverValue !== baseValue;
-    if (!localChanged || !serverChanged || localValue === serverValue) continue;
+    const localTextChanged = localValue !== baseValue;
+    const serverTextChanged = serverValue !== baseValue;
+    if (!localTextChanged || !serverTextChanged || localValue === serverValue) continue;
     const owner = mergedBlocks.get(variantOwner.get(variantId)!);
     if (!owner) continue;
+    // The block already keeps the server text in another variant: adding a conflict variant would
+    // only duplicate the same wording, so nothing is lost by skipping it.
+    if (textsOfBlock(owner).has(serverValue)) continue;
     const taken = new Set<string>([
       ...variantOwner.keys(),
       ...Object.keys(baseTexts),
@@ -151,6 +167,7 @@ export function mergePromptDocument(
     owner.variants = [...(owner.variants ?? []), { id: newVariantId }];
     variantOwner.set(newVariantId, owner.id);
     addedTexts.push({ id: newVariantId, value: serverValue });
+    addedById.set(newVariantId, serverValue);
     notices.push({
       kind: "variant-conflict",
       blockId: owner.id,
@@ -349,18 +366,25 @@ function mergeTexts(
   const names = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(server)]);
   for (const name of names) {
     if (!variantIds.has(name)) continue;
-    const localHas = hasOwn(local, name);
-    const serverHas = hasOwn(server, name);
-    if (!localHas && !serverHas) continue;
-    const value =
-      localHas && serverHas
-        ? pick(hasOwn(base, name) ? base[name] : undefined, local[name], server[name])
-        : localHas
-          ? local[name]
-          : server[name];
+    const value = mergedTextValue(base, local, server, name);
     if (value !== undefined) setOwnProperty(out, name, value);
   }
   return out;
+}
+
+/** Merged text of one variant id, before conflict variants are appended. */
+function mergedTextValue(
+  base: Readonly<Record<string, string>>,
+  local: Readonly<Record<string, string>>,
+  server: Readonly<Record<string, string>>,
+  name: string
+): string | undefined {
+  const localHas = hasOwn(local, name);
+  const serverHas = hasOwn(server, name);
+  if (!localHas && !serverHas) return undefined;
+  if (!localHas) return server[name];
+  if (!serverHas) return local[name];
+  return pick(hasOwn(base, name) ? base[name] : undefined, local[name], server[name]);
 }
 
 /** Text stored for a variant id, or `undefined` when the map has no entry for it. */
@@ -392,6 +416,20 @@ function blockChanged(
   return (block.variants ?? []).some(
     (variant) => !sameValue(textOf(texts, variant.id), textOf(baseTexts, variant.id))
   );
+}
+
+/**
+ * Whether a side changed a block entry: it moved to another message role, or its block changed.
+ * A move counts like an edit, so a move against a delete keeps the block with a notice.
+ */
+function entryChanged(
+  entry: IRoledBlock | undefined,
+  baseEntry: IRoledBlock | undefined,
+  texts: Readonly<Record<string, string>>,
+  baseTexts: Readonly<Record<string, string>>
+): boolean {
+  if (entry?.role !== baseEntry?.role) return true;
+  return blockChanged(entry?.block, baseEntry?.block, texts, baseTexts);
 }
 
 /** Merge of two keyed lists with order; the merge callback decides each item's presence and content. */
@@ -510,10 +548,10 @@ function mergeBlock(
   server: PromptStudioBlock | undefined,
   baseTexts: Readonly<Record<string, string>>,
   localTexts: Readonly<Record<string, string>>,
-  serverTexts: Readonly<Record<string, string>>
+  serverTexts: Readonly<Record<string, string>>,
+  localChanged: boolean,
+  serverChanged: boolean
 ): PromptStudioBlock | undefined {
-  const localChanged = blockChanged(local, base, localTexts, baseTexts);
-  const serverChanged = blockChanged(server, base, serverTexts, baseTexts);
   if (!localChanged && !serverChanged) return base ? cloneBlock(base) : undefined;
   if (localChanged && !serverChanged) return local ? cloneBlock(local) : undefined;
   if (!localChanged && serverChanged) return server ? cloneBlock(server) : undefined;

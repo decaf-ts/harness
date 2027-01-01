@@ -39,11 +39,20 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   variable another tab added meanwhile is never deleted. The side menu opens the project
   panel (`projectPanelOpen`); a stored name or variable change updates the projects list and the
   project variables.
-- Every way of leaving saves the dirty editor: going back to the prompt list flushes before the
-  selection clears, destroying the workspace flushes, and a page unload (`beforeunload`) sends the
-  pending draft with a `keepalive` PATCH or blocks while a save is in flight. The pending check
-  (`hasUnsavedDocument`) covers the document parts, notes, provider/model and params, so a
-  duplicate, a prompt switch or a leave flushes all of them.
+- Every way of leaving saves the dirty editor and first writes a synchronous local backup of the
+  unsaved document (`backup.ts`, `localStorage` key `dcf-harness.prompt-studio.backup.<promptId>`:
+  prompt id, the last server-confirmed document as base and the local draft; no secret and no
+  other field): going back to the prompt list, switching prompt or project, destroying the
+  workspace and a page unload write the backup before any request; a page unload (`beforeunload`)
+  also sends the pending draft with a `keepalive` PATCH, and blocks while a save is in flight or
+  when the backup cannot be stored (quota). Opening a prompt with a backup merges it three ways
+  against the fresh server view, shows the merge notices, saves the merged document and removes
+  the backup only after the server accepted it; content identical to the server view is a no-op
+  that removes the backup without a request. A backup is applied only to the prompt id it names
+  (a foreign `promptId` is ignored and kept) and the backups of deleted prompts are removed (side
+  menu delete and a `404` open). The pending check (`hasUnsavedDocument`) covers the document
+  parts, notes, provider/model and params, so a duplicate, a prompt switch or a leave flushes all
+  of them.
 - Preview opens `ngx-decaf-harness-prompt-studio-preview` with the draft messages, texts and
   project variables. The model bar receives the resolved variables (prompt wins over project).
 
@@ -82,13 +91,17 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   message; variants merge by id and texts and variables by key. A side that did not change an item
   takes the other side's add, delete or edit; both changed the same variant text means the local
   text stays in the variant and the server text becomes a new non-active variant of the same block,
-  with a notice; a block another tab added is never deleted by a tab that never saw it. A block or
+  with a notice; a conflict variant is not added when its text already exists among the block's
+  variants; a block another tab added is never deleted by a tab that never saw it. A block or
   variant edited on one side (including the text of a variant) and deleted on the other is kept
-  with the edit, both directions, with a notice (`data-kind` `edit-kept` / `delete-reverted`).
+  with the edit, both directions, with a notice (`data-kind` `edit-kept` / `delete-reverted`); a
+  move between messages counts as an edit, so a move against a delete keeps the block in the
+  moved message with the notice.
   Notices stay until dismissed. The screen shows the merged document, and a document save
   (structural edit, typed text or prompt variables) refused with 409 is retried once at the merged
-  revision; the stale notice clears when a save succeeds or the reload leaves nothing unsaved, and
-  a retry that 409s again says plainly that the changes were not stored.
+  revision (back to the list, history navigation and destroy included); the stale notice clears
+  when a save succeeds or the reload leaves nothing unsaved, and a retry that 409s again says
+  plainly that the changes were not stored.
 - A server view whose `revision` is older than the one already known is ignored, so a late GET
   never shows stale text over a newer server state.
 - Duplicate waits for the pending saves of the open prompt before calling `duplicatePrompt`, so the
@@ -130,5 +143,7 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 
 `workspace.component.spec.ts` and `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`
 prove C70, C73, C76, C80 and C88, plus the acceptance review fixes of findings 1-4, 6, 7, 9 and 10
-(leave saving, merge conflicts and notices, older revision guard, stale notice). Run:
+(leave saving, merge conflicts and notices, older revision guard, stale notice) and round 2
+(local backup on every leave, restore through the merge on the next open, quota block, no-op and
+prompt-id scoping, move against delete, duplicate conflict text). Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts' '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'`.
