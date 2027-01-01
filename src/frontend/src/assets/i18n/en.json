@@ -2350,6 +2350,7 @@
         "title": "Active sessions"
       },
       "createHint": "A workspace is a folder on this computer that agents can access.",
+      "first": { "title": "Create your first workspace to get started" },
       "createTitle": "Create workspace",
       "created": "Workspace “{title}” created.",
       "editor": "File editor",

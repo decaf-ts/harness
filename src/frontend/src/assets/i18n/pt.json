@@ -2350,6 +2350,7 @@
         "title": "Sessões ativas"
       },
       "createHint": "Um workspace é uma pasta neste computador a que os agentes podem aceder.",
+      "first": { "title": "Crie seu primeiro workspace para começar" },
       "createTitle": "Criar workspace",
       "created": "Workspace “{title}” criado.",
       "editor": "Editor de arquivos",
