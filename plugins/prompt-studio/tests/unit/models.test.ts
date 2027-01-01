@@ -378,5 +378,16 @@ describe("Prompt Studio stored models", () => {
     expect(rows[0]).toMatchObject({ id: first.id, number: 1, body: "two" });
     expect(rows[0].usedAt).toBeDefined();
     expect(rows[1]).toMatchObject({ id: next.id, number: 2, body: "three" });
+    await service.markVersionsUsed([next.id]);
+    const repeated = await service.saveVersion(owner, "three");
+    expect(repeated.id).toBe(next.id);
+    expect(repeated.number).toBe(2);
+    expect(repeated.body).toBe("three");
+    rows = (await Repository.forModel(PromptStudioVersion as any, alias).select().execute())
+      .filter((row: any) => row.ownerId === owner)
+      .sort((a: any, b: any) => a.number - b.number);
+    expect(rows).toHaveLength(2);
+    expect(rows[1]).toMatchObject({ id: next.id, number: 2, body: "three" });
+    expect(rows[1].usedAt).toBeDefined();
   });
 });

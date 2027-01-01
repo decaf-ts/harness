@@ -68,6 +68,7 @@ describe("Prompt Studio runs", () => {
       { id: "beta", inputPerMillion: 2, outputPerMillion: 4, currency: "USD" },
     ]);
     await addProvider("unpriced", [{ id: "delta" }]);
+    await addProvider("thinking", [{ id: "think", reasoningEfforts: ["low", "high"] }]);
   });
 
   afterAll(async () => {
@@ -286,11 +287,27 @@ describe("Prompt Studio runs", () => {
     await configurePrompt(
       baseUrl,
       mockFixture,
-      "Reasoning on mock",
+      "Reasoning kept on switch",
       { params: { temperature: 0.3, reasoningEffort: "high" } },
-      "mock",
-      "mock-model"
+      "thinking",
+      "think"
     );
+    const switchedToMock = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/prompts/${mockFixture.id}`,
+      {
+        revision: (await api(baseUrl, "GET", `/prompt-studio/prompts/${mockFixture.id}`)).body
+          .revision,
+        provider: "mock",
+        model: "mock-model",
+      }
+    );
+    expect(switchedToMock.status, switchedToMock.text).toBe(200);
+    expect(switchedToMock.body.params).toEqual({
+      temperature: 0.3,
+      reasoningEffort: "high",
+    });
     fake.replies.push({ text: "ok" });
     const mockQueued = await api(
       baseUrl,
@@ -337,6 +354,77 @@ describe("Prompt Studio runs", () => {
     expect(queued.status, queued.text).toBe(202);
     expect(queued.body.params).toEqual({ temperature: 0.4 });
     await api(baseUrl, "POST", `/prompt-studio/completions/${queued.body.id}/cancel`);
+  });
+
+  it("[cost] stores unknown cost, never zero, when a priced answer reports no usage", async () => {
+    fake.replies.length = 0;
+    const projectId = await project("Run no usage");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "No usage", {}, "priced", "beta");
+    fake.replies.push({ text: "answered without usage", noUsage: true });
+    const done = await generateFor(fixture.id, ["done"]);
+    expect(done.status).toBe("done");
+    expect(done.output).toBe("answered without usage");
+    expect(done.priceKnown).toBe(false);
+    expect(done.cost).toBeUndefined();
+    expect(done.currency).toBeUndefined();
+    expect(done.usage).toBeUndefined();
+    const costService = await libService<any>("harness-cost");
+    expect(costService.rows().some((row: any) => row.id === done.id)).toBe(false);
+  });
+
+  it("[temperature] keeps a stored value above the anthropic maximum as not sent", async () => {
+    fake.replies.length = 0;
+    const projectId = await project("Run temperature");
+    const providerId = `anth-temp-${randomUUID().slice(0, 6)}`;
+    const registered = await api(baseUrl, "POST", "/providers", {
+      id: providerId,
+      label: providerId,
+      protocol: "anthropic-messages",
+      baseUrl: `${fake.url}/v1`,
+      models: [{ id: "anth-claude" }],
+      apiKey: `ps-key-${providerId}`,
+    });
+    expect(registered.status, registered.text).toBe(201);
+    const fixture = await createPrompt(baseUrl, projectId);
+    const stored = await configurePrompt(
+      baseUrl,
+      fixture,
+      "Warm text",
+      { params: { temperature: 1.5 } },
+      "local",
+      "alpha"
+    );
+    expect(stored.params.temperature).toBe(1.5);
+    const switched = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: stored.revision,
+      provider: providerId,
+      model: "anth-claude",
+    });
+    expect(switched.status, switched.text).toBe(200);
+    expect(switched.body.params).toEqual({ temperature: 1.5 });
+    const newHigher = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: switched.body.revision,
+      params: { temperature: 1.8 },
+    });
+    expect(newHigher.status, newHigher.text).toBe(422);
+    expect(newHigher.text).toContain("temperature");
+    const patchedOther = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: switched.body.revision,
+      params: { temperature: 1.5, maxTokens: 120 },
+    });
+    expect(patchedOther.status, patchedOther.text).toBe(200);
+    expect(patchedOther.body.params).toEqual({ temperature: 1.5, maxTokens: 120 });
+    fake.replies.push({ text: "slow", delayMs: 2000 });
+    const queued = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(queued.status, queued.text).toBe(202);
+    expect(queued.body.params).toEqual({ maxTokens: 120 });
+    const cancelled = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/completions/${queued.body.id}/cancel`
+    );
+    expect(cancelled.status, cancelled.text).toBe(200);
   });
 
   it("[C57] freezes sent, hash, fragments, variables and params against later prompt and item edits", async () => {
@@ -502,6 +590,41 @@ describe("Prompt Studio runs with cost collection off", () => {
     expect(done.cost).toBeCloseTo(4, 8);
     expect(done.currency).toBe("USD");
     const costService = await libService<any>("harness-cost");
+    expect(costService.collecting).toBe(false);
+    expect(costService.rows().some((row: any) => row.id === done.id)).toBe(false);
+  });
+
+  it("[cost] prices a completion with cost collection off through CostService, cached tokens included", async () => {
+    const projectId = await newProject(
+      baseUrl,
+      "Run cost off cache",
+      `PSOFFC${randomUUID().slice(0, 6).toUpperCase()}`
+    );
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Cost off cached", {}, "mock", "mock-model");
+    const costService = await libService<any>("harness-cost");
+    costService.registerPrice("mock", "mock-model", {
+      inputPerMillion: 2,
+      outputPerMillion: 4,
+      cacheReadPerMillion: 1,
+      currency: "USD",
+    });
+    const llm = await libService<any>("harness-llm");
+    llm.providerService.enqueue({
+      text: "cached answer",
+      usage: { inputTokens: 1_000_000, outputTokens: 0, cacheReadTokens: 1_000_000 },
+    });
+    const created = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${fixture.id}/completions`
+    );
+    expect(created.status, created.text).toBe(202);
+    const done = await waitCompletion(baseUrl, fixture.id, created.body.id, ["done"], 15000);
+    expect(done.status).toBe("done");
+    expect(done.priceKnown).toBe(true);
+    expect(done.cost).toBeCloseTo(3, 8);
+    expect(done.currency).toBe("USD");
     expect(costService.collecting).toBe(false);
     expect(costService.rows().some((row: any) => row.id === done.id)).toBe(false);
   });

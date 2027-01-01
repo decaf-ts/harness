@@ -422,6 +422,129 @@ describe("Prompt Studio API", () => {
     expect(read.body.params).toEqual({ seed: 7, temperature: 0.3 });
   });
 
+  it("[C28] refuses a newly set reasoning effort the model does not take and keeps a stored one", async () => {
+    const projectId = await project("Reasoning effort");
+    const provider = `ps-efforts-${randomUUID().slice(0, 8)}`;
+    const created = await api(baseUrl, "POST", "/providers", {
+      id: provider,
+      label: "PS Efforts",
+      protocol: "openai-completions",
+      baseUrl: "https://api.example.test/v1",
+      models: [{ id: "thinker", reasoningEfforts: ["low", "high"] }],
+      apiKey: "ps-efforts-key",
+    });
+    expect(created.status, created.text).toBe(201);
+    const fixture = await createPrompt(baseUrl, projectId);
+    const configured = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: 1,
+      provider,
+      model: "thinker",
+      texts: { [fixture.variantId]: "Think" },
+    });
+    expect(configured.status, configured.text).toBe(200);
+    const bogus = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: configured.body.revision,
+      params: { reasoningEffort: "banana" },
+    });
+    expect(bogus.status, bogus.text).toBe(422);
+    expect(bogus.text).toContain("reasoningEffort");
+    const accepted = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: configured.body.revision,
+      params: { reasoningEffort: "high" },
+    });
+    expect(accepted.status, accepted.text).toBe(200);
+    expect(accepted.body.params).toEqual({ reasoningEffort: "high" });
+
+    const onMock = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, onMock, "No efforts");
+    const untakenNew = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${onMock.id}`, {
+      revision: (await api(baseUrl, "GET", `/prompt-studio/prompts/${onMock.id}`)).body.revision,
+      params: { reasoningEffort: "high" },
+    });
+    expect(untakenNew.status, untakenNew.text).toBe(422);
+    expect(untakenNew.text).toContain("reasoningEffort");
+
+    const switched = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: accepted.body.revision,
+      provider: "mock",
+      model: "mock-model",
+    });
+    expect(switched.status, switched.text).toBe(200);
+    expect(switched.body.params).toEqual({ reasoningEffort: "high" });
+    const kept = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: switched.body.revision,
+      params: { reasoningEffort: "high", temperature: 0.2 },
+    });
+    expect(kept.status, kept.text).toBe(200);
+    expect(kept.body.params).toEqual({ reasoningEffort: "high", temperature: 0.2 });
+    const changed = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: kept.body.revision,
+      params: { reasoningEffort: "low", temperature: 0.2 },
+    });
+    expect(changed.status, changed.text).toBe(422);
+    expect(changed.text).toContain("reasoningEffort");
+    const queued = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(queued.status, queued.text).toBe(202);
+    expect(queued.body.params).toEqual({ temperature: 0.2 });
+    await waitCompletion(baseUrl, fixture.id, queued.body.id);
+  });
+
+  it("[provider] refuses a provider that runs tools of its own on PATCH and on generate", async () => {
+    const llm = await libService<any>("harness-llm");
+    const dispose = llm.registerProvider({
+      kind: "llm-provider",
+      id: "claude-cli",
+      label: "Claude CLI",
+      models: ["cli-model"],
+      ownTools: true,
+    });
+    let disposeLater: (() => void) | undefined;
+    try {
+      const projectId = await project("Own tools provider");
+      const fixture = await createPrompt(baseUrl, projectId);
+      const refused = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+        revision: 1,
+        provider: "claude-cli",
+        model: "cli-model",
+      });
+      expect(refused.status, refused.text).toBe(422);
+      expect(refused.text).toContain("claude-cli");
+      const read = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+      expect(read.body.provider).toBeUndefined();
+
+      disposeLater = llm.registerProvider({
+        kind: "llm-provider",
+        id: "codex-cli",
+        label: "Codex CLI",
+        models: ["codex-model"],
+      });
+      const stored = await configurePrompt(
+        baseUrl,
+        fixture,
+        "Cli text",
+        {},
+        "codex-cli",
+        "codex-model"
+      );
+      expect(stored.provider).toBe("codex-cli");
+      disposeLater();
+      disposeLater = llm.registerProvider({
+        kind: "llm-provider",
+        id: "codex-cli",
+        label: "Codex CLI",
+        models: ["codex-model"],
+        ownTools: true,
+      });
+      const queued = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+      expect(queued.status, queued.text).toBe(422);
+      const page = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}/completions`);
+      expect(page.body.total).toBe(0);
+    } finally {
+      dispose();
+      disposeLater?.();
+    }
+  });
+
   it("[C29] duplicates blocks, variants, latest texts, variables and evaluators with no completion", async () => {
     const projectId = await project("Duplicate prompt");
     const fixture = await createPrompt(baseUrl, projectId, "Original");
@@ -498,6 +621,11 @@ describe("Prompt Studio API", () => {
       outputPerMillion: 4,
       currency: "USD",
     });
+    const llm = await libService<any>("harness-llm");
+    llm.providerService.enqueue({
+      text: "Hello answer",
+      usage: { inputTokens: 100, outputTokens: 10 },
+    });
     const generated = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
     expect(generated.status).toBe(202);
     const done = await waitCompletion(baseUrl, fixture.id, generated.body.id);
@@ -569,6 +697,114 @@ describe("Prompt Studio API", () => {
     const deleted = await api(baseUrl, "DELETE", `/prompt-studio/prompts/${fixture.id}`);
     expect(deleted.status).toBe(204);
     expect(await service.latestVersion(fixture.variantId)).toBeUndefined();
+  });
+
+  it("[versions] keeps a used version of a variant dropped by a patch and deletes it with the prompt", async () => {
+    const projectId = await project("Dropped used versions");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const service = await studio();
+    const usedId = "var-used";
+    const unusedId = "var-unused";
+    const initial = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    const user = initial.body.messages.find((message: any) => message.role === "user");
+    user.blocks.push({
+      id: "block-used",
+      kind: "text",
+      muted: false,
+      activeId: usedId,
+      variants: [{ id: usedId }, { id: unusedId }],
+    });
+    const added = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: initial.body.revision,
+      provider: "mock",
+      model: "mock-model",
+      messages: initial.body.messages,
+      texts: {
+        [fixture.variantId]: "main text",
+        [usedId]: "used text",
+        [unusedId]: "unused text",
+      },
+    });
+    expect(added.status, added.text).toBe(200);
+    const llm = await libService<any>("harness-llm");
+    llm.providerService.enqueue({
+      text: "ok",
+      usage: { inputTokens: 10, outputTokens: 5 },
+    });
+    const generated = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(generated.status, generated.text).toBe(202);
+    const done = await waitCompletion(baseUrl, fixture.id, generated.body.id);
+    expect(done.status).toBe("done");
+    const usedVersion = await service.latestVersion(usedId);
+    expect(usedVersion?.body).toBe("used text");
+    expect(usedVersion?.usedAt).toBeDefined();
+
+    const withBoth = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    withBoth.body.messages
+      .find((message: any) => message.role === "user")
+      .blocks = withBoth.body.messages
+        .find((message: any) => message.role === "user")
+        .blocks.filter((block: any) => block.id !== "block-used");
+    const dropped = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: withBoth.body.revision,
+      messages: withBoth.body.messages,
+    });
+    expect(dropped.status, dropped.text).toBe(200);
+    expect(await service.latestVersion(unusedId)).toBeUndefined();
+    const kept = await service.latestVersion(usedId);
+    expect(kept?.id).toBe(usedVersion?.id);
+    expect(kept?.body).toBe("used text");
+    expect(kept?.usedAt).toBeDefined();
+
+    const deleted = await api(baseUrl, "DELETE", `/prompt-studio/prompts/${fixture.id}`);
+    expect(deleted.status, deleted.text).toBe(204);
+    expect(await service.latestVersion(usedId)).toBeUndefined();
+  });
+
+  it("[versions] reuses the current version when the text is unchanged", async () => {
+    const projectId = await project("Version reuse");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const service = await studio();
+    await configurePrompt(baseUrl, fixture, "Same text");
+    const llm = await libService<any>("harness-llm");
+    llm.providerService.enqueue({
+      text: "ok",
+      usage: { inputTokens: 10, outputTokens: 5 },
+    });
+    const generated = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
+    expect(generated.status, generated.text).toBe(202);
+    const done = await waitCompletion(baseUrl, fixture.id, generated.body.id);
+    expect(done.status).toBe("done");
+    const head = await service.latestVersion(fixture.variantId);
+    expect(head?.number).toBe(1);
+    expect(head?.usedAt).toBeDefined();
+    const current = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    const same = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: current.body.revision,
+      texts: { [fixture.variantId]: "Same text" },
+    });
+    expect(same.status, same.text).toBe(200);
+    const reused = await service.latestVersion(fixture.variantId);
+    expect(reused?.id).toBe(head?.id);
+    expect(reused?.number).toBe(1);
+    expect(reused?.body).toBe("Same text");
+    expect(reused?.usedAt).toBe(head?.usedAt);
+    const next = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: same.body.revision,
+      texts: { [fixture.variantId]: "Changed text" },
+    });
+    expect(next.status, next.text).toBe(200);
+    const created = await service.latestVersion(fixture.variantId);
+    expect(created?.id).not.toBe(head?.id);
+    expect(created?.number).toBe(2);
+    expect(created?.body).toBe("Changed text");
+    const stored = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}/completions?limit=100`);
+    const row = stored.body.rows.find((entry: any) => entry.id === done.id);
+    expect(row.fragments[0]).toMatchObject({
+      versionId: head?.id,
+      versionNumber: 1,
+      text: "Same text",
+    });
   });
 
   it("[C32] answers 404 deleting an unknown prompt", async () => {

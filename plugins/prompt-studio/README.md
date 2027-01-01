@@ -36,3 +36,9 @@ Components under `src/ui/components/` (each folder has its README and contract s
 Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
 helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.
 
+## Backend configuration
+
+`PROMPT_STUDIO__RUNS_AT_ONCE` sets how many completion calls one server runs at once (whole
+number of at least 1, default `4`); the rest stay `queued` until a slot frees. Prices come from
+`CostService` only; an answer without usage is stored as unknown cost.
+

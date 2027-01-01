@@ -21,6 +21,7 @@ import { SessionLogService } from "../session/SessionLogService";
 import type { ProjectService } from "../project/ProjectService";
 import { computeCost, priceKey, priceTierOf } from "../ai/pricing";
 import type {
+  CostComputation,
   LlmCostRowInput,
   LlmModelProviderDescriptor,
   LlmTokenPrice,
@@ -99,6 +100,19 @@ export interface CostTotals {
   inputTokens: number;
   outputTokens: number;
   calls: number;
+}
+
+/**
+ * @description Cost of one model call priced without recording a row
+ * @summary `priceKnown` is false when the provider/model has no usable price;
+ * `totalCost` and `currency` are absent then.
+ * @interface CostQuote
+ * @category Cost
+ */
+export interface CostQuote {
+  priceKnown: boolean;
+  totalCost?: number;
+  currency?: string;
 }
 
 /**
@@ -286,6 +300,64 @@ export class CostService extends Service {
     return this.prices.get(priceKey(provider, model));
   }
 
+  /** The one price arithmetic and tier rule of {@link record} and {@link quote}. */
+  private priced(input: Pick<LlmCostRowInput, "provider" | "model" | "usage" | "pricing">): {
+    computed: CostComputation;
+    priceKnown: boolean;
+    price?: LlmTokenPrice;
+  } {
+    const tier = priceTierOf(input.usage.serviceTier);
+    const price =
+      input.pricing ?? this.priceFor(input.provider, input.model, tier);
+    const computed = price
+      ? computeCost(input.usage, price)
+      : {
+          inputCost: 0,
+          outputCost: 0,
+          cacheReadCost: 0,
+          cacheWriteCost: 0,
+          reasoningCost: 0,
+          totalCost: 0,
+          currency: "USD",
+        };
+    const priceKnown =
+      Boolean(price) &&
+      !(
+        tier === "fast" &&
+        (input.usage.cacheReadTokens ?? 0) > 0 &&
+        typeof price?.cacheReadPerMillion !== "number"
+      );
+    return { computed, priceKnown, ...(price ? { price } : {}) };
+  }
+
+  /**
+   * @description Price one model call without recording a row
+   * @summary The same rate lookup (typed, built-in, catalog), tier rule and
+   * arithmetic as {@link record}. A call with no known price answers
+   * `priceKnown: false` and no amount, never a zero cost.
+   * @param {Pick<LlmCostRowInput, "provider" | "model" | "usage" | "pricing">} input - the call's provider, model, usage and optional explicit pricing.
+   * @return {CostQuote} whether the price is known, and the total and currency when it is.
+   * @throws {HarnessError} when `input` lacks a provider, model, or usage.
+   */
+  quote(
+    input: Pick<LlmCostRowInput, "provider" | "model" | "usage" | "pricing">
+  ): CostQuote {
+    if (!input?.provider || !input?.model) {
+      throw new HarnessError("A cost quote requires a provider and a model");
+    }
+    if (!input.usage || typeof input.usage !== "object") {
+      throw new HarnessError("A cost quote requires usage data");
+    }
+    const { computed, priceKnown } = this.priced(input);
+    return priceKnown
+      ? {
+          priceKnown: true,
+          totalCost: computed.totalCost,
+          currency: computed.currency,
+        }
+      : { priceKnown: false };
+  }
+
   /**
    * @description Look up the registered rate card for a provider/model
    * @param {string} provider - the provider identifier.
@@ -326,27 +398,7 @@ export class CostService extends Service {
     if (!input.usage || typeof input.usage !== "object") {
       throw new HarnessError("A cost row requires usage data");
     }
-    const tier = priceTierOf(input.usage.serviceTier);
-    const price =
-      input.pricing ?? this.priceFor(input.provider, input.model, tier);
-    const computed = price
-      ? computeCost(input.usage, price)
-      : {
-          inputCost: 0,
-          outputCost: 0,
-          cacheReadCost: 0,
-          cacheWriteCost: 0,
-          reasoningCost: 0,
-          totalCost: 0,
-          currency: "USD",
-        };
-    const priceKnown =
-      Boolean(price) &&
-      !(
-        tier === "fast" &&
-        (input.usage.cacheReadTokens ?? 0) > 0 &&
-        typeof price?.cacheReadPerMillion !== "number"
-      );
+    const { computed, priceKnown, price } = this.priced(input);
     const row = new CostRow({
       id: input.id ?? this.generateId(),
       projectId: input.projectId,

@@ -21,9 +21,10 @@ import type {
 import {
   PromptStudioConflictError,
   PromptStudioNotFoundError,
+  PromptStudioUnprocessableError,
   PromptStudioValidationError,
 } from "../../shared/errors.js";
-import { validateParams } from "../../shared/params.js";
+import { maxTemperatureFor, validateParams } from "../../shared/params.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
 import { PromptStudioDataset } from "../../shared/models/PromptStudioDataset.js";
 import { PromptStudioEvaluator } from "../../shared/models/PromptStudioEvaluator.js";
@@ -51,6 +52,7 @@ interface CostLike {
 
 interface ModelInfoContext {
   supported?: string[];
+  efforts?: string[];
   maxTemperature?: number;
   protocol?: string;
 }
@@ -383,6 +385,27 @@ export class PromptStudioService extends Service {
     return this.view(row, ...args);
   }
 
+  /**
+   * @description Refuse a provider that runs tools of its own (a CLI provider)
+   * @summary Prompt Studio calls a model directly and sends no tools, so a
+   * provider whose descriptor carries `ownTools: true` is refused with `422`.
+   * @param {string} provider - the provider id.
+   * @throws {PromptStudioUnprocessableError} naming the provider.
+   */
+  assertProviderAllowed(provider: string): void {
+    let llm: LlmLike | undefined;
+    try {
+      llm = Service.get<any>("harness-llm") as LlmLike;
+    } catch {
+      llm = undefined;
+    }
+    if (llm?.providerDescriptor?.(provider)?.ownTools === true) {
+      throw new PromptStudioUnprocessableError(
+        `Provider "${provider}" runs tools of its own and cannot be used in Prompt Studio`
+      );
+    }
+  }
+
   private async capabilitiesFor(
     provider: string | undefined,
     model: string | undefined
@@ -402,11 +425,24 @@ export class PromptStudioService extends Service {
     if (!known || typeof llm.clientFor !== "function") {
       return { supported: undefined, maxTemperature: 2 };
     }
+    let efforts: string[] | undefined;
+    try {
+      efforts =
+        typeof llm.effortsOf === "function"
+          ? [...(llm.effortsOf(provider, model) ?? [])]
+          : undefined;
+    } catch {
+      efforts = undefined;
+    }
     let client: any;
     try {
       client = await llm.clientFor(provider, model);
     } catch {
-      return { supported: undefined, maxTemperature: 2 };
+      return {
+        supported: undefined,
+        ...(efforts !== undefined ? { efforts } : {}),
+        maxTemperature: 2,
+      };
     }
     let supported: string[] | undefined;
     let protocol: string | undefined;
@@ -423,8 +459,9 @@ export class PromptStudioService extends Service {
     }
     return {
       ...(supported !== undefined ? { supported: [...supported] } : {}),
+      ...(efforts !== undefined ? { efforts } : {}),
       ...(protocol ? { protocol } : {}),
-      maxTemperature: protocol === "anthropic-messages" ? 1 : 2,
+      maxTemperature: maxTemperatureFor(protocol),
     };
   }
 
@@ -477,6 +514,7 @@ export class PromptStudioService extends Service {
           throw new PromptStudioValidationError("provider must be a non-empty string");
         }
         next.provider = requested.provider.trim();
+        this.assertProviderAllowed(next.provider);
         changed = true;
       }
       if (requested.model !== undefined) {
@@ -504,6 +542,9 @@ export class PromptStudioService extends Service {
         next.params = validateParams(requested.params, {
           ...(capabilities.supported !== undefined
             ? { supported: capabilities.supported }
+            : {}),
+          ...(capabilities.efforts !== undefined
+            ? { efforts: capabilities.efforts }
             : {}),
           maxTemperature: capabilities.maxTemperature ?? 2,
           stored: row.params ?? {},
@@ -538,7 +579,7 @@ export class PromptStudioService extends Service {
         ...ctxArgs
       );
       if (droppedVariantIds.length) {
-        await this.deleteVersionsForOwners(droppedVariantIds, ...ctxArgs);
+        await this.deleteUnusedVersionsForOwners(droppedVariantIds, ...ctxArgs);
       }
       log.info("Updated prompt", { promptId: updated.id, revision: updated.revision });
       return this.view(updated, ...ctxArgs);
@@ -666,6 +707,18 @@ export class PromptStudioService extends Service {
         ...messageVariantIds(row.messages ?? []),
         ...evaluators.map((evaluator) => evaluator.id),
       ]);
+      const itemIds = new Set(
+        (
+          await this.select<PromptStudioItem>(PromptStudioItem, ...ctxArgs)
+        ).map((item) => item.id)
+      );
+      for (const completion of completions) {
+        for (const fragment of completion.fragments ?? []) {
+          if (fragment.refId && !itemIds.has(fragment.refId)) {
+            owners.add(fragment.refId);
+          }
+        }
+      }
       const versions = (
         await this.select<PromptStudioVersion>(PromptStudioVersion, ...ctxArgs)
       ).filter((version) => owners.has(version.ownerId));
@@ -714,7 +767,15 @@ export class PromptStudioService extends Service {
     return (await this.versionsForOwners([ownerId], ...args)).get(ownerId);
   }
 
-  private async deleteVersionsForOwners(
+  /**
+   * @description Delete the unused versions of dropped variants, items or evaluators
+   * @summary A version a completion already used is kept: it is the frozen
+   * record of what that completion sent.
+   * @param {string[]} ownerIds - owners whose versions were dropped.
+   * @param {...any} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   */
+  private async deleteUnusedVersionsForOwners(
     ownerIds: string[],
     ...args: any[]
   ): Promise<void> {
@@ -722,7 +783,11 @@ export class PromptStudioService extends Service {
     if (!wanted.size) return;
     const versions = (
       await this.select<PromptStudioVersion>(PromptStudioVersion, ...args)
-    ).filter((version) => wanted.has(version.ownerId));
+    ).filter(
+      (version) =>
+        wanted.has(version.ownerId) &&
+        (version.usedAt === undefined || version.usedAt === null)
+    );
     for (const version of versions) {
       await this.deleteRow(PromptStudioVersion, version.id, ...args);
     }
@@ -754,6 +819,7 @@ export class PromptStudioService extends Service {
         ...(args as [])
       );
     }
+    if ((head.body ?? "") === body) return head;
     const used = head.usedAt !== undefined && head.usedAt !== null;
     if (used) {
       return this.repo(PromptStudioVersion).create(
@@ -779,7 +845,7 @@ export class PromptStudioService extends Service {
     );
   }
 
-  /** Save text for a variant, item or evaluator (head in place unless it was used). */
+  /** Save text for a variant, item or evaluator (unchanged text reuses the head; a changed unused head is updated in place). */
   async saveVersion(
     ownerId: string,
     body: string,
@@ -1090,17 +1156,13 @@ export class PromptStudioService extends Service {
       typeof contextValue === "number" && Number.isFinite(contextValue) && contextValue > 0
         ? contextValue
         : "unknown";
-    let efforts: string[];
-    try {
-      efforts = known ? llm?.effortsOf?.(provider, model) ?? [] : [];
-    } catch {
-      efforts = [];
-    }
+    let efforts: string[] = [];
     let supportedParameters: string[] = [];
     let protocol: string | undefined;
     let maxTemperature: number | undefined;
     if (known) {
       const capabilities = await this.capabilitiesFor(provider, model);
+      efforts = capabilities.efforts ?? [];
       supportedParameters = capabilities.supported ?? [];
       protocol = capabilities.protocol;
       maxTemperature = capabilities.maxTemperature;

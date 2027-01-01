@@ -189,6 +189,8 @@ export type FakeReply =
       text?: string;
       model?: string;
       usage?: { inputTokens?: number; outputTokens?: number };
+      /** Answer with no usage frame at all (a provider that reports no tokens). */
+      noUsage?: true;
       delayMs?: number;
     }
   | { status: number; body: string }
@@ -258,15 +260,19 @@ export async function startFakeLlm(): Promise<FakeLlm> {
               ...(reply.model ? { model: reply.model } : {}),
               choices: [{ delta: { content: reply.text ?? "ok" }, finish_reason: "stop" }],
             })}\n\n`,
-            `data: ${JSON.stringify({
-              choices: [],
-              usage: {
-                prompt_tokens: usage.inputTokens ?? 100,
-                completion_tokens: usage.outputTokens ?? 10,
-                total_tokens:
-                  (usage.inputTokens ?? 100) + (usage.outputTokens ?? 10),
-              },
-            })}\n\n`,
+            ...(reply.noUsage
+              ? []
+              : [
+                  `data: ${JSON.stringify({
+                    choices: [],
+                    usage: {
+                      prompt_tokens: usage.inputTokens ?? 100,
+                      completion_tokens: usage.outputTokens ?? 10,
+                      total_tokens:
+                        (usage.inputTokens ?? 100) + (usage.outputTokens ?? 10),
+                    },
+                  })}\n\n`,
+                ]),
             "data: [DONE]\n\n",
           ];
           res.writeHead(200, { "content-type": "text/event-stream" });

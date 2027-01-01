@@ -17,18 +17,27 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `src/frontend/src/app/guards/prompt-studio.guard.ts` and `PLUGIN_PATHS` maps `studio/prompts` to
   `prompt-studio`.
 - Every model applies `expose("never")` from the bundle: no generated CRUD route reaches a row.
-- A used version never changes: saving text for an owner whose head version has `usedAt` creates
-  the next version instead of rewriting it. Removing a variant or block on `PATCH` deletes the
-  versions of the dropped variants; deleting a prompt removes those of its current variants,
-  completions and evaluators. A blank prompt name answers `400`.
+- A used version never changes: saving unchanged text reuses the current version; saving changed
+  text for an owner whose head version has `usedAt` creates the next version instead of rewriting
+  it. Removing a variant or block on `PATCH` deletes only the unused versions of the dropped
+  variants (a used version stays); deleting a prompt removes the versions of its variants
+  (including dropped ones used by its completions), its completions and its evaluators, keeping
+  dataset item versions and cost rows. A blank prompt name answers `400`.
 - `GET /prompt-studio/prompts/:id/completions` returns `costs` ({ currency, cost }[]) summed over
   every completion of the prompt, not only the page; an unknown price adds nothing.
 - A completion freezes `params` as only the sendable parameters of the chosen model (protocol
-  `supportedParameters` plus a stored `reasoningEffort` the model offers); `answeredModel` is the
-  model the answer stream reports, else the requested one.
+  `supportedParameters`, a stored `reasoningEffort` the model offers, and a temperature no higher
+  than the protocol takes: 1 on `anthropic-messages`, 2 otherwise; a stored higher temperature
+  stays on the prompt as not sent). `PATCH` answers `422` for a newly set parameter the model does
+  not take or a value out of range, keeps a previously stored untaken value unchanged, and
+  refuses a provider that runs tools of its own (`ownTools`: the CLI providers) on `PATCH` and on
+  generate. `answeredModel` is the model the answer stream reports, else the requested one.
 - The run queue resets when the plugin registers; stopping the plugin or server aborts running
-  calls and marks live `queued`/`running` completions `interrupted`. With cost collection off the
-  completion takes its cost from `CostService.priceFor` and records no cost row.
+  calls and marks live `queued`/`running` completions `interrupted`. `PROMPT_STUDIO__RUNS_AT_ONCE`
+  sets how many calls one server runs at once (whole number of at least 1, default 4).
+  Completions take their cost from `CostService` (`record`, or `quote` with cost collection off or
+  when `record` refuses); an answer that reports no usage (all-zero counts) stores no usage and
+  `priceKnown: false` with no amount, never a zero cost.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
   `priceKnown`, `inputPerMillion`, `outputPerMillion`, `currency`) from
   `GET /prompt-studio/models/info` and never renders a key or address field; the picker is

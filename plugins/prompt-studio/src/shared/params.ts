@@ -28,6 +28,17 @@ export const UNIVERSAL_PARAMETERS: readonly (keyof PromptStudioParams)[] = [
   "stop",
 ];
 
+/**
+ * @description Highest temperature a protocol adapter takes
+ * @summary `anthropic-messages` takes up to 1 (its SDK clamps anything above);
+ * every other protocol takes up to 2.
+ * @param {string | undefined} protocol - protocol of the provider adapter.
+ * @return {number} the highest temperature that is sent unchanged.
+ */
+export function maxTemperatureFor(protocol: string | undefined): number {
+  return protocol === "anthropic-messages" ? 1 : 2;
+}
+
 const ALLOWED_KEYS = new Set<string>([
   ...UNIVERSAL_PARAMETERS,
   ...Object.values(PARAMETER_BY_REQUEST),
@@ -83,9 +94,13 @@ function sameValue(left: unknown, right: unknown): boolean {
  * answered for the chosen model), the protocol-limited parameters it leaves
  * out are refused naming the parameter, unless `stored` holds the same value
  * unchanged: that stored value is accepted and kept. A protocol that clamps
- * temperature above 1 is named by `maxTemperature`.
+ * temperature above 1 is named by `maxTemperature`; a stored temperature above
+ * it is kept when unchanged. When `efforts` is given (the levels the model
+ * offers), a reasoning effort outside it is refused unless it is the stored
+ * value unchanged.
  * @param {unknown} input - the parameter object.
  * @param {Object} [context] - model context; `supported` is the adapter answer,
+ * `efforts` the levels the model offers, `maxTemperature` its top temperature,
  * `stored` the parameters already saved on the prompt.
  * @return {PromptStudioParams} the normalized parameter object.
  * @throws {PromptStudioUnprocessableError} naming the parameter.
@@ -94,6 +109,7 @@ export function validateParams(
   input: unknown,
   context: {
     supported?: readonly string[];
+    efforts?: readonly string[];
     maxTemperature?: number;
     stored?: PromptStudioParams;
   } = {}
@@ -136,6 +152,13 @@ export function validateParams(
         const number = finiteNumber(value, key);
         const max = context.maxTemperature ?? 2;
         if (number < 0 || number > max) {
+          if (
+            context.stored &&
+            sameValue(context.stored.temperature, number)
+          ) {
+            out[key] = number;
+            break;
+          }
           fail(key, `must be between 0 and ${max}`);
         }
         out[key] = number;
@@ -165,7 +188,21 @@ export function validateParams(
         if (typeof value !== "string" || !value.trim().length) {
           fail(key, "must be a non-empty string");
         }
-        out[key] = value.trim();
+        const effort = value.trim();
+        if (
+          context.efforts !== undefined &&
+          !context.efforts.includes(effort)
+        ) {
+          if (
+            context.stored &&
+            sameValue(context.stored.reasoningEffort, effort)
+          ) {
+            out[key] = effort;
+            break;
+          }
+          fail(key, "is not taken by the chosen model");
+        }
+        out[key] = effort;
         break;
       }
       case "webSearch": {

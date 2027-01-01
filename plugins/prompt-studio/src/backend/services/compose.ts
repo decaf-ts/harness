@@ -128,18 +128,23 @@ export function composePrompt(
  * @param {readonly string[] | undefined} supported - adapter parameters, or undefined when unknown.
  * @param {readonly string[]} [efforts] - reasoning levels the model offers; when given, a stored
  * effort outside it is not sent; undefined keeps the stored effort.
+ * @param {number} [maxTemperature=2] - highest temperature the protocol sends unchanged; a stored
+ * value above it is left out (the adapter would clamp it) instead of being sent as another value.
  * @return {PromptStudioParams} the parameters that may be sent.
  */
 export function sendableParams(
   params: PromptStudioParams,
   supported: readonly string[] | undefined,
-  efforts?: readonly string[]
+  efforts?: readonly string[],
+  maxTemperature = 2
 ): PromptStudioParams {
   const takes = (name: string): boolean =>
     supported === undefined || supported.includes(name);
   const out: PromptStudioParams = {};
   if (params.maxTokens !== undefined) out.maxTokens = params.maxTokens;
-  if (params.temperature !== undefined) out.temperature = params.temperature;
+  if (params.temperature !== undefined && params.temperature <= maxTemperature) {
+    out.temperature = params.temperature;
+  }
   if (params.topP !== undefined) out.topP = params.topP;
   if (
     params.reasoningEffort !== undefined &&
@@ -164,15 +169,25 @@ export function sendableParams(
   return out;
 }
 
-/** Compose the provider request of a frozen completion. */
+/**
+ * @description Compose the provider request of a frozen completion
+ * @param {string} model - the chosen model.
+ * @param {PromptStudioSentMessage[]} sent - the frozen system and user messages.
+ * @param {PromptStudioParams} params - the frozen parameters.
+ * @param {readonly string[] | undefined} supported - adapter parameters, or undefined when unknown.
+ * @param {AbortSignal} signal - abort signal of the call.
+ * @param {number} [maxTemperature=2] - highest temperature the protocol sends unchanged.
+ * @return {Record<string, unknown>} the request handed to the chosen provider client.
+ */
 export function buildRunRequest(
   model: string,
   sent: PromptStudioSentMessage[],
   params: PromptStudioParams,
   supported: readonly string[] | undefined,
-  signal: AbortSignal
+  signal: AbortSignal,
+  maxTemperature = 2
 ): Record<string, unknown> {
-  const param = sendableParams(params, supported);
+  const param = sendableParams(params, supported, undefined, maxTemperature);
   const system = sent.find((entry) => entry.role === "system")?.text ?? "";
   const user = sent.find((entry) => entry.role === "user")?.text ?? "";
   return {

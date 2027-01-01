@@ -2,6 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { removeDir } from "../../../unit/core/tools/support";
+import { resetHarnessProcessState } from "../../server/server-support";
 import {
   api,
   bootPromptStudio,
@@ -384,5 +385,98 @@ describe("Prompt Studio queue", () => {
     expect(latest.number).toBe(2);
     expect(latest.body).toBe("Item text v2");
     await waitIdle();
+  });
+});
+
+describe("Prompt Studio queue operator limit", () => {
+  let test: TestServer;
+  let baseUrl = "";
+  let fake: FakeLlm;
+  let root = "";
+  const ORIGINAL_RUNS = process.env.PROMPT_STUDIO__RUNS_AT_ONCE;
+
+  beforeAll(async () => {
+    resetHarnessProcessState();
+    const prepared = prepareEnv("harness-ps-queue-limit-");
+    root = prepared.root;
+    process.env.PROMPT_STUDIO__RUNS_AT_ONCE = "2";
+    test = await bootPromptStudio({ plugins: [PROVIDERS_PLUGIN] });
+    baseUrl = test.baseUrl;
+    fake = await startFakeLlm();
+    const created = await api(baseUrl, "POST", "/providers", {
+      id: "queue-limit",
+      label: "queue-limit",
+      protocol: "openai-completions",
+      baseUrl: `${fake.url}/v1`,
+      models: [{ id: "slow-limit" }],
+      apiKey: "queue-limit-key",
+    });
+    expect(created.status, created.text).toBe(201);
+  });
+
+  afterAll(async () => {
+    await fake?.close();
+    await test?.close();
+    if (ORIGINAL_RUNS === undefined) delete process.env.PROMPT_STUDIO__RUNS_AT_ONCE;
+    else process.env.PROMPT_STUDIO__RUNS_AT_ONCE = ORIGINAL_RUNS;
+    resetHarnessProcessState();
+    await removeDir(root);
+  });
+
+  it("[runsAtOnce] runs at most the configured 2 calls at once and starts the rest as slots free", async () => {
+    fake.replies.length = 0;
+    fake.resetConcurrency();
+    const projectId = await newProject(
+      baseUrl,
+      "Queue limit",
+      `PSQL${randomUUID().slice(0, 6).toUpperCase()}`
+    );
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Two at once", {}, "queue-limit", "slow-limit");
+    for (let i = 0; i < 4; i += 1) {
+      fake.replies.push({ text: `limited-${i}`, delayMs: 600 });
+    }
+    for (let i = 0; i < 4; i += 1) {
+      const created = await api(
+        baseUrl,
+        "POST",
+        `/prompt-studio/prompts/${fixture.id}/completions`
+      );
+      expect(created.status, created.text).toBe(202);
+    }
+    const observed = await waitFor(
+      async () => {
+        const page = await api(
+          baseUrl,
+          "GET",
+          `/prompt-studio/prompts/${fixture.id}/completions?limit=100`
+        );
+        const running = page.body.rows.filter((row: any) => row.status === "running");
+        const queued = page.body.rows.filter((row: any) => row.status === "queued");
+        return running.length === 2 && queued.length === 2
+          ? { running, queued }
+          : undefined;
+      },
+      5000,
+      "2 running and 2 queued"
+    );
+    expect(observed.running).toHaveLength(2);
+    expect(observed.queued).toHaveLength(2);
+    await waitFor(
+      async () => {
+        const page = await api(
+          baseUrl,
+          "GET",
+          `/prompt-studio/prompts/${fixture.id}/completions?limit=100`
+        );
+        return page.body.rows.length === 4 &&
+          page.body.rows.every((row: any) => row.status === "done")
+          ? page.body.rows
+          : undefined;
+      },
+      15000,
+      "four done"
+    );
+    expect(fake.maxActive).toBe(2);
   });
 });

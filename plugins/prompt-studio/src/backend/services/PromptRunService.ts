@@ -3,9 +3,7 @@ import { randomUUID } from "node:crypto";
 import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { Logging } from "@decaf-ts/logging";
 import { redactSensitiveText } from "@decaf-ts/harness-plugin-sdk/shared";
-import {
-  PROMPT_STUDIO_LIMITS,
-} from "../../shared/constants.js";
+import { promptStudioRunsAtOnce } from "../../shared/config.js";
 import type {
   PromptStudioCompletionView,
   PromptStudioParams,
@@ -16,6 +14,7 @@ import {
   PromptStudioNotFoundError,
   PromptStudioUnprocessableError,
 } from "../../shared/errors.js";
+import { maxTemperatureFor } from "../../shared/params.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
 import { PROMPT_STUDIO_CHANGED_EVENT } from "../updates/PromptStudioSource.js";
 import { buildRunRequest, sendableParams } from "./compose.js";
@@ -26,7 +25,21 @@ import {
 
 const log = Logging.for("HarnessPromptStudioRuns");
 
-const RUNNING_LIMIT = PROMPT_STUDIO_LIMITS.runsAtOnce;
+/** Usage of an answer when it reported tokens; an all-zero count means no usage arrived. */
+function answerUsage(answered: any): PromptStudioUsage | undefined {
+  const raw = answered?.usage;
+  if (!raw || typeof raw !== "object") return undefined;
+  const usage = raw as PromptStudioUsage;
+  const counted =
+    Number(usage.inputTokens ?? 0) +
+    Number(usage.outputTokens ?? 0) +
+    Number(usage.cacheReadTokens ?? 0) +
+    Number(usage.cacheWriteTokens ?? 0) +
+    Number(usage.reasoningTokens ?? 0);
+  return Math.max(counted, Number(usage.totalTokens ?? 0)) > 0
+    ? usage
+    : undefined;
+}
 
 function sanitize(
   error: unknown,
@@ -42,10 +55,11 @@ function sanitize(
 /**
  * @description Prompt Studio completions: queue, gate, provider call, cost and recovery
  * @summary Registered as `harness-prompt-studio-runs`. At most
- * {@link PROMPT_STUDIO_LIMITS.runsAtOnce} calls run at once; the rest stay
- * queued. Each completion asks the call gate before it starts, streams through
- * the chosen provider and model only, records its cost once and announces
- * every state change on the `PromptStudio` update source.
+ * {@link promptStudioRunsAtOnce} calls run at once (the operator setting
+ * `PROMPT_STUDIO__RUNS_AT_ONCE`, default 4); the rest stay queued. Each
+ * completion asks the call gate before it starts, streams through the chosen
+ * provider and model only, records its cost once and announces every state
+ * change on the `PromptStudio` update source.
  * @class PromptRunService
  * @extends Service
  * @category Plugins
@@ -129,6 +143,7 @@ export class PromptRunService extends Service {
             "The prompt has no content to send"
           );
         }
+        prompts.assertProviderAllowed(provider);
         const gate = Service.get<any>("harness-llm-call-gate");
         const stop = await gate.check({
           projectId: prompt.projectId,
@@ -174,26 +189,6 @@ export class PromptRunService extends Service {
     return prompts.completionView(completion);
   }
 
-  /** Cost computed from the registered price when cost collection is off or refuses the row. */
-  private priceFallback(
-    cost: any,
-    row: PromptStudioCompletion,
-    usage: PromptStudioUsage
-  ): any {
-    const price = cost?.priceFor?.(row.provider, row.model);
-    if (!price) return undefined;
-    const input = Number(usage.inputTokens ?? 0);
-    const outputTokens = Number(usage.outputTokens ?? 0);
-    return {
-      priceKnown: true,
-      totalCost:
-        (input * Number(price.inputPerMillion ?? 0) +
-          outputTokens * Number(price.outputPerMillion ?? 0)) /
-        1_000_000,
-      currency: price.currency ?? "USD",
-    };
-  }
-
   /** Prepare the queue when the plugin registers. */
   activate(): void {
     this.stopped = false;
@@ -211,6 +206,7 @@ export class PromptRunService extends Service {
     const model = (prompt.model ?? "").trim();
     let supported: string[] | undefined;
     let efforts: string[] = [];
+    let protocol: string | undefined;
     try {
       const llm = Service.get<any>("harness-llm");
       if (typeof llm.effortsOf === "function") {
@@ -219,6 +215,7 @@ export class PromptRunService extends Service {
       if (typeof llm.clientFor === "function") {
         const client = await llm.clientFor(provider, model);
         try {
+          protocol = (client as any)?.providerId;
           if (typeof client?.supportedParameters === "function") {
             supported = client.supportedParameters(model);
           }
@@ -236,12 +233,17 @@ export class PromptRunService extends Service {
     } catch {
       return cloneJson(prompt.params ?? {});
     }
-    return sendableParams(prompt.params ?? {}, supported, efforts);
+    return sendableParams(
+      prompt.params ?? {},
+      supported,
+      efforts,
+      maxTemperatureFor(protocol)
+    );
   }
 
   private pump(): void {
     if (this.stopped) return;
-    while (this.running.size < RUNNING_LIMIT && this.pending.length) {
+    while (this.running.size < promptStudioRunsAtOnce() && this.pending.length) {
       const id = this.pending.shift()!;
       if (this.cancelled.has(id)) continue;
       const controller = new AbortController();
@@ -339,6 +341,7 @@ export class PromptRunService extends Service {
       this.emitChanged(row.promptId);
       if (this.cancelled.has(id) || controller.signal.aborted) return;
 
+      prompts.assertProviderAllowed(row.provider);
       const llm = Service.get<any>("harness-llm");
       client = await llm.clientFor(row.provider, row.model);
       const supported =
@@ -350,7 +353,8 @@ export class PromptRunService extends Service {
         row.sent ?? [],
         row.params ?? {},
         supported,
-        controller.signal
+        controller.signal,
+        maxTemperatureFor((client as any)?.providerId)
       );
       const answered = await client.stream(request, () => undefined);
       if (this.cancelled.has(id) || controller.signal.aborted) return;
@@ -358,37 +362,44 @@ export class PromptRunService extends Service {
         typeof answered?.message?.content === "string"
           ? answered.message.content
           : "";
-      const usage = (answered?.usage ?? {
-        inputTokens: 0,
-        outputTokens: 0,
-      }) as PromptStudioUsage;
+      const usage = answerUsage(answered);
       let recorded: any;
-      try {
-        const cost = Service.get<any>("harness-cost");
-        if (cost?.collecting === false) {
-          recorded = this.priceFallback(cost, row, usage);
-        } else {
-          try {
-            recorded = cost.record({
-              id: row.id,
-              projectId: row.projectId,
-              provider: row.provider,
-              model: row.model,
-              usage,
-            });
-          } catch (recordError: unknown) {
-            recorded = this.priceFallback(cost, row, usage);
-            log.warn("Could not record the completion cost", {
-              completionId: row.id,
-              error: sanitize(recordError),
-            });
+      if (usage) {
+        const quote = (cost: any): any =>
+          typeof cost?.quote === "function"
+            ? cost.quote({
+                provider: row.provider,
+                model: row.model,
+                usage,
+              })
+            : undefined;
+        try {
+          const cost = Service.get<any>("harness-cost");
+          if (cost?.collecting === false) {
+            recorded = quote(cost);
+          } else {
+            try {
+              recorded = cost.record({
+                id: row.id,
+                projectId: row.projectId,
+                provider: row.provider,
+                model: row.model,
+                usage,
+              });
+            } catch (recordError: unknown) {
+              recorded = quote(cost);
+              log.warn("Could not record the completion cost", {
+                completionId: row.id,
+                error: sanitize(recordError),
+              });
+            }
           }
+        } catch (error: unknown) {
+          log.warn("Could not record the completion cost", {
+            completionId: row.id,
+            error: sanitize(error),
+          });
         }
-      } catch (error: unknown) {
-        log.warn("Could not record the completion cost", {
-          completionId: row.id,
-          error: sanitize(error),
-        });
       }
       const now = Date.now();
       const priceKnown = recorded?.priceKnown === true;
@@ -402,7 +413,7 @@ export class PromptRunService extends Service {
             status: "done",
             answeredModel: this.servedModel(answered, row.model),
             output,
-            usage: cloneJson(usage),
+            ...(usage !== undefined ? { usage: cloneJson(usage) } : {}),
             priceKnown,
             ...(priceKnown
               ? {
