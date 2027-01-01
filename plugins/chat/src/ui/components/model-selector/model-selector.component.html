@@ -242,7 +242,8 @@
             }
           }
         </div>
-        <div [class]="resolvedTheme().panelDivider"></div>
+        @if (showPanelSettings()) {
+          <div [class]="resolvedTheme().panelDivider"></div>
         <button
           #effortRow
           type="button"
@@ -320,6 +321,7 @@
           (selectEvent)="selectEffort($event.id || undefined)"
           (closeEvent)="effortOpen.set(false)"
         />
+        }
       </div>
     }
   } @else {

@@ -82,6 +82,8 @@ export class DcfHarnessChatModelSelectorComponent implements IDecafComponent {
   readonly compact = input(false);
   /** `panel` renders the single dropdown panel (search, provider tray, models, Effort, Fast mode, Auto-compact) with a labelled trigger. */
   readonly variant = input<'default' | 'panel'>('default');
+  /** Whether the `panel` variant shows the Effort, Fast mode and Auto-compact rows (set false by a host that does not bind them). */
+  readonly showPanelSettings = input(true);
   /** Whether Fast mode is on for the selected model. */
   readonly fastMode = input(false);
   /** Per-session auto-compact setting shown by the Auto-compact segment. */

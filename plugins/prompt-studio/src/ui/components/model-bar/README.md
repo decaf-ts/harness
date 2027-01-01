@@ -30,9 +30,15 @@ No form field for a key, address or URL exists here.
 - The selector receives a `theme` override for `panelPopover` so the panel opens downward; the
   chat composer default opens upward and would clip at the top of the Prompt Studio page.
 - **Do not regress:** a stored parameter the chosen model does not take stays in the input, is
-  listed as not sent, and `effectiveParams` omits it from the request; `paramsChange` starts from
-  the full stored `params` so editing another parameter keeps the untaken stored value in the
-  patch.
+  listed as not sent, and `effectiveParams` omits it from the request. That includes a stored
+  `reasoningEffort` the chosen model does not offer (`info.efforts` lacks it): it shows in the
+  not-sent row and is left out of `effectiveParams`. `paramsChange` starts from the full stored
+  `params` so editing another parameter keeps the untaken stored value in the patch.
+- The parameter panel closes on Escape and on a click outside the model bar; a click inside the
+  panel keeps it open.
+- The chat model selector is mounted with `[showPanelSettings]="false"`: the picker shows models
+  only, never the Effort, Fast mode or Auto-compact rows the model bar does not bind.
+- Translated texts (`chips`, open parameter texts, price texts) follow a language change.
 - The parameter panel is a `role="group"` popover with an id referenced by `aria-controls` of the
   chip: never `role="menu"` (axe `aria-required-children` failure with inputs inside).
 - `modelInfo` carries `protocol` and `maxTemperature` (optional fields added to the shared contract

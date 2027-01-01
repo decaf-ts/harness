@@ -54,6 +54,7 @@ the Effort row (its choices open in a box beside the panel, `ngx-decaf-harness-m
 | Input | Type | Default | Purpose |
 | --- | --- | --- | --- |
 | `variant` | `'default' \| 'panel'` | `'default'` | Single-panel layout with labelled trigger. |
+| `showPanelSettings` | `boolean` | `true` | Whether the `panel` variant shows the Effort, Fast mode and Auto-compact rows; a host that does not bind them (Prompt Studio) passes `false`. |
 | `fastMode` | `boolean` | `false` | Fast mode switch state. |
 | `autoCompact` | `'auto' \| '200k' \| '1m'` | `'auto'` | Active Auto-compact segment. |
 | `favorites` | `readonly AgentChatModelFavorite[]` | `[]` | Favourite models shown first for the active provider. |

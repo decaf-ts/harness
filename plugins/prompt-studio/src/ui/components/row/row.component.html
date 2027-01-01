@@ -1,6 +1,7 @@
 <div [class]="resolvedTheme().root + ' ' + className()" data-testid="prompt-studio-row">
   <ngx-decaf-button
     type="button"
+    [class]="resolvedTheme().openHost"
     [unstyled]="true"
     [className]="resolvedTheme().open"
     [ariaLabel]="row()?.name ?? ''"
@@ -13,6 +14,7 @@
   @if (row()?.kind === "prompt") {
     <ngx-decaf-button
       type="button"
+      [class]="resolvedTheme().moreHost"
       [unstyled]="true"
       [className]="resolvedTheme().more"
     [ariaLabel]="'harness.promptStudio.promptMenu' | translate"

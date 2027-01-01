@@ -1,4 +1,18 @@
 {
+  "ngx-decaf-harness-account": {
+    "class": "DcfHarnessAccountComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/account/account.component.ts",
+    "inputs": {
+      "theme": {
+        "type": "Partial<IHarnessAccountTheme>",
+        "default": null,
+        "required": false
+      }
+    },
+    "outputs": {},
+    "internal": true
+  },
   "ngx-decaf-harness-agents-bench": {
     "class": "DcfHarnessAgentsBenchComponent",
     "entry": "agents",
@@ -2996,6 +3010,16 @@
         "default": "'harness.workspace.composer.search'",
         "required": false
       },
+      "showContextWindow": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "showPanelSettings": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
       "theme": {
         "type": "Partial<IChatModelSelectorTheme>",
         "default": null,
@@ -3009,11 +3033,6 @@
       "variant": {
         "type": "'default' | 'panel'",
         "default": "'default'",
-        "required": false
-      },
-      "showContextWindow": {
-        "type": "boolean",
-        "default": "false",
         "required": false
       }
     },
@@ -7712,6 +7731,14 @@
     "outputs": {},
     "internal": true
   },
+  "ngx-decaf-harness-onboarding-account": {
+    "class": "DcfHarnessOnboardingAccountComponent",
+    "entry": "core",
+    "file": "plugins/core/src/ui/components/onboarding-account/onboarding-account.component.ts",
+    "inputs": {},
+    "outputs": {},
+    "internal": true
+  },
   "ngx-decaf-harness-onboarding-plugins": {
     "class": "DcfHarnessOnboardingPluginsComponent",
     "entry": "core",
@@ -8184,7 +8211,7 @@
       },
       "completion": {
         "type": "PromptStudioCompletionView",
-        "default": "undefined",
+        "default": null,
         "required": true
       },
       "enableDarkMode": {
@@ -8302,6 +8329,11 @@
         "default": "\"\"",
         "required": false
       },
+      "completions": {
+        "type": "readonly PromptStudioCompletionView[]",
+        "default": "[]",
+        "required": false
+      },
       "costs": {
         "type": "readonly PromptStudioCost[]",
         "default": "[]",
@@ -8366,6 +8398,11 @@
         "default": "\"\"",
         "required": false
       },
+      "completions": {
+        "type": "readonly PromptStudioCompletionView[]",
+        "default": "[]",
+        "required": false
+      },
       "costs": {
         "type": "readonly PromptStudioCost[]",
         "default": "[]",
@@ -8398,7 +8435,7 @@
       },
       "texts": {
         "type": "Record<string, string>",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "theme": {
@@ -8468,7 +8505,7 @@
       },
       "params": {
         "type": "PromptStudioParams",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "provider": {
@@ -8483,7 +8520,7 @@
       },
       "texts": {
         "type": "Record<string, string>",
-        "default": "{}",
+        "default": null,
         "required": false
       },
       "theme": {
@@ -8498,7 +8535,7 @@
       },
       "variables": {
         "type": "PromptStudioVariables",
-        "default": "{}",
+        "default": null,
         "required": false
       }
     },
@@ -8566,7 +8603,7 @@
         "type": "{ id: string; kind: \"prompt\" | \"dataset\"; title: string; anchor: HTMLElement | null; }"
       },
       "openEvent": {
-        "type": "{ id: string; kind: \"prompt\" | \"dataset\"; }"
+        "type": "{ id: string; kind: \"prompt\" | \"dataset\" }"
       },
       "refreshingChange": {
         "type": "boolean"
@@ -10288,6 +10325,11 @@
       },
       "helperText": {
         "type": "string | undefined",
+        "default": null,
+        "required": false
+      },
+      "kind": {
+        "type": "\"folder\" | \"file\" | \"folders\"",
         "default": null,
         "required": false
       },

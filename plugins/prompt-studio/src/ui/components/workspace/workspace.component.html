@@ -63,6 +63,7 @@
         [texts]="drafts()"
         [totalCompletions]="totalCompletions()"
         [costs]="costs()"
+        [completions]="completions()"
         [saving]="saving()"
         (textChange)="handleTextChange($event)"
         (saveEvent)="save()"
@@ -112,6 +113,10 @@
           </div>
         }
       </section>
+    } @else if (notFound()) {
+      <p [class]="resolvedTheme().empty" role="status" data-testid="prompt-studio-not-found">
+        {{ "harness.promptStudio.notFound" | translate }}
+      </p>
     } @else {
       <p [class]="resolvedTheme().empty" data-testid="prompt-studio-empty">
         {{ "harness.promptStudio.selectPrompt" | translate }}

@@ -61,6 +61,29 @@ describe("DcfHarnessPromptStudioRowComponent", () => {
     expect(menu).toMatchObject({ id: "p1", kind: "prompt", title: "Alpha" });
   });
 
+  it("keeps the actions button in the row when the name is very long", () => {
+    fixture.componentRef.setInput("item", {
+      id: "p1",
+      kind: "prompt",
+      name: `A very long prompt name ${"with many words ".repeat(20)}`,
+      count: 12,
+      countKey: "completionsCount",
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.classList.contains("block")).toBe(true);
+    expect(host.classList.contains("w-full")).toBe(true);
+    expect(host.classList.contains("min-w-0")).toBe(true);
+    const open = host.querySelector('[data-action="open"]')!;
+    expect(open.classList.contains("min-w-0")).toBe(true);
+    expect(open.classList.contains("flex-1")).toBe(true);
+    const more = host.querySelector('[data-action="menu"]')!;
+    expect(more.classList.contains("shrink-0")).toBe(true);
+    const name = host.querySelector('[data-slot="row-name"]')!;
+    expect(name.classList.contains("truncate")).toBe(true);
+    expect(name.classList.contains("min-w-0")).toBe(true);
+  });
+
   it("shows the items count of a dataset and no menu button", () => {
     fixture.componentRef.setInput("item", {
       id: "d1",

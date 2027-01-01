@@ -3,13 +3,17 @@
  * @description Model and parameter bar of the Prompt Studio prompt editor.
  * @summary Offers the models of the provider list (CLI providers left out) through the chat model
  * selector with the shared favourites, edits every parameter the chosen protocol takes, keeps a
- * stored parameter the new model does not take but marks it as not sent, shows the JSON mode
- * notice, shows the input and output price per 1M tokens of the chosen model (or price unknown) and
- * the cost estimate per completion.
+ * stored parameter the new model does not take (a protocol parameter or a stored reasoning
+ * effort the new model does not offer) but marks it as not sent, shows the JSON mode notice,
+ * shows the input and output price per 1M tokens of the chosen model (or price unknown) and the
+ * cost estimate per completion. The parameter panel closes on Escape and on a click outside it.
  */
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
+  ElementRef,
+  HostListener,
   computed,
   effect,
   inject,
@@ -48,6 +52,7 @@ import type {
 } from "../../../shared/contracts";
 import { PARAMETER_BY_REQUEST } from "../../../shared/params";
 import { formatPromptStudioMoney } from "../../helpers/format";
+import { promptStudioLanguage } from "../../helpers/language";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCostEstimateComponent } from "../cost-estimate/cost-estimate.component";
 import {
@@ -152,6 +157,9 @@ export class DcfHarnessPromptStudioModelBarComponent {
   private readonly providersApi = inject(HARNESS_PROVIDERS_API);
   private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly elementRef = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
   protected readonly favoritesService = inject(
     DcfHarnessChatModelFavoritesService
   );
@@ -219,6 +227,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
   readonly notSent = computed<
     { key: PromptStudioParamKey; value: string }[]
   >(() => {
+    this.language();
     const info = this.info();
     if (!info) return [];
     const supported = new Set(info.supportedParameters);
@@ -228,6 +237,12 @@ export class DcfHarnessPromptStudioModelBarComponent {
       if (value === undefined || value === null || value === false) continue;
       const def = PARAMETER_DEFINITIONS.find((item) => item.key === key);
       if (!def) continue;
+      if (def.key === "reasoningEffort") {
+        if (!info.efforts.includes(String(value))) {
+          out.push({ key: def.key, value: this.textOf(def, value) });
+        }
+        continue;
+      }
       const requestName = this.requestNameFor(def.key);
       if (!requestName || supported.has(requestName)) continue;
       out.push({ key: def.key, value: this.textOf(def, value) });
@@ -235,7 +250,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
     return out;
   });
 
-  /** Parameters that go to the request: the stored ones the chosen protocol takes. */
+  /** Parameters that go to the request: the stored ones the chosen model takes. */
   readonly effectiveParams = computed<PromptStudioParams>(() => {
     const info = this.info();
     const supported = info ? new Set(info.supportedParameters) : null;
@@ -243,6 +258,11 @@ export class DcfHarnessPromptStudioModelBarComponent {
     const out: Record<string, unknown> = {};
     for (const [key, value] of Object.entries(stored)) {
       if (value === undefined) continue;
+      if (key === "reasoningEffort") {
+        if (info && !info.efforts.includes(String(value))) continue;
+        out[key] = value;
+        continue;
+      }
       const requestName = Object.keys(PARAMETER_BY_REQUEST).find(
         (name) => PARAMETER_BY_REQUEST[name] === key
       );
@@ -254,6 +274,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
 
   /** Chips offered for the chosen model. */
   readonly chips = computed<IParamChip[]>(() => {
+    this.language();
     const info = this.info();
     const supported = info ? new Set(info.supportedParameters) : null;
     const stored = this.params() as Record<string, unknown>;
@@ -297,6 +318,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
 
   /** Options of the open select parameter. */
   readonly openOptions = computed<IParamOption[]>(() => {
+    this.language();
     const def = this.openDefinition();
     if (!def) return [];
     if (def.key === "reasoningEffort") {
@@ -333,6 +355,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
 
   /** Range text of the open parameter. */
   readonly openRange = computed<string>(() => {
+    this.language();
     const def = this.openDefinition();
     if (!def || def.kind !== "number") return "";
     if (def.min === undefined || def.max === undefined) return "";
@@ -345,6 +368,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
 
   /** Default text of the open parameter. */
   readonly openDefault = computed<string>(() => {
+    this.language();
     const def = this.openDefinition();
     if (!def) return "";
     if (def.kind === "boolean") {
@@ -396,23 +420,17 @@ export class DcfHarnessPromptStudioModelBarComponent {
 
   /** Input price text per 1M tokens. */
   protected inputPriceText(info: PromptStudioModelInfo): string {
+    const language = this.language();
     return this.translate.instant("harness.promptStudio.modelBar.inputPrice", {
-      price: formatPromptStudioMoney(
-        info.inputPerMillion as number,
-        info.currency || "USD",
-        this.translate.currentLang ?? ""
-      ),
+      price: formatPromptStudioMoney(info.inputPerMillion as number, info.currency || "USD", language),
     });
   }
 
   /** Output price text per 1M tokens. */
   protected outputPriceText(info: PromptStudioModelInfo): string {
+    const language = this.language();
     return this.translate.instant("harness.promptStudio.modelBar.outputPrice", {
-      price: formatPromptStudioMoney(
-        info.outputPerMillion as number,
-        info.currency || "USD",
-        this.translate.currentLang ?? ""
-      ),
+      price: formatPromptStudioMoney(info.outputPerMillion as number, info.currency || "USD", language),
     });
   }
 
@@ -434,8 +452,25 @@ export class DcfHarnessPromptStudioModelBarComponent {
     this.openParam.update((current) => (current === key ? null : key));
   }
 
+  /** Closes the parameter panel. */
   protected closeParam(): void {
     this.openParam.set(null);
+  }
+
+  /** Closes the parameter panel when a click lands outside the model bar. */
+  @HostListener("document:click", ["$event"])
+  onDocumentClick(event: MouseEvent): void {
+    if (!this.openParam()) return;
+    const target = event.target as Node | null;
+    if (target && this.elementRef.nativeElement.contains(target)) return;
+    this.closeParam();
+  }
+
+  /** Closes the parameter panel on Escape. */
+  @HostListener("document:keydown.escape", ["$event"])
+  onEscape(event: Event): void {
+    if (!this.openParam() || event.defaultPrevented) return;
+    this.closeParam();
   }
 
   protected handleNumberInput(payload: { value?: unknown } | number): void {

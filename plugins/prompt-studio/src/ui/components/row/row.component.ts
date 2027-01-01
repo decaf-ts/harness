@@ -8,6 +8,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
@@ -26,6 +27,7 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
+import { promptStudioLanguage } from "../../helpers/language";
 import { harnessPromptStudioRowTheme, type IHarnessPromptStudioRowTheme, type IPromptStudioSideRow } from "./theme";
 
 /**
@@ -40,6 +42,7 @@ import { harnessPromptStudioRowTheme, type IHarnessPromptStudioRowTheme, type IP
   imports: [CommonModule, DcfBadgeComponent, DcfButtonComponent, DcfIconComponent, DcfTooltipDirective, DcfTranslatePipe],
   templateUrl: "./row.component.html",
   styleUrl: "./row.component.scss",
+  host: { class: "block w-full min-w-0" },
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessPromptStudioRowComponent implements IDecafComponent {
@@ -75,12 +78,15 @@ export class DcfHarnessPromptStudioRowComponent implements IDecafComponent {
   }>();
 
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
 
   /** The row shown. */
   protected readonly row = computed<IPromptStudioSideRow | null>(() => this.item() ?? this.model() ?? null);
 
-  /** Translated count label of the row. */
+  /** Translated count label of the row, following the active language. */
   protected countText(): string {
+    this.language();
     const row = this.row();
     if (!row) return "";
     return this.translate.instant(`harness.promptStudio.${row.countKey}`, { count: row.count });

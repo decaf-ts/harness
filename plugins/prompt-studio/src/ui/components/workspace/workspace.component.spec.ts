@@ -5,6 +5,7 @@
  */
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { ActivatedRoute, Router } from "@angular/router";
 import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import {
   TranslateService,
@@ -51,25 +52,44 @@ let fixture: ComponentFixture<DcfHarnessPromptStudioWorkspaceComponent>;
 let transport: FakePromptStudioTransport;
 let observed: { name: string; id: string; changed: (data?: unknown) => void } | null;
 
-beforeEach(async () => {
-  observed = null;
+interface IMountOptions {
+  routePrompt?: string;
+  prompts?: ReturnType<typeof promptStudioSummary>[];
+  promptViews?: Record<string, ReturnType<typeof promptStudioPrompt>>;
+}
+
+let routerNavigate: ReturnType<typeof vi.spyOn>;
+
+async function mount(options: IMountOptions = {}): Promise<void> {
   transport = fakePromptStudioTransport({
     projects: [projectView()],
     prompts: {
-      default: [promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 })],
+      default:
+        options.prompts ?? [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+        ],
     },
     datasets: {},
-    promptViews: { p1: VIEW },
+    promptViews: options.promptViews ?? { p1: VIEW },
     completions: {
       p1: [promptStudioCompletion({ id: "c1", promptId: "p1", status: "running" })],
     },
   });
+  const routePrompt = options.routePrompt ?? null;
   TestBed.configureTestingModule({
     imports: [DcfHarnessPromptStudioWorkspaceComponent, DcfHarnessPromptStudioRowComponent],
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
       { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => [] } },
+      {
+        provide: ActivatedRoute,
+        useValue: {
+          snapshot: {
+            paramMap: { get: (key: string) => (key === "promptId" ? routePrompt : null) },
+          },
+        },
+      },
       {
         provide: HARNESS_UPDATES,
         useValue: {
@@ -82,6 +102,7 @@ beforeEach(async () => {
     ],
   });
   NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+  routerNavigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
   translate();
   fixture = TestBed.createComponent(DcfHarnessPromptStudioWorkspaceComponent);
   document.body.appendChild(fixture.nativeElement);
@@ -90,6 +111,11 @@ beforeEach(async () => {
     fixture.detectChanges();
     expect(transport["listPrompts"]).toHaveBeenCalledWith("default");
   }, 4000);
+}
+
+beforeEach(async () => {
+  observed = null;
+  await mount();
 });
 
 afterEach(() => {
@@ -403,5 +429,215 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     const variantId = patch.messages[0].blocks[0].activeId;
     expect(patch.texts[variantId]).toBe("System typed");
     expect(patch.texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID]).toBeUndefined();
+  });
+
+  describe("acceptance fixes", () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const openRow = async (name: string): Promise<void> => {
+      const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+        (entry) => entry.textContent?.includes(name)
+      )!;
+      row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
+      }, 4000);
+    };
+    const userField = (): HTMLTextAreaElement =>
+      host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!;
+    const typeUser = (value: string): void => {
+      const field = userField();
+      field.value = value;
+      field.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+    };
+
+    it("serializes rapid parameter saves with the latest revision and stores the final value [finding 1]", async () => {
+      await openRow("Alpha");
+      const promptReads = transport["getPrompt"].mock.calls.length;
+      let serverRevision = 1;
+      let storedParams: Record<string, unknown> = {};
+      transport["patchPrompt"].mockImplementation(async (_id: string, patch: Record<string, unknown>) => {
+        const revision = patch["revision"] as number;
+        await new Promise((resolve) => setTimeout(resolve, 5));
+        if (revision !== serverRevision) {
+          throw new PromptStudioRequestError(409, "stale revision");
+        }
+        serverRevision += 1;
+        storedParams = { ...((patch["params"] as Record<string, unknown>) ?? {}) };
+        return { ...VIEW, revision: serverRevision, params: storedParams as never };
+      });
+      const instance = fixture.componentInstance as unknown as {
+        handleParamsChange(params: unknown): Promise<void>;
+      };
+      // Typing 4096 fast: one PATCH per keystroke with the same revision before the fix.
+      await Promise.all(
+        ["4", "40", "409", "4096"].map((digits) =>
+          instance.handleParamsChange({ maxTokens: Number(digits) })
+        )
+      );
+      fixture.detectChanges();
+      expect(storedParams).toEqual({ maxTokens: 4096 });
+      expect(host().querySelector('[data-testid="prompt-studio-stale"]')).toBeNull();
+      expect(fixture.componentInstance["prompt"]()?.params).toEqual({ maxTokens: 4096 });
+      expect(transport["getPrompt"].mock.calls.length).toBe(promptReads);
+    });
+
+    it("keeps text typed while a save is in flight and stores the final text [finding 2a]", async () => {
+      await openRow("Alpha");
+      typeUser("First");
+      let resolvePatch: ((view: unknown) => void) | null = null;
+      transport["patchPrompt"].mockImplementationOnce(
+        (_id: string, patch: Record<string, unknown>) =>
+          new Promise((resolve) => {
+            resolvePatch = () => resolve({ ...VIEW, revision: 2, texts: patch["texts"] });
+          })
+      );
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
+      typeUser("First and more");
+      resolvePatch!({});
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.disabled).toBe(false);
+      }, 4000);
+      expect(userField().value).toBe("First and more");
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(2), 4000);
+      const second = transport["patchPrompt"].mock.calls[1][1] as {
+        texts: Record<string, string>;
+        revision: number;
+      };
+      expect(second.texts["user-v1"]).toBe("First and more");
+      expect(second.revision).toBe(2);
+    });
+
+    it("saves typed text before opening another prompt and shows it again on return [finding 2b]", async () => {
+      const beta = promptStudioPrompt({
+        id: "p2",
+        name: "Beta",
+        revision: 1,
+        texts: { "sys-v1": "Beta system", "user-v1": "Beta user" },
+      });
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({
+        prompts: [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          promptStudioSummary({ id: "p2", name: "Beta", revision: 1, completionCount: 0 }),
+        ],
+        promptViews: { p1: VIEW, p2: beta },
+      });
+      await openRow("Alpha");
+      typeUser("Typed before switch");
+      await openRow("Beta");
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+      const patch = transport["patchPrompt"].mock.calls[0][1] as { texts: Record<string, string> };
+      expect(patch.texts["user-v1"]).toBe("Typed before switch");
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userField().value).toBe("Typed before switch");
+      }, 4000);
+    });
+
+    it("puts the open prompt in the address and keeps it when the route carries it [finding 2c]", async () => {
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount();
+      await openRow("Alpha");
+      expect(routerNavigate).toHaveBeenCalledWith(["/studio/prompts", "p1"]);
+
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({ routePrompt: "p1" });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
+      }, 4000);
+      expect(routerNavigate).not.toHaveBeenCalled();
+    });
+
+    it("shows a not-found state for an unknown prompt with the default project loaded [finding 6]", async () => {
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({ routePrompt: "missing" });
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-not-found"]')).not.toBeNull();
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-not-found"]')?.textContent).toContain(
+        "Prompt not found"
+      );
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')).toBeNull();
+      expect(transport["listPrompts"]).toHaveBeenCalledWith("default");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(transport["listDatasets"]).toHaveBeenCalledWith("default");
+      }, 4000);
+      expect(host().textContent).toContain("Alpha");
+    });
+
+    it("refreshes the side-menu completion count after Generate [finding 8]", async () => {
+      await openRow("Alpha");
+      const alphaCount = (): string =>
+        [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")]
+          .find((entry) => entry.textContent?.includes("Alpha"))
+          ?.querySelector("[data-slot='row-count']")?.textContent?.trim() ?? "";
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(alphaCount()).toContain("1 completions");
+      }, 4000);
+      transport["listCompletions"].mockResolvedValueOnce({
+        rows: [
+          promptStudioCompletion({ id: "c-new", promptId: "p1", status: "queued" }),
+          promptStudioCompletion({ id: "c1", promptId: "p1", status: "running" }),
+        ],
+        total: 2,
+        costs: [],
+      });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(alphaCount()).toContain("2 completions");
+      }, 4000);
+    });
+
+    it("shows a refusal without internal prefixes [low]", async () => {
+      await openRow("Alpha");
+      typeUser("Text");
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(
+          422,
+          "[PromptStudioUnprocessableError][422] Parameter seed is not taken by the chosen model"
+        )
+      );
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-action-error"]')).not.toBeNull();
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent?.trim()).toBe(
+        "Parameter seed is not taken by the chosen model"
+      );
+
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new Error("[PromptStudioConflictError] 409 | The prompt was changed elsewhere")
+      );
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent).toContain(
+          "The prompt was changed elsewhere"
+        );
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent).not.toContain(
+        "[PromptStudioConflictError]"
+      );
+    });
   });
 });

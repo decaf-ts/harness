@@ -481,6 +481,47 @@ describe('DcfHarnessChatModelSelectorComponent', () => {
     });
   });
 
+  it('hides the Effort, Fast mode and Auto-compact rows when showPanelSettings is false, keeping the chat default', () => {
+    const fast = {
+      id: 'fast-model',
+      name: 'Fast model',
+      provider: 'P',
+      providerId: 'p',
+      supportsFast: true,
+      reasoning: MODELS[0].reasoning,
+    };
+    const hidden = mount({ variant: 'panel', models: [fast], model: fast.id, showPanelSettings: false });
+    open(hidden);
+    const root = element(hidden);
+    expect(root.querySelector('[data-model-id]')).not.toBeNull();
+    expect(root.querySelector('[data-action="effort-row"]')).toBeNull();
+    expect(root.querySelector('[data-slot="fast-mode-row"]')).toBeNull();
+    expect(root.querySelector('[data-auto-compact]')).toBeNull();
+    expect(root.textContent).not.toContain('Auto-compact');
+
+    TestBed.resetTestingModule();
+    darkMode = signal(false);
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessChatModelSelectorComponent, TranslateModule.forRoot()],
+      providers: [
+        provideRouter([]),
+        {
+          provide: NgxMediaService,
+          useValue: {
+            isDarkModeSignal: darkMode,
+            toggleClass: (ref: ElementRef<HTMLElement>, className: string, enabled: boolean) =>
+              ref.nativeElement.classList.toggle(className, enabled),
+          },
+        },
+      ],
+    });
+    const shown = mount({ variant: 'panel', models: [fast], model: fast.id });
+    open(shown);
+    expect(element(shown).querySelector('[data-action="effort-row"]')).not.toBeNull();
+    expect(element(shown).querySelector('[data-slot="fast-mode-row"]')).not.toBeNull();
+    expect(element(shown).querySelector('[data-auto-compact]')).not.toBeNull();
+  });
+
   it('asks for the model of a provider chosen in the tray, told apart by id', () => {
     const models = [
       { id: 'm', name: 'm', provider: 'Same', providerId: 'p' },

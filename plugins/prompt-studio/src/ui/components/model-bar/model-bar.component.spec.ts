@@ -413,6 +413,80 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     expect(byTestId(host, "prompt-studio-not-sent-seed")).not.toBeNull();
   });
 
+  it("marks a stored reasoning effort the new model does not offer as not sent and omits it [C84]", async () => {
+    const fixture = await mount({
+      model: "m-a",
+      params: { reasoningEffort: "high", temperature: 0.5 },
+      info: (provider, model) =>
+        info({
+          provider,
+          model,
+          efforts: model === "m-a" ? ["low", "medium", "high"] : ["low", "medium"],
+        }),
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    expect(byTestId(host, "prompt-studio-not-sent-reasoningEffort")).toBeNull();
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({
+      reasoningEffort: "high",
+      temperature: 0.5,
+    });
+    fixture.componentRef.setInput("model", "m-b");
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(host, "prompt-studio-not-sent-reasoningEffort")).not.toBeNull();
+    }, 4000);
+    const badge = byTestId(host, "prompt-studio-not-sent-reasoningEffort")!;
+    expect(badge.textContent).toContain("high");
+    expect(badge.textContent).toContain("not sent");
+    expect(byTestId(host, "prompt-studio-not-sent-temperature")).toBeNull();
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({ temperature: 0.5 });
+  });
+
+  it("closes the parameter panel on Escape and on a click outside it [C85]", async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement as HTMLElement;
+    const open = (key: string): void => {
+      host.querySelector<HTMLButtonElement>(`[data-testid="prompt-studio-chip-${key}"] button`)!.click();
+      fixture.detectChanges();
+    };
+    open("maxTokens");
+    expect(byTestId(host, "prompt-studio-param-maxTokens")).not.toBeNull();
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    fixture.detectChanges();
+    expect(byTestId(host, "prompt-studio-param-maxTokens")).toBeNull();
+    expect(
+      host
+        .querySelector('[data-testid="prompt-studio-chip-maxTokens"] button')
+        ?.getAttribute("aria-expanded")
+    ).toBe("false");
+
+    open("temperature");
+    expect(byTestId(host, "prompt-studio-param-temperature")).not.toBeNull();
+    document.body.dispatchEvent(new MouseEvent("click", { bubbles: true }));
+    fixture.detectChanges();
+    expect(byTestId(host, "prompt-studio-param-temperature")).toBeNull();
+
+    open("temperature");
+    byTestId(host, "prompt-studio-param-temperature")!.dispatchEvent(
+      new MouseEvent("click", { bubbles: true })
+    );
+    fixture.detectChanges();
+    expect(byTestId(host, "prompt-studio-param-temperature")).not.toBeNull();
+  });
+
+  it("hides the Effort, Fast mode and Auto-compact rows of the model picker [C81]", async () => {
+    const fixture = await mount();
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-model-id]')).not.toBeNull();
+    expect(host.querySelector('[data-action="effort-row"]')).toBeNull();
+    expect(host.querySelector("[data-auto-compact]")).toBeNull();
+    expect(host.querySelector('[data-slot="fast-mode-row"]')).toBeNull();
+    expect(host.textContent).not.toContain("Auto-compact");
+  });
+
   it("shows the input and output price per 1M tokens of the chosen model, or price unknown, never 0 [C90]", async () => {
     const priced = await mount({
       info: () =>

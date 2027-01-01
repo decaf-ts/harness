@@ -5,8 +5,11 @@
  * @summary Owns the page state: loads the projects (opening project `default` when none is
  * chosen), lists the prompts and datasets of the chosen project, creates, opens, saves and
  * deletes prompts, patches model and parameters, starts a completion and follows the update
- * source `PromptStudio` of the open prompt. A `409` stale revision reloads the prompt and keeps
- * the typed text in the field.
+ * source `PromptStudio` of the open prompt. Saves are serialized and coalesced, so the latest
+ * value always wins and text typed while a save is in flight is kept. A `409` stale revision
+ * reloads the prompt and keeps the typed text in the field. Opening another prompt flushes
+ * pending text first, and the address follows the open prompt (`/studio/prompts/:promptId`).
+ * An unknown or deleted prompt shows a not-found state with the default project loaded.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -20,7 +23,7 @@ import {
   model,
   signal,
 } from "@angular/core";
-import { ActivatedRoute } from "@angular/router";
+import { ActivatedRoute, Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfTranslatePipe,
@@ -28,6 +31,7 @@ import {
   generateRandomValue,
   mergeTheme,
 } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
@@ -41,6 +45,7 @@ import type {
   PromptStudioPromptView,
 } from "../../../shared/contracts";
 import type { PromptStudioCost } from "../../helpers/format";
+import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
@@ -54,14 +59,6 @@ import {
   harnessPromptStudioWorkspaceTheme,
   type IHarnessPromptStudioWorkspaceTheme,
 } from "./theme";
-
-/** Message of a refusal: the detail of the error, else its text. */
-function messageOf(error: unknown, fallback: string): string {
-  const detail = (error as { detail?: string })?.detail;
-  if (typeof detail === "string" && detail.trim().length) return detail;
-  if (error instanceof Error && error.message.trim().length) return error.message;
-  return fallback;
-}
 
 /**
  * @description Workspace of Prompt Studio (`ngx-decaf-harness-prompt-studio-workspace`)
@@ -115,7 +112,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
   private readonly updates = inject(HARNESS_UPDATES);
+  private readonly translate = inject(TranslateService);
   private readonly route = inject(ActivatedRoute, { optional: true });
+  private readonly router = inject(Router, { optional: true });
   private readonly destroyRef = inject(DestroyRef);
 
   protected readonly projects = signal<ProjectView[]>([]);
@@ -135,10 +134,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly saving = signal(false);
   protected readonly generating = signal(false);
   protected readonly stale = signal(false);
+  protected readonly notFound = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly actionError = signal<string | null>(null);
 
   private stopUpdates: (() => void) | null = null;
+  private queued: { patch: Record<string, unknown>; drafts?: Record<string, string> } | null = null;
+  private waiters: Array<(ok: boolean) => void> = [];
+  private flushing = false;
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
   protected readonly costs = computed<PromptStudioCost[]>(() =>
@@ -152,8 +155,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.stopUpdates?.());
-    const routePrompt = this.route?.snapshot?.paramMap?.get("promptId");
-    if (routePrompt) void this.openPrompt(routePrompt);
+    const routePrompt = this.route?.snapshot?.paramMap?.get("promptId") ?? "";
     void this.start(routePrompt || this.promptId());
   }
 
@@ -163,11 +165,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.dirty.update((current) => new Set(current).add(change.id));
   }
 
-  protected handleProjectChange(projectId: string): void {
+  protected async handleProjectChange(projectId: string): Promise<void> {
     if (!projectId || projectId === this.projectId()) return;
+    if (!(await this.flushPending())) return;
     this.projectId.set(projectId);
     this.clearSelection();
-    void this.loadProject(projectId);
+    this.clearAddress();
+    await this.loadProject(projectId);
   }
 
   protected handleChanged(): void {
@@ -176,7 +180,10 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   protected handleDeleted(id: string): void {
     this.prompts.update((rows) => rows.filter((row) => row.id !== id));
-    if (this.selectedId() === id) this.clearSelection();
+    if (this.selectedId() === id) {
+      this.clearSelection();
+      this.clearAddress();
+    }
   }
 
   protected async handleModelChange(change: { provider: string; model: string }): Promise<void> {
@@ -217,18 +224,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       }
       patch["texts"] = texts;
     }
-    const saved = await this.patch(patch);
-    // The system draft is dropped only once the save went through: a refused save (409 or
-    // 422) reloads or reports the error and the typed system text stays in the field.
-    if (saved) {
-      this.drafts.update((value) => {
-        if (!(PROMPT_STUDIO_SYSTEM_DRAFT_ID in value)) return value;
-        const next = { ...value };
-        delete next[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
-        return next;
-      });
-    }
-    return saved;
+    // The system draft is dropped by `applySavedDrafts` once the save went through: a refused
+    // save (409 or 422) reloads or reports the error and the typed system text stays in the field.
+    return this.patch(patch);
   }
 
   protected async handleNotes(change: { notes: string }): Promise<void> {
@@ -238,28 +236,38 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected async newPrompt(): Promise<void> {
     const projectId = this.projectId();
     if (!projectId) return;
+    if (!(await this.flushPending())) return;
     this.actionError.set(null);
     try {
       const created = await this.transport.createPrompt(projectId);
       await this.refreshProject();
       await this.openPrompt(created.id, created);
     } catch (error) {
-      this.actionError.set(messageOf(error, "harness.promptStudio.newPrompt"));
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     }
   }
 
   protected async openPrompt(
     id: string,
-    initial?: PromptStudioPromptView
-  ): Promise<void> {
-    if (!id) return;
+    initial?: PromptStudioPromptView,
+    options: { fromRoute?: boolean } = {}
+  ): Promise<boolean> {
+    if (!id) return false;
+    if (this.selectedId() && this.selectedId() !== id) {
+      if (!(await this.flushPending())) return false;
+    }
+    const previousId = this.selectedId();
     this.selectedId.set(id);
+    this.notFound.set(false);
     this.stale.set(false);
     this.actionError.set(null);
     try {
       const view = initial ?? (await this.transport.getPrompt(id));
-      if (this.selectedId() !== id) return;
+      if (this.selectedId() !== id) return false;
       this.applyPrompt(view);
+      if (!options.fromRoute) this.navigateToPrompt(id);
       if (view.projectId && view.projectId !== this.projectId()) {
         this.projectId.set(view.projectId);
         await this.loadProject(view.projectId);
@@ -267,10 +275,28 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.subscribeUpdates(id);
       this.completionPage.set(1);
       await this.loadCompletions(id, 1);
+      return true;
     } catch (error) {
       if (this.selectedId() === id) {
-        this.actionError.set(messageOf(error, "harness.promptStudio.loading"));
+        if (error instanceof PromptStudioRequestError && error.status === 404) {
+          this.stopUpdates?.();
+          this.stopUpdates = null;
+          this.selectedId.set(id);
+          this.prompt.set(null);
+          this.drafts.set({});
+          this.dirty.set(new Set());
+          this.completions.set([]);
+          this.totalCompletions.set(0);
+          this.costTotals.set([]);
+          this.notFound.set(true);
+        } else {
+          this.selectedId.set(previousId);
+          this.actionError.set(
+            promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.loading"))
+          );
+        }
       }
+      return false;
     }
   }
 
@@ -280,12 +306,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.generating.set(true);
     this.actionError.set(null);
     try {
-      if (!(await this.save())) return;
+      if (!(await this.save()) || !this.prompt()) return;
       await this.transport.generate(current.id);
       this.completionPage.set(1);
       await this.loadCompletions(current.id, 1);
     } catch (error) {
-      this.actionError.set(messageOf(error, "harness.promptStudio.generate"));
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.generate"))
+      );
     } finally {
       this.generating.set(false);
     }
@@ -299,7 +327,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       await this.transport.cancelCompletion(id);
       await this.loadCompletions(promptId);
     } catch (error) {
-      this.actionError.set(messageOf(error, "harness.promptStudio.completion.cancel"));
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     }
   }
 
@@ -324,8 +354,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       const projects = await this.transport.projects();
       this.projects.set(Array.isArray(projects) ? projects : []);
       if (routePrompt) {
-        await this.openPrompt(routePrompt);
-        return;
+        // Opened from the address: keep it as it is. When the prompt does not exist the
+        // default project still loads under the not-found message.
+        if (await this.openPrompt(routePrompt, undefined, { fromRoute: true })) return;
       }
       const chosen =
         this.projects().find((project) => project.id === "default") ??
@@ -335,7 +366,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.projectId.set(chosen.id);
       await this.loadProject(chosen.id);
     } catch (error) {
-      this.error.set(messageOf(error, "harness.promptStudio.title"));
+      this.error.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     } finally {
       this.loading.set(false);
     }
@@ -354,7 +387,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.datasets.set(Array.isArray(datasets) ? datasets : []);
     } catch (error) {
       if (this.projectId() === projectId) {
-        this.error.set(messageOf(error, "harness.promptStudio.title"));
+        this.error.set(
+          promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+        );
       }
     } finally {
       this.loading.set(false);
@@ -373,7 +408,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.prompts.set(Array.isArray(prompts) ? prompts : []);
       this.datasets.set(Array.isArray(datasets) ? datasets : []);
     } catch (error) {
-      this.error.set(messageOf(error, "harness.promptStudio.title"));
+      this.error.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     }
     const selected = this.selectedId();
     if (selected && this.prompts().some((row) => row.id === selected)) {
@@ -392,50 +429,146 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         COMPLETION_PAGE_SIZE
       );
       if (this.selectedId() !== promptId) return;
+      const total = typeof result?.total === "number" ? result.total : 0;
       this.completionPage.set(page);
       this.completions.set(Array.isArray(result?.rows) ? result.rows : []);
-      this.totalCompletions.set(typeof result?.total === "number" ? result.total : 0);
+      this.totalCompletions.set(total);
       this.costTotals.set(Array.isArray(result?.costs) ? result.costs : []);
+      // The server count of completions of a prompt is `total`, kept in step so the side menu
+      // never shows a stale count after Generate, Cancel or any other change of the list.
+      this.prompts.update((rows) =>
+        rows.map((row) =>
+          row.id === promptId && row.completionCount !== total ? { ...row, completionCount: total } : row
+        )
+      );
     } catch (error) {
       if (this.selectedId() === promptId) {
-        this.actionError.set(messageOf(error, "harness.promptStudio.completions"));
+        this.actionError.set(
+          promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.completions"))
+        );
       }
     }
   }
 
-  private async patch(patch: Record<string, unknown>): Promise<boolean> {
-    const current = this.prompt();
-    if (!current) return false;
+  /**
+   * Queues a PATCH. Saves run one at a time with the latest revision, and patches queued
+   * meanwhile merge into the next one, so the final typed value is stored and no save races
+   * another with a stale revision.
+   */
+  private patch(patch: Record<string, unknown>): Promise<boolean> {
+    if (!this.prompt()) return Promise.resolve(false);
+    const incoming = {
+      patch,
+      drafts: "texts" in patch ? { ...this.drafts() } : undefined,
+    };
+    this.queued = mergeQueuedPatch(this.queued, incoming);
+    return new Promise<boolean>((resolve) => {
+      this.waiters.push(resolve);
+      void this.flushPatches();
+    });
+  }
+
+  private async flushPatches(): Promise<void> {
+    if (this.flushing) return;
+    this.flushing = true;
     this.saving.set(true);
-    this.actionError.set(null);
     try {
-      const updated = await this.transport.patchPrompt(current.id, {
-        ...patch,
-        revision: current.revision,
-      });
-      if (this.prompt()?.id === updated.id) {
-        this.prompt.set(updated);
-        if ("texts" in patch) {
-          this.drafts.set({ ...(updated.texts ?? {}) });
-          this.dirty.set(new Set());
+      while (this.queued) {
+        const queued = this.queued;
+        const waiters = this.waiters;
+        this.queued = null;
+        this.waiters = [];
+        const current = this.prompt();
+        if (!current) {
+          waiters.forEach((resolve) => resolve(false));
+          continue;
         }
-        this.stale.set(false);
+        this.actionError.set(null);
+        let ok = false;
+        try {
+          const updated = await this.transport.patchPrompt(current.id, {
+            ...queued.patch,
+            revision: current.revision,
+          });
+          if (this.prompt()?.id === updated.id) {
+            this.prompt.set(updated);
+            if (queued.drafts) this.applySavedDrafts(updated, queued.drafts);
+            this.stale.set(false);
+          }
+          ok = true;
+        } catch (error) {
+          if (error instanceof PromptStudioRequestError && error.status === 409) {
+            this.stale.set(true);
+            await this.reloadPrompt(current.id, true);
+          } else {
+            this.actionError.set(
+              promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.editor.save"))
+            );
+          }
+        }
+        waiters.forEach((resolve) => resolve(ok));
       }
-      return true;
-    } catch (error) {
-      if (
-        error instanceof PromptStudioRequestError &&
-        error.status === 409
-      ) {
-        this.stale.set(true);
-        await this.reloadPrompt(current.id, true);
-      } else {
-        this.actionError.set(messageOf(error, "harness.promptStudio.editor.save"));
-      }
-      return false;
     } finally {
+      this.flushing = false;
       this.saving.set(false);
     }
+  }
+
+  /**
+   * Takes the saved texts of the server as the new base and re-applies whatever was typed while
+   * the save was in flight, so typing during a save never reverts.
+   */
+  private applySavedDrafts(
+    updated: PromptStudioPromptView,
+    snapshot: Record<string, string>
+  ): void {
+    const current = this.drafts();
+    const next: Record<string, string> = { ...(updated.texts ?? {}) };
+    const dirty = new Set<string>();
+    for (const [id, value] of Object.entries(current)) {
+      if (id === PROMPT_STUDIO_SYSTEM_DRAFT_ID) continue;
+      if (snapshot[id] === value) continue;
+      next[id] = value;
+      dirty.add(id);
+    }
+    const systemDraft = current[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+    if (systemDraft !== undefined) {
+      const sentSystem = snapshot[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+      if (sentSystem === undefined) {
+        next[PROMPT_STUDIO_SYSTEM_DRAFT_ID] = systemDraft;
+        dirty.add(PROMPT_STUDIO_SYSTEM_DRAFT_ID);
+      } else if (systemDraft !== sentSystem) {
+        const systemId = activeSystemId(updated.messages);
+        if (systemId) {
+          next[systemId] = systemDraft;
+          dirty.add(systemId);
+        } else {
+          next[PROMPT_STUDIO_SYSTEM_DRAFT_ID] = systemDraft;
+          dirty.add(PROMPT_STUDIO_SYSTEM_DRAFT_ID);
+        }
+      }
+    }
+    this.drafts.set(next);
+    this.dirty.set(dirty);
+  }
+
+  /** Saves pending typed text before leaving the open prompt; a refused save keeps it open. */
+  private async flushPending(): Promise<boolean> {
+    if (!this.prompt()) return true;
+    if (!this.dirty().size && !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in this.drafts())) return true;
+    return this.save();
+  }
+
+  private navigateToPrompt(id: string): void {
+    if (!this.router) return;
+    if (this.router.url === `/studio/prompts/${id}`) return;
+    void this.router.navigate(["/studio/prompts", id]).catch(() => undefined);
+  }
+
+  private clearAddress(): void {
+    if (!this.router) return;
+    if (this.router.url === "/studio/prompts") return;
+    void this.router.navigate(["/studio/prompts"]).catch(() => undefined);
   }
 
   private async reloadPrompt(id: string, keepDrafts = false): Promise<void> {
@@ -458,7 +591,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         this.dirty.set(new Set());
       }
     } catch (error) {
-      this.actionError.set(messageOf(error, "harness.promptStudio.loading"));
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.loading"))
+      );
     }
   }
 
@@ -489,11 +624,45 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.completionPage.set(1);
     this.costTotals.set([]);
     this.stale.set(false);
+    this.notFound.set(false);
   }
 }
 
 /** Completions read per page. */
 const COMPLETION_PAGE_SIZE = 20;
+
+/** Queued patch of the save queue. */
+interface IQueuedPatch {
+  patch: Record<string, unknown>;
+  /** Drafts at the moment the patch was built, when it carries texts. */
+  drafts?: Record<string, string>;
+}
+
+/** Merges a new patch into a queued one: later keys win, texts merge key by key. */
+function mergeQueuedPatch(
+  previous: IQueuedPatch | null,
+  incoming: IQueuedPatch
+): IQueuedPatch {
+  if (!previous) return incoming;
+  const patch: Record<string, unknown> = { ...previous.patch, ...incoming.patch };
+  if (previous.patch["texts"] && incoming.patch["texts"]) {
+    patch["texts"] = {
+      ...(previous.patch["texts"] as Record<string, string>),
+      ...(incoming.patch["texts"] as Record<string, string>),
+    };
+  }
+  return { patch, drafts: incoming.drafts ?? previous.drafts };
+}
+
+/** Active variant id of the system message, when the prompt has one. */
+function activeSystemId(messages: PromptStudioPromptView["messages"]): string | null {
+  for (const message of messages ?? []) {
+    if (message.role !== "system") continue;
+    const block = (message.blocks ?? []).find((entry) => !entry.muted) ?? (message.blocks ?? [])[0];
+    if (block?.activeId) return block.activeId;
+  }
+  return null;
+}
 
 /** Whether a message list holds a system block with an active variant. */
 function hasSystemVariant(messages: PromptStudioPromptView["messages"]): boolean {
