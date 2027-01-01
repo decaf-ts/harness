@@ -134,8 +134,8 @@ export function composePrompt(
     }
   }
   const sent: PromptStudioSentMessage[] = [
-    { role: "system", text: byRole.system.join("\n\n") },
-    { role: "user", text: byRole.user.join("\n\n") },
+    { role: "system", text: byRole["system"].join("\n\n") },
+    { role: "user", text: byRole["user"].join("\n\n") },
   ];
   const ids = new Set<string>();
   for (const fragment of fragments) {
