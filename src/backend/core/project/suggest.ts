@@ -9,6 +9,7 @@
  */
 import { execFile } from "node:child_process";
 import { realpath } from "node:fs/promises";
+import { childEnvironment } from "../tools/childEnvironment";
 
 /** Time limit of reading one remote address; a slower git gives no answer. */
 export const REMOTE_ORIGIN_TIMEOUT_MS = 1500;
@@ -26,13 +27,13 @@ export type RemoteOriginRunner = (
   options: { cwd: string; timeout: number }
 ) => Promise<{ stdout?: string | Buffer }>;
 
-/** The inheritance-free environment of the git call: no inherited `GIT_*` variable redirects it. */
+/** The builder's environment without inherited `GIT_*` variables: none of them may redirect it. */
 function gitEnvironment(): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = {};
-  for (const [key, value] of Object.entries(process.env)) {
-    if (!key.startsWith("GIT_")) env[key] = value;
+  const overrides: NodeJS.ProcessEnv = {};
+  for (const key of Object.keys(process.env)) {
+    if (key.startsWith("GIT_")) overrides[key] = undefined;
   }
-  return env;
+  return childEnvironment(overrides);
 }
 
 const defaultRunner: RemoteOriginRunner = (args, options) =>
