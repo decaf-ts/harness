@@ -794,6 +794,102 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Beta");
     });
 
+    it("disables editor, model bar, Save and Generate while another prompt loads [delayed load]", async () => {
+      await remountWithBeta();
+      await openRow("Alpha");
+      const selectorButton = (): HTMLButtonElement =>
+        host().querySelector<HTMLButtonElement>(
+          'ngx-decaf-harness-prompt-studio-model-bar [data-action="trigger"] button'
+        )!;
+      const saveButton = (): HTMLButtonElement =>
+        host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!;
+      const generateButton = (): HTMLButtonElement =>
+        host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-generate"] button')!;
+      expect(userField().disabled).toBe(false);
+      expect(saveButton().disabled).toBe(false);
+      expect(generateButton().disabled).toBe(false);
+      expect(selectorButton().disabled).toBe(false);
+
+      let release: ((view: PromptStudioPromptView) => void) | null = null;
+      transport["getPrompt"].mockImplementationOnce(
+        () =>
+          new Promise<PromptStudioPromptView>((resolve) => {
+            release = resolve;
+          })
+      );
+      const openBetaRow = (): void => {
+        const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+          (entry) => entry.textContent?.includes("Beta")
+        )!;
+        row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      };
+      openBetaRow();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(transport["getPrompt"]).toHaveBeenCalledWith("p2");
+      }, 4000);
+
+      // The address names Beta but Alpha is still the loaded prompt: nothing is editable.
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
+      expect(userField().disabled).toBe(true);
+      expect(
+        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
+          .disabled
+      ).toBe(true);
+      expect(selectorButton().disabled).toBe(true);
+      expect(saveButton().disabled).toBe(true);
+      expect(generateButton().disabled).toBe(true);
+      typeUser("Dropped while loading");
+      await (fixture.componentInstance as unknown as { generate(): Promise<void> }).generate();
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      expect(transport["generate"]).not.toHaveBeenCalled();
+
+      release!(BETA);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+          "Beta"
+        );
+      }, 4000);
+      expect(userField().value).toBe("Beta user");
+      expect(userField().disabled).toBe(false);
+      expect(selectorButton().disabled).toBe(false);
+      expect(saveButton().disabled).toBe(false);
+      expect(generateButton().disabled).toBe(false);
+
+      // A prompt already opened once is disabled the same way while it reloads.
+      await openRow("Alpha");
+      expect(userField().value).toBe("User text");
+      let releaseAgain: ((view: PromptStudioPromptView) => void) | null = null;
+      transport["getPrompt"].mockImplementationOnce(
+        () =>
+          new Promise<PromptStudioPromptView>((resolve) => {
+            releaseAgain = resolve;
+          })
+      );
+      openBetaRow();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userField().disabled).toBe(true);
+      }, 4000);
+      typeUser("Dropped again");
+      releaseAgain!(BETA);
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
+          "Beta"
+        );
+      }, 4000);
+      expect(userField().value).toBe("Beta user");
+      typeUser("Beta typed");
+      saveButton().click();
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1), 4000);
+      const patch = transport["patchPrompt"].mock.calls[0] as [string, { texts: Record<string, string> }];
+      expect(patch[0]).toBe("p2");
+      expect(patch[1].texts["user-v1"]).toBe("Beta typed");
+    });
+
     it("stores digits typed into a parameter in order with delayed saves [finding 1]", async () => {
       await openRow("Alpha");
       const saves = delayedPatches(VIEW);

@@ -7,6 +7,7 @@
       [favorites]="favorites()"
       [showContextWindow]="true"
       [showPanelSettings]="false"
+      [disabled]="disabled()"
       [theme]="selectorTheme"
       [ariaLabel]="'harness.promptStudio.modelBar.label' | translate"
       (modelChange)="handleModel($event)"
@@ -58,6 +59,7 @@
             [className]="chipClass(chip)"
             [ariaExpanded]="openParam() === chip.key"
             [ariaControls]="openParam() === chip.key ? 'prompt-studio-param-' + chip.key : ''"
+            [disabled]="disabled()"
             [attr.data-testid]="'prompt-studio-chip-' + chip.key"
             (clickEvent)="toggleParam(chip.key)"
           >
@@ -86,6 +88,7 @@
                     [min]="openMin()"
                     [max]="openMax()"
                     [step]="def.step"
+                    [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-param-input-' + def.key"
                     (inputEvent)="handleNumberInput($event)"
                   ></ngx-decaf-input>
@@ -104,6 +107,7 @@
                     [options]="openOptions()"
                     [value]="openSelectValue()"
                     [disableClear]="true"
+                    [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-param-input-' + def.key"
                     (changeEvent)="handleSelect($event)"
                   ></ngx-decaf-select>
@@ -113,6 +117,7 @@
                     [name]="'prompt-studio-param-' + def.key"
                     [label]="labelKey(def.key)"
                     [checked]="params().jsonMode === true"
+                    [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-param-input-' + def.key"
                     (checkedChange)="handleJsonChange($event)"
                   ></ngx-decaf-checkbox>
@@ -123,6 +128,7 @@
                     [name]="'prompt-studio-param-' + def.key"
                     [label]="labelKey(def.key)"
                     [value]="stopText()"
+                    [disabled]="disabled()"
                     [attr.data-testid]="'prompt-studio-param-input-' + def.key"
                     (inputEvent)="handleStopInput($event)"
                   ></ngx-decaf-text-area>
@@ -143,6 +149,7 @@
                   size="small"
                   fill="clear"
                   [label]="'harness.promptStudio.param.reset'"
+                  [disabled]="disabled()"
                   [attr.data-testid]="'prompt-studio-param-reset-' + def.key"
                   (clickEvent)="resetParam()"
                 ></ngx-decaf-button>

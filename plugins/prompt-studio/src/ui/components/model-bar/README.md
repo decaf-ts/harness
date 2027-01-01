@@ -8,7 +8,9 @@ No form field for a key, address or URL exists here.
 ## Consumer API
 
 - Inputs: `provider`, `model`, `params` (`PromptStudioParams`), `messages`, `texts` and
-  `variables` (for the input estimate of the cost estimate), plus the component contract inputs.
+  `variables` (for the input estimate of the cost estimate), `disabled` (default `false`: model
+  picker and parameter chips are not editable; the open parameter panel closes), plus the
+  component contract inputs.
 - Outputs: `modelChange` `{ provider, model }`, `paramsChange` `IPromptStudioParamChange`
   (`{ key, value }`; `value: undefined` removes the parameter). Only the edited key is emitted so the
   owner merges it into its draft by key; the bar never rebuilds the parameter object from its `params`

@@ -129,8 +129,18 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly prompts = signal<PromptStudioPromptSummary[]>([]);
   protected readonly datasets = signal<PromptStudioDatasetSummary[]>([]);
   protected readonly selectedId = signal("");
+  /** Prompt id whose draft is on screen; empty while no prompt is shown. */
+  private readonly loadedId = signal("");
   /** Open prompt as the screen shows it: the server view with the local draft merged in. */
   protected readonly prompt = signal<PromptStudioPromptView | null>(null);
+  /**
+   * Whether the prompt in the address (`selectedId`) is not the one loaded on screen: while a
+   * prompt is loading or another one is still shown, the editor, model bar, Save and Generate are
+   * disabled and drop edits, so nothing typed or generated lands on the wrong prompt.
+   */
+  protected readonly switching = computed<boolean>(
+    () => !!this.selectedId() && this.loadedId() !== this.selectedId()
+  );
   /** Draft texts of the open prompt by variant id. */
   protected readonly drafts = signal<Record<string, string>>({});
   /** Variants typed since the last save or reload. */
@@ -184,6 +194,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   /** Text of one variant changed in the editor. */
   protected handleTextChange(change: { id: string; value: string }): void {
+    if (this.switching()) return;
     const state = this.selectedDraft();
     if (!state) return;
     state.texts[change.id] = change.value;
@@ -215,6 +226,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected async handleModelChange(change: { provider: string; model: string }): Promise<void> {
+    if (this.switching()) return;
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return;
@@ -226,6 +238,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected async handleParamsChange(change: IPromptStudioParamChange): Promise<void> {
+    if (this.switching()) return;
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return;
@@ -239,7 +252,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     await this.patch(id, { params: { ...state.params } });
   }
 
+  /** Saves the open prompt; refused while the prompt in the address is not the one loaded. */
   protected async save(): Promise<boolean> {
+    if (this.switching()) return false;
+    return this.persistDraft();
+  }
+
+  /** Writes the draft of the selected prompt, also used when leaving a prompt mid-load. */
+  private async persistDraft(): Promise<boolean> {
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return false;
@@ -285,6 +305,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected async handleNotes(change: { notes: string }): Promise<void> {
+    if (this.switching()) return;
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return;
@@ -351,6 +372,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.stateById.delete(id);
           this.queues.delete(id);
           this.selectedId.set(id);
+          this.loadedId.set("");
           this.prompt.set(null);
           this.drafts.set({});
           this.dirty.set(new Set());
@@ -374,11 +396,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   protected async generate(): Promise<void> {
     const current = this.prompt();
-    if (!current || this.generating()) return;
+    if (!current || this.generating() || this.switching()) return;
     this.generating.set(true);
     this.actionError.set(null);
     try {
       if (!(await this.save()) || !this.prompt()) return;
+      if (this.selectedId() !== current.id || this.prompt()?.id !== current.id) return;
       await this.transport.generate(current.id);
       this.completionPage.set(1);
       await this.loadCompletions(current.id, 1);
@@ -564,12 +587,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private syncSelected(): void {
     const state = this.selectedDraft();
     if (!state) {
+      this.loadedId.set("");
       this.prompt.set(null);
       this.drafts.set({});
       this.dirty.set(new Set());
       this.updateSaving();
       return;
     }
+    this.loadedId.set(this.selectedId());
     const view = state.view;
     this.prompt.set({
       ...view,
@@ -805,7 +830,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const state = this.selectedDraft();
     if (!state) return true;
     if (!state.dirtyTexts.size && !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in state.texts)) return true;
-    return this.save();
+    return this.persistDraft();
   }
 
   private navigateToPrompt(id: string, replace = false): void {
@@ -855,6 +880,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.stopUpdates?.();
     this.stopUpdates = null;
     this.selectedId.set("");
+    this.loadedId.set("");
     this.prompt.set(null);
     this.drafts.set({});
     this.dirty.set(new Set());

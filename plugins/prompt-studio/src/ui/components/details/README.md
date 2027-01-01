@@ -7,8 +7,8 @@ the editable "Description / Notes".
 
 - Inputs: `prompt` (`PromptStudioPromptView | null`), `totalCompletions` (default `0`), `costs`
   (`PromptStudioCost[]`: `{ currency, amount }`), `unpricedCount` (default `0`: finished completions
-  of the whole prompt with no known price, counted by the server), plus the component contract
-  inputs.
+  of the whole prompt with no known price, counted by the server), `disabled` (default `false`:
+  notes field and Save are not editable), plus the component contract inputs.
 - Output: `notesEvent` `{ notes }` — the person pressed "Save notes".
 
 ## Behaviour contracts

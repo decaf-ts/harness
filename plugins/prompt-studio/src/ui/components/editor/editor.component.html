@@ -14,6 +14,7 @@
             placeholder="harness.promptStudio.editor.systemPlaceholder"
             [rows]="5"
             [value]="systemText()"
+            [disabled]="disabled()"
             data-testid="prompt-studio-system"
             (inputEvent)="handleText(systemId(), $event)"
           ></ngx-decaf-text-area>
@@ -23,6 +24,7 @@
             placeholder="harness.promptStudio.editor.userPlaceholder"
             [rows]="8"
             [value]="userText()"
+            [disabled]="disabled()"
             data-testid="prompt-studio-user"
             (inputEvent)="handleText(userId(), $event)"
           ></ngx-decaf-text-area>
@@ -32,7 +34,7 @@
               color="primary"
               size="small"
               label="harness.promptStudio.editor.save"
-              [disabled]="saving()"
+              [disabled]="saving() || disabled()"
               data-testid="prompt-studio-save"
               (clickEvent)="handleSave()"
             ></ngx-decaf-button>
@@ -44,6 +46,7 @@
           [totalCompletions]="totalCompletions()"
           [costs]="costs()"
           [unpricedCount]="unpricedCount()"
+          [disabled]="disabled()"
           (notesEvent)="notesEvent.emit($event)"
         ></ngx-decaf-harness-prompt-studio-details>
       }

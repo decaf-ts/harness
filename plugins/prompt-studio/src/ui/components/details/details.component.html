@@ -35,6 +35,7 @@
     placeholder="harness.promptStudio.details.notesPlaceholder"
     [rows]="4"
     [value]="notes()"
+    [disabled]="disabled()"
     data-testid="prompt-studio-notes"
     (inputEvent)="handleNotesInput($event)"
   ></ngx-decaf-text-area>
@@ -45,6 +46,7 @@
       color="primary"
       size="small"
       label="harness.promptStudio.details.saveNotes"
+      [disabled]="disabled()"
       data-testid="prompt-studio-notes-save"
       (clickEvent)="saveNotes()"
     ></ngx-decaf-button>

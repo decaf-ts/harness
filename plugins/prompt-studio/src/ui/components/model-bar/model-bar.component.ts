@@ -153,6 +153,8 @@ export class DcfHarnessPromptStudioModelBarComponent {
   readonly texts = input<Record<string, string>>({});
   /** Variables of the prompt, substituted into the estimated text. */
   readonly variables = input<PromptStudioVariables>({});
+  /** Whether the model picker and parameter chips are not editable (another prompt is being loaded). */
+  readonly disabled = input<boolean>(false);
 
   readonly modelChange = output<{ provider: string; model: string }>();
   /** One parameter edit: `{ key, value }`, merged into the owner's draft by key. */
@@ -420,6 +422,10 @@ export class DcfHarnessPromptStudioModelBarComponent {
       const model = this.model();
       untracked(() => void this.loadInfo(provider, model));
     });
+    effect(() => {
+      if (!this.disabled()) return;
+      untracked(() => this.openParam.set(null));
+    });
   }
 
   /** Whether the model info carries a usable known price. */
@@ -456,6 +462,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
   }
 
   protected handleModel(model: AgentChatModel): void {
+    if (this.disabled()) return;
     const provider = model.providerId ?? model.provider ?? "";
     this.openParam.set(null);
     this.modelChange.emit({ provider, model: model.id });
@@ -466,6 +473,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
   }
 
   protected toggleParam(key: PromptStudioParamKey): void {
+    if (this.disabled()) return;
     this.openParam.update((current) => (current === key ? null : key));
   }
 
@@ -560,6 +568,7 @@ export class DcfHarnessPromptStudioModelBarComponent {
   }
 
   private updateParam(key: PromptStudioParamKey, value: unknown): void {
+    if (this.disabled()) return;
     // Only the edited key is emitted; the owner merges it into the draft. Stored parameters the
     // chosen model does not take stay untouched in the owner's draft and are still marked not sent.
     const normalized = value === undefined || value === null || value === "" ? undefined : value;

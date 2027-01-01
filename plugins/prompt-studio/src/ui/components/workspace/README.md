@@ -30,6 +30,11 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - Opening another prompt, switching project or creating a prompt saves pending typed text first;
   a refused save keeps the open prompt and its text. A pending patch of the prompt being left stays
   addressed to that prompt and never writes into the prompt opened afterwards.
+- While the prompt in the address is not the one loaded on screen (`switching`: a prompt is
+  still loading, or another one is still shown), the editor, the model bar, Save and Generate
+  are disabled and drop edits and generation: nothing typed or generated lands on the wrong
+  prompt. The stored text of the new prompt shows once its load answers, and a Generate never
+  saves one prompt and runs another.
 - Opening a prompt navigates to `/studio/prompts/:promptId`; a prompt opened from the address keeps
   the address as it is. The workspace follows every navigation: the address drives what is shown,
   including back/forward and an address with no prompt (which clears the selection). Deleting the

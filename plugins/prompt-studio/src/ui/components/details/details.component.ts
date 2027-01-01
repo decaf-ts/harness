@@ -76,6 +76,8 @@ export class DcfHarnessPromptStudioDetailsComponent implements IDecafComponent {
   readonly costs = input<readonly PromptStudioCost[]>([]);
   /** Finished completions of the prompt with no known price, counted by the server for the whole prompt. */
   readonly unpricedCount = input(0);
+  /** Whether the notes field and its Save are not editable (another prompt is being loaded). */
+  readonly disabled = input(false);
 
   /** Emitted when the person saves the notes. */
   readonly notesEvent = output<{ notes: string }>();
@@ -112,6 +114,7 @@ export class DcfHarnessPromptStudioDetailsComponent implements IDecafComponent {
 
   /** Keeps the notes typed in the field. */
   protected handleNotesInput(event: unknown): void {
+    if (this.disabled()) return;
     const value =
       event && typeof event === "object" && "value" in event
         ? (event as { value?: unknown }).value
@@ -121,6 +124,7 @@ export class DcfHarnessPromptStudioDetailsComponent implements IDecafComponent {
 
   /** Emits the notes typed. */
   protected saveNotes(): void {
+    if (this.disabled()) return;
     this.notesEvent.emit({ notes: this.notes() });
   }
 }

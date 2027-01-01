@@ -89,6 +89,8 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly unpricedCount = input(0);
   /** Whether a save is in flight. */
   readonly saving = input(false);
+  /** Whether the fields and Save are not editable (another prompt is being loaded). */
+  readonly disabled = input(false);
 
   /** Emitted with the text of one variant as it changes. */
   readonly textChange = output<{ id: string; value: string }>();
@@ -132,7 +134,7 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
 
   /** Emits the text typed in one variant field. */
   protected handleText(id: string | null, event: unknown): void {
-    if (!id) return;
+    if (!id || this.disabled()) return;
     const value =
       typeof event === "string"
         ? event
@@ -144,6 +146,7 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
 
   /** Emits the save of the prompt texts. */
   protected handleSave(): void {
+    if (this.disabled()) return;
     this.saveEvent.emit();
   }
 }
