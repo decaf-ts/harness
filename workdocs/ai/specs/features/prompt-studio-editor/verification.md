@@ -116,3 +116,14 @@ Held in the real app: two quick edits by a stale tab keep the other tab's block 
 - C51 price layers through `priceFor`: accept. Precedence is held by `tests/unit/core/cost/price-layers.test.ts:27`; C51 should cite it.
 - Project panel as a side-menu modal: accept. Link from the Variables tab, save of variables and 390 px work.
 - Spec 1 prompt tab adapted to four tabs: accept the layout and the adapted assertions (the removed test names have successors, the 409 tests remain). They cover only existing variants, so F1 passed unseen.
+
+## Acceptance review
+
+Approval delegated by the owner. An independent reviewer walked the real app in four rounds, each "changes required"; all blockers were closed by a commit.
+
+- a6ba4fd2d: text lost on leaving, silent overwrite between two tabs, duplicated block after move against edit, project variable deleted, faint highlight in dark, minor notes.
+- 018ea7f5e: unload lost large prompts and stale-tab text (local backup added).
+- c9eea9b63: old backups replayed over newer text; another tab removed the only copy.
+- 1f6b3792d: two backups on the same revision, the second replaced the first (reproduced by a spec that fails without the fix; not re-walked in the app).
+
+Left open (minor): recovery on a moved server restores block texts only, so unsaved variable or structural edits are dropped; alternating edits from two tabs can add a conflict variant per round.
