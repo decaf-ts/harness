@@ -1,8 +1,8 @@
 # Prompt Studio 2: editor verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at 9f3d9862f (stale: not regenerated at the re-checked HEAD ce5123f38)
-**Re-checked**: ce5123f38 (fixes f3a5d8594, f7679e06b, 1f4ad44d6, d5ba37bf5, 586fe92a0)
+**Verdict**: PASS
+**Proofs**: `proofs.md` at 9f3d9862f (stale: not regenerated at the re-checked HEAD c588f580b)
+**Re-checked**: c588f580b (fixes f3a5d8594, f7679e06b, 1f4ad44d6, d5ba37bf5, 586fe92a0, 29d2851c5)
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -65,7 +65,7 @@
 | C54 | shell proof (README and grep) | yes |
 | C55 | `prompt-studio-editor-api.test.ts` `[C55]` | yes |
 | C56 | `prompt-studio-editor-api.test.ts` `[C56]` | yes |
-| C57 | `workspace.component.spec.ts` `[C57]` | no - a second edit queued behind a save refused with 409 is sent with the pre-merge document and deletes another client's block (N1); no test queues two edits |
+| C57 | `workspace.component.spec.ts` `[C57]` | yes |
 | C58 | `block.component.spec.ts`, `workspace.component.spec.ts` `[C58]` | yes |
 | C59 | `variable-popover.component.spec.ts` `[C59]` | yes |
 | C60 | `variable-popover.component.spec.ts` `[C60]` | yes - measured in the app: 13:1 or more, both themes |
@@ -87,14 +87,15 @@ Walk: real app, temporary `HARNESS__HOME`/`PERSISTENCE__ROOT`, API 3099, web 421
 | F8 (not blocking, goes with F2) Clear on a just added variant fails | "+" then Clear: `400 Unknown variant ... in texts`, alert shown. `workspace.component.ts:277` patches texts without messages | send messages with texts | f3a5d8594 |
 | F9 (not blocking) `{{__proto__}}` matches the name syntax but is dropped | PATCH with `x {{__proto__}} y` answers `variables: {}` | use null-prototype objects or `Object.defineProperty`, or exclude the name | f7679e06b |
 | F10 (not blocking) Walk claimed by the build did not cover this | no model call was made; F1 to F6 all show in a few minutes of use | walk Generate and F5 after each structural edit | no code (real-app walk, REPORT.md) |
-| N1 (blocker, new with f3a5d8594) After a 409, the stale tab overwrites the whole document and destroys blocks another tab saved | two tabs: A adds a block, types `FROM-TAB-A`, saved (rev 4). B (stale) mutes a block: notice "your text is kept", B does not show A's block. B presses Save: server has one block, A's block and its unused versions are deleted. `workspace.component.ts` `mergeServerView` keeps the local messages whenever they differ from the saved ones | merge blocks by id (keep blocks the other client added), or reload the server structure and re-apply only the local edits; ask before overwriting |  |
+| N1 (blocker, new with f3a5d8594) After a 409, the stale tab overwrites the whole document and destroys blocks another tab saved | two tabs: A adds a block, types `FROM-TAB-A`, saved (rev 4). B (stale) mutes a block: notice "your text is kept", B does not show A's block. B presses Save: server has one block, A's block and its unused versions are deleted. `workspace.component.ts` `mergeServerView` keeps the local messages whenever they differ from the saved ones | merge blocks by id (keep blocks the other client added), or reload the server structure and re-apply only the local edits; ask before overwriting | 29d2851c5, C57 |
 | N2 (blocker) Preview differs from what Generate sends (AC 31, AC 22) | save `city={{city9}}` (prompt gets `city9: ""`), then define project `city9=LISBON`. Open the prompt: Preview shows `city=`, Generate sends `city=LISBON` (it saves first, which drops the entry). A direct API run before a save sends `city=`. `shared/compose.ts` `resolveVariables` lets the empty prompt entry win | treat an empty prompt value as unset when the project defines the name, in `resolveVariables` | 586fe92a0, C55 |
 | N3 (not blocking) A structural edit refused with 409 is not retried | mute on a stale tab: screen shows muted, F5 shows it unmuted; the notice says the text is kept | queue the document again after the reload (after N1) | 586fe92a0 |
-| N4 (not blocking) Duplicate prompt while a save is pending copies the old server state | PATCH held 3 s, add block and type, Duplicate: the copy lacks the new block; the original keeps it | wait for the queue before duplicating | |
-| N5 (not blocking) Alpha, Beta, Alpha clicked within the save latency ends on Beta | PATCH answer held 2.5 s, type, click B, click A 300 ms later: title and address stay on B; no text lost | let the last click win in `openPrompt` | |
-| N6 (not blocking) A name the project defines can no longer get a prompt override from the screen | no prompt entry is created and the popover edit writes the project value for every prompt; AC 22 says an explicit prompt value still wins | offer an override action, or say in the plan that it is not offered | |
-| N7 (blocker, what remains of N1 after 586fe92a0) A queued edit built before the merge deletes the other client's saved block | A saves a new block `SAVED-BY-A`. Stale B clicks Mute then Unmute (or Add Block) while its first PATCH is held 1.5 s: server ends with B's document only, A's block and text gone. `workspace.component.ts` `flushQueue`: the 409 retry rebuilds only the request in flight; `queue.queued` keeps the snapshot taken before the merge and is then sent with the new revision | build `documentPatch` when the request is sent, not when it is queued; test two edits behind a 409 | |
-| N8 (not blocking) Text typed in a block the other tab deleted is dropped | A deletes a block; stale B types in it and leaves: the block and the typed text vanish, the notice says the text is kept. The reverse (B deletes a block A edited) removes A's saved edit. `merge.ts` `mergeBlock` judges the block object only, not its texts | treat a changed variant text as a change of its block | |
+| N4 (not blocking) Duplicate prompt while a save is pending copies the old server state | PATCH held 3 s, add block and type, Duplicate: the copy lacks the new block; the original keeps it | wait for the queue before duplicating | d39cd09c8 |
+| N5 (not blocking) Alpha, Beta, Alpha clicked within the save latency ends on Beta | PATCH answer held 2.5 s, type, click B, click A 300 ms later: title and address stay on B; no text lost | let the last click win in `openPrompt` | d39cd09c8 |
+| N6 (not blocking) A name the project defines can no longer get a prompt override from the screen | no prompt entry is created and the popover edit writes the project value for every prompt; AC 22 says an explicit prompt value still wins | offer an override action, or say in the plan that it is not offered | d39cd09c8 |
+| N7 (blocker, what remains of N1 after 586fe92a0) A queued edit built before the merge deletes the other client's saved block | A saves a new block `SAVED-BY-A`. Stale B clicks Mute then Unmute (or Add Block) while its first PATCH is held 1.5 s: server ends with B's document only, A's block and text gone. `workspace.component.ts` `flushQueue`: the 409 retry rebuilds only the request in flight; `queue.queued` keeps the snapshot taken before the merge and is then sent with the new revision | build `documentPatch` when the request is sent, not when it is queued; test two edits behind a 409 | 29d2851c5, C57 |
+| N8 (not blocking) Text typed in a block the other tab deleted is dropped | A deletes a block; stale B types in it and leaves: the block and the typed text vanish, the notice says the text is kept. The reverse (B deletes a block A edited) removes A's saved edit. `merge.ts` `mergeBlock` judges the block object only, not its texts | treat a changed variant text as a change of its block | 29d2851c5, C57 |
+| N9 (not blocking) Text typed on a stale tab is not sent again after the 409 | A deletes a block; stale B types in it and leaves: the block and text stay on screen, the server has no change until B presses Save (then it is stored and survives F5). Closing or reloading B before that loses the text | retry text saves once after the 409, as structural saves are | d39cd09c8 |
 
 ## Re-check at a7317bd8b
 
@@ -105,6 +106,10 @@ Ruling on AC 22 (project-defined name creates no prompt variable): right directi
 ## Re-check at ce5123f38
 
 Held: one stale edit after a 409 keeps the other tab's block and is stored by the retry; reorder in both tabs keeps every block; undo after a merge does not bring back old text; Preview equals the provider body with an empty prompt entry and a project value. Open blocker: N7. N1 stays open with it.
+
+## Re-check at c588f580b
+
+Held in the real app: two quick edits by a stale tab keep the other tab's block (`n.mjs`, S2b); edit against delete keeps the edit in both directions, for blocks (M1, M2 after Save) and variants; reorder, undo after merge, duplicate variant, and typing during held saves are unchanged. No blocker and no new automatic data loss found. N4, N5, N6 and N9 stay open, not blocking.
 
 ## Builder decisions
 

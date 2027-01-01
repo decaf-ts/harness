@@ -208,3 +208,51 @@ not available (no counter exposed to this delegate).
 `setOwnProperty`, `copyOwnRecord`, `PromptStudioVariableSource.save`, `PromptStudioVariableSource.saveAndAdd`, `PromptStudioSuggestion.active`, `DcfHarnessPromptStudioVariablePopoverComponent.activeIndex`, `DcfHarnessPromptStudioEditorComponent.dirtyVariants`, `DcfHarnessPromptStudioBlockComponent.suggestionActive`, `DcfHarnessPromptStudioWorkspaceComponent.dirtyVariants`, `resolveVariables`, `validateVariables`, `validateProjectVariablesInput`.
 
 STATUS: DONE
+
+## Fix round: remaining findings (N4, N5, N6, N9)
+
+Code index: `openPrompt flushQueue duplicatePrompt variable-popover block setHover` -> located `openPrompt` and `flushQueue` in `workspace.component.ts`, duplicate in `side-menu.component.ts`, the popover edit in `variable-popover.component.ts` and the hover/editing state in `block.component.ts`.
+
+### Changes and notes
+
+- `d39cd09c8` `DECAF-895 fix(prompt-studio): close spec 2 findings N4 N5 N6 N9`
+  - N4: side menu emits `duplicateEvent(id)`; the workspace `handleDuplicate` calls `flushPending()` first and then `duplicatePrompt`, so the copy includes the pending block and typed text.
+  - N5: `openPrompt` takes an `openToken` ticket; an open still waiting for a pending save or a slow answer drops its late result, so the last clicked prompt wins (title, address and text).
+  - N9: `flushQueue` retries a document save (structural edit, typed text or prompt variables) once after a 409 reload, rebuilt from the merged draft at the reloaded revision.
+  - N6: the variable popover offers "Override in prompt" for a project-scoped variable, switches the scope badge to Prompt and saves `scope: "prompt"`, so a project-defined name gets a prompt value that wins. The popover stays pinned while editing so moving the pointer from the editor to the value field, the override button or Save does not close it (found in the real-app walk).
+  - Texts added to both `en.json` and `pt.json`; READMEs of side-menu, variable-popover and workspace, `plugins/prompt-studio/AGENTS.md` and `workdocs/ai/skills/harness-ui/api.json` updated.
+  - Tests: workspace spec with held/409 saves for N4, N5, N9 and N6 (delayed PATCH); side-menu spec for the emitted duplicate event; variable-popover spec for the override action; block spec pins the popover open on mouseleave; existing C80 page specs updated to the 409 retry behaviour.
+
+### Proof results (fix round N4-N9)
+
+- `npx vitest run tests/unit/structure` — 47 files, 658 tests passed.
+- `npx vitest run plugins/prompt-studio/tests tests/integration/plugins/prompt-studio` — 13 files, 115 tests passed.
+- `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/**/*.spec.ts' '**/prompt-studio/**/*.spec.ts' '../../../plugins/core/src/ui/components/text-editor/*.spec.ts'` — 20 files, 144 tests passed.
+- `npx tsc -p tsconfig.json --noEmit` and `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` passed.
+- `./node_modules/.bin/eslint plugins/prompt-studio/src src/frontend/src/app/pages/prompt-studio` — 0 errors; max-lines config passed.
+- Real-app walk (temporary `HARNESS__HOME`/`PERSISTENCE__ROOT` in the scratchpad, `HARNESS__PORT=3099`, web 4210, fake provider on 127.0.0.1:39811, no real key, own processes stopped): N4 copy carries `N4 base TYPED-N4`; N5 last click stays on Alpha, address and text kept and stored; N6 popover shows Project, override switches to Prompt and server stores `{"place":"PROMPT-PLACE"}`; N9 stale text save retried after merge, server stores the typed text at the next revision without a second Save.
+
+### Changed files (fix round N4-N9)
+
+`plugins/prompt-studio/src/ui/components/workspace/{workspace.component.ts,workspace.component.html,workspace.component.spec.ts,README.md}`,
+`plugins/prompt-studio/src/ui/components/side-menu/{side-menu.component.ts,side-menu.component.html,side-menu.component.spec.ts,README.md}`,
+`plugins/prompt-studio/src/ui/components/variable-popover/{variable-popover.component.ts,variable-popover.component.html,variable-popover.component.spec.ts,README.md}`,
+`plugins/prompt-studio/src/ui/components/block/block.component.ts`,
+`plugins/prompt-studio/src/ui/i18n/{en,pt}.json`, `plugins/prompt-studio/AGENTS.md`,
+`src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`,
+`workdocs/ai/skills/harness-ui/api.json`,
+`workdocs/ai/specs/features/prompt-studio-editor/{verification.md,REPORT.md}`.
+
+### Flagged decisions
+
+- DECISION FLAGGED FOR REVIEW: duplicate now runs in the workspace (side menu emits `duplicateEvent`) instead of the side menu calling `duplicatePrompt` itself vs keeping it in the side menu — the workspace owns the save queue and must drain it before the copy; the side-menu spec now asserts the emitted event and the workspace spec proves the copy carries the pending text.
+- DECISION FLAGGED FOR REVIEW: the popover is pinned open while a value is edited (hover changes ignored during edit) vs only guarding the empty hover on mouseleave — leaving the editor toward the value field, the override button or Save must not close the panel in a real browser.
+- DECISION FLAGGED FOR REVIEW: existing C80 page specs and the "does not generate when the save before generating hits a stale revision" workspace spec now reject twice so the synthetic retry cannot succeed; the text-409 workspace spec asserts the retry at the reloaded revision.
+
+### Token report (fix round N4-N9)
+
+not available (no counter exposed to this delegate).
+
+### Documented symbols (fix round N4-N9)
+
+`DcfHarnessPromptStudioWorkspaceComponent.handleDuplicate`, `DcfHarnessPromptStudioWorkspaceComponent.openPrompt`, `DcfHarnessPromptStudioSideMenuComponent.duplicateEvent`, `DcfHarnessPromptStudioVariablePopoverComponent.overridePrompt`, `DcfHarnessPromptStudioVariablePopoverComponent.effectiveScope`, `DcfHarnessPromptStudioVariablePopoverComponent.override`, `DcfHarnessPromptStudioBlockComponent.setHover`.
