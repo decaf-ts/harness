@@ -18,7 +18,17 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `prompt-studio`.
 - Every model applies `expose("never")` from the bundle: no generated CRUD route reaches a row.
 - A used version never changes: saving text for an owner whose head version has `usedAt` creates
-  the next version instead of rewriting it.
+  the next version instead of rewriting it. Removing a variant or block on `PATCH` deletes the
+  versions of the dropped variants; deleting a prompt removes those of its current variants,
+  completions and evaluators. A blank prompt name answers `400`.
+- `GET /prompt-studio/prompts/:id/completions` returns `costs` ({ currency, cost }[]) summed over
+  every completion of the prompt, not only the page; an unknown price adds nothing.
+- A completion freezes `params` as only the sendable parameters of the chosen model (protocol
+  `supportedParameters` plus a stored `reasoningEffort` the model offers); `answeredModel` is the
+  model the answer stream reports, else the requested one.
+- The run queue resets when the plugin registers; stopping the plugin or server aborts running
+  calls and marks live `queued`/`running` completions `interrupted`. With cost collection off the
+  completion takes its cost from `CostService.priceFor` and records no cost row.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
   `priceKnown`, `inputPerMillion`, `outputPerMillion`, `currency`) from
   `GET /prompt-studio/models/info` and never renders a key or address field; the picker is
