@@ -1,0 +1,460 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-dataset"
+>
+  @if (local(); as view) {
+    <header [class]="resolvedTheme().header">
+      <h2 [class]="resolvedTheme().title" data-testid="prompt-studio-dataset-title">{{ view.name }}</h2>
+      <div [class]="resolvedTheme().actions">
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.dataset.renameDataset"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-dataset-rename"
+          (clickEvent)="openRename()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.dataset.addItem"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-dataset-add-item"
+          (clickEvent)="addItem()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().iconButton"
+          [ariaLabel]="'harness.promptStudio.dataset.menu' | translate"
+          [ariaExpanded]="menuOpen()"
+          [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.menu' | translate), limit: 0, position: 'bottom' }"
+          [disabled]="disabled()"
+          data-testid="prompt-studio-dataset-menu-trigger"
+          (clickEvent)="openMenu($event)"
+        >
+          <ngx-decaf-icon name="dots" [size]="14" aria-hidden="true" />
+        </ngx-decaf-button>
+      </div>
+    </header>
+
+    @if (actionError()) {
+      <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dataset-error">{{ actionError() }}</p>
+    }
+
+    <div class="flex min-h-0 min-w-0 flex-1 flex-col gap-3 lg:flex-row">
+      <div [class]="resolvedTheme().column">
+        <section [class]="resolvedTheme().card" data-testid="prompt-studio-dataset-details">
+          <h3 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.dataset.details" | translate }}</h3>
+          <div [class]="resolvedTheme().stats">
+            <span>
+              <span [class]="resolvedTheme().statLabel">{{ "harness.promptStudio.dataset.itemCount" | translate }}:</span>
+              <span [class]="resolvedTheme().statValue" data-testid="prompt-studio-dataset-item-count">{{ itemCount() }}</span>
+            </span>
+            <span>
+              <span [class]="resolvedTheme().statLabel">{{ "harness.promptStudio.dataset.averageTokenCount" | translate }}:</span>
+              <span [class]="resolvedTheme().statValue" data-testid="prompt-studio-dataset-average-tokens">{{ averageTokens() }}</span>
+            </span>
+            <span>
+              <span [class]="resolvedTheme().statLabel">{{ "harness.promptStudio.dataset.medianTokenCount" | translate }}:</span>
+              <span [class]="resolvedTheme().statValue" data-testid="prompt-studio-dataset-median-tokens">{{ medianTokens() }}</span>
+            </span>
+          </div>
+        </section>
+
+        <section [class]="resolvedTheme().card" data-testid="prompt-studio-dataset-configuration">
+          <h3 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.dataset.configuration" | translate }}</h3>
+          <div class="flex min-w-0 flex-wrap items-start gap-3">
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-input
+                [name]="uid() + '-prefix'"
+                label="harness.promptStudio.dataset.prefix"
+                placeholder="harness.promptStudio.dataset.prefixPlaceholder"
+                [value]="prefixDraft()"
+                [disabled]="disabled()"
+                data-testid="prompt-studio-dataset-prefix"
+                (inputEvent)="handlePrefix($event)"
+                (blurEvent)="blurAffix('prefix')"
+              ></ngx-decaf-input>
+              <p [class]="resolvedTheme().hint">{{ "harness.promptStudio.dataset.addedBefore" | translate }}</p>
+            </div>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-input
+                [name]="uid() + '-suffix'"
+                label="harness.promptStudio.dataset.suffix"
+                placeholder="harness.promptStudio.dataset.suffixPlaceholder"
+                [value]="suffixDraft()"
+                [disabled]="disabled()"
+                data-testid="prompt-studio-dataset-suffix"
+                (inputEvent)="handleSuffix($event)"
+                (blurEvent)="blurAffix('suffix')"
+              ></ngx-decaf-input>
+              <p [class]="resolvedTheme().hint">{{ "harness.promptStudio.dataset.addedAfter" | translate }}</p>
+            </div>
+          </div>
+
+          <h4 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.dataset.itemPreview" | translate }}</h4>
+          <div [class]="resolvedTheme().preview" data-testid="prompt-studio-dataset-preview">
+            <p [class]="resolvedTheme().previewText">{{ previewText() }}</p>
+          </div>
+
+          <div [class]="resolvedTheme().templateSection">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().toggle"
+              [ariaExpanded]="inlineOpen()"
+              [ariaLabel]="'harness.promptStudio.affix.inlineTitle' | translate"
+              data-testid="prompt-studio-dataset-inline-toggle"
+              (clickEvent)="inlineOpen.set(!inlineOpen())"
+            >
+              <ngx-decaf-icon [name]="inlineOpen() ? 'chevron-down' : 'chevron-right'" [size]="12" aria-hidden="true" />
+              <span>{{ "harness.promptStudio.affix.inlineTitle" | translate }}</span>
+            </ngx-decaf-button>
+            @if (inlineOpen()) {
+              <ngx-decaf-harness-prompt-studio-affix-templates
+                kind="inline"
+                [disabled]="disabled()"
+                (pickEvent)="applyTemplate($event)"
+              ></ngx-decaf-harness-prompt-studio-affix-templates>
+            }
+          </div>
+          <div [class]="resolvedTheme().templateSection">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().toggle"
+              [ariaExpanded]="blockOpen()"
+              [ariaLabel]="'harness.promptStudio.affix.blockTitle' | translate"
+              data-testid="prompt-studio-dataset-block-toggle"
+              (clickEvent)="blockOpen.set(!blockOpen())"
+            >
+              <ngx-decaf-icon [name]="blockOpen() ? 'chevron-down' : 'chevron-right'" [size]="12" aria-hidden="true" />
+              <span>{{ "harness.promptStudio.affix.blockTitle" | translate }}</span>
+            </ngx-decaf-button>
+            @if (blockOpen()) {
+              <ngx-decaf-harness-prompt-studio-affix-templates
+                kind="block"
+                [disabled]="disabled()"
+                (pickEvent)="applyTemplate($event)"
+              ></ngx-decaf-harness-prompt-studio-affix-templates>
+            }
+          </div>
+        </section>
+
+        <section [class]="resolvedTheme().card" data-testid="prompt-studio-dataset-prompts">
+          <h3 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.dataset.prompts" | translate }}</h3>
+          @if (view.prompts.length) {
+            <div [class]="resolvedTheme().prompts">
+              @for (prompt of view.prompts; track prompt.id) {
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="resolvedTheme().promptLink"
+                  [label]="prompt.name"
+                  [attr.data-testid]="'prompt-studio-dataset-prompt-' + prompt.id"
+                  (clickEvent)="openPromptEvent.emit(prompt.id)"
+                ></ngx-decaf-button>
+              }
+            </div>
+          } @else {
+            <p [class]="resolvedTheme().note" data-testid="prompt-studio-dataset-not-used">
+              {{ "harness.promptStudio.dataset.notUsed" | translate }}
+            </p>
+          }
+        </section>
+
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-dataset-shortcuts">
+          {{ "harness.promptStudio.dataset.shortcuts" | translate }}
+        </p>
+      </div>
+
+      <div [class]="resolvedTheme().column" data-testid="prompt-studio-dataset-items">
+        <div class="flex min-w-0 items-center gap-2">
+          <ngx-decaf-input
+            [className]="'min-w-0 flex-1'"
+            [name]="uid() + '-search'"
+            label="harness.promptStudio.dataset.searchItems"
+            [value]="search()"
+            data-testid="prompt-studio-dataset-search"
+            (inputEvent)="handleSearch($event)"
+          ></ngx-decaf-input>
+        </div>
+        @if (!items().length) {
+          <p [class]="resolvedTheme().note" data-testid="prompt-studio-dataset-no-items">
+            {{ "harness.promptStudio.dataset.noItems" | translate }}
+          </p>
+        } @else if (!filteredItems().length) {
+          <p [class]="resolvedTheme().note" data-testid="prompt-studio-dataset-no-match">
+            {{ "harness.promptStudio.noMatch" | translate }}
+          </p>
+        } @else {
+          @for (item of filteredItems(); track item.id; let index = $index) {
+            <article
+              [class]="resolvedTheme().item"
+              [attr.data-testid]="'prompt-studio-dataset-item-' + item.id"
+            >
+              <header [class]="resolvedTheme().itemHeader">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="resolvedTheme().iconButton"
+                  [ariaLabel]="(isCollapsed(item.id) ? 'harness.promptStudio.dataset.expandItem' : 'harness.promptStudio.dataset.collapseItem') | translate"
+                  [ariaExpanded]="!isCollapsed(item.id)"
+                  [ngx-decaf-tooltip]="{ text: ((isCollapsed(item.id) ? 'harness.promptStudio.dataset.expandItem' : 'harness.promptStudio.dataset.collapseItem') | translate), limit: 0, position: 'bottom' }"
+                  [attr.data-testid]="'prompt-studio-dataset-item-collapse-' + item.id"
+                  (clickEvent)="handleCollapse($event, item.id)"
+                >
+                  <ngx-decaf-icon [name]="isCollapsed(item.id) ? 'chevron-right' : 'chevron-down'" [size]="12" aria-hidden="true" />
+                </ngx-decaf-button>
+                <span
+                  [class]="resolvedTheme().itemTitle"
+                  [attr.data-testid]="'prompt-studio-dataset-item-name-' + item.id"
+                  >{{ nameOf(item, index) }}</span
+                >
+                @if (item.version > 1) {
+                  <span
+                    [class]="resolvedTheme().itemVersion"
+                    [attr.data-testid]="'prompt-studio-dataset-item-version-' + item.id"
+                    >(v{{ item.version }})</span
+                  >
+                }
+                <span
+                  [class]="resolvedTheme().itemTokens"
+                  [attr.data-testid]="'prompt-studio-dataset-item-tokens-' + item.id"
+                  >{{ tokensOf(item) }}</span
+                >
+                <span [class]="resolvedTheme().itemActions">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="resolvedTheme().iconButton"
+                    [ariaLabel]="('harness.promptStudio.dataset.duplicateItem' | translate) + ' ' + nameOf(item, index)"
+                    [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.duplicateItem' | translate), limit: 0, position: 'bottom' }"
+                    [disabled]="disabled()"
+                    [attr.data-testid]="'prompt-studio-dataset-item-duplicate-' + item.id"
+                    (clickEvent)="duplicateItem(item)"
+                  >
+                    <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="resolvedTheme().iconButton"
+                    [ariaLabel]="('harness.promptStudio.dataset.renameItem' | translate) + ' ' + nameOf(item, index)"
+                    [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.renameItem' | translate), limit: 0, position: 'bottom' }"
+                    [disabled]="disabled()"
+                    [attr.data-testid]="'prompt-studio-dataset-item-rename-' + item.id"
+                    (clickEvent)="openRenameItem(item)"
+                  >
+                    <ngx-decaf-icon name="pencil" [size]="12" aria-hidden="true" />
+                  </ngx-decaf-button>
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="resolvedTheme().iconButton"
+                    [ariaLabel]="('harness.promptStudio.dataset.deleteItem' | translate) + ' ' + nameOf(item, index)"
+                    [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.dataset.deleteItem' | translate), limit: 0, position: 'bottom' }"
+                    [disabled]="disabled()"
+                    [attr.data-testid]="'prompt-studio-dataset-item-delete-' + item.id"
+                    (clickEvent)="deleteItem(item)"
+                  >
+                    <ngx-decaf-icon name="trash" [size]="12" aria-hidden="true" />
+                  </ngx-decaf-button>
+                </span>
+              </header>
+              @if (!isCollapsed(item.id)) {
+                <div
+                  [class]="resolvedTheme().itemBody"
+                  (focusin)="focusedItem.set(item.id)"
+                >
+                  <ngx-decaf-harness-text-editor
+                    [value]="textOf(item)"
+                    [documentId]="item.id"
+                    [extensions]="editorExtensions()"
+                    language="plain"
+                    [ariaLabel]="('harness.promptStudio.dataset.dataPlaceholder' | translate)"
+                    [placeholder]="'harness.promptStudio.dataset.dataPlaceholder' | translate"
+                    height="sm"
+                    [disabled]="disabled()"
+                    [testId]="'prompt-studio-dataset-item-editor-' + item.id"
+                    (valueChange)="handleItemText(item.id, $event)"
+                    (blurEvent)="saveItem(item.id)"
+                  ></ngx-decaf-harness-text-editor>
+                </div>
+              }
+            </article>
+          }
+        }
+      </div>
+    </div>
+
+    <ngx-decaf-harness-menu
+      [open]="menuOpen()"
+      [anchor]="menuAnchor()"
+      label="harness.promptStudio.dataset.menu"
+      [items]="menuItems()"
+      testId="prompt-studio-dataset-menu"
+      (selectEvent)="handleMenu($event)"
+      (closeEvent)="menuOpen.set(false)"
+    ></ngx-decaf-harness-menu>
+
+    <ngx-decaf-harness-modal
+      [open]="renameOpen()"
+      [title]="'harness.promptStudio.dataset.renameTitle' | translate"
+      size="small"
+      data-testid="prompt-studio-dataset-rename-modal"
+      (openChange)="renameOpen.set($event)"
+    >
+      @if (renameOpen()) {
+        <div [class]="resolvedTheme().modalBody">
+          <ngx-decaf-input
+            [name]="uid() + '-rename'"
+            label="harness.promptStudio.dataset.renameLabel"
+            [value]="renameValue()"
+            data-testid="prompt-studio-dataset-rename-input"
+            (inputEvent)="handleRenameInput($event)"
+          ></ngx-decaf-input>
+          @if (renameError()) {
+            <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dataset-rename-error">{{ renameError() }}</p>
+          }
+        </div>
+      }
+      <div dcfModalFooter>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.cancel"
+          data-testid="prompt-studio-dataset-rename-cancel"
+          (clickEvent)="cancelRename()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.renameSave"
+          [disabled]="busy()"
+          data-testid="prompt-studio-dataset-rename-save"
+          (clickEvent)="saveRename()"
+        ></ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-modal>
+
+    <ngx-decaf-harness-modal
+      [open]="deleteOpen()"
+      [title]="'harness.promptStudio.dataset.deleteTitle' | translate: { name: view.name }"
+      size="small"
+      data-testid="prompt-studio-dataset-delete-modal"
+      (openChange)="deleteOpen.set($event)"
+    >
+      @if (deleteOpen()) {
+        <div [class]="resolvedTheme().modalBody">
+          <p class="m-0 text-sm text-[var(--dcf-harness-fg)]">
+            {{ "harness.promptStudio.dataset.deleteText" | translate }}
+          </p>
+          @if (deleteError()) {
+            <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dataset-delete-error">{{ deleteError() }}</p>
+          }
+        </div>
+      }
+      <div dcfModalFooter>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.cancel"
+          data-testid="prompt-studio-dataset-delete-cancel"
+          (clickEvent)="cancelDelete()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="danger"
+          size="small"
+          label="harness.promptStudio.dataset.deleteConfirm"
+          [disabled]="busy()"
+          data-testid="prompt-studio-dataset-delete-confirm"
+          (clickEvent)="confirmDelete()"
+        ></ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-modal>
+
+    <ngx-decaf-harness-modal
+      [open]="deleteItemsOpen()"
+      [title]="'harness.promptStudio.dataset.deleteAllTitle' | translate"
+      size="small"
+      data-testid="prompt-studio-dataset-delete-items-modal"
+      (openChange)="deleteItemsOpen.set($event)"
+    >
+      @if (deleteItemsOpen()) {
+        <div [class]="resolvedTheme().modalBody">
+          <p class="m-0 text-sm text-[var(--dcf-harness-fg)]">
+            {{ "harness.promptStudio.dataset.deleteAllText" | translate }}
+          </p>
+          @if (deleteItemsError()) {
+            <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dataset-delete-items-error">{{ deleteItemsError() }}</p>
+          }
+        </div>
+      }
+      <div dcfModalFooter>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.cancel"
+          data-testid="prompt-studio-dataset-delete-items-cancel"
+          (clickEvent)="cancelDeleteItems()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="danger"
+          size="small"
+          label="harness.promptStudio.dataset.deleteConfirm"
+          [disabled]="busy()"
+          data-testid="prompt-studio-dataset-delete-items-confirm"
+          (clickEvent)="confirmDeleteItems()"
+        ></ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-modal>
+
+    <ngx-decaf-harness-modal
+      [open]="!!renameItemTarget()"
+      [title]="'harness.promptStudio.dataset.renameItemTitle' | translate"
+      size="small"
+      data-testid="prompt-studio-dataset-item-rename-modal"
+      (openChange)="!$event && cancelRenameItem()"
+    >
+      @if (renameItemTarget()) {
+        <div [class]="resolvedTheme().modalBody">
+          <ngx-decaf-input
+            [name]="uid() + '-item-rename'"
+            label="harness.promptStudio.dataset.nameLabel"
+            [value]="renameItemValue()"
+            data-testid="prompt-studio-dataset-item-rename-input"
+            (inputEvent)="handleRenameItemInput($event)"
+          ></ngx-decaf-input>
+        </div>
+      }
+      <div dcfModalFooter>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.cancel"
+          data-testid="prompt-studio-dataset-item-rename-cancel"
+          (clickEvent)="cancelRenameItem()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.renameSave"
+          data-testid="prompt-studio-dataset-item-rename-save"
+          (clickEvent)="saveRenameItem()"
+        ></ngx-decaf-button>
+      </div>
+    </ngx-decaf-harness-modal>
+  }
+</div>

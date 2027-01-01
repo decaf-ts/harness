@@ -29,3 +29,12 @@ Project select, search field, prompts and datasets of the chosen project. Compos
 
 `side-menu.component.spec.ts` proves C74, C75 and C77. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/side-menu/*.spec.ts'`.
+
+## Datasets (spec 3)
+
+- `selectedDatasetId` highlights the open dataset row; the `+` icon button beside "Datasets"
+  (`data-testid="prompt-studio-new-dataset"`) emits `newDatasetEvent`; opening a dataset row emits
+  `openDatasetEvent`, deleting emits `deletedDatasetEvent`.
+- Dataset rows have Rename and Delete in the row menu (no Duplicate): Rename sends
+  `patchDataset(id, { name })`, Delete asks confirmation and sends `deleteDataset(id)`; both emit
+  `changedEvent` after success.

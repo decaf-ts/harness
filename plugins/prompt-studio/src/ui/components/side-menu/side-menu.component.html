@@ -77,7 +77,20 @@
     </section>
 
     <section [class]="resolvedTheme().section" data-testid="prompt-studio-datasets-section">
-      <h2 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.datasets" | translate }}</h2>
+      <div class="flex min-w-0 items-center justify-between gap-1">
+        <h2 [class]="resolvedTheme().sectionTitle">{{ "harness.promptStudio.datasets" | translate }}</h2>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().sectionAction"
+          [ariaLabel]="'harness.promptStudio.newDataset' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.newDataset' | translate), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-new-dataset"
+          (clickEvent)="newDatasetEvent.emit()"
+        >
+          <ngx-decaf-icon name="plus" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
+      </div>
       @if (noDatasets()) {
         <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-datasets">
           {{ (search().trim() ? "harness.promptStudio.noMatch" : "harness.promptStudio.noDatasets") | translate }}

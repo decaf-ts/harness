@@ -15,9 +15,11 @@
 import type {
   PromptStudioBlock,
   PromptStudioMessage,
+  PromptStudioPromptView,
   PromptStudioVariant,
 } from "../../../shared/contracts";
 import { setOwnProperty } from "../../../shared/own";
+import { cloneMessages, copyVariables, pruneDocumentTexts, type IPromptDraft } from "./document";
 
 /** Document parts merged three ways. */
 export interface PromptStudioDocumentParts {
@@ -620,4 +622,87 @@ function cloneBlock(block: PromptStudioBlock): PromptStudioBlock {
     ...block,
     variants: (block.variants ?? []).map((variant) => ({ ...variant })),
   };
+}
+
+/**
+ * @description Merges a server view into a draft. With `keepDrafts` the messages, texts and
+ * prompt variables merge three ways between the last server-confirmed snapshot (base), the local
+ * draft and the reloaded view: a side that did not change an item takes the other side's add,
+ * delete or edit, and both changed means local wins. With `keepFields` the dirty params,
+ * provider/model and notes also win. A view carrying an older revision than the one already
+ * known is ignored.
+ * @param {IPromptDraft} state - draft to update in place.
+ * @param {PromptStudioPromptView} view - reloaded server view.
+ * @param {{ keepDrafts: boolean; keepFields: boolean }} options - what keeps the local changes.
+ * @return {readonly PromptStudioMergeNotice[]} conflicts resolved by keeping both sides.
+ * @function applyServerView
+ */
+export function applyServerView(
+  state: IPromptDraft,
+  view: PromptStudioPromptView,
+  options: { keepDrafts: boolean; keepFields: boolean }
+): readonly PromptStudioMergeNotice[] {
+  if (
+    typeof view.revision === "number" &&
+    typeof state.revision === "number" &&
+    view.revision < state.revision
+  ) {
+    return [];
+  }
+  const savedMessagesBefore = state.savedMessages;
+  const savedTextsBefore = state.savedTexts;
+  const savedVariablesBefore = state.savedVariables;
+  const serverMessages = cloneMessages(view.messages ?? []);
+  const serverTexts = copyVariables(view.texts ?? {});
+  const serverVariables = copyVariables(view.variables ?? {});
+  state.view = view;
+  state.revision = view.revision;
+  let notices: readonly PromptStudioMergeNotice[] = [];
+  if (!options.keepDrafts) {
+    state.messages = serverMessages;
+    state.texts = serverTexts;
+    state.variables = serverVariables;
+  } else {
+    const merged = mergePromptDocument(
+      {
+        messages: savedMessagesBefore,
+        texts: savedTextsBefore,
+        variables: savedVariablesBefore,
+      },
+      { messages: state.messages, texts: state.texts, variables: state.variables },
+      { messages: serverMessages, texts: serverTexts, variables: serverVariables }
+    );
+    state.messages = merged.messages;
+    state.texts = merged.texts;
+    state.variables = merged.variables;
+    notices = merged.notices;
+  }
+  state.savedMessages = serverMessages;
+  state.savedTexts = serverTexts;
+  state.savedVariables = serverVariables;
+  pruneDocumentTexts(state);
+  if (options.keepFields) {
+    const params: Record<string, unknown> = { ...((view.params ?? {}) as Record<string, unknown>) };
+    const dirtyParams = new Set<string>();
+    for (const key of state.dirtyParams) {
+      if (Object.prototype.hasOwnProperty.call(state.params, key)) params[key] = state.params[key];
+      else delete params[key];
+      dirtyParams.add(key);
+    }
+    state.params = params;
+    state.dirtyParams = dirtyParams;
+  } else {
+    state.params = { ...((view.params ?? {}) as Record<string, unknown>) };
+    state.dirtyParams = new Set();
+  }
+  if (!options.keepFields || !state.dirtyModel) {
+    state.provider = view.provider ?? "";
+    state.model = view.model ?? "";
+    state.dirtyModel = false;
+  }
+  if (!options.keepFields || !state.dirtyNotes) {
+    state.notes = view.notes ?? "";
+    state.dirtyNotes = false;
+  }
+  return notices;
 }

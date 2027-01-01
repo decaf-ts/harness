@@ -230,8 +230,9 @@ function rejectUnknownKeys(
 
 /**
  * @description Validate the body of `POST /prompt-studio/projects/:projectId/datasets`
- * @summary Only `name` is accepted; an absent body or name creates a default dataset. An unknown
- * field, a non-string name, a blank name or a name longer than 200 characters answers `400`.
+ * @summary Accepts `name`, `prefix` and `suffix`; an absent body or name creates a default
+ * dataset and absent affixes start empty. An unknown field, a non-string field, a blank name or a
+ * name longer than 200 characters answers `400`.
  * @param {unknown} input - the request body.
  * @return {PromptStudioDatasetInput} the validated fields.
  * @function validateDatasetCreateInput
@@ -241,9 +242,18 @@ export function validateDatasetCreateInput(input: unknown): PromptStudioDatasetI
   if (!isPlainObject(body)) {
     throw new PromptStudioValidationError("The request body must be an object");
   }
-  rejectUnknownKeys(body, ["name"], "The dataset body");
+  rejectUnknownKeys(body, ["name", "prefix", "suffix"], "The dataset body");
+  const out: PromptStudioDatasetInput = {};
   const name = validateName(body.name, false);
-  return name === undefined ? {} : { name };
+  if (name !== undefined) out.name = name;
+  for (const key of ["prefix", "suffix"] as const) {
+    if (body[key] === undefined) continue;
+    if (typeof body[key] !== "string") {
+      throw new PromptStudioValidationError(`${key} must be a string`);
+    }
+    out[key] = body[key] as string;
+  }
+  return out;
 }
 
 /**
@@ -275,10 +285,13 @@ export function validateDatasetPatchInput(input: unknown): PromptStudioDatasetIn
 export interface PromptStudioItemCreateInput {
   text?: string;
   name?: string;
+  order?: number;
 }
 
 /** Item fields accepted on patch. */
-export interface PromptStudioItemPatchInput extends PromptStudioItemCreateInput {
+export interface PromptStudioItemPatchInput {
+  text?: string;
+  name?: string;
   baseVersion?: number;
 }
 
@@ -315,12 +328,18 @@ export function validateItemCreateInput(input: unknown): PromptStudioItemCreateI
   if (!isPlainObject(body)) {
     throw new PromptStudioValidationError("The request body must be an object");
   }
-  rejectUnknownKeys(body, ["text", "name"], "The item body");
+  rejectUnknownKeys(body, ["text", "name", "order"], "The item body");
   const out: PromptStudioItemCreateInput = {};
   const text = validateItemText(body.text);
   if (text !== undefined) out.text = text;
   const name = validateItemName(body.name);
   if (name !== undefined) out.name = name;
+  if (body.order !== undefined) {
+    if (typeof body.order !== "number" || !Number.isInteger(body.order)) {
+      throw new PromptStudioValidationError("order must be an integer");
+    }
+    out.order = body.order;
+  }
   return out;
 }
 

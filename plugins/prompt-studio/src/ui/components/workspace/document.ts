@@ -169,6 +169,18 @@ export function promptIdFromAddress(url: string): string {
   }
 }
 
+/** Dataset id named by a `/studio/prompts/datasets/:datasetId` address, or `""`. */
+export function datasetIdFromAddress(url: string): string {
+  const path = (url || "").split(/[?#]/)[0];
+  const match = /^\/studio\/prompts\/datasets\/([^/]+)\/?$/.exec(path);
+  if (!match) return "";
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
+}
+
 /** Own-property check for a string-keyed record. */
 function hasOwn(target: Readonly<Record<string, unknown>>, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(target, key);
@@ -287,4 +299,13 @@ export function pendingPatchOf(state: IPromptDraft): IPendingChange | null {
 export function hasUnsavedDocument(state: IPromptDraft): boolean {
   if (state.dirtyNotes || state.dirtyModel || state.dirtyParams.size) return true;
   return documentDiffers(state);
+}
+
+/** PATCH body of the whole local document: messages, the texts of their text variants and variables. */
+export function promptDocumentPatch(state: IPromptDraft): Record<string, unknown> {
+  return {
+    messages: cloneMessages(state.messages),
+    texts: documentTexts(state),
+    variables: copyVariables(state.variables),
+  };
 }

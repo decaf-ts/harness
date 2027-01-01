@@ -76,3 +76,16 @@ export type { IHarnessPromptStudioPreviewTheme } from "./components/preview/them
 export { DcfHarnessPromptStudioFingerprintComponent } from "./components/fingerprint/fingerprint.component";
 export { harnessPromptStudioFingerprintTheme } from "./components/fingerprint/theme";
 export type { IHarnessPromptStudioFingerprintTheme } from "./components/fingerprint/theme";
+export { DcfHarnessPromptStudioDatasetComponent } from "./components/dataset/dataset.component";
+export { harnessPromptStudioDatasetTheme } from "./components/dataset/theme";
+export type { IHarnessPromptStudioDatasetTheme } from "./components/dataset/theme";
+export { DcfHarnessPromptStudioAffixTemplatesComponent } from "./components/affix-templates/affix-templates.component";
+export {
+  harnessPromptStudioAffixTemplatesTheme,
+  PROMPT_STUDIO_BLOCK_AFFIXES,
+  PROMPT_STUDIO_INLINE_AFFIXES,
+} from "./components/affix-templates/theme";
+export type {
+  IHarnessPromptStudioAffixTemplatesTheme,
+  IPromptStudioAffixTemplate,
+} from "./components/affix-templates/theme";

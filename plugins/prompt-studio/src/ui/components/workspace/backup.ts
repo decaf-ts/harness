@@ -11,13 +11,24 @@
 import type {
   PromptStudioBlock,
   PromptStudioMessage,
+  PromptStudioPromptView,
 } from "../../../shared/contracts";
 import { setOwnProperty } from "../../../shared/own";
-import { cloneMessages, copyVariables, sameParamValue } from "./document";
+import {
+  cloneMessages,
+  copyVariables,
+  pruneDocumentTexts,
+  sameParamValue,
+  type IPromptDraft,
+} from "./document";
 import type { PromptStudioDocumentParts, PromptStudioMergeNotice } from "./merge";
 
 /** Key prefix of the per-prompt, per-writer backups in `localStorage`. */
 export const PROMPT_STUDIO_BACKUP_PREFIX = "dcf-harness.prompt-studio.backup.";
+
+/** Key prefix of the per-dataset, per-writer draft backups in `localStorage`. */
+export const PROMPT_STUDIO_DATASET_BACKUP_PREFIX =
+  "dcf-harness.prompt-studio.dataset-backup.";
 
 /** Draft of one prompt kept locally by one writer while the page is left. */
 export interface IPromptStudioBackup {
@@ -367,4 +378,290 @@ function normalizeParts(parts: PromptStudioDocumentParts): PromptStudioDocumentP
     texts: copyVariables(parts.texts),
     variables: copyVariables(parts.variables),
   };
+}
+
+/** One item draft of a dataset backup: its text and the head version it was based on. */
+export interface IPromptStudioDatasetBackupItem {
+  readonly text: string;
+  readonly version: number;
+}
+
+/** Draft of a dataset as a backup stores it: name, affix and item texts with their versions. */
+export interface IPromptStudioDatasetDraftState {
+  readonly name: string;
+  readonly prefix: string;
+  readonly suffix: string;
+  readonly items: Record<string, IPromptStudioDatasetBackupItem>;
+}
+
+/** Draft of one dataset kept locally by one writer while the page is left. */
+export interface IPromptStudioDatasetBackup {
+  readonly datasetId: string;
+  readonly writerId: string;
+  /** Last dataset content confirmed by the server (merge base). */
+  readonly base: IPromptStudioDatasetDraftState;
+  /** Local draft when the page was left. */
+  readonly local: IPromptStudioDatasetDraftState;
+}
+
+/**
+ * @description Key under which one writer's draft backup of one dataset is stored
+ * @param {string} datasetId - dataset id.
+ * @param {string} writerId - id of the editor instance that owns the entry.
+ * @return {string} the `localStorage` key.
+ * @function datasetBackupKey
+ */
+export function datasetBackupKey(datasetId: string, writerId: string): string {
+  return `${PROMPT_STUDIO_DATASET_BACKUP_PREFIX}${datasetId}.${writerId}`;
+}
+
+/**
+ * @description Writes one writer's draft backup of one dataset synchronously
+ * @param {Storage | null} storage - target storage.
+ * @param {IPromptStudioDatasetBackup} backup - writer id, base and local draft.
+ * @return {boolean} whether the backup was stored.
+ * @function writeDatasetBackup
+ */
+export function writeDatasetBackup(
+  storage: Storage | null,
+  backup: IPromptStudioDatasetBackup
+): boolean {
+  if (!storage || !backup?.datasetId || !backup.writerId) return false;
+  try {
+    storage.setItem(
+      datasetBackupKey(backup.datasetId, backup.writerId),
+      JSON.stringify({
+        datasetId: backup.datasetId,
+        writerId: backup.writerId,
+        base: backup.base,
+        local: backup.local,
+      })
+    );
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Validates a parsed dataset draft state, dropping foreign or malformed entries. */
+function normalizeDatasetDraft(value: unknown): IPromptStudioDatasetDraftState | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  const state = value as Partial<IPromptStudioDatasetDraftState>;
+  if (
+    typeof state.name !== "string" ||
+    typeof state.prefix !== "string" ||
+    typeof state.suffix !== "string" ||
+    !state.items ||
+    typeof state.items !== "object" ||
+    Array.isArray(state.items)
+  ) {
+    return null;
+  }
+  const items: Record<string, IPromptStudioDatasetBackupItem> = {};
+  for (const [id, item] of Object.entries(state.items)) {
+    if (!item || typeof item !== "object") return null;
+    const row = item as Partial<IPromptStudioDatasetBackupItem>;
+    if (typeof row.text !== "string" || typeof row.version !== "number") return null;
+    setOwnProperty(items, id, { text: row.text, version: row.version });
+  }
+  return { name: state.name, prefix: state.prefix, suffix: state.suffix, items };
+}
+
+/**
+ * @description Reads every valid draft backup entry of one dataset, in storage order
+ * @summary Malformed, unreadable or foreign entries are ignored and never returned.
+ * @param {Storage | null} storage - source storage.
+ * @param {string} datasetId - dataset the backups must belong to.
+ * @return {IPromptStudioDatasetBackup[]} the valid entries of that dataset.
+ * @function readDatasetBackups
+ */
+export function readDatasetBackups(
+  storage: Storage | null,
+  datasetId: string
+): IPromptStudioDatasetBackup[] {
+  if (!storage || !datasetId) return [];
+  const entries: IPromptStudioDatasetBackup[] = [];
+  const keys: string[] = [];
+  try {
+    for (let index = 0; index < storage.length; index++) {
+      const key = storage.key(index);
+      if (key && key.startsWith(PROMPT_STUDIO_DATASET_BACKUP_PREFIX)) keys.push(key);
+    }
+  } catch {
+    return [];
+  }
+  for (const key of keys) {
+    try {
+      const raw = storage.getItem(key);
+      if (!raw) continue;
+      const parsed = JSON.parse(raw) as Partial<IPromptStudioDatasetBackup> | null;
+      if (!parsed || parsed.datasetId !== datasetId) continue;
+      if (typeof parsed.writerId !== "string" || !parsed.writerId) continue;
+      if (key !== datasetBackupKey(parsed.datasetId, parsed.writerId)) continue;
+      const base = normalizeDatasetDraft(parsed.base);
+      const local = normalizeDatasetDraft(parsed.local);
+      if (!base || !local) continue;
+      entries.push({ datasetId, writerId: parsed.writerId, base, local });
+    } catch {
+      // An unreadable entry is ignored; it never blocks opening the dataset.
+    }
+  }
+  return entries;
+}
+
+/**
+ * @description Removes one writer's draft backup of one dataset
+ * @param {Storage | null} storage - target storage.
+ * @param {string} datasetId - dataset id.
+ * @param {string} writerId - id of the writer that owns the entry.
+ * @return {void}
+ * @function removeDatasetBackup
+ */
+export function removeDatasetBackup(
+  storage: Storage | null,
+  datasetId: string,
+  writerId: string
+): void {
+  if (!storage || !datasetId || !writerId) return;
+  try {
+    storage.removeItem(datasetBackupKey(datasetId, writerId));
+  } catch {
+    // A failed removal leaves a backup that a later open replays again.
+  }
+}
+
+/**
+ * @description Removes every draft backup of a dataset (used when the dataset is deleted)
+ * @param {Storage | null} storage - target storage.
+ * @param {string} datasetId - id of the deleted dataset.
+ * @return {void}
+ * @function removeDatasetBackups
+ */
+export function removeDatasetBackups(storage: Storage | null, datasetId: string): void {
+  if (!storage || !datasetId) return;
+  for (const entry of readDatasetBackups(storage, datasetId)) {
+    removeDatasetBackup(storage, datasetId, entry.writerId);
+  }
+}
+
+/**
+ * @description Whether two dataset draft states hold the same name, affix and item texts
+ * @param {IPromptStudioDatasetDraftState} left - first state.
+ * @param {IPromptStudioDatasetDraftState} right - second state.
+ * @return {boolean} `true` when both hold identical content.
+ * @function sameDatasetDraftState
+ */
+export function sameDatasetDraftState(
+  left: IPromptStudioDatasetDraftState,
+  right: IPromptStudioDatasetDraftState
+): boolean {
+  return sameParamValue(left, right);
+}
+
+/**
+ * @description Replays every backup entry of a prompt being opened over the fresh server view.
+ * @summary Server content equal to the entry's draft removes the entry; the server at the entry's
+ * base revision takes the draft (saved, then removed after acceptance); any other revision keeps
+ * the server document active and only adds the entry's changed texts as non-active recovery
+ * variants, shown as a notice and saved before the entry is removed. A refused replay save keeps
+ * the entry.
+ * @param {{ id: string; state: IPromptDraft; view: PromptStudioPromptView; pushNotices: (notices: readonly PromptStudioMergeNotice[]) => void; patch: () => Promise<boolean> }} options - replay inputs.
+ * @return {boolean} whether a replay changed the draft.
+ * @function replayPromptBackups
+ */
+export function replayPromptBackups(options: {
+  id: string;
+  state: IPromptDraft;
+  view: PromptStudioPromptView;
+  pushNotices: (notices: readonly PromptStudioMergeNotice[]) => void;
+  patch: () => Promise<boolean>;
+}): boolean {
+  const { id, state, view, pushNotices, patch } = options;
+  const storage = promptStudioStorage();
+  const entries = readPromptBackups(storage, id);
+  if (!entries.length) return false;
+  const server: PromptStudioDocumentParts = {
+    messages: cloneMessages(view.messages ?? []),
+    texts: copyVariables(view.texts ?? {}),
+    variables: copyVariables(view.variables ?? {}),
+  };
+  const working: PromptStudioDocumentParts = {
+    messages: cloneMessages(server.messages),
+    texts: copyVariables(server.texts),
+    variables: copyVariables(server.variables),
+  };
+  const accepted: IPromptStudioBackup[] = [];
+  const notices: PromptStudioMergeNotice[] = [];
+  let changed = false;
+  let draftTaken = false;
+  for (const entry of entries) {
+    if (sameDocumentParts(entry.local, server)) {
+      removePromptBackup(storage, id, entry.writerId);
+      continue;
+    }
+    // Only one draft may become the document; a second one would silently replace the first.
+    if (entry.baseRevision === view.revision && !draftTaken) {
+      draftTaken = true;
+      working.messages = cloneMessages(entry.local.messages);
+      working.texts = copyVariables(entry.local.texts);
+      working.variables = copyVariables(entry.local.variables);
+      accepted.push(entry);
+      changed = true;
+      continue;
+    }
+    const recovered = recoverBackupEntry(entry, working, notices);
+    if (recovered === "added") {
+      changed = true;
+      accepted.push(entry);
+    } else if (recovered === "present") {
+      // Every changed text already exists among the variants. That may be a draft not saved
+      // yet, so the entry goes only after the save (or now, when there is nothing to save).
+      accepted.push(entry);
+    }
+  }
+  if (!changed) {
+    for (const entry of accepted) removePromptBackup(storage, id, entry.writerId);
+    return false;
+  }
+  state.view = view;
+  state.revision = view.revision;
+  state.messages = working.messages;
+  state.texts = working.texts;
+  state.variables = working.variables;
+  state.savedMessages = server.messages;
+  state.savedTexts = server.texts;
+  state.savedVariables = server.variables;
+  pruneDocumentTexts(state);
+  pushNotices(notices);
+  void patch().then((ok) => {
+    if (ok) {
+      for (const entry of accepted) {
+        removePromptBackup(promptStudioStorage(), id, entry.writerId);
+      }
+    }
+  });
+  return true;
+}
+
+/** Writes this writer's backup entry of one prompt draft; false only when storage refuses. */
+export function writePromptDraftBackup(
+  promptId: string,
+  writerId: string,
+  state: IPromptDraft
+): boolean {
+  return writePromptBackup(promptStudioStorage(), {
+    promptId,
+    writerId,
+    baseRevision: state.revision,
+    base: {
+      messages: cloneMessages(state.savedMessages),
+      texts: copyVariables(state.savedTexts),
+      variables: copyVariables(state.savedVariables),
+    },
+    local: {
+      messages: cloneMessages(state.messages),
+      texts: copyVariables(state.texts),
+      variables: copyVariables(state.variables),
+    },
+  });
 }

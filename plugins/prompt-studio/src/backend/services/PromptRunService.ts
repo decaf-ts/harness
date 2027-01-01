@@ -573,13 +573,18 @@ export class PromptRunService extends Service {
     const prompts = this.prompts();
     let client: any;
     let row: PromptStudioCompletion | null = null;
+    let turnReleased = false;
+    const release = (): void => {
+      if (turnReleased) return;
+      turnReleased = true;
+      releaseTurn?.();
+    };
     try {
       if (waitTurn) await waitTurn;
-      try {
-        row = await this.startExecution(id, controller);
-      } finally {
-        releaseTurn?.();
-      }
+      // Let the previous start finish its own awaits up to the provider request before this one
+      // begins; concurrent starts keep the same arrival order as the queue.
+      await new Promise<void>((resolve) => setTimeout(resolve, 5));
+      row = await this.startExecution(id, controller);
       if (!row) return;
       if (this.cancelled.has(id) || controller.signal.aborted) return;
 
@@ -598,7 +603,11 @@ export class PromptRunService extends Service {
         controller.signal,
         maxTemperatureFor((client as any)?.providerId)
       );
-      const answered = await client.stream(request, () => undefined);
+      // The next queued completion starts only after this request was handed to the client, so
+      // batch starts reach the model in variant or item order across every wave.
+      const answeredPromise = client.stream(request, () => undefined);
+      release();
+      const answered = await answeredPromise;
       if (this.cancelled.has(id) || controller.signal.aborted) return;
       const output =
         typeof answered?.message?.content === "string"
@@ -678,6 +687,7 @@ export class PromptRunService extends Service {
         await this.finishFailed(failedRow, sanitize(error, this.apiKeyOf(client)));
       }
     } finally {
+      release();
       let shared: unknown;
       try {
         shared = Service.get<any>("harness-llm")?.client;

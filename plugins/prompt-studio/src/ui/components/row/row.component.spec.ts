@@ -84,7 +84,7 @@ describe("DcfHarnessPromptStudioRowComponent", () => {
     expect(name.classList.contains("min-w-0")).toBe(true);
   });
 
-  it("shows the items count of a dataset and no menu button", () => {
+  it("shows the items count of a dataset and offers the dataset actions menu", () => {
     fixture.componentRef.setInput("item", {
       id: "d1",
       kind: "dataset",
@@ -96,6 +96,11 @@ describe("DcfHarnessPromptStudioRowComponent", () => {
     const host = fixture.nativeElement as HTMLElement;
     expect(host.querySelector('[data-slot="row-name"]')?.textContent).toContain("Tickets");
     expect(host.querySelector('[data-slot="row-count"]')?.textContent).toContain("7 items");
-    expect(host.querySelector('[data-action="menu"]')).toBeNull();
+    const menu = host.querySelector<HTMLButtonElement>('[data-action="menu"] button');
+    expect(menu).not.toBeNull();
+    const emitted: { id: string; kind: string }[] = [];
+    fixture.componentInstance.menuEvent.subscribe((event) => emitted.push(event));
+    menu!.click();
+    expect(emitted.at(-1)).toMatchObject({ id: "d1", kind: "dataset" });
   });
 });

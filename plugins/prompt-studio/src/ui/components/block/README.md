@@ -33,3 +33,17 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
 
 `block.component.spec.ts` proves C3, C4, C5, C6, C7, C8, C9, C10, C22 and C23. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'`.
+## Data blocks
+
+A `data` block (`block.kind === "data"`, `datasetId`, `activeId` = item id, `variants: []`) takes
+`dataset: PromptStudioDatasetView | null` and `itemTexts: Record<string, string>` and adds
+`openDatasetEvent` (dataset link), `selectDataItemEvent` (chip picked), `dataTextChange`
+`{ itemId, value }` and `executeAllEvent` (block menu "Execute for all variants"). It shows the
+dataset name as a link, one chip per item (`aria-pressed` on the active item), the prefix and
+suffix lines and the text editor of the active item; its tokens come from
+`promptStudioTokenCount(prefix + text + suffix)`; composition is literal, never scanning
+`{{name}}` inside the item. The block menu keeps "Execute for all variants" for every block; with
+no dataset it shows the select dataset note, with an empty dataset it shows the no-items note.
+
+## Test
+

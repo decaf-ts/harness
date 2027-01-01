@@ -11,18 +11,16 @@
     <span [class]="resolvedTheme().name" data-slot="row-name">{{ row()?.name }}</span>
     <ngx-decaf-badge size="small" fill="light" color="light" data-slot="row-count">{{ countText() }}</ngx-decaf-badge>
   </ngx-decaf-button>
-  @if (row()?.kind === "prompt") {
-    <ngx-decaf-button
-      type="button"
-      [class]="resolvedTheme().moreHost"
-      [unstyled]="true"
-      [className]="resolvedTheme().more"
-    [ariaLabel]="'harness.promptStudio.promptMenu' | translate"
-    [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.promptMenu' | translate), limit: 0, position: 'bottom' }"
-      data-action="menu"
-      (clickEvent)="handleMenu($event)"
-    >
-      <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
-    </ngx-decaf-button>
-  }
+  <ngx-decaf-button
+    type="button"
+    [class]="resolvedTheme().moreHost"
+    [unstyled]="true"
+    [className]="resolvedTheme().more"
+    [ariaLabel]="(row()?.kind === 'dataset' ? 'harness.promptStudio.dataset.menu' : 'harness.promptStudio.promptMenu') | translate"
+    [ngx-decaf-tooltip]="{ text: ((row()?.kind === 'dataset' ? 'harness.promptStudio.dataset.menu' : 'harness.promptStudio.promptMenu') | translate), limit: 0, position: 'bottom' }"
+    data-action="menu"
+    (clickEvent)="handleMenu($event)"
+  >
+    <ngx-decaf-icon name="dots" [size]="16" aria-hidden="true" />
+  </ngx-decaf-button>
 </div>

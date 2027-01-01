@@ -28,3 +28,9 @@ control between blocks, "Add Block", the token count, a collapse control and a c
 
 `message.component.spec.ts` proves C1, C2, C9, C24 and C49. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/message/*.spec.ts'`.
+
+- Data blocks (spec 3): inputs `datasets` and `dataTexts`; outputs `addDataRequestEvent`
+  (`{ role, index }`), `openDatasetEvent`, `dataTextChange` `{ itemId, value }`, `executeAllEvent`
+  `{ blockId }`. Picking a chip updates `activeId` of the data block through `blocksChange`;
+  composed text uses `composePrompt` with datasets (literal data). "Add" on a Data block emits
+  `addDataRequestEvent` instead of creating a block; the workspace opens the select dataset modal.

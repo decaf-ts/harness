@@ -24,8 +24,15 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessChatCodeBlockComponent, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
-import type { PromptStudioPromptView } from "../../../shared/contracts";
-import { composePrompt, versionsFromTexts } from "../../../shared/compose";
+import type {
+  PromptStudioDatasetView,
+  PromptStudioPromptView,
+} from "../../../shared/contracts";
+import {
+  composePrompt,
+  type PromptStudioDatasetData,
+  type PromptStudioVersionLike,
+} from "../../../shared/compose";
 import { DcfHarnessPromptStudioFingerprintComponent } from "../fingerprint/fingerprint.component";
 import { harnessPromptStudioPreviewTheme, type IHarnessPromptStudioPreviewTheme } from "./theme";
 
@@ -75,6 +82,10 @@ export class DcfHarnessPromptStudioPreviewComponent implements IDecafComponent {
   readonly texts = input<Record<string, string>>({});
   /** Project variables of the prompt's project. */
   readonly projectVariables = input<Record<string, string>>({});
+  /** Datasets of the data blocks, with their items and affix. */
+  readonly datasets = input<readonly PromptStudioDatasetView[]>([]);
+  /** Latest item texts by item id, for data blocks. */
+  readonly dataTexts = input<Record<string, string>>({});
 
   /** Emitted when a composed text or the hash was copied. */
   readonly copyEvent = output<string>();
@@ -83,10 +94,39 @@ export class DcfHarnessPromptStudioPreviewComponent implements IDecafComponent {
   readonly composed = computed(() => {
     const prompt = this.prompt();
     if (!prompt) return null;
+    const versions = new Map<string, PromptStudioVersionLike>();
+    for (const [id, body] of Object.entries(this.texts() ?? {})) {
+      versions.set(id, { id, number: prompt.versions?.[id] ?? 1, body });
+    }
+    const itemNames = new Map<string, string>();
+    for (const dataset of this.datasets()) {
+      for (const item of dataset.items ?? []) {
+        if (item.name !== undefined) itemNames.set(item.id, item.name);
+        versions.set(item.id, {
+          id: item.id,
+          number: item.version,
+          body: this.dataTexts()[item.id] ?? item.text ?? "",
+        });
+      }
+    }
+    const datasetData = new Map<string, PromptStudioDatasetData>(
+      this.datasets().map((dataset) => [
+        dataset.id,
+        {
+          prefix: dataset.prefix ?? "",
+          suffix: dataset.suffix ?? "",
+          itemIds: [...(dataset.items ?? [])]
+            .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
+            .map((item) => item.id),
+        },
+      ])
+    );
     return composePrompt(
       { messages: prompt.messages ?? [], variables: prompt.variables ?? {} },
-      versionsFromTexts(this.texts(), prompt.versions ?? {}),
-      this.projectVariables()
+      versions,
+      this.projectVariables(),
+      itemNames,
+      datasetData
     );
   });
 

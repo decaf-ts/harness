@@ -1,0 +1,16 @@
+<div [class]="resolvedTheme().root + (className() ? ' ' + className() : '')" data-testid="prompt-studio-affix-templates">
+  <div [class]="resolvedTheme().grid" role="group" [attr.aria-label]="'harness.promptStudio.affix.inlineTitle' | translate">
+    @for (template of templates(); track template.id) {
+      <ngx-decaf-button
+        type="button"
+        size="small"
+        fill="light"
+        [className]="resolvedTheme().button"
+        [label]="template.labelKey"
+        [disabled]="disabled()"
+        [attr.data-testid]="'prompt-studio-affix-' + template.id"
+        (clickEvent)="pick(template)"
+      ></ngx-decaf-button>
+    }
+  </div>
+</div>

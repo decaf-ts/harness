@@ -170,7 +170,11 @@ export class AppRoutes {
     title: "menu.promptStudio",
     data: { fullscreen: true, card: "blank", route: "/studio/prompts" },
     menu: { label: "menu.promptStudio", icon: "ti-prompt" },
-    children: [{ path: "", pathMatch: "full" }, { path: ":promptId" }],
+    children: [
+      { path: "", pathMatch: "full" },
+      { path: "datasets/:datasetId" },
+      { path: ":promptId" },
+    ],
   })
   @uicanactivate(promptStudioGuard)
   promptStudio!: IDcfUiRouteConfig;

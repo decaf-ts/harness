@@ -1,7 +1,7 @@
 /**
  * @module harness-prompt-studio/ui/components/block-menu
- * @description Menus of a block: "Add Block" (Text or Data, Data disabled until spec 3) and the
- * actions of one block (Move up, Move down, Rename, Mute and Delete).
+ * @description Menus of a block: "Add Block" (Text or Data) and the actions of one block
+ * (Move up, Move down, Rename, Mute, Execute for all variants and Delete).
  * @summary Composes the harness menu. In `add` mode the trigger reads "Add Block" (or is an
  * icon-only insert control); in `block` mode it opens the actions of the block. The component
  * only emits the chosen action id; the owner changes the messages.
@@ -46,6 +46,7 @@ export type PromptStudioBlockMenuAction =
   | "down"
   | "rename"
   | "mute"
+  | "execute"
   | "delete";
 
 /**
@@ -120,13 +121,7 @@ export class DcfHarnessPromptStudioBlockMenuComponent implements IDecafComponent
     if (this.mode() === "add") {
       return [
         { id: "text", icon: "file-text", label: "harness.promptStudio.block.addText" },
-        {
-          id: "data",
-          icon: "box",
-          label: "harness.promptStudio.block.addData",
-          hint: this.translate.instant("harness.promptStudio.block.dataSoon"),
-          disabled: true,
-        },
+        { id: "data", icon: "box", label: "harness.promptStudio.block.addData" },
       ];
     }
     return [
@@ -150,6 +145,7 @@ export class DcfHarnessPromptStudioBlockMenuComponent implements IDecafComponent
           ? "harness.promptStudio.block.unmute"
           : "harness.promptStudio.block.mute",
       },
+      { id: "execute", icon: "play", label: "harness.promptStudio.block.executeAll" },
       {
         id: "delete",
         icon: "trash",

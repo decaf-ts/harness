@@ -98,3 +98,25 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   menu or the Variables tab link) shows name, id, creation date and variables and saves the name
   with `PATCH /projects/:id`. Preview (`preview` + `fingerprint`) composes with the same function
   Generate uses.
+
+- Datasets and data blocks (spec 3): `Dataset` and `DatasetItem` rows live in the plugin tables
+  (`PromptStudioService` exposes `repo`/`select`/`readRow`/`saveVersionRow` to `services/datasets.ts`,
+  the only owner of dataset routes): `POST /prompt-studio/projects/:projectId/datasets` (generated
+  `Dataset N` name), `GET`/`PATCH`/`DELETE /prompt-studio/datasets/:id`, `DELETE
+  /prompt-studio/datasets/:id/items`, `POST /prompt-studio/datasets/:id/items`, `PATCH`/`DELETE
+  /prompt-studio/items/:id`, `POST /prompt-studio/prompts/:id/batches` (`202`),
+  `POST /prompt-studio/batches/:id/cancel`. Limits: 500 items and 200000 characters per item text
+  (`413`); dataset name at most 200; deleting a dataset used by a data block answers `409` naming
+  the prompts; deleting an item held by a live batch completion answers `409`; deleting the active
+  item makes the first remaining item active in every prompt and bumps its revision. Item texts
+  follow the same versioning rule as variants (a used head gets version + 1, an unused head is
+  overwritten); `PATCH /prompt-studio/items/:id` accepts optional `baseVersion` so a stale tab
+  creates a new version keeping both edits. Composition (`shared/compose.ts`) treats a data block
+  as literal `prefix + latest item text + suffix`, with no `{{name}}` scan inside the item; a
+  missing dataset/item or empty dataset composes empty. `PromptRunService.createBatch` queues one
+  completion per variant (text) or item (data), keeps other blocks at their active choice,
+  serializes starts (order) and runs `PROMPT_STUDIO__RUNS_AT_ONCE` at a time; `cancelBatch` cancels
+  queued and running completions of that batch only. UI: `dataset` page (`DcfHarnessPromptStudioDatasetComponent`),
+  `affix-templates`, the select dataset modal of the workspace, data block support in `block`,
+  `message`, `editor`, `preview` and `workspace/datasets.ts` (`PromptStudioDatasetDesk`), and the
+  `+` beside Datasets in the side menu; routes `studio/prompts/datasets/:datasetId`.

@@ -1,7 +1,7 @@
 /**
  * @module harness-prompt-studio/ui/components/block-menu/spec
- * @summary Block menus: Add Block offers Text and Data (Data disabled until spec 3); the block
- * actions offer Move up and Move down for the keyboard.
+ * @summary Block menus: Add Block offers Text and Data (both enabled); the block actions offer
+ * Move up, Move down and Execute for all variants or items.
  */
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
 import { I18nParser } from "@decaf-ts/for-angular";
@@ -46,7 +46,7 @@ describe("DcfHarnessPromptStudioBlockMenuComponent", () => {
     document.body.replaceChildren();
   });
 
-  it("[C3] Add Block offers Text and Data, and Data is disabled", () => {
+  it("[C3] Add Block offers Text and Data, both enabled", () => {
     const chosen: string[] = [];
     fixture.componentInstance.selectEvent.subscribe((action) => chosen.push(action));
     const host = fixture.nativeElement as HTMLElement;
@@ -62,14 +62,18 @@ describe("DcfHarnessPromptStudioBlockMenuComponent", () => {
     expect(data).not.toBeNull();
     expect(text?.textContent).toContain("Text");
     expect(data?.textContent).toContain("Data");
-    expect(data?.disabled).toBe(true);
+    expect(data?.disabled).toBe(false);
     expect(
-      document.body.querySelector('[data-testid="prompt-studio-block-menu-data-hint"]')?.textContent
-    ).toBe("Available soon");
+      document.body.querySelector('[data-testid="prompt-studio-block-menu-data-hint"]')
+    ).toBeNull();
     data!.click();
-    expect(chosen).toEqual([]);
-    text!.click();
-    expect(chosen).toEqual(["text"]);
+    fixture.detectChanges();
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-add-block"] button')!.click();
+    fixture.detectChanges();
+    document.body
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-menu-text"]')!
+      .click();
+    expect(chosen).toEqual(["data", "text"]);
   });
 
   it("[C5] block actions offer Move up and Move down, refused at the edges", () => {
@@ -92,5 +96,21 @@ describe("DcfHarnessPromptStudioBlockMenuComponent", () => {
     expect(down?.disabled).toBe(false);
     down!.click();
     expect(chosen).toEqual(["down"]);
+  });
+
+  it("[C26] block actions offer Execute for all variants or items", () => {
+    const chosen: string[] = [];
+    fixture.componentInstance.selectEvent.subscribe((action) => chosen.push(action));
+    fixture.componentRef.setInput("mode", "block");
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-actions"] button')!.click();
+    fixture.detectChanges();
+    const execute = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="prompt-studio-block-menu-execute"]'
+    );
+    expect(execute?.textContent).toContain("Execute for all variants");
+    execute!.click();
+    expect(chosen).toEqual(["execute"]);
   });
 });

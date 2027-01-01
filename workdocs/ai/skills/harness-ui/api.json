@@ -8199,6 +8199,65 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-prompt-studio-affix-templates": {
+    "class": "DcfHarnessPromptStudioAffixTemplatesComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/affix-templates/affix-templates.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "kind": {
+        "type": "PromptStudioAffixKind",
+        "default": "\"inline\"",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioAffixTemplatesTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-affix-templates-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "localeChange": {
+        "type": "string"
+      },
+      "pickEvent": {
+        "type": "{ prefix: string; suffix: string }"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-prompt-studio-block": {
     "class": "DcfHarnessPromptStudioBlockComponent",
     "entry": "prompt-studio",
@@ -8224,6 +8283,11 @@
         "default": "\"\"",
         "required": false
       },
+      "dataset": {
+        "type": "PromptStudioDatasetView | null",
+        "default": "null",
+        "required": false
+      },
       "dirty": {
         "type": "boolean",
         "default": "false",
@@ -8237,6 +8301,11 @@
       "enableDarkMode": {
         "type": "boolean",
         "default": "true",
+        "required": false
+      },
+      "itemTexts": {
+        "type": "Record<string, string>",
+        "default": null,
         "required": false
       },
       "locale": {
@@ -8287,6 +8356,9 @@
       "clearVariantEvent": {
         "type": "string"
       },
+      "dataTextChange": {
+        "type": "{ itemId: string; value: string }"
+      },
       "deleteEvent": {
         "type": "void"
       },
@@ -8296,6 +8368,9 @@
       "duplicateVariantEvent": {
         "type": "{ variantId: string; newId: string }"
       },
+      "executeAllEvent": {
+        "type": "void"
+      },
       "localeChange": {
         "type": "string"
       },
@@ -8304,6 +8379,9 @@
       },
       "muteEvent": {
         "type": "void"
+      },
+      "openDatasetEvent": {
+        "type": "string"
       },
       "refreshingChange": {
         "type": "boolean"
@@ -8319,6 +8397,9 @@
       },
       "saveEvent": {
         "type": "void"
+      },
+      "selectDataItemEvent": {
+        "type": "string"
       },
       "selectVariantEvent": {
         "type": "string"
@@ -8531,6 +8612,76 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-prompt-studio-dataset": {
+    "class": "DcfHarnessPromptStudioDatasetComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/dataset/dataset.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "dataset": {
+        "type": "PromptStudioDatasetView | null",
+        "default": "null",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioDatasetTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-prompt-studio-dataset-${generateRandomValue()}`",
+        "required": false
+      },
+      "writerId": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      }
+    },
+    "outputs": {
+      "changedEvent": {
+        "type": "void"
+      },
+      "deletedEvent": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openPromptEvent": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-prompt-studio-details": {
     "class": "DcfHarnessPromptStudioDetailsComponent",
     "entry": "prompt-studio",
@@ -8620,6 +8771,16 @@
         "default": "[]",
         "required": false
       },
+      "dataTexts": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "datasets": {
+        "type": "readonly PromptStudioDatasetView[]",
+        "default": "[]",
+        "required": false
+      },
       "dirtyVariants": {
         "type": "readonly string[]",
         "default": "[]",
@@ -8692,14 +8853,23 @@
       }
     },
     "outputs": {
+      "addDataRequestEvent": {
+        "type": "{ role: PromptStudioMessageRole; index: number | null; }"
+      },
       "addVariantEvent": {
         "type": "{ blockId: string; variantId: string }"
       },
       "clearVariantEvent": {
         "type": "{ blockId: string; variantId: string }"
       },
+      "dataTextChange": {
+        "type": "{ itemId: string; value: string }"
+      },
       "duplicateVariantEvent": {
         "type": "{ blockId: string; variantId: string; newId: string; }"
+      },
+      "executeAllEvent": {
+        "type": "{ blockId: string }"
       },
       "localeChange": {
         "type": "string"
@@ -8709,6 +8879,9 @@
       },
       "notesEvent": {
         "type": "{ notes: string }"
+      },
+      "openDatasetEvent": {
+        "type": "string"
       },
       "openProjectEvent": {
         "type": "void"
@@ -8797,6 +8970,16 @@
         "default": "\"\"",
         "required": false
       },
+      "dataTexts": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "datasets": {
+        "type": "readonly PromptStudioDatasetView[]",
+        "default": "[]",
+        "required": false
+      },
       "dirtyVariants": {
         "type": "readonly string[]",
         "default": "[]",
@@ -8859,6 +9042,9 @@
       }
     },
     "outputs": {
+      "addDataRequestEvent": {
+        "type": "{ role: PromptStudioMessageRole; index: number | null; }"
+      },
       "addVariantEvent": {
         "type": "{ blockId: string; variantId: string }"
       },
@@ -8867,6 +9053,9 @@
       },
       "clearVariantEvent": {
         "type": "{ blockId: string; variantId: string }"
+      },
+      "dataTextChange": {
+        "type": "{ itemId: string; value: string }"
       },
       "deleteVariantEvent": {
         "type": "{ blockId: string; variantId: string }"
@@ -8877,7 +9066,13 @@
       "duplicateVariantEvent": {
         "type": "{ blockId: string; variantId: string; newId: string; }"
       },
+      "executeAllEvent": {
+        "type": "{ blockId: string }"
+      },
       "localeChange": {
+        "type": "string"
+      },
+      "openDatasetEvent": {
         "type": "string"
       },
       "refreshingChange": {
@@ -8993,6 +9188,16 @@
       "className": {
         "type": "string",
         "default": "\"\"",
+        "required": false
+      },
+      "dataTexts": {
+        "type": "Record<string, string>",
+        "default": null,
+        "required": false
+      },
+      "datasets": {
+        "type": "readonly PromptStudioDatasetView[]",
+        "default": "[]",
         "required": false
       },
       "enableDarkMode": {
@@ -9248,6 +9453,11 @@
         "default": "false",
         "required": false
       },
+      "selectedDatasetId": {
+        "type": "string | null",
+        "default": "null",
+        "required": false
+      },
       "selectedPromptId": {
         "type": "string | null",
         "default": "null",
@@ -9268,6 +9478,9 @@
       "changedEvent": {
         "type": "void"
       },
+      "deletedDatasetEvent": {
+        "type": "string"
+      },
       "deletedEvent": {
         "type": "string"
       },
@@ -9277,8 +9490,14 @@
       "localeChange": {
         "type": "string"
       },
+      "newDatasetEvent": {
+        "type": "void"
+      },
       "newPromptEvent": {
         "type": "void"
+      },
+      "openDatasetEvent": {
+        "type": "string"
       },
       "openPromptEvent": {
         "type": "string"

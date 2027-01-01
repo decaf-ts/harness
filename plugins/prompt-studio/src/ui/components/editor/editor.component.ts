@@ -30,6 +30,7 @@ import { inject } from "@angular/core";
 import { TranslateService } from "@ngx-translate/core";
 import type {
   PromptStudioBlock,
+  PromptStudioDatasetView,
   PromptStudioMessage,
   PromptStudioPromptView,
 } from "../../../shared/contracts";
@@ -90,6 +91,10 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly prompt = input<PromptStudioPromptView | null>(null);
   /** Draft texts by variant id, kept by the owner across a reload. */
   readonly texts = input<Record<string, string>>({});
+  /** Datasets of the data blocks, with their items and affix. */
+  readonly datasets = input<readonly PromptStudioDatasetView[]>([]);
+  /** Latest item texts by item id, for data blocks. */
+  readonly dataTexts = input<Record<string, string>>({});
   /**
    * Variant ids whose draft text differs from the last saved text, kept by the owner of the
    * draft: the block asks its owner to save when it is left while dirty.
@@ -134,6 +139,17 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly clearVariantEvent = output<{ blockId: string; variantId: string }>();
   /** Emitted when the link to the project panel is pressed. */
   readonly openProjectEvent = output<void>();
+  /** Emitted when a data block asks for the dataset selection window. */
+  readonly addDataRequestEvent = output<{
+    role: PromptStudioMessageRole;
+    index: number | null;
+  }>();
+  /** Emitted when a dataset link of a data block is pressed. */
+  readonly openDatasetEvent = output<string>();
+  /** Emitted with the text typed in the active item of a data block. */
+  readonly dataTextChange = output<{ itemId: string; value: string }>();
+  /** Emitted when "Execute for all variants" is chosen on a block. */
+  readonly executeAllEvent = output<{ blockId: string }>();
 
   private readonly translate = inject(TranslateService);
 

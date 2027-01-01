@@ -9,6 +9,7 @@
       [prompts]="prompts()"
       [datasets]="datasets()"
       [selectedPromptId]="selectedId()"
+      [selectedDatasetId]="selectedDatasetId()"
       [loading]="loading()"
       [error]="error()"
       [projectVariables]="projectVariables()"
@@ -16,15 +17,32 @@
       (projectSavedEvent)="handleProjectSaved($event)"
       (projectChange)="handleProjectChange($event)"
       (newPromptEvent)="newPrompt()"
+      (newDatasetEvent)="datasetDesk.newDataset()"
       (openPromptEvent)="openPrompt($event)"
+      (openDatasetEvent)="datasetDesk.open($event)"
       (duplicateEvent)="handleDuplicate($event)"
       (changedEvent)="handleChanged()"
       (deletedEvent)="handleDeleted($event)"
+      (deletedDatasetEvent)="datasetDesk.deleted($event)"
     ></ngx-decaf-harness-prompt-studio-side-menu>
   </aside>
 
   <section [class]="resolvedTheme().main">
-    @if (prompt(); as current) {
+    @if (selectedDatasetId()) {
+      @if (datasetView(); as selectedDataset) {
+        <ngx-decaf-harness-prompt-studio-dataset
+          [dataset]="selectedDataset"
+          [writerId]="writerId"
+          (changedEvent)="datasetDesk.changed()"
+          (deletedEvent)="datasetDesk.deleted($event)"
+          (openPromptEvent)="openPrompt($event)"
+        ></ngx-decaf-harness-prompt-studio-dataset>
+      } @else if (datasetNotFound()) {
+        <p [class]="resolvedTheme().empty" role="status" data-testid="prompt-studio-dataset-not-found">
+          {{ "harness.promptStudio.notFound" | translate }}
+        </p>
+      }
+    } @else if (prompt(); as current) {
       <header [class]="resolvedTheme().header">
         <h2 [class]="resolvedTheme().title" data-testid="prompt-studio-title">{{ current.name }}</h2>
         <div [class]="resolvedTheme().actions">
@@ -87,7 +105,7 @@
         [model]="current.model ?? ''"
         [params]="current.params"
         [messages]="current.messages"
-        [texts]="drafts()"
+        [texts]="modelBarTexts()"
         [variables]="resolvedVariables()"
         [disabled]="switching()"
         (modelChange)="handleModelChange($event)"
@@ -97,6 +115,8 @@
       <ngx-decaf-harness-prompt-studio-editor
         [prompt]="current"
         [texts]="drafts()"
+        [datasets]="datasetViewList()"
+        [dataTexts]="dataDrafts()"
         [dirtyVariants]="dirtyVariants()"
         [projectVariables]="projectVariables()"
         [totalCompletions]="totalCompletions()"
@@ -110,6 +130,10 @@
         (addVariantEvent)="handleAddVariant($event)"
         (duplicateVariantEvent)="handleDuplicateVariant($event)"
         (clearVariantEvent)="handleClearVariant($event)"
+        (addDataRequestEvent)="handleAddDataRequest($event)"
+        (openDatasetEvent)="datasetDesk.open($event)"
+        (dataTextChange)="datasetDesk.changeText($event)"
+        (executeAllEvent)="datasetDesk.executeAll($event.blockId)"
         (variableChangeEvent)="handleVariableChange($event)"
         (openProjectEvent)="projectPanelOpen.set(true)"
         (saveEvent)="save()"
@@ -120,6 +144,8 @@
         [(open)]="previewOpen"
         [prompt]="current"
         [texts]="drafts()"
+        [datasets]="datasetViewList()"
+        [dataTexts]="dataDrafts()"
         [projectVariables]="projectVariables()"
       ></ngx-decaf-harness-prompt-studio-preview>
 
@@ -127,6 +153,21 @@
         <h3 [class]="resolvedTheme().sectionTitle">
           {{ "harness.promptStudio.completions" | translate }}
         </h3>
+        @if (liveBatches().length) {
+          <div class="flex flex-wrap gap-2" data-testid="prompt-studio-live-batches">
+            @for (batchId of liveBatches(); track batchId) {
+              <ngx-decaf-button
+                type="button"
+                fill="outline"
+                size="small"
+                color="danger"
+                label="harness.promptStudio.batch.cancel"
+                [attr.data-testid]="'prompt-studio-cancel-batch-' + batchId"
+                (clickEvent)="datasetDesk.cancelBatch(batchId)"
+              ></ngx-decaf-button>
+            }
+          </div>
+        }
         @if (completions().length) {
           @for (row of completions(); track row.id) {
             <ngx-decaf-harness-prompt-studio-completion-card
@@ -170,10 +211,66 @@
       <p [class]="resolvedTheme().empty" role="status" data-testid="prompt-studio-not-found">
         {{ "harness.promptStudio.notFound" | translate }}
       </p>
-    } @else {
+    } @else if (!selectedDatasetId()) {
       <p [class]="resolvedTheme().empty" data-testid="prompt-studio-empty">
         {{ "harness.promptStudio.selectPrompt" | translate }}
       </p>
     }
   </section>
+
+  <ngx-decaf-harness-modal
+    [open]="!!dataRequest()"
+    [title]="'harness.promptStudio.block.selectDatasetTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-select-dataset-modal"
+    (openChange)="!$event && datasetDesk.cancelSelect()"
+  >
+    @if (dataRequest()) {
+      <div class="flex flex-col gap-2" data-testid="prompt-studio-select-dataset">
+        @if (!datasets().length) {
+          <p [class]="resolvedTheme().note" data-testid="prompt-studio-select-dataset-empty">
+            {{ "harness.promptStudio.block.selectDatasetEmpty" | translate }}
+          </p>
+        } @else {
+          <div class="flex max-h-64 flex-col gap-1" role="listbox" [attr.aria-label]="'harness.promptStudio.block.selectDatasetTitle' | translate">
+            @for (dataset of datasets(); track dataset.id) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().datasetOption + (selectDatasetChoice() === dataset.id ? ' ' + resolvedTheme().datasetOptionActive : '')"
+                [ariaPressed]="selectDatasetChoice() === dataset.id"
+                [attr.data-testid]="'prompt-studio-select-dataset-' + dataset.id"
+                (clickEvent)="datasetDesk.choose(dataset.id)"
+              >
+                <span class="min-w-0 flex-1 truncate">{{ dataset.name }}</span>
+                <span [class]="resolvedTheme().datasetCount" [attr.data-testid]="'prompt-studio-select-dataset-count-' + dataset.id">{{ dataset.itemCount }}</span>
+              </ngx-decaf-button>
+            }
+          </div>
+        }
+        @if (selectDatasetError()) {
+          <p [class]="resolvedTheme().alert" role="alert" data-testid="prompt-studio-select-dataset-error">{{ selectDatasetError() }}</p>
+        }
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-select-dataset-cancel"
+        (clickEvent)="datasetDesk.cancelSelect()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        [disabled]="!datasets().length"
+        label="harness.promptStudio.block.select"
+        data-testid="prompt-studio-select-dataset-confirm"
+        (clickEvent)="datasetDesk.confirmSelect()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
 </div>

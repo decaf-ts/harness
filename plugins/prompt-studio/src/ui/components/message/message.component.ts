@@ -31,8 +31,15 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { estimateContent } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioBlock } from "../../../shared/contracts";
-import { composePrompt, versionsFromTexts } from "../../../shared/compose";
+import type {
+  PromptStudioBlock,
+  PromptStudioDatasetView,
+} from "../../../shared/contracts";
+import {
+  composePrompt,
+  type PromptStudioDatasetData,
+  type PromptStudioVersionLike,
+} from "../../../shared/compose";
 import { DcfHarnessPromptStudioBlockComponent } from "../block/block.component";
 import { DcfHarnessPromptStudioBlockMenuComponent } from "../block-menu/block-menu.component";
 import type { PromptStudioBlockMenuAction } from "../block-menu/block-menu.component";
@@ -90,6 +97,10 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   readonly texts = input<Record<string, string>>({});
   /** Head version number by variant id. */
   readonly versions = input<Record<string, number>>({});
+  /** Datasets of the data blocks, with their items and affix. */
+  readonly datasets = input<readonly PromptStudioDatasetView[]>([]);
+  /** Latest item texts by item id, for data blocks. */
+  readonly dataTexts = input<Record<string, string>>({});
   /** Prompt variables used by copy, token count and highlight. */
   readonly promptVariables = input<Record<string, string>>({});
   /** Project variables used by copy, token count and highlight. */
@@ -132,6 +143,17 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   readonly saveAndAddEvent = output<{ blockId: string }>();
   /** Emitted with a variable value changed in a block popover. */
   readonly variableValueChange = output<IPromptStudioVariableChange>();
+  /** Emitted when a data block asks for the dataset selection window. */
+  readonly addDataRequestEvent = output<{
+    role: PromptStudioMessageRole;
+    index: number | null;
+  }>();
+  /** Emitted when a dataset link of a data block is pressed. */
+  readonly openDatasetEvent = output<string>();
+  /** Emitted with the text typed in the active item of a data block. */
+  readonly dataTextChange = output<{ itemId: string; value: string }>();
+  /** Emitted when "Execute for all variants" is chosen on a block. */
+  readonly executeAllEvent = output<{ blockId: string }>();
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -149,17 +171,55 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
       : "harness.promptStudio.message.user"
   );
 
-  /** Composed text of the message, with variables substituted. */
-  protected readonly composedText = computed(() =>
-    composePrompt(
-      {
-        messages: [{ role: this.role(), blocks: [...this.blocks()] }],
-        variables: this.promptVariables(),
-      },
-      versionsFromTexts(this.texts(), this.versions()),
-      this.projectVariables()
-    ).sent.find((message) => message.role === this.role())?.text ?? ""
+  /** Dataset data by dataset id, for the data blocks of the message. */
+  private readonly datasetData = computed<Map<string, PromptStudioDatasetData>>(() =>
+    new Map(
+      this.datasets().map((dataset) => [
+        dataset.id,
+        {
+          prefix: dataset.prefix ?? "",
+          suffix: dataset.suffix ?? "",
+          itemIds: [...(dataset.items ?? [])]
+            .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id))
+            .map((item) => item.id),
+        },
+      ])
+    )
   );
+
+  /** Composed text of the message, with variables substituted and data items literal. */
+  protected readonly composedText = computed(() => {
+    const versions = new Map<string, PromptStudioVersionLike>();
+    for (const [id, body] of Object.entries(this.texts() ?? {})) {
+      versions.set(id, { id, number: this.versions()[id] ?? 1, body });
+    }
+    const itemNames = new Map<string, string>();
+    for (const dataset of this.datasets()) {
+      for (const item of dataset.items ?? []) {
+        if (item.name !== undefined) itemNames.set(item.id, item.name);
+        const body = this.dataTexts()[item.id] ?? item.text ?? "";
+        versions.set(item.id, { id: item.id, number: item.version, body });
+      }
+    }
+    return (
+      composePrompt(
+        {
+          messages: [{ role: this.role(), blocks: [...this.blocks()] }],
+          variables: this.promptVariables(),
+        },
+        versions,
+        this.projectVariables(),
+        itemNames,
+        this.datasetData()
+      ).sent.find((message) => message.role === this.role())?.text ?? ""
+    );
+  });
+
+  /** Dataset of one data block. */
+  protected datasetOf(block: PromptStudioBlock): PromptStudioDatasetView | null {
+    if (block.kind !== "data" || !block.datasetId) return null;
+    return this.datasets().find((dataset) => dataset.id === block.datasetId) ?? null;
+  }
 
   /** Estimated tokens of the composed message. */
   protected readonly tokens = computed(() => estimateContent(this.composedText()));
@@ -198,16 +258,23 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
     };
   }
 
-  /** Adds a block at the end of the message (Add Block menu). */
+  /** Adds a block at the end of the message (Add Block menu); Data asks for a dataset first. */
   protected handleAdd(action: PromptStudioBlockMenuAction): void {
     if (this.disabled() || (action !== "text" && action !== "data")) return;
-    if (action === "data") return;
+    if (action === "data") {
+      this.addDataRequestEvent.emit({ role: this.role(), index: null });
+      return;
+    }
     this.emitBlocks([...this.blocks(), this.newTextBlock()]);
   }
 
-  /** Adds a text block at the chosen place (insert control between blocks). */
+  /** Adds a block at the chosen place (insert control between blocks). */
   protected handleInsert(index: number, action: PromptStudioBlockMenuAction): void {
-    if (this.disabled() || action !== "text") return;
+    if (this.disabled() || (action !== "text" && action !== "data")) return;
+    if (action === "data") {
+      this.addDataRequestEvent.emit({ role: this.role(), index });
+      return;
+    }
     const blocks = [...this.blocks()];
     blocks.splice(index, 0, this.newTextBlock());
     this.emitBlocks(blocks);
@@ -321,6 +388,11 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
         { id: newId, ...(current.variants.find((variant) => variant.id === variantId)?.name ? { name: current.variants.find((variant) => variant.id === variantId)!.name } : {}) },
       ],
     }));
+  }
+
+  /** Makes another item of a data block active. */
+  protected handleSelectDataItem(blockId: string, itemId: string): void {
+    this.updateBlock(blockId, (block) => (block.kind === "data" ? { ...block, activeId: itemId } : block));
   }
 
   /** Deletes a variant of a block while at least one other remains. */

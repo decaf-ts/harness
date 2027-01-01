@@ -9,11 +9,14 @@ import { setOwnProperty } from "../../shared/own";
 import type {
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
+  PromptStudioDatasetView,
+  PromptStudioItemView,
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
   PromptStudioVariablePair,
 } from "../../shared/contracts";
+import { promptStudioTokenCount } from "../../shared/tokens";
 import { PromptStudioRequestError, type PromptStudioTransport } from "../transport/client";
 
 /** One project for the fixtures. */
@@ -136,6 +139,59 @@ export function promptStudioDataset(
   };
 }
 
+/** An item view for the fixtures. */
+export function promptStudioItem(
+  overrides: Partial<PromptStudioItemView> = {}
+): PromptStudioItemView {
+  const now = 1_700_000_000_000;
+  return {
+    id: "i1",
+    datasetId: "d1",
+    order: 0,
+    text: "",
+    version: 1,
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
+/** Token statistics of a list of latest item texts, as the server computes them. */
+export function datasetStats(
+  items: ReadonlyArray<{ text: string }>
+): { averageTokenCount: number; medianTokenCount: number } {
+  const tokens = items.map((item) => promptStudioTokenCount(item.text)).sort((a, b) => a - b);
+  const sum = tokens.reduce((total, value) => total + value, 0);
+  const averageTokenCount = tokens.length ? Math.round(sum / tokens.length) : 0;
+  let medianTokenCount = 0;
+  if (tokens.length) {
+    const middle = Math.floor(tokens.length / 2);
+    medianTokenCount =
+      tokens.length % 2 === 1
+        ? tokens[middle]
+        : Math.round((tokens[middle - 1] + tokens[middle]) / 2);
+  }
+  return { averageTokenCount, medianTokenCount };
+}
+
+/** A dataset view for the fixtures. */
+export function promptStudioDatasetView(
+  overrides: Partial<PromptStudioDatasetView> = {}
+): PromptStudioDatasetView {
+  const base = promptStudioDataset({ itemCount: 0 });
+  const items = overrides.items ?? [];
+  const stats = datasetStats(items);
+  return {
+    ...base,
+    ...overrides,
+    items,
+    itemCount: overrides.itemCount ?? items.length,
+    averageTokenCount: overrides.averageTokenCount ?? stats.averageTokenCount,
+    medianTokenCount: overrides.medianTokenCount ?? stats.medianTokenCount,
+    prompts: overrides.prompts ?? [],
+  };
+}
+
 /** A completion for the fixtures. */
 export function promptStudioCompletion(
   overrides: Partial<PromptStudioCompletionView> = {}
@@ -168,6 +224,7 @@ export interface FakePromptStudioOptions {
   readonly projects?: ProjectView[];
   readonly prompts?: Record<string, PromptStudioPromptSummary[]>;
   readonly datasets?: Record<string, PromptStudioDatasetSummary[]>;
+  readonly datasetViews?: Record<string, PromptStudioDatasetView>;
   readonly promptViews?: Record<string, PromptStudioPromptView>;
   readonly completions?: Record<string, PromptStudioCompletionView[]>;
   readonly projectVariables?: Record<string, Record<string, string>>;
@@ -189,6 +246,36 @@ export function fakePromptStudioTransport(
   const datasetLists = new Map<string, PromptStudioDatasetSummary[]>(
     Object.entries(options.datasets ?? {}).map(([key, value]) => [key, [...value]])
   );
+  const datasetViews = new Map<string, PromptStudioDatasetView>(
+    Object.entries(options.datasetViews ?? {}).map(([key, value]) => [
+      key,
+      {
+        ...value,
+        items: (value.items ?? []).map((item) => ({ ...item })),
+        prompts: [...(value.prompts ?? [])],
+      },
+    ])
+  );
+  let datasetSeq = datasetViews.size;
+  let itemSeq = 0;
+  let batchSeq = 0;
+  const datasetSummary = (view: PromptStudioDatasetView): PromptStudioDatasetSummary => ({
+    id: view.id,
+    projectId: view.projectId,
+    name: view.name,
+    prefix: view.prefix,
+    suffix: view.suffix,
+    createdAt: view.createdAt,
+    updatedAt: view.updatedAt,
+    itemCount: view.items.length,
+  });
+  const refreshStats = (view: PromptStudioDatasetView): PromptStudioDatasetView => {
+    const stats = datasetStats(view.items);
+    view.itemCount = view.items.length;
+    view.averageTokenCount = stats.averageTokenCount;
+    view.medianTokenCount = stats.medianTokenCount;
+    return view;
+  };
   const views = new Map<string, PromptStudioPromptView>(
     Object.entries(options.promptViews ?? {}).map(([key, value]) => [key, value])
   );
@@ -214,7 +301,120 @@ export function fakePromptStudioTransport(
       lists.set(projectId, list);
       return view;
     }),
-    listDatasets: vi.fn(async (projectId: string) => datasetLists.get(projectId) ?? []),
+    listDatasets: vi.fn(async (projectId: string) => {
+      const stored = [...datasetViews.values()]
+        .filter((view) => view.projectId === projectId)
+        .map(datasetSummary);
+      const listed = datasetLists.get(projectId) ?? [];
+      return [...listed, ...stored.filter((row) => !listed.some((entry) => entry.id === row.id))];
+    }),
+    createDataset: vi.fn(async (projectId: string, name?: string) => {
+      datasetSeq += 1;
+      const now = 1_700_000_000_000 + datasetSeq;
+      const view = promptStudioDatasetView({
+        id: `d-new-${datasetSeq}`,
+        projectId,
+        name: name ?? `Dataset ${datasetSeq}`,
+        createdAt: now,
+        updatedAt: now,
+      });
+      datasetViews.set(view.id, view);
+      return view;
+    }),
+    getDataset: vi.fn(async (id: string) => {
+      const view = datasetViews.get(id);
+      if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+      return { ...refreshStats(view), items: view.items.map((item) => ({ ...item })) };
+    }),
+    patchDataset: vi.fn(
+      async (id: string, body: { name?: string; prefix?: string; suffix?: string }) => {
+        const view = datasetViews.get(id);
+        if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+        if (typeof body?.name === "string") view.name = body.name;
+        if (typeof body?.prefix === "string") view.prefix = body.prefix;
+        if (typeof body?.suffix === "string") view.suffix = body.suffix;
+        view.updatedAt += 1;
+        return { ...view, items: view.items.map((item) => ({ ...item })) };
+      }
+    ),
+    deleteDataset: vi.fn(async (id: string) => {
+      const view = datasetViews.get(id);
+      if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+      if (view.prompts.length) {
+        throw new PromptStudioRequestError(
+          409,
+          `Dataset "${view.name}" is used by prompts: ${view.prompts.map((row) => `"${row.name}"`).join(", ")}`
+        );
+      }
+      datasetViews.delete(id);
+    }),
+    deleteDatasetItems: vi.fn(async (id: string) => {
+      const view = datasetViews.get(id);
+      if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+      const deleted = view.items.length;
+      view.items = [];
+      refreshStats(view);
+      return { deleted };
+    }),
+    createItem: vi.fn(
+      async (datasetId: string, body: { text?: string; name?: string } = {}) => {
+        const view = datasetViews.get(datasetId);
+        if (!view) throw new PromptStudioRequestError(404, "Dataset not found");
+        itemSeq += 1;
+        const order = view.items.length ? Math.min(...view.items.map((item) => item.order)) - 1 : 0;
+        const item = promptStudioItem({
+          id: `i-new-${itemSeq}`,
+          datasetId,
+          ...(body.name !== undefined ? { name: body.name } : {}),
+          order,
+          text: body.text ?? "",
+          version: 1,
+          updatedAt: view.updatedAt + itemSeq,
+        });
+        view.items = [item, ...view.items];
+        refreshStats(view);
+        return { ...item };
+      }
+    ),
+    patchItem: vi.fn(
+      async (
+        id: string,
+        body: { text?: string; name?: string; baseVersion?: number }
+      ) => {
+        for (const view of datasetViews.values()) {
+          const index = view.items.findIndex((item) => item.id === id);
+          if (index < 0) continue;
+          const item = view.items[index];
+          const next = { ...item, updatedAt: item.updatedAt + 1 };
+          if (typeof body?.name === "string") next.name = body.name;
+          if (typeof body?.text === "string") {
+            if (body.text !== item.text) {
+              const staleBase =
+                body.baseVersion !== undefined &&
+                body.baseVersion !== item.version &&
+                item.text !== body.text;
+              next.version = staleBase ? item.version + 1 : item.version === 1 ? 1 : item.version;
+              if (!staleBase && body.baseVersion === undefined) next.version = item.version + 1;
+            }
+            next.text = body.text;
+          }
+          view.items[index] = next;
+          refreshStats(view);
+          return { ...next };
+        }
+        throw new PromptStudioRequestError(404, "Item not found");
+      }
+    ),
+    deleteItem: vi.fn(async (id: string) => {
+      for (const view of datasetViews.values()) {
+        const index = view.items.findIndex((item) => item.id === id);
+        if (index < 0) continue;
+        view.items.splice(index, 1);
+        refreshStats(view);
+        return;
+      }
+      throw new PromptStudioRequestError(404, "Item not found");
+    }),
     getPrompt: vi.fn(async (id: string) => {
       const view = views.get(id);
       if (!view) throw new PromptStudioRequestError(404, "Prompt not found");
@@ -287,6 +487,52 @@ export function fakePromptStudioTransport(
       views.delete(id);
     }),
     generate: vi.fn(async (id: string) => promptStudioCompletion({ id: "c-new", promptId: id, status: "queued" })),
+    createBatch: vi.fn(async (promptId: string, blockId: string) => {
+      const view = views.get(promptId);
+      if (!view) throw new PromptStudioRequestError(404, "Prompt not found");
+      const block = (view.messages ?? [])
+        .flatMap((message) => message.blocks)
+        .find((entry) => entry.id === blockId);
+      if (!block) throw new PromptStudioRequestError(404, "Block not found");
+      batchSeq += 1;
+      const batchId = `batch-${batchSeq}`;
+      const targets =
+        block.kind === "data"
+          ? (datasetViews.get(block.datasetId ?? "")?.items ?? []).map((item) => item.id)
+          : block.variants.map((variant) => variant.id);
+      const rows = targets.map((targetId, index) =>
+        promptStudioCompletion({
+          id: `${batchId}-c${index + 1}`,
+          promptId,
+          batchId,
+          status: "queued",
+          sent: [{ role: "user", text: targetId }],
+        })
+      );
+      const list = completionLists.get(promptId) ?? [];
+      list.unshift(...rows);
+      completionLists.set(promptId, list);
+      return { batchId, completions: rows.map((row) => ({ ...row })) };
+    }),
+    cancelBatch: vi.fn(async (batchId: string) => {
+      let cancelled = 0;
+      for (const [promptId, list] of completionLists.entries()) {
+        const next = list.map((row) => {
+          if (row.batchId !== batchId) return row;
+          if (row.status !== "queued" && row.status !== "running") return row;
+          cancelled += 1;
+          return { ...row, status: "cancelled" as const };
+        });
+        completionLists.set(promptId, next);
+      }
+      if (!cancelled) {
+        const known = [...completionLists.values()].some((list) =>
+          list.some((row) => row.batchId === batchId)
+        );
+        if (!known) throw new PromptStudioRequestError(404, "Batch not found");
+      }
+      return { cancelled };
+    }),
     listCompletions: vi.fn(async (promptId: string, page = 1, limit = 20) => {
       const rows = completionLists.get(promptId) ?? [];
       const start = (Math.max(1, page) - 1) * limit;

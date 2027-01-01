@@ -30,3 +30,6 @@ Variables (with its count), Evaluators (with its count) and Details
 
 `editor.component.spec.ts` proves C48, C50 and C51. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/editor/*.spec.ts'`.
+
+- Data blocks (spec 3): forwards `datasets` and `dataTexts` to both messages and re-emits
+  `addDataRequestEvent`, `openDatasetEvent`, `dataTextChange` and `executeAllEvent`.

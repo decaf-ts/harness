@@ -14,6 +14,7 @@
  * @property {string} tokens - the token count.
  * @property {string} actions - collapse, copy and menu controls of the header.
  * @property {string} body - the editor and its variant bar.
+ * @property {string} wrapLine - a prefix or suffix line of a data block.
  * @property {string} note - the placeholder of a data block (spec 3).
  * @property {string} modalBody - body of the rename and delete windows.
  */
@@ -26,6 +27,7 @@ export interface IHarnessPromptStudioBlockTheme {
   readonly tokens: string;
   readonly actions: string;
   readonly body: string;
+  readonly wrapLine: string;
   readonly note: string;
   readonly modalBody: string;
 }
@@ -40,6 +42,7 @@ export const harnessPromptStudioBlockTheme = {
   tokens: "ml-auto shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   actions: "flex shrink-0 items-center gap-0.5",
   body: "flex w-full min-w-0 flex-col gap-2",
+  wrapLine: "m-0 whitespace-pre-wrap break-words text-xs text-[var(--dcf-harness-fg-muted)]",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   modalBody: "flex w-full min-w-0 flex-col gap-3",
 } as const satisfies IHarnessPromptStudioBlockTheme;

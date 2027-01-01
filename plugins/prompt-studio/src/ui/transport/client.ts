@@ -5,9 +5,14 @@
 import { HarnessError } from "@decaf-ts/harness/shared";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import type {
+  PromptStudioBatchCancelView,
+  PromptStudioBatchView,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
+  PromptStudioDatasetView,
+  PromptStudioDeletedCount,
+  PromptStudioItemView,
   PromptStudioModelInfo,
   PromptStudioPromptPatch,
   PromptStudioPromptSummary,
@@ -69,6 +74,87 @@ export class PromptStudioClient {
     return this.request(
       "GET",
       `/prompt-studio/projects/${encodeURIComponent(projectId)}/datasets`
+    );
+  }
+
+  createDataset(projectId: string, name?: string): Promise<PromptStudioDatasetView> {
+    return this.request(
+      "POST",
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/datasets`,
+      name !== undefined ? { name } : {}
+    );
+  }
+
+  getDataset(id: string): Promise<PromptStudioDatasetView> {
+    return this.request("GET", `/prompt-studio/datasets/${encodeURIComponent(id)}`);
+  }
+
+  patchDataset(
+    id: string,
+    body: { name?: string; prefix?: string; suffix?: string }
+  ): Promise<PromptStudioDatasetView> {
+    return this.request(
+      "PATCH",
+      `/prompt-studio/datasets/${encodeURIComponent(id)}`,
+      body
+    );
+  }
+
+  async deleteDataset(id: string): Promise<void> {
+    await this.request("DELETE", `/prompt-studio/datasets/${encodeURIComponent(id)}`);
+  }
+
+  deleteDatasetItems(id: string): Promise<PromptStudioDeletedCount> {
+    return this.request(
+      "DELETE",
+      `/prompt-studio/datasets/${encodeURIComponent(id)}/items`
+    );
+  }
+
+  createItem(
+    datasetId: string,
+    body: { text?: string; name?: string } = {}
+  ): Promise<PromptStudioItemView> {
+    return this.request(
+      "POST",
+      `/prompt-studio/datasets/${encodeURIComponent(datasetId)}/items`,
+      body
+    );
+  }
+
+  /**
+   * Saves an item text or name. With `keepalive` the request survives the page unloading. The
+   * optional `baseVersion` lets the server keep both edits when another tab changed the item.
+   */
+  patchItem(
+    id: string,
+    body: { text?: string; name?: string; baseVersion?: number },
+    options: { keepalive?: boolean } = {}
+  ): Promise<PromptStudioItemView> {
+    return this.request(
+      "PATCH",
+      `/prompt-studio/items/${encodeURIComponent(id)}`,
+      body,
+      options
+    );
+  }
+
+  async deleteItem(id: string): Promise<void> {
+    await this.request("DELETE", `/prompt-studio/items/${encodeURIComponent(id)}`);
+  }
+
+  createBatch(promptId: string, blockId: string): Promise<PromptStudioBatchView> {
+    return this.request(
+      "POST",
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/batches`,
+      { blockId }
+    );
+  }
+
+  cancelBatch(batchId: string): Promise<PromptStudioBatchCancelView> {
+    return this.request(
+      "POST",
+      `/prompt-studio/batches/${encodeURIComponent(batchId)}/cancel`
     );
   }
 
@@ -201,6 +287,14 @@ export type PromptStudioTransport = Pick<
   | "listPrompts"
   | "createPrompt"
   | "listDatasets"
+  | "createDataset"
+  | "getDataset"
+  | "patchDataset"
+  | "deleteDataset"
+  | "deleteDatasetItems"
+  | "createItem"
+  | "patchItem"
+  | "deleteItem"
   | "getProjectVariables"
   | "putProjectVariables"
   | "updateProject"
@@ -209,6 +303,8 @@ export type PromptStudioTransport = Pick<
   | "duplicatePrompt"
   | "deletePrompt"
   | "generate"
+  | "createBatch"
+  | "cancelBatch"
   | "listCompletions"
   | "cancelCompletion"
   | "modelInfo"

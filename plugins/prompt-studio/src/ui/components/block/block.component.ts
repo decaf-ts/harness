@@ -41,9 +41,14 @@ import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
 import { estimateContent } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioBlock } from "../../../shared/contracts";
+import type {
+  PromptStudioBlock,
+  PromptStudioDatasetView,
+  PromptStudioItemView,
+} from "../../../shared/contracts";
 import { resolveVariables } from "../../../shared/compose";
 import { substituteTemplate } from "../../../shared/template";
+import { promptStudioTokenCount } from "../../../shared/tokens";
 import { DcfHarnessPromptStudioBlockMenuComponent } from "../block-menu/block-menu.component";
 import type { PromptStudioBlockMenuAction } from "../block-menu/block-menu.component";
 import { DcfHarnessPromptStudioVariantBarComponent } from "../variant-bar/variant-bar.component";
@@ -117,6 +122,10 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   readonly projectVariables = input<Record<string, string>>({});
   /** Head version number by variant id. */
   readonly versions = input<Record<string, number>>({});
+  /** Dataset of a data block, with its items and affix. */
+  readonly dataset = input<PromptStudioDatasetView | null>(null);
+  /** Latest item texts by item id, for a data block. */
+  readonly itemTexts = input<Record<string, string>>({});
   /** Whether the block is not editable (another prompt is being loaded). */
   readonly disabled = input(false);
   /** Whether the active variant text changed since the last save. */
@@ -154,6 +163,14 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   readonly saveAndAddEvent = output<void>();
   /** Emitted with a variable value changed in the popover. */
   readonly variableValueChange = output<IPromptStudioVariableChange>();
+  /** Emitted when the dataset link of a data block is pressed. */
+  readonly openDatasetEvent = output<string>();
+  /** Emitted with the text typed in the active item of a data block. */
+  readonly dataTextChange = output<{ itemId: string; value: string }>();
+  /** Emitted when another item chip of a data block is picked. */
+  readonly selectDataItemEvent = output<string>();
+  /** Emitted when "Execute for all variants" is chosen in the block menu. */
+  readonly executeAllEvent = output<void>();
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -201,8 +218,34 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     substituteTemplate(this.text(), this.values())
   );
 
+  /** Items of the data block's dataset in item order (top first). */
+  protected readonly datasetItems = computed<PromptStudioItemView[]>(() =>
+    [...(this.dataset()?.items ?? [])].sort(
+      (left, right) => left.order - right.order || left.id.localeCompare(right.id)
+    )
+  );
+
+  /** Latest text of the active item of a data block. */
+  protected readonly activeItemText = computed(() => {
+    const id = this.activeId();
+    const draft = this.itemTexts()[id];
+    if (draft !== undefined) return draft;
+    return this.datasetItems().find((item) => item.id === id)?.text ?? "";
+  });
+
+  /** Composed text of a data block: the dataset prefix, the item text and the suffix, literally. */
+  protected readonly dataComposedText = computed(() => {
+    const dataset = this.dataset();
+    if (!dataset) return "";
+    return `${dataset.prefix ?? ""}${this.activeItemText()}${dataset.suffix ?? ""}`;
+  });
+
   /** Estimated tokens of the composed block text. */
-  protected readonly tokens = computed(() => estimateContent(this.composedText()));
+  protected readonly tokens = computed(() =>
+    this.block().kind === "data"
+      ? promptStudioTokenCount(this.dataComposedText())
+      : estimateContent(this.composedText())
+  );
 
   /** Name shown in the header: its own, or `Block#` plus the first 6 characters of the id. */
   protected readonly blockLabel = computed(() => {
@@ -306,10 +349,32 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     this.activeVariable.set(variable);
   }
 
-  /** Emits the text typed in the active variant. */
+  /** Emits the text typed in the active variant or the active item of a data block. */
   protected handleText(value: string): void {
-    if (this.disabled() || this.block().kind !== "text") return;
+    if (this.disabled()) return;
+    if (this.block().kind === "data") {
+      this.dataTextChange.emit({ itemId: this.activeId(), value });
+      return;
+    }
     this.textChange.emit({ id: this.activeId(), value });
+  }
+
+  /** Makes another item of a data block active. */
+  protected selectDataItem(itemId: string): void {
+    if (this.disabled()) return;
+    this.selectDataItemEvent.emit(itemId);
+  }
+
+  /** Opens the dataset page of a data block. */
+  protected openDataset(): void {
+    const datasetId = this.block().datasetId;
+    if (datasetId) this.openDatasetEvent.emit(datasetId);
+  }
+
+  /** Name shown on an item chip: its own, else `Item N` by its place. */
+  protected itemLabel(item: PromptStudioItemView, index: number): string {
+    if (item.name && item.name.length) return item.name;
+    return this.translate.instant("harness.promptStudio.block.itemDefault", { number: index + 1 });
   }
 
   /** Adds an empty variant to the block, with a new id the owner creates. */
@@ -342,6 +407,10 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
     event.preventDefault();
     event.stopPropagation();
+    if (this.block().kind === "data") {
+      this.saveEvent.emit();
+      return;
+    }
     if (event.shiftKey) this.saveAndAddEvent.emit();
     else this.saveEvent.emit();
   }
@@ -373,6 +442,10 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     }
     if (action === "mute") {
       this.muteEvent.emit();
+      return;
+    }
+    if (action === "execute") {
+      this.executeAllEvent.emit();
       return;
     }
     if (action === "delete") {

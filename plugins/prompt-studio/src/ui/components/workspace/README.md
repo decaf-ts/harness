@@ -156,3 +156,20 @@ prompt-id scoping, move against delete, duplicate conflict text) and round 3 (on
 writer, own-entry removal and rewrite on save, replay of every entry with server-active recovery
 variants, kept entry on failed replay save). Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts' '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'`.
+
+## Datasets and data blocks (spec 3)
+
+- The workspace hosts the dataset page (`ngx-decaf-harness-prompt-studio-dataset`) at
+  `/studio/prompts/datasets/:datasetId` and the select dataset modal (`block.selectDataset*` texts,
+  `data-testid="prompt-studio-select-dataset-modal"`); dataset and data draft state lives in
+  `workspace/datasets.ts` (`PromptStudioDatasetDesk`), which owns the open dataset, the dataset
+  views of data blocks, edited item texts, their local backups and the batch actions.
+- Data blocks get their dataset from `ensureViews` of the open prompt document; editing an item
+  text in a data block saves it with `patchItem(id, { text, baseVersion })` in the same save queue
+  as the prompt document (Save, Generate and every leave flush it first).
+- "Execute for all variants" (`executeAllEvent`) saves the prompt then calls `createBatch`; live
+  batches show a cancel button (`data-testid="prompt-studio-cancel-batch-<batchId>"`) that calls
+  `cancelBatch` and refreshes the completion list. Completion updates still arrive through the
+  `PromptStudio` update source of the open prompt.
+- Renaming a dataset on its page refreshes the side menu list and the cached dataset views so data
+  blocks show the new name; deleting the open dataset clears the page and returns to the list.

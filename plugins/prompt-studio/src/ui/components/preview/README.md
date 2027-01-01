@@ -20,3 +20,7 @@ copy control.
 
 `preview.component.spec.ts` proves C46 and C47. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/preview/*.spec.ts'`.
+
+- Data blocks (spec 3): `datasets` (`PromptStudioDatasetView[]`) and `dataTexts` (drafts by item
+  id) let `composePrompt` wrap the latest item text with the dataset prefix and suffix literally,
+  without scanning `{{name}}` inside the item; a missing dataset/item composes empty.

@@ -46,6 +46,7 @@ import {
   input,
   model,
   signal,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
@@ -60,6 +61,7 @@ import { TranslateService } from "@ngx-translate/core";
 import { filter } from "rxjs";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { PROMPT_STUDIO_UPDATES } from "../../../shared/constants";
 import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
@@ -67,6 +69,8 @@ import type {
   PromptStudioCompletionView,
   PromptStudioCostTotal,
   PromptStudioDatasetSummary,
+  PromptStudioDatasetView,
+  PromptStudioItemView,
   PromptStudioMessage,
   PromptStudioParams,
   PromptStudioPromptSummary,
@@ -80,37 +84,39 @@ import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
+import { DcfHarnessPromptStudioDatasetComponent } from "../dataset/dataset.component";
 import { DcfHarnessPromptStudioEditorComponent } from "../editor/editor.component";
 import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.component";
 import type { IPromptStudioParamChange } from "../model-bar/theme";
 import { DcfHarnessPromptStudioPreviewComponent } from "../preview/preview.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 import {
-  mergePromptDocument,
-  type PromptStudioDocumentParts,
+  applyServerView,
   type PromptStudioMergeNotice,
 } from "./merge";
 import {
   promptStudioStorage,
-  readPromptBackups,
-  recoverBackupEntry,
+  replayPromptBackups,
+  writePromptDraftBackup,
   removePromptBackup,
   removePromptBackups,
-  sameDocumentParts,
-  writePromptBackup,
-  type IPromptStudioBackup,
 } from "./backup";
+import {
+  PromptStudioDatasetDesk,
+  type IPromptStudioDataRequest,
+} from "./datasets";
 import {
   cloneMessages,
   copyVariables,
   dirtyTextIds,
   documentDiffers,
-  documentTexts,
   draftFromView,
   hasUnsavedDocument,
   mergeQueuedPatch,
   pendingPatchOf,
   pruneDocumentTexts,
+  datasetIdFromAddress,
+  promptDocumentPatch,
   promptIdFromAddress,
   sameParamValue,
   type IPromptDraft,
@@ -139,6 +145,8 @@ import {
     DcfHarnessPromptStudioModelBarComponent,
     DcfHarnessPromptStudioEditorComponent,
     DcfHarnessPromptStudioCompletionCardComponent,
+    DcfHarnessModalComponent,
+    DcfHarnessPromptStudioDatasetComponent,
     DcfHarnessPromptStudioPreviewComponent,
   ],
   templateUrl: "./workspace.component.html",
@@ -185,6 +193,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly prompts = signal<PromptStudioPromptSummary[]>([]);
   protected readonly datasets = signal<PromptStudioDatasetSummary[]>([]);
   protected readonly selectedId = signal("");
+  /** Dataset page component, to flush and back up its drafts when leaving it. */
+  protected readonly datasetComponent = viewChild(DcfHarnessPromptStudioDatasetComponent);
   /** Prompt id whose draft is on screen; empty while no prompt is shown. */
   private readonly loadedId = signal("");
   /** Open prompt as the screen shows it: the server view with the local draft merged in. */
@@ -211,8 +221,26 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   );
   /** Variants whose draft text differs from the last saved text. */
   private readonly dirty = signal<Set<string>>(new Set());
-  /** Dirty variant ids, published to the editor so a block can ask to save when left. */
-  protected readonly dirtyVariants = computed<readonly string[]>(() => [...this.dirty()]);
+  /** Dirty variant and item ids, published to the editor so a block can ask to save when left. */
+  protected readonly dirtyVariants = computed<readonly string[]>(() => [
+    ...new Set<string>([...this.dirty(), ...this.datasetDesk.dirtyIds()]),
+  ]);
+  /** Dataset views as a list, for the editor and the preview. */
+  protected readonly datasetViewList = computed<PromptStudioDatasetView[]>(() =>
+    this.datasetDesk.list()
+  );
+  /** Variant and data item texts for the model bar estimate. */
+  protected readonly modelBarTexts = computed<Record<string, string>>(() => ({ ...this.drafts(), ...this.datasetDesk.drafts() }));
+  /** Batch ids of the open prompt that still have live completions. */
+  protected readonly liveBatches = computed<string[]>(() => {
+    const ids: string[] = [];
+    for (const row of this.completions()) {
+      if (!row.batchId) continue;
+      if (row.status !== "queued" && row.status !== "running") continue;
+      if (!ids.includes(row.batchId)) ids.push(row.batchId);
+    }
+    return ids;
+  });
   protected readonly completions = signal<PromptStudioCompletionView[]>([]);
   protected readonly totalCompletions = signal(0);
   /** Finished completions of the open prompt with no known price, counted by the server. */
@@ -239,14 +267,56 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   /** Sequence of merge notice rows, so their ids are stable. */
   private noticeSeq = 0;
   /** Id of this editor instance; it owns one backup entry per prompt. */
-  private readonly writerId = generateRandomValue(12);
+  protected readonly writerId = generateRandomValue(12);
+  /** Dataset page and data-block state of the workspace. */
+  protected readonly datasetDesk = new PromptStudioDatasetDesk({
+    transport: this.transport,
+    translate: this.translate,
+    router: this.router,
+    writerId: this.writerId,
+    actionError: this.actionError,
+    datasets: this.datasets,
+    projectId: () => this.projectId(),
+    datasetComponent: () => this.datasetComponent(),
+    promptId: () => this.selectedId(),
+    promptDraft: () => this.selectedDraft(),
+    leavePromptForDataset: () => this.leavePromptForDataset(),
+    applyDataBlock: (request, datasetId, firstItem) =>
+      this.applyDataBlock(request, datasetId, firstItem),
+    syncPrompt: () => this.syncSelected(),
+    savePrompt: () => this.save(),
+    loadCompletions: (promptId, page) => this.loadCompletions(promptId, page),
+    setCompletionPage: (page) => this.completionPage.set(page),
+  });
+  /** Dataset open on its page; empty while a prompt or the list is shown. */
+  protected readonly selectedDatasetId = this.datasetDesk.selectedDatasetId;
+  /** Dataset page view of the open dataset. */
+  protected readonly datasetView = this.datasetDesk.datasetView;
+  /** Whether the dataset of the address does not exist. */
+  protected readonly datasetNotFound = this.datasetDesk.datasetNotFound;
+  /** Item text drafts edited from data blocks, by item id. */
+  protected readonly dataDrafts = this.datasetDesk.drafts;
+  /** Pending request of a new data block: the message role and its place. */
+  protected readonly dataRequest = this.datasetDesk.request;
+  /** Dataset chosen in the select dataset window. */
+  protected readonly selectDatasetChoice = this.datasetDesk.choice;
+  /** Refusal shown in the select dataset window. */
+  protected readonly selectDatasetError = this.datasetDesk.selectError;
   /**
    * Leaves the page: writes the local backup of the unsaved document synchronously first, then
    * blocks while a save is in flight or when the backup could not be stored (quota), else sends
    * the pending edits with a keepalive request.
    */
   private readonly beforeUnload = (event: Event): void => {
+    if (this.selectedDatasetId()) {
+      const component = this.datasetComponent();
+      if (!component) return;
+      component.backupDraft();
+      component.sendOnLeave();
+      return;
+    }
     if (!this.selectedDraft()) return;
+    this.datasetDesk.backupDrafts();
     const backedUp = this.backupOpenDraft();
     if (!backedUp || this.saving()) {
       event.preventDefault();
@@ -254,6 +324,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       return;
     }
     this.sendOnLeave();
+    this.datasetDesk.sendOnLeave();
   };
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
@@ -270,18 +341,28 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.destroyRef.onDestroy(() => {
       this.stopUpdates?.();
       window.removeEventListener("beforeunload", this.beforeUnload);
+      if (this.selectedDatasetId()) {
+        this.datasetComponent()?.backupDraft();
+        void this.datasetComponent()?.flushPending();
+        return;
+      }
       const id = this.selectedId();
       if (!id || !this.selectedDraft()) return;
+      this.datasetDesk.backupDrafts();
       this.backupOpenDraft();
       void this.flushPending().then((ok) => {
-        if (ok) removePromptBackup(promptStudioStorage(), id, this.writerId);
+        if (ok) {
+          removePromptBackup(promptStudioStorage(), id, this.writerId);
+          this.datasetDesk.clearReplayedBackups();
+        }
       });
     });
     window.addEventListener("beforeunload", this.beforeUnload);
     const routePrompt = this.route?.snapshot?.paramMap?.get("promptId") ?? "";
+    const routeDataset = this.route?.snapshot?.paramMap?.get("datasetId") ?? "";
     const initial =
       routePrompt || promptIdFromAddress(this.router?.url ?? "") || this.promptId();
-    void this.start(initial);
+    void this.start(initial, routeDataset || datasetIdFromAddress(this.router?.url ?? ""));
     const router = this.router;
     if (router?.events?.pipe) {
       router.events
@@ -311,12 +392,18 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     state.messages = cloneMessages(messages);
     pruneDocumentTexts(state);
     this.syncSelected();
+    void this.datasetDesk.ensureViews(state.messages);
     // Every structural edit (add, mute, delete, rename, drag, variant change) saves by itself,
     // in the same serialized queue as the text saves, and is retried once after a stale 409 reload.
     void this.patch(id, null, { document: true, structural: true });
   }
 
   /** A new empty variant was added to a block. */
+  /** A data block asked for a dataset: opens the select dataset window. */
+  protected handleAddDataRequest(request: IPromptStudioDataRequest): void {
+    if (!this.switching()) this.datasetDesk.requestDataset(request);
+  }
+
   protected handleAddVariant(change: { blockId: string; variantId: string }): void {
     if (this.switching()) return;
     const state = this.selectedDraft();
@@ -404,7 +491,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   protected async handleProjectChange(projectId: string): Promise<void> {
     if (!projectId || projectId === this.projectId()) return;
+    if (this.selectedDatasetId() && !(await this.datasetDesk.leave())) return;
     const previous = this.selectedId();
+    this.datasetDesk.backupDrafts();
     this.backupOpenDraft();
     if (!(await this.flushPending())) return;
     if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
@@ -479,11 +568,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     return this.persistDraft();
   }
 
-  /** Writes the draft of the selected prompt, also used when leaving a prompt mid-load. */
+  /** Writes the draft of the selected prompt and the edited data item texts. */
   private async persistDraft(): Promise<boolean> {
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return false;
+    if (!(await this.datasetDesk.saveDrafts())) return false;
     return this.patch(id, null, { document: true });
   }
 
@@ -492,14 +582,6 @@ export class DcfHarnessPromptStudioWorkspaceComponent
    * prompt variables. One shape for every document save, so a variant or a text added locally
    * is always sent with the messages that hold it.
    */
-  private documentPatch(state: IPromptDraft): Record<string, unknown> {
-    return {
-      messages: cloneMessages(state.messages),
-      texts: documentTexts(state),
-      variables: copyVariables(state.variables),
-    };
-  }
-
   protected async handleNotes(change: { notes: string }): Promise<void> {
     if (this.switching()) return;
     const id = this.selectedId();
@@ -514,6 +596,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected async newPrompt(): Promise<void> {
     const projectId = this.projectId();
     if (!projectId) return;
+    if (!(await this.datasetDesk.leave())) return;
     if (!(await this.flushPending())) return;
     this.actionError.set(null);
     try {
@@ -536,6 +619,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     // Every open takes a ticket: while an earlier open waits for a pending save or a slow answer,
     // a newer click (Alpha, Beta, Alpha) is the one that stays on screen.
     const ticket = ++this.openToken;
+    if (this.selectedDatasetId()) {
+      const previousDataset = this.selectedDatasetId();
+      if (!(await this.datasetDesk.leave())) {
+        if (ticket === this.openToken) this.datasetDesk.navigate(previousDataset, true);
+        return false;
+      }
+      if (ticket !== this.openToken) return false;
+    }
     if (this.selectedId() && this.selectedId() !== id) {
       const previous = this.selectedId();
       this.backupOpenDraft();
@@ -560,6 +651,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       }
       this.applyBackups(id, view);
       this.syncSelected();
+      void this.datasetDesk.ensureViews(this.stateById.get(id)?.messages ?? view.messages ?? []);
       if (!options.fromRoute) this.navigateToPrompt(id);
       if (view.projectId && view.projectId !== this.projectId()) {
         this.projectId.set(view.projectId);
@@ -652,6 +744,21 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   /** Follows a change of the address: the open prompt always matches the URL. */
   private async followAddress(url: string): Promise<void> {
+    const datasetId = datasetIdFromAddress(url);
+    if (datasetId) {
+      if (datasetId === this.selectedDatasetId()) return;
+      void this.datasetDesk.open(datasetId, undefined, { fromRoute: true });
+      return;
+    }
+    if (this.selectedDatasetId()) {
+      const promptId = promptIdFromAddress(url);
+      if (promptId) {
+        void this.openPrompt(promptId, undefined, { fromRoute: true });
+        return;
+      }
+      void this.datasetDesk.leave();
+      return;
+    }
     const id = promptIdFromAddress(url);
     if (id === this.selectedId()) return;
     if (!id) {
@@ -687,12 +794,16 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     if (this.selectedId() === previous) this.clearSelection();
   }
 
-  private async start(routePrompt: string): Promise<void> {
+  private async start(routePrompt: string, routeDataset = ""): Promise<void> {
     this.loading.set(true);
     this.error.set(null);
     try {
       const projects = await this.transport.projects();
       this.projects.set(Array.isArray(projects) ? projects : []);
+      if (routeDataset) {
+        // Opened from the address: the default project loads under the not-found message.
+        if (await this.datasetDesk.open(routeDataset, undefined, { fromRoute: true })) return;
+      }
       if (routePrompt) {
         // Opened from the address: keep it as it is. When the prompt does not exist the
         // default project still loads under the not-found message.
@@ -902,7 +1013,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           // A document save is read from the current draft at send time, so it carries every
           // merge made by a reload (another tab's blocks) and the newest revision.
           const patch = queued.document
-            ? { ...queued.patch, ...this.documentPatch(state) }
+            ? { ...queued.patch, ...promptDocumentPatch(state) }
             : queued.patch;
           const sent: ISentPatch = {
             texts: patch["texts"] as Record<string, string> | undefined,
@@ -1099,84 +1210,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
-  /**
-   * Merges a server view into a draft. With `keepDrafts` the messages, texts and prompt variables
-   * merge three ways between the last server-confirmed snapshot (base), the local draft and the
-   * reloaded view: a side that did not change an item takes the other side's add, delete or edit,
-   * and both changed means local wins. With `keepFields` the dirty params, provider/model and notes
-   * also win.
-   */
+  /** Merges a server view into a draft and shows the conflicts resolved by keeping both sides. */
   private mergeServerView(
     state: IPromptDraft,
     view: PromptStudioPromptView,
     options: { keepDrafts: boolean; keepFields: boolean }
   ): void {
-    // A late answer carrying an older revision than the one already known is ignored: it must not
-    // show stale text over a newer server state.
-    if (
-      typeof view.revision === "number" &&
-      typeof state.revision === "number" &&
-      view.revision < state.revision
-    ) {
-      return;
-    }
-    const savedMessagesBefore = state.savedMessages;
-    const savedTextsBefore = state.savedTexts;
-    const savedVariablesBefore = state.savedVariables;
-    const serverMessages = cloneMessages(view.messages ?? []);
-    const serverTexts = copyVariables(view.texts ?? {});
-    const serverVariables = copyVariables(view.variables ?? {});
-    state.view = view;
-    state.revision = view.revision;
-
-    if (!options.keepDrafts) {
-      state.messages = serverMessages;
-      state.texts = serverTexts;
-      state.variables = serverVariables;
-    } else {
-      const merged = mergePromptDocument(
-        {
-          messages: savedMessagesBefore,
-          texts: savedTextsBefore,
-          variables: savedVariablesBefore,
-        },
-        { messages: state.messages, texts: state.texts, variables: state.variables },
-        { messages: serverMessages, texts: serverTexts, variables: serverVariables }
-      );
-      state.messages = merged.messages;
-      state.texts = merged.texts;
-      state.variables = merged.variables;
-      this.pushNotices(merged.notices);
-    }
-    state.savedMessages = serverMessages;
-    state.savedTexts = serverTexts;
-    state.savedVariables = serverVariables;
-    pruneDocumentTexts(state);
-
-    if (options.keepFields) {
-      const params: Record<string, unknown> = { ...((view.params ?? {}) as Record<string, unknown>) };
-      const dirtyParams = new Set<string>();
-      for (const key of state.dirtyParams) {
-        if (Object.prototype.hasOwnProperty.call(state.params, key)) params[key] = state.params[key];
-        else delete params[key];
-        dirtyParams.add(key);
-      }
-      state.params = params;
-      state.dirtyParams = dirtyParams;
-    } else {
-      state.params = { ...((view.params ?? {}) as Record<string, unknown>) };
-      state.dirtyParams = new Set();
-    }
-
-    if (!options.keepFields || !state.dirtyModel) {
-      state.provider = view.provider ?? "";
-      state.model = view.model ?? "";
-      state.dirtyModel = false;
-    }
-    if (!options.keepFields || !state.dirtyNotes) {
-      state.notes = view.notes ?? "";
-      state.dirtyNotes = false;
-    }
+    this.pushNotices(applyServerView(state, view, options));
   }
 
   /**
@@ -1184,9 +1224,11 @@ export class DcfHarnessPromptStudioWorkspaceComponent
    * the open prompt; a refused save keeps it open.
    */
   private async flushPending(): Promise<boolean> {
+    if (this.selectedDatasetId()) return this.datasetDesk.flush();
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return true;
+    if (!(await this.datasetDesk.saveDrafts())) return false;
     const pending = pendingPatchOf(state);
     if (!pending) return true;
     return this.patch(
@@ -1198,21 +1240,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   /** Writes this writer's backup entry of one prompt; returns `false` only when storage refuses. */
   private writeOwnBackup(id: string, state: IPromptDraft): boolean {
-    return writePromptBackup(promptStudioStorage(), {
-      promptId: id,
-      writerId: this.writerId,
-      baseRevision: state.revision,
-      base: {
-        messages: cloneMessages(state.savedMessages),
-        texts: copyVariables(state.savedTexts),
-        variables: copyVariables(state.savedVariables),
-      },
-      local: {
-        messages: cloneMessages(state.messages),
-        texts: copyVariables(state.texts),
-        variables: copyVariables(state.variables),
-      },
-    });
+    return writePromptDraftBackup(id, this.writerId, state);
   }
 
   /**
@@ -1240,81 +1268,17 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     return this.writeOwnBackup(id, state);
   }
 
-  /**
-   * Replays every backup entry of the prompt being opened over the fresh server view:
-   * server content equal to the entry's draft removes the entry; the server at the entry's base
-   * revision takes the draft (saved, then removed after acceptance); any other revision keeps the
-   * server document active and only adds the entry's changed texts as non-active recovery
-   * variants (re-adding a deleted block), shown as a notice and saved before the entry is removed.
-   * A refused replay save keeps the entry.
-   */
+  /** Replays the backup entries of the prompt being opened over the fresh server view. */
   private applyBackups(id: string, view: PromptStudioPromptView): boolean {
-    const storage = promptStudioStorage();
     const state = this.stateById.get(id);
     if (!state) return false;
-    const entries = readPromptBackups(storage, id);
-    if (!entries.length) return false;
-    const server: PromptStudioDocumentParts = {
-      messages: cloneMessages(view.messages ?? []),
-      texts: copyVariables(view.texts ?? {}),
-      variables: copyVariables(view.variables ?? {}),
-    };
-    const working: PromptStudioDocumentParts = {
-      messages: cloneMessages(server.messages),
-      texts: copyVariables(server.texts),
-      variables: copyVariables(server.variables),
-    };
-    const accepted: IPromptStudioBackup[] = [];
-    const notices: PromptStudioMergeNotice[] = [];
-    let changed = false;
-    let draftTaken = false;
-    for (const entry of entries) {
-      if (sameDocumentParts(entry.local, server)) {
-        removePromptBackup(storage, id, entry.writerId);
-        continue;
-      }
-      // Only one draft may become the document; a second one would silently replace the first.
-      if (entry.baseRevision === view.revision && !draftTaken) {
-        draftTaken = true;
-        working.messages = cloneMessages(entry.local.messages);
-        working.texts = copyVariables(entry.local.texts);
-        working.variables = copyVariables(entry.local.variables);
-        accepted.push(entry);
-        changed = true;
-        continue;
-      }
-      const recovered = recoverBackupEntry(entry, working, notices);
-      if (recovered === "added") {
-        changed = true;
-        accepted.push(entry);
-      } else if (recovered === "present") {
-        // Every changed text already exists among the variants. That may be a draft not saved
-        // yet, so the entry goes only after the save (or now, when there is nothing to save).
-        accepted.push(entry);
-      }
-    }
-    if (!changed) {
-      for (const entry of accepted) removePromptBackup(storage, id, entry.writerId);
-      return false;
-    }
-    state.view = view;
-    state.revision = view.revision;
-    state.messages = working.messages;
-    state.texts = working.texts;
-    state.variables = working.variables;
-    state.savedMessages = server.messages;
-    state.savedTexts = server.texts;
-    state.savedVariables = server.variables;
-    pruneDocumentTexts(state);
-    this.pushNotices(notices);
-    void this.patch(id, null, { document: true, structural: true }).then((ok) => {
-      if (ok) {
-        for (const entry of accepted) {
-          removePromptBackup(promptStudioStorage(), id, entry.writerId);
-        }
-      }
+    return replayPromptBackups({
+      id,
+      state,
+      view,
+      pushNotices: (notices) => this.pushNotices(notices),
+      patch: () => this.patch(id, null, { document: true, structural: true }),
     });
-    return true;
   }
 
   /**
@@ -1329,7 +1293,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     if (!pending) return;
     const body: Record<string, unknown> = {
       ...pending.patch,
-      ...(pending.document ? this.documentPatch(state) : {}),
+      ...(pending.document ? promptDocumentPatch(state) : {}),
       revision: state.revision,
     };
     try {
@@ -1365,6 +1329,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       }
       if (this.selectedId() === id) {
         this.syncSelected();
+        void this.datasetDesk.ensureViews(this.stateById.get(id)?.messages ?? view.messages ?? []);
         this.refreshStale(id);
       }
     } catch (error) {
@@ -1436,7 +1401,50 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.costTotals.set([]);
     this.stale.set(false);
     this.notFound.set(false);
+    this.datasetDesk.clearPromptData();
     this.updateSaving();
+  }
+
+  /** Backs up, flushes and clears the open prompt before a dataset page opens. */
+  private async leavePromptForDataset(): Promise<boolean> {
+    const previous = this.selectedId();
+    if (!previous) return true;
+    this.datasetDesk.backupDrafts();
+    this.backupOpenDraft();
+    if (!(await this.flushPending())) return false;
+    removePromptBackup(promptStudioStorage(), previous, this.writerId);
+    if (this.selectedId() === previous) this.clearSelection();
+    return true;
+  }
+
+  /** Adds the block a data block request asked for to the open draft and saves it. */
+  private async applyDataBlock(
+    request: IPromptStudioDataRequest,
+    datasetId: string,
+    firstItem: PromptStudioItemView | undefined
+  ): Promise<void> {
+    const promptId = this.selectedId();
+    const state = this.selectedDraft();
+    if (!promptId || !state) return;
+    const block = {
+      id: `block-${generateRandomValue()}`,
+      kind: "data" as const,
+      datasetId,
+      muted: false,
+      activeId: firstItem?.id ?? "item-unset",
+      variants: [],
+    };
+    const messages = cloneMessages(state.messages);
+    const target =
+      messages.find((message) => message.role === request.role) ??
+      (messages.push({ role: request.role, blocks: [] }), messages[messages.length - 1]);
+    if (request.index === null) target.blocks.push(block);
+    else target.blocks.splice(Math.max(0, Math.min(request.index, target.blocks.length)), 0, block);
+    state.messages = messages;
+    pruneDocumentTexts(state);
+    this.syncSelected();
+    void this.datasetDesk.ensureViews(messages);
+    await this.patch(promptId, null, { document: true, structural: true });
   }
 }
 

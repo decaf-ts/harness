@@ -20,6 +20,8 @@ import {
 } from "@angular/core";
 import {
   DcfButtonComponent,
+  DcfIconComponent,
+  DcfTooltipDirective,
   DcfInputFieldComponent,
   DcfListComponent,
   DcfSearchbarComponent,
@@ -52,9 +54,10 @@ import { DcfHarnessPromptStudioProjectSettingsComponent } from "../project-setti
 /** Rows asked of the library list at once: a side menu holds far fewer. */
 const PAGE_LIMIT = 1000;
 
-/** One open menu of a prompt row. */
+/** One open menu of a prompt or dataset row. */
 interface IRowMenu {
   readonly id: string;
+  readonly kind: "prompt" | "dataset";
   readonly title: string;
   readonly anchor: HTMLElement | null;
 }
@@ -72,6 +75,8 @@ interface IRowMenu {
     CommonModule,
     DcfButtonComponent,
     DcfHarnessMenuComponent,
+    DcfIconComponent,
+    DcfTooltipDirective,
     DcfHarnessModalComponent,
     DcfInputFieldComponent,
     DcfListComponent,
@@ -111,6 +116,8 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly datasets = input<readonly PromptStudioDatasetSummary[]>([]);
   /** The prompt open in the editor. */
   readonly selectedPromptId = input<string | null>(null);
+  /** The dataset open on its page. */
+  readonly selectedDatasetId = input<string | null>(null);
   /** Whether the lists are being read. */
   readonly loading = input(false);
   /** Read or action failure. */
@@ -124,14 +131,20 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly projectChange = output<string>();
   /** Emitted when New Prompt is pressed. */
   readonly newPromptEvent = output<void>();
+  /** Emitted when "+" beside Datasets is pressed. */
+  readonly newDatasetEvent = output<void>();
   /** Emitted when a prompt row is opened. */
   readonly openPromptEvent = output<string>();
+  /** Emitted when a dataset row is opened. */
+  readonly openDatasetEvent = output<string>();
   /** Emitted when Duplicate is chosen: the owner duplicates after its pending saves settle. */
   readonly duplicateEvent = output<string>();
   /** Emitted after a prompt was created, renamed or deleted. */
   readonly changedEvent = output<void>();
   /** Emitted with the prompt deleted. */
   readonly deletedEvent = output<string>();
+  /** Emitted with the dataset deleted. */
+  readonly deletedDatasetEvent = output<string>();
   /** Emitted after the project name or its variables were stored in the project panel. */
   readonly projectSavedEvent = output<{
     project?: ProjectView;
@@ -143,20 +156,26 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
 
   /** Text of the search field. */
   protected readonly search = signal("");
-  /** Prompt whose row menu is open. */
+  /** Prompt or dataset whose row menu is open. */
   protected readonly menu = signal<IRowMenu | null>(null);
-  /** Prompt of the menu opened last: the menu emits its close before its select. */
-  private readonly lastMenu = signal<{ id: string; title: string } | null>(null);
+  /** Row of the menu opened last: the menu emits its close before its select. */
+  private readonly lastMenu = signal<{ id: string; kind: "prompt" | "dataset"; title: string } | null>(
+    null
+  );
   /** Whether the rename window is open. */
   protected readonly renameOpen = signal(false);
   /** Name typed in the rename window. */
   protected readonly renameValue = signal("");
   /** Name refusals shown in the rename window. */
   protected readonly renameError = signal<string | null>(null);
-  /** Prompt being renamed. */
-  protected readonly renameTarget = signal<{ id: string } | null>(null);
-  /** Prompt whose delete window is open. */
-  protected readonly deleteTarget = signal<{ id: string; title: string } | null>(null);
+  /** Prompt or dataset being renamed. */
+  protected readonly renameTarget = signal<{ id: string; kind: "prompt" | "dataset" } | null>(null);
+  /** Prompt or dataset whose delete window is open. */
+  protected readonly deleteTarget = signal<{
+    id: string;
+    kind: "prompt" | "dataset";
+    title: string;
+  } | null>(null);
   /** Whether the delete window is open. */
   protected readonly deleteOpen = signal(false);
   /** Refusals shown in the delete window. */
@@ -221,12 +240,28 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   /** Whether the search leaves no dataset. */
   protected readonly noDatasets = computed(() => this.datasetRecords()[0].length === 0);
 
-  /** Rows of the open row menu. */
-  protected readonly menuItems = computed<IHarnessMenuItem[]>(() => [
-    { id: "rename", icon: "pencil", label: "harness.promptStudio.rename" },
-    { id: "duplicate", icon: "copy", label: "harness.promptStudio.duplicate" },
-    { id: "delete", icon: "trash", label: "harness.promptStudio.delete", danger: true, separatorBefore: true },
-  ]);
+  /** Rows of the open row menu: a prompt offers Duplicate, a dataset does not. */
+  protected readonly menuItems = computed<IHarnessMenuItem[]>(() => {
+    const kind = this.menu()?.kind ?? this.lastMenu()?.kind ?? "prompt";
+    const rename: IHarnessMenuItem = {
+      id: "rename",
+      icon: "pencil",
+      label: "harness.promptStudio.rename",
+    };
+    const remove: IHarnessMenuItem = {
+      id: "delete",
+      icon: "trash",
+      label: "harness.promptStudio.delete",
+      danger: true,
+      separatorBefore: true,
+    };
+    if (kind === "dataset") return [rename, remove];
+    return [
+      rename,
+      { id: "duplicate", icon: "copy", label: "harness.promptStudio.duplicate" },
+      { ...remove, separatorBefore: true },
+    ];
+  });
 
   private filtered<T extends { name: string }>(rows: readonly T[]): T[] {
     const term = this.search().trim().toLocaleLowerCase();
@@ -252,12 +287,14 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     if (!payload?.id) return;
     if (payload.name === "openEvent") {
       if (payload.kind === "prompt") this.openPromptEvent.emit(payload.id);
+      else if (payload.kind === "dataset") this.openDatasetEvent.emit(payload.id);
       return;
     }
-    if (payload.name === "menuEvent" && payload.kind === "prompt") {
+    if (payload.name === "menuEvent") {
+      const kind = payload.kind === "dataset" ? "dataset" : "prompt";
       const title = payload.title ?? "";
-      this.lastMenu.set({ id: payload.id, title });
-      this.menu.set({ id: payload.id, title, anchor: payload.anchor ?? null });
+      this.lastMenu.set({ id: payload.id, kind, title });
+      this.menu.set({ id: payload.id, kind, title, anchor: payload.anchor ?? null });
     }
   }
 
@@ -268,10 +305,13 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     this.lastMenu.set(null);
     if (!open) return;
     if (item.id === "rename") {
-      const summary = this.prompts().find((row) => row.id === open.id);
+      const summary =
+        open.kind === "dataset"
+          ? this.datasets().find((row) => row.id === open.id)
+          : this.prompts().find((row) => row.id === open.id);
       this.renameValue.set(summary?.name ?? open.title);
       this.renameError.set(null);
-      this.renameTarget.set({ id: open.id });
+      this.renameTarget.set({ id: open.id, kind: open.kind });
       this.renameOpen.set(true);
       return;
     }
@@ -280,7 +320,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       return;
     }
     if (item.id === "delete") {
-      this.deleteTarget.set({ id: open.id, title: open.title });
+      this.deleteTarget.set({ id: open.id, kind: open.kind, title: open.title });
       this.deleteError.set(null);
       this.deleteOpen.set(true);
     }
@@ -295,7 +335,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     this.renameValue.set(value === null || value === undefined ? "" : String(value));
   }
 
-  /** Confirms the rename of the chosen prompt. */
+  /** Confirms the rename of the chosen prompt or dataset. */
   protected async saveRename(): Promise<void> {
     const target = this.renameTarget();
     if (!target) return;
@@ -306,8 +346,12 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     }
     this.busy.set(true);
     try {
-      const current = await this.transport.getPrompt(target.id);
-      await this.transport.patchPrompt(target.id, { name, revision: current.revision });
+      if (target.kind === "dataset") {
+        await this.transport.patchDataset(target.id, { name });
+      } else {
+        const current = await this.transport.getPrompt(target.id);
+        await this.transport.patchPrompt(target.id, { name, revision: current.revision });
+      }
       this.renameOpen.set(false);
       this.renameTarget.set(null);
       this.changedEvent.emit();
@@ -327,17 +371,22 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     this.renameError.set(null);
   }
 
-  /** Confirms the delete of the chosen prompt. */
+  /** Confirms the delete of the chosen prompt or dataset. */
   protected async confirmDelete(): Promise<void> {
     const target = this.deleteTarget();
     if (!target) return;
     this.deleteError.set(null);
     this.busy.set(true);
     try {
-      await this.transport.deletePrompt(target.id);
+      if (target.kind === "dataset") {
+        await this.transport.deleteDataset(target.id);
+      } else {
+        await this.transport.deletePrompt(target.id);
+      }
       this.deleteOpen.set(false);
       this.deleteTarget.set(null);
-      this.deletedEvent.emit(target.id);
+      if (target.kind === "dataset") this.deletedDatasetEvent.emit(target.id);
+      else this.deletedEvent.emit(target.id);
       this.changedEvent.emit();
     } catch (error) {
       this.deleteError.set(

@@ -177,8 +177,8 @@ export async function listDatasets(
 
 /**
  * @description Create a dataset in a project
- * @summary A name absent from the body is generated (`Dataset N`, unique in the project); the
- * dataset starts with empty prefix and suffix.
+ * @summary A name absent from the body is generated (`Dataset N`, unique in the project); prefix
+ * and suffix start empty when absent.
  * @param {PromptStudioService} studio - owner of the tables.
  * @param {string} projectId - project id (404 when unknown).
  * @param {unknown} input - body with the optional `name`.
@@ -201,8 +201,8 @@ export async function createDataset(
       id: `dataset-${identifier()}`,
       projectId,
       name,
-      prefix: "",
-      suffix: "",
+      prefix: requested.prefix ?? "",
+      suffix: requested.suffix ?? "",
       createdAt: now,
       updatedAt: now,
     }),
@@ -367,7 +367,8 @@ export async function createItem(
         `A dataset keeps at most ${PROMPT_STUDIO_LIMITS.datasetItemsMax} items`
       );
     }
-    const order = items.length ? Math.min(...items.map((item) => item.order)) - 1 : 0;
+    const order =
+      body.order ?? (items.length ? Math.min(...items.map((item) => item.order)) - 1 : 0);
     const id = `item-${identifier()}`;
     const now = Date.now();
     const created = await studio.repo(PromptStudioItem).create(

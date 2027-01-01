@@ -20,6 +20,7 @@ import {
   fakePromptStudioTransport,
   projectView,
   promptStudioDataset,
+  promptStudioDatasetView,
   promptStudioPrompt,
   promptStudioSummary,
 } from "../../testing/fake-transport";
@@ -69,6 +70,10 @@ beforeEach(async () => {
   transport = fakePromptStudioTransport({
     projects: [projectView()],
     promptViews: { p1: { ...promptStudioSummary({ id: "p1", name: "Alpha", revision: 3 }), texts: {} } as never },
+    datasetViews: {
+      d1: promptStudioDatasetView({ id: "d1", name: "Tickets" }),
+      d2: promptStudioDatasetView({ id: "d2", name: "betaSet" }),
+    },
   });
   TestBed.configureTestingModule({
     imports: [DcfHarnessPromptStudioSideMenuComponent, DcfHarnessPromptStudioRowComponent],
@@ -207,5 +212,40 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     byTestId("prompt-studio-delete-confirm")!.querySelector<HTMLButtonElement>("button")!.click();
     await until(() => expect(transport["deletePrompt"]).toHaveBeenCalledWith("p1"));
     await until(() => expect(deleted).toEqual(["p1"]));
+  });
+
+  it("[C1] the + beside Datasets asks for a new dataset", () => {
+    const created: number[] = [];
+    fixture.componentInstance.newDatasetEvent.subscribe(() => created.push(1));
+    byTestId("prompt-studio-new-dataset")!.querySelector<HTMLButtonElement>("button")!.click();
+    expect(created).toEqual([1]);
+    expect(transport["createDataset"]).not.toHaveBeenCalled();
+  });
+
+  it("[C43] choosing Rename on a dataset row stores the new name through the transport", async () => {
+    const changed: number[] = [];
+    fixture.componentInstance.changedEvent.subscribe(() => changed.push(1));
+    const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Tickets")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="menu"] button')!.click();
+    fixture.detectChanges();
+    await until(() =>
+      expect(byTestId("prompt-studio-prompt-menu-rename")).not.toBeNull()
+    );
+    byTestId("prompt-studio-prompt-menu-rename")!.click();
+    fixture.detectChanges();
+    const renameInput = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-rename-input"] input'
+    )!;
+    await until(() => expect(renameInput.value).toBe("Tickets"));
+    renameInput.value = "Support";
+    renameInput.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    byTestId("prompt-studio-rename-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await until(() =>
+      expect(transport["patchDataset"]).toHaveBeenCalledWith("d1", { name: "Support" })
+    );
+    await until(() => expect(changed.length).toBe(1));
   });
 });

@@ -20,6 +20,9 @@
  * @property {string} pagerPage - page indicator of the completions.
  * @property {string} empty - empty column message.
  * @property {string} note - muted note.
+ * @property {string} datasetOption - one dataset row of the select dataset window.
+ * @property {string} datasetOptionActive - the chosen dataset row.
+ * @property {string} datasetCount - item count of a dataset row.
  */
 export interface IHarnessPromptStudioWorkspaceTheme {
   readonly root: string;
@@ -36,6 +39,9 @@ export interface IHarnessPromptStudioWorkspaceTheme {
   readonly pagerPage: string;
   readonly empty: string;
   readonly note: string;
+  readonly datasetOption: string;
+  readonly datasetOptionActive: string;
+  readonly datasetCount: string;
 }
 
 export const harnessPromptStudioWorkspaceTheme = {
@@ -55,4 +61,9 @@ export const harnessPromptStudioWorkspaceTheme = {
   pagerPage: "text-xs text-[var(--dcf-harness-fg-muted)]",
   empty: "flex min-h-48 flex-1 items-center justify-center p-6 text-sm text-[var(--dcf-harness-fg-muted)]",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
+  datasetOption:
+    "flex w-full min-w-0 items-center justify-between gap-2 rounded-md border border-transparent px-2 py-1.5 text-left text-sm text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+  datasetOptionActive:
+    "border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-bg-2)]",
+  datasetCount: "shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IHarnessPromptStudioWorkspaceTheme;
