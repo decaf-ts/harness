@@ -377,7 +377,7 @@ Proof: `npx vitest run tests/unit/structure/own-texts.test.ts`
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** none
+- **Dispatched:** Verifier (fresh sub-agent) at 26acfdbe7
 - **Boundary:** nothing closed
 - **Batch 1 (S1 core):** C1-C8 implemented: `LlmRequest` fields and OpenAI-completions wire fields, `supportedParameters` on core/adapters, protocol mapping for `responseFormat`/`webSearch`/`seed`/penalties (Anthropic JSON via open-object schema), `LlmCallGate` service with paused/archived and budget checks registered in `bootstrap.ts`; proofs core-llm, core-gate, providers-params, anthropic-json pass.
 - **Batch 2 (S2 plugin backend):** C9-C64 implemented in `plugins/prompt-studio`: seven closed tables and bundle registration, `prompt-studio` routes, `harness-prompt-studio` service (versions, datasets, evaluators, variables, models info), `harness-prompt-studio-runs` queue/gate/cancel/cost/recovery, per-project save and marking queue, and update source `PromptStudio`; proofs ps-models, ps-api, ps-run, ps-queue, ps-restart, ps-updates pass (57 tests); plugin structure test passes; no edits to `plugins/chat` or `plugins/workspaces`.
