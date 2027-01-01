@@ -18,7 +18,6 @@ import {
   PROVIDERS_PLUGIN,
   startFakeLlm,
   waitCompletion,
-  waitFor,
   type FakeLlm,
   type TestServer,
 } from "./prompt-studio-support";

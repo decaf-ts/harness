@@ -17,7 +17,6 @@ import {
   PROVIDERS_PLUGIN,
   readPrompt,
   startFakeLlm,
-  waitCompletion,
   waitFor,
   type FakeLlm,
   type TestServer,

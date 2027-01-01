@@ -42,8 +42,8 @@ describe("Prompt Studio evaluator restart recovery", () => {
 
   it("[C21] a server start sets every evaluation result left running to error with reason interrupted", async () => {
     const first = await boot();
-    let completionId = "";
-    let promptId = "";
+    let completionId!: string;
+    let promptId!: string;
     try {
       const created = await api(first.baseUrl, "POST", "/projects", {
         name: "Evaluator restart",
