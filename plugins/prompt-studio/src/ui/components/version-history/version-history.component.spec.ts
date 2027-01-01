@@ -4,6 +4,7 @@
  * control and text difference to the previous version through the library diff.
  */
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { I18nParser } from "@decaf-ts/for-angular";
 import {
   TranslateService,
@@ -94,6 +95,22 @@ describe("DcfHarnessPromptStudioVersionHistoryComponent", () => {
     const diffThree = dialog().querySelector('[data-testid="prompt-studio-version-diff-3"]')!;
     expect(diffTwo.querySelector("ngx-decaf-harness-git-artifact-diff")).not.toBeNull();
     expect(diffThree.querySelector("ngx-decaf-harness-git-artifact-diff")).not.toBeNull();
+    const diffInput = (testid: string): { previous: string; current: string } => {
+      const debug = fixture.debugElement.query(By.css(`[data-testid="${testid}"] ngx-decaf-harness-git-artifact-diff`));
+      const instance = debug.componentInstance as {
+        previous: () => string;
+        current: () => string;
+      };
+      return { previous: instance.previous(), current: instance.current() };
+    };
+    expect(diffInput("prompt-studio-version-diff-2")).toEqual({
+      previous: "first text",
+      current: "second text",
+    });
+    expect(diffInput("prompt-studio-version-diff-3")).toEqual({
+      previous: "second text",
+      current: "third text",
+    });
 
     dialog()
       .querySelector<HTMLElement>('[data-testid="prompt-studio-version-copy-2"] button, [data-testid="prompt-studio-version-copy-2"]')!

@@ -43,7 +43,10 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
 - Completions (spec 4): `src/backend/services/completions.ts` is the owner of the completion
   routes and their helpers (`listCompletions`, `ratingsForPrompt`, `getCompletion`,
   `patchCompletion`, `deleteCompletion`, `deletePromptCompletions`, `variantVersions`), called by
-  `PromptStudioService` and the controller. `GET /prompt-studio/prompts/:id/completions` takes
+  `PromptStudioService` and the controller. Every completion write (the run queue, start, finish,
+  cancel and the person's rating, archive and delete patches) runs in the per-completion queue
+  `PromptStudioService.withCompletionQueue`, so a rating or archive pressed on a running completion
+  never overwrites the run's final write and the run never drops the person's fields. `GET /prompt-studio/prompts/:id/completions` takes
   `page`, `limit` (1..100), `rating[]` (the four grades), `search` (output contains, ignoring
   case), `ref` (matches a `refs` segment) and `archived` (`true`/`false`); it returns the matching
   `rows`, `total` (matching), `allTotal` (every completion, archived included), `costs` and
@@ -59,20 +62,26 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `PromptStudioSource.emitPromptStudioChanged(promptId)` publishes a changed update with no piece;
   the open workspace re-reads completions and ratings on it.
 - UI (spec 4): `rating` (grade control; `rating/theme.ts` owns grade colours, card-edge tokens and
-  icons), `fragments` (frozen trail; popover role, text and marked variable values),
-  `prompt-dialog` (hash, frozen texts, output, counts, tokens, copy controls), `version-history`
-  (newest first, head current, copy, library artifact diff; loaded on open, stale answers dropped).
-  `completion-card` takes `mode` (`minimal | details | details-fragments`) and `format` (`text |
-  markdown`), applies the rating edge colour, draws JSON as a code block in both formats, collapses
-  its body and emits `ratedEvent`, `archiveEvent`, `restoreEvent`, `deleteEvent`. `variant-bar`
+  icons), `fragments` (frozen trail; popover role, text and marked variable values from the frozen
+  fragment `template` at their composed positions, unnamed blocks and variants frozen with the
+  editor's default names `Block#<short id>`, `Variant N`, `Item N`), `prompt-dialog` (hash, frozen
+  texts, output, counts, tokens, copy controls; texts wrap with no sideways scroll),
+  `version-history` (newest first, head current, copy, library artifact diff; loaded on open,
+  stale answers dropped). `completion-card` takes `mode` (`minimal | details | details-fragments`)
+  and `format` (`text | markdown`), applies the rating edge colour, draws JSON as a code block in
+  both formats, collapses its body and emits `ratedEvent`, `archiveEvent`, `restoreEvent`,
+  `deleteEvent`; its header, rating and footer wrap at 390 px. `variant-bar`
   receives `ratings` and shows a bar under each variant chip; History opens `version-history`.
   `block` receives `ratings` and `highlightRef`, emits `highlightEvent` with its active ref and
   shows item rating bars. `workspace` owns the filters (search, grades, highlight, archive view,
   clear), the mode/format choice in `localStorage` (`dcf-harness.prompt-studio.completion-mode`,
   `-format`), the matching/all totals, delete confirmations (cancel sends nothing; a `409` keeps
   the rows and shows the error in `prompt-studio-action-error`), archive/restore and rating
-  reloads. Empty states: "No completions yet" with no completion at all, no-match message plus
-  clear-filters control when filters match nothing.
+  reloads. List answers are kept in request order (late answers dropped) and an emptied last page
+  reloads the last page with rows. Empty states: "No completions yet" with no completion at all,
+  "Every completion is archived." with a Show archived control when the active list is empty only
+  because everything is archived, no-match message plus clear-filters control when filters match
+  nothing. Changing a block's active ref clears a highlight on the old ref.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
   `priceKnown`, `inputPerMillion`, `outputPerMillion`, `currency`) from
   `GET /prompt-studio/models/info` and never renders a key or address field; the picker is

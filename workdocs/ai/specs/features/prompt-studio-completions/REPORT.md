@@ -81,3 +81,47 @@ outputs; four new component READMEs plus updated completion-card, variant-bar, b
 editor and workspace READMEs; plugin README and AGENTS; PARITY entry for spec 4.
 
 Token report: not available (no token counters exposed to the delegate).
+
+## Verification fixes (fix round 1)
+
+Fixed all 5 major and 4 minor findings and the 4 test claims of `verification.md`; each find closed
+there with its test and walk evidence.
+
+- Finding 1: `PromptStudioCompletionDesk.load` keeps a request sequence; late answers of an earlier
+  search/filter are dropped. Test: page spec `[finding 1]`.
+- Finding 2: an empty page past the last page reloads the last page with rows. Test: page spec
+  `[finding 2]`.
+- Finding 3: `PromptStudioService.withCompletionQueue` is the shared per-completion queue for the
+  run writes and the rating/archive/delete patches; `patchCompletion`, `deleteCompletion`,
+  `deletePromptCompletions` and `deletePrompt` run inside it. Test: backend `[finding 3]` (forced
+  interleave with a held PATCH write; failed before the fix with the row stuck `running`).
+- Finding 4: `composePrompt` freezes editor default names (`Block#<short id>`, `Variant N`,
+  `Item N`); `block` shares `shortBlockId`. Tests: template unit test, fragments spec, walk.
+- Finding 5: workspace `syncHighlightRef` clears a highlight whose ref is no longer active in any
+  block and reloads without `ref`. Test: page spec `[finding 5]`, walk.
+- Finding 6: text fragments freeze their raw `template`; `substituteTemplateParts` marks only
+  composed positions (fallback marks a value only when it occurs once). Tests: unit, fragments spec.
+- Finding 7: `allArchived` empty state with "Show archived" (`prompt-studio-all-archived`, new
+  en/pt keys). Test: page spec `[finding 7]`.
+- Finding 8: card/rating hosts are block boxes with `min-width: 0`; header/actions/footer wrap at
+  390 px (walked at 390x844: document 390/390, section 316/316).
+- Finding 9: `ngx-decaf-harness-chat-code-block` gains `wrapLines` (wrap applies to `pre` and
+  `code`); `prompt-dialog` uses it (walked with an 882-char single-line text: pre 296/296).
+- Finding 10: C17 asserts diff inputs; C45 backend test sums archived costs; C48 page spec re-reads
+  ratings on an update; C51 verified with the expanded README grep of all four components.
+
+Gates (fix round): style change only, zero value changes to existing checks.
+- `npx tsc -p tsconfig.json --noEmit` and `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` -> 0
+- `npm --prefix harness-plugin-sdk run build` and `npm run build:plugins` -> 0
+- `./node_modules/.bin/eslint src plugins harness-plugin-sdk desktop/server` -> 0 errors (41 pre-existing warnings)
+- `npx eslint --quiet --config eslint.max-lines.js src plugins harness-plugin-sdk` -> 0
+- prompt-studio integration suite (13 files, 159 tests) -> pass, including `[finding 3]` and `[C45]`
+- prompt-studio unit tests + structure/own-texts/tags (9 files, 376 tests) -> pass
+- frontend specs (fragments, version-history, completion-card, rating, code-block, prompt-dialog, workspace, PromptStudioPage) -> pass (23 in PromptStudioPage including findings 1/2/5/7 and C48)
+- real-app walk (dev server, port 3096/4211, fresh home, mock LLM): findings 1, 2, 4, 5, 6, 8, 9
+  and the 390 px card/dialog verified; server stopped, temp screenshots deleted,
+  `environment.ts` restored.
+- Docs: component READMEs (fragments, block, completion-card, prompt-dialog, code-block), workspace
+  README, plugin `AGENTS.md`, `PARITY.md` and the Closed cells of `verification.md`.
+
+Token report: not available.
