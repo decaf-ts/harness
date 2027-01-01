@@ -253,7 +253,7 @@ Proof: run ps-evaluators | ✓ [C58]
 ## Handoff
 
 - **Settled mid-build:** none
-- **Dispatched:** none
+**Dispatched:** claudep implementer ps-s5-build (Build)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** not yet; checks written ahead of the build; screens are proven by component and page specs and the Evaluators tab is to be walked in the running app when the build runs
