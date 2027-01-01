@@ -24,6 +24,8 @@ tokens in/out, cost and relative time.
 - Amounts use `formatPromptStudioMoney`: a real non-zero cost never rounds to `$0.00` (a tiny cost
   keeps the digits it needs, e.g. `0.000045` shows `$0.000045`).
 - Every translated text and the relative time follow a language change without a reload.
+- The completion error is shown without the harness prefixes (`[ConnectionError][503] ...` shows
+  the text after the prefixes), through the same cleaner as the other refusals.
 
 ## Contract spec
 

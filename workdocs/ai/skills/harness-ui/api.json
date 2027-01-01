@@ -8329,11 +8329,6 @@
         "default": "\"\"",
         "required": false
       },
-      "completions": {
-        "type": "readonly PromptStudioCompletionView[]",
-        "default": "[]",
-        "required": false
-      },
       "costs": {
         "type": "readonly PromptStudioCost[]",
         "default": "[]",
@@ -8373,6 +8368,11 @@
         "type": "string",
         "default": "`dcf-harness-prompt-studio-details-${generateRandomValue()}`",
         "required": false
+      },
+      "unpricedCount": {
+        "type": "number",
+        "default": "0",
+        "required": false
       }
     },
     "outputs": {
@@ -8396,11 +8396,6 @@
       "className": {
         "type": "string",
         "default": "\"\"",
-        "required": false
-      },
-      "completions": {
-        "type": "readonly PromptStudioCompletionView[]",
-        "default": "[]",
         "required": false
       },
       "costs": {
@@ -8451,6 +8446,11 @@
       "uid": {
         "type": "string",
         "default": "`dcf-harness-prompt-studio-editor-${generateRandomValue()}`",
+        "required": false
+      },
+      "unpricedCount": {
+        "type": "number",
+        "default": "0",
         "required": false
       }
     },
@@ -8544,7 +8544,7 @@
         "type": "{ provider: string; model: string }"
       },
       "paramsChange": {
-        "type": "PromptStudioParams"
+        "type": "IPromptStudioParamChange"
       }
     },
     "internal": true

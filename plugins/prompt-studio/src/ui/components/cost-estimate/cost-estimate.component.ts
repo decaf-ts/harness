@@ -11,6 +11,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
@@ -31,6 +32,7 @@ import { estimateContent } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioModelInfo } from "../../../shared/contracts";
 import { formatPromptStudioEstimate, formatPromptStudioMoney } from "../../helpers/format";
+import { promptStudioLanguage } from "../../helpers/language";
 import {
   harnessPromptStudioCostEstimateTheme,
   type IHarnessPromptStudioCostEstimateTheme,
@@ -99,6 +101,9 @@ export class DcfHarnessPromptStudioCostEstimateComponent implements IDecafCompon
   protected readonly open = signal(false);
 
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  /** Active UI language; read by every amount so the text follows a language change. */
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
 
   /** Estimated input tokens, 4 characters per token. */
   readonly inputTokens = computed(() => estimateContent(this.text()));
@@ -144,7 +149,7 @@ export class DcfHarnessPromptStudioCostEstimateComponent implements IDecafCompon
   protected readonly rangeText = computed<string>(() => {
     const estimate = this.estimate();
     if (!estimate) return "";
-    const language = this.translate.currentLang ?? "";
+    const language = this.language();
     const min = formatPromptStudioEstimate(estimate.minTotal, estimate.currency, language);
     if (estimate.maxTotal === null) return min;
     const max = formatPromptStudioEstimate(estimate.maxTotal, estimate.currency, language);
@@ -158,11 +163,11 @@ export class DcfHarnessPromptStudioCostEstimateComponent implements IDecafCompon
 
   /** Writes an amount with estimate precision. */
   protected money(amount: number, currency: string): string {
-    return formatPromptStudioEstimate(amount, currency, this.translate.currentLang ?? "");
+    return formatPromptStudioEstimate(amount, currency, this.language());
   }
 
   /** Writes a price per 1M tokens. */
   protected pricePerMillion(price: number, currency: string): string {
-    return formatPromptStudioMoney(price, currency, this.translate.currentLang ?? "");
+    return formatPromptStudioMoney(price, currency, this.language());
   }
 }

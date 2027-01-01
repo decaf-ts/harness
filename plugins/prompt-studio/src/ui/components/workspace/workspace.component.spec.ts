@@ -5,7 +5,8 @@
  */
 import { EnvironmentInjector } from "@angular/core";
 import { TestBed, type ComponentFixture } from "@angular/core/testing";
-import { ActivatedRoute, Router } from "@angular/router";
+import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
+import { Subject } from "rxjs";
 import { I18nParser, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import {
   TranslateService,
@@ -17,6 +18,7 @@ import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import type { PromptStudioPromptView } from "../../../shared/contracts";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import type { FakePromptStudioTransport } from "../../testing/fake-transport";
@@ -56,6 +58,7 @@ interface IMountOptions {
   routePrompt?: string;
   prompts?: ReturnType<typeof promptStudioSummary>[];
   promptViews?: Record<string, ReturnType<typeof promptStudioPrompt>>;
+  fakeRouter?: { url: string; events: Subject<NavigationEnd> };
 }
 
 let routerNavigate: ReturnType<typeof vi.spyOn>;
@@ -76,12 +79,34 @@ async function mount(options: IMountOptions = {}): Promise<void> {
     },
   });
   const routePrompt = options.routePrompt ?? null;
+  const fake = options.fakeRouter;
   TestBed.configureTestingModule({
     imports: [DcfHarnessPromptStudioWorkspaceComponent, DcfHarnessPromptStudioRowComponent],
     providers: [
       provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
       { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
       { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => [] } },
+      ...(fake
+        ? [
+            {
+              provide: Router,
+              useValue: {
+                get url(): string {
+                  return fake.url;
+                },
+                events: fake.events,
+                navigate: vi.fn(async (commands: unknown[]) => {
+                  const url = `/${commands
+                    .map((command) => String(command).replace(/^\/+/, ""))
+                    .join("/")}`;
+                  fake.url = url;
+                  fake.events.next(new NavigationEnd(1, url, url));
+                  return true;
+                }),
+              },
+            },
+          ]
+        : []),
       {
         provide: ActivatedRoute,
         useValue: {
@@ -102,7 +127,9 @@ async function mount(options: IMountOptions = {}): Promise<void> {
     ],
   });
   NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
-  routerNavigate = vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
+  routerNavigate = fake
+    ? (TestBed.inject(Router).navigate as unknown as ReturnType<typeof vi.spyOn>)
+    : vi.spyOn(TestBed.inject(Router), "navigate").mockResolvedValue(true);
   translate();
   fixture = TestBed.createComponent(DcfHarnessPromptStudioWorkspaceComponent);
   document.body.appendChild(fixture.nativeElement);
@@ -469,12 +496,12 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         return { ...VIEW, revision: serverRevision, params: storedParams as never };
       });
       const instance = fixture.componentInstance as unknown as {
-        handleParamsChange(params: unknown): Promise<void>;
+        handleParamsChange(change: { key: string; value: unknown }): Promise<void>;
       };
       // Typing 4096 fast: one PATCH per keystroke with the same revision before the fix.
       await Promise.all(
         ["4", "40", "409", "4096"].map((digits) =>
-          instance.handleParamsChange({ maxTokens: Number(digits) })
+          instance.handleParamsChange({ key: "maxTokens", value: Number(digits) })
         )
       );
       fixture.detectChanges();
@@ -639,6 +666,208 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent).not.toContain(
         "[PromptStudioConflictError]"
       );
+    });
+
+    const BETA = promptStudioPrompt({
+      id: "p2",
+      name: "Beta",
+      revision: 1,
+      texts: { "sys-v1": "Beta system", "user-v1": "Beta user" },
+    });
+
+    const remountWithBeta = async (fakeRouter?: { url: string; events: Subject<NavigationEnd> }): Promise<void> => {
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+      await mount({
+        ...(fakeRouter ? { fakeRouter } : {}),
+        prompts: [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          promptStudioSummary({ id: "p2", name: "Beta", revision: 1, completionCount: 0 }),
+        ],
+        promptViews: { p1: VIEW, p2: BETA },
+      });
+    };
+
+    const delayedPatches = (
+      initial: PromptStudioPromptView
+    ): { stored: () => { params: Record<string, unknown>; texts: Record<string, string> } } => {
+      let revision = initial.revision;
+      let storedParams: Record<string, unknown> = {
+        ...((initial.params ?? {}) as Record<string, unknown>),
+      };
+      let storedTexts: Record<string, string> = { ...(initial.texts ?? {}) };
+      transport["patchPrompt"].mockImplementation(
+        async (id: string, patch: Record<string, unknown>) => {
+          const sentRevision = patch["revision"] as number;
+          await new Promise((resolve) => setTimeout(resolve, 35));
+          if (sentRevision !== revision) {
+            throw new PromptStudioRequestError(409, "stale revision");
+          }
+          revision += 1;
+          if (patch["params"] !== undefined) {
+            storedParams = { ...(patch["params"] as Record<string, unknown>) };
+          }
+          if (patch["texts"] !== undefined) {
+            storedTexts = { ...(patch["texts"] as Record<string, string>) };
+          }
+          return {
+            ...initial,
+            id,
+            revision,
+            params: storedParams as never,
+            texts: storedTexts,
+          };
+        }
+      );
+      return { stored: () => ({ params: storedParams, texts: storedTexts }) };
+    };
+
+    it("keeps one workspace whose title and fields match the address [N1]", async () => {
+      const events = new Subject<NavigationEnd>();
+      const router = { url: "/studio/prompts", events };
+      await remountWithBeta(router);
+      await openRow("Alpha");
+      expect(router.url).toBe("/studio/prompts/p1");
+      await openRow("Beta");
+      expect(router.url).toBe("/studio/prompts/p2");
+      await openRow("Alpha");
+      expect(router.url).toBe("/studio/prompts/p1");
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
+      expect(userField().value).toBe("User text");
+      expect(document.querySelectorAll('[data-testid="prompt-studio-workspace"]').length).toBe(1);
+      expect(document.querySelectorAll('[data-testid="prompt-studio-title"]').length).toBe(1);
+
+      // The address drives the screen: a navigation to Beta shows Beta even without a click.
+      router.url = "/studio/prompts/p2";
+      events.next(new NavigationEnd(2, router.url, router.url));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Beta");
+      }, 4000);
+      expect(userField().value).toBe("Beta user");
+      router.url = "/studio/prompts/p1";
+      events.next(new NavigationEnd(3, router.url, router.url));
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Alpha");
+      }, 4000);
+      expect(userField().value).toBe("User text");
+
+      router.url = "/studio/prompts";
+      events.next(new NavigationEnd(4, router.url, router.url));
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')).toBeNull();
+    });
+
+    it("keeps a parameter save addressed to its own prompt when another prompt opens at once [N2]", async () => {
+      await remountWithBeta();
+      await openRow("Alpha");
+      const patches: { id: string; patch: Record<string, unknown> }[] = [];
+      transport["patchPrompt"].mockImplementation(
+        async (id: string, patch: Record<string, unknown>) => {
+          await new Promise((resolve) => setTimeout(resolve, 60));
+          patches.push({ id, patch });
+          return id === "p1"
+            ? { ...VIEW, revision: 2, params: (patch["params"] as never) ?? VIEW.params }
+            : { ...BETA, revision: 2 };
+        }
+      );
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-maxTokens"] button')!.click();
+      fixture.detectChanges();
+      const field = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-param-input-maxTokens"] input'
+      )!;
+      field.value = "888";
+      field.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      await openRow("Beta");
+      await vi.waitFor(() => expect(patches.length).toBeGreaterThan(0), 4000);
+      expect(patches.every((entry) => entry.id === "p1")).toBe(true);
+      expect(
+        patches.some(
+          (entry) => (entry.patch["params"] as Record<string, unknown> | undefined)?.["maxTokens"] === 888
+        )
+      ).toBe(true);
+      expect(fixture.componentInstance["prompt"]()?.id).toBe("p2");
+      expect(fixture.componentInstance["prompt"]()?.params).toEqual({});
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain("Beta");
+    });
+
+    it("stores digits typed into a parameter in order with delayed saves [finding 1]", async () => {
+      await openRow("Alpha");
+      const saves = delayedPatches(VIEW);
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-maxTokens"] button')!.click();
+      fixture.detectChanges();
+      const field = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-param-input-maxTokens"] input'
+      )!;
+      for (const value of ["1", "12", "123", "1234", "12345"]) {
+        field.value = value;
+        field.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(saves.stored().params).toEqual({ maxTokens: 12345 });
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-stale"]')).toBeNull();
+      expect(fixture.componentInstance["prompt"]()?.params).toEqual({ maxTokens: 12345 });
+      expect(field.value).toBe("12345");
+    });
+
+    it("stores stop sequences typed with delayed saves [finding 1]", async () => {
+      await openRow("Alpha");
+      const saves = delayedPatches(VIEW);
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-stop"] button')!.click();
+      fixture.detectChanges();
+      const area = host().querySelector<HTMLTextAreaElement>(
+        '[data-testid="prompt-studio-param-input-stop"] textarea'
+      )!;
+      const text = "ENDING\nSTOPPING";
+      let typed = "";
+      for (const character of text) {
+        typed += character;
+        area.value = typed;
+        area.dispatchEvent(new Event("input"));
+        fixture.detectChanges();
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      }
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(saves.stored().params).toEqual({ stop: ["ENDING", "STOPPING"] });
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+      expect(area.value).toBe("ENDING\nSTOPPING");
+    });
+
+    it("keeps both Top P and Temperature when set within one round trip [finding 1]", async () => {
+      await openRow("Alpha");
+      const saves = delayedPatches(VIEW);
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-topP"] button')!.click();
+      fixture.detectChanges();
+      const topP = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-param-input-topP"] input'
+      )!;
+      topP.value = "0.5";
+      topP.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-temperature"] button')!.click();
+      fixture.detectChanges();
+      const temperature = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-param-input-temperature"] input'
+      )!;
+      temperature.value = "0.7";
+      temperature.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(saves.stored().params).toEqual({ topP: 0.5, temperature: 0.7 });
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+      expect(fixture.componentInstance["prompt"]()?.params).toEqual({ topP: 0.5, temperature: 0.7 });
     });
   });
 });

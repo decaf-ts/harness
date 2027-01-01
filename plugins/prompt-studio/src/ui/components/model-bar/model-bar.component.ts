@@ -3,10 +3,12 @@
  * @description Model and parameter bar of the Prompt Studio prompt editor.
  * @summary Offers the models of the provider list (CLI providers left out) through the chat model
  * selector with the shared favourites, edits every parameter the chosen protocol takes, keeps a
- * stored parameter the new model does not take (a protocol parameter or a stored reasoning
- * effort the new model does not offer) but marks it as not sent, shows the JSON mode notice,
- * shows the input and output price per 1M tokens of the chosen model (or price unknown) and the
- * cost estimate per completion. The parameter panel closes on Escape and on a click outside it.
+ * stored parameter the new model does not take (a protocol parameter, a stored reasoning effort
+ * the new model does not offer or a temperature above the protocol `maxTemperature`) but marks
+ * it as not sent, shows the JSON mode notice, shows the input and output price per 1M tokens of
+ * the chosen model (or price unknown) and the cost estimate per completion. A parameter edit is
+ * emitted as `{ key, value }` so the owner merges it into its draft. The parameter panel closes on
+ * Escape and on a click outside it.
  */
 import {
   ChangeDetectionStrategy,
@@ -59,6 +61,7 @@ import {
   harnessPromptStudioModelBarSelectorTheme,
   harnessPromptStudioModelBarTheme,
   type IHarnessPromptStudioModelBarTheme,
+  type IPromptStudioParamChange,
   type PromptStudioParamKey,
 } from "./theme";
 
@@ -152,7 +155,8 @@ export class DcfHarnessPromptStudioModelBarComponent {
   readonly variables = input<PromptStudioVariables>({});
 
   readonly modelChange = output<{ provider: string; model: string }>();
-  readonly paramsChange = output<PromptStudioParams>();
+  /** One parameter edit: `{ key, value }`, merged into the owner's draft by key. */
+  readonly paramsChange = output<IPromptStudioParamChange>();
 
   private readonly providersApi = inject(HARNESS_PROVIDERS_API);
   private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
@@ -243,6 +247,13 @@ export class DcfHarnessPromptStudioModelBarComponent {
         }
         continue;
       }
+      if (def.key === "temperature") {
+        const max = info.maxTemperature ?? 2;
+        if (typeof value === "number" && value > max) {
+          out.push({ key: def.key, value: this.textOf(def, value) });
+        }
+        continue;
+      }
       const requestName = this.requestNameFor(def.key);
       if (!requestName || supported.has(requestName)) continue;
       out.push({ key: def.key, value: this.textOf(def, value) });
@@ -260,6 +271,12 @@ export class DcfHarnessPromptStudioModelBarComponent {
       if (value === undefined) continue;
       if (key === "reasoningEffort") {
         if (info && !info.efforts.includes(String(value))) continue;
+        out[key] = value;
+        continue;
+      }
+      if (key === "temperature") {
+        const max = info?.maxTemperature ?? 2;
+        if (info && typeof value === "number" && value > max) continue;
         out[key] = value;
         continue;
       }
@@ -543,17 +560,10 @@ export class DcfHarnessPromptStudioModelBarComponent {
   }
 
   private updateParam(key: PromptStudioParamKey, value: unknown): void {
-    // Stored parameters the chosen model does not take are kept: the patch carries them back
-    // unchanged and the model bar still marks them as not sent.
-    const next: Record<string, unknown> = {
-      ...(this.params() as Record<string, unknown>),
-    };
-    if (value === undefined || value === null || value === "") {
-      delete next[key];
-    } else {
-      next[key] = value;
-    }
-    this.paramsChange.emit(next as PromptStudioParams);
+    // Only the edited key is emitted; the owner merges it into the draft. Stored parameters the
+    // chosen model does not take stay untouched in the owner's draft and are still marked not sent.
+    const normalized = value === undefined || value === null || value === "" ? undefined : value;
+    this.paramsChange.emit({ key, value: normalized });
   }
 
   private requestNameFor(key: PromptStudioParamKey): string | undefined {

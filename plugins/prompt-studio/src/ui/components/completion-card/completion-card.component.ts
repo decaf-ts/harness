@@ -31,6 +31,7 @@ import {
   promptStudioDuration,
   promptStudioTokensPerSecond,
 } from "../../helpers/format";
+import { promptStudioErrorMessage } from "../../helpers/error";
 import { promptStudioLanguage } from "../../helpers/language";
 import {
   harnessPromptStudioCompletionCardTheme,
@@ -176,6 +177,12 @@ export class DcfHarnessPromptStudioCompletionCardComponent
       return this.translate.instant("harness.promptStudio.completion.priceUnknown");
     }
     return this.translate.instant("harness.promptStudio.completion.none");
+  });
+
+  /** Error text without the internal class and status prefixes (`[ConnectionError][503] ...`). */
+  protected readonly errorText = computed<string>(() => {
+    const error = this.completion().error;
+    return typeof error === "string" ? promptStudioErrorMessage(error, "") : "";
   });
 
   /** Relative time of the completion. */

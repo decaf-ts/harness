@@ -208,11 +208,16 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
       fixture.detectChanges();
     });
     const emitted: PromptStudioParams[] = [];
-    fixture.componentInstance.paramsChange.subscribe((event) => {
-      emitted.push(event);
-      fixture.componentRef.setInput("params", event);
+    let draft: PromptStudioParams = { webSearch: { contextSize: "high" }, temperature: 0.6 };
+    const applyChange = (change: { key: string; value: unknown }): void => {
+      draft = { ...draft };
+      if (change.value === undefined) delete (draft as Record<string, unknown>)[change.key];
+      else (draft as Record<string, unknown>)[change.key] = change.value;
+      emitted.push(draft);
+      fixture.componentRef.setInput("params", draft);
       fixture.detectChanges();
-    });
+    };
+    fixture.componentInstance.paramsChange.subscribe(applyChange);
     host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
     fixture.detectChanges();
     const target = [...host.querySelectorAll<HTMLElement>("[data-model-id]")].find(
@@ -248,9 +253,13 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     const fixture = await mount();
     const host = fixture.nativeElement as HTMLElement;
     const changes: PromptStudioParams[] = [];
-    fixture.componentInstance.paramsChange.subscribe((event) => {
-      changes.push(event);
-      fixture.componentRef.setInput("params", event);
+    let draft: PromptStudioParams = {};
+    fixture.componentInstance.paramsChange.subscribe((change: { key: string; value: unknown }) => {
+      draft = { ...draft };
+      if (change.value === undefined) delete (draft as Record<string, unknown>)[change.key];
+      else (draft as Record<string, unknown>)[change.key] = change.value;
+      changes.push(draft);
+      fixture.componentRef.setInput("params", draft);
       fixture.detectChanges();
     });
 
@@ -380,7 +389,13 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     });
     const host = fixture.nativeElement as HTMLElement;
     const changes: PromptStudioParams[] = [];
-    fixture.componentInstance.paramsChange.subscribe((event) => changes.push(event));
+    let draft: PromptStudioParams = {};
+    fixture.componentInstance.paramsChange.subscribe((change: { key: string; value: unknown }) => {
+      draft = { ...draft };
+      if (change.value === undefined) delete (draft as Record<string, unknown>)[change.key];
+      else (draft as Record<string, unknown>)[change.key] = change.value;
+      changes.push(draft);
+    });
     host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-chip-temperature"] button')!.click();
     fixture.detectChanges();
     expect(byTestId(host, "prompt-studio-param-range-temperature")!.textContent).toContain("0 to 1");
@@ -391,6 +406,25 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     field.value = "5";
     field.dispatchEvent(new Event("input"));
     expect(changes.at(-1)).toEqual({ temperature: 1 });
+  });
+
+  it("marks a stored temperature above the protocol max as not sent and omits it [C84]", async () => {
+    const fixture = await mount({
+      params: { temperature: 1.5, maxTokens: 100 },
+      info: () =>
+        info({
+          protocol: "anthropic-messages",
+          maxTemperature: 1,
+          supportedParameters: ["responseFormat"],
+        }),
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const badge = byTestId(host, "prompt-studio-not-sent-temperature");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toContain("1.5");
+    expect(badge!.textContent).toContain("not sent");
+    expect(byTestId(host, "prompt-studio-chip-temperature")!.textContent).toContain("1.5");
+    expect(fixture.componentInstance["effectiveParams"]()).toEqual({ maxTokens: 100 });
   });
 
   it("shows no chip for a parameter the protocol does not take and does not send it [C86]", async () => {

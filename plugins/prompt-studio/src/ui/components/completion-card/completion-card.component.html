@@ -38,9 +38,9 @@
       completion().output
     }}</pre>
   }
-  @if (completion().error) {
+  @if (errorText()) {
     <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-completion-error">{{
-      completion().error
+      errorText()
     }}</p>
   }
 

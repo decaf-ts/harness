@@ -15,6 +15,7 @@ import {
 import { en as appEn } from "@harness/testing/catalogs";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import pluginPt from "../../i18n/pt.json";
 import type { PromptStudioModelInfo } from "../../../shared/contracts";
 import { formatPromptStudioEstimate } from "../../helpers/format";
 import { DcfHarnessPromptStudioCostEstimateComponent } from "./cost-estimate.component";
@@ -115,6 +116,27 @@ describe("DcfHarnessPromptStudioCostEstimateComponent", () => {
     expect(range).toContain(formatPromptStudioEstimate((1 * 0.1 + 1 * 0.2) / 1_000_000, "USD", "en"));
     expect(range).toContain("0.0000003");
     expect(range).not.toMatch(/\$0\.00\b/);
+  });
+
+  it("writes the estimate with the same money formatter as the prices in Portuguese", () => {
+    const fixture = mount({
+      info: info({ inputPerMillion: 0.1, outputPerMillion: 0.2, currency: "USD" }),
+      text: "a".repeat(4),
+      maxTokens: undefined,
+    });
+    const service = TestBed.inject(TranslateService);
+    const base = appEn as unknown as { harness?: Record<string, unknown> };
+    service.setTranslation("pt", {
+      ...(appEn as object),
+      harness: { ...(base.harness ?? {}), ...pluginPt.harness },
+    });
+    service.use("pt");
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const range = byTestId(host, "prompt-studio-cost-estimate-range")!.textContent ?? "";
+    expect(range).toContain(formatPromptStudioEstimate((1 * 0.1 + 1 * 0.2) / 1_000_000, "USD", "pt"));
+    expect(range).toContain("US$");
+    expect(range).not.toContain("$0.");
   });
 
   it("opens the breakdown with context cost, minimum and maximum totals and the notes [C93]", () => {

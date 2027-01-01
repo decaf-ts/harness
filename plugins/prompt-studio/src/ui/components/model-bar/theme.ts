@@ -17,6 +17,20 @@ export type PromptStudioParamKey =
   | "stop";
 
 /**
+ * @description One parameter edit emitted by the model bar
+ * @summary The owner merges the key into its draft; `undefined` removes the parameter. The value
+ * is never built from the `params` input, so edits made before the server answers do not overwrite
+ * each other.
+ * @interface IPromptStudioParamChange
+ * @property {PromptStudioParamKey} key - the parameter edited.
+ * @property {unknown} value - the new value, or `undefined` to remove the parameter.
+ */
+export interface IPromptStudioParamChange {
+  readonly key: PromptStudioParamKey;
+  readonly value: unknown;
+}
+
+/**
  * @description Class slots of the model bar
  * @interface IHarnessPromptStudioModelBarTheme
  * @property {string} root - the column.

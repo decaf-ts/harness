@@ -9,7 +9,10 @@ No form field for a key, address or URL exists here.
 
 - Inputs: `provider`, `model`, `params` (`PromptStudioParams`), `messages`, `texts` and
   `variables` (for the input estimate of the cost estimate), plus the component contract inputs.
-- Outputs: `modelChange` `{ provider, model }`, `paramsChange` `PromptStudioParams`.
+- Outputs: `modelChange` `{ provider, model }`, `paramsChange` `IPromptStudioParamChange`
+  (`{ key, value }`; `value: undefined` removes the parameter). Only the edited key is emitted so the
+  owner merges it into its draft by key; the bar never rebuilds the parameter object from its `params`
+  input.
 - Public computed for the owner and specs: `chatModels`, `effectiveParams`, `notSent`.
 
 ## Behaviour contracts
@@ -31,9 +34,10 @@ No form field for a key, address or URL exists here.
   chat composer default opens upward and would clip at the top of the Prompt Studio page.
 - **Do not regress:** a stored parameter the chosen model does not take stays in the input, is
   listed as not sent, and `effectiveParams` omits it from the request. That includes a stored
-  `reasoningEffort` the chosen model does not offer (`info.efforts` lacks it): it shows in the
-  not-sent row and is left out of `effectiveParams`. `paramsChange` starts from the full stored
-  `params` so editing another parameter keeps the untaken stored value in the patch.
+  `reasoningEffort` the chosen model does not offer (`info.efforts` lacks it) and a stored
+  `temperature` above the protocol `maxTemperature` (1 on `anthropic-messages`): both show in the
+  not-sent row and are left out of `effectiveParams`. Stored parameters the model does not take
+  stay in the owner's draft because the bar emits only the edited key.
 - The parameter panel closes on Escape and on a click outside the model bar; a click inside the
   panel keeps it open.
 - The chat model selector is mounted with `[showPanelSettings]="false"`: the picker shows models

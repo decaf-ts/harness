@@ -161,26 +161,19 @@ export class AppRoutes {
       import("./pages/prompt-studio/PromptStudioPage").then(
         (m) => m.PromptStudioPage
       ),
+    // One page for every prompt of the address: the children only match it, so the workspace
+    // stays mounted between `/studio/prompts` and `/studio/prompts/:promptId` and follows the
+    // address itself. A second route for the prompt would mount another workspace per navigation.
+    loadComponent: () =>
+      import("@decaf-ts/for-angular").then((m) => m.DcfPageComponent),
     isCrud: false,
     title: "menu.promptStudio",
-    page: { fullscreen: true, card: "blank" },
+    data: { fullscreen: true, card: "blank", route: "/studio/prompts" },
     menu: { label: "menu.promptStudio", icon: "ti-prompt" },
+    children: [{ path: "", pathMatch: "full" }, { path: ":promptId" }],
   })
   @uicanactivate(promptStudioGuard)
   promptStudio!: IDcfUiRouteConfig;
-
-  @uipage<DcfPageComponent>({
-    path: "studio/prompts/:promptId",
-    model: () =>
-      import("./pages/prompt-studio/PromptStudioPage").then(
-        (m) => m.PromptStudioPage
-      ),
-    isCrud: false,
-    title: "menu.promptStudio",
-    page: { fullscreen: true, card: "blank" },
-  })
-  @uicanactivate(promptStudioGuard)
-  promptStudioItem!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({
     path: "studio/workflows/:workflowId",

@@ -5,11 +5,15 @@
  * @summary Owns the page state: loads the projects (opening project `default` when none is
  * chosen), lists the prompts and datasets of the chosen project, creates, opens, saves and
  * deletes prompts, patches model and parameters, starts a completion and follows the update
- * source `PromptStudio` of the open prompt. Saves are serialized and coalesced, so the latest
- * value always wins and text typed while a save is in flight is kept. A `409` stale revision
- * reloads the prompt and keeps the typed text in the field. Opening another prompt flushes
- * pending text first, and the address follows the open prompt (`/studio/prompts/:promptId`).
- * An unknown or deleted prompt shows a not-found state with the default project loaded.
+ * source `PromptStudio` of the open prompt. One owner keeps the local draft and the save queue of
+ * every prompt id (texts, params, provider/model and notes): edits merge into the draft, the
+ * screen reads the draft, one PATCH per prompt runs at a time addressed to that prompt id with
+ * its latest revision, and a server answer updates the revision without overwriting a field
+ * changed since the request was sent. A `409` stale revision reloads the prompt and keeps the
+ * typed text in the field. Opening another prompt flushes pending text first. The workspace
+ * follows the address (`/studio/prompts/:promptId`) on every navigation, so what is shown always
+ * matches the URL and only one workspace stays mounted. An unknown or deleted prompt shows a
+ * not-found state with the default project loaded.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -23,7 +27,8 @@ import {
   model,
   signal,
 } from "@angular/core";
-import { ActivatedRoute, Router } from "@angular/router";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
+import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import {
   DcfButtonComponent,
   DcfTranslatePipe,
@@ -32,6 +37,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
+import { filter } from "rxjs";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
@@ -54,6 +60,7 @@ import {
   PROMPT_STUDIO_SYSTEM_DRAFT_ID,
 } from "../editor/editor.component";
 import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.component";
+import type { IPromptStudioParamChange } from "../model-bar/theme";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 import {
   harnessPromptStudioWorkspaceTheme,
@@ -122,7 +129,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly prompts = signal<PromptStudioPromptSummary[]>([]);
   protected readonly datasets = signal<PromptStudioDatasetSummary[]>([]);
   protected readonly selectedId = signal("");
+  /** Open prompt as the screen shows it: the server view with the local draft merged in. */
   protected readonly prompt = signal<PromptStudioPromptView | null>(null);
+  /** Draft texts of the open prompt by variant id. */
   protected readonly drafts = signal<Record<string, string>>({});
   /** Variants typed since the last save or reload. */
   private readonly dirty = signal<Set<string>>(new Set());
@@ -141,9 +150,10 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly actionError = signal<string | null>(null);
 
   private stopUpdates: (() => void) | null = null;
-  private queued: { patch: Record<string, unknown>; drafts?: Record<string, string> } | null = null;
-  private waiters: Array<(ok: boolean) => void> = [];
-  private flushing = false;
+  /** Draft of every prompt id this screen has opened. */
+  private readonly stateById = new Map<string, IPromptDraft>();
+  /** Save queue of every prompt id with a PATCH in flight or waiting. */
+  private readonly queues = new Map<string, IPatchQueue>();
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
   protected readonly costs = computed<PromptStudioCost[]>(() =>
@@ -158,13 +168,27 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => this.stopUpdates?.());
     const routePrompt = this.route?.snapshot?.paramMap?.get("promptId") ?? "";
-    void this.start(routePrompt || this.promptId());
+    const initial =
+      routePrompt || promptIdFromAddress(this.router?.url ?? "") || this.promptId();
+    void this.start(initial);
+    const router = this.router;
+    if (router?.events?.pipe) {
+      router.events
+        .pipe(
+          filter((event): event is NavigationEnd => event instanceof NavigationEnd),
+          takeUntilDestroyed(this.destroyRef)
+        )
+        .subscribe((event) => this.followAddress(event.urlAfterRedirects));
+    }
   }
 
   /** Text of one variant changed in the editor. */
   protected handleTextChange(change: { id: string; value: string }): void {
-    this.drafts.update((current) => ({ ...current, [change.id]: change.value }));
-    this.dirty.update((current) => new Set(current).add(change.id));
+    const state = this.selectedDraft();
+    if (!state) return;
+    state.texts[change.id] = change.value;
+    state.dirtyTexts.add(change.id);
+    this.syncSelected();
   }
 
   protected async handleProjectChange(projectId: string): Promise<void> {
@@ -182,6 +206,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   protected handleDeleted(id: string): void {
     this.prompts.update((rows) => rows.filter((row) => row.id !== id));
+    this.stateById.delete(id);
+    this.queues.delete(id);
     if (this.selectedId() === id) {
       this.clearSelection();
       this.clearAddress();
@@ -189,21 +215,41 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected async handleModelChange(change: { provider: string; model: string }): Promise<void> {
-    await this.patch({ provider: change.provider, model: change.model });
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    state.provider = change.provider;
+    state.model = change.model;
+    state.dirtyModel = true;
+    this.syncSelected();
+    await this.patch(id, { provider: change.provider, model: change.model });
   }
 
-  protected async handleParamsChange(params: PromptStudioParams): Promise<void> {
-    await this.patch({ params });
+  protected async handleParamsChange(change: IPromptStudioParamChange): Promise<void> {
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    if (change.value === undefined || change.value === null || change.value === "") {
+      delete state.params[change.key];
+    } else {
+      state.params[change.key] = change.value;
+    }
+    state.dirtyParams.add(change.key);
+    this.syncSelected();
+    await this.patch(id, { params: { ...state.params } });
   }
 
   protected async save(): Promise<boolean> {
-    const current = this.prompt();
-    if (!current) return false;
-    const patch: Record<string, unknown> = { texts: { ...this.drafts() } };
-    const systemDraft = this.drafts()[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return false;
+    const texts: Record<string, string> = { ...state.texts };
+    const patch: Record<string, unknown> = {};
+    let messages: PromptStudioPromptView["messages"] | undefined;
+    let system: ISentSystem | undefined;
+    const systemDraft = texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
     if (systemDraft !== undefined) {
-      const hasSystem = hasSystemVariant(current.messages);
-      const texts = { ...this.drafts() };
+      const hasSystem = hasSystemVariant(state.view.messages);
       delete texts[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
       if (!hasSystem && systemDraft.trim().length) {
         const variantId = `var-${generateRandomValue()}`;
@@ -214,25 +260,38 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           activeId: variantId,
           variants: [{ id: variantId }],
         };
-        const messages = [...(current.messages ?? [])];
-        const index = messages.findIndex((message) => message.role === "system");
+        const nextMessages = [...(state.view.messages ?? [])];
+        const index = nextMessages.findIndex((message) => message.role === "system");
         if (index >= 0) {
-          messages[index] = { ...messages[index], blocks: [...(messages[index].blocks ?? []), block] };
+          nextMessages[index] = {
+            ...nextMessages[index],
+            blocks: [...(nextMessages[index].blocks ?? []), block],
+          };
         } else {
-          messages.unshift({ role: "system", blocks: [block] });
+          nextMessages.unshift({ role: "system", blocks: [block] });
         }
+        messages = nextMessages;
         texts[variantId] = systemDraft;
-        patch["messages"] = messages;
+        system = { value: systemDraft, target: variantId };
+      } else {
+        system = { value: systemDraft, target: null };
       }
-      patch["texts"] = texts;
     }
-    // The system draft is dropped by `applySavedDrafts` once the save went through: a refused
+    patch["texts"] = texts;
+    if (messages) patch["messages"] = messages;
+    // The system draft is dropped by `applyServerAnswer` once the save went through: a refused
     // save (409 or 422) reloads or reports the error and the typed system text stays in the field.
-    return this.patch(patch);
+    return this.patch(id, patch, system);
   }
 
   protected async handleNotes(change: { notes: string }): Promise<void> {
-    await this.patch({ notes: change.notes });
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return;
+    state.notes = change.notes;
+    state.dirtyNotes = true;
+    this.syncSelected();
+    await this.patch(id, { notes: change.notes });
   }
 
   protected async newPrompt(): Promise<void> {
@@ -268,7 +327,13 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     try {
       const view = initial ?? (await this.transport.getPrompt(id));
       if (this.selectedId() !== id) return false;
-      this.applyPrompt(view);
+      const existing = this.stateById.get(id);
+      if (existing) {
+        this.mergeServerView(existing, view, { keepTexts: true, keepFields: true });
+      } else {
+        this.stateById.set(id, draftFromView(view));
+      }
+      this.syncSelected();
       if (!options.fromRoute) this.navigateToPrompt(id);
       if (view.projectId && view.projectId !== this.projectId()) {
         this.projectId.set(view.projectId);
@@ -283,6 +348,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         if (error instanceof PromptStudioRequestError && error.status === 404) {
           this.stopUpdates?.();
           this.stopUpdates = null;
+          this.stateById.delete(id);
+          this.queues.delete(id);
           this.selectedId.set(id);
           this.prompt.set(null);
           this.drafts.set({});
@@ -292,8 +359,10 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.unpricedCount.set(0);
           this.costTotals.set([]);
           this.notFound.set(true);
+          this.updateSaving();
         } else {
           this.selectedId.set(previousId);
+          this.syncSelected();
           this.actionError.set(
             promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.loading"))
           );
@@ -348,6 +417,22 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const promptId = this.selectedId();
     if (!promptId || this.completionPage() <= 1) return;
     await this.loadCompletions(promptId, this.completionPage() - 1);
+  }
+
+  /** Follows a change of the address: the open prompt always matches the URL. */
+  private followAddress(url: string): void {
+    const id = promptIdFromAddress(url);
+    if (id === this.selectedId()) return;
+    if (!id) {
+      this.clearSelection();
+      return;
+    }
+    const previous = this.selectedId();
+    void this.openPrompt(id, undefined, { fromRoute: true }).then((ok) => {
+      if (!ok && previous && this.selectedId() === previous) {
+        this.navigateToPrompt(previous, true);
+      }
+    });
   }
 
   private async start(routePrompt: string): Promise<void> {
@@ -454,57 +539,110 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
+  /** Draft of the prompt open on screen. */
+  private selectedDraft(): IPromptDraft | undefined {
+    return this.stateById.get(this.selectedId());
+  }
+
+  /** Queue of one prompt id, created on first use. */
+  private queueOf(id: string): IPatchQueue {
+    let queue = this.queues.get(id);
+    if (!queue) {
+      queue = { queued: null, waiters: [], running: false };
+      this.queues.set(id, queue);
+    }
+    return queue;
+  }
+
+  /** Keeps the saving flag of the screen in step with the open prompt's queue. */
+  private updateSaving(): void {
+    const queue = this.selectedId() ? this.queues.get(this.selectedId()) : undefined;
+    this.saving.set(!!queue && (queue.running || queue.queued !== null));
+  }
+
+  /** Rebuilds the view shown on screen from the open prompt's draft. */
+  private syncSelected(): void {
+    const state = this.selectedDraft();
+    if (!state) {
+      this.prompt.set(null);
+      this.drafts.set({});
+      this.dirty.set(new Set());
+      this.updateSaving();
+      return;
+    }
+    const view = state.view;
+    this.prompt.set({
+      ...view,
+      revision: state.revision,
+      params: { ...state.params } as PromptStudioParams,
+      texts: { ...state.texts },
+      provider: state.provider || view.provider,
+      model: state.model || view.model,
+      notes: state.notes,
+    });
+    this.drafts.set({ ...state.texts });
+    this.dirty.set(new Set(state.dirtyTexts));
+    this.updateSaving();
+  }
+
   /**
-   * Queues a PATCH. Saves run one at a time with the latest revision, and patches queued
-   * meanwhile merge into the next one, so the final typed value is stored and no save races
-   * another with a stale revision.
+   * Queues a PATCH for one prompt id. Saves run one at a time per prompt with that prompt's latest
+   * revision; patches queued meanwhile merge into the next one, so the final value is stored and no
+   * save races another with a stale revision.
    */
-  private patch(patch: Record<string, unknown>): Promise<boolean> {
-    if (!this.prompt()) return Promise.resolve(false);
-    const incoming = {
-      patch,
-      drafts: "texts" in patch ? { ...this.drafts() } : undefined,
-    };
-    this.queued = mergeQueuedPatch(this.queued, incoming);
+  private patch(id: string, patch: Record<string, unknown>, system?: ISentSystem): Promise<boolean> {
+    if (!this.stateById.has(id)) return Promise.resolve(false);
+    const queue = this.queueOf(id);
+    queue.queued = mergeQueuedPatch(queue.queued, { patch, system });
+    this.updateSaving();
     return new Promise<boolean>((resolve) => {
-      this.waiters.push(resolve);
-      void this.flushPatches();
+      queue.waiters.push(resolve);
+      void this.flushQueue(id);
     });
   }
 
-  private async flushPatches(): Promise<void> {
-    if (this.flushing) return;
-    this.flushing = true;
-    this.saving.set(true);
+  private async flushQueue(id: string): Promise<void> {
+    const queue = this.queueOf(id);
+    if (queue.running) return;
+    queue.running = true;
+    this.updateSaving();
     try {
-      while (this.queued) {
-        const queued = this.queued;
-        const waiters = this.waiters;
-        this.queued = null;
-        this.waiters = [];
-        const current = this.prompt();
-        if (!current) {
+      while (queue.queued) {
+        const queued = queue.queued;
+        const waiters = queue.waiters;
+        queue.queued = null;
+        queue.waiters = [];
+        const state = this.stateById.get(id);
+        if (!state) {
           waiters.forEach((resolve) => resolve(false));
           continue;
         }
-        this.actionError.set(null);
+        if (this.selectedId() === id) this.actionError.set(null);
+        const sent: ISentPatch = {
+          texts: queued.patch["texts"] as Record<string, string> | undefined,
+          params: queued.patch["params"] as Record<string, unknown> | undefined,
+          provider: queued.patch["provider"] as string | undefined,
+          model: queued.patch["model"] as string | undefined,
+          notes: queued.patch["notes"] as string | undefined,
+          system: queued.system,
+        };
         let ok = false;
         try {
-          const updated = await this.transport.patchPrompt(current.id, {
+          const updated = await this.transport.patchPrompt(id, {
             ...queued.patch,
-            revision: current.revision,
+            revision: state.revision,
           });
-          if (this.prompt()?.id === updated.id) {
-            this.prompt.set(updated);
-            if (queued.drafts) this.applySavedDrafts(updated, queued.drafts);
+          this.applyServerAnswer(state, updated, sent);
+          if (this.selectedId() === id) {
             this.stale.set(false);
+            this.syncSelected();
           }
           ok = true;
         } catch (error) {
           if (error instanceof PromptStudioRequestError && error.status === 409) {
-            this.stale.set(true);
-            await this.reloadPrompt(current.id, true);
-          } else {
+            if (this.selectedId() === id) this.stale.set(true);
+            await this.reloadPrompt(id, true);
+          } else if (this.selectedId() === id) {
             this.actionError.set(
               promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.editor.save"))
             );
@@ -513,60 +651,170 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         waiters.forEach((resolve) => resolve(ok));
       }
     } finally {
-      this.flushing = false;
-      this.saving.set(false);
+      queue.running = false;
+      this.updateSaving();
     }
   }
 
   /**
-   * Takes the saved texts of the server as the new base and re-applies whatever was typed while
-   * the save was in flight, so typing during a save never reverts.
+   * Applies a server answer: the revision always advances, a field confirmed by the request takes
+   * the server value, and a field changed since the request was sent keeps the local edit.
    */
-  private applySavedDrafts(
+  private applyServerAnswer(
+    state: IPromptDraft,
     updated: PromptStudioPromptView,
-    snapshot: Record<string, string>
+    sent: ISentPatch
   ): void {
-    const current = this.drafts();
-    const next: Record<string, string> = { ...(updated.texts ?? {}) };
-    const dirty = new Set<string>();
-    for (const [id, value] of Object.entries(current)) {
-      if (id === PROMPT_STUDIO_SYSTEM_DRAFT_ID) continue;
-      if (snapshot[id] === value) continue;
-      next[id] = value;
-      dirty.add(id);
+    state.view = updated;
+    state.revision = updated.revision;
+
+    const serverTexts = { ...(updated.texts ?? {}) };
+    const texts: Record<string, string> = { ...serverTexts };
+    const dirtyTexts = new Set<string>();
+    for (const id of state.dirtyTexts) {
+      const local = state.texts[id];
+      if (local === undefined) continue;
+      if (id === PROMPT_STUDIO_SYSTEM_DRAFT_ID) {
+        const system = sent.system;
+        if (system && system.value === local) {
+          if (system.target) texts[system.target] = local;
+          continue;
+        }
+        if (system && system.target) {
+          texts[system.target] = local;
+          dirtyTexts.add(system.target);
+          continue;
+        }
+        texts[id] = local;
+        dirtyTexts.add(id);
+        continue;
+      }
+      const sentValue =
+        sent.texts && Object.prototype.hasOwnProperty.call(sent.texts, id)
+          ? sent.texts[id]
+          : undefined;
+      if (sentValue !== undefined && sentValue === local) continue;
+      if (id in serverTexts) {
+        texts[id] = local;
+        dirtyTexts.add(id);
+      }
     }
-    const systemDraft = current[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
-    if (systemDraft !== undefined) {
-      const sentSystem = snapshot[PROMPT_STUDIO_SYSTEM_DRAFT_ID];
-      if (sentSystem === undefined) {
-        next[PROMPT_STUDIO_SYSTEM_DRAFT_ID] = systemDraft;
-        dirty.add(PROMPT_STUDIO_SYSTEM_DRAFT_ID);
-      } else if (systemDraft !== sentSystem) {
-        const systemId = activeSystemId(updated.messages);
-        if (systemId) {
-          next[systemId] = systemDraft;
-          dirty.add(systemId);
-        } else {
-          next[PROMPT_STUDIO_SYSTEM_DRAFT_ID] = systemDraft;
-          dirty.add(PROMPT_STUDIO_SYSTEM_DRAFT_ID);
+    state.texts = texts;
+    state.dirtyTexts = dirtyTexts;
+
+    const serverParams = { ...((updated.params ?? {}) as Record<string, unknown>) };
+    const params: Record<string, unknown> = { ...serverParams };
+    const dirtyParams = new Set<string>();
+    for (const key of state.dirtyParams) {
+      const localHas = Object.prototype.hasOwnProperty.call(state.params, key);
+      const local = localHas ? state.params[key] : undefined;
+      const sentHas =
+        !!sent.params && Object.prototype.hasOwnProperty.call(sent.params, key);
+      const sentValue = sentHas ? sent.params![key] : undefined;
+      if (sent.params && sameParamValue(sentValue, local)) continue;
+      if (localHas) params[key] = local;
+      else delete params[key];
+      dirtyParams.add(key);
+    }
+    state.params = params;
+    state.dirtyParams = dirtyParams;
+
+    if (state.dirtyModel) {
+      const confirmed =
+        sent.provider !== undefined &&
+        sent.model !== undefined &&
+        sent.provider === state.provider &&
+        sent.model === state.model;
+      if (confirmed) {
+        state.dirtyModel = false;
+        state.provider = updated.provider ?? state.provider;
+        state.model = updated.model ?? state.model;
+      }
+    } else {
+      state.provider = updated.provider ?? "";
+      state.model = updated.model ?? "";
+    }
+
+    if (state.dirtyNotes) {
+      if (sent.notes !== undefined && sent.notes === state.notes) {
+        state.dirtyNotes = false;
+        state.notes = updated.notes ?? state.notes;
+      }
+    } else {
+      state.notes = updated.notes ?? "";
+    }
+  }
+
+  /**
+   * Merges a server view into a draft. With `keepTexts` the dirty variant drafts win over the
+   * reloaded texts; with `keepFields` the dirty params, provider/model and notes also win.
+   */
+  private mergeServerView(
+    state: IPromptDraft,
+    view: PromptStudioPromptView,
+    options: { keepTexts: boolean; keepFields: boolean }
+  ): void {
+    const serverTexts = { ...(view.texts ?? {}) };
+    const texts: Record<string, string> = { ...serverTexts };
+    const dirtyTexts = new Set<string>();
+    if (options.keepTexts) {
+      for (const [id, value] of Object.entries(state.texts)) {
+        if (!state.dirtyTexts.has(id)) continue;
+        if (
+          id in serverTexts ||
+          (id === PROMPT_STUDIO_SYSTEM_DRAFT_ID && !hasSystemVariant(view.messages))
+        ) {
+          texts[id] = value;
+          dirtyTexts.add(id);
         }
       }
     }
-    this.drafts.set(next);
-    this.dirty.set(dirty);
+    state.view = view;
+    state.revision = view.revision;
+    state.texts = texts;
+    state.dirtyTexts = dirtyTexts;
+
+    if (options.keepFields) {
+      const params: Record<string, unknown> = { ...((view.params ?? {}) as Record<string, unknown>) };
+      const dirtyParams = new Set<string>();
+      for (const key of state.dirtyParams) {
+        if (Object.prototype.hasOwnProperty.call(state.params, key)) params[key] = state.params[key];
+        else delete params[key];
+        dirtyParams.add(key);
+      }
+      state.params = params;
+      state.dirtyParams = dirtyParams;
+    } else {
+      state.params = { ...((view.params ?? {}) as Record<string, unknown>) };
+      state.dirtyParams = new Set();
+    }
+
+    if (!options.keepFields || !state.dirtyModel) {
+      state.provider = view.provider ?? "";
+      state.model = view.model ?? "";
+      state.dirtyModel = false;
+    }
+    if (!options.keepFields || !state.dirtyNotes) {
+      state.notes = view.notes ?? "";
+      state.dirtyNotes = false;
+    }
   }
 
   /** Saves pending typed text before leaving the open prompt; a refused save keeps it open. */
   private async flushPending(): Promise<boolean> {
-    if (!this.prompt()) return true;
-    if (!this.dirty().size && !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in this.drafts())) return true;
+    const state = this.selectedDraft();
+    if (!state) return true;
+    if (!state.dirtyTexts.size && !(PROMPT_STUDIO_SYSTEM_DRAFT_ID in state.texts)) return true;
     return this.save();
   }
 
-  private navigateToPrompt(id: string): void {
+  private navigateToPrompt(id: string, replace = false): void {
     if (!this.router) return;
     if (this.router.url === `/studio/prompts/${id}`) return;
-    void this.router.navigate(["/studio/prompts", id]).catch(() => undefined);
+    const navigation = replace
+      ? this.router.navigate(["/studio/prompts", id], { replaceUrl: true })
+      : this.router.navigate(["/studio/prompts", id]);
+    void navigation.catch(() => undefined);
   }
 
   private clearAddress(): void {
@@ -578,33 +826,20 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private async reloadPrompt(id: string, keepDrafts = false): Promise<void> {
     try {
       const view = await this.transport.getPrompt(id);
-      if (this.prompt()?.id !== id) return;
-      const previous = this.drafts();
-      this.prompt.set(view);
-      if (keepDrafts) {
-        const typed = keepIds(
-          previous,
-          view.texts,
-          this.dirty(),
-          !hasSystemVariant(view.messages)
-        );
-        this.drafts.set({ ...(view.texts ?? {}), ...typed });
-        this.dirty.set(new Set(Object.keys(typed)));
+      const state = this.stateById.get(id);
+      if (!state) {
+        this.stateById.set(id, draftFromView(view));
       } else {
-        this.drafts.set({ ...(view.texts ?? {}) });
-        this.dirty.set(new Set());
+        this.mergeServerView(state, view, { keepTexts: keepDrafts, keepFields: false });
       }
+      if (this.selectedId() === id) this.syncSelected();
     } catch (error) {
-      this.actionError.set(
-        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.loading"))
-      );
+      if (this.selectedId() === id) {
+        this.actionError.set(
+          promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.loading"))
+        );
+      }
     }
-  }
-
-  private applyPrompt(view: PromptStudioPromptView): void {
-    this.prompt.set(view);
-    this.drafts.set({ ...(view.texts ?? {}) });
-    this.dirty.set(new Set());
   }
 
   private subscribeUpdates(promptId: string): void {
@@ -630,43 +865,143 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.costTotals.set([]);
     this.stale.set(false);
     this.notFound.set(false);
+    this.updateSaving();
   }
 }
 
 /** Completions read per page. */
 const COMPLETION_PAGE_SIZE = 20;
 
-/** Queued patch of the save queue. */
-interface IQueuedPatch {
-  patch: Record<string, unknown>;
-  /** Drafts at the moment the patch was built, when it carries texts. */
-  drafts?: Record<string, string>;
+/** Local draft of one prompt, keyed by prompt id. */
+interface IPromptDraft {
+  /** Last prompt view answered by the server. */
+  view: PromptStudioPromptView;
+  /** Latest revision known for the prompt. */
+  revision: number;
+  /** Draft texts by variant id, including the system draft id. */
+  texts: Record<string, string>;
+  /** Variant ids typed locally since the last save that carried them. */
+  dirtyTexts: Set<string>;
+  /** Draft parameters: the stored ones with the local edits merged. */
+  params: Record<string, unknown>;
+  /** Parameter keys edited locally since the last save that carried them. */
+  dirtyParams: Set<string>;
+  /** Draft provider. */
+  provider: string;
+  /** Draft model. */
+  model: string;
+  /** Whether the provider/model pair changed locally and is not saved yet. */
+  dirtyModel: boolean;
+  /** Draft notes. */
+  notes: string;
+  /** Whether the notes changed locally and are not saved yet. */
+  dirtyNotes: boolean;
 }
 
-/** Merges a new patch into a queued one: later keys win, texts merge key by key. */
+/** System draft converted into a new variant by a Save, when one was sent. */
+interface ISentSystem {
+  /** Text sent in the system field. */
+  readonly value: string;
+  /** Variant created for it, or `null` when no variant was created. */
+  readonly target: string | null;
+}
+
+/** Pending patch of one prompt's save queue. */
+interface IQueuedPatch {
+  /** Fields of the PATCH body, without the revision. */
+  patch: Record<string, unknown>;
+  /** System draft conversion the save carried, when any. */
+  system?: ISentSystem;
+}
+
+/** Per-prompt save queue: one PATCH in flight, patches queued meanwhile merged. */
+interface IPatchQueue {
+  queued: IQueuedPatch | null;
+  waiters: Array<(ok: boolean) => void>;
+  running: boolean;
+}
+
+/** What a PATCH carried when it was sent, to clear only the edits it confirms. */
+interface ISentPatch {
+  readonly texts?: Record<string, string>;
+  readonly params?: Record<string, unknown>;
+  readonly provider?: string;
+  readonly model?: string;
+  readonly notes?: string;
+  readonly system?: ISentSystem;
+}
+
+/** Draft of a prompt view received from the server. */
+function draftFromView(view: PromptStudioPromptView): IPromptDraft {
+  return {
+    view,
+    revision: view.revision,
+    texts: { ...(view.texts ?? {}) },
+    dirtyTexts: new Set(),
+    params: { ...((view.params ?? {}) as Record<string, unknown>) },
+    dirtyParams: new Set(),
+    provider: view.provider ?? "",
+    model: view.model ?? "",
+    dirtyModel: false,
+    notes: view.notes ?? "",
+    dirtyNotes: false,
+  };
+}
+
+/** Merges a new patch into a queued one: later keys win. */
 function mergeQueuedPatch(
   previous: IQueuedPatch | null,
   incoming: IQueuedPatch
 ): IQueuedPatch {
   if (!previous) return incoming;
-  const patch: Record<string, unknown> = { ...previous.patch, ...incoming.patch };
-  if (previous.patch["texts"] && incoming.patch["texts"]) {
-    patch["texts"] = {
-      ...(previous.patch["texts"] as Record<string, string>),
-      ...(incoming.patch["texts"] as Record<string, string>),
-    };
-  }
-  return { patch, drafts: incoming.drafts ?? previous.drafts };
+  return {
+    patch: { ...previous.patch, ...incoming.patch },
+    system: incoming.system ?? previous.system,
+  };
 }
 
-/** Active variant id of the system message, when the prompt has one. */
-function activeSystemId(messages: PromptStudioPromptView["messages"]): string | null {
-  for (const message of messages ?? []) {
-    if (message.role !== "system") continue;
-    const block = (message.blocks ?? []).find((entry) => !entry.muted) ?? (message.blocks ?? [])[0];
-    if (block?.activeId) return block.activeId;
+/** Whether two parameter values are the same, comparing arrays and plain objects by content. */
+function sameParamValue(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) && Array.isArray(right)) {
+    return (
+      left.length === right.length &&
+      left.every((entry, index) => sameParamValue(entry, right[index]))
+    );
   }
-  return null;
+  if (
+    left !== null &&
+    right !== null &&
+    typeof left === "object" &&
+    typeof right === "object" &&
+    !Array.isArray(left) &&
+    !Array.isArray(right)
+  ) {
+    const leftRecord = left as Record<string, unknown>;
+    const rightRecord = right as Record<string, unknown>;
+    const keys = Object.keys(leftRecord);
+    return (
+      keys.length === Object.keys(rightRecord).length &&
+      keys.every(
+        (key) =>
+          Object.prototype.hasOwnProperty.call(rightRecord, key) &&
+          sameParamValue(leftRecord[key], rightRecord[key])
+      )
+    );
+  }
+  return false;
+}
+
+/** Prompt id named by a `/studio/prompts/:promptId` address, or `""` when it names none. */
+function promptIdFromAddress(url: string): string {
+  const path = (url || "").split(/[?#]/)[0];
+  const match = /^\/studio\/prompts\/([^/]+)\/?$/.exec(path);
+  if (!match) return "";
+  try {
+    return decodeURIComponent(match[1]);
+  } catch {
+    return match[1];
+  }
 }
 
 /** Whether a message list holds a system block with an active variant. */
@@ -676,21 +1011,4 @@ function hasSystemVariant(messages: PromptStudioPromptView["messages"]): boolean
       message.role === "system" &&
       (message.blocks ?? []).some((block) => !!block.activeId)
   );
-}
-
-/** Typed drafts restricted to the variants the reloaded prompt still has. */
-function keepIds(
-  drafts: Record<string, string>,
-  texts: Record<string, string>,
-  dirty: ReadonlySet<string>,
-  keepSystemDraft = false
-): Record<string, string> {
-  const out: Record<string, string> = {};
-  for (const [id, value] of Object.entries(drafts)) {
-    if (!dirty.has(id)) continue;
-    if (id in texts || (keepSystemDraft && id === PROMPT_STUDIO_SYSTEM_DRAFT_ID)) {
-      out[id] = value;
-    }
-  }
-  return out;
 }

@@ -22,7 +22,7 @@ export { harnessPromptStudioCostEstimateTheme } from "./components/cost-estimate
 export type { IHarnessPromptStudioCostEstimateTheme } from "./components/cost-estimate/theme";
 export { DcfHarnessPromptStudioModelBarComponent } from "./components/model-bar/model-bar.component";
 export { harnessPromptStudioModelBarTheme } from "./components/model-bar/theme";
-export type { IHarnessPromptStudioModelBarTheme, PromptStudioParamKey } from "./components/model-bar/theme";
+export type { IHarnessPromptStudioModelBarTheme, IPromptStudioParamChange, PromptStudioParamKey } from "./components/model-bar/theme";
 export { DcfHarnessPromptStudioCompletionCardComponent } from "./components/completion-card/completion-card.component";
 export { harnessPromptStudioCompletionCardTheme } from "./components/completion-card/theme";
 export type { IHarnessPromptStudioCompletionCardTheme } from "./components/completion-card/theme";

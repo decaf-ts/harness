@@ -1,14 +1,17 @@
 # Prompt Studio workspace (`ngx-decaf-harness-prompt-studio-workspace`)
 
 The Prompt Studio page body: side menu, model bar, editor with tabs and the completions of the open
-prompt. It is the component `PromptStudioPage` places with `@uislot`, so the routes
-`/studio/prompts` and `/studio/prompts/:promptId` draw it through `ngx-decaf-harness-plugin-host`.
+prompt. It is the component `PromptStudioPage` places with `@uislot`, so the single route
+`/studio/prompts` (with `:promptId` as a child that only matches the address) draws it through
+`ngx-decaf-harness-plugin-host`; one workspace stays mounted between `/studio/prompts` and
+`/studio/prompts/:promptId`.
 
 ## Inputs
 
-- `promptId` (optional; the route parameter `promptId` is also read from `ActivatedRoute`), plus the
-  component contract inputs. Transport comes from `PROMPT_STUDIO_TRANSPORT`; updates from
-  `HARNESS_UPDATES` (`PROMPT_STUDIO_UPDATES` = `PromptStudio`, item = prompt id).
+- `promptId` (optional; the route parameter `promptId` and the `/studio/prompts/:promptId` address
+  are also read), plus the component contract inputs. Transport comes from
+  `PROMPT_STUDIO_TRANSPORT`; updates from `HARNESS_UPDATES` (`PROMPT_STUDIO_UPDATES` =
+  `PromptStudio`, item = prompt id).
 
 ## Behaviour contracts
 
@@ -16,16 +19,21 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
   and datasets are read and new prompts are created in it.
 - New Prompt calls `createPrompt(projectId)` without a name (the server generates it), refreshes the
   lists and opens the created prompt; the editor then shows its empty system and user texts.
-- Save, notes, model and parameter changes PATCH with the current revision. Saves are serialized
-  and coalesced: one PATCH runs at a time and patches queued meanwhile merge into the next one, so
-  typing a parameter value fast (e.g. `4096`) sends the final value with the latest revision and
-  never races another PATCH with a stale one.
+- One owner keeps the local draft and the save queue of every prompt id (texts, params,
+  provider/model and notes). Edits merge into the draft and the screen reads the draft, never the
+  last server answer. Save, notes, model and parameter changes PATCH with the draft's own id and
+  latest revision: one PATCH in flight per prompt, patches queued meanwhile merge into the next one,
+  and a server answer advances the revision without overwriting a field changed since that request
+  was sent. Parameter edits arrive as `{ key, value }` deltas.
 - Text typed while a save is in flight is kept: on success the saved texts are the new base and
   every draft that differs from what was sent stays in the field and stays dirty.
 - Opening another prompt, switching project or creating a prompt saves pending typed text first;
-  a refused save keeps the open prompt and its text.
-- Opening a prompt navigates to `/studio/prompts/:promptId`; a prompt opened from the route keeps
-  the address as it is. Deleting the open prompt returns to `/studio/prompts`.
+  a refused save keeps the open prompt and its text. A pending patch of the prompt being left stays
+  addressed to that prompt and never writes into the prompt opened afterwards.
+- Opening a prompt navigates to `/studio/prompts/:promptId`; a prompt opened from the address keeps
+  the address as it is. The workspace follows every navigation: the address drives what is shown,
+  including back/forward and an address with no prompt (which clears the selection). Deleting the
+  open prompt returns to `/studio/prompts`.
 - An unknown or deleted prompt (404 on the route) shows the not-found state
   (`prompt-studio-not-found`) and still loads the default project in the side menu.
 - A `409` reloads the prompt and keeps the text typed in the fields (dirty variants win over the

@@ -107,6 +107,26 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-completion-cancel"]')).toBeNull();
   });
 
+  it("strips the internal class and status prefixes of the completion error", () => {
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({
+        status: "failed",
+        output: undefined,
+        error: "[ConnectionError][503] The provider is unavailable",
+        priceKnown: false,
+        cost: undefined,
+        currency: undefined,
+      })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const error = host.querySelector('[data-testid="prompt-studio-completion-error"]');
+    expect(error?.textContent?.trim()).toBe("The provider is unavailable");
+    expect(error?.textContent).not.toContain("[ConnectionError]");
+    expect(error?.textContent).not.toContain("[503]");
+  });
+
   it("shows the error and no price of a failed completion of a priced model, not Price unknown", () => {
     fixture.componentRef.setInput("now", now);
     fixture.componentRef.setInput(
