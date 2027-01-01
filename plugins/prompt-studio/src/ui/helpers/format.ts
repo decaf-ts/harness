@@ -9,8 +9,33 @@ export interface PromptStudioCost {
   readonly amount: number;
 }
 
+/** Fraction digits shown for ordinary amounts. */
+const MONEY_FRACTION_DIGITS = 4;
+
+/** Highest fraction digits a tiny amount may take before the formatter gives up its sign. */
+const MONEY_MAX_FRACTION_DIGITS = 12;
+
+/**
+ * @description Picks the fraction digits of one amount
+ * @summary Keeps the ordinary precision, and grows it for a tiny non-zero amount so it never
+ * prints as zero: it shows the first significant digit and the one after it, up to
+ * {@link MONEY_MAX_FRACTION_DIGITS} digits.
+ * @param {number} amount - the amount.
+ * @return {number} the maximum and minimum fraction digits to format the amount with, never below 2.
+ * @function promptStudioMoneyDigits
+ */
+export function promptStudioMoneyDigits(amount: number): number {
+  if (!Number.isFinite(amount) || amount === 0) return 2;
+  const magnitude = Math.floor(Math.log10(Math.abs(amount)));
+  if (magnitude >= -MONEY_FRACTION_DIGITS) return MONEY_FRACTION_DIGITS;
+  return Math.min(MONEY_MAX_FRACTION_DIGITS, Math.max(2, -magnitude + 1));
+}
+
 /**
  * @description Writes one amount in its currency
+ * @summary Never writes a non-zero amount as zero: a tiny cost such as `0.000045` keeps the
+ * digits it needs (`$0.000045`). The card, the Details tab and the estimate all use this
+ * precision.
  * @param {number} amount - the amount.
  * @param {string} currency - ISO currency code.
  * @param {string} [language] - language tag of the current UI.
@@ -18,20 +43,21 @@ export interface PromptStudioCost {
  * @function formatPromptStudioMoney
  */
 export function formatPromptStudioMoney(amount: number, currency: string, language = ""): string {
+  const digits = promptStudioMoneyDigits(amount);
   try {
     return new Intl.NumberFormat(language || undefined, {
       style: "currency",
       currency,
       minimumFractionDigits: 2,
-      maximumFractionDigits: 4,
+      maximumFractionDigits: digits,
     }).format(amount);
   } catch {
-    return `${currency} ${amount.toFixed(4)}`;
+    return `${currency} ${amount.toFixed(digits)}`;
   }
 }
 
 /**
- * @description Writes an estimated amount with enough digits to keep its tiny fractions
+ * @description Writes an estimated amount with the same precision as {@link formatPromptStudioMoney}
  * @param {number} amount - the amount.
  * @param {string} currency - ISO currency code.
  * @param {string} [language] - language tag of the current UI.
@@ -39,16 +65,7 @@ export function formatPromptStudioMoney(amount: number, currency: string, langua
  * @function formatPromptStudioEstimate
  */
 export function formatPromptStudioEstimate(amount: number, currency: string, language = ""): string {
-  try {
-    return new Intl.NumberFormat(language || undefined, {
-      style: "currency",
-      currency,
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 6,
-    }).format(amount);
-  } catch {
-    return `${currency} ${amount.toFixed(6)}`;
-  }
+  return formatPromptStudioMoney(amount, currency, language);
 }
 
 /**

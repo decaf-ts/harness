@@ -15,7 +15,14 @@
           @for (cost of costs(); track cost.currency) {
             <span [class]="resolvedTheme().cost" [attr.data-currency]="cost.currency">{{ money(cost) }}</span>
           }
-        } @else {
+        }
+        @if (unpricedCount() > 0) {
+          <span [class]="resolvedTheme().unpriced" data-testid="prompt-studio-details-unpriced">{{
+            (unpricedCount() === 1
+              ? "harness.promptStudio.details.unpricedOne"
+              : "harness.promptStudio.details.unpriced") | translate: { count: unpricedCount() }
+          }}</span>
+        } @else if (!costs().length) {
           {{ "harness.promptStudio.details.noCost" | translate }}
         }
       </dd>

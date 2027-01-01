@@ -38,7 +38,9 @@
         "noCost": "No cost yet",
         "notes": "Description / Notes",
         "notesPlaceholder": "What this prompt is for. Never sent to a model.",
-        "saveNotes": "Save notes"
+        "saveNotes": "Save notes",
+        "unpricedOne": "1 completion has no known price",
+        "unpriced": "{count} completions have no known price"
       },
       "editor": {
         "system": "System",
@@ -123,7 +125,10 @@
         "maximumDetail": "plus {tokens} output tokens",
         "tokensNote": "Tokens are estimated at 4 characters each.",
         "pricesNote": "Prices may be out of date."
-      }
+      },
+      "error": "Something went wrong.",
+      "notFound": "Prompt not found. It may have been deleted.",
+      "nameRequired": "The name is required."
     }
   }
 }

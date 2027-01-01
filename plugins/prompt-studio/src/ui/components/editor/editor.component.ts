@@ -25,7 +25,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import type { PromptStudioPromptView } from "../../../shared/contracts";
+import type { PromptStudioCompletionView, PromptStudioPromptView } from "../../../shared/contracts";
 import type { PromptStudioCost } from "../../helpers/format";
 import { DcfHarnessPromptStudioDetailsComponent } from "../details/details.component";
 import { harnessPromptStudioEditorTheme, type IHarnessPromptStudioEditorTheme } from "./theme";
@@ -85,6 +85,8 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly totalCompletions = input(0);
   /** Inference cost per currency shown on the Details tab. */
   readonly costs = input<readonly PromptStudioCost[]>([]);
+  /** Completions loaded on the current page, for the unpriced count of the Details tab. */
+  readonly completions = input<readonly PromptStudioCompletionView[]>([]);
   /** Whether a save is in flight. */
   readonly saving = input(false);
 

@@ -3,12 +3,15 @@
  * @description Details tab of Prompt Studio: created on, completions, cost and notes.
  * @summary Shows "Created on", "Total completions" and "Inference cost" per currency, and the
  * editable "Description / Notes", which is never sent to a model. The save button emits the
- * notes; the owner patches the prompt.
+ * notes; the owner patches the prompt. Costs are summed for the completions with a known price
+ * and the tab says how many completions have no known price; "No cost yet" shows only when there
+ * is neither a cost nor an unpriced completion. The texts follow the active language.
  */
 import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
@@ -28,8 +31,12 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioPromptView } from "../../../shared/contracts";
+import type {
+  PromptStudioCompletionView,
+  PromptStudioPromptView,
+} from "../../../shared/contracts";
 import { formatPromptStudioMoney, promptStudioDate, type PromptStudioCost } from "../../helpers/format";
+import { promptStudioLanguage } from "../../helpers/language";
 import { harnessPromptStudioDetailsTheme, type IHarnessPromptStudioDetailsTheme } from "./theme";
 
 /**
@@ -69,21 +76,33 @@ export class DcfHarnessPromptStudioDetailsComponent implements IDecafComponent {
   readonly totalCompletions = input(0);
   /** Inference cost per currency. */
   readonly costs = input<readonly PromptStudioCost[]>([]);
+  /** Loaded completions of the prompt, read for the count without a known price. */
+  readonly completions = input<readonly PromptStudioCompletionView[]>([]);
 
   /** Emitted when the person saves the notes. */
   readonly notesEvent = output<{ notes: string }>();
 
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
   private lastPromptId: string | null = null;
 
   /** Draft of the notes field. */
   protected readonly notes = signal("");
 
+  /** Completions finished without a known price: they have no amount in any currency. */
+  protected readonly unpricedCount = computed<number>(
+    () =>
+      this.completions().filter(
+        (row) => row.status === "done" && row.priceKnown !== true
+      ).length
+  );
+
   /** The date shown for "Created on". */
   protected readonly createdOn = computed(() => {
     const prompt = this.prompt();
     if (!prompt) return "";
-    return promptStudioDate(prompt.createdAt, this.translate.currentLang ?? "");
+    return promptStudioDate(prompt.createdAt, this.language());
   });
 
   constructor() {
@@ -98,7 +117,7 @@ export class DcfHarnessPromptStudioDetailsComponent implements IDecafComponent {
 
   /** Writes one amount in its currency. */
   protected money(cost: PromptStudioCost): string {
-    return formatPromptStudioMoney(cost.amount, cost.currency, this.translate.currentLang ?? "");
+    return formatPromptStudioMoney(cost.amount, cost.currency, this.language());
   }
 
   /** Keeps the notes typed in the field. */

@@ -18,8 +18,9 @@ shows the breakdown in the shared `ngx-decaf-harness-modal` over a `ngx-decaf-ca
 - The range runs from the input estimate times the input price plus 1 output token to the input
   estimate times the input price plus `maxTokens` times the output price (per 1M tokens). With no
   token limit it shows only the lower bound.
-- Amounts use `formatPromptStudioEstimate` (2 to 6 fractional digits) so tiny per-completion costs
-  keep their numbers; never render an unknown price as `0`.
+- Amounts use `formatPromptStudioEstimate`, the same precision as `formatPromptStudioMoney` (the
+  card and the Details tab): a real non-zero amount never renders as `0`, it keeps the fractional
+  digits it needs (up to 12).
 - Opening the breakdown shows the context cost (input tokens times input price), the minimum total
   and the maximum total (when a token limit is set), each with its amount and detail, and the notes
   that tokens are estimated at 4 characters each and that prices may be out of date.

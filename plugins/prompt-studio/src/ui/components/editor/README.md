@@ -7,7 +7,8 @@ Editor area of the open prompt. Composes the library `ngx-decaf-tab` with two ta
 ## Consumer API
 
 - Inputs: `prompt` (`PromptStudioPromptView | null`), `texts` (draft by variant id),
-  `totalCompletions`, `costs`, `saving`, plus the component contract inputs.
+  `totalCompletions`, `costs`, `completions` (loaded completions of the prompt, passed to Details
+  for its unpriced count), `saving`, plus the component contract inputs.
 - Outputs: `textChange` `{ id, value }`, `saveEvent`, `notesEvent` `{ notes }`.
 
 ## Behaviour contracts

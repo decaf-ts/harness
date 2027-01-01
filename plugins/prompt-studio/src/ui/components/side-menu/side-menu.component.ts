@@ -29,6 +29,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { TranslateService } from "@ngx-translate/core";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
@@ -37,6 +38,7 @@ import type {
   PromptStudioDatasetSummary,
   PromptStudioPromptSummary,
 } from "../../../shared/contracts";
+import { promptStudioErrorMessage } from "../../helpers/error";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import {
   harnessPromptStudioSideMenuTheme,
@@ -52,14 +54,6 @@ interface IRowMenu {
   readonly id: string;
   readonly title: string;
   readonly anchor: HTMLElement | null;
-}
-
-/** Message of a refusal: the detail of the error, else its text. */
-function messageOf(error: unknown, fallback: string): string {
-  const detail = (error as { detail?: string })?.detail;
-  if (typeof detail === "string" && detail.trim().length) return detail;
-  if (error instanceof Error && error.message.trim().length) return error.message;
-  return fallback;
 }
 
 /**
@@ -130,6 +124,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   readonly deletedEvent = output<string>();
 
   protected readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
+  private readonly translate = inject(TranslateService);
 
   /** Text of the search field. */
   protected readonly search = signal("");
@@ -273,7 +268,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     if (!target) return;
     const name = this.renameValue().trim();
     if (!name.length) {
-      this.renameError.set("harness.promptStudio.renameLabel");
+      this.renameError.set(this.translate.instant("harness.promptStudio.nameRequired"));
       return;
     }
     this.busy.set(true);
@@ -284,7 +279,9 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       this.renameTarget.set(null);
       this.changedEvent.emit();
     } catch (error) {
-      this.renameError.set(messageOf(error, "harness.promptStudio.renameTitle"));
+      this.renameError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     } finally {
       this.busy.set(false);
     }
@@ -305,7 +302,9 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       await this.transport.duplicatePrompt(id);
       this.changedEvent.emit();
     } catch (error) {
-      this.actionError.set(messageOf(error, "harness.promptStudio.duplicate"));
+      this.actionError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     } finally {
       this.busy.set(false);
     }
@@ -324,7 +323,9 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       this.deletedEvent.emit(target.id);
       this.changedEvent.emit();
     } catch (error) {
-      this.deleteError.set(messageOf(error, "harness.promptStudio.delete"));
+      this.deleteError.set(
+        promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
+      );
     } finally {
       this.busy.set(false);
     }

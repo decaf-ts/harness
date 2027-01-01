@@ -104,6 +104,19 @@ describe("DcfHarnessPromptStudioCostEstimateComponent", () => {
     expect(byTestId(host, "prompt-studio-cost-estimate-max")).toBeNull();
   });
 
+  it("shows a real tiny estimate with the same precision and never as zero", () => {
+    const fixture = mount({
+      info: info({ inputPerMillion: 0.1, outputPerMillion: 0.2, currency: "USD" }),
+      text: "a".repeat(4),
+      maxTokens: undefined,
+    });
+    const host = fixture.nativeElement as HTMLElement;
+    const range = byTestId(host, "prompt-studio-cost-estimate-range")!.textContent ?? "";
+    expect(range).toContain(formatPromptStudioEstimate((1 * 0.1 + 1 * 0.2) / 1_000_000, "USD", "en"));
+    expect(range).toContain("0.0000003");
+    expect(range).not.toMatch(/\$0\.00\b/);
+  });
+
   it("opens the breakdown with context cost, minimum and maximum totals and the notes [C93]", () => {
     const fixture = mount({ maxTokens: 1000 });
     const host = fixture.nativeElement as HTMLElement;

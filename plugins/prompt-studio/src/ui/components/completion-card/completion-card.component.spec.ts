@@ -14,6 +14,7 @@ import { en as appEn } from "@harness/testing/catalogs";
 import { expectNoAxeViolations } from "@harness/testing/harness-ui-testing";
 import { beforeEach, describe, expect, it } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import pluginPt from "../../i18n/pt.json";
 import {
   formatPromptStudioMoney,
   promptStudioAgo,
@@ -106,7 +107,7 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-completion-cancel"]')).toBeNull();
   });
 
-  it("shows the error and the unknown price of a failed completion", () => {
+  it("shows the error and no price of a failed completion of a priced model, not Price unknown", () => {
     fixture.componentRef.setInput("now", now);
     fixture.componentRef.setInput(
       "completion",
@@ -127,14 +128,91 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-completion-error"]')?.textContent).toContain(
       "rate limited"
     );
-    expect(host.querySelector('[data-testid="prompt-studio-completion-cost"]')?.textContent).toContain(
-      "Price unknown"
-    );
+    const cost = host.querySelector('[data-testid="prompt-studio-completion-cost"]')?.textContent ?? "";
+    expect(cost).toContain("None");
+    expect(cost).not.toContain("Price unknown");
     expect(host.querySelector('[data-testid="prompt-studio-completion-status"]')?.textContent).toContain(
       "Failed"
     );
     expect(host.querySelector('[data-testid="prompt-studio-completion-params"]')?.textContent).toContain(
       "None"
     );
+  });
+
+  it("shows Price unknown only on a finished completion without a known price", () => {
+    fixture.componentRef.setInput("now", now);
+    const host = fixture.nativeElement as HTMLElement;
+    const cost = (): string =>
+      host.querySelector('[data-testid="prompt-studio-completion-cost"]')?.textContent ?? "";
+    for (const status of ["queued", "running", "interrupted", "cancelled"] as const) {
+      fixture.componentRef.setInput(
+        "completion",
+        promptStudioCompletion({ status, priceKnown: false, output: undefined })
+      );
+      fixture.detectChanges();
+      expect(cost()).toContain("None");
+      expect(cost()).not.toContain("Price unknown");
+    }
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({ status: "done", priceKnown: false, cost: undefined, currency: undefined })
+    );
+    fixture.detectChanges();
+    expect(cost()).toContain("Price unknown");
+  });
+
+  it("never shows a real non-zero cost as zero", () => {
+    fixture.componentRef.setInput("now", now);
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({
+        status: "done",
+        cost: 0.000045,
+        currency: "USD",
+        priceKnown: true,
+      })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = host.querySelector('[data-testid="prompt-studio-completion-cost"]')?.textContent?.trim() ?? "";
+    expect(text).toContain(formatPromptStudioMoney(0.000045, "USD", "en"));
+    expect(text).not.toMatch(/\$0\.00\b/);
+    expect(text).toContain("0.000045");
+  });
+
+  it("follows a language change without a reload", () => {
+    const service = TestBed.inject(TranslateService);
+    const base = appEn as unknown as { harness?: Record<string, unknown> };
+    service.setTranslation("pt", {
+      ...(appEn as object),
+      harness: { ...(base.harness ?? {}), ...pluginPt.harness },
+    });
+    fixture.componentRef.setInput("now", now);
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({
+        createdAt,
+        status: "done",
+        output: "Answer",
+        params: { temperature: 0.5 },
+        cost: 0.0012,
+        currency: "USD",
+        priceKnown: true,
+      })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const text = (id: string): string =>
+      host.querySelector(`[data-testid="${id}"]`)?.textContent?.trim() ?? "";
+    expect(text("prompt-studio-completion-params")).toContain("temperature=0.5");
+    expect(text("prompt-studio-completion-status")).toContain("Done");
+    service.use("pt");
+    fixture.detectChanges();
+    expect(text("prompt-studio-completion-status")).toContain("Concluída");
+    expect(text("prompt-studio-completion-params")).not.toContain("None");
+    fixture.componentRef.setInput("completion", promptStudioCompletion({ createdAt, params: {} }));
+    fixture.detectChanges();
+    expect(text("prompt-studio-completion-params")).toContain("Nenhum");
+    expect(text("prompt-studio-completion-params")).not.toContain("None");
   });
 });

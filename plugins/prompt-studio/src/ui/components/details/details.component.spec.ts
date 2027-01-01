@@ -13,7 +13,7 @@ import {
 import { en as appEn } from "@harness/testing/catalogs";
 import { beforeEach, describe, expect, it } from "vitest";
 import pluginEn from "../../i18n/en.json";
-import { promptStudioPrompt } from "../../testing/fake-transport";
+import { promptStudioCompletion, promptStudioPrompt } from "../../testing/fake-transport";
 import { formatPromptStudioMoney, promptStudioDate } from "../../helpers/format";
 import { DcfHarnessPromptStudioDetailsComponent } from "./details.component";
 
@@ -90,5 +90,45 @@ describe("DcfHarnessPromptStudioDetailsComponent", () => {
     expect(
       fixture.nativeElement.querySelector('[data-testid="prompt-studio-details-cost"]')?.textContent
     ).toContain("No cost yet");
+  });
+
+  it("shows a real non-zero cost without rounding it to zero", () => {
+    fixture.componentRef.setInput("prompt", promptStudioPrompt());
+    fixture.componentRef.setInput("costs", [{ currency: "USD", amount: 0.000045 }]);
+    fixture.detectChanges();
+    const cost = fixture.nativeElement.querySelector(
+      '[data-testid="prompt-studio-details-cost"]'
+    ) as HTMLElement;
+    expect(cost.textContent).toContain(formatPromptStudioMoney(0.000045, "USD", "en"));
+    expect(cost.textContent).toContain("0.000045");
+    expect(cost.textContent).not.toMatch(/\$0\.00\b/);
+  });
+
+  it("says how many completions have no known price instead of No cost yet", () => {
+    fixture.componentRef.setInput("prompt", promptStudioPrompt());
+    fixture.componentRef.setInput("costs", []);
+    fixture.componentRef.setInput("completions", [
+      promptStudioCompletion({ id: "c1", status: "done", priceKnown: false, cost: undefined, currency: undefined }),
+    ]);
+    fixture.detectChanges();
+    const cost = fixture.nativeElement.querySelector('[data-testid="prompt-studio-details-cost"]') as HTMLElement;
+    expect(cost.textContent).toContain("1 completion has no known price");
+    expect(cost.textContent).not.toContain("No cost yet");
+  });
+
+  it("notes the unpriced completions beside the known sums", () => {
+    fixture.componentRef.setInput("prompt", promptStudioPrompt());
+    fixture.componentRef.setInput("costs", [{ currency: "USD", amount: 1.5 }]);
+    fixture.componentRef.setInput("completions", [
+      promptStudioCompletion({ id: "c1", status: "done", priceKnown: true, cost: 1.5, currency: "USD" }),
+      promptStudioCompletion({ id: "c2", status: "done", priceKnown: false, cost: undefined, currency: undefined }),
+      promptStudioCompletion({ id: "c3", status: "done", priceKnown: false, cost: undefined, currency: undefined }),
+      promptStudioCompletion({ id: "c4", status: "failed", priceKnown: false, cost: undefined, currency: undefined }),
+    ]);
+    fixture.detectChanges();
+    const cost = fixture.nativeElement.querySelector('[data-testid="prompt-studio-details-cost"]') as HTMLElement;
+    expect(cost.textContent).toContain(formatPromptStudioMoney(1.5, "USD", "en"));
+    expect(cost.textContent).toContain("2 completions have no known price");
+    expect(cost.textContent).not.toContain("No cost yet");
   });
 });

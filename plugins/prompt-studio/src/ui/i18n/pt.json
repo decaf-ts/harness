@@ -38,7 +38,9 @@
         "noCost": "Sem custo ainda",
         "notes": "Descrição / Notas",
         "notesPlaceholder": "Para que serve este prompt. Nunca enviado a um modelo.",
-        "saveNotes": "Salvar notas"
+        "saveNotes": "Salvar notas",
+        "unpricedOne": "1 completion sem preço conhecido",
+        "unpriced": "{count} completions sem preço conhecido"
       },
       "editor": {
         "system": "System",
@@ -123,7 +125,10 @@
         "maximumDetail": "mais {tokens} tokens de saída",
         "tokensNote": "Os tokens são estimados em 4 caracteres cada.",
         "pricesNote": "Os preços podem estar desatualizados."
-      }
+      },
+      "error": "Algo deu errado.",
+      "notFound": "Prompt não encontrado. Ele pode ter sido excluído.",
+      "nameRequired": "O nome é obrigatório."
     }
   }
 }

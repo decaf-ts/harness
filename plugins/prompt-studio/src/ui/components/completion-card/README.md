@@ -17,8 +17,13 @@ tokens in/out, cost and relative time.
   `failed`, `cancelled`, `interrupted`) has no Cancel button.
 - Tokens per second is `outputTokens / (durationMs / 1000)` with one decimal; duration, tokens and
   parameters show "None" when the completion carries none.
-- Cost shows the formatted amount in its currency, or "Price unknown" when `priceKnown` is false.
-- The relative time uses `promptStudioAgo` and the active language.
+- Cost shows the formatted amount in its currency when the completion carries one; a finished
+  (`done`) completion without a known price shows "Price unknown"; a queued, running, failed,
+  cancelled or interrupted completion without a cost shows "None". "Price unknown" never shows on a
+  completion that did not finish.
+- Amounts use `formatPromptStudioMoney`: a real non-zero cost never rounds to `$0.00` (a tiny cost
+  keeps the digits it needs, e.g. `0.000045` shows `$0.000045`).
+- Every translated text and the relative time follow a language change without a reload.
 
 ## Contract spec
 

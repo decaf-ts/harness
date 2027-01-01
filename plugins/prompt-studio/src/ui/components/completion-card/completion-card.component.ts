@@ -7,6 +7,7 @@ import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   inject,
   input,
@@ -30,6 +31,7 @@ import {
   promptStudioDuration,
   promptStudioTokensPerSecond,
 } from "../../helpers/format";
+import { promptStudioLanguage } from "../../helpers/language";
 import {
   harnessPromptStudioCompletionCardTheme,
   type IHarnessPromptStudioCompletionCardTheme,
@@ -83,20 +85,14 @@ export class DcfHarnessPromptStudioCompletionCardComponent
   readonly cancelEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly language = promptStudioLanguage(this.translate, this.destroyRef);
 
   /** Whether the completion can still be cancelled. */
   protected readonly cancellable = computed<boolean>(() => {
     const status = this.completion().status;
     return status === "queued" || status === "running";
   });
-
-  private get language(): string {
-    const service = this.translate as unknown as {
-      currentLang?: string;
-      getCurrentLang?: () => string;
-    };
-    return service.currentLang || service.getCurrentLang?.() || "en";
-  }
 
   /** Translation key of the status. */
   protected readonly statusKey = computed<string>(
@@ -112,6 +108,7 @@ export class DcfHarnessPromptStudioCompletionCardComponent
 
   /** Parameters sent, as `key=value` entries. */
   protected readonly paramsText = computed<string>(() => {
+    this.language();
     const params = this.completion().params ?? {};
     const entries = Object.entries(params).filter(([, value]) => value !== undefined);
     if (!entries.length) {
@@ -131,6 +128,7 @@ export class DcfHarnessPromptStudioCompletionCardComponent
 
   /** Duration text. */
   protected readonly durationText = computed<string>(() => {
+    this.language();
     const duration = this.completion().durationMs;
     return typeof duration === "number"
       ? promptStudioDuration(duration)
@@ -139,6 +137,7 @@ export class DcfHarnessPromptStudioCompletionCardComponent
 
   /** Output tokens per second, when both usage and duration are known. */
   protected readonly tokensPerSecond = computed<string>(() => {
+    this.language();
     const completion = this.completion();
     const outputTokens = completion.usage?.outputTokens;
     if (typeof outputTokens !== "number" || typeof completion.durationMs !== "number") {
@@ -152,26 +151,37 @@ export class DcfHarnessPromptStudioCompletionCardComponent
 
   /** Input and output tokens. */
   protected readonly tokensText = computed<string>(() => {
+    this.language();
     const usage = this.completion().usage;
     if (!usage) return this.translate.instant("harness.promptStudio.completion.none");
     return `${usage.inputTokens} / ${usage.outputTokens}`;
   });
 
-  /** Cost text, or the reason it cannot be told. */
+  /**
+   * Cost text, or the reason it cannot be told. "Price unknown" shows only for a finished
+   * completion whose price is unknown; a queued, running, failed, cancelled or interrupted
+   * completion without a cost shows "None".
+   */
   protected readonly costText = computed<string>(() => {
+    this.language();
     const completion = this.completion();
-    if (completion.priceKnown === false) {
+    if (
+      typeof completion.cost === "number" &&
+      Number.isFinite(completion.cost) &&
+      completion.currency
+    ) {
+      return formatPromptStudioMoney(completion.cost, completion.currency, this.language());
+    }
+    if (completion.status === "done" && completion.priceKnown !== true) {
       return this.translate.instant("harness.promptStudio.completion.priceUnknown");
     }
-    if (typeof completion.cost !== "number" || !completion.currency) {
-      return this.translate.instant("harness.promptStudio.completion.none");
-    }
-    return formatPromptStudioMoney(completion.cost, completion.currency, this.language);
+    return this.translate.instant("harness.promptStudio.completion.none");
   });
 
   /** Relative time of the completion. */
   protected readonly agoText = computed<string>(() => {
+    this.language();
     const reference = this.now() || Date.now();
-    return promptStudioAgo(this.completion().createdAt, reference, this.language);
+    return promptStudioAgo(this.completion().createdAt, reference, this.language());
   });
 }
