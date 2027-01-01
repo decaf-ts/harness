@@ -9,6 +9,7 @@ import {
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import { PROMPT_STUDIO_LIMITS } from "../../shared/constants.js";
 import type {
+  PromptStudioVariablePair,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
   PromptStudioCostTotal,
@@ -32,7 +33,8 @@ import { PromptStudioItem } from "../../shared/models/PromptStudioItem.js";
 import { PromptStudioProject } from "../../shared/models/PromptStudioProject.js";
 import { PromptStudioPrompt } from "../../shared/models/PromptStudioPrompt.js";
 import { PromptStudioVersion } from "../../shared/models/PromptStudioVersion.js";
-import { composePrompt, type ComposedPrompt } from "./compose.js";
+import { composePrompt, type ComposedPrompt } from "../../shared/compose.js";
+import { isTemplateVarName, templateVarNames } from "../../shared/template.js";
 
 interface ProjectLookup {
   get(id: string, ...args: any[]): Promise<unknown>;
@@ -107,6 +109,8 @@ function validateMessages(value: unknown): PromptStudioMessage[] {
   if (!Array.isArray(value)) {
     throw new PromptStudioValidationError("messages must be an array");
   }
+  const blockIds = new Set<string>();
+  const variantIds = new Set<string>();
   for (const message of value) {
     if (!isPlainObject(message)) {
       throw new PromptStudioValidationError("each message must be an object");
@@ -123,17 +127,129 @@ function validateMessages(value: unknown): PromptStudioMessage[] {
       if (!isPlainObject(block)) {
         throw new PromptStudioValidationError("each block must be an object");
       }
+      if (typeof block.id !== "string" || !block.id.length) {
+        throw new PromptStudioValidationError("block id must be a non-empty string");
+      }
+      if (blockIds.has(block.id)) {
+        throw new PromptStudioValidationError(`Duplicate block id "${block.id}"`);
+      }
+      blockIds.add(block.id);
+      if (block.name !== undefined && typeof block.name !== "string") {
+        throw new PromptStudioValidationError("block name must be a string");
+      }
       if (block.kind !== "text" && block.kind !== "data") {
         throw new PromptStudioValidationError(
           'block kind must be "text" or "data"'
         );
       }
+      if (block.kind === "data" && block.datasetId !== undefined && typeof block.datasetId !== "string") {
+        throw new PromptStudioValidationError("block datasetId must be a string");
+      }
+      if (typeof block.muted !== "boolean") {
+        throw new PromptStudioValidationError("block muted must be a boolean");
+      }
       if (!Array.isArray(block.variants)) {
         throw new PromptStudioValidationError("block variants must be an array");
+      }
+      if (block.kind === "text" && !block.variants.length) {
+        throw new PromptStudioValidationError(
+          "a text block must keep at least one variant"
+        );
+      }
+      if (typeof block.activeId !== "string" || !block.activeId.length) {
+        throw new PromptStudioValidationError("block activeId must be a non-empty string");
+      }
+      for (const variant of block.variants) {
+        if (!isPlainObject(variant)) {
+          throw new PromptStudioValidationError("each variant must be an object");
+        }
+        if (typeof variant.id !== "string" || !variant.id.length) {
+          throw new PromptStudioValidationError("variant id must be a non-empty string");
+        }
+        if (variant.name !== undefined && typeof variant.name !== "string") {
+          throw new PromptStudioValidationError("variant name must be a string");
+        }
+        if (variantIds.has(variant.id)) {
+          throw new PromptStudioValidationError(`Duplicate variant id "${variant.id}"`);
+        }
+        variantIds.add(variant.id);
+      }
+      if (
+        block.kind === "text" &&
+        !block.variants.some((variant: any) => variant.id === block.activeId)
+      ) {
+        throw new PromptStudioValidationError(
+          "block activeId must name one of its variants"
+        );
       }
     }
   }
   return cloneJson(value as PromptStudioMessage[]);
+}
+
+function validateVariables(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) {
+    throw new PromptStudioValidationError("variables must be an object");
+  }
+  const out: Record<string, string> = {};
+  for (const [name, raw] of Object.entries(value)) {
+    if (!isTemplateVarName(name)) {
+      throw new PromptStudioValidationError(`Invalid variable name "${name}"`);
+    }
+    if (typeof raw !== "string") {
+      throw new PromptStudioValidationError(`variables["${name}"] must be a string`);
+    }
+    out[name] = raw;
+  }
+  return out;
+}
+
+function validateProjectVariablesInput(value: unknown): Record<string, string> {
+  if (!isPlainObject(value)) {
+    throw new PromptStudioValidationError("The request body must be an object");
+  }
+  const keys = Object.keys(value);
+  if (!keys.includes("variables") || keys.some((key) => key !== "variables")) {
+    throw new PromptStudioValidationError("variables must be a list of name/value pairs");
+  }
+  const list = value.variables;
+  if (!Array.isArray(list)) {
+    throw new PromptStudioValidationError("variables must be a list of name/value pairs");
+  }
+  const out: Record<string, string> = {};
+  for (const entry of list) {
+    if (!isPlainObject(entry)) {
+      throw new PromptStudioValidationError("each variable must be a name/value pair");
+    }
+    const entryKeys = Object.keys(entry);
+    if (
+      entryKeys.some((key) => key !== "name" && key !== "value") ||
+      typeof entry.name !== "string" ||
+      typeof entry.value !== "string"
+    ) {
+      throw new PromptStudioValidationError("each variable must be a name/value pair");
+    }
+    if (!isTemplateVarName(entry.name)) {
+      throw new PromptStudioValidationError(`Invalid variable name "${entry.name}"`);
+    }
+    if (Object.prototype.hasOwnProperty.call(out, entry.name)) {
+      throw new PromptStudioValidationError(`Duplicate variable name "${entry.name}"`);
+    }
+    out[entry.name] = entry.value;
+  }
+  return out;
+}
+
+/** Variant ids of the text blocks of every message, in reading order. */
+function textVariantIds(messages: PromptStudioMessage[]): string[] {
+  const ids: string[] = [];
+  for (const message of messages ?? []) {
+    for (const block of message.blocks ?? []) {
+      if (block.kind !== "text") continue;
+      for (const variant of block.variants ?? []) ids.push(variant.id);
+    }
+  }
+  return ids;
 }
 
 function validateTexts(value: unknown): Record<string, string> {
@@ -300,8 +416,21 @@ export class PromptStudioService extends Service {
     const variantIds = messageVariantIds(prompt.messages ?? []);
     const versions = await this.latestVersions(variantIds, ...args);
     const texts: Record<string, string> = {};
-    for (const id of variantIds) texts[id] = versions.get(id)?.body ?? "";
-    return { ...this.summary(prompt), texts };
+    const versionNumbers: Record<string, number> = {};
+    for (const id of variantIds) {
+      const version = versions.get(id);
+      texts[id] = version?.body ?? "";
+      versionNumbers[id] = version?.number ?? 1;
+    }
+    const evaluatorCount = (
+      await this.select<PromptStudioEvaluator>(PromptStudioEvaluator, ...args)
+    ).filter((row) => row.promptId === prompt.id).length;
+    return {
+      ...this.summary(prompt),
+      texts,
+      versions: versionNumbers,
+      evaluatorCount,
+    };
   }
 
   private async uniqueName(
@@ -534,6 +663,11 @@ export class PromptStudioService extends Service {
               (variantId) => !variantExists(next.messages ?? [], variantId)
             )
           : [];
+      let requestedVariables: Record<string, string> | undefined;
+      if (requested.variables !== undefined) {
+        requestedVariables = validateVariables(requested.variables);
+        changed = true;
+      }
       if (requested.params !== undefined) {
         const capabilities = await this.capabilitiesFor(
           next.provider,
@@ -567,6 +701,34 @@ export class PromptStudioService extends Service {
       if (texts) {
         for (const [variantId, body] of Object.entries(texts)) {
           await this.saveVersionRow(variantId, body, ...ctxArgs);
+        }
+      }
+      if (
+        requested.messages !== undefined ||
+        requested.texts !== undefined ||
+        requested.variables !== undefined
+      ) {
+        // Prompt variables follow the saved texts: a new `{{name}}` joins with an empty value
+        // and one no text uses any more is dropped on this save.
+        const variantIds = textVariantIds(next.messages ?? []);
+        const versions = await this.versionsForOwners(variantIds, ...ctxArgs);
+        const used: string[] = [];
+        for (const variantId of variantIds) {
+          for (const name of templateVarNames(versions.get(variantId)?.body ?? "")) {
+            if (!used.includes(name)) used.push(name);
+          }
+        }
+        const base = requestedVariables ?? next.variables ?? {};
+        const variables: Record<string, string> = {};
+        for (const name of Object.keys(base)) {
+          if (used.includes(name)) variables[name] = base[name];
+        }
+        for (const name of used) {
+          if (!Object.prototype.hasOwnProperty.call(variables, name)) variables[name] = "";
+        }
+        if (JSON.stringify(next.variables ?? {}) !== JSON.stringify(variables)) {
+          next.variables = variables;
+          changed = true;
         }
       }
       if (!changed) {
@@ -989,6 +1151,30 @@ export class PromptStudioService extends Service {
       ...args
     );
     return row?.variables ? cloneJson(row.variables) : {};
+  }
+
+  /** Variables of a project as name/value pairs, in their stored order. */
+  async listProjectVariables(
+    projectId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioVariablePair[]> {
+    await this.logCtx(args, "listProjectVariables", true);
+    await this.ensureProject(projectId, ...args);
+    const variables = await this.projectVariables(projectId, ...args);
+    return Object.entries(variables).map(([name, value]) => ({ name, value }));
+  }
+
+  /** Replace the variables of a project; an empty list clears them. */
+  async putProjectVariables(
+    projectId: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioVariablePair[]> {
+    await this.logCtx(args, "putProjectVariables", true);
+    await this.ensureProject(projectId, ...args);
+    const variables = validateProjectVariablesInput(input);
+    await this.setProjectVariables(projectId, variables, ...args);
+    return Object.entries(variables).map(([name, value]) => ({ name, value }));
   }
 
   // ------------------------------------------------------------- completions

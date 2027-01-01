@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Put,
   Query,
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
@@ -17,6 +18,7 @@ import type {
   PromptStudioModelInfo,
   PromptStudioPromptView,
   PromptStudioPromptSummary,
+  PromptStudioVariablePair,
 } from "../shared/contracts.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
@@ -54,6 +56,21 @@ export class PromptStudioController {
     @Body() body: unknown
   ): Promise<PromptStudioPromptView> {
     return studio().createPrompt(projectId, body);
+  }
+
+  @Get("projects/:projectId/variables")
+  listProjectVariables(
+    @Param("projectId") projectId: string
+  ): Promise<PromptStudioVariablePair[]> {
+    return studio().listProjectVariables(projectId);
+  }
+
+  @Put("projects/:projectId/variables")
+  putProjectVariables(
+    @Param("projectId") projectId: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioVariablePair[]> {
+    return studio().putProjectVariables(projectId, body);
   }
 
   @Get("projects/:projectId/datasets")

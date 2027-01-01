@@ -1,0 +1,154 @@
+/**
+ * @module harness-prompt-studio/shared/compose
+ * @description Composition of a prompt into its sent messages, fragments, variables and hash.
+ * @summary One pure function serves Generate (server) and Preview (screen), so both report the
+ * same composed text and SHA-256 hash for the same stored prompt. Active unmuted blocks of a
+ * message are joined by one blank line; `{{variables}}` are substituted in one pass by the shared
+ * scanner, a prompt value winning over a project value of the same name.
+ */
+import type {
+  PromptStudioFragment,
+  PromptStudioPromptView,
+  PromptStudioSentMessage,
+  PromptStudioVariableValue,
+  PromptStudioVariables,
+} from "./contracts.js";
+import { sha256Hex } from "./sha256.js";
+import { substituteTemplate } from "./template.js";
+
+/** The part of a version row composition reads (the stored row or a draft text). */
+export interface PromptStudioVersionLike {
+  readonly id: string;
+  readonly number: number;
+  readonly body?: string | null;
+}
+
+/** Result of composing one prompt. */
+export interface ComposedPrompt {
+  sent: PromptStudioSentMessage[];
+  hash: string;
+  fragments: PromptStudioFragment[];
+  variables: PromptStudioVariableValue[];
+  refs: string;
+  hasContent: boolean;
+  usedVersionIds: string[];
+}
+
+/**
+ * @description Resolve the values of the project and prompt variables
+ * @summary The prompt scope wins over the project scope for a name in both; an unset value is
+ * an empty string. The list is sorted by name and names the scope each value came from.
+ * @param {PromptStudioVariables} projectVariables - variables of the project.
+ * @param {PromptStudioVariables} promptVariables - variables of the prompt.
+ * @return {{ values: Record<string, string>, list: PromptStudioVariableValue[] }} resolved values and list.
+ * @function resolveVariables
+ */
+export function resolveVariables(
+  projectVariables: PromptStudioVariables,
+  promptVariables: PromptStudioVariables
+): { values: Record<string, string>; list: PromptStudioVariableValue[] } {
+  const values: Record<string, string> = {};
+  const list: PromptStudioVariableValue[] = [];
+  const names = new Set([
+    ...Object.keys(projectVariables ?? {}),
+    ...Object.keys(promptVariables ?? {}),
+  ]);
+  for (const name of [...names].sort()) {
+    const inPrompt = Object.prototype.hasOwnProperty.call(promptVariables ?? {}, name);
+    const raw = inPrompt ? promptVariables[name] : projectVariables[name];
+    const value = raw === undefined || raw === null ? "" : String(raw);
+    values[name] = value;
+    list.push({ name, scope: inPrompt ? "prompt" : "project", value });
+  }
+  return { values, list };
+}
+
+/**
+ * @description Build version rows from draft texts
+ * @summary Lets Preview, message copy and token counts compose from the edited text with the
+ * same function Generate uses on the stored versions.
+ * @param {Record<string, string>} texts - text by variant id.
+ * @param {Record<string, number>} [numbers] - head version number by variant id (1 when absent).
+ * @return {Map<string, PromptStudioVersionLike>} version rows by variant id.
+ * @function versionsFromTexts
+ */
+export function versionsFromTexts(
+  texts: Record<string, string>,
+  numbers: Record<string, number> = {}
+): Map<string, PromptStudioVersionLike> {
+  const versions = new Map<string, PromptStudioVersionLike>();
+  for (const [id, body] of Object.entries(texts ?? {})) {
+    versions.set(id, { id, number: numbers?.[id] ?? 1, body });
+  }
+  return versions;
+}
+
+/**
+ * @description Compose the frozen sent text, fragments, variables and hash of a prompt
+ * @summary Only active, non-muted blocks enter the sent request. A block with no version yet
+ * contributes nothing. Variables are substituted into fragment text, a prompt value winning over
+ * a project value of the same name. The hash is the SHA-256 of the JSON of `sent`.
+ * @param {Pick<PromptStudioPromptView, "messages" | "variables">} prompt - messages and variables.
+ * @param {ReadonlyMap<string, PromptStudioVersionLike>} versions - latest version by owner id.
+ * @param {PromptStudioVariables} projectVariables - variables of the project.
+ * @param {Map<string, string>} [itemNames] - item name by item id, for data blocks.
+ * @return {ComposedPrompt} the frozen fields.
+ * @function composePrompt
+ */
+export function composePrompt(
+  prompt: Pick<PromptStudioPromptView, "messages" | "variables">,
+  versions: ReadonlyMap<string, PromptStudioVersionLike>,
+  projectVariables: PromptStudioVariables,
+  itemNames: Map<string, string> = new Map()
+): ComposedPrompt {
+  const { values, list: variables } = resolveVariables(
+    projectVariables,
+    prompt.variables ?? {}
+  );
+  const fragments: PromptStudioFragment[] = [];
+  const usedVersionIds: string[] = [];
+  const byRole: Record<string, string[]> = { system: [], user: [] };
+  for (const message of prompt.messages ?? []) {
+    if (message.role !== "system" && message.role !== "user") continue;
+    for (const block of message.blocks ?? []) {
+      if (block.muted) continue;
+      const version = versions.get(block.activeId);
+      if (!version) continue;
+      const refName =
+        block.kind === "data"
+          ? itemNames.get(block.activeId)
+          : block.variants?.find((variant) => variant.id === block.activeId)?.name;
+      const fragment: PromptStudioFragment = {
+        role: message.role,
+        blockId: block.id,
+        ...(block.name !== undefined ? { blockName: block.name } : {}),
+        refId: block.activeId,
+        ...(refName !== undefined ? { refName } : {}),
+        versionId: version.id,
+        versionNumber: version.number,
+        text: substituteTemplate(version.body ?? "", values),
+      };
+      fragments.push(fragment);
+      usedVersionIds.push(version.id);
+      byRole[message.role].push(fragment.text);
+    }
+  }
+  const sent: PromptStudioSentMessage[] = [
+    { role: "system", text: byRole.system.join("\n\n") },
+    { role: "user", text: byRole.user.join("\n\n") },
+  ];
+  const ids = new Set<string>();
+  for (const fragment of fragments) {
+    ids.add(fragment.versionId);
+    ids.add(fragment.refId);
+  }
+  return {
+    sent,
+    hash: sha256Hex(JSON.stringify(sent)),
+    fragments,
+    variables,
+    refs: [...ids].join("|"),
+    hasContent: fragments.some((fragment) => fragment.text.trim().length > 0),
+    usedVersionIds,
+  };
+}

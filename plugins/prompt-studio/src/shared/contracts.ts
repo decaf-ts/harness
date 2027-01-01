@@ -100,9 +100,19 @@ export interface PromptStudioPromptSummary {
   completionCount: number;
 }
 
-/** One prompt with the latest text of every variant. */
+/** One prompt with the latest text and version number of every variant. */
 export interface PromptStudioPromptView extends Omit<PromptStudioPromptSummary, "completionCount"> {
   texts: Record<string, string>;
+  /** Head version number by variant id (1 when the variant has no version yet). */
+  versions: Record<string, number>;
+  /** Number of evaluators of the prompt. */
+  evaluatorCount: number;
+}
+
+/** One variable name and its value, as the project variables routes carry it. */
+export interface PromptStudioVariablePair {
+  name: string;
+  value: string;
 }
 
 /** One dataset summary, with its count of items. */
@@ -188,5 +198,6 @@ export interface PromptStudioPromptPatch {
   params?: PromptStudioParams;
   messages?: PromptStudioMessage[];
   texts?: Record<string, string>;
+  variables?: PromptStudioVariables;
   revision: number;
 }
