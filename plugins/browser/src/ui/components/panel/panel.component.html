@@ -257,10 +257,15 @@
       }
       <div [class]="theme.blockedActions">
         @if (status() === 'lost') {
-          <!-- Native button: compact blocked-notice action kept compact; ngx-decaf-button adds its own padding. -->
-          <button type="button" [class]="theme.blockedButton" data-testid="browser-retry" (click)="handleRetry()">
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="theme.blockedButton"
+            data-testid="browser-retry"
+            (clickEvent)="handleRetry()"
+          >
             {{ 'browser.retry' | translate }}
-          </button>
+          </ngx-decaf-button>
         }
       </div>
     </div>
@@ -339,14 +344,19 @@
             }
             <div [class]="theme.overlayActions">
               @if (currentDialog.kind !== 'alert') {
-                <!-- Native button: form cancel/submit controls with the overlay styles; ngx-decaf-button wraps an inner button. -->
-                <button type="button" [class]="theme.cardButton" data-testid="browser-dialog-cancel" (click)="handleDialogCancel()">
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="theme.cardButton"
+                  data-testid="browser-dialog-cancel"
+                  (clickEvent)="handleDialogCancel()"
+                >
                   {{ 'browser.dialogCancel' | translate }}
-                </button>
+                </ngx-decaf-button>
               }
-              <button type="submit" [class]="theme.cardButtonPrimary" data-testid="browser-dialog-ok">
+              <ngx-decaf-button type="submit" [unstyled]="true" [className]="theme.cardButtonPrimary" data-testid="browser-dialog-ok">
                 {{ 'browser.dialogOk' | translate }}
-              </button>
+              </ngx-decaf-button>
             </div>
           </form>
         </div>
@@ -382,13 +392,12 @@
               (input)="handleCredentialInput('password', $event)"
             />
             <div [class]="theme.overlayActions">
-              <!-- Native button: form cancel/submit controls with the overlay styles; ngx-decaf-button wraps an inner button. -->
-              <button type="button" [class]="theme.cardButton" (click)="handleAuthCancel()">
+              <ngx-decaf-button type="button" [unstyled]="true" [className]="theme.cardButton" (clickEvent)="handleAuthCancel()">
                 {{ 'browser.dialogCancel' | translate }}
-              </button>
-              <button type="submit" [class]="theme.cardButtonPrimary">
+              </ngx-decaf-button>
+              <ngx-decaf-button type="submit" [unstyled]="true" [className]="theme.cardButtonPrimary">
                 {{ 'browser.authSignIn' | translate }}
-              </button>
+              </ngx-decaf-button>
             </div>
           </form>
         </div>
@@ -404,13 +413,23 @@
           >
             <strong>{{ permAskText() }}</strong>
             <div [class]="theme.overlayActions">
-              <!-- Native button: alertdialog actions with the overlay styles; ngx-decaf-button wraps an inner button. -->
-              <button type="button" [class]="theme.cardButton" autofocus (click)="handlePermAskAnswer(false)">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.cardButton"
+                [autofocus]="true"
+                (clickEvent)="handlePermAskAnswer(false)"
+              >
                 {{ 'browser.perm.block' | translate }}
-              </button>
-              <button type="button" [class]="theme.cardButtonPrimary" (click)="handlePermAskAnswer(true)">
+              </ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="theme.cardButtonPrimary"
+                (clickEvent)="handlePermAskAnswer(true)"
+              >
                 {{ 'browser.perm.allow' | translate }}
-              </button>
+              </ngx-decaf-button>
             </div>
           </div>
         </div>
