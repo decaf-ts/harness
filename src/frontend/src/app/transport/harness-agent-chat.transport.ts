@@ -187,22 +187,30 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       this.finish(runId, active);
       throw error;
     }
-    await this.api.ensureSession(
-      sessionId,
-      titleOf(request.message),
-      workspaceId,
-    );
+    try {
+      await this.api.ensureSession(
+        sessionId,
+        titleOf(request.message),
+        workspaceId,
+      );
+    } catch (error) {
+      this.finish(runId, active);
+      throw error;
+    }
     const descriptor: AgentChatRunDescriptor = { runId };
     if (active.stopping) return descriptor;
     if (this.destroyed) {
       // Left while the message was on its way: it still goes, and nobody follows it here.
-      await this.api.sendMessage(
-        sessionId,
-        request.message,
-        request.modelSelection,
-        uploaded.map((attachment) => ({ id: attachment.attachmentId ?? "" })),
-      );
-      this.finish(runId, active);
+      try {
+        await this.api.sendMessage(
+          sessionId,
+          request.message,
+          request.modelSelection,
+          uploaded.map((attachment) => ({ id: attachment.attachmentId ?? "" })),
+        );
+      } finally {
+        this.finish(runId, active);
+      }
       return descriptor;
     }
 
@@ -604,7 +612,12 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   /** The conversation of this pane, asked late so it resolves from the pane's own injector. */
   private workspace(): DcfHarnessConversationService | null {
     if (this.workspaceService === undefined) {
-      this.workspaceService = this.injector.get(DcfHarnessConversationService, null);
+      try {
+        this.workspaceService = this.injector.get(DcfHarnessConversationService, null);
+      } catch {
+        // The pane is already gone: the message still goes, with no live frames recorded.
+        this.workspaceService = null;
+      }
     }
     return this.workspaceService;
   }
