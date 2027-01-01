@@ -303,6 +303,67 @@ describe("Prompt Studio runs", () => {
     expect(unpriced.currency).toBeUndefined();
   });
 
+  it("[params] freezes only the parameters the chosen model takes and sends", async () => {
+    fake.replies.length = 0;
+    const projectId = await project("Run params");
+
+    const mockFixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(
+      baseUrl,
+      mockFixture,
+      "Reasoning on mock",
+      { params: { temperature: 0.3, reasoningEffort: "high" } },
+      "mock",
+      "mock-model"
+    );
+    fake.replies.push({ text: "ok" });
+    const mockQueued = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${mockFixture.id}/completions`
+    );
+    expect(mockQueued.status, mockQueued.text).toBe(202);
+    expect(mockQueued.body.params).toEqual({ temperature: 0.3 });
+    await waitCompletion(baseUrl, mockFixture.id, mockQueued.body.id, ["done", "failed"], 15000);
+
+    const providerId = `anth-${randomUUID().slice(0, 6)}`;
+    const registered = await api(baseUrl, "POST", "/providers", {
+      id: providerId,
+      label: providerId,
+      protocol: "anthropic-messages",
+      baseUrl: `${fake.url}/v1`,
+      models: [{ id: "anth-model" }],
+      apiKey: `ps-key-${providerId}`,
+    });
+    expect(registered.status, registered.text).toBe(201);
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(
+      baseUrl,
+      fixture,
+      "Seed kept",
+      { params: { temperature: 0.4, seed: 7 } },
+      "local",
+      "alpha"
+    );
+    const current = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    const switched = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: current.body.revision,
+      provider: providerId,
+      model: "anth-model",
+    });
+    expect(switched.status, switched.text).toBe(200);
+    expect(switched.body.params).toEqual({ temperature: 0.4, seed: 7 });
+    fake.replies.push({ text: "ok" });
+    const queued = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${fixture.id}/completions`
+    );
+    expect(queued.status, queued.text).toBe(202);
+    expect(queued.body.params).toEqual({ temperature: 0.4 });
+    await api(baseUrl, "POST", `/prompt-studio/completions/${queued.body.id}/cancel`);
+  });
+
   it("[C57] freezes sent, hash, fragments, variables and params against later prompt and item edits", async () => {
     fake.replies.length = 0;
     const projectId = await project("Run frozen");

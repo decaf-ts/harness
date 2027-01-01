@@ -126,11 +126,14 @@ export function composePrompt(
  * @description Request parameters the chosen model takes, as a frozen parameter object
  * @param {PromptStudioParams} params - the frozen prompt parameters.
  * @param {readonly string[] | undefined} supported - adapter parameters, or undefined when unknown.
+ * @param {readonly string[]} [efforts] - reasoning levels the model offers; when given, a stored
+ * effort outside it is not sent; undefined keeps the stored effort.
  * @return {PromptStudioParams} the parameters that may be sent.
  */
 export function sendableParams(
   params: PromptStudioParams,
-  supported: readonly string[] | undefined
+  supported: readonly string[] | undefined,
+  efforts?: readonly string[]
 ): PromptStudioParams {
   const takes = (name: string): boolean =>
     supported === undefined || supported.includes(name);
@@ -138,7 +141,12 @@ export function sendableParams(
   if (params.maxTokens !== undefined) out.maxTokens = params.maxTokens;
   if (params.temperature !== undefined) out.temperature = params.temperature;
   if (params.topP !== undefined) out.topP = params.topP;
-  if (params.reasoningEffort !== undefined) out.reasoningEffort = params.reasoningEffort;
+  if (
+    params.reasoningEffort !== undefined &&
+    (efforts === undefined || efforts.includes(params.reasoningEffort))
+  ) {
+    out.reasoningEffort = params.reasoningEffort;
+  }
   if (params.stop !== undefined) out.stop = [...params.stop];
   if (params.seed !== undefined && takes("seed")) out.seed = params.seed;
   if (params.frequencyPenalty !== undefined && takes("frequencyPenalty")) {

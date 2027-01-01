@@ -8,6 +8,7 @@ import {
 } from "../../shared/constants.js";
 import type {
   PromptStudioCompletionView,
+  PromptStudioParams,
   PromptStudioUsage,
 } from "../../shared/contracts.js";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../../shared/errors.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
 import { PROMPT_STUDIO_CHANGED_EVENT } from "../updates/PromptStudioSource.js";
-import { buildRunRequest } from "./compose.js";
+import { buildRunRequest, sendableParams } from "./compose.js";
 import {
   cloneJson,
   PromptStudioService,
@@ -148,7 +149,7 @@ export class PromptRunService extends Service {
           status: "queued",
           provider,
           model,
-          params: cloneJson(prompt.params ?? {}),
+          params: await this.freezeParams(prompt),
           sent: cloneJson(composed.sent),
           hash: composed.hash,
           fragments: cloneJson(composed.fragments),
@@ -170,6 +171,44 @@ export class PromptRunService extends Service {
     this.pending.push(completion.id);
     setImmediate(() => this.pump());
     return prompts.completionView(completion);
+  }
+
+  /** Freeze only the stored parameters the chosen model takes and sends. */
+  private async freezeParams(prompt: {
+    provider?: string;
+    model?: string;
+    params?: PromptStudioParams;
+  }): Promise<PromptStudioParams> {
+    const provider = (prompt.provider ?? "").trim();
+    const model = (prompt.model ?? "").trim();
+    let supported: string[] | undefined;
+    let efforts: string[] = [];
+    try {
+      const llm = Service.get<any>("harness-llm");
+      if (typeof llm.effortsOf === "function") {
+        efforts = llm.effortsOf(provider, model) ?? [];
+      }
+      if (typeof llm.clientFor === "function") {
+        const client = await llm.clientFor(provider, model);
+        try {
+          if (typeof client?.supportedParameters === "function") {
+            supported = client.supportedParameters(model);
+          }
+        } finally {
+          const shared = llm.client;
+          if (
+            client &&
+            client !== shared &&
+            typeof client.shutdown === "function"
+          ) {
+            await client.shutdown().catch(() => undefined);
+          }
+        }
+      }
+    } catch {
+      return cloneJson(prompt.params ?? {});
+    }
+    return sendableParams(prompt.params ?? {}, supported, efforts);
   }
 
   private pump(): void {
