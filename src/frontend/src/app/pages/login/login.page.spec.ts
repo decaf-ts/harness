@@ -197,8 +197,8 @@ describe("login screen [C24]", () => {
     const { root } = await open({
       session: { admitted: false, account: true, session: false, token: false },
     });
-    await until(() => expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull());
-    expect(find(root, '[data-testid="login-token-button"]')?.textContent).toContain("Sign in with a token");
+    await until(() => expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull());
+    expect(find(root, '[data-testid="secondary-btn"]')?.textContent).toContain("Sign in with a token");
     expect(find(root, '[data-testid="login-brand"] img')).not.toBeNull();
     expect(find(root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
       "Use the account of this computer or an access token."
@@ -215,11 +215,11 @@ describe("login screen [C24]", () => {
           : { admitted: false, account: true, session: false, token: true },
     });
     await until(() =>
-      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
     );
     const opener = (
-      find(root, '[data-testid="login-token-button"] button') ??
-      find(root, '[data-testid="login-token-button"]')
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
     ) as HTMLElement;
     opener.focus();
     opener.click();
@@ -267,11 +267,11 @@ describe("login screen [C24]", () => {
       session: { admitted: false, account: true, session: false, token: true },
     });
     await until(() =>
-      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
     );
     const opener = (
-      find(root, '[data-testid="login-token-button"] button') ??
-      find(root, '[data-testid="login-token-button"]')
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
     ) as HTMLElement;
     opener.focus();
     opener.click();

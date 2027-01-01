@@ -25,7 +25,7 @@
       <div data-testid="login-sign-in-form">
         <ngx-decaf-renderer
           [model]="signInModel"
-          [handlers]="signInHandlers"
+          [handlers]="handlers"
           (listenEvent)="onSignInEvent($event)"
         />
       </div>
@@ -39,10 +39,11 @@
       </div>
     }
 
-    @if (answer()) {
+    <!-- With an account the button sits in the form, beside Sign in. -->
+    @if (answer() && !passwordShown()) {
       <ngx-decaf-button
         type="button"
-        fill="outline"
+        fill="clear"
         color="default"
         [className]="theme.tokenButton"
         data-testid="login-token-button"
