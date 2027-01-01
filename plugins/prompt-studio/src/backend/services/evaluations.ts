@@ -26,9 +26,10 @@ function evaluationsOf(row: PromptStudioCompletion | undefined): PromptStudioEva
 /**
  * @description Run the enabled evaluators of a prompt on a done completion
  * @summary Writes one `running` result per enabled evaluator and publishes it first, then runs
- * each evaluator independently and stores its own final status, reason and score. Every write
- * runs in the per-completion queue and announces the prompt. Failures are captured into an
- * `error` result and never reject.
+ * the non-judge evaluators concurrently and the judge (LLM) evaluators one after another, and
+ * stores each evaluator's own final status, reason and score. Every write runs in the
+ * per-completion queue and announces the prompt. Failures are captured into an `error` result
+ * and never reject.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} completionId - the completed completion.
  * @param {() => void} emit - announces a change of the prompt (`PromptStudio` update source).
