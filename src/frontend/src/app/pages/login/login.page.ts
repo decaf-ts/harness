@@ -94,28 +94,61 @@ export class DcfHarnessLoginPageComponent {
       if (state.kind !== "answer" || state.session.admitted !== true) return;
       void this.router.navigateByUrl(signInDestination(this.router.url), { replaceUrl: true });
     });
-    // The dialog focuses its autofocus mark when it opens, before the renderer has drawn the
-    // token field; move the focus to the field once it is on the page.
+    // The dialog focuses its empty autofocus anchor when it opens, before the renderer has
+    // drawn the token field. Move focus to the field only while the dialog still holds the
+    // focus, and stop watching once focus goes elsewhere, the field is focused or the dialog closes.
     effect((onCleanup) => {
       if (!this.tokenOpen()) return;
-      const focusField = (): boolean => {
-        const field = this.host.nativeElement.querySelector<HTMLElement>(
-          '[data-testid="login-token-form"] input:not([disabled])'
-        );
-        if (!field) return false;
-        field.focus();
-        return document.activeElement === field;
-      };
-      if (focusField()) return;
-      const observer = new MutationObserver(() => {
-        if (!this.tokenOpen()) {
-          observer.disconnect();
-          return;
+      const host = this.host.nativeElement;
+      const dialog = (): HTMLElement | null =>
+        host.querySelector<HTMLElement>('[data-testid="dialog-dialog"]');
+      const field = (): HTMLElement | null =>
+        host.querySelector<HTMLElement>('[data-testid="login-token-form"] input:not([disabled])');
+      let observer: MutationObserver | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const stopObserving = (): void => {
+        observer?.disconnect();
+        observer = undefined;
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
         }
-        if (focusField()) observer.disconnect();
+      };
+      const focusField = (): boolean => {
+        const input = field();
+        if (!input) return false;
+        input.focus();
+        return document.activeElement === input;
+      };
+      const startObserving = (): void => {
+        if (observer || !this.tokenOpen() || document.activeElement !== dialog()) return;
+        if (focusField()) return;
+        observer = new MutationObserver(() => {
+          if (!this.tokenOpen() || document.activeElement !== dialog()) {
+            stopObserving();
+            return;
+          }
+          if (focusField()) stopObserving();
+        });
+        observer.observe(host, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["disabled"],
+        });
+        // The form is drawn on the next turns; never keep watching for the whole dialog lifetime.
+        timer = setTimeout(stopObserving, 5000);
+      };
+      const onFocusIn = (): void => {
+        if (document.activeElement === dialog()) startObserving();
+        else stopObserving();
+      };
+      document.addEventListener("focusin", onFocusIn, true);
+      if (document.activeElement === dialog()) startObserving();
+      onCleanup(() => {
+        document.removeEventListener("focusin", onFocusIn, true);
+        stopObserving();
       });
-      observer.observe(this.host.nativeElement, { childList: true, subtree: true });
-      onCleanup(() => observer.disconnect());
     });
   }
 

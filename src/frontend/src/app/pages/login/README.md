@@ -28,9 +28,10 @@ from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
 - The token button (`[data-testid="secondary-btn"]` beside Sign in, `[data-testid="login-token-button"]` alone when
   there is no account) opens the
   shared `ngx-decaf-dialog` with `AccountTokenForm`; the focus lands on the token field once the
-  form is drawn, and a wrong token is told inside the modal (`[data-testid="login-token-error"]`)
-  and is not saved. Escape closes the modal and returns focus to the button. A right token is
-  saved and the page loads `/home` (or a safe `returnTo`).
+  form is drawn, only while the dialog still holds the focus (moving focus elsewhere first stops
+  the watch, and it never outlives the dialog), and a wrong token is told inside the modal
+  (`[data-testid="login-token-error"]`) and is not saved. Escape closes the modal and returns
+  focus to the button. A right token is saved and the page loads `/home` (or a safe `returnTo`).
 
 ## Tests
 

@@ -61,11 +61,13 @@
     (closeEvent)="onTokenClosed()"
   >
     @if (tokenOpen()) {
+      <!-- The library focuses this anchor, then the page moves focus to the token field once drawn. -->
+      <span data-dialog-autofocus aria-hidden="true"></span>
       <div [class]="theme.modalBody" data-testid="login-token-modal">
         @if (tokenError(); as error) {
           <p [class]="theme.error" role="alert" data-testid="login-token-error">{{ error | translate }}</p>
         }
-        <div data-dialog-autofocus data-testid="login-token-form">
+        <div data-testid="login-token-form">
           <ngx-decaf-renderer
             [model]="tokenModel()"
             [handlers]="tokenHandlers"

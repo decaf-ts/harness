@@ -278,10 +278,36 @@ describe("login screen [C24]", () => {
     fixture!.detectChanges();
     await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
     await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
-    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
     await until(() =>
       expect(document.activeElement).toBe(find(root, '[data-testid="login-token-form"] input'))
     );
+  });
+
+  it("does not move the focus to the token field when the user moved it before the field was drawn", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[role="dialog"]')).not.toBeNull());
+    const dialog = find(root, '[role="dialog"]')!;
+    await until(() => expect(document.activeElement).toBe(dialog));
+    expect(find(root, '[data-testid="login-token-form"] input')).toBeNull();
+    const close = find(root, '[data-testid="dialog-close"] button') as HTMLElement;
+    expect(close).not.toBeNull();
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
+    fixture!.detectChanges();
+    expect(document.activeElement).toBe(close);
   });
 
   it("[C24] closes the token modal on Escape and returns focus to the button", async () => {
