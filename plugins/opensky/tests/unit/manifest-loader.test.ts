@@ -132,7 +132,7 @@ describe("OpenSky harness plugin manifest", () => {
   it("declares manifest v2 id opensky depending on control ^1.0.1-0", () => {
     const manifest = readJson(join(openskyRoot, "package.json"));
     expect(manifest.name).toBe("@decaf-ts/harness-opensky");
-    expect(manifest.version).toBe("1.0.1-0");
+    expect(manifest.version).toBe("1.0.1-1");
     expect(semver.satisfies(manifest.version, "^1.0.1-0")).toBe(true);
     expect(manifest.decaf?.plugin).toMatchObject({
       apiVersion: 2,
@@ -292,7 +292,7 @@ describe("OpenSky plugin loader dependency behavior", () => {
       const statuses = await loader.activateAll();
       const opensky = statusOf(statuses, "@decaf-ts/harness-opensky");
       expect(opensky).toBeDefined();
-      expect(opensky.version).toBe("1.0.1-0");
+      expect(opensky.version).toBe("1.0.1-1");
       expect(opensky.id).toBe("opensky");
       expect(opensky.capabilities).toEqual(["control"]);
       expect(opensky.enabled).toBe(false);

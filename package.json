@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness",
-  "version": "0.5.4-13",
+  "version": "0.5.4-14",
   "description": "Client-server AI harness built on decaf-ts",
   "type": "module",
   "workspaces": [
@@ -215,7 +215,7 @@
     "@decaf-ts/harness-board-github": "^0.3.1-0",
     "@decaf-ts/harness-board-jira": "^0.3.1-0",
     "@decaf-ts/harness-chat": "^0.1.1-0",
-    "@decaf-ts/harness-control": "^1.0.1-0",
+    "@decaf-ts/harness-control": "^1.0.1-1",
     "@decaf-ts/harness-creator": "^0.4.1-0",
     "@decaf-ts/harness-extensions-marketplace": "^0.3.1-0",
     "@decaf-ts/harness-files": "^0.2.1-0",
@@ -224,7 +224,7 @@
     "@decaf-ts/harness-memory": "^0.3.1-0",
     "@decaf-ts/harness-modlens": "^0.2.1-0",
     "@decaf-ts/harness-office": "^0.2.1-0",
-    "@decaf-ts/harness-opensky": "^1.0.1-0",
+    "@decaf-ts/harness-opensky": "^1.0.1-1",
     "@decaf-ts/harness-plugin-sdk": "^0.5.1-0",
     "@decaf-ts/harness-projects": "^0.3.1-0",
     "@decaf-ts/harness-providers": "^0.4.1-0",

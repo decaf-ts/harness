@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-opensky",
-  "version": "1.0.1-0",
+  "version": "1.0.1-1",
   "description": "OpenSky dependent plugin for the decaf harness: contributes only the desktop/os control surface provider through the control plugin seam",
   "type": "module",
   "main": "./dist/index.js",

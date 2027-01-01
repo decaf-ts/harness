@@ -1,6 +1,6 @@
 {
   "name": "@decaf-ts/harness-control",
-  "version": "1.0.1-0",
+  "version": "1.0.1-1",
   "description": "First-grade OpenSky-independent control plugin for the decaf harness: dcp-1 routes, surface providers, policy, meta-tools, commands and voice resolution",
   "type": "module",
   "main": "./dist/index.js",

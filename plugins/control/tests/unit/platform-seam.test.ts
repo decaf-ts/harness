@@ -217,14 +217,14 @@ describe("platform control capability and context seam", () => {
     }
   });
 
-  it("loads the control package manifest as v2 with id control, version 1.0.1-0 and no opensky dependency", async () => {
+  it("loads the control package manifest as v2 with id control, version 1.0.1-1 and no opensky dependency", async () => {
     const pluginRoot = resolve(__dirname, "../..");
     const manifest = JSON.parse(
       readFileSync(join(pluginRoot, "package.json"), "utf8")
     ) as Record<string, any>;
     const pluginManifest = manifest.decaf?.plugin;
     expect(manifest.name).toBe("@decaf-ts/harness-control");
-    expect(manifest.version).toBe("1.0.1-0");
+    expect(manifest.version).toBe("1.0.1-1");
     expect(semver.satisfies(manifest.version, "^1.0.1-0")).toBe(true);
     expect(pluginManifest).toMatchObject({
       apiVersion: 2,
@@ -271,7 +271,7 @@ describe("platform control capability and context seam", () => {
         (item) => item.name === "@decaf-ts/harness-control"
       );
       expect(entry).toBeDefined();
-      expect(entry?.version).toBe("1.0.1-0");
+      expect(entry?.version).toBe("1.0.1-1");
       expect(entry?.id).toBe("control");
       expect(entry?.capabilities).toEqual([
         "services",
