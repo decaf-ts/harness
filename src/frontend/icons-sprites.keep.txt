@@ -61,3 +61,14 @@ chart-bar
 microphone
 hierarchy-2
 briefcase
+
+# Icons drawn by the templates of @decaf-ts/for-angular: its compiled files escape the quotes
+# (name=\"menu-deep\"), which the icons command does not read, and it skips the diagrams entry.
+arrow-forward-up
+ban
+grip-vertical
+layout-sidebar-left-expand
+layout-sidebar-right-expand
+location-plus
+menu-deep
+switch-vertical
