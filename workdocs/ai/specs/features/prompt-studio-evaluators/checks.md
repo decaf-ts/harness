@@ -159,7 +159,7 @@ Proof: run ps-judge | ✓ [C42]
 **C43** - When the project is paused, a budget limit stops, or a budget limit only asks, the judge makes zero model calls and the result is `error` with that gate reason, asked through `LlmCallGate` (AC 23)
 Proof: run ps-judge | ✓ [C43]
 
-**C44** - A judge call that returns usage records its cost through `CostService.record` under the project, apart from the completion's own cost: the completion keeps its own cost and a separate cost row with the same `projectId` and another id holds the judge cost, priced by `priceFor` with the typed price ahead of the built-in one, the built-in one when no typed price exists, and `priceKnown: false` with no amount (never 0) when no typed, built-in or catalog price exists (AC 24, price)
+**C44** - A judge call that returns usage records its cost through `CostService.record` under the project, apart from the completion's own cost: the completion keeps its own cost and a separate cost row with the same `projectId` and another id holds the judge cost, priced by `priceFor` with the typed price ahead of the built-in one, the built-in one when no typed price exists, and with no typed, built-in or catalog price `CostService.quote` answers `priceKnown: false` with no amount (never 0) while the recorded row carries `priceKnown: false` (AC 24, price)
 Proof: run ps-judge | ✓ [C44]
 
 **C45** - A harness eval suite using the `llm-judge` grader scores through the same `scoreOutput` seam with the configured provider, model, rubric and threshold, and its run passes or fails by the judge result (AC 25)

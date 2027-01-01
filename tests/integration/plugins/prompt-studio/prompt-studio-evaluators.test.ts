@@ -315,6 +315,14 @@ describe("Prompt Studio evaluators", () => {
     );
     expect(unsafe.status, unsafe.text).toBe(400);
     expect(unsafe.text).toContain("regex pattern is unsafe");
+    const invalid = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${fixture.id}/evaluators`,
+      { name: "Invalid", kind: "regex", config: { pattern: "(", negate: false } }
+    );
+    expect(invalid.status, invalid.text).toBe(400);
+    expect(invalid.text).toContain("invalid regex");
     const listed = await api(
       baseUrl,
       "GET",
@@ -342,6 +350,14 @@ describe("Prompt Studio evaluators", () => {
     );
     expect(patchedUnsafe.status).toBe(400);
     expect(patchedUnsafe.text).toContain("regex pattern is unsafe");
+    const patchedInvalid = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${stored.id}`,
+      { config: { pattern: "(", negate: false } }
+    );
+    expect(patchedInvalid.status, patchedInvalid.text).toBe(400);
+    expect(patchedInvalid.text).toContain("invalid regex");
     const after = await api(
       baseUrl,
       "GET",
@@ -525,6 +541,69 @@ describe("Prompt Studio evaluators", () => {
     });
   });
 
+  it("[C9] PATCH with a stale baseUpdatedAt answers 409 even when the config version did not move", async () => {
+    const projectId = await project("Evaluator stale base");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Check stale base");
+    const evaluator = await addEvaluator(fixture.id, {
+      name: "Fresh",
+      description: "Before",
+      kind: "text",
+      config: TEXT_CONFIG,
+    });
+    expect(evaluator.executed).toBe(false);
+    const first = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${evaluator.id}`,
+      {
+        description: "First tab",
+        config: { ...TEXT_CONFIG, text: "first" },
+        baseVersion: evaluator.configVersion,
+        baseUpdatedAt: evaluator.updatedAt,
+      }
+    );
+    expect(first.status, first.text).toBe(200);
+    expect(first.body.configVersion).toBe(1);
+    expect(first.body.updatedAt).toBeGreaterThan(evaluator.updatedAt);
+    const second = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${evaluator.id}`,
+      {
+        description: "Second tab",
+        config: { ...TEXT_CONFIG, text: "second" },
+        baseVersion: evaluator.configVersion,
+        baseUpdatedAt: evaluator.updatedAt,
+      }
+    );
+    expect(second.status, second.text).toBe(409);
+    const unchanged = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${fixture.id}/evaluators`
+    );
+    expect(unchanged.body[0]).toMatchObject({
+      description: "First tab",
+      config: { ...TEXT_CONFIG, text: "first" },
+    });
+    const renamed = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${evaluator.id}`,
+      { description: "Renamed only", baseUpdatedAt: first.body.updatedAt }
+    );
+    expect(renamed.status, renamed.text).toBe(200);
+    expect(renamed.body.configVersion).toBe(1);
+    const staleName = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${evaluator.id}`,
+      { name: "Late tab", baseUpdatedAt: first.body.updatedAt }
+    );
+    expect(staleName.status, staleName.text).toBe(409);
+  });
+
   it("[C10] PATCH answers 404 for an unknown evaluator", async () => {
     const response = await api(baseUrl, "PATCH", `/prompt-studio/evaluators/unknown-evaluator`, {
       name: "B",
@@ -614,30 +693,33 @@ describe("Prompt Studio evaluators", () => {
         overall: 4,
         rationale: "good",
       }),
-      delayMs: 300,
+      delayMs: 800,
     });
     await configurePrompt(baseUrl, fixture, "Check run slow", {}, "local", "alpha");
     const llm = await libService<any>("harness-llm");
     void llm;
     const created = await api(baseUrl, "POST", `/prompt-studio/prompts/${fixture.id}/completions`);
     expect(created.status, created.text).toBe(202);
-    const running = await waitFor(
+    // Each check starts at once and finishes on its own: the fast text check passes while the
+    // slow judge is still running.
+    const independent = await waitFor(
       async () => {
         const response = await api(
           baseUrl,
           "GET",
           `/prompt-studio/completions/${created.body.id}`
         );
-        const evaluations = response.body?.evaluations ?? [];
-        return evaluations.length === 4 &&
-          evaluations.every((entry: any) => entry.status === "running")
+        const evaluations: any[] = response.body?.evaluations ?? [];
+        const slow = evaluations.find((entry) => entry.evaluatorName === "Slow judge");
+        const fast = evaluations.find((entry) => entry.evaluatorName === "Passes");
+        return slow?.status === "running" && fast?.status === "passed"
           ? response.body
           : undefined;
       },
       10000,
-      "running evaluations"
+      "fast result while the slow check runs"
     );
-    expect(running.evaluations).toHaveLength(4);
+    expect(independent.evaluations).toHaveLength(4);
     const done = await waitCompletion(baseUrl, fixture.id, created.body.id);
     expect(done.status, JSON.stringify(done)).toBe("done");
     const finished = await waitEvaluations(fixture.id, created.body.id);

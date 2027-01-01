@@ -166,9 +166,11 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     return promptStudioEvaluatorKindKey(kind);
   }
 
-  /** One-line rule in words of an evaluator. */
+  /** One-line rule in words of an evaluator, in the application language. */
   protected ruleOf(evaluator: PromptStudioEvaluatorView): string {
-    return evaluatorRule(evaluator.kind, evaluator.config);
+    return evaluatorRule(evaluator.kind, evaluator.config, (key, params) =>
+      this.translate.instant(key, params)
+    );
   }
 
   /** Accessible label of the on/off switch of a row. */

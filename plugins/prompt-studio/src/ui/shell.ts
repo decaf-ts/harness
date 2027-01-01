@@ -4,3 +4,8 @@
  * @summary Nothing here may import a component.
  */
 export { PromptStudioPlugin } from "./plugin";
+export {
+  leavePromptStudioGuard,
+  registerPromptStudioLeaveHandler,
+} from "./services/leave.guard";
+export type { PromptStudioLeaveHandler } from "./services/leave.guard";

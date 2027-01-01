@@ -325,7 +325,8 @@
           "format": "Format",
           "url": "URL",
           "timeoutSeconds": "Timeout (seconds)",
-          "currency": "Currency"
+          "currency": "Currency",
+          "providerModel": "Provider and model"
         },
         "options": {
           "none": "Not set",
@@ -366,6 +367,40 @@
             "lt": "less than (<)",
             "lte": "at most (<=)"
           }
+        },
+        "rules": {
+          "caseInsensitive": " (case insensitive)",
+          "text": {
+            "contains": "contains \"{text}\"",
+            "notContains": "does not contain \"{text}\"",
+            "equals": "equals \"{text}\"",
+            "notEquals": "does not equal \"{text}\"",
+            "startsWith": "starts with \"{text}\"",
+            "notStartsWith": "does not start with \"{text}\"",
+            "endsWith": "ends with \"{text}\"",
+            "notEndsWith": "does not end with \"{text}\""
+          },
+          "lengthMin": "{unit} {op} {value}",
+          "lengthExact": "{value} {unit}",
+          "numberValue": "equals {value}",
+          "numberBound": "{op} {value}",
+          "and": "and",
+          "regex": "matches /{pattern}/",
+          "regexNegate": "does not match /{pattern}/",
+          "schema": "JSON object with keys: {keys}",
+          "anyKeys": "(any)",
+          "judgeOne": "LLM judges 1 criterion (threshold {threshold})",
+          "judgeMany": "LLM judges {count} criteria (threshold {threshold})",
+          "booleanAny": "true or false",
+          "booleanEquals": "equals {value}",
+          "jsonAny": "valid JSON",
+          "jsonObject": "valid JSON object",
+          "jsonArray": "valid JSON array",
+          "jsonRoot": "valid JSON {rootType}",
+          "format": "valid {format}",
+          "time": "time {op} {value} {unit}",
+          "cost": "cost {op} {value} {currency}",
+          "external": "POST to {url}"
         }
       },
       "dataset": {

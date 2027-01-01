@@ -93,11 +93,13 @@ async function assertRegexSafe(
     ...args
   );
   const reason = String(result?.reason ?? "");
+  const guardRefusal =
+    reason.startsWith("regex pattern exceeds") ||
+    reason.startsWith("regex pattern is unsafe") ||
+    reason.startsWith("invalid regex");
   if (
-    result?.status === "failed" &&
-    (reason.startsWith("regex pattern exceeds") ||
-      reason.startsWith("regex pattern is unsafe") ||
-      reason.startsWith("invalid regex"))
+    (result?.status === "failed" || result?.status === "error") &&
+    guardRefusal
   ) {
     throw new PromptStudioValidationError(reason);
   }
@@ -260,13 +262,18 @@ interface EvaluatorPatch {
   enabled?: boolean;
   config?: PromptStudioEvaluatorConfig;
   baseVersion?: number;
+  baseUpdatedAt?: number;
 }
 
 /**
  * @description Update an evaluator: name, description, enabled and config
  * @summary Changing the config of a version with `usedAt` creates version `number + 1` and
  * leaves the old version unchanged; the unused head is updated in place. An optional
- * `baseVersion` refuses a stale tab with `409` so it never silently overwrites a newer config.
+ * `baseVersion` refuses a stale tab with `409` when the config version moved, and an optional
+ * `baseUpdatedAt` (the row `updatedAt` the edit started from) refuses any stale tab with `409`
+ * even when the version number did not move (an unexecuted head or a name, description or
+ * enabled change), so a second tab never silently overwrites the first. `updatedAt` always
+ * moves forward.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} id - the evaluator id.
  * @param {unknown} input - patch body.
@@ -285,7 +292,7 @@ export async function patchEvaluator(
   }
   rejectUnknown(
     input,
-    ["name", "description", "enabled", "config", "baseVersion"],
+    ["name", "description", "enabled", "config", "baseVersion", "baseUpdatedAt"],
     "The evaluator body"
   );
   const patch: EvaluatorPatch = {};
@@ -308,6 +315,16 @@ export async function patchEvaluator(
       throw new PromptStudioValidationError("baseVersion must be a positive integer");
     }
     patch.baseVersion = input.baseVersion;
+  }
+  if (input.baseUpdatedAt !== undefined) {
+    if (
+      typeof input.baseUpdatedAt !== "number" ||
+      !Number.isInteger(input.baseUpdatedAt) ||
+      input.baseUpdatedAt < 0
+    ) {
+      throw new PromptStudioValidationError("baseUpdatedAt must be a non-negative integer");
+    }
+    patch.baseUpdatedAt = input.baseUpdatedAt;
   }
   if (input.config !== undefined) {
     patch.config = input.config as PromptStudioEvaluatorConfig;
@@ -340,15 +357,24 @@ export async function patchEvaluator(
         `Evaluator "${id}" was changed by another tab (version ${head.number}, base ${patch.baseVersion})`
       );
     }
+    if (
+      patch.baseUpdatedAt !== undefined &&
+      current.updatedAt !== patch.baseUpdatedAt
+    ) {
+      throw new PromptStudioConflictError(
+        `Evaluator "${id}" was changed by another tab (updated ${current.updatedAt}, base ${patch.baseUpdatedAt})`
+      );
+    }
     if (patch.config !== undefined) {
       await studio.saveVersionRow(id, JSON.stringify(patch.config), ...args);
     }
+    const updatedAt = Math.max(Date.now(), (current.updatedAt ?? 0) + 1);
     const update = new PromptStudioEvaluator({
       ...current,
       ...(patch.name !== undefined ? { name: patch.name } : {}),
       ...(patch.description !== undefined ? { description: patch.description } : {}),
       ...(patch.enabled !== undefined ? { enabled: patch.enabled } : {}),
-      updatedAt: Date.now(),
+      updatedAt,
     });
     const stored = (await studio.repo(PromptStudioEvaluator).update(update, ...(args as []))) as PromptStudioEvaluator;
     return evaluatorView(studio, stored, ...args);

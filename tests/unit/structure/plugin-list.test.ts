@@ -67,8 +67,9 @@ const AGENTS_TEAM_RUN_CONTRACT = /^import \{ DcfHarnessAgentsRunComponent \} fro
 /** The Workflows page mounts the canvas of the studio-workflows plugin. */
 const WORKFLOWS_CONTRACT = /^import \{ HarnessWorkflowCanvas \} from ["']@decaf-ts\/harness-studio-workflows\/ui["'];$/gm;
 
-/** The Prompt Studio page mounts the workspace of the prompt-studio plugin. */
-const PROMPT_STUDIO_CONTRACT = /^import \{ DcfHarnessPromptStudioWorkspaceComponent \} from ["']@decaf-ts\/harness-prompt-studio\/ui["'];$/gm;
+/** The Prompt Studio page mounts the workspace of the prompt-studio plugin and guards leaving a dirty evaluator form. */
+const PROMPT_STUDIO_CONTRACT =
+  /^import \{ DcfHarnessPromptStudioWorkspaceComponent \} from ["']@decaf-ts\/harness-prompt-studio\/ui["'];$|^import \{ leavePromptStudioGuard \} from ["']@decaf-ts\/harness-prompt-studio\/ui\/shell["'];$/gm;
 
 /** The desktop panel page mounts the panel of the voice plugin, which takes the whole body. */
 const VOICE_PANEL_CONTRACT = /^import \{ DcfHarnessVoicePanelComponent \} from ["']@decaf-ts\/harness-voice\/ui["'];$/gm;

@@ -2,21 +2,25 @@
  * @module harness-prompt-studio/ui/components/evaluator-form
  * @description Add and edit form of a Prompt Studio evaluator.
  * @summary The form asks name, type and description and shows only the fields of the chosen
- * type; the picker offers the twelve kinds (Code arrives with spec 7). In edit mode it shows the
- * config version "(vN)" and "EXECUTED" or "NOT EXECUTED". Saving sends the config as version
- * `baseVersion` (the version the form opened with): a stale tab answers `409`, and the form
- * reloads the head version, keeps the typed values and asks for review instead of overwriting.
- * Closing with unsaved input asks whether to discard it.
+ * type; the picker offers the twelve kinds (Code arrives with spec 7). Every length bound keeps
+ * its own unit. The judge provider and model come from the model picker of the configured
+ * providers (API providers only). In edit mode it shows the config version "(vN)" and
+ * "EXECUTED" or "NOT EXECUTED". Saving sends `baseVersion` and `baseUpdatedAt` (the version and
+ * updatedAt the form opened with): a stale tab answers `409`, and the form reloads the head
+ * version and updatedAt, keeps the typed values and asks for review instead of overwriting; a
+ * create refused with `409` shows the six-evaluator limit message. Closing with unsaved input
+ * asks whether to discard it, including a browser Back or a page unload (leave guard and
+ * `beforeunload`).
  */
 import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
+  DestroyRef,
   computed,
   effect,
   inject,
   input,
-  linkedSignal,
   model,
   output,
   signal,
@@ -35,7 +39,20 @@ import {
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  HARNESS_PROVIDERS_API,
+} from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessChatModelSelectorComponent } from "@decaf-ts/harness-chat/ui";
+import {
+  DcfHarnessChatModelFavoritesService,
+  modelsOf,
+} from "@decaf-ts/harness-chat/ui/shell";
+import type {
+  AgentChatModel,
+  AgentChatModelFavorite,
+} from "@decaf-ts/harness-chat/shared";
+import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
 import {
   PROMPT_STUDIO_EVALUATOR_KINDS,
@@ -47,6 +64,7 @@ import { promptStudioEvaluatorKindKey } from "../../helpers/evaluators";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { registerPromptStudioLeaveHandler } from "../../services/leave.guard";
 import {
   defaultEvaluatorDraft,
   draftNumber,
@@ -115,20 +133,20 @@ function buildConfig(kind: string, config: IEvaluatorConfigDraft): unknown {
         out["min"] = {
           op: config.length.minOp,
           value: draftNumber(config.length.minValue),
-          unit: config.length.unit,
+          unit: config.length.minUnit,
         };
       }
       if (config.length.maxOp !== "none") {
         out["max"] = {
           op: config.length.maxOp,
           value: draftNumber(config.length.maxValue),
-          unit: config.length.unit,
+          unit: config.length.maxUnit,
         };
       }
       if (config.length.exactOn) {
         out["exact"] = {
           value: draftNumber(config.length.exactValue),
-          unit: config.length.unit,
+          unit: config.length.exactUnit,
         };
       }
       return out;
@@ -216,15 +234,18 @@ function draftFromEvaluator(view: PromptStudioEvaluatorView): IPromptStudioEvalu
       const min = (raw["min"] ?? null) as Record<string, unknown> | null;
       const max = (raw["max"] ?? null) as Record<string, unknown> | null;
       const exact = (raw["exact"] ?? null) as Record<string, unknown> | null;
-      const unit = valueText(min?.["unit"] ?? max?.["unit"] ?? exact?.["unit"], "tokens");
+      const unitOf = (bound: Record<string, unknown> | null): IEvaluatorConfigDraft["length"]["minUnit"] =>
+        (valueText(bound?.["unit"], "tokens") || "tokens") as IEvaluatorConfigDraft["length"]["minUnit"];
       draft.config.length = {
         minOp: min ? (valueText(min["op"], ">=") as ">" | ">=") : "none",
         minValue: min ? valueText(min["value"]) : "",
+        minUnit: unitOf(min),
         maxOp: max ? (valueText(max["op"], "<=") as "<" | "<=") : "none",
         maxValue: max ? valueText(max["value"]) : "",
+        maxUnit: unitOf(max),
         exactOn: !!exact,
         exactValue: exact ? valueText(exact["value"]) : "",
-        unit: (unit || "tokens") as IEvaluatorConfigDraft["length"]["unit"],
+        exactUnit: unitOf(exact),
       };
       break;
     }
@@ -333,12 +354,12 @@ function draftFromEvaluator(view: PromptStudioEvaluatorView): IPromptStudioEvalu
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
+    DcfHarnessChatModelSelectorComponent,
     DcfHarnessModalComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
-    HarnessInnerAriaDirective,
   ],
   templateUrl: "./evaluator-form.component.html",
   styleUrl: "./evaluator-form.component.scss",
@@ -383,17 +404,24 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
 
   private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
   private readonly translate = inject(TranslateService);
+  private readonly providersApi = inject(HARNESS_PROVIDERS_API, { optional: true });
+  private readonly destroyRef = inject(DestroyRef);
+  protected readonly favoritesService = inject(DcfHarnessChatModelFavoritesService);
 
-  /** Dialog open state; the dialog writes it false on a user exit. */
-  protected readonly shown = linkedSignal(() => this.open());
+  /** Dialog open state; the dialog writes it false on a user exit and `requestClose` reopens it. */
+  protected readonly shown = signal(false);
   /** Draft of the form. */
   protected readonly draft = signal<IPromptStudioEvaluatorFormDraft>(defaultEvaluatorDraft());
   /** Last saved snapshot used to tell unsaved input. */
   private readonly snapshot = signal("");
   /** Config version the edit started from; the save sends it as `baseVersion`. */
   protected readonly baseVersion = signal<number | null>(null);
+  /** Row updatedAt the edit started from; the save sends it as `baseUpdatedAt`. */
+  protected readonly baseUpdatedAt = signal<number | null>(null);
   /** Whether the head version of the edited evaluator was executed. */
   protected readonly executed = signal(false);
+  /** Providers whose models the judge picker offers (API providers only). */
+  protected readonly descriptors = signal<LlmProviderDescriptor[]>([]);
   /** Refusal text of the last save or delete. */
   protected readonly formError = signal<string | null>(null);
   /** Stale-tab notice after a `409` answer. */
@@ -406,9 +434,34 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
   protected readonly deleteOpen = signal(false);
 
   private wasOpen = false;
+  /** Pending answer of a leave question started by the route guard. */
+  private pendingLeave: ((allowed: boolean) => void) | null = null;
 
   /** Whether the form edits an existing evaluator. */
   protected readonly editing = computed<boolean>(() => !!this.evaluator());
+
+  /** Models the judge picker offers: the models of the configured API providers. */
+  protected readonly chatModels = computed<AgentChatModel[]>(() =>
+    modelsOf(this.descriptors().filter((descriptor) => descriptor.ownTools !== true))
+  );
+
+  /** Favourites shared with the chat for the judge picker. */
+  protected readonly favorites = computed<readonly AgentChatModelFavorite[]>(() =>
+    this.favoritesService.favorites()
+  );
+
+  /** Model of the judge picker, resolved to its provider entry when present. */
+  protected readonly selectedJudgeModel = computed<AgentChatModel | string | null>(() => {
+    const provider = this.draft().config.judge.provider;
+    const model = this.draft().config.judge.model;
+    if (!model) return null;
+    return (
+      this.chatModels().find(
+        (item) =>
+          item.id === model && (item.providerId ?? item.provider) === provider
+      ) ?? model
+    );
+  });
 
   /** Whether the draft differs from the snapshot taken when the form opened. */
   protected readonly dirty = computed<boolean>(
@@ -477,12 +530,48 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     effect(() => {
       const open = this.open();
       if (open && !this.wasOpen) {
-        untracked(() => this.load());
+        untracked(() => {
+          this.shown.set(true);
+          this.load();
+        });
+      } else if (!open && this.wasOpen) {
+        untracked(() => this.shown.set(false));
       }
       untracked(() => {
         this.wasOpen = open;
       });
     });
+    this.destroyRef.onDestroy(() => {
+      this.unregisterLeave?.();
+      window.removeEventListener("beforeunload", this.beforeUnload);
+    });
+    this.unregisterLeave = registerPromptStudioLeaveHandler(() => this.confirmLeave());
+    window.addEventListener("beforeunload", this.beforeUnload);
+    void this.loadProviders();
+  }
+
+  private unregisterLeave: (() => void) | null = null;
+
+  /** Browser reload or close: asks when the open form holds unsaved input. */
+  private readonly beforeUnload = (event: Event): void => {
+    if (this.open() && this.dirty()) {
+      event.preventDefault();
+      (event as BeforeUnloadEvent).returnValue = "";
+    }
+  };
+
+  /** Loads the configured providers for the judge model picker. */
+  private async loadProviders(): Promise<void> {
+    if (!this.providersApi) {
+      this.descriptors.set([]);
+      return;
+    }
+    try {
+      const descriptors = await this.providersApi.aiProviders();
+      this.descriptors.set(Array.isArray(descriptors) ? descriptors : []);
+    } catch {
+      this.descriptors.set([]);
+    }
   }
 
   /** Title of the dialog. */
@@ -508,11 +597,34 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     this.draft.set(draft);
     this.snapshot.set(JSON.stringify(draft));
     this.baseVersion.set(view ? view.configVersion : null);
+    this.baseUpdatedAt.set(view ? view.updatedAt : null);
     this.executed.set(!!view?.executed);
     this.formError.set(null);
     this.stale.set(null);
     this.discardOpen.set(false);
     this.deleteOpen.set(false);
+    this.settleLeave(false);
+  }
+
+  /** Chooses the judge provider and model from the model picker. */
+  protected setJudgeModel(model: AgentChatModel | string): void {
+    if (typeof model === "string") {
+      this.setField("judge", "model", model);
+      return;
+    }
+    const provider = model.providerId ?? model.provider ?? "";
+    this.draft.update((current) => ({
+      ...current,
+      config: {
+        ...current.config,
+        judge: { ...current.config.judge, provider, model: model.id },
+      },
+    }));
+  }
+
+  /** Toggles a favourite model of the judge picker. */
+  protected handleJudgeFavorite(entry: AgentChatModelFavorite): void {
+    this.favoritesService.toggle(entry);
   }
 
   /** Updates the name, description or kind of the draft. */
@@ -601,14 +713,15 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
       return;
     }
     this.saving.set(true);
+    const view = this.evaluator();
     try {
-      const view = this.evaluator();
       const stored = view
         ? await this.transport.patchEvaluator(view.id, {
             name: draft.name,
             description: draft.description,
             config: config as unknown as Record<string, unknown>,
             baseVersion: this.baseVersion() ?? view.configVersion,
+            baseUpdatedAt: this.baseUpdatedAt() ?? view.updatedAt,
           })
         : await this.transport.createEvaluator(this.promptId(), {
             name: draft.name,
@@ -619,8 +732,15 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
       this.savedEvent.emit(stored);
       this.close();
     } catch (failure) {
-      if (failure instanceof PromptStudioRequestError && failure.status === 409) {
-        await this.handleStale();
+      if (
+        failure instanceof PromptStudioRequestError &&
+        failure.status === 409
+      ) {
+        if (view) await this.handleStale();
+        else
+          this.formError.set(
+            this.translate.instant("harness.promptStudio.evaluators.limit")
+          );
       } else {
         this.formError.set(
           promptStudioErrorMessage(
@@ -634,7 +754,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     }
   }
 
-  /** After a `409`, reloads the head version as the new base and keeps the typed values. */
+  /** After a `409`, reloads the head version and updatedAt as the new base and keeps the typed values. */
   private async handleStale(): Promise<void> {
     const view = this.evaluator();
     let latest: PromptStudioEvaluatorView | undefined;
@@ -647,6 +767,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     this.stale.set(this.translate.instant("harness.promptStudio.evaluators.stale"));
     if (latest) {
       this.baseVersion.set(latest.configVersion);
+      this.baseUpdatedAt.set(latest.updatedAt);
       this.executed.set(!!latest.executed);
     }
   }
@@ -687,21 +808,37 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
 
   /** User exit of the dialog: asks before losing unsaved input. */
   protected requestClose(): void {
-    if (this.saving()) {
-      this.shown.set(true);
-      return;
-    }
+    if (this.saving()) return;
     if (!this.dirty()) {
       this.close();
       return;
     }
     this.discardOpen.set(true);
+  }
+
+  /** Asks before a route leaves Prompt Studio: cancels navigation while the person keeps editing. */
+  private confirmLeave(): boolean | Promise<boolean> {
+    if (!this.open() || !this.dirty()) return true;
+    if (this.saving()) return false;
+    this.discardOpen.set(true);
     this.shown.set(true);
+    return new Promise<boolean>((resolve) => {
+      this.settleLeave(false);
+      this.pendingLeave = resolve;
+    });
+  }
+
+  /** Answers a pending leave question. */
+  private settleLeave(allowed: boolean): void {
+    const pending = this.pendingLeave;
+    this.pendingLeave = null;
+    pending?.(allowed);
   }
 
   /** Discards the unsaved input and closes. */
   protected confirmDiscard(): void {
     this.discardOpen.set(false);
+    this.settleLeave(true);
     this.close();
   }
 
@@ -709,6 +846,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
   protected keepEditing(): void {
     this.discardOpen.set(false);
     this.shown.set(true);
+    this.settleLeave(false);
   }
 
   /** Closes the form and reports it. */

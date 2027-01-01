@@ -2,11 +2,11 @@
  * @module harness-prompt-studio/backend/services/evaluations
  * @description Evaluation of a finished completion and restart recovery
  * @summary When a completion reaches `done`, one `running` result is set per enabled evaluator
- * of the prompt (a disabled evaluator is not run and stores no result), each finishes on its own
- * with its own `passed`, `failed` or `error` status, the result freezes the evaluator name, kind,
- * config and version number, and every state change publishes `changed()` with no piece on the
- * prompt's `PromptStudio` item. A server start sets every result left `running` to `error` with
- * reason `interrupted`.
+ * of the prompt (a disabled evaluator is not run and stores no result); every evaluator starts at
+ * once, each finishes on its own with its own `passed`, `failed` or `error` status, the result
+ * freezes the evaluator name, kind, config and version number, and every state change publishes
+ * `changed()` with no piece on the prompt's `PromptStudio` item. A server start sets every result
+ * left `running` to `error` with reason `interrupted`.
  */
 import type { PromptStudioEvaluationState } from "../../shared/contracts.js";
 import { cloneEvaluatorConfig } from "../../shared/evaluators.js";
@@ -78,7 +78,8 @@ export async function runCompletionEvaluations(
     sent: started.sent ?? [],
     variables: started.variables ?? [],
   };
-  for (const runtime of evaluators) {
+  await Promise.all(
+    evaluators.map(async (runtime) => {
       let outcome;
       if (!runtime.config) {
         outcome = {
@@ -126,7 +127,8 @@ export async function runCompletionEvaluations(
         );
       });
       if (finished) emit(finished.promptId);
-  }
+    })
+  );
 }
 
 /**

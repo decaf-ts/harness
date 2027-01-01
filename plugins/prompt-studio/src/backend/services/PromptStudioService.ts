@@ -1394,7 +1394,7 @@ export class PromptStudioService extends Service {
     return createEvaluatorRoute(this, promptId, input, ...args);
   }
 
-  /** Update an evaluator: name, description, enabled and config (with optional `baseVersion`). */
+  /** Update an evaluator: name, description, enabled and config (with optional `baseVersion` and `baseUpdatedAt`). */
   async patchEvaluator(
     id: string,
     input: unknown,

@@ -183,15 +183,18 @@ completion keeps one frozen result per enabled evaluator (`evaluatorId`, `versio
 (`shared/evaluators.ts`, `PROMPT_STUDIO_EVALUATOR_KINDS`, picker order) are length, regex,
 boolean, text, number, json, format, judge (LLM), time, external, schema and cost; `Code` belongs
 to spec 7. `validateEvaluatorConfig` (shared, door 2) accepts only each kind's own fields; the
-routes refuse `400` for an invalid body/config, an unsafe regex (core guard), an unconfigured judge
+routes refuse `400` for an invalid body/config, an unsafe or invalid regex (core guard reasons
+`regex pattern exceeds`, `regex pattern is unsafe`, `invalid regex`), an unconfigured judge
 provider/model and a blocked external URL; a prompt keeps at most six evaluators (`409`).
 
 - Routes (owned by `PromptStudioService` through `backend/services/evaluators.ts`):
   `GET`/`POST /prompt-studio/prompts/:id/evaluators`, `PATCH`/`DELETE /prompt-studio/evaluators/:id`.
   Each evaluator's config is a `PromptStudioVersion` row owned by the evaluator, sharing the
   prompt's version rule: changing an executed config creates version + 1, an unused head updates
-  in place, unchanged body reuses the version; `PATCH` accepts `baseVersion` and answers `409`
-  to a stale tab. Deleting removes the evaluator and its versions.
+  in place, unchanged body reuses the version; `PATCH` accepts `baseVersion` and
+  `baseUpdatedAt`, bumps `updatedAt` on every save and answers `409` to a stale tab also when
+  only name, description or enabled changed on an unexecuted evaluator. Deleting removes the
+  evaluator and its versions.
 - Evaluation seam: core `EvalService.scoreOutput(grader, actual, expected, context, ...)` is the
   one grader entry (`exact`, `contains`, `regex`, `schema`, `llm-judge`) returning
   `{ score, passed, status, reason? }`; the judge prompt and answer parser live in core
@@ -203,15 +206,21 @@ provider/model and a blocked external URL; a prompt keeps at most six evaluators
   project is not stopped, POST `{version, output, variables, sent}` once with no redirects (`3xx`
   is an error), a 64 kB answer cap, timeout 1–30 s and require JSON `{ passed: boolean }`.
 - Run: `PromptRunService` starts `runCompletionEvaluations` after the completion is stored: it
-  writes all `running` entries, marks the evaluator versions used, runs the enabled evaluators
-  one by one updating the entry through the completion queue and emits `PromptStudio` `changed()`
-  per update (`emitPromptStudioChanged`); none enabled writes nothing. `interruptLive` turns
-  running evaluations into `error` with reason `interrupted`.
+  writes all `running` entries, marks the evaluator versions used, runs every enabled evaluator
+  at once (`Promise.all`) so each finishes on its own, updates its entry through the completion
+  queue and emits `PromptStudio` `changed()` per update (`emitPromptStudioChanged`); none enabled
+  writes nothing. `interruptLive` turns running evaluations into `error` with reason
+  `interrupted`.
 - UI: `evaluator-list` (Evaluators tab: empty explanation, Add New, rows with kind icon, name,
   "Version (vN)", rule in words, description, switcher sending `PATCH enabled`, edit) and
   `evaluator-form` (shared `ngx-decaf-harness-modal`: name, type (12 kinds, no Code),
-  description, only the chosen type's fields, edit version and EXECUTED/NOT EXECUTED,
-  `baseVersion` on save with `409` reload keeping typed text, discard confirmation on unsaved
-  close). `editor` renders the list on tab 2 and emits `evaluatorsChangedEvent`; `workspace`
-  loads `listEvaluators` on open and on updates. `completion-card` draws one status icon per
-  evaluation result with tooltip type, name, rule, status and reason.
+  description, only the chosen type's fields with one unit per length bound, judge provider and
+  model through `ngx-decaf-harness-chat-model-selector` over configured providers, edit version
+  and EXECUTED/NOT EXECUTED, `baseVersion`/`baseUpdatedAt` on save with `409` reload keeping
+  typed text, limit `409` message on create, discard confirmation on unsaved close (Keep editing
+  reopens the form with the typed text), translated dialog titles, visible switch labels,
+  `leavePromptStudioGuard` on the route and `beforeunload`). `editor` renders the list on tab 2
+  and emits `evaluatorsChangedEvent`; `workspace` loads `listEvaluators` on open and on updates.
+  `completion-card` draws one status icon per evaluation result with tooltip type, name,
+  translated rule, status and reason; `evaluatorRule` accepts a translator for the UI keys
+  (`rules.*`, `options.units.*`, `options.timeUnits.*`) while the stored result keeps English.

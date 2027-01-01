@@ -12,6 +12,7 @@ import {
   provideTranslateService,
 } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
+import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
@@ -19,8 +20,15 @@ import {
   fakePromptStudioTransport,
   promptStudioEvaluator,
 } from "../../testing/fake-transport";
+import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { leavePromptStudioGuard } from "../../services/leave.guard";
 import { DcfHarnessEvaluatorFormComponent } from "./evaluator-form.component";
+
+const PROVIDERS = [
+  { id: "local", label: "Local", models: ["alpha"] },
+  { id: "claude-cli", label: "Claude CLI", models: ["sonnet"], ownTools: true },
+];
 
 function translate(): void {
   const service = TestBed.inject(TranslateService);
@@ -48,7 +56,7 @@ const KIND_NAMES = [
 ];
 
 const REQUIRED_FIELDS: Record<string, string[]> = {
-  length: ["min-op", "min-value", "max-op", "max-value", "exact", "exact-value", "unit"],
+  length: ["min-op", "min-value", "min-unit", "max-op", "max-value", "max-unit", "exact", "exact-value", "exact-unit"],
   regex: ["pattern", "negate"],
   boolean: ["expected"],
   text: ["mode", "text", "caseSensitive", "negate"],
@@ -112,8 +120,26 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     fixture.detectChanges();
   };
 
+  const close = (): void => {
+    fixture.componentRef.setInput("open", false);
+    fixture.detectChanges();
+  };
+
+  const save = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-save"] button')!;
+
+  const discardDialog = (): Element | null =>
+    host.querySelector('[data-testid="prompt-studio-evaluator-discard"] [role="dialog"]');
+
+  const keepEditing = (): HTMLButtonElement =>
+    host.querySelector<HTMLButtonElement>(
+      '[data-testid="prompt-studio-evaluator-keep-editing"] button'
+    )!;
+
+
   beforeEach(() => {
     document.body.replaceChildren();
+    localStorage.clear();
     transport = fakePromptStudioTransport({
       evaluators: {
         p1: [
@@ -130,6 +156,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
       imports: [DcfHarnessEvaluatorFormComponent],
       providers: [
         provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => PROVIDERS } },
         { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
       ],
     });
@@ -264,5 +291,259 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
         expect.objectContaining({ name: "Mine", baseVersion: 5 })
       )
     );
+  });
+
+  it("keeps each length bound's own unit when saving and offers one unit per bound", async () => {
+    open(
+      promptStudioEvaluator({
+        id: "ev-1",
+        promptId: "p1",
+        kind: "length",
+        config: {
+          min: { op: ">", value: 5, unit: "chars" },
+          max: { op: "<", value: 7, unit: "words" },
+        },
+      })
+    );
+    type("name", "Mixed units");
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport["patchEvaluator"]).toHaveBeenLastCalledWith(
+        "ev-1",
+        expect.objectContaining({
+          name: "Mixed units",
+          config: {
+            min: { op: ">", value: 5, unit: "chars" },
+            max: { op: "<", value: 7, unit: "words" },
+          },
+        })
+      )
+    );
+
+    close();
+    open(null);
+    await pick("kind", "Length");
+    type("name", "Hello bounds");
+    await pick("min-op", "greater than (>)");
+    type("min-value", "5");
+    await pick("min-unit", "chars");
+    await pick("max-op", "less than (<)");
+    type("max-value", "7");
+    await pick("max-unit", "words");
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport["createEvaluator"]).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({
+          name: "Hello bounds",
+          kind: "length",
+          config: {
+            min: { op: ">", value: 5, unit: "chars" },
+            max: { op: "<", value: 7, unit: "words" },
+          },
+        })
+      )
+    );
+  });
+
+  it("keeps the form and typed input after Keep editing from X and from Escape", async () => {
+    open(promptStudioEvaluator({ id: "ev-1", promptId: "p1" }));
+    type("name", "Changed");
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(discardDialog()).not.toBeNull();
+    keepEditing().click();
+    fixture.detectChanges();
+    expect(discardDialog()).toBeNull();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    expect(discardDialog()).not.toBeNull();
+    keepEditing().click();
+    fixture.detectChanges();
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard-confirm"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(discardDialog()).toBeNull();
+  });
+
+  it("shows translated dialog titles for the discard and delete confirmations", () => {
+    open(promptStudioEvaluator({ id: "ev-1", promptId: "p1" }));
+    type("name", "Changed");
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-cancel"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(
+      host
+        .querySelector('[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-header"] h2')
+        ?.textContent?.trim()
+    ).toBe("Discard changes?");
+    keepEditing().click();
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-delete"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(
+      host
+        .querySelector('[data-testid="prompt-studio-evaluator-delete-dialog"] [data-testid="modal-header"] h2')
+        ?.textContent?.trim()
+    ).toBe("Delete evaluator");
+  });
+
+  it("shows visible labels on the switches of the text, regex and length fields", async () => {
+    open(null);
+    await pick("kind", "Text");
+    expect(field("caseSensitive")?.textContent).toContain("Case sensitive");
+    expect(field("negate")?.textContent).toContain("Negate result");
+    await pick("kind", "Regex");
+    expect(field("negate")?.textContent).toContain("Negate result");
+    await pick("kind", "Length");
+    expect(field("exact")?.textContent).toContain("Exact");
+  });
+
+  it("picks the judge provider and model from the configured providers, never a CLI", async () => {
+    open(null);
+    await pick("kind", "LLM");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(fixture.componentInstance["chatModels"]().length).toBeGreaterThan(0);
+    });
+    const trigger = field("model")!.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!;
+    trigger.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      expect(host.querySelector('[data-model-id="alpha"]')).not.toBeNull();
+    });
+    expect(host.querySelector('[data-model-id="sonnet"]')).toBeNull();
+    host.querySelector<HTMLButtonElement>('[data-model-id="alpha"]')!.click();
+    fixture.detectChanges();
+    type("name", "Local judge");
+    type("criterion-0", "clear");
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport["createEvaluator"]).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({
+          name: "Local judge",
+          kind: "judge",
+          config: expect.objectContaining({
+            provider: "local",
+            model: "alpha",
+            threshold: 4,
+          }),
+        })
+      )
+    );
+  });
+
+  it("keeps a dirty form on a stale base of an unexecuted evaluator and updates the base", async () => {
+    const createEvaluator = transport["createEvaluator"] as unknown as (
+      promptId: string,
+      body: Record<string, unknown>
+    ) => Promise<PromptStudioEvaluatorView>;
+    const created = await createEvaluator("p1", {
+      name: "Fresh",
+      kind: "text",
+      config: { negate: false, mode: "contains", caseSensitive: true, text: "hello" },
+    });
+    open(created);
+    type("name", "Mine");
+    const otherTab = transport["patchEvaluator"] as unknown as (
+      id: string,
+      body: Record<string, unknown>
+    ) => Promise<PromptStudioEvaluatorView>;
+    const changed = await otherTab(created.id, {
+      description: "Other tab",
+      baseUpdatedAt: created.updatedAt,
+    });
+    save().click();
+    await vi.waitFor(() =>
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-stale"]')).not.toBeNull()
+    );
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Mine");
+    expect(
+      host.querySelector('[data-testid="prompt-studio-evaluator-form-version"]')?.textContent
+    ).toContain("(v1)");
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport["patchEvaluator"]).toHaveBeenLastCalledWith(
+        created.id,
+        expect.objectContaining({
+          name: "Mine",
+          baseVersion: 1,
+          baseUpdatedAt: changed.updatedAt,
+        })
+      )
+    );
+  });
+
+  it("asks before a browser reload and before a route leaves while the form is dirty", async () => {
+    open(promptStudioEvaluator({ id: "ev-1", promptId: "p1" }));
+    type("name", "Changed");
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+
+    const leaving = leavePromptStudioGuard(
+      null as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ) as Promise<boolean>;
+    fixture.detectChanges();
+    expect(discardDialog()).not.toBeNull();
+    keepEditing().click();
+    fixture.detectChanges();
+    expect(await leaving).toBe(false);
+    expect(field("name")!.querySelector<HTMLInputElement>("input")!.value).toBe("Changed");
+
+    const leavingAgain = leavePromptStudioGuard(
+      null as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ) as Promise<boolean>;
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard-confirm"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(await leavingAgain).toBe(true);
+  });
+
+  it("shows the six-evaluator limit message when creating answers 409", async () => {
+    transport["createEvaluator"].mockRejectedValueOnce(
+      new PromptStudioRequestError(409, "A prompt keeps at most 6 evaluators")
+    );
+    open(null);
+    await pick("kind", "Text");
+    type("name", "Seventh");
+    save().click();
+    await vi.waitFor(() =>
+      expect(
+        host.querySelector('[data-testid="prompt-studio-evaluator-form-error"]')?.textContent?.trim()
+      ).toBe("A prompt keeps at most six evaluators.")
+    );
+    expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-stale"]')).toBeNull();
   });
 });

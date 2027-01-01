@@ -19,6 +19,7 @@ import { orchestrationEntryGuard, orchestrationGuard } from "./guards/orchestrat
 import { projectsGuard } from "./guards/projects.guard";
 import { usageGuard } from "./guards/usage.guard";
 import { promptStudioGuard } from "./guards/prompt-studio.guard";
+import { leavePromptStudioGuard } from "@decaf-ts/harness-prompt-studio/ui/shell";
 import { workflowsGuard } from "./guards/workflows.guard";
 import { workspaceEntryGuard } from "./guards/workspace-entry.guard";
 
@@ -173,10 +174,15 @@ export class AppRoutes {
     children: [
       { path: "", pathMatch: "full" },
       { path: "datasets/:datasetId" },
-      { path: ":promptId" },
+      {
+        path: ":promptId",
+        runGuardsAndResolvers: "paramsChange",
+        canDeactivate: [leavePromptStudioGuard],
+      },
     ],
   })
   @uicanactivate(promptStudioGuard)
+  @uicandeactivate(leavePromptStudioGuard)
   promptStudio!: IDcfUiRouteConfig;
 
   @uipage<DcfPageComponent>({

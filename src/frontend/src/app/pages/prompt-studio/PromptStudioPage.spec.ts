@@ -410,6 +410,67 @@ describe("PromptStudioPage", () => {
       ).toContain("Answer ready");
     });
 
+    it("[C58] an update on the prompt item re-reads the completion and shows its evaluator result", async () => {
+      await openAlpha();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-completion-c1"]')).not.toBeNull();
+      }, 4000);
+      const evaluation = (status: "running" | "passed") => ({
+        evaluatorId: "ev-c58",
+        versionId: "version-ev-c58-1",
+        status,
+        evaluatorName: "Says hello",
+        kind: "text",
+        configVersion: 1,
+        config: { negate: false, mode: "contains", caseSensitive: true, text: "hello" },
+        rule: 'contains "hello"',
+      });
+      const running = promptStudioCompletion({
+        id: "c1",
+        promptId: "p1",
+        status: "done",
+        output: "hello answer",
+        evaluations: [evaluation("running")],
+      });
+      transport["listCompletions"].mockResolvedValueOnce({
+        rows: [running],
+        total: 1,
+        costs: [],
+      });
+      observed!.changed();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host()
+            .querySelector('[data-testid="prompt-studio-completion-evaluation"]')
+            ?.getAttribute("data-status")
+        ).toBe("running");
+      }, 4000);
+      const passed = promptStudioCompletion({
+        id: "c1",
+        promptId: "p1",
+        status: "done",
+        output: "hello answer",
+        evaluations: [evaluation("passed")],
+      });
+      transport["listCompletions"].mockResolvedValueOnce({
+        rows: [passed],
+        total: 1,
+        costs: [],
+      });
+      observed!.changed();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host()
+            .querySelector('[data-testid="prompt-studio-completion-evaluation"]')
+            ?.getAttribute("data-status")
+        ).toBe("passed");
+      }, 4000);
+      expect(transport["listCompletions"].mock.calls.length).toBeGreaterThan(1);
+    });
+
     it("[C48] an open page re-reads completions and ratings on a PromptStudio update without reload", async () => {
       await openAlpha();
       await vi.waitFor(() => {

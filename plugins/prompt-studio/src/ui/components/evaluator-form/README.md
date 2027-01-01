@@ -45,37 +45,48 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   Number, JSON, Format, LLM, Time, External, Schema, Cost); Code arrives with spec 7 and is never
   offered. In edit mode the type is locked (a patch changes config, not kind).
 - **Fields of the chosen kind only** (door 2 shapes): text mode/text/caseSensitive/negate; length
-  min/max/exact bounds with unit tokens|chars|words; number value/min/max; regex pattern/negate;
-  schema required keys (comma separated); judge provider/model/threshold and a rubric list with
-  add/remove criterion rows; boolean expected (not set/true/false); JSON root type; format;
-  time max/min bounds and unit ms|s; cost max bound and currency (uppercased); external URL and
-  timeoutSeconds.
+  min/max/exact bounds, each with its own unit selector (tokens|chars|words) so mixed units
+  survive save; number value/min/max; regex pattern/negate; schema required keys (comma
+  separated); judge provider/model chosen from the configured providers' models through
+  `ngx-decaf-harness-chat-model-selector` (`ownTools` CLI providers and `ownTools` models left
+  out) under the visible "Provider and model" label, threshold and a rubric list with add/remove
+  criterion rows; boolean expected (not set/true/false); JSON root type; format; time max/min
+  bounds and unit ms|s; cost max bound and currency (uppercased); external URL and timeoutSeconds.
+  Switches (case sensitive, negate, exact) carry visible labels.
 - **Edit meta:** edit mode shows "Version (vN)" and "EXECUTED" or "NOT EXECUTED" from the stored
   view (`configVersion`, `executed`).
 - **Saving:** the draft config is validated with the shared `validateEvaluatorConfig` before the
-  request; create sends `POST /prompt-studio/prompts/:id/evaluators`, edit sends
-  `PATCH /prompt-studio/evaluators/:id` with the draft name, description, config and
-  `baseVersion` (the version the form opened with). A refusal shows its message in an alert.
-- **Stale tab (do not regress):** a `409` never overwrites the newer config silently. The form
-  reads `listEvaluators(promptId)`, adopts the head `configVersion` as the new `baseVersion`
-  (and its `executed` mark), keeps the typed values and shows the reload notice
-  (`harness.promptStudio.evaluators.stale`); the next save sends the new base.
+  request; create sends `POST /prompt-studio/prompts/:id/evaluators` (a `409` for the
+  six-evaluator limit shows the limit message), edit sends `PATCH /prompt-studio/evaluators/:id`
+  with the draft name, description, config, `baseVersion` and `baseUpdatedAt` (the version and
+  row `updatedAt` the form opened with). A refusal shows its message in an alert.
+- **Stale tab (do not regress):** a `409` on edit never overwrites the newer row silently, also
+  when the change was only name, description or enabled on an evaluator never executed. The form
+  reads `listEvaluators(promptId)`, adopts the head `configVersion` and `updatedAt` as the new
+  `baseVersion`/`baseUpdatedAt` (and its `executed` mark), keeps the typed values and shows the
+  reload notice (`harness.promptStudio.evaluators.stale`); the next save sends the new bases.
 - **Unsaved input (do not regress):** closing with a draft that differs from the opening snapshot
-  opens the discard confirmation ("Keep editing" / "Discard"); Keep editing keeps the modal and
-  the typed text, Discard closes without saving. The delete action asks in its own confirmation
-  modal before sending `DELETE`.
+  (Cancel, X, Escape or backdrop) opens the discard confirmation ("Keep editing" / "Discard")
+  over the closed form; Keep editing brings the form back with the typed text, Discard closes
+  without saving. Leaving the route asks the same question through `leavePromptStudioGuard`
+  (`@decaf-ts/harness-prompt-studio/ui/shell`), and a browser reload or close triggers
+  `beforeunload` while the form is dirty. The delete action asks in its own confirmation modal
+  before sending `DELETE`; dialog titles are translated keys (`discardTitle`, `deleteTitle`).
 - **Test ids:** `prompt-studio-evaluator-form`, `-form-body`, `-form-version`, `-form-executed`,
   `-form-stale`, `-form-error`, `prompt-studio-evaluator-field-<name>` (`name`, `kind`,
-  `description`, `mode`, `text`, `caseSensitive`, `negate`, `min-op`, `min-value`, `max-op`,
-  `max-value`, `exact`, `exact-value`, `unit`, `number-value`, `pattern`, `requiredKeys`,
-  `provider`, `model`, `rubric`, `criterion-N`, `weight-N`, `add-criterion`, `threshold`,
-  `expected`, `rootType`, `format`, `currency`, `url`, `timeoutSeconds`), `-save`, `-cancel`,
-  `-delete`, `-discard`, `-discard-confirm`, `-keep-editing`, `-delete-dialog`, `-delete-confirm`.
+  `description`, `mode`, `text`, `caseSensitive`, `negate`, `min-op`, `min-value`, `min-unit`,
+  `max-op`, `max-value`, `max-unit`, `exact`, `exact-value`, `exact-unit`, `number-value`,
+  `pattern`, `requiredKeys`, `provider`, `model`, `rubric`, `criterion-N`, `weight-N`,
+  `add-criterion`, `remove-criterion-N`, `threshold`, `expected`, `rootType`, `format`,
+  `currency`, `url`, `timeoutSeconds`), `-save`, `-cancel`, `-delete`, `-discard`,
+  `-discard-confirm`, `-keep-editing`, `-delete-dialog`, `-delete-confirm`.
 
 ## Gotchas (do not regress)
 
-- `baseVersion` comes from the version the form opened with, not from the input list: a list
-  reload while the form is open must not move it, only a `409` reload does.
+- `baseVersion` and `baseUpdatedAt` come from the version and row the form opened with, not from
+  the input list: a list reload while the form is open must not move them, only a `409` reload
+  does. The backend bumps `updatedAt` on every PATCH and refuses a stale `baseUpdatedAt` with
+  `409`, including name/description/enabled changes that do not move `configVersion`.
 - The draft is loaded when `open` becomes true; reopening reloads it from `evaluator` and clears
   errors and stale notices.
 - Number fields are sent as numbers; blank or malformed text yields `NaN` and the shared validator
@@ -84,8 +95,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 ## Tests
 
 `evaluator-form.component.spec.ts` proves C14 (exactly the twelve kinds and only the chosen
-type's fields) and C16 (version and EXECUTED / NOT EXECUTED), plus the discard confirmation and
-the stale `baseVersion` reload. Run it with:
+type's fields), C16 (version and EXECUTED / NOT EXECUTED), per-bound length units, the Keep
+editing flow from X and Escape, translated dialog titles, visible switch labels, the judge model
+picker, the stale `baseUpdatedAt` base reload, the route leave guard and `beforeunload`, and the
+six-evaluator limit `409` message. Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'

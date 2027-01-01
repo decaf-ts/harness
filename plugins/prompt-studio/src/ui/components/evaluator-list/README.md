@@ -41,9 +41,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   `ngx-decaf-harness-evaluator-form` in add mode (`open`).
 - **Row (each of the twelve kinds):** kind icon from `PROMPT_STUDIO_EVALUATOR_ICONS` (shared with
   the completion card through `helpers/evaluators.ts`), name, version tag "Version (vN)" of
-  `configVersion`, the kind name, the one-line rule from `evaluatorRule(kind, config)`, the
-  description when present, a checkbox switcher and an icon-only edit button with a kit tooltip
-  and `aria-label` ("Edit {name}").
+  `configVersion`, the kind name, the one-line rule from `evaluatorRule(kind, config,
+  translate)` in the caller's language (negated text modes use their own grammar and units come
+  from the translated options), the description when present, a checkbox switcher and an
+  icon-only edit button with a kit tooltip and `aria-label` ("Edit {name}").
 - **On/off switch:** clicking the switcher sends `PATCH /prompt-studio/evaluators/:id`
   `{ enabled }` and shows the stored row at once; a refusal shows the message in an alert.
   `changedEvent` fires after the answer so the owner reloads the list and the Evaluators tab count.
@@ -57,16 +58,18 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 
 - The list never owns the persisted list: it sends the toggle through `PROMPT_STUDIO_TRANSPORT`
   and emits `changedEvent`; the workspace calls `listEvaluators(promptId)` and feeds the input.
-- The rule shown on a row comes from `evaluatorRule` in `@decaf-ts/harness-prompt-studio/shared`,
-  never from a local switch, so it matches the frozen rule of stored results.
+- The rule shown on a row comes from `evaluatorRule` in `@decaf-ts/harness-prompt-studio/shared`
+  through the shared helper in `ui/helpers/evaluators.ts`, never from a local switch; the stored
+  result keeps its frozen English rule while the row is translated for the person's language.
 - The form dialog is rendered inside this component; testing for it uses its body testid
   (`prompt-studio-evaluator-form-body`), not the host tag, which exists even while closed.
 
 ## Tests
 
-`evaluator-list.component.spec.ts` proves C13 (empty state and Add New opening the form) and C15
-(all twelve kinds with icon, name, "(vN)", rule, description and a toggle that sends `PATCH`
-enabled). Run it with:
+`evaluator-list.component.spec.ts` proves C13 (empty state and Add New opening the form), C14
+(Edit reopens the form after keeping typed edits from the X and after discarding) and C15 (all
+twelve kinds with icon, name, "(vN)", translated rule, description and a toggle that sends
+`PATCH` enabled). Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'

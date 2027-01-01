@@ -22,7 +22,9 @@ import type {
  * @property {string} pending - the not executed mark.
  * @property {string} fields - the field column.
  * @property {string} row - one row of two fields.
+ * @property {string} rowThree - one row of three fields (a length bound with its own unit).
  * @property {string} field - one field block.
+ * @property {string} label - visible label of a non-library field such as the judge model picker.
  * @property {string} rubric - the rubric of a judge evaluator.
  * @property {string} rubricRow - one rubric criterion row.
  * @property {string} error - the refusal text.
@@ -37,7 +39,9 @@ export interface IHarnessPromptStudioEvaluatorFormTheme {
   readonly pending: string;
   readonly fields: string;
   readonly row: string;
+  readonly rowThree: string;
   readonly field: string;
+  readonly label: string;
   readonly rubric: string;
   readonly rubricRow: string;
   readonly error: string;
@@ -58,7 +62,9 @@ export const harnessPromptStudioEvaluatorFormTheme = {
   pending: "font-medium text-[var(--dcf-harness-fg-muted)]",
   fields: "flex w-full min-w-0 flex-col gap-3",
   row: "grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-2",
+  rowThree: "grid w-full min-w-0 grid-cols-1 gap-3 sm:grid-cols-3",
   field: "flex min-w-0 flex-1 flex-col gap-1",
+  label: "text-xs font-medium text-[var(--dcf-harness-fg-muted)]",
   rubric: "flex w-full min-w-0 flex-col gap-2",
   rubricRow: "flex w-full min-w-0 items-end gap-2",
   error: "m-0 text-sm text-error-600 dark:text-error-400",
@@ -74,15 +80,17 @@ export interface IEvaluatorTextDraft {
   text: string;
 }
 
-/** Draft of the length evaluator fields. */
+/** Draft of the length evaluator fields; every bound keeps its own unit. */
 export interface IEvaluatorLengthDraft {
   minOp: "none" | ">" | ">=";
   minValue: string;
+  minUnit: PromptStudioLengthUnit;
   maxOp: "none" | "<" | "<=";
   maxValue: string;
+  maxUnit: PromptStudioLengthUnit;
   exactOn: boolean;
   exactValue: string;
-  unit: PromptStudioLengthUnit;
+  exactUnit: PromptStudioLengthUnit;
 }
 
 /** Draft of the number evaluator fields. */
@@ -191,11 +199,13 @@ export function defaultEvaluatorDraft(): IPromptStudioEvaluatorFormDraft {
       length: {
         minOp: "none",
         minValue: "",
+        minUnit: "tokens",
         maxOp: "<=",
         maxValue: "100",
+        maxUnit: "tokens",
         exactOn: false,
         exactValue: "",
-        unit: "tokens",
+        exactUnit: "tokens",
       },
       number: { value: "", minOp: "none", minValue: "", maxOp: "none", maxValue: "" },
       regex: { pattern: "", negate: false },

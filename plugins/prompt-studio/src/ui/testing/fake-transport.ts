@@ -762,12 +762,16 @@ export function fakePromptStudioTransport(
           enabled?: boolean;
           config?: Record<string, unknown>;
           baseVersion?: number;
+          baseUpdatedAt?: number;
         }
       ) => {
         const found = findEvaluator(id);
         if (!found) throw new PromptStudioRequestError(404, "Evaluator not found");
         const current = found.list[found.index];
         if (typeof body?.baseVersion === "number" && body.baseVersion !== current.configVersion) {
+          throw new PromptStudioRequestError(409, "The evaluator changed meanwhile");
+        }
+        if (typeof body?.baseUpdatedAt === "number" && body.baseUpdatedAt !== current.updatedAt) {
           throw new PromptStudioRequestError(409, "The evaluator changed meanwhile");
         }
         const next: PromptStudioEvaluatorView = {

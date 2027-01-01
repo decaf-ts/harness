@@ -495,66 +495,213 @@ function cmp(value: number, op: string, bound: number): boolean {
 }
 
 /**
+ * @description Translate function used by {@link evaluatorRule} for a localized rule line
+ * @summary Receives an i18n key and its parameters; `undefined` keeps the English fallback.
+ * @callback EvaluatorRuleTranslator
+ * @param {string} key - the i18n key (`harness.promptStudio.evaluators.rules.*`).
+ * @param {Record<string, string | number>} [params] - interpolation parameters.
+ * @return {string} the translated text.
+ */
+export type EvaluatorRuleTranslator = (
+  key: string,
+  params?: Record<string, string | number>
+) => string;
+
+const RULE_KEY_PREFIX = "harness.promptStudio.evaluators.rules.";
+const UNIT_KEY_PREFIX = "harness.promptStudio.evaluators.options.units.";
+const TIME_UNIT_KEY_PREFIX = "harness.promptStudio.evaluators.options.timeUnits.";
+
+function ruleTemplate(
+  template: string,
+  params: Record<string, string | number>
+): string {
+  return template.replace(/\{(\w+)\}/g, (match, name: string) =>
+    Object.prototype.hasOwnProperty.call(params, name) ? String(params[name]) : match
+  );
+}
+
+/**
  * @description One-line rule of an evaluator in words
  * @summary Derived from the stored configuration, so a frozen result keeps its rule after the
- * evaluator is deleted or edited.
+ * evaluator is deleted or edited. Without a translator the line is English; with
+ * {@link EvaluatorRuleTranslator} every wording comes from the `harness.promptStudio.evaluators.rules`
+ * keys (negated text modes have their own grammar) and the unit names from
+ * `harness.promptStudio.evaluators.options.units`.
  * @param {string} kind - the evaluator kind.
  * @param {unknown} config - the stored configuration.
+ * @param {EvaluatorRuleTranslator} [translate] - optional translator of the caller's language.
  * @return {string} the rule in words.
  * @function evaluatorRule
  */
-export function evaluatorRule(kind: string, config: unknown): string {
+export function evaluatorRule(
+  kind: string,
+  config: unknown,
+  translate?: EvaluatorRuleTranslator
+): string {
   const cfg = (isObject(config) ? config : {}) as Record<string, any>;
+  const text = (
+    name: string,
+    fallback: string,
+    params: Record<string, string | number> = {}
+  ): string =>
+    translate
+      ? translate(`${RULE_KEY_PREFIX}${name}`, params)
+      : ruleTemplate(fallback, params);
+  const unitText = (unit: unknown, prefix = UNIT_KEY_PREFIX): string => {
+    const value = String(unit ?? "");
+    return translate ? translate(`${prefix}${value}`, {}) : value;
+  };
   switch (kind) {
     case "text": {
       const mode =
         cfg['mode'] === "equals"
           ? "equals"
           : cfg['mode'] === "startsWith"
-            ? "starts with"
+            ? "startsWith"
             : cfg['mode'] === "endsWith"
-              ? "ends with"
+              ? "endsWith"
               : "contains";
-      const caseText = cfg['caseSensitive'] === false ? " (case insensitive)" : "";
-      const negate = cfg['negate'] === true ? "does not " : "";
-      return `${negate}${mode} "${String(cfg['text'] ?? "")}"${caseText}`;
+      const negate = cfg['negate'] === true;
+      const value = String(cfg['text'] ?? "");
+      const names: Record<string, [string, string]> = {
+        contains: ["text.contains", 'contains "{text}"'],
+        equals: ["text.equals", 'equals "{text}"'],
+        startsWith: ["text.startsWith", 'starts with "{text}"'],
+        endsWith: ["text.endsWith", 'ends with "{text}"'],
+      };
+      const negated: Record<string, [string, string]> = {
+        contains: ["text.notContains", 'does not contain "{text}"'],
+        equals: ["text.notEquals", 'does not equal "{text}"'],
+        startsWith: ["text.notStartsWith", 'does not start with "{text}"'],
+        endsWith: ["text.notEndsWith", 'does not end with "{text}"'],
+      };
+      const [key, fallback] = (negate ? negated : names)[mode];
+      const caseText =
+        cfg['caseSensitive'] === false
+          ? text("caseInsensitive", " (case insensitive)")
+          : "";
+      return `${text(key, fallback, { text: value })}${caseText}`;
     }
     case "length": {
       const parts: string[] = [];
-      if (cfg['min']) parts.push(`${cfg['min']['unit']} ${cfg['min']['op']} ${cfg['min']['value']}`);
-      if (cfg['max']) parts.push(`${cfg['max']['unit']} ${cfg['max']['op']} ${cfg['max']['value']}`);
-      if (cfg['exact']) parts.push(`${cfg['exact']['value']} ${cfg['exact']['unit']}`);
+      if (cfg['min']) {
+        parts.push(
+          text("lengthMin", "{unit} {op} {value}", {
+            unit: unitText(cfg['min']['unit']),
+            op: cfg['min']['op'],
+            value: cfg['min']['value'],
+          })
+        );
+      }
+      if (cfg['max']) {
+        parts.push(
+          text("lengthMin", "{unit} {op} {value}", {
+            unit: unitText(cfg['max']['unit']),
+            op: cfg['max']['op'],
+            value: cfg['max']['value'],
+          })
+        );
+      }
+      if (cfg['exact']) {
+        parts.push(
+          text("lengthExact", "{value} {unit}", {
+            value: cfg['exact']['value'],
+            unit: unitText(cfg['exact']['unit']),
+          })
+        );
+      }
       return parts.join(", ") || "length";
     }
     case "number": {
       const parts: string[] = [];
-      if (cfg['value'] !== undefined) parts.push(`equals ${cfg['value']}`);
-      if (cfg['min']) parts.push(`${cfg['min']['op']} ${cfg['min']['value']}`);
-      if (cfg['max']) parts.push(`${cfg['max']['op']} ${cfg['max']['value']}`);
-      return parts.join(" and ") || "number";
+      if (cfg['value'] !== undefined) {
+        parts.push(text("numberValue", "equals {value}", { value: cfg['value'] }));
+      }
+      if (cfg['min']) {
+        parts.push(
+          text("numberBound", "{op} {value}", {
+            op: cfg['min']['op'],
+            value: cfg['min']['value'],
+          })
+        );
+      }
+      if (cfg['max']) {
+        parts.push(
+          text("numberBound", "{op} {value}", {
+            op: cfg['max']['op'],
+            value: cfg['max']['value'],
+          })
+        );
+      }
+      return parts.join(` ${text("and", "and")} `) || "number";
     }
-    case "regex":
-      return `${cfg['negate'] ? "does not match" : "matches"} /${String(cfg['pattern'] ?? "")}/`;
-    case "schema":
-      return `JSON object with keys: ${(cfg['requiredKeys'] ?? []).join(", ") || "(any)"}`;
-    case "judge":
-      return `LLM judges ${(cfg['rubric'] ?? []).length} ${
-        (cfg['rubric'] ?? []).length === 1 ? "criterion" : "criteria"
-      } (threshold ${cfg['threshold'] ?? 4})`;
+    case "regex": {
+      const pattern = String(cfg['pattern'] ?? "");
+      return cfg['negate']
+        ? text("regexNegate", "does not match /{pattern}/", { pattern })
+        : text("regex", "matches /{pattern}/", { pattern });
+    }
+    case "schema": {
+      const keys = (cfg['requiredKeys'] ?? []).join(", ");
+      return text("schema", "JSON object with keys: {keys}", {
+        keys: keys || text("anyKeys", "(any)"),
+      });
+    }
+    case "judge": {
+      const count = (cfg['rubric'] ?? []).length;
+      const threshold = cfg['threshold'] ?? 4;
+      return count === 1
+        ? text("judgeOne", "LLM judges 1 criterion (threshold {threshold})", { threshold })
+        : text(
+            "judgeMany",
+            "LLM judges {count} criteria (threshold {threshold})",
+            { count, threshold }
+          );
+    }
     case "boolean":
       return cfg['expected'] === undefined
-        ? "true or false"
-        : `equals ${String(cfg['expected'])}`;
-    case "json":
-      return cfg['rootType'] === "any" ? "valid JSON" : `valid JSON ${cfg['rootType']}`;
+        ? text("booleanAny", "true or false")
+        : text("booleanEquals", "equals {value}", { value: String(cfg['expected']) });
+    case "json": {
+      const root = cfg['rootType'];
+      if (root === "any") return text("jsonAny", "valid JSON");
+      if (root === "object") return text("jsonObject", "valid JSON object");
+      if (root === "array") return text("jsonArray", "valid JSON array");
+      return text("jsonRoot", "valid JSON {rootType}", { rootType: String(root ?? "") });
+    }
     case "format":
-      return `valid ${String(cfg['format'] ?? "").toUpperCase()}`;
-    case "time":
-      return `${cfg['min'] ? `time ${cfg['min']['op']} ${cfg['min']['value']} ${cfg['unit']}, ` : ""}time ${cfg['max']?.op ?? "<"} ${cfg['max']?.value ?? ""} ${cfg['unit'] ?? ""}`;
+      return text("format", "valid {format}", {
+        format: String(cfg['format'] ?? "").toUpperCase(),
+      });
+    case "time": {
+      const unit = unitText(cfg['unit'], TIME_UNIT_KEY_PREFIX);
+      const parts: string[] = [];
+      if (cfg['min']) {
+        parts.push(
+          text("time", "time {op} {value} {unit}", {
+            op: cfg['min']['op'],
+            value: cfg['min']['value'],
+            unit,
+          })
+        );
+      }
+      parts.push(
+        text("time", "time {op} {value} {unit}", {
+          op: cfg['max']?.op ?? "<",
+          value: cfg['max']?.value ?? "",
+          unit,
+        })
+      );
+      return parts.join(", ");
+    }
     case "cost":
-      return `cost ${cfg['max']?.op ?? "<="} ${cfg['max']?.value ?? ""} ${cfg['currency'] ?? ""}`.trim();
+      return text("cost", "cost {op} {value} {currency}", {
+        op: cfg['max']?.op ?? "<=",
+        value: cfg['max']?.value ?? "",
+        currency: cfg['currency'] ?? "",
+      }).trim();
     case "external":
-      return `POST to ${String(cfg['url'] ?? "")}`;
+      return text("external", "POST to {url}", { url: String(cfg['url'] ?? "") });
     default:
       return String(kind);
   }

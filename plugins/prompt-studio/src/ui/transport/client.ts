@@ -323,7 +323,7 @@ export class PromptStudioClient {
     );
   }
 
-  /** Updates an evaluator; `baseVersion` refuses a stale tab with `409`. */
+  /** Updates an evaluator; `baseVersion` and `baseUpdatedAt` refuse a stale tab with `409`. */
   patchEvaluator(
     id: string,
     body: {
@@ -332,6 +332,7 @@ export class PromptStudioClient {
       enabled?: boolean;
       config?: Record<string, unknown>;
       baseVersion?: number;
+      baseUpdatedAt?: number;
     }
   ): Promise<PromptStudioEvaluatorView> {
     return this.request(

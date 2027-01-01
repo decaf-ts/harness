@@ -325,7 +325,8 @@
           "format": "Formato",
           "url": "URL",
           "timeoutSeconds": "Tempo limite (segundos)",
-          "currency": "Moeda"
+          "currency": "Moeda",
+          "providerModel": "Provedor e modelo"
         },
         "options": {
           "none": "Não definido",
@@ -366,6 +367,40 @@
             "lt": "menor que (<)",
             "lte": "no máximo (<=)"
           }
+        },
+        "rules": {
+          "caseInsensitive": " (sem diferenciar maiúsculas)",
+          "text": {
+            "contains": "contém \"{text}\"",
+            "notContains": "não contém \"{text}\"",
+            "equals": "igual a \"{text}\"",
+            "notEquals": "diferente de \"{text}\"",
+            "startsWith": "começa com \"{text}\"",
+            "notStartsWith": "não começa com \"{text}\"",
+            "endsWith": "termina com \"{text}\"",
+            "notEndsWith": "não termina com \"{text}\""
+          },
+          "lengthMin": "{unit} {op} {value}",
+          "lengthExact": "{value} {unit}",
+          "numberValue": "igual a {value}",
+          "numberBound": "{op} {value}",
+          "and": "e",
+          "regex": "corresponde a /{pattern}/",
+          "regexNegate": "não corresponde a /{pattern}/",
+          "schema": "objeto JSON com as chaves: {keys}",
+          "anyKeys": "(qualquer)",
+          "judgeOne": "LLM avalia 1 critério (limite {threshold})",
+          "judgeMany": "LLM avalia {count} critérios (limite {threshold})",
+          "booleanAny": "verdadeiro ou falso",
+          "booleanEquals": "igual a {value}",
+          "jsonAny": "JSON válido",
+          "jsonObject": "objeto JSON válido",
+          "jsonArray": "lista JSON válida",
+          "jsonRoot": "JSON válido {rootType}",
+          "format": "{format} válido",
+          "time": "tempo {op} {value} {unit}",
+          "cost": "custo {op} {value} {currency}",
+          "external": "POST para {url}"
         }
       },
       "dataset": {

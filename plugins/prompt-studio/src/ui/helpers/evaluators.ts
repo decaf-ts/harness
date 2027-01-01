@@ -4,7 +4,7 @@
  * @summary One map owns the icon of every one of the twelve kinds and of every evaluation status,
  * shared by the evaluator list and the completion card.
  */
-import { evaluatorRule } from "../../shared/evaluators";
+import { evaluatorRule, type EvaluatorRuleTranslator } from "../../shared/evaluators";
 import type { PromptStudioEvaluationState } from "../../shared/contracts";
 
 /** Icon name of each evaluator kind. */
@@ -51,23 +51,29 @@ export function promptStudioEvaluatorKindKey(kind: string): string {
   return `harness.promptStudio.evaluators.kinds.${kind}`;
 }
 
-/** Rule in words of one frozen evaluation result. */
-export function promptStudioEvaluationRule(entry: PromptStudioEvaluationState): string {
+/** Rule in words of one frozen evaluation result; with a translator the line follows its language. */
+export function promptStudioEvaluationRule(
+  entry: PromptStudioEvaluationState,
+  translate?: EvaluatorRuleTranslator
+): string {
+  if (entry.config !== undefined) {
+    return evaluatorRule(entry.kind ?? "", entry.config, translate);
+  }
   if (entry.rule) return entry.rule;
-  return evaluatorRule(entry.kind ?? "", entry.config);
+  return evaluatorRule(entry.kind ?? "", entry.config, translate);
 }
 
 /** One-line tooltip of a frozen evaluation result: type, name, rule, status and reason. */
 export function promptStudioEvaluationTooltip(
   entry: PromptStudioEvaluationState,
-  translate: (key: string) => string
+  translate: EvaluatorRuleTranslator
 ): string {
   const kindKey = promptStudioEvaluatorKindKey(entry.kind ?? "");
   const type = translate(kindKey);
   const status = translate(promptStudioEvaluationStatusKey(entry.status));
   const parts = [
     `${type}: ${entry.evaluatorName ?? entry.evaluatorId}`,
-    promptStudioEvaluationRule(entry),
+    promptStudioEvaluationRule(entry, translate),
     status,
   ];
   if (entry.reason) parts.push(entry.reason);

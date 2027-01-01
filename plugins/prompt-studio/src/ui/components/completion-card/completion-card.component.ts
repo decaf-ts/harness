@@ -337,7 +337,9 @@ export class DcfHarnessPromptStudioCompletionCardComponent
 
   /** Tooltip text of one evaluation result: type, name, rule, status and reason. */
   protected evaluationTooltip(entry: PromptStudioEvaluationState): string {
-    return promptStudioEvaluationTooltip(entry, (key) => this.translate.instant(key));
+    return promptStudioEvaluationTooltip(entry, (key, params) =>
+      this.translate.instant(key, params)
+    );
   }
 
   /** Root classes: the card surface plus the grade edge colour (or the neutral border). */

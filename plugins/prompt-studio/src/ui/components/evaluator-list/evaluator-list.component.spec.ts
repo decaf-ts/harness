@@ -10,9 +10,10 @@ import {
   provideTranslateParser,
   provideTranslateService,
 } from "@ngx-translate/core";
-import { en as appEn } from "@harness/testing/catalogs";
+import { en as appEn, pt as appPt } from "@harness/testing/catalogs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import pluginPt from "../../i18n/pt.json";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
 import { PROMPT_STUDIO_EVALUATOR_KINDS } from "../../../shared/evaluators";
 import { PROMPT_STUDIO_EVALUATOR_ICONS } from "../../helpers/evaluators";
@@ -46,6 +47,21 @@ const CONFIGS: Record<string, Record<string, unknown>> = {
   external: { url: "https://example.com/evaluate", timeoutSeconds: 5 },
   schema: { requiredKeys: ["name"] },
   cost: { max: { op: "<=", value: 1 }, currency: "USD" },
+};
+
+const EXPECTED_RULES: Record<string, string> = {
+  length: "tokens >= 1",
+  regex: "matches /^yes/",
+  boolean: "equals true",
+  text: 'contains "hello"',
+  number: "equals 42",
+  json: "valid JSON object",
+  format: "valid YAML",
+  judge: "LLM judges 1 criterion (threshold 4)",
+  time: "time <= 5 s",
+  external: "POST to https://example.com/evaluate",
+  schema: "JSON object with keys: name",
+  cost: "cost <= 1 USD",
 };
 
 function allKinds(): PromptStudioEvaluatorView[] {
@@ -98,6 +114,64 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-body"]')).not.toBeNull();
   });
 
+  it("[C14] Edit reopens the form after keeping the typed edits from the X and after discarding", () => {
+    const evaluator = promptStudioEvaluator({
+      id: "ev-1",
+      promptId: "p1",
+      name: "Editable",
+      kind: "text",
+      config: CONFIGS["text"],
+    });
+    fixture.componentRef.setInput("evaluators", [evaluator]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const edit = (): HTMLButtonElement =>
+      host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-edit"] button')!;
+    const body = (): Element | null =>
+      host.querySelector('[data-testid="prompt-studio-evaluator-form-body"]');
+    const name = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-field-name"] input')!;
+
+    edit().click();
+    fixture.detectChanges();
+    expect(body()).not.toBeNull();
+    name().value = "Changed";
+    name().dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-keep-editing"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(body()).not.toBeNull();
+    expect(name().value).toBe("Changed");
+
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-cancel"] button')!
+      .click();
+    fixture.detectChanges();
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-evaluator-discard-confirm"] button'
+      )!
+      .click();
+    fixture.detectChanges();
+    expect(body()).toBeNull();
+
+    edit().click();
+    fixture.detectChanges();
+    expect(body()).not.toBeNull();
+    expect(name().value).toBe("Editable");
+  });
+
   it("[C15] every kind row shows its icon, name, version, rule, description and toggle sends PATCH enabled", async () => {
     fixture.componentRef.setInput("evaluators", allKinds());
     fixture.detectChanges();
@@ -121,7 +195,7 @@ describe("DcfHarnessEvaluatorListComponent", () => {
         "(v3)"
       );
       const rule = row!.querySelector('[data-testid="prompt-studio-evaluator-rule"]')?.textContent?.trim();
-      expect(rule, `${kind} rule`).toBeTruthy();
+      expect(rule, `${kind} rule`).toBe(EXPECTED_RULES[kind]);
       expect(row!.querySelector('[data-testid="prompt-studio-evaluator-description"]')?.textContent?.trim()).toBe(
         `Description ${kind}`
       );
@@ -136,5 +210,33 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     await vi.waitFor(() =>
       expect(transport["patchEvaluator"]).toHaveBeenCalledWith("ev-length", { enabled: false })
     );
+  });
+
+  it("[C15] writes a negated text rule with its own grammar and translates the rule lines", () => {
+    const negated = promptStudioEvaluator({
+      id: "ev-negated",
+      promptId: "p1",
+      name: "No hello",
+      kind: "text",
+      config: { negate: true, mode: "contains", caseSensitive: true, text: "hello" },
+    });
+    fixture.componentRef.setInput("evaluators", [negated]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const rule = (): string =>
+      host.querySelector('[data-testid="prompt-studio-evaluator-rule"]')?.textContent?.trim() ?? "";
+    expect(rule()).toBe('does not contain "hello"');
+    const first = rule();
+    expect(first).not.toContain("does not contains");
+
+    const service = TestBed.inject(TranslateService);
+    const base = appPt as unknown as { harness?: Record<string, unknown> };
+    service.setTranslation("pt", {
+      ...(appPt as object),
+      harness: { ...(base.harness ?? {}), ...pluginPt.harness },
+    });
+    service.use("pt");
+    fixture.detectChanges();
+    expect(rule()).toBe('não contém "hello"');
   });
 });

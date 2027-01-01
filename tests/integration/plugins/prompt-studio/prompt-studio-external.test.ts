@@ -220,10 +220,12 @@ describe("Prompt Studio external evaluator", () => {
     await configurePrompt(baseUrl, fixture, "Check runtime");
     setPrivateHosts(true);
     const loopback = await addEvaluator(fixture.id, `${serverUrl}/runtime-loopback`);
+    const hostnameUrl = serverUrl.replace("127.0.0.1", "localhost");
+    const hostname = await addEvaluator(fixture.id, `${hostnameUrl}/runtime-hostname`);
     const privateHost = await addEvaluator(fixture.id, "http://10.0.0.1:9/check");
     const linkLocal = await addEvaluator(fixture.id, "http://169.254.169.254/latest");
     const reserved = await addEvaluator(fixture.id, "http://240.0.0.1:9/check");
-    const all = [loopback, privateHost, linkLocal, reserved];
+    const all = [loopback, hostname, privateHost, linkLocal, reserved];
     const onlyEnabled = async (keepId: string): Promise<void> => {
       for (const evaluator of all) {
         const patched = await api(
@@ -269,6 +271,11 @@ describe("Prompt Studio external evaluator", () => {
     expect(allowed.status).toBe("passed");
     expect(captured).toHaveLength(1);
     expect(captured[0].url).toBe("/runtime-loopback");
+    replies = [{ status: 200, body: JSON.stringify({ passed: true, reason: "allowed hostname" }) }];
+    const allowedHostname = await evaluate(hostname.id, "Allowed hostname output");
+    expect(allowedHostname.status).toBe("passed");
+    expect(captured).toHaveLength(2);
+    expect(captured[1].url).toBe("/runtime-hostname");
   });
 
   it("[C37] a redirect, non-200, over 64 kB, timeout or bad shape answer error and redirects are not followed", async () => {
@@ -336,7 +343,7 @@ describe("Prompt Studio external evaluator", () => {
     expect(huge.evaluations[0].reason).toMatch(/larger/);
     expect(captured).toHaveLength(0);
 
-    // Paused project: a slow first evaluator holds the run while the project is paused.
+    // Paused project: the project pauses while the completion is still generating.
     const secondFixture = await createPrompt(baseUrl, projectId);
     await configurePrompt(baseUrl, secondFixture, "Check paused");
     const slow = await api(
@@ -362,18 +369,19 @@ describe("Prompt Studio external evaluator", () => {
     );
     expect(target.status, target.text).toBe(201);
     captured = [];
-    replies = [
-      { status: 200, body: JSON.stringify({ passed: true }), delayMs: 900 },
-      { status: 200, body: JSON.stringify({ passed: true }) },
-    ];
+    replies = [];
     const llm = await libService<any>("harness-llm");
-    llm.providerService.enqueue({ text: "paused output", usage: { inputTokens: 10, outputTokens: 5 } });
+    llm.providerService.enqueue({
+      text: "paused output",
+      usage: { inputTokens: 10, outputTokens: 5 },
+      delayMs: 1200,
+    });
     const created = await api(baseUrl, "POST", `/prompt-studio/prompts/${secondFixture.id}/completions`);
     expect(created.status, created.text).toBe(202);
     await waitFor(
-      async () => (captured.some((entry) => entry.url === "/slow") ? true : undefined),
+      async () => (llm.providerService.pendingResponses === 0 ? true : undefined),
       10000,
-      "slow evaluator request"
+      "completion generating"
     );
     const paused = await api(baseUrl, "POST", `/projects/${projectId}/pause`, {});
     expect(paused.status, paused.text).toBeLessThan(300);
@@ -391,12 +399,14 @@ describe("Prompt Studio external evaluator", () => {
       20000,
       "paused evaluations"
     );
-    const targetResult = finished.evaluations.find(
-      (entry: any) => entry.evaluatorId === target.body.id
-    );
-    expect(targetResult.status).toBe("error");
-    expect(targetResult.reason.toLowerCase()).toContain("paused");
-    expect(captured.filter((entry) => entry.url === "/target")).toHaveLength(0);
+    for (const evaluatorId of [slow.body.id, target.body.id]) {
+      const result = finished.evaluations.find(
+        (entry: any) => entry.evaluatorId === evaluatorId
+      );
+      expect(result.status).toBe("error");
+      expect(result.reason.toLowerCase()).toContain("paused");
+    }
+    expect(captured).toHaveLength(0);
   });
 
   it("[C39] sends no key, token, cookie or stored header and only the four body fields", async () => {
