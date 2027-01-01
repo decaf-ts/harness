@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-editor proofs
 
-**HEAD**: e7cd34d90
+**HEAD**: 18ca027bc
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 83 pass, 0 fail
@@ -97,7 +97,7 @@
 
 ```
 
- ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C34] keeps a variable name outside the syntax as literal text 1ms
+ ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C34] keeps a variable name outside the syntax as literal text 2ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C35] treats {{constructor}} as unset and inserts values as written 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C36] unescapes a template \{{name}} to the literal {{name}} and keeps values untouched 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C37] composes an unset variable to empty and lets the prompt value win over the project one 1ms
@@ -109,34 +109,34 @@
 
  Test Files  1 passed (1)
       Tests  9 passed (9)
-   Start at  11:09:36
-   Duration  137ms (transform 20ms, setup 14ms, import 19ms, tests 6ms, environment 0ms)
+   Start at  11:20:16
+   Duration  135ms (transform 21ms, setup 15ms, import 19ms, tests 6ms, environment 0ms)
 ```
 
 `Run ps-editor-run` - exit 0
 
 ```
+stdout | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
+INFO [2027-01-01T14:20:19.766Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
-INFO [2027-01-01T14:09:39.249Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T14:20:19.766Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs > [C12] sends each unmuted block's active variant and leaves out the muted block and inactive variants 33ms
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs > [C8] deleting a block asks nothing of the stored completion and its frozen text stays 43ms
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs > [C47] Preview and Generate compose the same system and user text and the same SHA-256 hash 27ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs > [C47] Preview and Generate compose the same system and user text and the same SHA-256 hash 64ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  11:09:36
-   Duration  2.74s (transform 59ms, setup 12ms, import 583ms, tests 2.06s, environment 0ms)
+   Start at  11:20:16
+   Duration  3.11s (transform 70ms, setup 15ms, import 641ms, tests 2.35s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
-WARN [2027-01-01T14:09:39.244Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T14:20:19.761Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-editor-api` - exit 0
 
 ```
-ERROR [2027-01-01T14:09:42.599Z] - Unhandled error on PUT /prompt-studio/projects/2f1a481e-7348-4cc1-98fa-6c5361ccd6b2/variables | Unhandled error on PUT /prompt-studio/projects/2f1a481e-7348-4cc1-98fa-6c5361ccd6b2/variables - Stack trace:
+ERROR [2027-01-01T14:20:23.533Z] - Unhandled error on PUT /prompt-studio/projects/85f87786-fc74-4546-be35-a26c893735b3/variables | Unhandled error on PUT /prompt-studio/projects/85f87786-fc74-4546-be35-a26c893735b3/variables - Stack trace:
 Error: [BadRequestError][400] Unexpected token 'n', "null" is not valid JSON
  at DecafExceptionFilter.constructor (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:30:36)
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:62:29)
@@ -150,7 +150,7 @@ Error: [BadRequestError][400] Unexpected token 'n', "null" is not valid JSON
  at processParams (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:619:12)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-editor-api.test.ts > Prompt Studio editor API
-WARN [2027-01-01T14:09:42.695Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T14:20:23.640Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/message/*.spec.ts'` - exit 0
@@ -381,8 +381,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  11:17:33
-   Duration  14.98s (transform 356ms, setup 62ms, import 1.21s, tests 20.29s, environment 0ms)
+   Start at  11:29:13
+   Duration  8.81s (transform 209ms, setup 27ms, import 682ms, tests 11.47s, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/own-texts.test.ts` - exit 0
@@ -393,8 +393,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  11:17:49
-   Duration  575ms (transform 41ms, setup 35ms, import 245ms, tests 96ms, environment 0ms)
+   Start at  11:29:22
+   Duration  299ms (transform 15ms, setup 13ms, import 139ms, tests 54ms, environment 0ms)
 ```
 
 `for d in message block block-menu variant-bar variable-popover variables project-settings preview fingerprint;` - exit 0
