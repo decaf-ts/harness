@@ -226,7 +226,7 @@ Proof: `for d in dataset affix-templates; do test -s plugins/prompt-studio/src/u
 ## Handoff
 
 - **Settled mid-build:** none
-**Dispatched:** claudep implementer ps-s3-build (Build, page prompts/prompt-studio-datasets-build.md)
+**Dispatched:** claudep implementer ps-s3-build (Build, page prompts/prompt-studio-datasets-build.md); independent Verifier (with real-app walk)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** real app on the built client with temp `HARNESS__HOME`/`PERSISTENCE__ROOT` (local page, `HARNESS__PORT=3096`): + created and opened a dataset, Add Item, typed and saved item text, stats/tokens, double-curly template with literal preview, rename shown on page and side menu, New Prompt, Add Data -> Select dataset with counts, data block link/prefix/suffix/chip/active text; dark palette default; server stopped by pid (details in REPORT.md).
