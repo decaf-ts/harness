@@ -1,7 +1,7 @@
 # Prompt Studio evaluators verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at 9733dfdce (64 pass)
+**Verdict**: PASS (round 3; minor findings R6, R7 open)
+**Proofs**: `proofs.md` at 944863fd9; round 3 re-ran only `ext` and `judge` (13 pass)
 **Verifier**: independent sub-agent (author != verifier), with a real-app walk (isolated home, fake OpenAI-compatible provider and external service on 127.0.0.1:3098)
 
 ## Checks
@@ -45,7 +45,7 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 | C33 | `ev` [C33] | yes |
 | C34 | `ext` [C34] | yes |
 | C35 | `ext` [C35] | yes |
-| C36 | `ext` [C36] | no - the added hostname is `localhost`, which the static URL check refuses at run time before any DNS lookup; still passes with DNS checking removed (R3) |
+| C36 | `ext` [C36] | yes |
 | C37 | `ext` [C37] | yes |
 | C38 | `ext` [C38] | yes |
 | C39 | `ext` [C39] | yes |
@@ -71,7 +71,16 @@ Files: `ev` = `prompt-studio-evaluators.test.ts`, `ext` = `prompt-studio-externa
 
 ## Findings
 
-### Round 2 (commits e7eb71748..9733dfdce), open
+### Round 3 (commits 2e610081c..944863fd9), open, minor
+
+| Finding | Evidence | Fix | Closed |
+| --- | --- | --- | --- |
+| R6 minor: after a cancelled browser Back the prompt's "Description / Notes" field shows blank (introduced with the leave guard; same cause as R1) | Walk: notes saved, dirty evaluator form, Back, Keep Editing, Discard, Details tab: placeholder only. Stored notes and the component draft are intact, but text typed into the blank field then saved would replace them | re-bind the page fields too, or stop the library clearing on a cancelled navigation | |
+| R7 minor: a cancelled Back drops the previous history entry (Angular `canceledNavigationResolution` default `replace`) | Walk: one Back, Keep Editing, then no back history left in that tab | `withRouterConfig({ canceledNavigationResolution: "computed" })` (not tried) | |
+
+The project selector also shows "Choose a project" after opening a prompt from the list, with no cancelled navigation; not caused by these commits.
+
+### Round 2 (commits e7eb71748..9733dfdce), closed (confirmed in round 3)
 
 | Finding | Evidence | Fix | Closed |
 | --- | --- | --- | --- |
@@ -121,6 +130,15 @@ Paths are under `plugins/prompt-studio/src/` unless they start with `src/`.
 - All twelve kinds created through the form and run, results correct; mixed-unit Length survives edit and rename.
 - Four completions with six checks each and ratings during the run: every result kept.
 - No false question on unchanged forms; toggle then edit and save gives no `409` on six kinds.
+
+## Round 3 walk (isolated home, fake provider on 127.0.0.1:39817)
+
+- R1: dirty form, browser Back, Keep Editing keeps the typed name and description.
+- R2: X on the discard question keeps the form and values, from Cancel and during Back; the address returns to the prompt.
+- R4: three judges with a project limit of 0.000001 USD: one judge call reached the provider, the other two results are `error` "Budget reached".
+- R5: stale `409`, Cancel, Discard, Edit shows the other tab's name and description.
+- Form regression: create, edit, save, cancel dirty (asks) and clean (closes).
+- C36 and C43 tests pass; C36 asserts the resolve-time reason.
 
 ## Not checked
 
