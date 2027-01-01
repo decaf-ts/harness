@@ -310,6 +310,19 @@ describe("Prompt Studio API", () => {
     expect(read.body.notes).toBeUndefined();
   });
 
+  it("[name] refuses a blank name on PATCH and keeps the stored name", async () => {
+    const projectId = await project("Blank name");
+    const fixture = await createPrompt(baseUrl, projectId, "Keep me");
+    const response = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: 1,
+      name: "   ",
+    });
+    expect(response.status, response.text).toBe(400);
+    const read = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    expect(read.body.name).toBe("Keep me");
+    expect(read.body.revision).toBe(1);
+  });
+
   it("[C26] answers 404 patching an unknown prompt", async () => {
     const response = await api(baseUrl, "PATCH", "/prompt-studio/prompts/unknown-prompt", {
       revision: 1,
@@ -460,6 +473,63 @@ describe("Prompt Studio API", () => {
     expect(await service.completionsForPrompt(fixture.id)).toEqual([]);
     const rows = costService.rows();
     expect(rows.some((row: any) => row.id === generated.body.id)).toBe(true);
+  });
+
+  it("[versions] deletes the versions of variants dropped by a patch", async () => {
+    const projectId = await project("Dropped versions");
+    const fixture = await createPrompt(baseUrl, projectId);
+    const service = await studio();
+    const extraVariantId = "var-extra";
+    const extraVariant2Id = "var-extra-2";
+    const initial = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    const user = initial.body.messages.find((message: any) => message.role === "user");
+    user.blocks.push({
+      id: "block-extra",
+      kind: "text",
+      muted: false,
+      activeId: extraVariantId,
+      variants: [{ id: extraVariantId }, { id: extraVariant2Id }],
+    });
+    const added = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: initial.body.revision,
+      messages: initial.body.messages,
+      texts: { [extraVariantId]: "extra", [extraVariant2Id]: "second" },
+    });
+    expect(added.status, added.text).toBe(200);
+    expect((await service.latestVersion(extraVariantId))?.body).toBe("extra");
+    expect((await service.latestVersion(extraVariant2Id))?.body).toBe("second");
+
+    const withBoth = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    const extraBlock = withBoth.body.messages
+      .find((message: any) => message.role === "user")
+      .blocks.find((block: any) => block.id === "block-extra");
+    extraBlock.variants = extraBlock.variants.filter(
+      (variant: any) => variant.id !== extraVariant2Id
+    );
+    const removedVariant = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: withBoth.body.revision,
+      messages: withBoth.body.messages,
+    });
+    expect(removedVariant.status, removedVariant.text).toBe(200);
+    expect(await service.latestVersion(extraVariant2Id)).toBeUndefined();
+    expect((await service.latestVersion(extraVariantId))?.body).toBe("extra");
+
+    const withBlock = await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`);
+    withBlock.body.messages.find((message: any) => message.role === "user").blocks =
+      withBlock.body.messages
+        .find((message: any) => message.role === "user")
+        .blocks.filter((block: any) => block.id !== "block-extra");
+    const removedBlock = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${fixture.id}`, {
+      revision: withBlock.body.revision,
+      messages: withBlock.body.messages,
+    });
+    expect(removedBlock.status, removedBlock.text).toBe(200);
+    expect(await service.latestVersion(extraVariantId)).toBeUndefined();
+    expect(await service.latestVersion(fixture.variantId)).toBeDefined();
+
+    const deleted = await api(baseUrl, "DELETE", `/prompt-studio/prompts/${fixture.id}`);
+    expect(deleted.status).toBe(204);
+    expect(await service.latestVersion(fixture.variantId)).toBeUndefined();
   });
 
   it("[C32] answers 404 deleting an unknown prompt", async () => {

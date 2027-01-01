@@ -94,7 +94,11 @@ function validateName(value: unknown, required: boolean): string | undefined {
       `name must be at most ${PROMPT_STUDIO_LIMITS.nameMax} characters`
     );
   }
-  return value.trim();
+  const trimmed = value.trim();
+  if (!trimmed.length) {
+    throw new PromptStudioValidationError("name must not be blank");
+  }
+  return trimmed;
 }
 
 function validateMessages(value: unknown): PromptStudioMessage[] {
@@ -486,6 +490,12 @@ export class PromptStudioService extends Service {
         next.messages = validateMessages(requested.messages);
         changed = true;
       }
+      const droppedVariantIds =
+        requested.messages !== undefined
+          ? messageVariantIds(row.messages ?? []).filter(
+              (variantId) => !variantExists(next.messages ?? [], variantId)
+            )
+          : [];
       if (requested.params !== undefined) {
         const capabilities = await this.capabilitiesFor(
           next.provider,
@@ -526,6 +536,9 @@ export class PromptStudioService extends Service {
         next,
         ...ctxArgs
       );
+      if (droppedVariantIds.length) {
+        await this.deleteVersionsForOwners(droppedVariantIds, ...ctxArgs);
+      }
       log.info("Updated prompt", { promptId: updated.id, revision: updated.revision });
       return this.view(updated, ...ctxArgs);
     });
@@ -698,6 +711,20 @@ export class PromptStudioService extends Service {
 
   async latestVersion(ownerId: string, ...args: any[]): Promise<PromptStudioVersion | undefined> {
     return (await this.versionsForOwners([ownerId], ...args)).get(ownerId);
+  }
+
+  private async deleteVersionsForOwners(
+    ownerIds: string[],
+    ...args: any[]
+  ): Promise<void> {
+    const wanted = new Set(ownerIds);
+    if (!wanted.size) return;
+    const versions = (
+      await this.select<PromptStudioVersion>(PromptStudioVersion, ...args)
+    ).filter((version) => wanted.has(version.ownerId));
+    for (const version of versions) {
+      await this.deleteRow(PromptStudioVersion, version.id, ...args);
+    }
   }
 
   private async saveVersionRow(
