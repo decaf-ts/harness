@@ -1,7 +1,7 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-editor proofs
 
-**HEAD**: 9ed96d5a8
-**Tree**: dirty - workdocs/ai/specs/features/prompt-studio-editor/proofs.md
+**HEAD**: f52f90d9b
+**Tree**: clean
 **Shell**: /bin/sh
 **Result**: 83 pass, 0 fail
 
@@ -97,20 +97,20 @@
 
 ```
 
- ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C34] keeps a variable name outside the syntax as literal text 1ms
+ ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C34] keeps a variable name outside the syntax as literal text 2ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C35] treats {{constructor}} as unset and inserts values as written 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C36] unescapes a template \{{name}} to the literal {{name}} and keeps values untouched 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C37] composes an unset variable to empty and lets the prompt value win over the project one 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [N2] treats an empty prompt value as unset when the project defines the name 0ms
- ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C38] joins the blocks of a message by one blank line and leaves out muted blocks and inactive variants 0ms
+ ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C38] joins the blocks of a message by one blank line and leaves out muted blocks and inactive variants 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C39] substitutes a value once and never expands a variable inside it 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > [C7] leaves a muted block out of composition, fragments and variables of the sent text 1ms
- ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > hashes UTF-8 text like node:crypto 0ms
+ ✓ |main| plugins/prompt-studio/tests/unit/template.test.ts > Prompt Studio template scanner and composition > hashes UTF-8 text like node:crypto 1ms
 
  Test Files  1 passed (1)
       Tests  9 passed (9)
-   Start at  06:41:58
-   Duration  128ms (transform 18ms, setup 13ms, import 17ms, tests 5ms, environment 0ms)
+   Start at  06:51:16
+   Duration  126ms (transform 18ms, setup 13ms, import 17ms, tests 6ms, environment 0ms)
 ```
 
 `Run ps-editor-run` - exit 0
@@ -118,25 +118,25 @@
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
-INFO [2027-01-01T09:42:01.589Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T09:51:19.745Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
-INFO [2027-01-01T09:42:01.590Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T09:51:19.745Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  06:41:58
-   Duration  2.76s (transform 60ms, setup 13ms, import 570ms, tests 2.09s, environment 0ms)
+   Start at  06:51:17
+   Duration  2.75s (transform 61ms, setup 13ms, import 589ms, tests 2.06s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-editor-run.test.ts > Prompt Studio editor runs
-WARN [2027-01-01T09:42:01.585Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T09:51:19.740Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-editor-api` - exit 0
 
 ```
-ERROR [2027-01-01T09:42:04.818Z] - Unhandled error on PUT /prompt-studio/projects/ab435503-7285-4713-ae65-30feb8c2baa3/variables | Unhandled error on PUT /prompt-studio/projects/ab435503-7285-4713-ae65-30feb8c2baa3/variables - Stack trace:
+ERROR [2027-01-01T09:51:22.982Z] - Unhandled error on PUT /prompt-studio/projects/470caf87-79d6-4e82-95cb-46035634bd9b/variables | Unhandled error on PUT /prompt-studio/projects/470caf87-79d6-4e82-95cb-46035634bd9b/variables - Stack trace:
 Error: [BadRequestError][400] Unexpected token 'n', "null" is not valid JSON
  at DecafExceptionFilter.constructor (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:30:36)
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:62:29)
@@ -150,7 +150,7 @@ Error: [BadRequestError][400] Unexpected token 'n', "null" is not valid JSON
  at processParams (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:619:12)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-editor-api.test.ts > Prompt Studio editor API
-WARN [2027-01-01T09:42:04.912Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T09:51:23.075Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/message/*.spec.ts'` - exit 0
@@ -381,8 +381,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  06:48:57
-   Duration  7.81s (transform 193ms, setup 29ms, import 622ms, tests 10.24s, environment 0ms)
+   Start at  06:58:17
+   Duration  7.98s (transform 176ms, setup 33ms, import 625ms, tests 10.47s, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/own-texts.test.ts` - exit 0
@@ -393,8 +393,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  06:49:05
-   Duration  281ms (transform 16ms, setup 14ms, import 129ms, tests 51ms, environment 0ms)
+   Start at  06:58:25
+   Duration  278ms (transform 14ms, setup 13ms, import 127ms, tests 50ms, environment 0ms)
 ```
 
 `for d in message block block-menu variant-bar variable-popover variables project-settings preview fingerprint;` - exit 0
