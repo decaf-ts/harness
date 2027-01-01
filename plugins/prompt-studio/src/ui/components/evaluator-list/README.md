@@ -1,0 +1,73 @@
+# Evaluator list (`ngx-decaf-harness-evaluator-list`)
+
+Guide for LLM agents using the Evaluators tab list of Prompt Studio.
+
+## What it is
+
+The evaluators of one prompt, drawn on the Evaluators tab of the editor and owned by the
+`prompt-studio` plugin. It shows the kind icon, name, config version, one-line rule in words,
+description, the on/off switch and the edit action of each evaluator, hosts the evaluator form in
+add and edit modes, and reports every change with `changedEvent` so its owner reloads the list and
+the tab count.
+
+## Consumer API
+
+```html
+<ngx-decaf-harness-evaluator-list
+  [promptId]="prompt.id"
+  [evaluators]="evaluators()"
+  [disabled]="disabled()"
+  (changedEvent)="reloadEvaluators()"
+/>
+```
+
+| Input | Type | Default | Contract |
+| --- | --- | --- | --- |
+| `promptId` | string | `""` | Prompt that owns the evaluators (sent on create). |
+| `evaluators` | `readonly PromptStudioEvaluatorView[]` | `[]` | Evaluators in stored order; an empty list draws the empty state. |
+| `disabled` | boolean | `false` | Locks Add New, toggles, edit and the form. |
+
+| Output | Type | Contract |
+| --- | --- | --- |
+| `changedEvent` | void | After a toggle, save or delete; the owner reloads `listEvaluators`. |
+
+Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refreshing`,
+`enableDarkMode`. Theme slots: `IHarnessPromptStudioEvaluatorListTheme` in `theme.ts`.
+
+## Behavior contracts
+
+- **Empty state:** no evaluator draws the explanation (`harness.promptStudio.evaluators.emptyDescription`)
+  and the "Add New" button (`harness.promptStudio.evaluators.addNew`); Add New opens
+  `ngx-decaf-harness-evaluator-form` in add mode (`open`).
+- **Row (each of the twelve kinds):** kind icon from `PROMPT_STUDIO_EVALUATOR_ICONS` (shared with
+  the completion card through `helpers/evaluators.ts`), name, version tag "Version (vN)" of
+  `configVersion`, the kind name, the one-line rule from `evaluatorRule(kind, config)`, the
+  description when present, a checkbox switcher and an icon-only edit button with a kit tooltip
+  and `aria-label` ("Edit {name}").
+- **On/off switch:** clicking the switcher sends `PATCH /prompt-studio/evaluators/:id`
+  `{ enabled }` and shows the stored row at once; a refusal shows the message in an alert.
+  `changedEvent` fires after the answer so the owner reloads the list and the Evaluators tab count.
+- **At the limit:** with six evaluators Add New is disabled (a prompt keeps at most six).
+- **Test ids:** `prompt-studio-evaluators`, `prompt-studio-evaluators-empty`,
+  `prompt-studio-evaluator-add`, `prompt-studio-evaluator-row` (`data-kind`,
+  `data-evaluator-id`), `prompt-studio-evaluator-icon`, `-name`, `-version`, `-kind`, `-rule`,
+  `-description`, `-toggle`, `-edit`, `prompt-studio-evaluators-error`.
+
+## Gotchas (do not regress)
+
+- The list never owns the persisted list: it sends the toggle through `PROMPT_STUDIO_TRANSPORT`
+  and emits `changedEvent`; the workspace calls `listEvaluators(promptId)` and feeds the input.
+- The rule shown on a row comes from `evaluatorRule` in `@decaf-ts/harness-prompt-studio/shared`,
+  never from a local switch, so it matches the frozen rule of stored results.
+- The form dialog is rendered inside this component; testing for it uses its body testid
+  (`prompt-studio-evaluator-form-body`), not the host tag, which exists even while closed.
+
+## Tests
+
+`evaluator-list.component.spec.ts` proves C13 (empty state and Add New opening the form) and C15
+(all twelve kinds with icon, name, "(vN)", rule, description and a toggle that sends `PATCH`
+enabled). Run it with:
+
+```bash
+npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'
+```

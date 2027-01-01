@@ -6,6 +6,7 @@ export * from "./sha256.js";
 export * from "./template.js";
 export * from "./tokens.js";
 export * from "./contracts.js";
+export * from "./evaluators.js";
 export * from "./errors.js";
 export * from "./params.js";
 export * from "./models/index.js";

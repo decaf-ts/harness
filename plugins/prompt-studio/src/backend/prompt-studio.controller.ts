@@ -159,6 +159,33 @@ export class PromptStudioController {
     return runs().cancelBatch(id);
   }
 
+  @Get("prompts/:id/evaluators")
+  listEvaluators(@Param("id") id: string): Promise<any[]> {
+    return studio().listEvaluators(id);
+  }
+
+  @Post("prompts/:id/evaluators")
+  createEvaluator(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<any> {
+    return studio().createEvaluatorFromBody(id, body);
+  }
+
+  @Patch("evaluators/:id")
+  patchEvaluator(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<any> {
+    return studio().patchEvaluator(id, body);
+  }
+
+  @Delete("evaluators/:id")
+  @HttpCode(204)
+  async deleteEvaluator(@Param("id") id: string): Promise<void> {
+    await studio().deleteEvaluator(id);
+  }
+
   @Get("prompts/:id")
   getPrompt(@Param("id") id: string): Promise<PromptStudioPromptView> {
     return studio().getPrompt(id);

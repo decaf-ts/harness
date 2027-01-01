@@ -159,7 +159,8 @@
         (highlightEvent)="completionDesk.toggleHighlight($event)"
         [costs]="costs()"
         [unpricedCount]="unpricedCount()"
-        [evaluatorCount]="current.evaluatorCount"
+        [evaluatorCount]="evaluators().length"
+        [evaluators]="evaluators()"
         [saving]="saving()"
         [disabled]="switching() || leaving()"
         (textChange)="handleTextChange($event)"
@@ -175,6 +176,7 @@
         (openProjectEvent)="projectPanelOpen.set(true)"
         (saveEvent)="save()"
         (notesEvent)="handleNotes($event)"
+        (evaluatorsChangedEvent)="loadEvaluators(current.id)"
       ></ngx-decaf-harness-prompt-studio-editor>
 
       <ngx-decaf-harness-prompt-studio-preview

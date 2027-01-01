@@ -87,6 +87,31 @@
             errorText()
           }}</p>
         }
+        @if (evaluations().length) {
+          <div [class]="resolvedTheme().evaluations" data-testid="prompt-studio-completion-evaluations">
+            @for (entry of evaluations(); track entry.evaluatorId) {
+              <span
+                [class]="resolvedTheme().evaluation + ' ' + evaluationClass(entry)"
+                tabindex="0"
+                [attr.data-testid]="'prompt-studio-completion-evaluation'"
+                [attr.data-status]="entry.status"
+                [attr.data-kind]="entry.kind ?? ''"
+                [attr.data-evaluator-id]="entry.evaluatorId"
+                [ngx-decaf-tooltip]="{
+                  text: evaluationTooltip(entry),
+                  limit: 0,
+                  position: 'bottom'
+                }"
+              >
+                <ngx-decaf-icon
+                  [name]="evaluationIcon(entry.status)"
+                  [size]="14"
+                  aria-hidden="true"
+                />
+              </span>
+            }
+          </div>
+        }
         @if (mode() === "details-fragments") {
           <ngx-decaf-harness-prompt-studio-fragments
             [fragments]="current().fragments ?? []"

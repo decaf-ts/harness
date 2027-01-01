@@ -65,6 +65,12 @@ import {
   variantVersions,
 } from "./completions.js";
 import {
+  createEvaluator as createEvaluatorRoute,
+  deleteEvaluator as deleteEvaluatorRoute,
+  listEvaluators as listEvaluatorsRoute,
+  patchEvaluator as patchEvaluatorRoute,
+} from "./evaluators.js";
+import {
   cloneJson,
   isPlainObject,
   messageVariantIds,
@@ -1369,33 +1375,42 @@ export class PromptStudioService extends Service {
     });
   }
 
-  /** Read the evaluators of a prompt with their latest config text. */
+  /** Read the evaluators of a prompt with their head configuration. */
   async listEvaluators(
     promptId: string,
     ...args: MaybeContextualArg<any>[]
   ): Promise<Array<Record<string, any>>> {
     await this.logCtx(args, "listEvaluators", true);
-    const rows = (
-      await this.select<PromptStudioEvaluator>(PromptStudioEvaluator, ...args)
-    )
-      .filter((row) => row.promptId === promptId)
-      .sort((left, right) => left.order - right.order || left.id.localeCompare(right.id));
-    const versions = await this.latestVersions(
-      rows.map((row) => row.id),
-      ...args
-    );
-    return rows.map((row) => ({
-      id: row.id,
-      promptId: row.promptId,
-      name: row.name,
-      description: row.description,
-      kind: row.kind,
-      enabled: row.enabled,
-      order: row.order,
-      createdAt: row.createdAt,
-      updatedAt: row.updatedAt,
-      ...(versions.get(row.id) ? { text: versions.get(row.id)!.body } : {}),
-    }));
+    return listEvaluatorsRoute(this, promptId, ...args);
+  }
+
+  /** Create an evaluator from a validated request body (`name`, `kind`, `description?`, `config`). */
+  async createEvaluatorFromBody(
+    promptId: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<any> {
+    await this.logCtx(args, "createEvaluatorFromBody", true);
+    return createEvaluatorRoute(this, promptId, input, ...args);
+  }
+
+  /** Update an evaluator: name, description, enabled and config (with optional `baseVersion`). */
+  async patchEvaluator(
+    id: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<any> {
+    await this.logCtx(args, "patchEvaluator", true);
+    return patchEvaluatorRoute(this, id, input, ...args);
+  }
+
+  /** Delete an evaluator and its config versions. */
+  async deleteEvaluator(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    await this.logCtx(args, "deleteEvaluator", true);
+    return deleteEvaluatorRoute(this, id, ...args);
   }
 
   /**

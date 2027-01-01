@@ -72,6 +72,7 @@ import type { IPromptStudioVariableChange } from "../variable-popover/variable-p
 import type {
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
+  PromptStudioEvaluatorView,
   PromptStudioItemView,
   PromptStudioMessage,
   PromptStudioParams,
@@ -209,6 +210,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly loadedId = signal("");
   /** Open prompt as the screen shows it: the server view with the local draft merged in. */
   protected readonly prompt = signal<PromptStudioPromptView | null>(null);
+  /** Evaluators of the open prompt, shown on the Evaluators tab. */
+  protected readonly evaluators = signal<readonly PromptStudioEvaluatorView[]>([]);
   /**
    * Whether the prompt in the address (`selectedId`) is not the one loaded on screen: while a
    * prompt is loading or another one is still shown, the editor, model bar, Save and Generate are
@@ -774,6 +777,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.completionDesk.resetFilters();
       await this.completionDesk.load(id, 1);
       await this.completionDesk.loadRatings(id);
+      await this.loadEvaluators(id);
       return true;
     } catch (error) {
       if (ticket !== this.openToken) return false;
@@ -790,6 +794,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.drafts.set({});
           this.dirty.set(new Set());
           this.completionDesk.clear();
+          this.evaluators.set([]);
           this.notFound.set(true);
           this.updateSaving();
         } else {
@@ -801,6 +806,20 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         }
       }
       return false;
+    }
+  }
+
+  /** Loads the evaluators of a prompt into the Evaluators tab. */
+  protected async loadEvaluators(promptId: string = this.selectedId()): Promise<void> {
+    if (!promptId) {
+      this.evaluators.set([]);
+      return;
+    }
+    try {
+      const rows = await this.transport.listEvaluators(promptId);
+      if (this.selectedId() === promptId) this.evaluators.set(rows ?? []);
+    } catch {
+      if (this.selectedId() === promptId) this.evaluators.set([]);
     }
   }
 
@@ -1387,6 +1406,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       () => {
         void this.completionDesk.load(promptId);
         void this.completionDesk.loadRatings(promptId);
+        void this.loadEvaluators(promptId);
       }
     );
   }
@@ -1398,6 +1418,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.selectedId.set("");
     this.loadedId.set("");
     this.prompt.set(null);
+    this.evaluators.set([]);
     this.drafts.set({});
     this.dirty.set(new Set());
     this.previewOpen.set(false);

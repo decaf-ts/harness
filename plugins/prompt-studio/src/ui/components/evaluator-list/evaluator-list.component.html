@@ -1,0 +1,119 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-evaluators"
+>
+  @if (!rows().length) {
+    <div [class]="resolvedTheme().empty" data-testid="prompt-studio-evaluators-empty">
+      <p [class]="resolvedTheme().emptyText">
+        {{ "harness.promptStudio.evaluators.emptyDescription" | translate }}
+      </p>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.evaluators.addNew"
+        [disabled]="disabled()"
+        data-testid="prompt-studio-evaluator-add"
+        (clickEvent)="openAdd()"
+      ></ngx-decaf-button>
+    </div>
+  } @else {
+    <div [class]="resolvedTheme().head">
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.evaluators.addNew"
+        [disabled]="disabled() || atLimit()"
+        data-testid="prompt-studio-evaluator-add"
+        (clickEvent)="openAdd()"
+      ></ngx-decaf-button>
+    </div>
+    <div [class]="resolvedTheme().rows" role="list">
+      @for (row of rows(); track row.id) {
+        <div
+          [class]="resolvedTheme().row"
+          role="listitem"
+          data-testid="prompt-studio-evaluator-row"
+          [attr.data-evaluator-id]="row.id"
+          [attr.data-kind]="row.kind"
+        >
+          <span [class]="resolvedTheme().icon" aria-hidden="true">
+            <ngx-decaf-icon
+              [name]="iconOf(row.kind)"
+              [size]="16"
+              [attr.data-testid]="'prompt-studio-evaluator-icon'"
+            />
+          </span>
+          <div [class]="resolvedTheme().body">
+            <div [class]="resolvedTheme().titleLine">
+              <span [class]="resolvedTheme().name" data-testid="prompt-studio-evaluator-name">{{
+                row.name
+              }}</span>
+              <span [class]="resolvedTheme().version" data-testid="prompt-studio-evaluator-version">{{
+                "harness.promptStudio.evaluators.version" | translate: { version: row.configVersion }
+              }}</span>
+              <span
+                [class]="resolvedTheme().version"
+                [attr.data-testid]="'prompt-studio-evaluator-kind'"
+                >{{ kindKey(row.kind) | translate }}</span
+              >
+            </div>
+            <p [class]="resolvedTheme().rule" data-testid="prompt-studio-evaluator-rule">{{
+              ruleOf(row)
+            }}</p>
+            @if (row.description) {
+              <p
+                [class]="resolvedTheme().description"
+                data-testid="prompt-studio-evaluator-description"
+              >
+                {{ row.description }}
+              </p>
+            }
+          </div>
+          <span [class]="resolvedTheme().actions">
+            <span [class]="resolvedTheme().toggle">
+              <ngx-decaf-checkbox
+                [name]="uid() + '-enabled-' + row.id"
+                [switcher]="true"
+                [checked]="row.enabled"
+                [disabled]="disabled()"
+                [harnessInnerAria]="{ 'aria-label': toggleLabel(row) }"
+                data-testid="prompt-studio-evaluator-toggle"
+                (changeEvent)="handleToggle(row, $event)"
+              ></ngx-decaf-checkbox>
+            </span>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().control"
+              [ariaLabel]="editLabel(row)"
+              [ngx-decaf-tooltip]="{ text: editLabel(row), limit: 0, position: 'bottom' }"
+              [disabled]="disabled()"
+              data-testid="prompt-studio-evaluator-edit"
+              (clickEvent)="openEdit(row)"
+            >
+              <ngx-decaf-icon name="pencil" [size]="14" aria-hidden="true" />
+            </ngx-decaf-button>
+          </span>
+        </div>
+      }
+    </div>
+  }
+
+  @if (error()) {
+    <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-evaluators-error">{{
+      error()
+    }}</p>
+  }
+
+  <ngx-decaf-harness-evaluator-form
+    [(open)]="formOpen"
+    [promptId]="promptId()"
+    [evaluator]="editing()"
+    [disabled]="disabled()"
+    (savedEvent)="handleSaved($event)"
+    (deletedEvent)="handleDeleted($event)"
+    (closedEvent)="handleClosed()"
+  ></ngx-decaf-harness-evaluator-form>
+</div>

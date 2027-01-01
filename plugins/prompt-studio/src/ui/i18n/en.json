@@ -248,7 +248,125 @@
         "duplicateName": "This variable already exists."
       },
       "evaluators": {
-        "none": "No evaluator yet."
+        "none": "No evaluator yet.",
+        "emptyDescription": "Evaluators check every new answer automatically: a pass, fail or error is shown on each completion. Add one to start checking.",
+        "addNew": "Add New",
+        "addTitle": "Add evaluator",
+        "editTitle": "Edit evaluator",
+        "nameLabel": "Name",
+        "namePlaceholder": "Name of the check",
+        "descriptionLabel": "Description",
+        "descriptionPlaceholder": "What this check is for",
+        "typeLabel": "Type",
+        "typePlaceholder": "Choose a type",
+        "save": "Save",
+        "saving": "Saving...",
+        "cancel": "Cancel",
+        "delete": "Delete",
+        "deleteTitle": "Delete evaluator",
+        "deleteText": "The evaluator is deleted. Completions keep their results with its name.",
+        "close": "Close",
+        "version": "Version (v{version})",
+        "executed": "EXECUTED",
+        "notExecuted": "NOT EXECUTED",
+        "discardTitle": "Discard changes?",
+        "discardText": "This evaluator has unsaved changes. Discard them?",
+        "discardConfirm": "Discard",
+        "keepEditing": "Keep editing",
+        "stale": "Another tab changed this evaluator. The form was reloaded; review your changes.",
+        "limit": "A prompt keeps at most six evaluators.",
+        "toggleLabel": "Enable {name}",
+        "editLabel": "Edit {name}",
+        "ruleLabel": "Rule",
+        "status": {
+          "running": "RUNNING",
+          "passed": "PASSED",
+          "failed": "FAILED",
+          "error": "ERROR"
+        },
+        "kinds": {
+          "length": "Length",
+          "regex": "Regex",
+          "boolean": "Boolean",
+          "text": "Text",
+          "number": "Number",
+          "json": "JSON",
+          "format": "Format",
+          "judge": "LLM",
+          "time": "Time",
+          "external": "External",
+          "schema": "Schema",
+          "cost": "Cost"
+        },
+        "fields": {
+          "mode": "Mode",
+          "text": "Text",
+          "negate": "Negate result",
+          "caseSensitive": "Case sensitive",
+          "min": "Minimum",
+          "max": "Maximum",
+          "exact": "Exact",
+          "op": "Operator",
+          "value": "Value",
+          "unit": "Unit",
+          "pattern": "Pattern",
+          "requiredKeys": "Required keys",
+          "requiredKeysPlaceholder": "name, age",
+          "provider": "Provider",
+          "model": "Model",
+          "rubric": "Rubric",
+          "threshold": "Threshold",
+          "criterion": "Criterion",
+          "weight": "Weight",
+          "addCriterion": "Add criterion",
+          "removeCriterion": "Remove criterion {index}",
+          "expected": "Expected value",
+          "rootType": "Root type",
+          "format": "Format",
+          "url": "URL",
+          "timeoutSeconds": "Timeout (seconds)",
+          "currency": "Currency"
+        },
+        "options": {
+          "none": "Not set",
+          "any": "Any",
+          "true": "True",
+          "false": "False",
+          "modes": {
+            "contains": "Contains",
+            "equals": "Equals",
+            "startsWith": "Starts with",
+            "endsWith": "Ends with"
+          },
+          "units": {
+            "tokens": "tokens",
+            "chars": "chars",
+            "words": "words"
+          },
+          "timeUnits": {
+            "ms": "ms",
+            "s": "s"
+          },
+          "rootTypes": {
+            "any": "Any",
+            "object": "Object",
+            "array": "Array"
+          },
+          "formats": {
+            "yaml": "YAML",
+            "xml": "XML",
+            "email": "Email",
+            "url": "URL",
+            "uuid": "UUID",
+            "date": "Date"
+          },
+          "ops": {
+            "gt": "greater than (>)",
+            "gte": "at least (>=)",
+            "lt": "less than (<)",
+            "lte": "at most (<=)"
+          }
+        }
       },
       "dataset": {
         "title": "Dataset",

@@ -1,0 +1,245 @@
+/**
+ * @module harness-prompt-studio/ui/components/evaluator-list
+ * @description Evaluators tab of Prompt Studio: the prompt evaluators with their kind icon, name,
+ * config version, one-line rule in words, description, on/off switch, edit action and the form
+ * that creates or edits one.
+ * @summary An empty prompt explains what evaluators do and offers "Add New". Each row shows the
+ * type icon, name, "(vN)", the rule in words and the description; the on/off switch owns the
+ * `PATCH /prompt-studio/evaluators/:id { enabled }` and the list reports every change with
+ * `changedEvent` so its owner reloads the list and the Evaluators tab count. The evaluator form is
+ * hosted by the list in add and edit modes.
+ */
+import { CommonModule } from "@angular/common";
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  input,
+  model,
+  output,
+  signal,
+  untracked,
+} from "@angular/core";
+import {
+  DcfButtonComponent,
+  DcfCheckboxComponent,
+  DcfIconComponent,
+  DcfTranslatePipe,
+  DcfTooltipDirective,
+  Dynamic,
+  generateRandomValue,
+  mergeTheme,
+} from "@decaf-ts/for-angular";
+import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { TranslateService } from "@ngx-translate/core";
+import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
+import { evaluatorRule } from "../../../shared/evaluators";
+import {
+  promptStudioEvaluatorIcon,
+  promptStudioEvaluatorKindKey,
+} from "../../helpers/evaluators";
+import { promptStudioErrorMessage } from "../../helpers/error";
+import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { DcfHarnessEvaluatorFormComponent } from "../evaluator-form/evaluator-form.component";
+import {
+  harnessPromptStudioEvaluatorListTheme,
+  type IHarnessPromptStudioEvaluatorListTheme,
+} from "./theme";
+
+/** Reads the boolean of a checkbox `changeEvent` payload. */
+function toggleValue(event: unknown): boolean {
+  if (typeof event === "boolean") return event;
+  if (typeof event === "string") return event === "true";
+  if (event && typeof event === "object") {
+    const source = event as {
+      value?: unknown;
+      detail?: unknown;
+      target?: { checked?: boolean; value?: unknown };
+    };
+    const detail = source.detail;
+    if (typeof detail === "string") return detail === "true";
+    const candidate =
+      source.value ??
+      (detail && typeof detail === "object"
+        ? (detail as { value?: unknown }).value
+        : detail) ??
+      source.target?.value ??
+      source.target?.checked;
+    if (typeof candidate === "boolean") return candidate;
+    if (typeof candidate === "string") return candidate === "true";
+  }
+  return false;
+}
+
+/**
+ * @description Evaluators tab list (`ngx-decaf-harness-evaluator-list`)
+ * @class DcfHarnessEvaluatorListComponent
+ * @category Harness UI
+ */
+@Dynamic()
+@Component({
+  selector: "ngx-decaf-harness-evaluator-list",
+  standalone: true,
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfCheckboxComponent,
+    DcfHarnessEvaluatorFormComponent,
+    DcfIconComponent,
+    DcfTooltipDirective,
+    DcfTranslatePipe,
+    HarnessInnerAriaDirective,
+  ],
+  templateUrl: "./evaluator-list.component.html",
+  styleUrl: "./evaluator-list.component.scss",
+  changeDetection: ChangeDetectionStrategy.OnPush,
+})
+export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
+  /** Theme override, merged one level over the default slots. */
+  readonly theme = input<Partial<IHarnessPromptStudioEvaluatorListTheme>>();
+  protected readonly resolvedTheme = computed<IHarnessPromptStudioEvaluatorListTheme>(
+    () =>
+      mergeTheme<IHarnessPromptStudioEvaluatorListTheme>(
+        harnessPromptStudioEvaluatorListTheme,
+        this.theme()
+      )
+  );
+  /** Caller-provided classes. */
+  readonly className = input("");
+  /** Unique component instance id. */
+  readonly uid = input(`dcf-harness-evaluator-list-${generateRandomValue()}`);
+  /** Application locale. */
+  readonly locale = model("");
+  /** Whether the component is refreshing. */
+  readonly refreshing = model(false);
+  /** Whether the component follows the dark palette of the media service. */
+  readonly enableDarkMode = input(true);
+
+  /** Prompt whose evaluators are listed. */
+  readonly promptId = input("");
+  /** Evaluators of the prompt, in their stored order. */
+  readonly evaluators = input<readonly PromptStudioEvaluatorView[]>([]);
+  /** Whether the controls are disabled. */
+  readonly disabled = input(false);
+
+  /** Emitted after a toggle, a save or a delete; the owner reloads the list. */
+  readonly changedEvent = output<void>();
+
+  private readonly transport = inject(PROMPT_STUDIO_TRANSPORT);
+  private readonly translate = inject(TranslateService);
+
+  /** Whether the evaluator form is open. */
+  protected readonly formOpen = signal(false);
+  /** Evaluator opened for edit; `null` creates one. */
+  protected readonly editing = signal<PromptStudioEvaluatorView | null>(null);
+  /** Rows stored by the last toggle answer, shown until the owner reloads the list. */
+  private readonly overrides = signal<Record<string, PromptStudioEvaluatorView>>({});
+  /** Refusal text of the last toggle request. */
+  protected readonly error = signal<string | null>(null);
+
+  constructor() {
+    effect(() => {
+      this.evaluators();
+      untracked(() => this.overrides.set({}));
+    });
+  }
+
+  /** Rows shown: the input with the last toggle answers applied. */
+  protected readonly rows = computed<PromptStudioEvaluatorView[]>(() => {
+    const overrides = this.overrides();
+    return this.evaluators().map((row) => overrides[row.id] ?? row);
+  });
+
+  /** Whether the prompt already holds the most evaluators it may keep. */
+  protected readonly atLimit = computed<boolean>(() => this.evaluators().length >= 6);
+
+  /** Kind icon of an evaluator. */
+  protected iconOf(kind: string): string {
+    return promptStudioEvaluatorIcon(kind);
+  }
+
+  /** Translation key of the kind name of an evaluator. */
+  protected kindKey(kind: string): string {
+    return promptStudioEvaluatorKindKey(kind);
+  }
+
+  /** One-line rule in words of an evaluator. */
+  protected ruleOf(evaluator: PromptStudioEvaluatorView): string {
+    return evaluatorRule(evaluator.kind, evaluator.config);
+  }
+
+  /** Accessible label of the on/off switch of a row. */
+  protected toggleLabel(evaluator: PromptStudioEvaluatorView): string {
+    return this.translate.instant("harness.promptStudio.evaluators.toggleLabel", {
+      name: evaluator.name,
+    });
+  }
+
+  /** Accessible label and tooltip of the edit action of a row. */
+  protected editLabel(evaluator: PromptStudioEvaluatorView): string {
+    return this.translate.instant("harness.promptStudio.evaluators.editLabel", {
+      name: evaluator.name,
+    });
+  }
+
+  /** Opens the form in add mode. */
+  protected openAdd(): void {
+    if (this.disabled()) return;
+    this.editing.set(null);
+    this.formOpen.set(true);
+  }
+
+  /** Opens the form in edit mode for one evaluator. */
+  protected openEdit(evaluator: PromptStudioEvaluatorView): void {
+    if (this.disabled()) return;
+    this.editing.set(evaluator);
+    this.formOpen.set(true);
+  }
+
+  /** Sends the new enabled state of one evaluator and shows the stored row. */
+  protected async handleToggle(
+    evaluator: PromptStudioEvaluatorView,
+    event: unknown
+  ): Promise<void> {
+    if (this.disabled()) return;
+    const enabled = toggleValue(event);
+    this.error.set(null);
+    try {
+      const stored = await this.transport.patchEvaluator(evaluator.id, { enabled });
+      const next = stored?.id ? stored : { ...evaluator, enabled };
+      this.overrides.update((current) => ({ ...current, [evaluator.id]: next }));
+      this.changedEvent.emit();
+    } catch (failure) {
+      this.error.set(
+        promptStudioErrorMessage(
+          failure,
+          this.translate.instant("harness.promptStudio.evaluators.save")
+        )
+      );
+    }
+  }
+
+  /** Forwards a saved evaluator and closes the form. */
+  protected handleSaved(evaluator: PromptStudioEvaluatorView): void {
+    this.overrides.update((current) => ({ ...current, [evaluator.id]: evaluator }));
+    this.changedEvent.emit();
+  }
+
+  /** Forwards a deleted evaluator. */
+  protected handleDeleted(id: string): void {
+    this.overrides.update((current) => {
+      const next = { ...current };
+      delete next[id];
+      return next;
+    });
+    this.changedEvent.emit();
+  }
+
+  /** Clears the editing target once the form closed. */
+  protected handleClosed(): void {
+    this.editing.set(null);
+  }
+}

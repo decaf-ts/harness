@@ -248,7 +248,125 @@
         "duplicateName": "Esta variável já existe."
       },
       "evaluators": {
-        "none": "Nenhum avaliador ainda."
+        "none": "Nenhum avaliador ainda.",
+        "emptyDescription": "Os avaliadores verificam cada nova resposta automaticamente: aprovado, reprovado ou erro aparece em cada completion. Adicione um para começar a verificar.",
+        "addNew": "Adicionar",
+        "addTitle": "Adicionar avaliador",
+        "editTitle": "Editar avaliador",
+        "nameLabel": "Nome",
+        "namePlaceholder": "Nome da verificação",
+        "descriptionLabel": "Descrição",
+        "descriptionPlaceholder": "Para que serve esta verificação",
+        "typeLabel": "Tipo",
+        "typePlaceholder": "Escolha um tipo",
+        "save": "Salvar",
+        "saving": "Salvando...",
+        "cancel": "Cancelar",
+        "delete": "Excluir",
+        "deleteTitle": "Excluir avaliador",
+        "deleteText": "O avaliador é excluído. As completions mantêm os resultados com o nome dele.",
+        "close": "Fechar",
+        "version": "Versão (v{version})",
+        "executed": "EXECUTADO",
+        "notExecuted": "NÃO EXECUTADO",
+        "discardTitle": "Descartar alterações?",
+        "discardText": "Este avaliador tem alterações não salvas. Descartá-las?",
+        "discardConfirm": "Descartar",
+        "keepEditing": "Continuar editando",
+        "stale": "Outra aba alterou este avaliador. O formulário foi recarregado; revise suas alterações.",
+        "limit": "Um prompt mantém no máximo seis avaliadores.",
+        "toggleLabel": "Ativar {name}",
+        "editLabel": "Editar {name}",
+        "ruleLabel": "Regra",
+        "status": {
+          "running": "EXECUTANDO",
+          "passed": "APROVADO",
+          "failed": "REPROVADO",
+          "error": "ERRO"
+        },
+        "kinds": {
+          "length": "Tamanho",
+          "regex": "Regex",
+          "boolean": "Booleano",
+          "text": "Texto",
+          "number": "Número",
+          "json": "JSON",
+          "format": "Formato",
+          "judge": "LLM",
+          "time": "Tempo",
+          "external": "Externo",
+          "schema": "Schema",
+          "cost": "Custo"
+        },
+        "fields": {
+          "mode": "Modo",
+          "text": "Texto",
+          "negate": "Negar resultado",
+          "caseSensitive": "Diferenciar maiúsculas",
+          "min": "Mínimo",
+          "max": "Máximo",
+          "exact": "Exato",
+          "op": "Operador",
+          "value": "Valor",
+          "unit": "Unidade",
+          "pattern": "Padrão",
+          "requiredKeys": "Chaves obrigatórias",
+          "requiredKeysPlaceholder": "nome, idade",
+          "provider": "Provedor",
+          "model": "Modelo",
+          "rubric": "Rubrica",
+          "threshold": "Limite",
+          "criterion": "Critério",
+          "weight": "Peso",
+          "addCriterion": "Adicionar critério",
+          "removeCriterion": "Remover critério {index}",
+          "expected": "Valor esperado",
+          "rootType": "Tipo raiz",
+          "format": "Formato",
+          "url": "URL",
+          "timeoutSeconds": "Tempo limite (segundos)",
+          "currency": "Moeda"
+        },
+        "options": {
+          "none": "Não definido",
+          "any": "Qualquer",
+          "true": "Verdadeiro",
+          "false": "Falso",
+          "modes": {
+            "contains": "Contém",
+            "equals": "Igual",
+            "startsWith": "Começa com",
+            "endsWith": "Termina com"
+          },
+          "units": {
+            "tokens": "tokens",
+            "chars": "caracteres",
+            "words": "palavras"
+          },
+          "timeUnits": {
+            "ms": "ms",
+            "s": "s"
+          },
+          "rootTypes": {
+            "any": "Qualquer",
+            "object": "Objeto",
+            "array": "Lista"
+          },
+          "formats": {
+            "yaml": "YAML",
+            "xml": "XML",
+            "email": "E-mail",
+            "url": "URL",
+            "uuid": "UUID",
+            "date": "Data"
+          },
+          "ops": {
+            "gt": "maior que (>)",
+            "gte": "pelo menos (>=)",
+            "lt": "menor que (<)",
+            "lte": "no máximo (<=)"
+          }
+        }
       },
       "dataset": {
         "title": "Dataset",

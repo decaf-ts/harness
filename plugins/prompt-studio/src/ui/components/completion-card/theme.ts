@@ -23,6 +23,12 @@ export type PromptStudioCompletionFormat = "text" | "markdown";
  * @property {string} actions - the actions group of the header.
  * @property {string} time - the relative time.
  * @property {string} body - the collapsible body of output, trail and metadata.
+ * @property {string} evaluations - the row of evaluator result status icons.
+ * @property {string} evaluation - one evaluator result status icon host.
+ * @property {string} evaluationRunning - the running status colour.
+ * @property {string} evaluationPassed - the passed status colour.
+ * @property {string} evaluationFailed - the failed status colour.
+ * @property {string} evaluationError - the error status colour.
  * @property {string} output - the output text.
  * @property {string} outputMarkdown - the output frame in Markdown format.
  * @property {string} outputJson - the JSON output code block frame.
@@ -52,6 +58,12 @@ export interface IHarnessPromptStudioCompletionCardTheme {
   readonly actions: string;
   readonly time: string;
   readonly body: string;
+  readonly evaluations: string;
+  readonly evaluation: string;
+  readonly evaluationRunning: string;
+  readonly evaluationPassed: string;
+  readonly evaluationFailed: string;
+  readonly evaluationError: string;
   readonly output: string;
   readonly outputMarkdown: string;
   readonly outputJson: string;
@@ -87,6 +99,13 @@ export const harnessPromptStudioCompletionCardTheme = {
   actions: "flex min-w-0 max-w-full flex-wrap items-center gap-2",
   time: "shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   body: "flex min-w-0 flex-col gap-2",
+  evaluations: "flex min-w-0 flex-wrap items-center gap-2",
+  evaluation:
+    "inline-flex h-5 w-5 items-center justify-center rounded-md bg-[var(--dcf-harness-bg-2)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
+  evaluationRunning: "text-[var(--dcf-harness-fg-muted)]",
+  evaluationPassed: "text-success-600 dark:text-success-400",
+  evaluationFailed: "text-error-600 dark:text-error-400",
+  evaluationError: "text-warning-600 dark:text-warning-400",
   output:
     "m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-fg)]",
   outputMarkdown: "min-w-0 rounded-md bg-[var(--dcf-harness-bg-2)] p-2 text-sm text-[var(--dcf-harness-fg)]",

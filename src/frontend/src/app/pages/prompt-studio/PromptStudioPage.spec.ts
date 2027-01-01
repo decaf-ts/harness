@@ -221,6 +221,62 @@ describe("PromptStudioPage", () => {
       }, 4000);
     };
 
+    it("[C17] the Evaluators tab draws the evaluator list, Add New opens the form and a saved evaluator appears without a reload", async () => {
+      await openAlpha();
+      const tabs = [...host().querySelectorAll<HTMLElement>('[role="tab"]')];
+      const evaluatorsTab = tabs.find((tab) =>
+        (tab.textContent ?? "").trim().startsWith("Evaluators")
+      )!;
+      evaluatorsTab.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector("ngx-decaf-harness-evaluator-list")).not.toBeNull();
+      }, 4000);
+      expect(host().querySelector('[data-testid="prompt-studio-evaluators-empty"]')).not.toBeNull();
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-add"] button')!
+        .click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host().querySelector('[data-testid="prompt-studio-evaluator-form-body"]')
+        ).not.toBeNull();
+      }, 4000);
+      const nameInput = host().querySelector<HTMLInputElement>(
+        '[data-testid="prompt-studio-evaluator-field-name"] input'
+      )!;
+      nameInput.value = "Contains hello";
+      nameInput.dispatchEvent(new Event("input"));
+      fixture.detectChanges();
+      host()
+        .querySelector<HTMLElement>('[data-testid="prompt-studio-evaluator-field-kind"] [role="combobox"]')!
+        .click();
+      await vi.waitFor(() => {
+        expect(document.querySelector('[role="option"]')).not.toBeNull();
+      }, 4000);
+      const textOption = [...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+        (entry) => entry.textContent?.trim() === "Text"
+      )!;
+      textOption.click();
+      fixture.detectChanges();
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-save"] button')!
+        .click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          [...host().querySelectorAll<HTMLElement>('[data-testid="prompt-studio-evaluator-row"]')].map(
+            (row) =>
+              row.querySelector('[data-testid="prompt-studio-evaluator-name"]')?.textContent?.trim()
+          )
+        ).toContain("Contains hello");
+      }, 4000);
+      expect(transport["createEvaluator"]).toHaveBeenCalledWith(
+        "p1",
+        expect.objectContaining({ name: "Contains hello", kind: "text" })
+      );
+    });
+
     it("opens the project default when no project is chosen and creates prompts in it [C73]", async () => {
       expect(transport["listPrompts"]).toHaveBeenCalledWith("default");
       expect(transport["listDatasets"]).toHaveBeenCalledWith("default");

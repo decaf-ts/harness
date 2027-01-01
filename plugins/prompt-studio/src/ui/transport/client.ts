@@ -12,6 +12,7 @@ import type {
   PromptStudioCompletionView,
   PromptStudioDeletedCount,
   PromptStudioDatasetSummary,
+  PromptStudioEvaluatorView,
   PromptStudioDatasetView,
   PromptStudioItemView,
   PromptStudioModelInfo,
@@ -302,6 +303,48 @@ export class PromptStudioClient {
     );
   }
 
+  /** Evaluators of a prompt, in their stored order. */
+  listEvaluators(promptId: string): Promise<PromptStudioEvaluatorView[]> {
+    return this.request(
+      "GET",
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/evaluators`
+    );
+  }
+
+  /** Creates an evaluator with its config as version 1. */
+  createEvaluator(
+    promptId: string,
+    body: { name: string; kind: string; description?: string; config: Record<string, unknown> }
+  ): Promise<PromptStudioEvaluatorView> {
+    return this.request(
+      "POST",
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/evaluators`,
+      body
+    );
+  }
+
+  /** Updates an evaluator; `baseVersion` refuses a stale tab with `409`. */
+  patchEvaluator(
+    id: string,
+    body: {
+      name?: string;
+      description?: string;
+      enabled?: boolean;
+      config?: Record<string, unknown>;
+      baseVersion?: number;
+    }
+  ): Promise<PromptStudioEvaluatorView> {
+    return this.request(
+      "PATCH",
+      `/prompt-studio/evaluators/${encodeURIComponent(id)}`,
+      body
+    );
+  }
+
+  async deleteEvaluator(id: string): Promise<void> {
+    await this.request("DELETE", `/prompt-studio/evaluators/${encodeURIComponent(id)}`);
+  }
+
   private async request<T>(
     method: string,
     path: string,
@@ -378,4 +421,8 @@ export type PromptStudioTransport = Pick<
   | "getVariantVersions"
   | "cancelCompletion"
   | "modelInfo"
+  | "listEvaluators"
+  | "createEvaluator"
+  | "patchEvaluator"
+  | "deleteEvaluator"
 >;

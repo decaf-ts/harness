@@ -90,9 +90,14 @@
           (openProjectEvent)="openProjectEvent.emit()"
         ></ngx-decaf-harness-prompt-studio-variables>
       } @else if (index === 2) {
-        <p [class]="resolvedTheme().note" data-testid="prompt-studio-evaluators-tab">
-          {{ "harness.promptStudio.evaluators.none" | translate }}
-        </p>
+        <div data-testid="prompt-studio-evaluators-tab">
+          <ngx-decaf-harness-evaluator-list
+            [promptId]="prompt()?.id ?? ''"
+            [evaluators]="evaluators()"
+            [disabled]="disabled()"
+            (changedEvent)="evaluatorsChangedEvent.emit()"
+          ></ngx-decaf-harness-evaluator-list>
+        </div>
       } @else {
         <ngx-decaf-harness-prompt-studio-details
           [prompt]="prompt()"

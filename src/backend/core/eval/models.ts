@@ -160,6 +160,36 @@ export interface EvalGraderSpec {
 }
 
 /**
+ * @description Context one grader score may read
+ * @interface EvalScoreContext
+ * @category Evals
+ */
+export interface EvalScoreContext {
+  /** Core project of the scored work; the LLM judge asks the call gate and records cost under it. */
+  projectId?: string;
+  /** Messages sent to the model, marked as data for the LLM judge. */
+  sent?: unknown;
+  /** Variables of the work, marked as data for the LLM judge. */
+  variables?: Record<string, string>;
+  /** Caller-chosen run id for the call gate. */
+  runId?: string;
+}
+
+/**
+ * @description Outcome of scoring one grader
+ * @summary `status` is `passed`, `failed` or `error`; an error is a grader that could not run
+ * (timeout, invalid pattern, failed or unparseable judge call, refused call gate).
+ * @interface EvalScoreResult
+ * @category Evals
+ */
+export interface EvalScoreResult {
+  score: number;
+  passed: boolean;
+  status: "passed" | "failed" | "error";
+  reason?: string;
+}
+
+/**
  * @description Persisted dataset case bound to a suite.
  * @class EvalCase
  * @extends Model

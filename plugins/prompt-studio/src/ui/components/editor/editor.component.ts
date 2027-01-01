@@ -32,11 +32,13 @@ import type {
   PromptStudioBlock,
   PromptStudioDatasetView,
   PromptStudioMessage,
+  PromptStudioEvaluatorView,
   PromptStudioPromptView,
   PromptStudioRatingCounts,
 } from "../../../shared/contracts";
 import type { PromptStudioCost } from "../../helpers/format";
 import { DcfHarnessPromptStudioDetailsComponent } from "../details/details.component";
+import { DcfHarnessEvaluatorListComponent } from "../evaluator-list/evaluator-list.component";
 import {
   DcfHarnessPromptStudioMessageComponent,
   type PromptStudioMessageRole,
@@ -60,6 +62,7 @@ export const PROMPT_STUDIO_SYSTEM_DRAFT_ID = "__prompt_studio_system__";
   imports: [
     CommonModule,
     DcfButtonComponent,
+    DcfHarnessEvaluatorListComponent,
     DcfHarnessPromptStudioDetailsComponent,
     DcfHarnessPromptStudioMessageComponent,
     DcfHarnessPromptStudioVariablesComponent,
@@ -111,6 +114,8 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly unpricedCount = input(0);
   /** Number of evaluators of the prompt, shown on the Evaluators tab. */
   readonly evaluatorCount = input(0);
+  /** Evaluators of the prompt shown on the Evaluators tab. */
+  readonly evaluators = input<readonly PromptStudioEvaluatorView[]>([]);
   /** Rating counts by variant or item id (archived completions included). */
   readonly ratings = input<PromptStudioRatingCounts>({});
   /** Ref id highlighted in the completion list; empty when none. */
@@ -157,6 +162,8 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly executeAllEvent = output<{ blockId: string }>();
   /** Emitted with the active ref id when a block's highlight control is pressed. */
   readonly highlightEvent = output<string>();
+  /** Emitted when the Evaluators tab changes or deletes an evaluator, so its owner reloads. */
+  readonly evaluatorsChangedEvent = output<void>();
 
   private readonly translate = inject(TranslateService);
 

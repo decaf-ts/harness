@@ -4100,6 +4100,148 @@
     },
     "internal": true
   },
+  "ngx-decaf-harness-evaluator-form": {
+    "class": "DcfHarnessEvaluatorFormComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/evaluator-form/evaluator-form.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "evaluator": {
+        "type": "PromptStudioEvaluatorView | null",
+        "default": "null",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "open": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "promptId": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioEvaluatorFormTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-evaluator-form-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "closedEvent": {
+        "type": "void"
+      },
+      "deletedEvent": {
+        "type": "string"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "openChange": {
+        "type": "boolean"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      },
+      "savedEvent": {
+        "type": "PromptStudioEvaluatorView"
+      }
+    },
+    "internal": true
+  },
+  "ngx-decaf-harness-evaluator-list": {
+    "class": "DcfHarnessEvaluatorListComponent",
+    "entry": "prompt-studio",
+    "file": "plugins/prompt-studio/src/ui/components/evaluator-list/evaluator-list.component.ts",
+    "inputs": {
+      "className": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "disabled": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "enableDarkMode": {
+        "type": "boolean",
+        "default": "true",
+        "required": false
+      },
+      "evaluators": {
+        "type": "readonly PromptStudioEvaluatorView[]",
+        "default": "[]",
+        "required": false
+      },
+      "locale": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "promptId": {
+        "type": "string",
+        "default": "\"\"",
+        "required": false
+      },
+      "refreshing": {
+        "type": "boolean",
+        "default": "false",
+        "required": false
+      },
+      "theme": {
+        "type": "Partial<IHarnessPromptStudioEvaluatorListTheme>",
+        "default": null,
+        "required": false
+      },
+      "uid": {
+        "type": "string",
+        "default": "`dcf-harness-evaluator-list-${generateRandomValue()}`",
+        "required": false
+      }
+    },
+    "outputs": {
+      "changedEvent": {
+        "type": "void"
+      },
+      "localeChange": {
+        "type": "string"
+      },
+      "refreshingChange": {
+        "type": "boolean"
+      }
+    },
+    "internal": true
+  },
   "ngx-decaf-harness-file-editor": {
     "class": "DcfHarnessFileEditorComponent",
     "entry": "files",
@@ -8854,6 +8996,11 @@
         "default": "0",
         "required": false
       },
+      "evaluators": {
+        "type": "readonly PromptStudioEvaluatorView[]",
+        "default": "[]",
+        "required": false
+      },
       "highlightRef": {
         "type": "string",
         "default": "\"\"",
@@ -8930,6 +9077,9 @@
       },
       "duplicateVariantEvent": {
         "type": "{ blockId: string; variantId: string; newId: string; }"
+      },
+      "evaluatorsChangedEvent": {
+        "type": "void"
       },
       "executeAllEvent": {
         "type": "{ blockId: string }"

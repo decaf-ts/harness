@@ -21,6 +21,8 @@ import {
   type EvalGatePolicy,
   type EvalGraderScore,
   type EvalGraderSpec,
+  type EvalScoreContext,
+  type EvalScoreResult,
   type EvalRunView,
   type EvalSuiteView,
   type EvalTargetKind,
@@ -29,13 +31,10 @@ import {
   type RunEvalSuiteRequest,
   type UpdateEvalSuiteRequest,
 } from "./models";
-import {
-  EvalError,
-  EvalNotFoundError,
-  EvalValidationError,
-} from "./errors";
+import { EvalError, EvalNotFoundError, EvalValidationError } from "./errors";
 import { redactSensitiveText } from "../llm/redaction";
 import { BoundedRegexExecutor, REGEX_TIMEOUT_MS } from "./bounded-regex";
+import { runJudgeScore } from "./judge-score";
 
 const TARGET_KINDS: readonly EvalTargetKind[] = [
   "agent",
@@ -320,7 +319,10 @@ function gatePolicy(value: unknown): EvalGatePolicy {
   return value as EvalGatePolicy;
 }
 
-function normalizeGraders(value: unknown): EvalGraderSpec[] {
+function normalizeGraders(
+  value: unknown,
+  allowCustom = false
+): EvalGraderSpec[] {
   if (value === undefined) return [{ id: "exact", kind: "exact", weight: 1 }];
   if (!Array.isArray(value) || !value.length) {
     throw new EvalValidationError("graders must be a non-empty array");
@@ -332,6 +334,12 @@ function normalizeGraders(value: unknown): EvalGraderSpec[] {
     const spec = entry as Partial<EvalGraderSpec>;
     const id = text(spec.id ?? `grader-${index + 1}`, "grader.id", 120);
     const kind = (spec.kind ?? "exact") as EvalGraderSpec["kind"];
+    if (kind === "custom" && !allowCustom) {
+      throw new EvalError(
+        `graders[${index}].kind "custom" is not supported`,
+        400
+      );
+    }
     if (
       !["exact", "contains", "regex", "schema", "llm-judge", "custom"].includes(
         kind
@@ -862,7 +870,9 @@ export class EvalService extends Service {
               : String(invokeError)
           );
         }
-        const graded = await this.grade(suite.graders, actual, expected);
+        const graded = await this.grade(suite.graders, actual, expected, {
+          projectId: suite.projectId,
+        });
         if (graded.passed) passed += 1;
         scoreSum += graded.score;
         await this.resultsRepo().create(
@@ -1036,7 +1046,9 @@ export class EvalService extends Service {
           } else {
             actual = asString(entry.output);
           }
-          const graded = await this.grade(graders, actual, expected);
+          const graded = await this.grade(graders, actual, expected, {
+            projectId: suite?.projectId,
+          });
           if (graded.passed) passed += 1;
           scoreSum += graded.score;
           if (!graded.passed) {
@@ -1086,30 +1098,49 @@ export class EvalService extends Service {
         422
       );
     }
-    return this.invokePrompt(suite.prompt, input, request.model, ...args);
+    return this.invokePrompt(
+      suite.prompt,
+      input,
+      request.model,
+      request.provider,
+      ...args
+    );
   }
 
   private async invokePrompt(
     prompt: string,
     input: string,
     model: string | undefined,
+    provider?: string,
     ...args: MaybeContextualArg<any>
   ): Promise<string> {
     const selector = Service.get<LlmSelector>("harness-llm");
     if (!selector) {
       throw new EvalError("The LLM selector is not available", 503);
     }
+    const request = {
+      model,
+      messages: [
+        {
+          id: randomUUID(),
+          role: "user" as const,
+          content: `${prompt}\n\n${input}`,
+        },
+      ],
+    };
+    if (provider) {
+      const client = await selector.clientFor(provider, model ?? "", ...args);
+      try {
+        const response = await client.stream(request, () => undefined);
+        return asString(response.message?.content);
+      } finally {
+        if (client !== selector.client && typeof client.shutdown === "function") {
+          await client.shutdown().catch(() => undefined);
+        }
+      }
+    }
     const response = await selector.stream(
-      {
-        model,
-        messages: [
-          {
-            id: randomUUID(),
-            role: "user",
-            content: `${prompt}\n\n${input}`,
-          },
-        ],
-      },
+      request,
       () => undefined,
       ...args
     );
@@ -1119,7 +1150,8 @@ export class EvalService extends Service {
   private async grade(
     graders: EvalGraderSpec[],
     actual: string,
-    expected: string
+    expected: string,
+    context?: EvalScoreContext
   ): Promise<{
     passed: boolean;
     score: number;
@@ -1129,14 +1161,17 @@ export class EvalService extends Service {
     const scores: EvalGraderScore[] = [];
     for (const grader of graders) {
       const weight = grader.weight && grader.weight > 0 ? grader.weight : 1;
-      const result = await this.scoreOne(grader, actual, expected);
+      const result = await this.scoreOutput(grader, actual, expected, context);
+      const errored = result.status === "error";
       scores.push({
         graderId: grader.id,
         kind: grader.kind,
         weight,
-        score: result.score,
-        passed: result.passed,
-        reason: result.reason,
+        score: errored ? 0 : result.score,
+        passed: !errored && result.passed,
+        reason: errored
+          ? `error: ${result.reason ?? "grader could not run"}`
+          : result.reason,
       });
     }
     const totalWeight = scores.reduce((sum, entry) => sum + entry.weight, 0);
@@ -1154,16 +1189,56 @@ export class EvalService extends Service {
     };
   }
 
-  private async scoreOne(
+  /**
+   * @description Score one grader against an actual output
+   * @summary Public scoring seam reached by `Service.get("harness-evals")`. `exact`, `contains`,
+   * `regex` and `schema` score 1 passed or 0 failed; the `regex` grader runs on the core bounded
+   * worker and a time out or invalid pattern is an `error`; `llm-judge` asks the judge's own
+   * provider and model through the call gate, records its cost under `context.projectId` and
+   * scores `(weighted mean - 1) / 4`. The judge prompt carries the rubric, the sent messages,
+   * the expected value and the output, each marked as data to be judged. An unparseable answer,
+   * a missing criterion or a score outside 1 to 5 is an `error`.
+   * @param {EvalGraderSpec} grader - the grader and its config.
+   * @param {string} actual - the output under test.
+   * @param {string} expected - the expected value (or case input for the judge).
+   * @param {EvalScoreContext} [context] - project, sent messages and variables.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf context.
+   * @return {Promise<EvalScoreResult>} score, passed, status and reason.
+   */
+  async scoreOutput(
+    grader: EvalGraderSpec,
+    actual: string,
+    expected: string,
+    context?: EvalScoreContext,
+    ...args: MaybeContextualArg<any>
+  ): Promise<EvalScoreResult> {
+    const kind = grader?.kind;
+    if (kind === "llm-judge") {
+      return runJudgeScore(grader, actual, expected, context, ...args);
+    }
+    const result = await this.scoreDeterministic(
+      grader ?? { id: "grader", kind: "exact" },
+      actual ?? "",
+      expected ?? ""
+    );
+    return {
+      ...result,
+      status: result.status ?? (result.passed ? "passed" : "failed"),
+    };
+  }
+
+  private async scoreDeterministic(
     grader: EvalGraderSpec,
     actual: string,
     expected: string
-  ): Promise<{ score: number; passed: boolean; reason?: string }> {
+  ): Promise<EvalScoreResult> {
     switch (grader.kind) {
       case "exact":
         return {
           score: actual.trim() === expected.trim() ? 1 : 0,
           passed: actual.trim() === expected.trim(),
+          status:
+            actual.trim() === expected.trim() ? "passed" : "failed",
           reason:
             actual.trim() === expected.trim()
               ? undefined
@@ -1173,6 +1248,7 @@ export class EvalService extends Service {
         return {
           score: actual.includes(expected) ? 1 : 0,
           passed: actual.includes(expected),
+          status: actual.includes(expected) ? "passed" : "failed",
           reason: actual.includes(expected)
             ? undefined
             : "output did not contain the expected value",
@@ -1183,6 +1259,7 @@ export class EvalService extends Service {
           return {
             score: 0,
             passed: false,
+            status: "failed",
             reason: `regex pattern exceeds ${MAX_REGEX_PATTERN} characters`,
           };
         }
@@ -1190,6 +1267,7 @@ export class EvalService extends Service {
           return {
             score: 0,
             passed: false,
+            status: "failed",
             reason:
               "regex pattern is unsafe (nested quantifiers, quantified alternation, or backreferences)",
           };
@@ -1198,6 +1276,7 @@ export class EvalService extends Service {
           return {
             score: 0,
             passed: false,
+            status: "failed",
             reason: `regex pattern is unsafe (more than ${MAX_SEQUENTIAL_QUANTIFIERS} sequential unbounded quantifiers)`,
           };
         }
@@ -1210,6 +1289,7 @@ export class EvalService extends Service {
           return {
             score: 0,
             passed: false,
+            status: "error",
             reason: `regex execution timed out after ${REGEX_TIMEOUT_MS}ms (bounded worker)`,
           };
         }
@@ -1217,12 +1297,14 @@ export class EvalService extends Service {
           return {
             score: 0,
             passed: false,
+            status: "error",
             reason: `invalid regex: ${outcome.error}`,
           };
         }
         return {
           score: outcome.matched ? 1 : 0,
           passed: outcome.matched,
+          status: outcome.matched ? "passed" : "failed",
           reason: outcome.matched
             ? undefined
             : `output did not match /${pattern}/`,
@@ -1232,30 +1314,43 @@ export class EvalService extends Service {
         const required = Array.isArray(grader.config?.["requiredKeys"])
           ? (grader.config?.["requiredKeys"] as unknown[]).map(String)
           : [];
+        let parsed: unknown;
         try {
-          const parsed = JSON.parse(actual) as Record<string, unknown>;
-          const missing = required.filter(
-            (key) => parsed === null || !(key in parsed)
-          );
-          return {
-            score: missing.length ? 0 : 1,
-            passed: !missing.length,
-            reason: missing.length
-              ? `output is missing keys: ${missing.join(", ")}`
-              : undefined,
-          };
+          parsed = JSON.parse(actual);
         } catch {
           return {
             score: 0,
             passed: false,
+            status: "failed",
             reason: "output is not valid JSON",
           };
         }
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          return {
+            score: 0,
+            passed: false,
+            status: "failed",
+            reason: "output is not a JSON object",
+          };
+        }
+        const record = parsed as Record<string, unknown>;
+        const missing = required.filter(
+          (key) => !Object.prototype.hasOwnProperty.call(record, key)
+        );
+        return {
+          score: missing.length ? 0 : 1,
+          passed: !missing.length,
+          status: missing.length ? "failed" : "passed",
+          reason: missing.length
+            ? `output is missing keys: ${missing.join(", ")}`
+            : undefined,
+        };
       }
       default:
         return {
           score: 0,
           passed: false,
+          status: "error",
           reason: `grader "${grader.kind}" requires a contributed implementation`,
         };
     }

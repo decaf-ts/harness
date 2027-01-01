@@ -12,6 +12,12 @@ export { DcfHarnessPromptStudioRowComponent } from "./components/row/row.compone
 export { harnessPromptStudioRowTheme } from "./components/row/theme";
 export type { IHarnessPromptStudioRowTheme, IPromptStudioSideRow } from "./components/row/theme";
 export { DcfHarnessPromptStudioEditorComponent } from "./components/editor/editor.component";
+export { DcfHarnessEvaluatorListComponent } from "./components/evaluator-list/evaluator-list.component";
+export { harnessPromptStudioEvaluatorListTheme } from "./components/evaluator-list/theme";
+export type { IHarnessPromptStudioEvaluatorListTheme } from "./components/evaluator-list/theme";
+export { DcfHarnessEvaluatorFormComponent } from "./components/evaluator-form/evaluator-form.component";
+export { harnessPromptStudioEvaluatorFormTheme } from "./components/evaluator-form/theme";
+export type { IHarnessPromptStudioEvaluatorFormTheme } from "./components/evaluator-form/theme";
 export { harnessPromptStudioEditorTheme } from "./components/editor/theme";
 export type { IHarnessPromptStudioEditorTheme } from "./components/editor/theme";
 export { DcfHarnessPromptStudioDetailsComponent } from "./components/details/details.component";

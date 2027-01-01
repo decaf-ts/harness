@@ -63,6 +63,39 @@ export interface PromptStudioEvaluationState {
   versionId: string;
   status: "running" | "passed" | "failed" | "error";
   reason?: string;
+  /** Frozen evaluator name, kept after the evaluator is edited or deleted. */
+  evaluatorName?: string;
+  /** Frozen evaluator kind. */
+  kind?: string;
+  /** Frozen configuration version number. */
+  configVersion?: number;
+  /** Frozen configuration of the version that ran. */
+  config?: unknown;
+  /** Frozen one-line rule in words. */
+  rule?: string;
+  /** Score from 0 to 1 when the evaluator reported one. */
+  score?: number;
+}
+
+/** One evaluator of a prompt with its head configuration version. */
+export interface PromptStudioEvaluatorView {
+  id: string;
+  promptId: string;
+  name: string;
+  description: string;
+  kind: string;
+  enabled: boolean;
+  order: number;
+  /** Head config version number. */
+  configVersion: number;
+  /** Head config version id. */
+  versionId: string;
+  /** Whether the head config version was already executed by a completion. */
+  executed: boolean;
+  /** Parsed configuration of the head version. */
+  config: Record<string, unknown>;
+  createdAt: number;
+  updatedAt: number;
 }
 
 export type PromptStudioCompletionStatus =

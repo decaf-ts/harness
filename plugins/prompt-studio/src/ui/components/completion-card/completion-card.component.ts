@@ -39,6 +39,7 @@ import { DcfHarnessMarkdownComponent } from "@decaf-ts/harness-core/ui/markdown"
 import { TranslateService } from "@ngx-translate/core";
 import type {
   PromptStudioCompletionView,
+  PromptStudioEvaluationState,
   PromptStudioRating,
 } from "../../../shared/contracts";
 import {
@@ -49,6 +50,10 @@ import {
 } from "../../helpers/format";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { promptStudioLanguage } from "../../helpers/language";
+import {
+  promptStudioEvaluationStatusIcon,
+  promptStudioEvaluationTooltip,
+} from "../../helpers/evaluators";
 import { DcfHarnessPromptStudioFragmentsComponent } from "../fragments/fragments.component";
 import { DcfHarnessPromptStudioPromptDialogComponent } from "../prompt-dialog/prompt-dialog.component";
 import { DcfHarnessPromptStudioRatingComponent } from "../rating/rating.component";
@@ -199,6 +204,11 @@ export class DcfHarnessPromptStudioCompletionCardComponent
     return completion.provider ? `${completion.provider} / ${model}` : model;
   });
 
+  /** Frozen evaluator results of the completion. */
+  protected readonly evaluations = computed<readonly PromptStudioEvaluationState[]>(
+    () => this.current().evaluations ?? []
+  );
+
   /** Output text of the completion. */
   protected readonly output = computed<string>(() => this.current().output ?? "");
 
@@ -304,6 +314,31 @@ export class DcfHarnessPromptStudioCompletionCardComponent
         : "harness.promptStudio.completion.collapse"
     )
   );
+
+  /** Status icon name of one evaluation result. */
+  protected evaluationIcon(status: string): string {
+    return promptStudioEvaluationStatusIcon(status);
+  }
+
+  /** Status colour class of one evaluation result. */
+  protected evaluationClass(entry: PromptStudioEvaluationState): string {
+    const theme = this.resolvedTheme();
+    switch (entry.status) {
+      case "passed":
+        return theme.evaluationPassed;
+      case "failed":
+        return theme.evaluationFailed;
+      case "error":
+        return theme.evaluationError;
+      default:
+        return theme.evaluationRunning;
+    }
+  }
+
+  /** Tooltip text of one evaluation result: type, name, rule, status and reason. */
+  protected evaluationTooltip(entry: PromptStudioEvaluationState): string {
+    return promptStudioEvaluationTooltip(entry, (key) => this.translate.instant(key));
+  }
 
   /** Root classes: the card surface plus the grade edge colour (or the neutral border). */
   protected rootClass(): string {

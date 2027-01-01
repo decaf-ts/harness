@@ -23,6 +23,10 @@ import { composePrompt } from "../../shared/compose.js";
 import { maxTemperatureFor } from "../../shared/params.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
 import { emitPromptStudioChanged } from "../updates/PromptStudioSource.js";
+import {
+  interruptRunningEvaluations,
+  runCompletionEvaluations,
+} from "./evaluations.js";
 import { buildRunRequest, sendableParams } from "./compose.js";
 import {
   cloneJson,
@@ -75,6 +79,7 @@ export class PromptRunService extends Service {
   private readonly pending: string[] = [];
   private readonly running = new Map<string, AbortController>();
   private readonly executions = new Set<Promise<void>>();
+  private readonly evaluationRuns = new Set<Promise<void>>();
   private readonly cancelled = new Set<string>();
   private lastTimestamp = 0;
   private startLine: Promise<void> = Promise.resolve();
@@ -660,7 +665,10 @@ export class PromptRunService extends Service {
           })
         );
       });
-      if (updated) this.emitChanged(row.promptId);
+      if (updated) {
+        this.emitChanged(row.promptId);
+        this.startEvaluations(updated);
+      }
     } catch (error: unknown) {
       if (this.cancelled.has(id) || controller.signal.aborted) return;
       const failedRow =
@@ -754,8 +762,29 @@ export class PromptRunService extends Service {
       affected.add(row.promptId);
       count += 1;
     }
+    const evaluations = await interruptRunningEvaluations(prompts, (promptId) =>
+      this.emitChanged(promptId)
+    );
+    void evaluations;
     for (const promptId of affected) this.emitChanged(promptId);
-    return count;
+    return count + evaluations;
+  }
+
+  /** Run the enabled evaluators of a finished completion, out of the call queue. */
+  private startEvaluations(completion: PromptStudioCompletion): void {
+    const task = runCompletionEvaluations(this.prompts(), completion.id, (promptId) =>
+      this.emitChanged(promptId)
+    )
+      .catch((error: unknown) => {
+        log.warn("Could not evaluate a completion", {
+          completionId: completion.id,
+          error: sanitize(error),
+        });
+      })
+      .finally(() => {
+        this.evaluationRuns.delete(task);
+      });
+    this.evaluationRuns.add(task);
   }
 
   /** Stop the queue when the plugin or server stops; live rows become `interrupted`. */

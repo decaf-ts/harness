@@ -59,19 +59,19 @@ Proof: run ps-evaluators | ✓ [C11]
 Proof: run ps-evaluators | ✓ [C12]
 
 **C13** - With the Evaluators tab empty the list explains what evaluators do and offers "Add New", which opens the evaluator form (AC 1)
-Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'` | ✓ [C13]
 
 **C14** - The evaluator form asks name, type and description; its type picker offers exactly Length, Regex, Boolean, Text, Number, JSON, Format, LLM, Time, External, Schema and Cost and no Code, and choosing each of the twelve types shows only that type's fields (AC 2, AC 28)
-Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'` | ✓ [C14]
 
 **C15** - For each of the twelve kinds the evaluator list row shows its type icon, name, "(vN)", a one-line rule in words, description and an on/off switch whose toggle sends `PATCH` with `enabled` (AC 4)
-Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'` | ✓ [C15]
 
 **C16** - Opening an evaluator for edit shows its version "(vN)" and "EXECUTED" or "NOT EXECUTED" (AC 5)
-Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'` | ✓ [C16]
 
 **C17** - The prompt page's Evaluators tab draws `ngx-decaf-harness-evaluator-list` and "Add New" opens `ngx-decaf-harness-evaluator-form`; a saved evaluator appears in the list without a reload (AC 1, AC 2)
-Proof: `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'` | ✓ [C17]
 
 ### S2 - running and showing
 
@@ -88,7 +88,7 @@ Proof: run ps-eval-types | ✓ [C20]
 Proof: run ps-eval-restart | ✓ [C21]
 
 **C22** - Each completion card shows one status icon per evaluation result; pointing at or focusing it shows type, name, rule, "PASSED", "FAILED" or "ERROR" and the reason (AC 12)
-Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/completion-card/*.spec.ts'`
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/completion-card/*.spec.ts'` | ✓ [C22]
 
 ### S3 - the rules of each type
 
@@ -189,13 +189,13 @@ Proof: `grep -q '"yaml"' plugins/prompt-studio/package.json && grep -q '"fast-xm
 Proof: `test -s workdocs/ai/artifacts/.history/BUG-31-12-2026-01-llm-judge-grader-fails-every-case.md && test -s workdocs/ai/artifacts/.history/BUG-31-12-2026-03-eval-run-ignores-requested-provider.md && test ! -e workdocs/ai/artifacts/BUG-31-12-2026-01-llm-judge-grader-fails-every-case.md && test ! -e workdocs/ai/artifacts/BUG-31-12-2026-03-eval-run-ignores-requested-provider.md`
 
 **C53** - Every new Prompt Studio evaluator text key exists in both `plugins/prompt-studio/src/ui/i18n/en.json` and `pt.json` with a non-empty value (Also part of done: en and pt texts)
-Proof: `npx vitest run tests/unit/structure/own-texts.test.ts`
+Proof: `npx vitest run tests/unit/structure/own-texts.test.ts` | ✓ [C53]
 
 **C54** - The `evaluator-list` and `evaluator-form` components have a `README.md`, the plugin README names them, and `PARITY.md` records the Prompt Studio 5 evaluator types and scoring seam (Also part of done)
-Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-list/README.md && test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md && grep -q "evaluator" plugins/prompt-studio/README.md && grep -q "scoreOutput" PARITY.md`
+Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-list/README.md && test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md && grep -q "evaluator" plugins/prompt-studio/README.md && grep -q "scoreOutput" PARITY.md` | ✓ [C54]
 
 **C55** - Every new component, panel, layout and tag keeps the plugin structure contract: plugin README, `AGENTS.md`, component READMEs, texts and the plugin list (Also part of done: structure test)
-Proof: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tests/unit/structure/tags-held.test.ts`
+Proof: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tests/unit/structure/tags-held.test.ts` | ✓ [C55]
 
 **C56** - Every route of the Surface answers `401` with no session: `GET /prompt-studio/prompts/:id/evaluators`, `POST /prompt-studio/prompts/:id/evaluators`, `PATCH /prompt-studio/evaluators/:id`, `DELETE /prompt-studio/evaluators/:id` (Surface, authorization)
 Proof: run ps-evaluators | ✓ [C56]
@@ -256,4 +256,4 @@ Proof: run ps-evaluators | ✓ [C58]
 **Dispatched:** claudep implementer ps-s5-build (Build)
 - **Boundary:** nothing closed
 - **Abandoned:** none
-- **Walked:** not yet; checks written ahead of the build; screens are proven by component and page specs and the Evaluators tab is to be walked in the running app when the build runs
+- **Walked:** Evaluators tab in the running app (isolated home, `/studio/prompts`, prompt "Prompt 1"): empty state shows the explanation and Add New; Add New opens "Add evaluator"; saving a Regex evaluator "Starts with yes" closes the modal and the row appears without reload ("Starts with yes Version (v1) Regex matches /^yes/"), tab count becomes "Evaluators (1)"; editing shows "Version (v1)" and "NOT EXECUTED"; the switcher turns it off (`PATCH enabled`) and the row stays. Light theme only; no screenshot is used by any check (AD-206).

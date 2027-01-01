@@ -1,0 +1,611 @@
+<ngx-decaf-harness-modal
+  [(open)]="shown"
+  [title]="titleText()"
+  size="default"
+  [closeDisabled]="saving()"
+  (closeEvent)="requestClose()"
+  data-testid="prompt-studio-evaluator-form"
+>
+  <div
+    [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+    data-testid="prompt-studio-evaluator-form-body"
+  >
+    @if (editing()) {
+      <div [class]="resolvedTheme().meta">
+        <span [class]="resolvedTheme().version" data-testid="prompt-studio-evaluator-form-version">{{
+          versionText()
+        }}</span>
+        <span
+          [class]="resolvedTheme().executed"
+          data-testid="prompt-studio-evaluator-form-executed"
+          >{{
+            (executed()
+              ? "harness.promptStudio.evaluators.executed"
+              : "harness.promptStudio.evaluators.notExecuted") | translate
+          }}</span
+        >
+      </div>
+    }
+
+    @if (stale()) {
+      <p [class]="resolvedTheme().notice" role="status" data-testid="prompt-studio-evaluator-form-stale">
+        {{ stale() }}
+      </p>
+    }
+
+    <div [class]="resolvedTheme().fields">
+      <ngx-decaf-input
+        type="text"
+        [name]="uid() + '-name'"
+        [label]="'harness.promptStudio.evaluators.nameLabel'"
+        [placeholder]="'harness.promptStudio.evaluators.namePlaceholder' | translate"
+        [value]="draft().name"
+        [disabled]="disabled() || saving()"
+        data-testid="prompt-studio-evaluator-field-name"
+        (inputEvent)="setBasics({ name: textOf($event) })"
+      ></ngx-decaf-input>
+
+      <ngx-decaf-select
+        [name]="uid() + '-kind'"
+        [label]="'harness.promptStudio.evaluators.typeLabel'"
+        [placeholder]="'harness.promptStudio.evaluators.typePlaceholder'"
+        [options]="kindOptions()"
+        [value]="draft().kind"
+        [translatable]="true"
+        [disableClear]="true"
+        [disabled]="disabled() || saving() || editing()"
+        data-testid="prompt-studio-evaluator-field-kind"
+        (changeEvent)="setBasics({ kind: textOf($event) })"
+      ></ngx-decaf-select>
+
+      <ngx-decaf-input
+        type="text"
+        [name]="uid() + '-description'"
+        [label]="'harness.promptStudio.evaluators.descriptionLabel'"
+        [placeholder]="'harness.promptStudio.evaluators.descriptionPlaceholder' | translate"
+        [value]="draft().description"
+        [disabled]="disabled() || saving()"
+        data-testid="prompt-studio-evaluator-field-description"
+        (inputEvent)="setBasics({ description: textOf($event) })"
+      ></ngx-decaf-input>
+
+      @switch (draft().kind) {
+        @case ("text") {
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-text-mode'"
+              [label]="'harness.promptStudio.evaluators.fields.mode'"
+              [options]="modeOptions"
+              [value]="draft().config.text.mode"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-mode"
+              (changeEvent)="setField('text', 'mode', textOf($event))"
+            ></ngx-decaf-select>
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-checkbox
+                [name]="uid() + '-text-case'"
+                [switcher]="true"
+                [checked]="draft().config.text.caseSensitive"
+                [disabled]="disabled() || saving()"
+                [harnessInnerAria]="{ 'aria-label': ('harness.promptStudio.evaluators.fields.caseSensitive' | translate) }"
+                data-testid="prompt-studio-evaluator-field-caseSensitive"
+                (changeEvent)="setField('text', 'caseSensitive', boolOf($event))"
+              ></ngx-decaf-checkbox>
+            </div>
+          </div>
+          <ngx-decaf-input
+            type="text"
+            [name]="uid() + '-text-text'"
+            [label]="'harness.promptStudio.evaluators.fields.text'"
+            [value]="draft().config.text.text"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-text"
+            (inputEvent)="setField('text', 'text', textOf($event))"
+          ></ngx-decaf-input>
+          <div [class]="resolvedTheme().field">
+            <ngx-decaf-checkbox
+              [name]="uid() + '-text-negate'"
+              [switcher]="true"
+              [checked]="draft().config.text.negate"
+              [disabled]="disabled() || saving()"
+              [harnessInnerAria]="{ 'aria-label': ('harness.promptStudio.evaluators.fields.negate' | translate) }"
+              data-testid="prompt-studio-evaluator-field-negate"
+              (changeEvent)="setField('text', 'negate', boolOf($event))"
+            ></ngx-decaf-checkbox>
+          </div>
+        }
+        @case ("length") {
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-length-min-op'"
+              [label]="'harness.promptStudio.evaluators.fields.min'"
+              [options]="noneOpOptions"
+              [value]="draft().config.length.minOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-op"
+              (changeEvent)="setField('length', 'minOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-length-min-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.length.minValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-value"
+              (inputEvent)="setField('length', 'minValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-length-max-op'"
+              [label]="'harness.promptStudio.evaluators.fields.max'"
+              [options]="noneMaxOpOptions"
+              [value]="draft().config.length.maxOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-op"
+              (changeEvent)="setField('length', 'maxOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-length-max-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.length.maxValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-value"
+              (inputEvent)="setField('length', 'maxValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().row">
+            <div [class]="resolvedTheme().field">
+              <ngx-decaf-checkbox
+                [name]="uid() + '-length-exact'"
+                [switcher]="true"
+                [checked]="draft().config.length.exactOn"
+                [disabled]="disabled() || saving()"
+                [harnessInnerAria]="{ 'aria-label': ('harness.promptStudio.evaluators.fields.exact' | translate) }"
+                data-testid="prompt-studio-evaluator-field-exact"
+                (changeEvent)="setField('length', 'exactOn', boolOf($event))"
+              ></ngx-decaf-checkbox>
+            </div>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-length-exact-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.length.exactValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-exact-value"
+              (inputEvent)="setField('length', 'exactValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <ngx-decaf-select
+            [name]="uid() + '-length-unit'"
+            [label]="'harness.promptStudio.evaluators.fields.unit'"
+            [options]="unitOptions"
+            [value]="draft().config.length.unit"
+            [translatable]="true"
+            [disableClear]="true"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-unit"
+            (changeEvent)="setField('length', 'unit', textOf($event))"
+          ></ngx-decaf-select>
+        }
+        @case ("number") {
+          <ngx-decaf-input
+            type="number"
+            [name]="uid() + '-number-value'"
+            [label]="'harness.promptStudio.evaluators.fields.value'"
+            [value]="draft().config.number.value"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-number-value"
+            (inputEvent)="setField('number', 'value', textOf($event))"
+          ></ngx-decaf-input>
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-number-min-op'"
+              [label]="'harness.promptStudio.evaluators.fields.min'"
+              [options]="noneOpOptions"
+              [value]="draft().config.number.minOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-op"
+              (changeEvent)="setField('number', 'minOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-number-min-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.number.minValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-value"
+              (inputEvent)="setField('number', 'minValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-number-max-op'"
+              [label]="'harness.promptStudio.evaluators.fields.max'"
+              [options]="noneMaxOpOptions"
+              [value]="draft().config.number.maxOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-op"
+              (changeEvent)="setField('number', 'maxOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-number-max-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.number.maxValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-value"
+              (inputEvent)="setField('number', 'maxValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+        }
+        @case ("regex") {
+          <ngx-decaf-input
+            type="text"
+            [name]="uid() + '-regex-pattern'"
+            [label]="'harness.promptStudio.evaluators.fields.pattern'"
+            [value]="draft().config.regex.pattern"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-pattern"
+            (inputEvent)="setField('regex', 'pattern', textOf($event))"
+          ></ngx-decaf-input>
+          <div [class]="resolvedTheme().field">
+            <ngx-decaf-checkbox
+              [name]="uid() + '-regex-negate'"
+              [switcher]="true"
+              [checked]="draft().config.regex.negate"
+              [disabled]="disabled() || saving()"
+              [harnessInnerAria]="{ 'aria-label': ('harness.promptStudio.evaluators.fields.negate' | translate) }"
+              data-testid="prompt-studio-evaluator-field-negate"
+              (changeEvent)="setField('regex', 'negate', boolOf($event))"
+            ></ngx-decaf-checkbox>
+          </div>
+        }
+        @case ("schema") {
+          <ngx-decaf-input
+            type="text"
+            [name]="uid() + '-schema-keys'"
+            [label]="'harness.promptStudio.evaluators.fields.requiredKeys'"
+            [placeholder]="'harness.promptStudio.evaluators.fields.requiredKeysPlaceholder' | translate"
+            [value]="draft().config.schema.requiredKeys"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-requiredKeys"
+            (inputEvent)="setField('schema', 'requiredKeys', textOf($event))"
+          ></ngx-decaf-input>
+        }
+        @case ("judge") {
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-input
+              type="text"
+              [name]="uid() + '-judge-provider'"
+              [label]="'harness.promptStudio.evaluators.fields.provider'"
+              [value]="draft().config.judge.provider"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-provider"
+              (inputEvent)="setField('judge', 'provider', textOf($event))"
+            ></ngx-decaf-input>
+            <ngx-decaf-input
+              type="text"
+              [name]="uid() + '-judge-model'"
+              [label]="'harness.promptStudio.evaluators.fields.model'"
+              [value]="draft().config.judge.model"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-model"
+              (inputEvent)="setField('judge', 'model', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().rubric" data-testid="prompt-studio-evaluator-field-rubric">
+            @for (entry of draft().config.judge.rubric; track $index) {
+              <div [class]="resolvedTheme().rubricRow">
+                <ngx-decaf-input
+                  type="text"
+                  [name]="uid() + '-judge-criterion-' + $index"
+                  [label]="'harness.promptStudio.evaluators.fields.criterion'"
+                  [value]="entry.criterion"
+                  [disabled]="disabled() || saving()"
+                  [attr.data-testid]="'prompt-studio-evaluator-field-criterion-' + $index"
+                  (inputEvent)="setCriterion($index, 'criterion', textOf($event))"
+                ></ngx-decaf-input>
+                <ngx-decaf-input
+                  type="number"
+                  [name]="uid() + '-judge-weight-' + $index"
+                  [label]="'harness.promptStudio.evaluators.fields.weight'"
+                  [value]="entry.weight"
+                  [disabled]="disabled() || saving()"
+                  [attr.data-testid]="'prompt-studio-evaluator-field-weight-' + $index"
+                  (inputEvent)="setCriterion($index, 'weight', textOf($event))"
+                ></ngx-decaf-input>
+                <ngx-decaf-button
+                  type="button"
+                  [unstyled]="true"
+                  [className]="resolvedTheme().field"
+                  [ariaLabel]="removeCriterionLabel($index)"
+                  [disabled]="disabled() || saving()"
+                  [attr.data-testid]="'prompt-studio-evaluator-field-remove-criterion-' + $index"
+                  (clickEvent)="removeCriterion($index)"
+                >
+                  <ngx-decaf-icon name="trash" [size]="14" aria-hidden="true" />
+                </ngx-decaf-button>
+              </div>
+            }
+            <ngx-decaf-button
+              type="button"
+              fill="outline"
+              size="small"
+              label="harness.promptStudio.evaluators.fields.addCriterion"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-add-criterion"
+              (clickEvent)="addCriterion()"
+            ></ngx-decaf-button>
+          </div>
+          <ngx-decaf-input
+            type="number"
+            [name]="uid() + '-judge-threshold'"
+            [label]="'harness.promptStudio.evaluators.fields.threshold'"
+            [value]="draft().config.judge.threshold"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-threshold"
+            (inputEvent)="setField('judge', 'threshold', textOf($event))"
+          ></ngx-decaf-input>
+        }
+        @case ("boolean") {
+          <ngx-decaf-select
+            [name]="uid() + '-boolean-expected'"
+            [label]="'harness.promptStudio.evaluators.fields.expected'"
+            [options]="expectedOptions"
+            [value]="draft().config.boolean.expected"
+            [translatable]="true"
+            [disableClear]="true"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-expected"
+            (changeEvent)="setField('boolean', 'expected', textOf($event))"
+          ></ngx-decaf-select>
+        }
+        @case ("json") {
+          <ngx-decaf-select
+            [name]="uid() + '-json-root'"
+            [label]="'harness.promptStudio.evaluators.fields.rootType'"
+            [options]="rootTypeOptions"
+            [value]="draft().config.json.rootType"
+            [translatable]="true"
+            [disableClear]="true"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-rootType"
+            (changeEvent)="setField('json', 'rootType', textOf($event))"
+          ></ngx-decaf-select>
+        }
+        @case ("format") {
+          <ngx-decaf-select
+            [name]="uid() + '-format-format'"
+            [label]="'harness.promptStudio.evaluators.fields.format'"
+            [options]="formatOptions"
+            [value]="draft().config.format.format"
+            [translatable]="true"
+            [disableClear]="true"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-format"
+            (changeEvent)="setField('format', 'format', textOf($event))"
+          ></ngx-decaf-select>
+        }
+        @case ("time") {
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-time-max-op'"
+              [label]="'harness.promptStudio.evaluators.fields.max'"
+              [options]="maxOpOptions"
+              [value]="draft().config.time.maxOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-op"
+              (changeEvent)="setField('time', 'maxOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-time-max-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.time.maxValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-value"
+              (inputEvent)="setField('time', 'maxValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-time-min-op'"
+              [label]="'harness.promptStudio.evaluators.fields.min'"
+              [options]="noneOpOptions"
+              [value]="draft().config.time.minOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-op"
+              (changeEvent)="setField('time', 'minOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-time-min-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.time.minValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-min-value"
+              (inputEvent)="setField('time', 'minValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <ngx-decaf-select
+            [name]="uid() + '-time-unit'"
+            [label]="'harness.promptStudio.evaluators.fields.unit'"
+            [options]="timeUnitOptions"
+            [value]="draft().config.time.unit"
+            [translatable]="true"
+            [disableClear]="true"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-unit"
+            (changeEvent)="setField('time', 'unit', textOf($event))"
+          ></ngx-decaf-select>
+        }
+        @case ("cost") {
+          <div [class]="resolvedTheme().row">
+            <ngx-decaf-select
+              [name]="uid() + '-cost-max-op'"
+              [label]="'harness.promptStudio.evaluators.fields.max'"
+              [options]="maxOpOptions"
+              [value]="draft().config.cost.maxOp"
+              [translatable]="true"
+              [disableClear]="true"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-op"
+              (changeEvent)="setField('cost', 'maxOp', textOf($event))"
+            ></ngx-decaf-select>
+            <ngx-decaf-input
+              type="number"
+              [name]="uid() + '-cost-max-value'"
+              [label]="'harness.promptStudio.evaluators.fields.value'"
+              [value]="draft().config.cost.maxValue"
+              [disabled]="disabled() || saving()"
+              data-testid="prompt-studio-evaluator-field-max-value"
+              (inputEvent)="setField('cost', 'maxValue', textOf($event))"
+            ></ngx-decaf-input>
+          </div>
+          <ngx-decaf-input
+            type="text"
+            [name]="uid() + '-cost-currency'"
+            [label]="'harness.promptStudio.evaluators.fields.currency'"
+            [value]="draft().config.cost.currency"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-currency"
+            (inputEvent)="setField('cost', 'currency', textOf($event))"
+          ></ngx-decaf-input>
+        }
+        @case ("external") {
+          <ngx-decaf-input
+            type="url"
+            [name]="uid() + '-external-url'"
+            [label]="'harness.promptStudio.evaluators.fields.url'"
+            [value]="draft().config.external.url"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-url"
+            (inputEvent)="setField('external', 'url', textOf($event))"
+          ></ngx-decaf-input>
+          <ngx-decaf-input
+            type="number"
+            [name]="uid() + '-external-timeout'"
+            [label]="'harness.promptStudio.evaluators.fields.timeoutSeconds'"
+            [value]="draft().config.external.timeoutSeconds"
+            [disabled]="disabled() || saving()"
+            data-testid="prompt-studio-evaluator-field-timeoutSeconds"
+            (inputEvent)="setField('external', 'timeoutSeconds', textOf($event))"
+          ></ngx-decaf-input>
+        }
+      }
+    </div>
+
+    @if (formError()) {
+      <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-evaluator-form-error">{{
+        formError()
+      }}</p>
+    }
+  </div>
+
+  <div dcfModalFooter>
+    @if (editing()) {
+      <ngx-decaf-button
+        type="button"
+        fill="clear"
+        color="danger"
+        size="small"
+        label="harness.promptStudio.evaluators.delete"
+        [disabled]="disabled() || saving()"
+        data-testid="prompt-studio-evaluator-delete"
+        (clickEvent)="askDelete()"
+      ></ngx-decaf-button>
+    }
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      label="harness.promptStudio.evaluators.cancel"
+      [disabled]="saving()"
+      data-testid="prompt-studio-evaluator-cancel"
+      (clickEvent)="requestClose()"
+    ></ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      [label]="(saving() ? 'harness.promptStudio.evaluators.saving' : 'harness.promptStudio.evaluators.save')"
+      [disabled]="disabled() || saving()"
+      data-testid="prompt-studio-evaluator-save"
+      (clickEvent)="handleSave()"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
+
+<ngx-decaf-harness-modal
+  [(open)]="discardOpen"
+  [title]="'harness.promptStudio.evaluators.discardTitle'"
+  size="small"
+  data-testid="prompt-studio-evaluator-discard"
+>
+  <p [class]="resolvedTheme().confirm">
+    {{ "harness.promptStudio.evaluators.discardText" | translate }}
+  </p>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      label="harness.promptStudio.evaluators.keepEditing"
+      data-testid="prompt-studio-evaluator-keep-editing"
+      (clickEvent)="keepEditing()"
+    ></ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      size="small"
+      label="harness.promptStudio.evaluators.discardConfirm"
+      data-testid="prompt-studio-evaluator-discard-confirm"
+      (clickEvent)="confirmDiscard()"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>
+
+<ngx-decaf-harness-modal
+  [(open)]="deleteOpen"
+  [title]="'harness.promptStudio.evaluators.deleteTitle'"
+  size="small"
+  data-testid="prompt-studio-evaluator-delete-dialog"
+>
+  <p [class]="resolvedTheme().confirm">
+    {{ "harness.promptStudio.evaluators.deleteText" | translate }}
+  </p>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      label="harness.promptStudio.evaluators.cancel"
+      data-testid="prompt-studio-evaluator-delete-cancel"
+      (clickEvent)="cancelDelete()"
+    ></ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="danger"
+      size="small"
+      label="harness.promptStudio.evaluators.delete"
+      data-testid="prompt-studio-evaluator-delete-confirm"
+      (clickEvent)="confirmDelete()"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

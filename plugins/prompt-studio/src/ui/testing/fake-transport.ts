@@ -11,6 +11,7 @@ import type {
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
+  PromptStudioEvaluatorView,
   PromptStudioItemView,
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
@@ -222,6 +223,30 @@ export function promptStudioCompletion(
   };
 }
 
+/** An evaluator view for the fixtures. */
+export function promptStudioEvaluator(
+  overrides: Partial<PromptStudioEvaluatorView> = {}
+): PromptStudioEvaluatorView {
+  const now = 1_700_000_000_000;
+  const id = overrides.id ?? "ev-1";
+  return {
+    id,
+    promptId: "p1",
+    name: "Check",
+    description: "What the check does",
+    kind: "text",
+    enabled: true,
+    order: 0,
+    configVersion: 1,
+    versionId: `version-${id}-1`,
+    executed: false,
+    config: { negate: false, mode: "contains", caseSensitive: true, text: "hello" },
+    createdAt: now,
+    updatedAt: now,
+    ...overrides,
+  };
+}
+
 /** Options of the fake transport. */
 export interface FakePromptStudioOptions {
   readonly projects?: ProjectView[];
@@ -233,6 +258,7 @@ export interface FakePromptStudioOptions {
   readonly variantVersions?: Record<string, PromptStudioVariantVersion[]>;
   readonly projectVariables?: Record<string, Record<string, string>>;
   readonly modelInfo?: (provider: string, model: string) => PromptStudioModelInfo;
+  readonly evaluators?: Record<string, PromptStudioEvaluatorView[]>;
 }
 
 /** Fake transport: records calls and keeps a small in-memory store. */
@@ -286,6 +312,20 @@ export function fakePromptStudioTransport(
   const completionLists = new Map<string, PromptStudioCompletionView[]>(
     Object.entries(options.completions ?? {}).map(([key, value]) => [key, [...value]])
   );
+  const evaluatorLists = new Map<string, PromptStudioEvaluatorView[]>(
+    Object.entries(options.evaluators ?? {}).map(([key, value]) => [
+      key,
+      value.map((entry) => ({ ...entry, config: { ...(entry.config ?? {}) } })),
+    ])
+  );
+  let evaluatorSeq = 0;
+  const findEvaluator = (id: string): { list: PromptStudioEvaluatorView[]; index: number; promptId: string } | undefined => {
+    for (const [promptId, list] of evaluatorLists.entries()) {
+      const index = list.findIndex((entry) => entry.id === id);
+      if (index >= 0) return { list, index, promptId };
+    }
+    return undefined;
+  };
   const projectVariableRows = new Map<string, Record<string, string>>(
     Object.entries(options.projectVariables ?? {}).map(([key, value]) => [key, { ...value }])
   );
@@ -681,6 +721,81 @@ export function fakePromptStudioTransport(
         supportedParameters: ["responseFormat", "seed", "frequencyPenalty", "presencePenalty"],
       }
     ),
+    listEvaluators: vi.fn(async (promptId: string) =>
+      (evaluatorLists.get(promptId) ?? []).map((entry) => ({
+        ...entry,
+        config: { ...(entry.config ?? {}) },
+      }))
+    ),
+    createEvaluator: vi.fn(
+      async (
+        promptId: string,
+        body: { name: string; kind: string; description?: string; config: Record<string, unknown> }
+      ) => {
+        evaluatorSeq += 1;
+        const list = evaluatorLists.get(promptId) ?? [];
+        const id = `ev-new-${evaluatorSeq}`;
+        const view = promptStudioEvaluator({
+          id,
+          promptId,
+          name: body.name,
+          description: body.description ?? "",
+          kind: body.kind,
+          enabled: true,
+          order: list.length,
+          configVersion: 1,
+          versionId: `version-${id}-1`,
+          executed: false,
+          config: { ...(body.config ?? {}) },
+        });
+        list.push(view);
+        evaluatorLists.set(promptId, list);
+        return { ...view, config: { ...view.config } };
+      }
+    ),
+    patchEvaluator: vi.fn(
+      async (
+        id: string,
+        body: {
+          name?: string;
+          description?: string;
+          enabled?: boolean;
+          config?: Record<string, unknown>;
+          baseVersion?: number;
+        }
+      ) => {
+        const found = findEvaluator(id);
+        if (!found) throw new PromptStudioRequestError(404, "Evaluator not found");
+        const current = found.list[found.index];
+        if (typeof body?.baseVersion === "number" && body.baseVersion !== current.configVersion) {
+          throw new PromptStudioRequestError(409, "The evaluator changed meanwhile");
+        }
+        const next: PromptStudioEvaluatorView = {
+          ...current,
+          ...(typeof body?.name === "string" ? { name: body.name } : {}),
+          ...(typeof body?.description === "string" ? { description: body.description } : {}),
+          ...(typeof body?.enabled === "boolean" ? { enabled: body.enabled } : {}),
+          updatedAt: current.updatedAt + 1,
+        };
+        if (body?.config !== undefined) {
+          const changed = JSON.stringify(body.config) !== JSON.stringify(current.config);
+          if (changed) {
+            const version = current.executed ? current.configVersion + 1 : current.configVersion;
+            next.config = { ...body.config };
+            next.configVersion = version;
+            next.versionId = `version-${id}-${version}`;
+            next.executed = false;
+          }
+        }
+        found.list[found.index] = next;
+        return { ...next, config: { ...(next.config ?? {}) } };
+      }
+    ),
+    deleteEvaluator: vi.fn(async (id: string): Promise<void> => {
+      const found = findEvaluator(id);
+      if (!found) throw new PromptStudioRequestError(404, "Evaluator not found");
+      found.list.splice(found.index, 1);
+    }),
   };
   return transport as unknown as FakePromptStudioTransport;
 }

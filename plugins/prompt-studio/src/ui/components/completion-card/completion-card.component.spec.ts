@@ -285,6 +285,76 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-completion-body"]')).not.toBeNull();
   });
 
+  it("[C22] each evaluation result shows a status icon with type, name, rule, status and reason on focus and hover", () => {
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({
+        id: "c1",
+        output: "hi",
+        evaluations: [
+          {
+            evaluatorId: "e1",
+            versionId: "v1",
+            status: "passed",
+            evaluatorName: "Greeting",
+            kind: "text",
+            configVersion: 1,
+            config: { negate: false, mode: "contains", caseSensitive: true, text: "hi" },
+            rule: 'contains "hi"',
+            reason: "output contains hi",
+          },
+          {
+            evaluatorId: "e2",
+            versionId: "v2",
+            status: "failed",
+            evaluatorName: "Length check",
+            kind: "length",
+            configVersion: 2,
+            config: { max: { op: "<=", value: 3, unit: "words" } },
+            rule: "words <= 3",
+            reason: "output has 5 words",
+          },
+          {
+            evaluatorId: "e3",
+            versionId: "v3",
+            status: "error",
+            evaluatorName: "Remote check",
+            kind: "external",
+            configVersion: 1,
+            config: { url: "https://example.com/evaluate", timeoutSeconds: 5 },
+            rule: "POST to https://example.com/evaluate",
+            reason: "The external evaluator answered 500",
+          },
+        ],
+      })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const icons = [...host.querySelectorAll<HTMLElement>('[data-testid="prompt-studio-completion-evaluation"]')];
+    expect(icons.length).toBe(3);
+    expect(icons.map((icon) => icon.getAttribute("data-status"))).toEqual(["passed", "failed", "error"]);
+    icons[0].focus();
+    fixture.detectChanges();
+    const passedTip = icons[0].querySelector(".dcf-tooltip")?.textContent ?? "";
+    expect(passedTip).toContain("Text: Greeting");
+    expect(passedTip).toContain('contains "hi"');
+    expect(passedTip).toContain("PASSED");
+    expect(passedTip).toContain("output contains hi");
+    icons[1].dispatchEvent(new MouseEvent("mouseenter"));
+    fixture.detectChanges();
+    const failedTip = icons[1].querySelector(".dcf-tooltip")?.textContent ?? "";
+    expect(failedTip).toContain("Length: Length check");
+    expect(failedTip).toContain("words <= 3");
+    expect(failedTip).toContain("FAILED");
+    expect(failedTip).toContain("output has 5 words");
+    icons[2].focus();
+    fixture.detectChanges();
+    const errorTip = icons[2].querySelector(".dcf-tooltip")?.textContent ?? "";
+    expect(errorTip).toContain("External: Remote check");
+    expect(errorTip).toContain("ERROR");
+    expect(errorTip).toContain("The external evaluator answered 500");
+  });
+
   it("[C43] the copy control puts the output on the clipboard", async () => {
     const writeText = vi.fn(async () => undefined);
     Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
