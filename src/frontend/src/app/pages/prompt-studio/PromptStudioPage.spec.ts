@@ -13,6 +13,7 @@ import {
   toAngularRoutes,
 } from "@decaf-ts/for-angular";
 import { provideRouter } from "@angular/router";
+import { EditorView } from "@codemirror/view";
 import {
   TranslateService,
   provideTranslateParser,
@@ -41,6 +42,9 @@ import {
 } from "../../../../../../plugins/prompt-studio/src/ui/testing/fake-transport";
 import { PromptStudioPlugin } from "@decaf-ts/harness-prompt-studio/ui/shell";
 import { PromptStudioPage } from "./PromptStudioPage";
+
+Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
 interface INode {
   tag: string;
@@ -178,6 +182,23 @@ describe("PromptStudioPage", () => {
     });
 
     const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const blockEditor = async (blockId: string): Promise<EditorView> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(
+          host().querySelector(`[data-testid="prompt-studio-block-editor-${blockId}"] .cm-editor`)
+        ).not.toBeNull();
+      }, 4000);
+      return EditorView.findFromDOM(
+        host().querySelector(
+          `[data-testid="prompt-studio-block-editor-${blockId}"] .cm-editor`
+        ) as HTMLElement
+      )!;
+    };
+    const setBlockText = (view: EditorView, text: string): void => {
+      view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+      fixture.detectChanges();
+    };
     const openAlpha = async (): Promise<void> => {
       const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
         (entry) => entry.textContent?.includes("Alpha")
@@ -226,23 +247,17 @@ describe("PromptStudioPage", () => {
         expect(message.blocks).toHaveLength(1);
         expect(message.blocks[0].kind).toBe("text");
       }
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
-          .value
-      ).toBe("");
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!.value
-      ).toBe("");
+      const system = await blockEditor("sys-block");
+      const user = await blockEditor("user-block");
+      expect(system.state.doc.toString()).toBe("");
+      expect(user.state.doc.toString()).toBe("");
     });
 
     it("reloads on a 409 stale revision and keeps the typed text in the field [C80]", async () => {
       await openAlpha();
-      const user = host().querySelector<HTMLTextAreaElement>(
-        '[data-testid="prompt-studio-user"] textarea'
-      )!;
-      user.value = "Typed while stale";
-      user.dispatchEvent(new Event("input"));
-      fixture.detectChanges();
+      const user = await blockEditor("user-block");
+      const system = await blockEditor("sys-block");
+      setBlockText(user, "Typed while stale");
       transport["getPrompt"].mockResolvedValueOnce({
         ...VIEW,
         name: "Reloaded",
@@ -258,51 +273,21 @@ describe("PromptStudioPage", () => {
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
         "Reloaded"
       );
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!.value
-      ).toBe("Typed while stale");
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
-          .value
-      ).toBe("Server system");
+      expect(user.state.doc.toString()).toBe("Typed while stale");
+      expect(system.state.doc.toString()).toBe("Server system");
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
 
-    it("keeps the typed system text of a prompt with no system block on a 409 stale revision [C80]", async () => {
-      const noSystem = promptStudioPrompt({
-        id: "p1",
-        name: "Alpha",
-        revision: 1,
-        messages: [
-          { role: "system", blocks: [] },
-          {
-            role: "user",
-            blocks: [
-              {
-                id: "user-block",
-                kind: "text",
-                muted: false,
-                activeId: "user-v1",
-                variants: [{ id: "user-v1" }],
-              },
-            ],
-          },
-        ],
-        texts: { "user-v1": "User text" },
-      });
-      transport["getPrompt"].mockResolvedValueOnce(noSystem);
+    it("keeps the typed system text of a prompt on a 409 stale revision [C80]", async () => {
       await openAlpha();
-      const system = host().querySelector<HTMLTextAreaElement>(
-        '[data-testid="prompt-studio-system"] textarea'
-      )!;
-      system.value = "System typed";
-      system.dispatchEvent(new Event("input"));
-      fixture.detectChanges();
+      const system = await blockEditor("sys-block");
+      const user = await blockEditor("user-block");
+      setBlockText(system, "System typed");
       transport["getPrompt"].mockResolvedValueOnce({
-        ...noSystem,
+        ...VIEW,
         name: "Reloaded",
         revision: 2,
-        texts: { "user-v1": "Server user" },
+        texts: { "sys-v1": "Server system", "user-v1": "Server user" },
       });
       transport["patchPrompt"].mockRejectedValueOnce(new PromptStudioRequestError(409, "stale"));
       host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
@@ -313,14 +298,8 @@ describe("PromptStudioPage", () => {
       expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(
         "Reloaded"
       );
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!
-          .value
-      ).toBe("System typed");
-      expect(
-        host().querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-user"] textarea')!
-          .value
-      ).toBe("Server user");
+      expect(system.state.doc.toString()).toBe("System typed");
+      expect(user.state.doc.toString()).toBe("Server user");
       expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
     });
 

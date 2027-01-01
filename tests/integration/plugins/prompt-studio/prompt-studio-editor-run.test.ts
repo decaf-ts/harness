@@ -83,7 +83,6 @@ describe("Prompt Studio editor runs", () => {
     const fixture = await createPrompt(baseUrl, projectId);
     const initial = await readPrompt(fixture.id);
     const user = initial.messages.find((message: any) => message.role === "user");
-    const system = initial.messages.find((message: any) => message.role === "system");
     await patch(fixture.id, {
       provider: "local",
       model: "alpha",
