@@ -67,7 +67,7 @@ export interface IHarnessPromptStudioRatingTheme {
  * @type {IHarnessPromptStudioRatingTheme}
  */
 export const harnessPromptStudioRatingTheme = {
-  root: "inline-flex flex-wrap items-center gap-1",
+  root: "inline-flex min-w-0 max-w-full flex-wrap items-center gap-1",
   button:
     "inline-flex items-center gap-1 rounded-full border border-transparent px-2 py-0.5 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)] disabled:cursor-not-allowed",
   buttonActive: "border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] font-medium",

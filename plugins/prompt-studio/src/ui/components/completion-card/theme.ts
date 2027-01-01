@@ -82,9 +82,9 @@ export const harnessPromptStudioCompletionCardTheme = {
   edgeRatedDefault: "border-l-4",
   edge: PROMPT_STUDIO_RATING_EDGES,
   header: "flex min-w-0 flex-wrap items-center justify-between gap-2",
-  model: "min-w-0 truncate font-medium text-[var(--dcf-harness-fg)]",
+  model: "min-w-0 flex-1 basis-32 truncate font-medium text-[var(--dcf-harness-fg)]",
   status: "inline-flex shrink-0 items-center",
-  actions: "flex shrink-0 flex-wrap items-center gap-2",
+  actions: "flex min-w-0 max-w-full flex-wrap items-center gap-2",
   time: "shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   body: "flex min-w-0 flex-col gap-2",
   output:
@@ -97,8 +97,8 @@ export const harnessPromptStudioCompletionCardTheme = {
   metaLabel: "text-[var(--dcf-harness-fg-muted)]",
   metaValue: "truncate text-[var(--dcf-harness-fg)]",
   footer: "flex min-w-0 flex-wrap items-center justify-between gap-2",
-  params: "m-0 min-w-0 flex-1 break-words text-xs text-[var(--dcf-harness-fg-muted)]",
-  footerActions: "flex shrink-0 flex-wrap items-center gap-1",
+  params: "m-0 min-w-0 flex-1 basis-40 break-words text-xs text-[var(--dcf-harness-fg-muted)]",
+  footerActions: "flex min-w-0 max-w-full flex-wrap items-center gap-1",
   control:
     "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   controlDanger:

@@ -14,6 +14,8 @@ output, output character and word counts, and the input and output tokens.
 - Shows the frozen `sent` system and user text, `hash`, `output` and `usage` of the completion,
   never the live prompt. With no usage stored the token counts show `-`.
 - Output character count is `output.length`; word count splits the trimmed output on whitespace.
+- System, user and output texts use `ngx-decaf-harness-chat-code-block` with `wrapLines`, so long
+  lines wrap and the dialog never scrolls sideways at 390 px.
 - Every text (hash, system, user, output) has a copy control that puts that text on the
   clipboard; a browser without the clipboard API still leaves the text on screen.
 - Testids: `prompt-studio-prompt-dialog`, `-hash`, `-copy-hash`, `-system-text`,

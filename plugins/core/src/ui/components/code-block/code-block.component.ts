@@ -314,6 +314,8 @@ export class DcfHarnessChatCodeBlockComponent implements IDecafComponent {
   readonly revealActions = input<boolean>(false);
   /** Opt-in: offers a wrap toggle control in the header actions. */
   readonly wrapToggle = input<boolean>(false);
+  /** Initial and forced line wrapping of the code region (for dialogs that must not scroll sideways). */
+  readonly wrapLines = input<boolean>(false);
   readonly className = input('');
   readonly uid = input(`dcf-chat-code-block-${generateRandomValue()}`);
   readonly locale = model('');
@@ -328,9 +330,15 @@ export class DcfHarnessChatCodeBlockComponent implements IDecafComponent {
   readonly copied = signal(false);
   /** Whether long code lines wrap instead of scrolling horizontally. */
   readonly wrap = signal(false);
+  /** Whether the code region wraps now: the `wrapLines` input or the wrap toggle is on. */
+  readonly wrapping = computed<boolean>(() => this.wrapLines() || this.wrap());
   /** Pre classes combining the theme slot with the wrap modifier when wrapping is on. */
   readonly preClass = computed(() =>
-    `${this.resolvedTheme().pre} ${this.wrap() ? this.resolvedTheme().preWrap : ''}`.trim()
+    `${this.resolvedTheme().pre} ${this.wrapping() ? this.resolvedTheme().preWrap : ''}`.trim()
+  );
+  /** Code element classes combining the theme slot with the wrap modifier when wrapping is on. */
+  readonly codeClass = computed(() =>
+    `${this.resolvedTheme().code} ${this.wrapping() ? this.resolvedTheme().preWrap : ''}`.trim()
   );
 
   /** Highlighted tokens for the current code and language. */

@@ -25,6 +25,7 @@ original source through its copy action.
 | `copyable` | `true` | Shows the library copy button. |
 | `highlight` | `true` | Enables tokenization; false renders one plain token. |
 | `showHeader` | `true` | Hides the title and copy action together. |
+| `wrapLines` | `false` | Wraps long lines from the start (the wrap toggle cannot turn it off); for dialogs that must not scroll sideways. |
 | `copy` | — | Emits the source code even if the clipboard is unavailable. |
 
 `className` augments the figure's theme root classes. `uid`, `locale`, `refreshing` and
@@ -69,6 +70,8 @@ flow, the accessibility contract and every theme slot and token type through the
 `theme` accepts a partial `IChatCodeBlockTheme` merged by `mergeTheme`. The opt-in `revealActions`
 input groups the header controls in the `actions` slot (for example to reveal them on hover or
 focus-within), and `wrapToggle` adds a wrap control with `aria-pressed` that toggles the `preWrap`
-slot and the translated `component.agent.code_block.wrap` label. The copy label in reveal mode uses
+slot on both the `pre` and the `code` element (the `code` element owns `whitespace-pre`, so the
+modifier goes on it too) and the translated `component.agent.code_block.wrap` label. `wrapLines`
+turns that wrapping on from the start and keeps it on. The copy label in reveal mode uses
 `component.agent.code_block.copy` / `component.agent.code_block.copied`. Defaults keep the
 original header DOM and visible copy control.

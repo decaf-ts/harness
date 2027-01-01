@@ -46,6 +46,9 @@ archive/restore and delete controls, and the frozen fragments trail in Details +
 - Every translated text and the relative time follow a language change without a reload.
 - The completion error is shown without the harness prefixes (`[ConnectionError][503] ...` shows
   the text after the prefixes), through the same cleaner as the other refusals.
+- At 390 px the header, rating control, actions and footer wrap inside the card: the model name
+  truncates, the rating grade buttons wrap to new rows and the params line keeps a readable width
+  (`completion-card` and `rating` hosts are block boxes with `min-width: 0`).
 
 ## Contract spec
 

@@ -308,4 +308,15 @@ describe('DcfHarnessChatCodeBlockComponent', () => {
     expect(button.className).toContain('min-w-[24px]');
     expect(utilityValue('focus-visible:outline-2', 'outline-width')).toContain('2px');
   });
+  it('wraps pre and code from the start when wrapLines is true', () => {
+    const host = element(mount({ code: 'a very long line', wrapLines: true }));
+    for (const slot of ['pre', 'code']) {
+      const node = host.querySelector(`[data-slot="${slot}"]`)!;
+      for (const token of chatCodeBlockTheme.preWrap.split(/\s+/)) {
+        expect(node.classList.contains(token), `${slot} missing ${token}`).toBe(true);
+      }
+    }
+    const unwrapped = element(mount({ code: 'a very long line' }));
+    expect(unwrapped.querySelector('[data-slot="code"]')!.className).not.toContain('whitespace-pre-wrap');
+  });
 });

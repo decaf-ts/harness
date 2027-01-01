@@ -25,5 +25,5 @@
       }
     </figcaption>
   }
-  <pre [class]="preClass()" data-slot="pre" tabindex="0"><code [class]="t.code" data-slot="code">@for (token of tokens(); track $index) {<span [class]="t.token + ' ' + t.tokens[token.type]" [attr.data-token]="token.type">{{ token.text }}</span>}</code></pre>
+  <pre [class]="preClass()" data-slot="pre" tabindex="0"><code [class]="codeClass()" data-slot="code">@for (token of tokens(); track $index) {<span [class]="t.token + ' ' + t.tokens[token.type]" [attr.data-token]="token.type">{{ token.text }}</span>}</code></pre>
 </figure>
