@@ -127,11 +127,13 @@ export interface ProjectView {
  * @description Why a project is suggested for a folder
  * @summary `folder` when the folder is inside a folder of the project, or is
  * that folder; `repository` when exactly one project has a folder whose
- * `origin` remote shares host and owner with the folder's own `origin`.
- * @typedef {('folder'|'repository')} ProjectSuggestionReason
+ * `origin` remote shares host and owner with the folder's own `origin`;
+ * `default` when no other project matches and the end of the rule is the
+ * Default project (`id: "default"`, not archived).
+ * @typedef {('folder'|'repository'|'default')} ProjectSuggestionReason
  * @category Projects
  */
-export type ProjectSuggestionReason = "folder" | "repository";
+export type ProjectSuggestionReason = "folder" | "repository" | "default";
 
 /**
  * @description The project suggested for a folder, as `ProjectService.suggestFor` answers it.

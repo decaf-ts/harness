@@ -144,10 +144,12 @@ export class WorkspaceController {
    * @description Create a workspace
    * @summary `POST /workspaces` registers the folder and answers the workspace
    * and whether it was created. An optional `projectId` adds the folder to that
-   * project; `null` says the caller chose no project. When the body does not
-   * mention a project and the workspace is new, the server applies the
-   * suggestion rule of {@link ProjectService.suggestFor} and adds the folder to
-   * the suggested project. An existing workspace is never moved by the rule.
+   * project (moving it out of any other project); `null` says the caller chose
+   * no project. When the body does not mention a project and the workspace is
+   * new, the server applies the suggestion rule of
+   * {@link ProjectService.suggestFor} (ending in the Default project, with
+   * `reason: "default"`) and adds the folder to the suggested project. An
+   * existing workspace is never moved by the rule.
    */
   @Post()
   async create(@Body() body: WorkspaceCreateRequest = {} as WorkspaceCreateRequest) {

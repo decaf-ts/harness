@@ -186,14 +186,14 @@ describe("a model call takes the project of its conversation folder (integration
     }
   });
 
-  it("a folder of two projects gives no project", async () => {
+  it("[C6] a folder put in another project moves and its call takes that project", async () => {
     const workspaceId = await unit.newWorkspace("Shared");
     await unit.projects.create({
       name: "First",
       key: "FST",
       workspaceId,
     });
-    await unit.projects.create({
+    const second = await unit.projects.create({
       name: "Second",
       key: "SND",
       workspaceId,
@@ -208,7 +208,10 @@ describe("a model call takes the project of its conversation folder (integration
 
     const rows = unit.cost.rows(session.sessionId);
     expect(rows).toHaveLength(1);
-    expect(rows[0].projectId).toBeUndefined();
+    expect(rows[0].projectId).toBe(second.id);
+    await expect(unit.projects.listByWorkspace(workspaceId)).resolves.toEqual([
+      expect.objectContaining({ id: second.id }),
+    ]);
   });
 
   it("a failure of the projects keeps the call with no project", async () => {

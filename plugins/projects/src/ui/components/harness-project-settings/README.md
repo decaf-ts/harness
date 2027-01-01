@@ -50,9 +50,10 @@ comes from `harnessProjectSettingsTheme` (`root` is `harnessSettingsCardsClass`,
 
 ## Rules
 
-- **A folder of another project is moved only after the question.** A `409` of
-  `addProjectWorkspace` carries the owner name; `presentModalConfirm` asks
-  `harness.projects.folder.moveConfirm` and the retry sends `move: true`.
+- **A folder of another project moves with no question.** `addProjectWorkspace(id, workspaceId)`
+  moves the folder into this project on the server; the component reloads the detail so the folder
+  shows in the new project after that one action, with no confirmation and no error. A refusal
+  stays in the Folders card.
 - **Defaults are written whole, never merged.** `{ provider, model, approvalMode }` with the
   parts chosen, or `null` when none is.
 - **A failure stays in the card it belongs to** (`ngx-decaf-alert`), and what was typed stays.

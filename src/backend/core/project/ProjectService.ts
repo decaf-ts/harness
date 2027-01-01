@@ -342,15 +342,17 @@ export class ProjectService extends Service {
   /**
    * @description Suggest the project a folder belongs to
    * @summary The rule, owned by the server: (1) when the folder is inside a
-   * folder of a non-archived project, or is that folder, that project with
-   * `reason: "folder"`, the deepest folder winning; (2) else, when exactly one
-   * non-archived project has a folder whose `origin` remote shares host and
-   * owner with the folder's `origin`, that project with `reason: "repository"`;
-   * (3) else `null`. A paused project is suggested; an archived one never is.
-   * Folders are compared by real path segments, with links resolved; a linked
-   * worktree follows its main checkout. Reading a remote never fails the call:
-   * a folder without a repository or `origin`, or a git that fails or takes too
-   * long, gives no suggestion from the repository rule.
+   * folder of a non-archived project other than Default, or is that folder,
+   * that project with `reason: "folder"`, the deepest folder winning; (2) else,
+   * when exactly one non-archived project other than Default has a folder whose
+   * `origin` remote shares host and owner with the folder's `origin`, that
+   * project with `reason: "repository"`; (3) else the Default project
+   * (`id: "default"`) with `reason: "default"` when its row exists and is not
+   * archived, else `null`. A paused project is suggested; an archived one never
+   * is. Folders are compared by real path segments, with links resolved; a
+   * linked worktree follows its main checkout. Reading a remote never fails the
+   * call: a folder without a repository or `origin`, or a git that fails or
+   * takes too long, gives no suggestion from the repository rule.
    * @param {string} path - folder path to suggest for.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<ProjectSuggestion | null>} the suggested project and why, or `null`.
@@ -361,24 +363,28 @@ export class ProjectService extends Service {
   ): Promise<ProjectSuggestion | null> {
     const rows = (await this.repo().select().execute(...args)) as Project[];
     const active = rows.filter((row) => row.archivedAt === undefined);
+    const fallback = active.find((row) => row.id === DEFAULT_PROJECT_ID);
+    const others = active.filter((row) => row.id !== DEFAULT_PROJECT_ID);
     const folder = await this.effectiveFolder(path);
     const suggestion = folder
-      ? (await this.suggestByFolder(folder, active, ...args)) ??
-        (await this.suggestByRepository(folder, active, ...args))
+      ? (await this.suggestByFolder(folder, others, ...args)) ??
+        (await this.suggestByRepository(folder, others, ...args))
       : undefined;
-    // The end of the rule; it becomes the Default project later.
-    return suggestion ?? null;
+    if (suggestion) return suggestion;
+    return fallback
+      ? { projectId: fallback.id, reason: "default" }
+      : null;
   }
 
   /**
    * @description Create a project.
-   * @summary `workspaceIds` gives the folders: each must exist (404) and none
-   * may be held by another project (409). The first is the main one, unless
-   * `workspaceId` names another.
+   * @summary `workspaceIds` gives the folders: each must exist (404) and a
+   * folder held by another project moves to this one. The first is the main
+   * one, unless `workspaceId` names another.
    * @param {CreateProjectRequest} request - project fields.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<ProjectView>} the created project.
-   * @throws {TaskError} with 400 for an invalid request, 404 for an unknown folder and 409 for a key or folder in use.
+   * @throws {TaskError} with 400 for an invalid request, 404 for an unknown folder and 409 for a key in use.
    */
   async create(
     request: CreateProjectRequest,
@@ -392,25 +398,10 @@ export class ProjectService extends Service {
       await this.assertKeyFree(key, undefined, ...args);
       const main = optionalText(request.workspaceId, "workspaceId", 120);
       const requested = this.folderList(request.workspaceIds);
-      const titles = new Map<string, string>();
       for (const id of requested) {
-        titles.set(id, (await this.assertWorkspace(id, ...args)).title);
+        await this.assertWorkspace(id, ...args);
       }
       if (main) await this.assertWorkspace(main, ...args);
-      const rows = (await this.repo().select().execute(...args)) as Project[];
-      for (const folderId of requested) {
-        const owner = rows.find((row) =>
-          this.holds(this.view(row), folderId)
-        );
-        if (owner) {
-          throw new TaskError(
-            `The folder "${
-              titles.get(folderId) ?? folderId
-            }" belongs to the project "${owner.name}"`,
-            409
-          );
-        }
-      }
       const workspaceId = main ?? requested[0];
       const workspaceIds = requested.filter((id) => id !== workspaceId);
       const now = Date.now();
@@ -428,6 +419,9 @@ export class ProjectService extends Service {
         updatedAt: now,
       });
       const created = await this.repo().create(row, ...args);
+      for (const folderId of this.folderIds(created)) {
+        await this.detachFolder(folderId, created.id, ...args);
+      }
       this.notify();
       return this.view(created);
     });
@@ -435,6 +429,9 @@ export class ProjectService extends Service {
 
   /**
    * @description Patch a project.
+   * @summary A new main folder (`workspaceId`) is taken out of any other
+   * project that holds it, with its linked worktrees; the old main folder
+   * leaves this project, and its linked worktrees leave too.
    * @param {string} id - project id.
    * @param {UpdateProjectRequest} patch - fields to change.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -454,11 +451,16 @@ export class ProjectService extends Service {
         patch.workspaceId === undefined
           ? current.workspaceId
           : optionalText(patch.workspaceId, "workspaceId", 120);
+      const replacedMain =
+        workspaceId !== current.workspaceId && current.workspaceId !== undefined;
       if (workspaceId && workspaceId !== current.workspaceId) {
         await this.assertWorkspace(workspaceId, ...args);
       }
+      const leaving = replacedMain
+        ? await this.leavingFolders(current.workspaceId as string, current, ...args)
+        : new Set<string>();
       const others = (current.workspaceIds ?? []).filter(
-        (entry) => entry !== workspaceId
+        (entry) => entry !== workspaceId && !leaving.has(entry)
       );
       const next = new Project({
         ...current,
@@ -475,7 +477,7 @@ export class ProjectService extends Service {
           patch.billingCode === undefined
             ? current.billingCode
             : optionalText(patch.billingCode, "billingCode", 60),
-        workspaceId,
+        workspaceId: workspaceId ? workspaceId : undefined,
         workspaceIds: others.length ? others : undefined,
         defaultBranch:
           patch.defaultBranch === undefined
@@ -493,6 +495,9 @@ export class ProjectService extends Service {
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
+      if (workspaceId && workspaceId !== current.workspaceId) {
+        await this.detachFolder(workspaceId, current.id, ...args);
+      }
       this.notify();
       return this.view(updated);
     });
@@ -502,8 +507,10 @@ export class ProjectService extends Service {
    * @description Assign (or reassign) the project's main workspace.
    * @summary Validates that the workspace exists. When the project already has
    * a different workspace the assignment fails with a 409 conflict unless
-   * `reassign` is true, so a stray call cannot silently move a project. The
-   * assigned folder is taken out of `workspaceIds`.
+   * `reassign` is true, so a stray call cannot silently replace the project's
+   * main folder. The assigned folder is taken out of `workspaceIds` and out of
+   * any other project that holds it, with its linked worktrees; the old main
+   * folder leaves this project, and its linked worktrees leave too.
    * @param {string} id - project id.
    * @param {string} workspaceId - target workspace id.
    * @param {object} [options] - assignment options.
@@ -530,8 +537,11 @@ export class ProjectService extends Service {
         );
       }
       await this.assertWorkspace(target, ...args);
+      const leaving = current.workspaceId
+        ? await this.leavingFolders(current.workspaceId, current, ...args)
+        : new Set<string>();
       const others = (current.workspaceIds ?? []).filter(
-        (entry) => entry !== target
+        (entry) => entry !== target && !leaving.has(entry)
       );
       const next = new Project({
         ...current,
@@ -540,6 +550,7 @@ export class ProjectService extends Service {
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
+      await this.detachFolder(target, current.id, ...args);
       this.notify();
       return this.view(updated);
     });
@@ -550,7 +561,8 @@ export class ProjectService extends Service {
    * @summary Persists the cleared assignment through a repository override
    * (`override({ mergeForUpdate: false })`), so the merge is disabled at the
    * repository level and `workspaceId` is durably removed rather than merged
-   * back from the stored row. Re-running it on an unassigned project is a no-op.
+   * back from the stored row. The linked worktrees of that main checkout leave
+   * with it. Re-running it on an unassigned project is a no-op.
    * @param {string} id - project id.
    * @param {string} [expectedWorkspaceId] - only clear when the project is
    * currently assigned to this workspace.
@@ -573,9 +585,18 @@ export class ProjectService extends Service {
           409
         );
       }
+      const leaving = await this.leavingFolders(
+        current.workspaceId,
+        current,
+        ...args
+      );
+      const others = (current.workspaceIds ?? []).filter(
+        (entry) => !leaving.has(entry)
+      );
       const next = new Project({
         ...current,
         workspaceId: undefined,
+        workspaceIds: others.length ? others : undefined,
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
@@ -586,20 +607,17 @@ export class ProjectService extends Service {
 
   /**
    * @description Adds a folder.
-   * @summary `409` naming the project that has it, unless `move`; then it
-   * leaves that project after it entered this one. A folder the project
-   * already has is a no-op.
+   * @summary The folder leaves every other project that has it, with its
+   * linked worktrees. A folder the project already has is a no-op.
    * @param {string} id - project id.
    * @param {string} workspaceId - workspace id to add.
-   * @param {{ move?: boolean }} [options] - when `move` is true, the folder leaves its project.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
    * @returns {Promise<ProjectView>} the updated project.
-   * @throws {TaskError} with 400 for a missing folder, 404 for an unknown project or folder, 409 when another project has the folder and `move` is not given.
+   * @throws {TaskError} with 400 for a missing folder, 404 for an unknown project or folder.
    */
   async addWorkspace(
     id: string,
     workspaceId: string,
-    options: { move?: boolean } = {},
     ...args: MaybeContextualArg<any>
   ): Promise<ProjectView> {
     return this.exclusive(async () => {
@@ -607,18 +625,7 @@ export class ProjectService extends Service {
       const target = text(workspaceId, "workspaceId", 120);
       const currentView = this.view(current);
       if (this.holds(currentView, target)) return currentView;
-      const workspace = await this.assertWorkspace(target, ...args);
-      const rows = (await this.repo().select().execute(...args)) as Project[];
-      const owner = rows.find(
-        (row) =>
-          row.id !== current.id && this.holds(this.view(row), target)
-      );
-      if (owner && !options?.move) {
-        throw new TaskError(
-          `The folder "${workspace.title}" belongs to the project "${owner.name}"`,
-          409
-        );
-      }
+      await this.assertWorkspace(target, ...args);
       const main = current.workspaceId ?? target;
       const others = [
         ...(current.workspaceIds ?? []),
@@ -634,22 +641,7 @@ export class ProjectService extends Service {
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
-      if (owner) {
-        const ownerMain =
-          owner.workspaceId === target
-            ? (owner.workspaceIds ?? [])[0]
-            : owner.workspaceId;
-        const ownerOthers = (owner.workspaceIds ?? []).filter(
-          (entry) => entry !== target && entry !== ownerMain
-        );
-        const ownerNext = new Project({
-          ...owner,
-          workspaceId: ownerMain,
-          workspaceIds: ownerOthers.length ? ownerOthers : undefined,
-          updatedAt: Date.now(),
-        });
-        await this.write(ownerNext, ...args);
-      }
+      await this.detachFolder(target, current.id, ...args);
       this.notify();
       return this.view(updated);
     });
@@ -658,7 +650,8 @@ export class ProjectService extends Service {
   /**
    * @description Takes a folder out.
    * @summary The main one gives its place to the next; with no other the
-   * project has none. A folder the project has not is no error.
+   * project has none. Linked worktrees of the folder leave with it. A folder
+   * the project has not is no error.
    * @param {string} id - project id.
    * @param {string} workspaceId - workspace id to remove.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -675,19 +668,14 @@ export class ProjectService extends Service {
       const target = text(workspaceId, "workspaceId", 120);
       const currentView = this.view(current);
       if (!this.holds(currentView, target)) return currentView;
-      const others = (current.workspaceIds ?? []).filter(
-        (entry) => entry !== target
+      const leaving = await this.leavingFolders(target, current, ...args);
+      const kept = this.folderIds(current).filter(
+        (entry) => !leaving.has(entry)
       );
-      let main = current.workspaceId;
-      let remaining = others;
-      if (main === target) {
-        main = others[0];
-        remaining = others.slice(1);
-      }
       const next = new Project({
         ...current,
-        workspaceId: main,
-        workspaceIds: remaining.length ? remaining : undefined,
+        workspaceId: kept[0],
+        workspaceIds: kept.length > 1 ? kept.slice(1) : undefined,
         updatedAt: Date.now(),
       });
       const updated = await this.write(next, ...args);
@@ -955,6 +943,70 @@ export class ProjectService extends Service {
       return (await canonicalFolder(workspace.path)) ?? workspace.path;
     } catch {
       return undefined;
+    }
+  }
+
+  /** Whether two canonical folders are the same path. */
+  private sameFolder(left: string, right: string): boolean {
+    return sameOrInsideFolder(left, right) && sameOrInsideFolder(right, left);
+  }
+
+  /**
+   * Folders of a project that leave with `target`: the folder itself and every
+   * linked worktree whose main checkout is `target`.
+   * @param {string} target - workspace id that leaves.
+   * @param {Project} row - project that holds it.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<Set<string>>} workspace ids that leave.
+   * @private
+   */
+  private async leavingFolders(
+    target: string,
+    row: Project,
+    ...args: MaybeContextualArg<any>
+  ): Promise<Set<string>> {
+    const leaving = new Set<string>([target]);
+    const targetPath = await this.folderPath(target, ...args);
+    if (!targetPath) return leaving;
+    for (const folderId of this.folderIds(row)) {
+      if (leaving.has(folderId)) continue;
+      const folder = await this.folderPath(folderId, ...args);
+      if (!folder) continue;
+      const main = await mainCheckoutOf(folder);
+      if (!main) continue;
+      const canonicalMain = (await canonicalFolder(main)) ?? main;
+      if (this.sameFolder(canonicalMain, targetPath)) leaving.add(folderId);
+    }
+    return leaving;
+  }
+
+  /**
+   * Takes a folder, and its linked worktrees, out of every other project that
+   * holds it. The main folder gives its place to the next one, or there is none.
+   * @param {string} target - workspace id that moves.
+   * @param {string} keepProjectId - project id that keeps the folder.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @returns {Promise<void>} resolves after the writes.
+   * @private
+   */
+  private async detachFolder(
+    target: string,
+    keepProjectId: string,
+    ...args: MaybeContextualArg<any>
+  ): Promise<void> {
+    const rows = (await this.repo().select().execute(...args)) as Project[];
+    for (const row of rows) {
+      if (row.id === keepProjectId) continue;
+      if (!this.holds(this.view(row), target)) continue;
+      const leaving = await this.leavingFolders(target, row, ...args);
+      const kept = this.folderIds(row).filter((id) => !leaving.has(id));
+      const next = new Project({
+        ...row,
+        workspaceId: kept[0],
+        workspaceIds: kept.length > 1 ? kept.slice(1) : undefined,
+        updatedAt: Date.now(),
+      });
+      await this.write(next, ...args);
     }
   }
 

@@ -97,7 +97,7 @@ describe("harness server integration: the project suggested for a folder", () =>
     delete process.env.HARNESS__TOOLS__WORKSPACE_ROOT;
   });
 
-  it("the suggestion route answers the project of a folder and null when none", async () => {
+  it("[C1] the suggestion route answers the project of a folder and Default when none matches", async () => {
     const decaf = folder("one", "decaf");
     const inside = folder("one", "decaf", "lib");
     const outside = folder("one", "outside");
@@ -113,13 +113,32 @@ describe("harness server integration: the project suggested for a folder", () =>
     expect(suggested.status, suggested.text).toBe(200);
     expect(suggested.body).toEqual({ projectId: project.body.id, reason: "folder" });
 
-    const none = await call("GET", `/host/directory/project-suggest?path=${encodeURIComponent(outside)}`);
-    expect(none.status, none.text).toBe(200);
-    // An empty answer is the server's `null`: no suggestion.
-    expect(none.body ?? null).toBeNull();
+    const fallback = await call<{ projectId: string; reason: string }>(
+      "GET",
+      `/host/directory/project-suggest?path=${encodeURIComponent(outside)}`
+    );
+    expect(fallback.status, fallback.text).toBe(200);
+    expect(fallback.body).toEqual({ projectId: "default", reason: "default" });
   });
 
-  it("creation without a project applies the rule; No project and an explicit project are respected", async () => {
+  it("[C4] an archived Default answers null and a new folder stays without a project", async () => {
+    const archived = await call<ProjectView>("POST", "/projects/default/archive");
+    expect(archived.status, archived.text).toBe(201);
+    try {
+      const outside = folder("archived", "outside");
+      const suggestion = await call("GET", `/host/directory/project-suggest?path=${encodeURIComponent(outside)}`);
+      expect(suggestion.status, suggestion.text).toBe(200);
+      expect(suggestion.body ?? null).toBeNull();
+
+      const created = await createWorkspace({ path: folder("archived", "folder") });
+      expect(await projectsOf(created)).toEqual([]);
+    } finally {
+      const restored = await call<ProjectView>("POST", "/projects/default/restore");
+      expect(restored.status, restored.text).toBe(201);
+    }
+  });
+
+  it("[C5] creation without a project applies the rule; No project and an explicit project are respected", async () => {
     const decaf = folder("two", "decaf");
     const decafId = await createWorkspace({ path: decaf, projectId: null });
     const project = await call<ProjectView>("POST", "/projects", {
@@ -139,6 +158,52 @@ describe("harness server integration: the project suggested for a folder", () =>
     expect((await projectsOf(explicit)).map((entry) => entry.id)).toEqual([project.body.id]);
     const detail = await call<ProjectView>("GET", `/projects/${project.body.id}`);
     expect(detail.body.workspaceIds).toEqual([decafId, byRule, explicit]);
+
+    const unmatched = await createWorkspace({ path: folder("two", "free") });
+    expect((await projectsOf(unmatched)).map((entry) => entry.id)).toEqual(["default"]);
+  });
+
+  it("[C13] creating from onboarding without projectId leaves an unmatched folder in Default", async () => {
+    const workspaceId = await createWorkspace({ path: folder("onboarding", "folder") });
+    expect((await projectsOf(workspaceId)).map((entry) => entry.id)).toEqual(["default"]);
+  });
+
+  it("[C14] the new-project window moves a folder taken from another project with no error", async () => {
+    const decaf = folder("four", "decaf");
+    const decafId = await createWorkspace({ path: decaf, projectId: null });
+    const project = await call<ProjectView>("POST", "/projects", {
+      name: "Decaf",
+      key: "DEC4",
+      workspaceId: decafId,
+    });
+    expect(project.status, project.text).toBe(201);
+
+    const forNewProject = await createWorkspace({ path: folder("four", "decaf", "fresh"), projectId: null });
+    const created = await call<ProjectView>("POST", "/projects", {
+      name: "Fresh",
+      key: "FRSH",
+      workspaceIds: [forNewProject],
+    });
+    expect(created.status, created.text).toBe(201);
+    expect(created.body.workspaceIds).toEqual([forNewProject]);
+
+    const taken = await call<ProjectView>("POST", "/projects", {
+      name: "Second",
+      key: "SND",
+      workspaceIds: [decafId],
+    });
+    expect(taken.status, taken.text).toBe(201);
+    expect(taken.body.workspaceIds).toEqual([decafId]);
+    const former = await call<ProjectView>("GET", `/projects/${project.body.id}`);
+    expect(former.body.workspaceIds).toEqual([]);
+    expect((await projectsOf(decafId)).map((entry) => entry.id)).toEqual([taken.body.id]);
+
+    const forSettings = await createWorkspace({ path: folder("four", "decaf", "settings"), projectId: project.body.id });
+    const added = await call<ProjectView>("POST", `/projects/${project.body.id}/workspaces`, {
+      workspaceId: forSettings,
+    });
+    expect(added.status, added.text).toBe(201);
+    expect(added.body.workspaceIds).toContain(forSettings);
   });
 
   it("an existing workspace is never moved by the rule", async () => {
@@ -158,32 +223,5 @@ describe("harness server integration: the project suggested for a folder", () =>
     expect(again.status, again.text).toBe(201);
     expect(again.body.created).toBe(false);
     expect(await projectsOf(existing)).toEqual([]);
-  });
-
-  it("the projects page and project settings flows add their folder with no 409", async () => {
-    const decaf = folder("four", "decaf");
-    const decafId = await createWorkspace({ path: decaf, projectId: null });
-    const project = await call<ProjectView>("POST", "/projects", {
-      name: "Decaf",
-      key: "DEC4",
-      workspaceId: decafId,
-    });
-    expect(project.status, project.text).toBe(201);
-
-    const forNewProject = await createWorkspace({ path: folder("four", "decaf", "fresh"), projectId: null });
-    const created = await call<ProjectView>("POST", "/projects", {
-      name: "Fresh",
-      key: "FRSH",
-      workspaceIds: [forNewProject],
-    });
-    expect(created.status, created.text).toBe(201);
-    expect(created.body.workspaceIds).toEqual([forNewProject]);
-
-    const forSettings = await createWorkspace({ path: folder("four", "decaf", "settings"), projectId: project.body.id });
-    const added = await call<ProjectView>("POST", `/projects/${project.body.id}/workspaces`, {
-      workspaceId: forSettings,
-    });
-    expect(added.status, added.text).toBe(201);
-    expect(added.body.workspaceIds).toContain(forSettings);
   });
 });

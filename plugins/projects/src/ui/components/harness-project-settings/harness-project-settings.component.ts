@@ -530,14 +530,14 @@ export class HarnessProjectSettings implements IDecafComponent {
       });
   }
 
-  /** Adds a registered folder; a folder of another project is asked before moving. */
-  addFolderWorkspace(workspaceId: string, move = false): void {
+  /** Adds a registered folder; a folder of another project moves here with no question. */
+  addFolderWorkspace(workspaceId: string): void {
     const id = this.detailId();
     if (!id || !workspaceId || this.locked() || this.folderBusy()) return;
     this.folderBusy.set(workspaceId);
     this.foldersError.set(null);
     this.api
-      .addProjectWorkspace(id, workspaceId, move)
+      .addProjectWorkspace(id, workspaceId)
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
         next: () => {
@@ -546,14 +546,8 @@ export class HarnessProjectSettings implements IDecafComponent {
           this.loadDetail(id);
         },
         error: (error: unknown) => {
-          const message = harnessErrorMessage(error);
-          if (!move && this.statusOf(error) === 409 && /belongs to the project/i.test(message)) {
-            this.folderBusy.set(null);
-            void this.askMoveFolder(workspaceId, message);
-            return;
-          }
           this.folderBusy.set(null);
-          this.cardError(this.foldersError, error, message);
+          this.cardError(this.foldersError, error, harnessErrorMessage(error));
         },
       });
   }
@@ -905,15 +899,6 @@ export class HarnessProjectSettings implements IDecafComponent {
     const billingCode = norm(this.billingCode());
     if (billingCode !== norm(base.billingCode)) body.billingCode = billingCode;
     return body;
-  }
-
-  private async askMoveFolder(workspaceId: string, message: string): Promise<void> {
-    const name = /belongs to the project "([^"]+)"/.exec(message)?.[1] ?? "";
-    const confirmed = await this.confirm(
-      this.translate.instant("harness.projects.folder.move"),
-      this.translate.instant("harness.projects.folder.moveConfirm", { name })
-    );
-    if (confirmed) this.addFolderWorkspace(workspaceId, true);
   }
 
   private async confirm(title: string, message: string): Promise<boolean> {

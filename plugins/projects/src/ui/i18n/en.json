@@ -192,9 +192,7 @@
       "folder": {
         "add": "Add folder",
         "disk": "Folder on this computer",
-        "remove": "Take out {name}",
-        "moveConfirm": "This folder belongs to the project {name}. Move it to this one?",
-        "move": "Move"
+        "remove": "Take out {name}"
       },
       "archive": {
         "title": "Archive {name}",

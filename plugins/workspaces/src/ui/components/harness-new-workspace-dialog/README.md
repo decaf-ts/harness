@@ -32,17 +32,22 @@ chooser, and the `POST /workspaces` call. Hosts only open it and react to the re
 
 ## API flow
 
-Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). The shared folder
+Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). Opening preselects Default
+(`id: "default"`, under its present name) when the catalog has it not archived; an archived
+Default or an unreadable catalog leaves "No project". The shared folder
 field reads the host directory routes (`hostDirectoryList`, `hostDirectoryCreate`,
 `hostDirectoryPickAvailable`, `hostDirectoryPick`). When the path is committed (typed and left, or
 chosen from the tree or the chooser) the dialog calls `projectSuggestion(path)`
 (`GET /host/directory/project-suggest`), fills the project select with the suggested project
 unless the person already chose one by hand, and shows under the select why: "Its folder is inside
-{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A late
-answer for an older path is dropped and a failed request changes nothing. The dialog writes through
-`createWorkspace({ path, title?, projectId })`: it always names the project choice, with
-`projectId: null` for "No project", and Create waits for no suggestion. A create failure stays in
-the dialog as `role="alert"` text.
+{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A
+`default` suggestion selects Default with no reason line. A late answer for an older path is
+dropped; a later folder with no match, a `null` answer or a failed request returns the select to
+Default unless a project was chosen by hand. The dialog writes through `createWorkspace({ path,
+title?, projectId? })`: `projectId` is sent only when the person chose a project by hand (`null`
+for "No project") or a `folder` or `repository` suggestion is shown; otherwise it is omitted and
+the server applies the rule. Create waits for no suggestion. A create failure stays in the dialog
+as `role="alert"` text.
 
 ## Behaviour contracts (do not regress)
 
@@ -62,8 +67,12 @@ the dialog as `role="alert"` text.
   from closing when an inner list is open.
 - The project suggestion fills the select only while the person has not picked a project by hand
   (`handleProjectChange`); after a manual choice no suggestion request is made and the suggestion
-  line is cleared. A later path with no suggestion clears the line and goes back to "No project"
-  when the selection came from a suggestion.
+  line is cleared. A later path with no suggestion (or a failed request) clears the line and goes
+  back to Default when the selection came from a suggestion.
+- Default is preselected from the catalog only when its id is `default` and it is not archived.
+  Create omits `projectId` unless the project was chosen by hand or a `folder`/`repository`
+  suggestion is shown; a `default` suggestion or the early selection omits it so the server
+  applies the rule.
 
 ## Styling
 

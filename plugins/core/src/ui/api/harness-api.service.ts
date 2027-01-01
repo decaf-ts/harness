@@ -1272,18 +1272,17 @@ export class HarnessUiApi {
 
   /**
    * @description Add a folder to a project
-   * @summary Calls `POST /projects/:id/workspaces`; with `move` the folder leaves the project that has it.
+   * @summary Calls `POST /projects/:id/workspaces`; a folder held by another project moves here.
    * @param {string} id - project id.
    * @param {string} workspaceId - workspace id to add.
-   * @param {boolean} [move] - when true, the folder leaves another project that has it.
    * @return {Observable<ProjectView>} the updated project.
    * @method
    * @memberOf HarnessUiApi
    */
-  addProjectWorkspace(id: string, workspaceId: string, move?: boolean): Observable<ProjectView> {
+  addProjectWorkspace(id: string, workspaceId: string): Observable<ProjectView> {
     return this.http.post<ProjectView>(
       this.url(`/projects/${encodeURIComponent(id)}/workspaces`),
-      move === undefined ? { workspaceId } : { workspaceId, move }
+      { workspaceId }
     );
   }
 
@@ -1380,8 +1379,8 @@ export class HarnessUiApi {
   /**
    * @description The project the server suggests for a folder path.
    * @summary Calls `GET /host/directory/project-suggest` with the folder `path`;
-   * answers `{ projectId, reason }` (`reason` `folder` or `repository`), or
-   * `null` when the server suggests no project.
+   * answers `{ projectId, reason }` (`reason` `folder`, `repository` or
+   * `default`), or `null` when Default is archived or missing.
    * @param {string} path - folder path on disk.
    * @return {Observable<ProjectSuggestion | null>} the suggested project, or `null`.
    * @method

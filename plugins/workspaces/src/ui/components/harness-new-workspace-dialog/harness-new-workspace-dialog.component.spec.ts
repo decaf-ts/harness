@@ -160,7 +160,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     clickTestId(fixture, 'new-workspace-submit');
     await settle(fixture);
 
-    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', title: 'New one', projectId: null });
+    expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', title: 'New one' });
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
     expect(emitted).toEqual([created]);
     expect(fixture.componentInstance.open()).toBe(false);
@@ -214,11 +214,11 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(fixture.componentInstance.open()).toBe(true);
   });
 
-  it('names the selected project in the create request', () => {
+  it('[C11] names a project chosen by hand in the create request', () => {
     api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-9' }), created: true }));
     const fixture = mount();
     fixture.componentInstance.newPath.set('/work/new');
-    fixture.componentInstance.newProjectId.set('p1');
+    fixture.componentInstance.handleProjectChange('p1');
     fixture.componentInstance.handleSubmit();
     expect(api.createWorkspace).toHaveBeenCalledWith({ path: '/work/new', projectId: 'p1' });
     expect(api.assignProjectWorkspace).not.toHaveBeenCalled();
@@ -474,6 +474,127 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.componentRef.setInput('enableDarkMode', false);
     fixture.detectChanges();
     expect(host.classList.contains(AngularEngineKeys.DARK_PALETTE_CLASS)).toBe(false);
+  });
+
+  it('[C8] preselects Default under its present name when the catalog has it not archived', async () => {
+    api.projects.mockReturnValue(
+      of([
+        projectView({ id: 'default', name: 'House', key: 'HOME' }),
+        projectView({ id: 'p1', name: 'Alpha', key: 'ALP' }),
+      ])
+    );
+    const fixture = mount();
+    await settle(fixture);
+    expect(fixture.componentInstance.projectOptions()).toContainEqual({ value: 'default', text: 'House (HOME)' });
+    expect(fixture.componentInstance.newProjectId()).toBe('default');
+    expect(byTestId(fixture, 'new-workspace-project')?.textContent).toContain('House (HOME)');
+  });
+
+  it('[C9] shows a default suggestion as Default with no reason line', async () => {
+    api.projects.mockReturnValue(of([projectView({ id: 'default', name: 'Default', key: 'DEFAULT' })]));
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'default', reason: 'default' }));
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handlePathCommit('/work/free');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('default');
+    expect(byTestId(fixture, 'new-workspace-project-note')).toBeNull();
+  });
+
+  it('[C10] returns to Default on a later folder with no match or a failed request, unless chosen by hand', async () => {
+    api.projects.mockReturnValue(
+      of([
+        projectView({ id: 'default', name: 'Default', key: 'DEFAULT' }),
+        projectView({ id: 'p1', name: 'Decaf', key: 'DEC' }),
+      ])
+    );
+    const answers = [
+      of({ projectId: 'p1' as const, reason: 'folder' as const }),
+      of(null),
+      of({ projectId: 'p1' as const, reason: 'folder' as const }),
+      throwError(() => new Error('offline')),
+    ];
+    api.projectSuggestion.mockImplementation(() => answers.shift()!);
+    const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('p1');
+    expect(byTestId(fixture, 'new-workspace-project-note')).not.toBeNull();
+
+    fixture.componentInstance.handlePathCommit('/work/free');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('default');
+    expect(byTestId(fixture, 'new-workspace-project-note')).toBeNull();
+
+    fixture.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('p1');
+    fixture.componentInstance.handlePathCommit('/work/failed');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('default');
+
+    fixture.componentInstance.handleProjectChange('p1');
+    fixture.componentInstance.handlePathCommit('/work/after-hand');
+    await settle(fixture);
+    expect(fixture.componentInstance.newProjectId()).toBe('p1');
+  });
+
+  it('[C11] sends projectId only for a hand choice or a folder/repository suggestion and omits it before the suggestion arrives', async () => {
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-9' }), created: true }));
+    api.projects.mockReturnValue(
+      of([
+        projectView({ id: 'default', name: 'Default', key: 'DEFAULT' }),
+        projectView({ id: 'p1', name: 'Decaf', key: 'DEC' }),
+      ])
+    );
+    const pending = new Subject<{ projectId: string; reason: 'folder' } | null>();
+    api.projectSuggestion.mockReturnValue(pending.asObservable());
+
+    const early = mount();
+    await settle(early);
+    expect(early.componentInstance.newProjectId()).toBe('default');
+    early.componentInstance.newPath.set('/work/early');
+    early.componentInstance.handlePathCommit('/work/early');
+    early.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenLastCalledWith({ path: '/work/early' });
+
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'p1', reason: 'folder' }));
+    const suggested = mount();
+    await settle(suggested);
+    suggested.componentInstance.newPath.set('/work/decaf/lib');
+    suggested.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(suggested);
+    suggested.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenLastCalledWith({ path: '/work/decaf/lib', projectId: 'p1' });
+
+    const manual = mount();
+    await settle(manual);
+    manual.componentInstance.handleProjectChange('');
+    manual.componentInstance.newPath.set('/work/none');
+    manual.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenLastCalledWith({ path: '/work/none', projectId: null });
+  });
+
+  it('[C12] shows No project when Default is archived or the catalog fails, and Create still registers', () => {
+    api.createWorkspace.mockReturnValue(of({ workspace: workspaceView({ workspaceId: 'ws-9' }), created: true }));
+    api.projects.mockReturnValue(
+      of([projectView({ id: 'default', name: 'Default', key: 'DEFAULT', archivedAt: 1000 })])
+    );
+    const archived = mount();
+    expect(archived.componentInstance.newProjectId()).toBe('');
+    expect(byTestId(archived, 'new-workspace-project')?.textContent).toContain('No project');
+    archived.componentInstance.newPath.set('/work/new');
+    archived.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenLastCalledWith({ path: '/work/new' });
+
+    api.projects.mockReturnValue(throwError(() => new Error('offline')));
+    const failed = mount();
+    expect(failed.componentInstance.newProjectId()).toBe('');
+    expect(byTestId(failed, 'new-workspace-project')?.textContent).toContain('No project');
+    failed.componentInstance.newPath.set('/work/again');
+    failed.componentInstance.handleSubmit();
+    expect(api.createWorkspace).toHaveBeenLastCalledWith({ path: '/work/again' });
   });
 
   function buttonOf(fixture: ComponentFixture<DcfHarnessNewWorkspaceDialogComponent>, selector: string): HTMLButtonElement {

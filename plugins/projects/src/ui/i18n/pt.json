@@ -192,9 +192,7 @@
       "folder": {
         "add": "Adicionar pasta",
         "disk": "Pasta neste computador",
-        "remove": "Retirar {name}",
-        "moveConfirm": "Esta pasta pertence ao projeto {name}. Mover para este?",
-        "move": "Mover"
+        "remove": "Retirar {name}"
       },
       "archive": {
         "title": "Arquivar {name}",

@@ -313,7 +313,7 @@ describe("HarnessProjectSettings", () => {
     expect(input(fixture, "settings-key-input").value).toBe("NEW");
   });
 
-  it("adds, takes out and moves a folder, asking before a move", async () => {
+  it("[C14] adds, takes out and moves a folder with no question and shows it in the project", async () => {
     current = detail({
       folderList: [
         { id: "ws-1", title: "Main workspace", path: "/main", main: true, missing: false },
@@ -321,13 +321,17 @@ describe("HarnessProjectSettings", () => {
       ],
     });
     api.removeProjectWorkspace.mockReturnValue(of(projectView({ id: "p1", name: "Alpha", key: "ALP" })));
-    api.addProjectWorkspace.mockReturnValueOnce(
-      throwError(() => ({
-        status: 409,
-        error: 'The folder "Third workspace" belongs to the project "Other project"',
-      }))
-    );
-    api.addProjectWorkspace.mockReturnValue(of(projectView({ id: "p1", name: "Alpha", key: "ALP" })));
+    api.addProjectWorkspace.mockImplementation(() => {
+      current = detail({
+        folders: 3,
+        folderList: [
+          { id: "ws-1", title: "Main workspace", path: "/main", main: true, missing: false },
+          { id: "ws-2", title: "Scratch workspace", path: "/scratch", main: false, missing: false },
+          { id: "ws-3", title: "Third workspace", path: "/third", main: false, missing: false },
+        ],
+      });
+      return of(projectView({ id: "p1", name: "Alpha", key: "ALP" }));
+    });
     const fixture = mount();
 
     button(fixture, "settings-folder-remove-ws-2").click();
@@ -343,14 +347,13 @@ describe("HarnessProjectSettings", () => {
     option!.click();
     fixture.detectChanges();
 
-    await vi.waitFor(() => expect(presentModalConfirm).toHaveBeenCalledTimes(1));
-    const options = presentModalConfirm.mock.calls[0][0] as { title: string; message: string };
-    expect(options.title).toBe("harness.projects.folder.move");
-    expect(options.message).toContain("harness.projects.folder.moveConfirm");
-    expect(options.message).toContain("name=Other project");
-    await vi.waitFor(() =>
-      expect(api.addProjectWorkspace).toHaveBeenLastCalledWith("p1", "ws-3", true)
-    );
+    await vi.waitFor(() => expect(api.addProjectWorkspace).toHaveBeenLastCalledWith("p1", "ws-3"));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId(fixture, "settings-folder-row-ws-3")).not.toBeNull();
+    });
+    expect(presentModalConfirm).not.toHaveBeenCalled();
+    expect(byTestId(fixture, "settings-folders-error")).toBeNull();
   });
 
   it("saves and clears the defaults", () => {

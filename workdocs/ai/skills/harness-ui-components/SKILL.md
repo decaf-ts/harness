@@ -148,4 +148,4 @@ Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts
 - The spec ran: check its name in the output of `npm run test:frontend`.
 - Frontend typecheck and `npm run lint` pass.
 - Looked at in the running application, light and dark, wide and 390 px; report it in words and delete the screenshot.
-- A page that needs a workspace while none exists draws `ngx-decaf-harness-workspaces-first` (`plugins/workspaces/src/ui/components/first`), which opens the new-workspace dialog at once; the Orchestration entry uses it.
+- A page that needs a workspace while none exists draws `ngx-decaf-harness-workspaces-first` (`plugins/workspaces/src/ui/components/first`), which opens the new-workspace dialog at once (the dialog preselects Default unless the catalog has it archived, and omits `projectId` on Create unless the person chose a project or a `folder`/`repository` suggestion is shown; `plugins/workspaces/src/ui/components/harness-new-workspace-dialog/README.md`); the Orchestration entry uses it.
