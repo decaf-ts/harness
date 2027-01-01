@@ -1,7 +1,7 @@
 # Prompt Studio completions verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at d60a1c7f9 (HEAD 8acb5819e differs by the proofs commit only)
+**Verdict**: PASS
+**Proofs**: `proofs.md` at 6d4312500 (HEAD c3c66185e adds the proofs commit)
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -24,7 +24,7 @@
 | C14 | `fragments.component.spec.ts` `[C14]` | yes - but no overlapping or short value, see finding 6 |
 | C15 | `prompt-dialog.component.spec.ts` `[C15]` (2 tests) | yes |
 | C16 | `variant-bar.component.spec.ts` `[C16] the variant menu offers History` | yes |
-| C17 | `version-history.component.spec.ts` `[C17]` | no - asserts the diff element exists, not which previous/current texts it compares |
+| C17 | `version-history.component.spec.ts` `[C17]` | yes - re-check: asserts `previous`/`current` of both diffs |
 | C18 | `prompt-studio-completions.test.ts` `[C18] ...` | yes |
 | C19 | `prompt-studio-completions.test.ts` `[C19] ...` | yes |
 | C20 | `prompt-studio-completions.test.ts` `[C20] ...` | yes |
@@ -52,13 +52,13 @@
 | C42 | `PromptStudioPage.spec.ts` `[C42]` | yes |
 | C43 | `completion-card.component.spec.ts` `[C43]` | yes |
 | C44 | `PromptStudioPage.spec.ts` `[C44]` | yes |
-| C45 | `details.component.spec.ts` `[C45]` | no - sets totalCompletions=5 and costs as inputs; nothing archived is involved, and no server test asserts `costs` include archived rows |
+| C45 | `details.component.spec.ts` `[C45]` | yes - re-check: backend `[C45]` sums archived rows in `costs`, beside the Details spec |
 | C46 | `prompt-studio-completions.test.ts` `[C46] ...` | yes |
 | C47 | `prompt-studio-completions.test.ts` `[C47] ...` | yes |
-| C48 | `prompt-studio-completions.test.ts` `[C48]` | no - the "open page re-reads" half is the test's own observer; no page spec proves ratings are re-read on an update |
+| C48 | `prompt-studio-completions.test.ts` `[C48]` | yes - re-check: page spec `[C48]` proves the re-read of completions and ratings |
 | C49 | `prompt-studio-search-perf.test.ts` `[C49]` | yes |
 | C50 | `own-texts.test.ts` `has a text that is not blank for every key` / `under a key built from parts` | yes |
-| C51 | shell `test -s` + `grep -q rating` | no - `grep rating` does not check the plugin README names fragments, prompt-dialog, version-history (it does, read by hand) |
+| C51 | shell `test -s` + `grep -q rating` | no (minor) - proof line in `checks.md` is unchanged (`grep rating`); claim is true, names verified by hand |
 | C52 | `plugin-structure.test.ts`, `settings-layouts.test.ts`, `tags-held.test.ts` | yes |
 
 ## Findings
@@ -89,3 +89,13 @@ Rating set, clear, colour edge and variant bars; failing rating and archive show
 ## Not checked
 
 Proofs not rerun. Dataset variant batches, JSON output and light theme in the real app, limited device and 401 in the walk, clipboard in the real browser, screen reader.
+
+## Re-check after fixes (740afc145..6d4312500)
+
+Findings 1-9 no longer reproduce in the real app: late search answer dropped; emptied page 2 falls back to page 1 after archive and delete; distinct block names in the trail; highlight clears on variant switch; variable "a" marked once; all-archived text and button; 390 px card has no clipped control; dialog wraps. Finding 3 is held by `[finding 3]` (same forced interleave). Regressions of the lock: run with concurrent rating and archive, cancel, delete, delete-all and variant batch all finished.
+
+## Minor, not blocking
+
+- A list update arriving while "Older" (or a filter change) is in flight supersedes it: delayed page-2 answer plus a rating from elsewhere leaves "Page 1 of 2"; pressing again works. `ui/components/workspace/completions.ts` `load()` (the update reloads with the not yet updated `page`).
+- C51 proof still greps only "rating" (`checks.md`).
+- Default fragment names are frozen in English ("Variant 1"), while the pt editor shows "Variante 1" (from code, not walked). `shared/compose.ts` `defaultVariantName`.
