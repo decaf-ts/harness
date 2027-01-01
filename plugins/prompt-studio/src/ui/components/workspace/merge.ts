@@ -5,7 +5,8 @@
  * @summary Blocks and variants merge by id; texts and variables merge by key. A side that did
  * not change an item takes the other side's add, delete or edit. When both sides changed the same
  * item the local side wins, so typed text (AC 11) is never lost, and an item another client added
- * is never deleted by a tab that never saw it.
+ * is never deleted by a tab that never saw it. A block or variant deleted on one side and edited
+ * on the other, its variant text included, is kept with the edit in both directions.
  */
 import type {
   PromptStudioBlock,
@@ -24,7 +25,8 @@ export interface PromptStudioDocumentParts {
 /**
  * @description Merge the local draft over a server view using the last saved snapshot as base.
  * @summary A side that did not change an item takes the other side's add, delete or edit; both
- * changed the same item means the local side wins.
+ * changed the same item means the local side wins; a block or variant (or its text) edited on one
+ * side and deleted on the other is kept with the edit, in both directions.
  * @param {PromptStudioDocumentParts} base - last document confirmed by the server.
  * @param {PromptStudioDocumentParts} local - current local draft.
  * @param {PromptStudioDocumentParts} server - document received from the server.
@@ -36,9 +38,20 @@ export function mergePromptDocument(
   local: PromptStudioDocumentParts,
   server: PromptStudioDocumentParts
 ): PromptStudioDocumentParts {
+  const baseTexts = base.texts ?? {};
+  const localTexts = local.texts ?? {};
+  const serverTexts = server.texts ?? {};
+  const messages = mergeMessages(
+    base.messages ?? [],
+    local.messages ?? [],
+    server.messages ?? [],
+    baseTexts,
+    localTexts,
+    serverTexts
+  );
   return {
-    messages: mergeMessages(base.messages ?? [], local.messages ?? [], server.messages ?? []),
-    texts: mergeRecord(base.texts ?? {}, local.texts ?? {}, server.texts ?? {}),
+    messages,
+    texts: mergeTexts(baseTexts, localTexts, serverTexts, variantIdsOf(messages)),
     variables: mergeRecord(base.variables ?? {}, local.variables ?? {}, server.variables ?? {}),
   };
 }
@@ -48,6 +61,18 @@ function pick<T>(base: T | undefined, local: T | undefined, server: T | undefine
   const localChanged = !sameValue(local, base);
   if (!localChanged) return sameValue(server, base) ? base : server;
   return local;
+}
+
+/** Variant ids of the text blocks present in a merged message list. */
+function variantIdsOf(messages: readonly PromptStudioMessage[]): Set<string> {
+  const ids = new Set<string>();
+  for (const message of messages) {
+    for (const block of message.blocks ?? []) {
+      if (block.kind !== "text") continue;
+      for (const variant of block.variants ?? []) ids.add(variant.id);
+    }
+  }
+  return ids;
 }
 
 /** Deep equality for the plain JSON shapes of a prompt document. */
@@ -105,6 +130,66 @@ function mergeRecord(
   return out;
 }
 
+/**
+ * Merge of the variant texts. Only variants present in the merged messages keep a text: a text
+ * whose variant or block is gone is dropped, and a text whose side deleted it while the merged
+ * document still keeps the variant takes the other side's text (its edit included).
+ */
+function mergeTexts(
+  base: Readonly<Record<string, string>>,
+  local: Readonly<Record<string, string>>,
+  server: Readonly<Record<string, string>>,
+  variantIds: ReadonlySet<string>
+): Record<string, string> {
+  const out: Record<string, string> = {};
+  const names = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(server)]);
+  for (const name of names) {
+    if (!variantIds.has(name)) continue;
+    const localHas = hasOwn(local, name);
+    const serverHas = hasOwn(server, name);
+    if (!localHas && !serverHas) continue;
+    const value =
+      localHas && serverHas
+        ? pick(hasOwn(base, name) ? base[name] : undefined, local[name], server[name])
+        : localHas
+          ? local[name]
+          : server[name];
+    if (value !== undefined) setOwnProperty(out, name, value);
+  }
+  return out;
+}
+
+/** Text stored for a variant id, or `undefined` when the map has no entry for it. */
+function textOf(texts: Readonly<Record<string, string>>, id: string): string | undefined {
+  return hasOwn(texts, id) ? texts[id] : undefined;
+}
+
+/** Whether a side changed a variant: its fields or the text stored under its id. */
+function variantChanged(
+  variant: PromptStudioVariant | undefined,
+  base: PromptStudioVariant | undefined,
+  texts: Readonly<Record<string, string>>,
+  baseTexts: Readonly<Record<string, string>>
+): boolean {
+  if (!sameValue(variant, base)) return true;
+  if (!variant) return false;
+  return !sameValue(textOf(texts, variant.id), textOf(baseTexts, variant.id));
+}
+
+/** Whether a side changed a block: its fields, its variants or the text of any of its variants. */
+function blockChanged(
+  block: PromptStudioBlock | undefined,
+  base: PromptStudioBlock | undefined,
+  texts: Readonly<Record<string, string>>,
+  baseTexts: Readonly<Record<string, string>>
+): boolean {
+  if (!sameValue(block, base)) return true;
+  if (!block) return false;
+  return (block.variants ?? []).some(
+    (variant) => !sameValue(textOf(texts, variant.id), textOf(baseTexts, variant.id))
+  );
+}
+
 /** Messages of a role in one message list. */
 function blocksOf(messages: readonly PromptStudioMessage[], role: string): PromptStudioBlock[] {
   return messages.find((message) => message.role === role)?.blocks ?? [];
@@ -114,7 +199,10 @@ function blocksOf(messages: readonly PromptStudioMessage[], role: string): Promp
 function mergeMessages(
   base: readonly PromptStudioMessage[],
   local: readonly PromptStudioMessage[],
-  server: readonly PromptStudioMessage[]
+  server: readonly PromptStudioMessage[],
+  baseTexts: Readonly<Record<string, string>>,
+  localTexts: Readonly<Record<string, string>>,
+  serverTexts: Readonly<Record<string, string>>
 ): PromptStudioMessage[] {
   const roles: PromptStudioMessage["role"][] = [];
   for (const message of [...local, ...server, ...base]) {
@@ -122,7 +210,12 @@ function mergeMessages(
   }
   return roles.map((role) => ({
     role,
-    blocks: mergeList(blocksOf(base, role), blocksOf(local, role), blocksOf(server, role), mergeBlock),
+    blocks: mergeList(
+      blocksOf(base, role),
+      blocksOf(local, role),
+      blocksOf(server, role),
+      (b, l, s) => mergeBlock(b, l, s, baseTexts, localTexts, serverTexts)
+    ),
   }));
 }
 
@@ -231,19 +324,28 @@ function mergeOrder(
   return order;
 }
 
-/** Merge of one block: presence, fields and nested variants. */
+/**
+ * Merge of one block: presence, fields and nested variants. Its variants' texts count as part of
+ * the block, so an edit to a text against a delete of the block on the other side keeps the block
+ * and the edit, in both directions.
+ */
 function mergeBlock(
   base: PromptStudioBlock | undefined,
   local: PromptStudioBlock | undefined,
-  server: PromptStudioBlock | undefined
+  server: PromptStudioBlock | undefined,
+  baseTexts: Readonly<Record<string, string>>,
+  localTexts: Readonly<Record<string, string>>,
+  serverTexts: Readonly<Record<string, string>>
 ): PromptStudioBlock | undefined {
-  const localChanged = !sameValue(local, base);
-  const serverChanged = !sameValue(server, base);
+  const localChanged = blockChanged(local, base, localTexts, baseTexts);
+  const serverChanged = blockChanged(server, base, serverTexts, baseTexts);
   if (!localChanged && !serverChanged) return base ? cloneBlock(base) : undefined;
   if (localChanged && !serverChanged) return local ? cloneBlock(local) : undefined;
   if (!localChanged && serverChanged) return server ? cloneBlock(server) : undefined;
-  if (!local) return undefined;
-  if (!server || !base) return cloneBlock(local);
+  if (!local && !server) return undefined;
+  if (!local) return cloneBlock(server!);
+  if (!server) return cloneBlock(local);
+  if (!base) return cloneBlock(local);
   const merged: Record<string, unknown> = {};
   const keys = new Set([...Object.keys(base), ...Object.keys(local), ...Object.keys(server)]);
   for (const key of keys) {
@@ -255,7 +357,9 @@ function mergeBlock(
     );
     if (value !== undefined) merged[key] = value;
   }
-  const variants = mergeList(base.variants ?? [], local.variants ?? [], server.variants ?? [], mergeVariant);
+  const variants = mergeList(base.variants ?? [], local.variants ?? [], server.variants ?? [], (b, l, s) =>
+    mergeVariant(b, l, s, baseTexts, localTexts, serverTexts)
+  );
   merged["variants"] = variants;
   const currentActive = merged["activeId"];
   const activeId =
@@ -266,19 +370,28 @@ function mergeBlock(
   return merged as unknown as PromptStudioBlock;
 }
 
-/** Merge of one variant: presence and fields. */
+/**
+ * Merge of one variant: presence and fields. The text stored under its id counts as part of it,
+ * so an edited text against a delete of the variant on the other side keeps the variant with the
+ * edit, in both directions.
+ */
 function mergeVariant(
   base: PromptStudioVariant | undefined,
   local: PromptStudioVariant | undefined,
-  server: PromptStudioVariant | undefined
+  server: PromptStudioVariant | undefined,
+  baseTexts: Readonly<Record<string, string>>,
+  localTexts: Readonly<Record<string, string>>,
+  serverTexts: Readonly<Record<string, string>>
 ): PromptStudioVariant | undefined {
-  const localChanged = !sameValue(local, base);
-  const serverChanged = !sameValue(server, base);
+  const localChanged = variantChanged(local, base, localTexts, baseTexts);
+  const serverChanged = variantChanged(server, base, serverTexts, baseTexts);
   if (!localChanged && !serverChanged) return base ? { ...base } : undefined;
   if (localChanged && !serverChanged) return local ? { ...local } : undefined;
   if (!localChanged && serverChanged) return server ? { ...server } : undefined;
-  if (!local) return undefined;
-  if (!server || !base) return { ...local };
+  if (!local && !server) return undefined;
+  if (!local) return { ...server! };
+  if (!server) return { ...local };
+  if (!base) return { ...local };
   const name = pick(base.name, local.name, server.name);
   const merged: PromptStudioVariant = { ...local };
   if (name === undefined) delete merged.name;

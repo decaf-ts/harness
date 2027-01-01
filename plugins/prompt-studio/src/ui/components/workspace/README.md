@@ -24,7 +24,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   goes through the draft and autosaves by itself in the same serialized queue; typed text saves on
   Ctrl/Cmd+Enter, leaving the dirty editor (blur) and Save. A document save sends `messages` of the
   draft, the `texts` of the variants those messages hold and the prompt `variables` with the draft
-  revision in one PATCH, so a variant added locally is never refused as unknown.
+  revision in one PATCH, so a variant added locally is never refused as unknown. A document save is
+  built from the current draft when the request is sent, not when it is queued, so a save queued
+  behind a `409` reload carries the merged document and the reloaded revision.
 - Prompt variables follow the server answer (a saved `{{name}}` joins with `""`, an unused one
   drops, a name the project defines does not join) unless that name was edited locally since the
   request was sent. A server answer or reload (409, prompt menu) updates the last confirmed
@@ -70,9 +72,10 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   server-confirmed snapshot, local draft, server view, keyed by block and variant id and by text and
   variable name. A side that did not change an item takes the other side's add, delete or edit;
   both changed the same item means local wins (typed text is kept, AC 11), and a block another tab
-  added is never deleted by a tab that never saw it. The screen shows the merged document, notices
-  the stale save, and a structural edit refused with 409 is retried once at the merged revision; a
-  text-only save is not retried.
+  added is never deleted by a tab that never saw it. A block or variant edited on one side
+  (including the text of a variant) and deleted on the other is kept with the edit, both directions.
+  The screen shows the merged document, notices the stale save, and a structural edit refused with
+  409 is retried once at the merged revision; a text-only save is not retried.
 - Preview, block highlight and the model bar resolve variables with `resolveVariables`: a non-empty
   prompt value wins over the project value, and an empty prompt value counts as unset when the
   project defines the name (AC 31, AC 22).

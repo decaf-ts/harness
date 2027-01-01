@@ -11,7 +11,9 @@
  * and a server answer or reload never drops a local change. The draft also remembers the last
  * server-confirmed document, so the dirty variants it publishes are local edits, never a copy of
  * the same value on both sides. One PATCH per prompt runs at a time addressed to that prompt id
- * with its latest revision. A `409` stale revision reloads the prompt and keeps the local changes.
+ * with its latest revision; a document save reads the current draft when the request is sent, so a
+ * save queued behind a `409` reload carries the merged document. A `409` stale revision reloads the
+ * prompt and keeps the local changes.
  * Opening another prompt flushes pending text first. The workspace follows the address
  * (`/studio/prompts/:promptId`) on every navigation, so what is shown always matches the URL and
  * only one workspace stays mounted. An unknown or deleted prompt shows a not-found state with the
@@ -231,7 +233,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.syncSelected();
     // Every structural edit (add, mute, delete, rename, drag, variant change) saves by itself,
     // in the same serialized queue as the text saves, and is retried once after a stale 409 reload.
-    void this.patch(id, this.documentPatch(state), { structural: true });
+    void this.patch(id, null, { document: true, structural: true });
   }
 
   /** A new empty variant was added to a block. */
@@ -269,7 +271,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.syncSelected();
     // The document save carries the messages too, so a variant added locally and not yet on the
     // server is accepted by the text rule instead of refused with 400 "Unknown variant".
-    await this.patch(id, this.documentPatch(state));
+    await this.patch(id, null, { document: true });
   }
 
   /** A variable value changed in its popover or on the Variables tab. */
@@ -299,7 +301,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     if (!id || !state) return;
     setOwnProperty(state.variables, change.name, change.value);
     this.syncSelected();
-    await this.patch(id, this.documentPatch(state));
+    await this.patch(id, null, { document: true });
   }
 
   /** The project panel stored the project name or its variables. */
@@ -376,7 +378,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const id = this.selectedId();
     const state = this.selectedDraft();
     if (!id || !state) return false;
-    return this.patch(id, this.documentPatch(state));
+    return this.patch(id, null, { document: true });
   }
 
   /**
@@ -714,16 +716,23 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   /**
    * Queues a PATCH for one prompt id. Saves run one at a time per prompt with that prompt's latest
    * revision; patches queued meanwhile merge into the next one, so the final value is stored and no
-   * save races another with a stale revision.
+   * save races another with a stale revision. A document save (`document: true`) carries no
+   * snapshot: its messages, texts and variables are built from the current draft when the request
+   * is sent, so a save queued behind a 409 reload sends the merged document, never the pre-merge
+   * one.
    */
   private patch(
     id: string,
-    patch: Record<string, unknown>,
-    options: { structural?: boolean } = {}
+    patch: Record<string, unknown> | null,
+    options: { structural?: boolean; document?: boolean } = {}
   ): Promise<boolean> {
     if (!this.stateById.has(id)) return Promise.resolve(false);
     const queue = this.queueOf(id);
-    queue.queued = mergeQueuedPatch(queue.queued, { patch, structural: !!options.structural });
+    queue.queued = mergeQueuedPatch(queue.queued, {
+      patch: patch ?? {},
+      document: !!options.document,
+      structural: !!options.structural,
+    });
     this.updateSaving();
     return new Promise<boolean>((resolve) => {
       queue.waiters.push(resolve);
@@ -751,18 +760,23 @@ export class DcfHarnessPromptStudioWorkspaceComponent
             break;
           }
           if (this.selectedId() === id) this.actionError.set(null);
+          // A document save is read from the current draft at send time, so it carries every
+          // merge made by a reload (another tab's blocks) and the newest revision.
+          const patch = queued.document
+            ? { ...queued.patch, ...this.documentPatch(state) }
+            : queued.patch;
           const sent: ISentPatch = {
-            texts: queued.patch["texts"] as Record<string, string> | undefined,
-            messages: queued.patch["messages"] as PromptStudioMessage[] | undefined,
-            variables: queued.patch["variables"] as Record<string, string> | undefined,
-            params: queued.patch["params"] as Record<string, unknown> | undefined,
-            provider: queued.patch["provider"] as string | undefined,
-            model: queued.patch["model"] as string | undefined,
-            notes: queued.patch["notes"] as string | undefined,
+            texts: patch["texts"] as Record<string, string> | undefined,
+            messages: patch["messages"] as PromptStudioMessage[] | undefined,
+            variables: patch["variables"] as Record<string, string> | undefined,
+            params: patch["params"] as Record<string, unknown> | undefined,
+            provider: patch["provider"] as string | undefined,
+            model: patch["model"] as string | undefined,
+            notes: patch["notes"] as string | undefined,
           };
           try {
             const updated = await this.transport.patchPrompt(id, {
-              ...queued.patch,
+              ...patch,
               revision: state.revision,
             });
             this.applyServerAnswer(state, updated, sent);
@@ -776,12 +790,11 @@ export class DcfHarnessPromptStudioWorkspaceComponent
             if (error instanceof PromptStudioRequestError && error.status === 409) {
               if (this.selectedId() === id) this.stale.set(true);
               await this.reloadPrompt(id, true);
-              const merged = this.stateById.get(id);
               // A structural edit refused as stale is sent once more with the merged document,
-              // so the edit the screen already shows is stored without a second Save press.
-              if (!retried && queued.structural && merged) {
+              // rebuilt from the draft, so the edit the screen already shows is stored without a
+              // second Save press.
+              if (!retried && queued.structural) {
                 retried = true;
-                queued.patch = { ...queued.patch, ...this.documentPatch(merged) };
                 if (this.selectedId() === id) this.syncSelected();
                 continue;
               }
@@ -1112,8 +1125,13 @@ interface IPromptDraft {
 
 /** Pending patch of one prompt's save queue. */
 interface IQueuedPatch {
-  /** Fields of the PATCH body, without the revision. */
+  /**
+   * Fields of the PATCH body, without the revision. Empty for a document save, whose document
+   * fields are built from the current draft when the request is sent.
+   */
   patch: Record<string, unknown>;
+  /** Whether the patch saves the whole document, built from the current draft when sent. */
+  document?: boolean;
   /** Whether the patch carries a structural edit (messages), retried once after a stale 409. */
   structural?: boolean;
 }
@@ -1162,7 +1180,7 @@ function draftFromView(view: PromptStudioPromptView): IPromptDraft {
   return draft;
 }
 
-/** Merges a new patch into a queued one: later keys win. */
+/** Merges a new patch into a queued one: later keys win; the flags are sticky. */
 function mergeQueuedPatch(
   previous: IQueuedPatch | null,
   incoming: IQueuedPatch
@@ -1170,6 +1188,7 @@ function mergeQueuedPatch(
   if (!previous) return incoming;
   return {
     patch: { ...previous.patch, ...incoming.patch },
+    document: !!(previous.document || incoming.document),
     structural: !!(previous.structural || incoming.structural),
   };
 }

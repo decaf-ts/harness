@@ -1373,6 +1373,178 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(userMessageOf(patchCalls()[2]).blocks[0].muted).toBe(true);
     });
 
+    it("[N7] two structural edits queued behind a 409 both send the merged document", async () => {
+      await openRow("Alpha");
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const serverView = {
+        ...VIEW,
+        revision: 2,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "From tab A" },
+      };
+      const sent: PatchBody[] = [];
+      let releaseFirst!: () => void;
+      const gate = new Promise<void>((resolve) => (releaseFirst = resolve));
+      transport["patchPrompt"].mockImplementation(
+        async (id: string, patch: Record<string, unknown>) => {
+          const body = patch as PatchBody;
+          sent.push(body);
+          if (sent.length === 1) {
+            await gate;
+            throw new PromptStudioRequestError(409, "stale revision");
+          }
+          return {
+            ...serverView,
+            id,
+            revision: (body.revision ?? 1) + 1,
+            messages: body.messages as never,
+            texts: body.texts ?? {},
+          };
+        }
+      );
+      transport["getPrompt"].mockResolvedValueOnce(serverView);
+      openBlockMenu("user-block", "mute");
+      await waitPatchCount(1);
+      // A second structural edit is queued while the first save is still in flight.
+      await userAddBlock();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      releaseFirst();
+      await waitPatchCount(3);
+      await waitIdle();
+      fixture.detectChanges();
+      const retried = sent[1];
+      expect(retried.revision).toBe(2);
+      expect(userMessageOf(retried).blocks.map((block: any) => block.id)).toContain("user-extra");
+      expect(userMessageOf(retried).blocks[0].muted).toBe(true);
+      const queued = sent[2];
+      expect(queued.revision).toBe(3);
+      const queuedBlocks = userMessageOf(queued).blocks;
+      expect(queuedBlocks.map((block: any) => block.id)).toEqual(
+        expect.arrayContaining(["user-block", "user-extra"])
+      );
+      expect(queuedBlocks).toHaveLength(3);
+      expect(queuedBlocks.find((block: any) => block.id === "user-block").muted).toBe(true);
+      expect(queued.texts?.["extra-v1"]).toBe("From tab A");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(3);
+      }, 4000);
+    });
+
+    it("[N8] text typed in a block another tab deleted is kept and saved", async () => {
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const twoBlocks = {
+        ...VIEW,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "Second block" },
+      };
+      transport["getPrompt"].mockResolvedValueOnce(twoBlocks);
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      setBlockText(blockViewSync("user-extra"), "Typed in deleted block");
+      fixture.detectChanges();
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 2,
+        texts: { ...VIEW.texts },
+      });
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(1);
+      await waitIdle();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+        expect(blockViewSync("user-extra").state.doc.toString()).toBe("Typed in deleted block");
+      }, 4000);
+      host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-save"] button')!.click();
+      await waitPatchCount(2);
+      await waitIdle();
+      const saved = patchCalls()[1];
+      expect(saved.revision).toBe(2);
+      expect(userMessageOf(saved).blocks.map((block: any) => block.id)).toEqual([
+        "user-block",
+        "user-extra",
+      ]);
+      expect(saved.texts?.["extra-v1"]).toBe("Typed in deleted block");
+    });
+
+    it("[N8] a block the local tab deleted is kept with the text another tab edited", async () => {
+      const extra = {
+        id: "user-extra",
+        kind: "text" as const,
+        muted: false,
+        activeId: "extra-v1",
+        variants: [{ id: "extra-v1" }],
+      };
+      const twoBlocks = {
+        ...VIEW,
+        messages: [
+          VIEW.messages[0],
+          { role: "user" as const, blocks: [...VIEW.messages[1].blocks, extra] },
+        ],
+        texts: { ...VIEW.texts, "extra-v1": "Second block" },
+      };
+      transport["getPrompt"].mockResolvedValueOnce(twoBlocks);
+      await openRow("Alpha");
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+      }, 4000);
+      transport["patchPrompt"].mockRejectedValueOnce(
+        new PromptStudioRequestError(409, "stale revision")
+      );
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...twoBlocks,
+        revision: 2,
+        texts: { ...twoBlocks.texts, "extra-v1": "Edited by tab A" },
+      });
+      openBlockMenu("user-extra", "delete");
+      host()
+        .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-block-delete-confirm"] button')!
+        .click();
+      await waitPatchCount(2);
+      await waitIdle();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(userBlockEditors()).toHaveLength(2);
+        expect(blockViewSync("user-extra").state.doc.toString()).toBe("Edited by tab A");
+      }, 4000);
+      const retried = patchCalls()[1];
+      expect(retried.revision).toBe(2);
+      expect(userMessageOf(retried).blocks.map((block: any) => block.id)).toEqual([
+        "user-block",
+        "user-extra",
+      ]);
+      expect(retried.texts?.["extra-v1"]).toBe("Edited by tab A");
+    });
+
     it("[N1] variants added on both sides merge by id with local text kept", async () => {
       await openRow("Alpha");
       const serverVariant = { id: "server-v2" };
