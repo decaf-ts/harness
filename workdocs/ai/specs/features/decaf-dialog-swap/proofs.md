@@ -1,7 +1,7 @@
 # decaf-dialog-swap proofs
 
-**HEAD**: 37fa1afb4
-**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/decaf-dialog-swap/checks.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md
+**HEAD**: af3edf724
+**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
 **Shell**: /bin/sh
 **Result**: 35 pass, 0 fail
 
