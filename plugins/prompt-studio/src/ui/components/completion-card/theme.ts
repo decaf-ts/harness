@@ -10,6 +10,7 @@
  * @property {string} header - the header row with model, status and time.
  * @property {string} model - the model text.
  * @property {string} status - the status badge wrap.
+ * @property {string} actions - the status and cancel group of the header.
  * @property {string} time - the relative time.
  * @property {string} output - the output text.
  * @property {string} error - the error text.
@@ -24,6 +25,7 @@ export interface IHarnessPromptStudioCompletionCardTheme {
   readonly header: string;
   readonly model: string;
   readonly status: string;
+  readonly actions: string;
   readonly time: string;
   readonly output: string;
   readonly error: string;
@@ -39,6 +41,7 @@ export const harnessPromptStudioCompletionCardTheme = {
   header: "flex min-w-0 flex-wrap items-center justify-between gap-2",
   model: "min-w-0 truncate font-medium text-[var(--dcf-harness-fg)]",
   status: "inline-flex shrink-0 items-center",
+  actions: "flex shrink-0 items-center gap-2",
   time: "shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   output:
     "m-0 max-h-64 overflow-auto whitespace-pre-wrap break-words rounded-md bg-[var(--dcf-harness-bg-subtle)] p-2 text-sm text-[var(--dcf-harness-fg)]",

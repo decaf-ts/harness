@@ -7,13 +7,26 @@
     <span [class]="resolvedTheme().model" data-testid="prompt-studio-completion-model">{{
       modelText()
     }}</span>
-    <span [class]="resolvedTheme().status">
-      <ngx-decaf-badge
-        fill="light"
-        color="primary"
-        data-testid="prompt-studio-completion-status"
-        >{{ statusKey() | translate }}</ngx-decaf-badge
-      >
+    <span [class]="resolvedTheme().actions">
+      <span [class]="resolvedTheme().status">
+        <ngx-decaf-badge
+          fill="light"
+          color="primary"
+          data-testid="prompt-studio-completion-status"
+          >{{ statusKey() | translate }}</ngx-decaf-badge
+        >
+      </span>
+      @if (cancellable()) {
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          color="danger"
+          size="small"
+          [label]="'harness.promptStudio.completion.cancel'"
+          data-testid="prompt-studio-completion-cancel"
+          (clickEvent)="cancelEvent.emit(completion().id)"
+        ></ngx-decaf-button>
+      }
     </span>
     <time [class]="resolvedTheme().time" data-testid="prompt-studio-completion-ago">{{
       agoText()

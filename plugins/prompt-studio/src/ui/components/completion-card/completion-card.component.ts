@@ -11,9 +11,11 @@ import {
   inject,
   input,
   model,
+  output,
 } from "@angular/core";
 import {
   DcfBadgeComponent,
+  DcfButtonComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -42,7 +44,7 @@ import {
 @Component({
   selector: "ngx-decaf-harness-prompt-studio-completion-card",
   standalone: true,
-  imports: [CommonModule, DcfBadgeComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfBadgeComponent, DcfButtonComponent, DcfTranslatePipe],
   templateUrl: "./completion-card.component.html",
   styleUrl: "./completion-card.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -77,7 +79,16 @@ export class DcfHarnessPromptStudioCompletionCardComponent
   /** Reference moment for the relative time, in epoch milliseconds; `0` uses the current time. */
   readonly now = input(0);
 
+  /** Emitted with the completion id when Cancel is pressed on a queued or running completion. */
+  readonly cancelEvent = output<string>();
+
   private readonly translate = inject(TranslateService);
+
+  /** Whether the completion can still be cancelled. */
+  protected readonly cancellable = computed<boolean>(() => {
+    const status = this.completion().status;
+    return status === "queued" || status === "running";
+  });
 
   private get language(): string {
     const service = this.translate as unknown as {

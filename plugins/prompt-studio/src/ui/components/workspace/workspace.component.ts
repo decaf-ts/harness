@@ -281,6 +281,18 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
+  protected async cancelCompletion(id: string): Promise<void> {
+    const promptId = this.selectedId();
+    if (!promptId) return;
+    this.actionError.set(null);
+    try {
+      await this.transport.cancelCompletion(id);
+      await this.loadCompletions(promptId);
+    } catch (error) {
+      this.actionError.set(messageOf(error, "harness.promptStudio.completion.cancel"));
+    }
+  }
+
   private async start(routePrompt: string): Promise<void> {
     this.loading.set(true);
     this.error.set(null);

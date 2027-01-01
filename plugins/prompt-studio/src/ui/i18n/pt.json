@@ -101,6 +101,7 @@
         "tokensPerSecond": "Tokens/s",
         "tokensInOut": "Tokens entrada/saída",
         "cost": "Custo",
+        "cancel": "Cancelar",
         "priceUnknown": "Preço desconhecido",
         "none": "Nenhum",
         "error": "Erro"

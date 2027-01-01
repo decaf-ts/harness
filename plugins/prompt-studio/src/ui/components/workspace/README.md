@@ -23,7 +23,8 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
   through; a refused save (409 or 422) reloads or reports the error and starts no completion.
 - A reload caused by the prompt menu (rename, duplicate) keeps the typed drafts, as a `409` does.
 - The update source `PromptStudio` reloads the completions of the open prompt, so a new status is
-  shown without reload.
+  shown without reload. Cancel on a queued or running completion card calls
+  `POST /prompt-studio/completions/:id/cancel` and reloads the completions.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions.
 - Deleting the open prompt clears the editor and stops observing the update source.
 

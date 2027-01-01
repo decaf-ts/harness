@@ -229,6 +229,28 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     ).toBe("Server system");
   });
 
+  it("cancels a running completion from its card and reloads the list", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-completion-c1"]')).not.toBeNull();
+    }, 4000);
+    const before = transport["listCompletions"].mock.calls.length;
+    host
+      .querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-completion-c1"] [data-testid="prompt-studio-completion-cancel"] button'
+      )!
+      .click();
+    await vi.waitFor(() => {
+      expect(transport["cancelCompletion"]).toHaveBeenCalledWith("c1");
+      expect(transport["listCompletions"].mock.calls.length).toBeGreaterThan(before);
+    }, 4000);
+  });
+
   it("starts a completion and reloads the list", async () => {
     const host = fixture.nativeElement as HTMLElement;
     const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(

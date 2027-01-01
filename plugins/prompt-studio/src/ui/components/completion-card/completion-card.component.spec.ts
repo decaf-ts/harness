@@ -86,6 +86,26 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     await expectNoAxeViolations(host);
   });
 
+  it("offers Cancel on a queued or running completion, not on a finished one", () => {
+    const cancelled: string[] = [];
+    fixture.componentInstance.cancelEvent.subscribe((id) => cancelled.push(id));
+    const host = fixture.nativeElement as HTMLElement;
+    for (const status of ["queued", "running"] as const) {
+      fixture.componentRef.setInput("completion", promptStudioCompletion({ id: "c1", status }));
+      fixture.detectChanges();
+      const button = host.querySelector<HTMLButtonElement>(
+        '[data-testid="prompt-studio-completion-cancel"] button'
+      );
+      expect(button).not.toBeNull();
+      expect(button!.textContent).toContain("Cancel");
+      if (status === "running") button!.click();
+    }
+    expect(cancelled).toEqual(["c1"]);
+    fixture.componentRef.setInput("completion", promptStudioCompletion({ id: "c1", status: "done" }));
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-cancel"]')).toBeNull();
+  });
+
   it("shows the error and the unknown price of a failed completion", () => {
     fixture.componentRef.setInput("now", now);
     fixture.componentRef.setInput(

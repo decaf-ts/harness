@@ -7,10 +7,14 @@ tokens in/out, cost and relative time.
 
 - Inputs: `completion` (`PromptStudioCompletionView`, required), `now` (reference moment in epoch
   milliseconds for the relative time; `0` uses the current time), plus the component contract inputs.
+- Outputs: `cancelEvent` with the completion id when Cancel is pressed on a queued or running
+  completion.
 
 ## Behaviour contracts
 
 - Status is translated from `harness.promptStudio.completion.status.<status>`.
+- Cancel is shown only while the completion is `queued` or `running`; a finished one (`done`,
+  `failed`, `cancelled`, `interrupted`) has no Cancel button.
 - Tokens per second is `outputTokens / (durationMs / 1000)` with one decimal; duration, tokens and
   parameters show "None" when the completion carries none.
 - Cost shows the formatted amount in its currency, or "Price unknown" when `priceKnown` is false.
