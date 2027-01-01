@@ -6,12 +6,14 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
 ## Consumer API
 
 - Inputs: `block` (required), `text` (draft of the active variant), `promptVariables`,
-  `projectVariables`, `versions`, `disabled`, `dirty`, `canMoveUp`, `canMoveDown`, plus the
-  component contract inputs.
+  `projectVariables`, `versions`, `ratings` (`PromptStudioRatingCounts` by ref id),
+  `highlightRef` (ref id highlighted in the completion list), `disabled`, `dirty`, `canMoveUp`,
+  `canMoveDown`, plus the component contract inputs.
 - Outputs: `textChange` `{ id, value }`, `selectVariantEvent`, `addVariantEvent` `{ variantId }`,
   `duplicateVariantEvent` `{ variantId, newId }`, `clearVariantEvent`, `deleteVariantEvent`,
   `renameVariantEvent`, `moveEvent` `"up" | "down"`, `renameEvent` `{ name }`, `muteEvent`,
-  `deleteEvent`, `saveEvent`, `saveAndAddEvent`, `variableValueChange`.
+  `deleteEvent`, `saveEvent`, `saveAndAddEvent`, `variableValueChange`, `highlightEvent` (the
+  active ref id: the active variant id for a text block, the active item id for a data block).
 
 ## Behaviour contracts
 
@@ -27,12 +29,19 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
   again so the popover shows the stored scope and value.
 - Muting marks the block `data-muted="true"` and adds the faded class; delete asks confirmation in
   a modal first.
+- The header highlight control (`prompt-studio-block-highlight-<blockId>`, `aria-pressed` true
+  while `highlightRef` equals the active ref) emits `highlightEvent` with the active ref id.
+- Variant chips and dataset item chips show their rating bar when the ref id has rated
+  completions (see `variant-bar` README); item bar testids are
+  `prompt-studio-data-item-ratings-<blockId>-<itemId>` and
+  `prompt-studio-data-item-rating-<blockId>-<itemId>-<grade>`.
 - Do not regress: new variant ids are generated here and passed to the owner, which creates the
   text (`""` for a new variant, the copied text for a duplicate).
 
 ## Contract spec
 
-`block.component.spec.ts` proves C3, C4, C5, C6, C7, C8, C9, C10, C22 and C23. Run:
+`block.component.spec.ts` proves C3, C4, C5, C6, C7, C8, C9, C10, C22, C23 and the data block
+rating bars and highlight control (C8, C28 inputs). Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/block/*.spec.ts'`.
 ## Data blocks
 

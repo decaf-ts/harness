@@ -124,4 +124,18 @@ describe("DcfHarnessPromptStudioDetailsComponent", () => {
     expect(cost.textContent).toContain("23 completions have no known price");
     expect(cost.textContent).not.toContain("No cost yet");
   });
+
+  it("[C45] counts archived completions in Total completions and in Inference cost per currency", () => {
+    fixture.componentRef.setInput("prompt", promptStudioPrompt({ notes: undefined }));
+    fixture.componentRef.setInput("totalCompletions", 5);
+    fixture.componentRef.setInput("costs", [{ currency: "USD", amount: 0.75 }]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="prompt-studio-details-total"]')?.textContent?.trim()).toBe(
+      "5"
+    );
+    const cost = host.querySelector('[data-testid="prompt-studio-details-cost"]')!;
+    expect(cost.querySelectorAll("[data-currency]")).toHaveLength(1);
+    expect(cost.textContent).toContain(formatPromptStudioMoney(0.75, "USD", "en"));
+  });
 });

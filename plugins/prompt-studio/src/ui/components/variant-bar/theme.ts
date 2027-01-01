@@ -15,6 +15,9 @@
  * @property {string} menuTrigger - the per-chip menu trigger.
  * @property {string} add - the "+" control that adds a variant.
  * @property {string} modalBody - body of the rename window.
+ * @property {string} variant - one variant with its chip and rating bar.
+ * @property {string} ratingBar - the segmented rating bar under a chip.
+ * @property {string} ratingSegment - one grade segment of the rating bar.
  */
 export interface IHarnessPromptStudioVariantBarTheme {
   readonly root: string;
@@ -26,6 +29,9 @@ export interface IHarnessPromptStudioVariantBarTheme {
   readonly menuTrigger: string;
   readonly add: string;
   readonly modalBody: string;
+  readonly variant: string;
+  readonly ratingBar: string;
+  readonly ratingSegment: string;
 }
 
 export const harnessPromptStudioVariantBarTheme = {
@@ -41,4 +47,8 @@ export const harnessPromptStudioVariantBarTheme = {
     "inline-flex size-[calc(var(--dcf-control-height)*0.75)] items-center justify-center rounded-full text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   add: "inline-flex size-[calc(var(--dcf-control-height)*0.75)] items-center justify-center rounded-full border border-[var(--dcf-harness-color-border)] text-[var(--dcf-harness-fg-muted)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   modalBody: "flex w-full min-w-0 flex-col gap-3",
+  variant: "inline-flex min-w-0 flex-col gap-0.5",
+  ratingBar:
+    "flex h-1 w-full min-w-6 overflow-hidden rounded-full bg-[var(--dcf-harness-bg-2)]",
+  ratingSegment: "block h-full",
 } as const satisfies IHarnessPromptStudioVariantBarTheme;

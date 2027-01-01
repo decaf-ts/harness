@@ -126,7 +126,14 @@
         "cancel": "Cancelar",
         "priceUnknown": "Preço desconhecido",
         "none": "Nenhum",
-        "error": "Erro"
+        "error": "Erro",
+        "archive": "Arquivar",
+        "restore": "Restaurar",
+        "delete": "Excluir",
+        "copy": "Copiar saída",
+        "collapse": "Recolher",
+        "expand": "Expandir",
+        "prompt": "Prompt da completion"
       },
       "estimate": {
         "label": "Estimativa",
@@ -185,7 +192,8 @@
         "dataTextLabel": "Texto do item",
         "dataShortcuts": "Use Ctrl ou Cmd + Enter para salvar o item.",
         "executeAll": "Executar para todas as variantes",
-        "itemDefault": "Item {number}"
+        "itemDefault": "Item {number}",
+        "highlight": "Destacar completions deste bloco"
       },
       "variant": {
         "group": "Variantes",
@@ -309,7 +317,75 @@
       "batch": {
         "cancel": "Cancelar lote"
       },
-      "newDataset": "Novo dataset"
+      "newDataset": "Novo dataset",
+      "fragments": {
+        "group": "Fragmentos do prompt",
+        "system": "Sistema",
+        "user": "Usuário",
+        "unnamedBlock": "Bloco {id}",
+        "unnamedVariant": "Variante sem nome"
+      },
+      "promptDialog": {
+        "title": "Prompt da completion",
+        "hash": "SHA-256",
+        "copyHash": "Copiar hash",
+        "system": "Mensagem de sistema",
+        "copySystem": "Copiar mensagem de sistema",
+        "user": "Mensagem do usuário",
+        "copyUser": "Copiar mensagem do usuário",
+        "output": "Saída",
+        "copyOutput": "Copiar saída",
+        "characters": "Caracteres",
+        "words": "Palavras",
+        "inputTokens": "Tokens de entrada",
+        "outputTokens": "Tokens de saída",
+        "none": "-",
+        "close": "Fechar"
+      },
+      "versionHistory": {
+        "title": "Histórico de versões",
+        "version": "Versão {number}",
+        "current": "atual",
+        "copy": "Copiar texto",
+        "loading": "Carregando versões...",
+        "empty": "Ainda não há versões desta variante.",
+        "loadError": "Não foi possível carregar as versões."
+      },
+      "rating": {
+        "label": "Avaliação",
+        "rate": "Avaliar: {grade}",
+        "barLabel": "Avaliações: {great} ótimas, {good} boas, {neutral} neutras, {bad} ruins",
+        "great": "Ótima",
+        "good": "Boa",
+        "neutral": "Neutra",
+        "bad": "Ruim",
+        "clear": "Limpar avaliação"
+      },
+      "list": {
+        "total": "{count} completions",
+        "search": "Buscar completions",
+        "grades": "Filtrar por avaliação",
+        "mode": "Modo de lista",
+        "format": "Formato de saída",
+        "modes": {
+          "minimal": "Mínimo",
+          "details": "Detalhes",
+          "details-fragments": "Detalhes + Fragmentos"
+        },
+        "formats": {
+          "text": "Texto",
+          "markdown": "Markdown"
+        },
+        "archiveView": "Arquivadas",
+        "clearFilters": "Limpar filtros",
+        "noMatch": "Nenhuma completion corresponde a estes filtros.",
+        "deleteAll": "Excluir todas",
+        "delete": "Excluir",
+        "deleteAllTitle": "Excluir todas as completions",
+        "deleteAllText": "Excluir todas as completions deste prompt? Isto não pode ser desfeito.",
+        "deleteCompletionTitle": "Excluir completion",
+        "deleteCompletionText": "Excluir esta completion? Isto não pode ser desfeito."
+      }
     }
   }
 }

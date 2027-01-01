@@ -1,14 +1,34 @@
 # Prompt Studio completion card (`ngx-decaf-harness-prompt-studio-completion-card`)
 
-One completion of a prompt: output (or error), model, sent parameters, duration, tokens per second,
-tokens in/out, cost and relative time.
+One completion of a prompt in the chosen list mode: Minimal (one line), Details or Details +
+Fragments. Details shows output (or error), model, sent parameters, duration, tokens per second,
+tokens in/out, cost and relative time, the rating control, the collapse, copy, "Completion prompt",
+archive/restore and delete controls, and the frozen fragments trail in Details + Fragments.
 
 ## Consumer API
 
 - Inputs: `completion` (`PromptStudioCompletionView`, required), `now` (reference moment in epoch
-  milliseconds for the relative time; `0` uses the current time), plus the component contract inputs.
+  milliseconds for the relative time; `0` uses the current time), `mode`
+  (`"minimal" | "details" | "details-fragments"`, default `"details"`), `format`
+  (`"text" | "markdown"`, default `"text"`), plus the component contract inputs.
 - Outputs: `cancelEvent` with the completion id when Cancel is pressed on a queued or running
-  completion.
+  completion; `ratedEvent` with the completion the server stored after a rating or a clear;
+  `archiveEvent`, `restoreEvent` and `deleteEvent` with the completion id (the workspace owns the
+  requests and confirmations).
+
+## Behaviour contracts
+
+- The card edge is the grade colour of the stored rating (`theme.ts` `edge`, light and dark tokens)
+  with `border-l-4`; an unrated completion uses `edgeDefault`.
+- Collapsing hides the body (output, error and fragments trail) and leaves the footer line; the
+  collapse control carries `aria-expanded`.
+- Output formats: Text draws the output raw in a `<pre>`; Markdown draws it through
+  `ngx-decaf-harness-markdown`; an output that parses as a JSON object or array is drawn as a
+  `ngx-decaf-harness-chat-code-block` (`language="json"`) in both formats.
+- Copy puts the stored output on the clipboard. "Completion prompt" opens
+  `ngx-decaf-harness-prompt-studio-prompt-dialog` with the frozen prompt.
+- Minimal mode draws `prompt-studio-completion-minimal` (model, one-line output, status, ago) and
+  no body or footer.
 
 ## Behaviour contracts
 
@@ -29,5 +49,6 @@ tokens in/out, cost and relative time.
 
 ## Contract spec
 
-`completion-card.component.spec.ts` proves C87 and runs axe on the rendered card. Run:
+`completion-card.component.spec.ts` proves C7 (card edge colours), C32 (formats and JSON), C34
+(collapse), C43 (copy) and C87 and runs axe on the rendered card. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/completion-card/*.spec.ts'`.

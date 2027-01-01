@@ -7,6 +7,9 @@
  * Enter emits `saveEvent`; Ctrl or Cmd + Shift + Enter emits `saveAndAddEvent`; leaving the
  * editor with changes saves the variant. Muting draws the block faded; deleting asks first in a
  * confirmation window. An unnamed block shows `Block#` and the first 6 characters of its id.
+ * The header carries the highlight control: pressing it emits `highlightEvent` with the active
+ * variant or item id of the block until pressed again. Every variant chip and every dataset
+ * item chip shows the rating bar of its ref id from the `ratings` input.
  * Pressing another highlighted variable while one is edited switches the popover edit to it, and
  * the active variable follows the resolved scope and value when the owner stores a change.
  */
@@ -45,7 +48,15 @@ import type {
   PromptStudioBlock,
   PromptStudioDatasetView,
   PromptStudioItemView,
+  PromptStudioRating,
+  PromptStudioRatingCounts,
 } from "../../../shared/contracts";
+import {
+  promptStudioRatingCount,
+  promptStudioRatingSegments,
+  promptStudioRatingTotal,
+} from "../../helpers/rating";
+import { PROMPT_STUDIO_RATING_COLORS } from "../rating/theme";
 import { resolveVariables } from "../../../shared/compose";
 import { substituteTemplate } from "../../../shared/template";
 import { promptStudioTokenCount } from "../../../shared/tokens";
@@ -122,6 +133,10 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   readonly projectVariables = input<Record<string, string>>({});
   /** Head version number by variant id. */
   readonly versions = input<Record<string, number>>({});
+  /** Rating counts by variant or item id (archived completions included). */
+  readonly ratings = input<PromptStudioRatingCounts>({});
+  /** Ref id highlighted in the completion list; empty when none. */
+  readonly highlightRef = input("");
   /** Dataset of a data block, with its items and affix. */
   readonly dataset = input<PromptStudioDatasetView | null>(null);
   /** Latest item texts by item id, for a data block. */
@@ -171,6 +186,8 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   readonly selectDataItemEvent = output<string>();
   /** Emitted when "Execute for all variants" is chosen in the block menu. */
   readonly executeAllEvent = output<void>();
+  /** Emitted with the active ref id when the highlight control is pressed. */
+  readonly highlightEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -207,6 +224,14 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
 
   /** Active variant id of a text block. */
   protected readonly activeId = computed(() => this.block().activeId);
+  /** Active variant or item id of the block, the ref id the highlight control toggles. */
+  protected readonly activeRef = computed(() =>
+    this.block().kind === "data" ? this.resolvedActiveId() : this.block().activeId
+  );
+  /** Whether the block's active ref is the highlighted one. */
+  protected readonly highlighted = computed<boolean>(
+    () => !!this.activeRef() && this.highlightRef() === this.activeRef()
+  );
   /**
    * Active item id of a data block: the stored id when the dataset still has that item, else the
    * first remaining item (an item deleted with "Delete all items" or an unset active id).
@@ -410,6 +435,40 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   protected openDataset(): void {
     const datasetId = this.block().datasetId;
     if (datasetId) this.openDatasetEvent.emit(datasetId);
+  }
+
+  /** Number of rated completions of a ref id. */
+  protected ratingTotal(id: string): number {
+    return promptStudioRatingTotal(this.ratings()[id]);
+  }
+
+  /** Whether an item chip shows a rating bar. */
+  protected hasRatings(id: string): boolean {
+    return this.ratingTotal(id) > 0;
+  }
+
+  /** Bar segments of a ref id. */
+  protected ratingSegments(id: string): Array<{ grade: PromptStudioRating; share: number }> {
+    return promptStudioRatingSegments(this.ratings()[id]).map((segment) => ({
+      grade: segment.grade,
+      share: segment.share,
+    }));
+  }
+
+  /** Colour class of a bar segment. */
+  protected ratingColor(grade: PromptStudioRating): string {
+    return PROMPT_STUDIO_RATING_COLORS[grade];
+  }
+
+  /** Accessible description of an item rating bar. */
+  protected ratingsLabel(id: string): string {
+    const counts = promptStudioRatingCount(this.ratings()[id]);
+    return this.translate.instant("harness.promptStudio.rating.barLabel", {
+      great: counts.great,
+      good: counts.good,
+      neutral: counts.neutral,
+      bad: counts.bad,
+    });
   }
 
   /** Name shown on an item chip: its own, else `Item N` by its place. */

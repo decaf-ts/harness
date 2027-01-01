@@ -33,6 +33,7 @@ import type {
   PromptStudioDatasetView,
   PromptStudioMessage,
   PromptStudioPromptView,
+  PromptStudioRatingCounts,
 } from "../../../shared/contracts";
 import type { PromptStudioCost } from "../../helpers/format";
 import { DcfHarnessPromptStudioDetailsComponent } from "../details/details.component";
@@ -110,6 +111,10 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly unpricedCount = input(0);
   /** Number of evaluators of the prompt, shown on the Evaluators tab. */
   readonly evaluatorCount = input(0);
+  /** Rating counts by variant or item id (archived completions included). */
+  readonly ratings = input<PromptStudioRatingCounts>({});
+  /** Ref id highlighted in the completion list; empty when none. */
+  readonly highlightRef = input("");
   /** Whether a save is in flight. */
   readonly saving = input(false);
   /** Whether the fields and Save are not editable (another prompt is being loaded). */
@@ -150,6 +155,8 @@ export class DcfHarnessPromptStudioEditorComponent implements IDecafComponent {
   readonly dataTextChange = output<{ itemId: string; value: string }>();
   /** Emitted when "Execute for all variants" is chosen on a block. */
   readonly executeAllEvent = output<{ blockId: string }>();
+  /** Emitted with the active ref id when a block's highlight control is pressed. */
+  readonly highlightEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
 

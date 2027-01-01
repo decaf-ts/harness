@@ -46,6 +46,19 @@
         type="button"
         [unstyled]="true"
         [className]="resolvedTheme().handle"
+        [ariaLabel]="'harness.promptStudio.block.highlight' | translate"
+        [ariaPressed]="highlighted()"
+        [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.block.highlight' | translate), limit: 0, position: 'bottom' }"
+        [disabled]="disabled()"
+        [attr.data-testid]="'prompt-studio-block-highlight-' + block().id"
+        (clickEvent)="highlightEvent.emit(activeRef())"
+      >
+        <ngx-decaf-icon name="highlight" [size]="12" aria-hidden="true" />
+      </ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="resolvedTheme().handle"
         [ariaLabel]="'harness.promptStudio.block.copy' | translate"
         [ngx-decaf-tooltip]="{ text: (copied() ? ('harness.promptStudio.block.copied' | translate) : ('harness.promptStudio.block.copy' | translate)), limit: 0, position: 'bottom' }"
         [disabled]="disabled()"
@@ -72,6 +85,7 @@
           <ngx-decaf-harness-prompt-studio-variant-bar
             [block]="block()"
             [versions]="versions()"
+            [ratings]="ratings()"
             [disabled]="disabled()"
             (selectEvent)="selectVariantEvent.emit($event)"
             (addEvent)="handleAddVariant()"
@@ -125,22 +139,41 @@
               [attr.data-testid]="'prompt-studio-data-items-' + block().id"
             >
               @for (item of datasetItems(); track item.id; let index = $index) {
-                <ngx-decaf-button
-                  type="button"
-                  [unstyled]="true"
-                  [className]="
-                    'inline-flex min-w-0 items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]' +
-                    (item.id === resolvedActiveId()
-                      ? ' border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-accent-weak)] font-medium text-[var(--dcf-harness-fg)]'
-                      : '')
-                  "
-                  [ariaPressed]="item.id === resolvedActiveId()"
-                  [disabled]="disabled()"
-                  [attr.data-testid]="'prompt-studio-data-item-' + block().id + '-' + item.id"
-                  (clickEvent)="selectDataItem(item.id)"
-                >
-                  <span>{{ itemLabel(item, index) }}</span>
-                </ngx-decaf-button>
+                <span [class]="resolvedTheme().item" [attr.data-testid]="'prompt-studio-data-item-wrap-' + block().id + '-' + item.id">
+                  <ngx-decaf-button
+                    type="button"
+                    [unstyled]="true"
+                    [className]="
+                      'inline-flex min-w-0 items-center gap-1 rounded-full border border-[var(--dcf-harness-color-border)] px-2 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]' +
+                      (item.id === resolvedActiveId()
+                        ? ' border-[var(--dcf-harness-color-brand-primary)] bg-[var(--dcf-harness-accent-weak)] font-medium text-[var(--dcf-harness-fg)]'
+                        : '')
+                    "
+                    [ariaPressed]="item.id === resolvedActiveId()"
+                    [disabled]="disabled()"
+                    [attr.data-testid]="'prompt-studio-data-item-' + block().id + '-' + item.id"
+                    (clickEvent)="selectDataItem(item.id)"
+                  >
+                    <span>{{ itemLabel(item, index) }}</span>
+                  </ngx-decaf-button>
+                  @if (hasRatings(item.id)) {
+                    <span
+                      [class]="resolvedTheme().ratingBar"
+                      role="img"
+                      [attr.aria-label]="ratingsLabel(item.id)"
+                      [attr.data-testid]="'prompt-studio-data-item-ratings-' + block().id + '-' + item.id"
+                    >
+                      @for (segment of ratingSegments(item.id); track segment.grade) {
+                        <span
+                          [class]="resolvedTheme().ratingSegment + ' ' + ratingColor(segment.grade)"
+                          [ngStyle]="{ width: segment.share + '%' }"
+                          [attr.data-grade]="segment.grade"
+                          [attr.data-testid]="'prompt-studio-data-item-rating-' + block().id + '-' + item.id + '-' + segment.grade"
+                        ></span>
+                      }
+                    </span>
+                  }
+                </span>
               }
             </div>
             <p [class]="resolvedTheme().wrapLine" [attr.data-testid]="'prompt-studio-data-prefix-' + block().id">{{

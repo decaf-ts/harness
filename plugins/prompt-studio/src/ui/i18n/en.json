@@ -69,7 +69,7 @@
       "generate": "Generate",
       "generating": "Generating…",
       "completions": "Completions",
-      "noCompletions": "No completion yet.",
+      "noCompletions": "No completions yet",
       "pager": {
         "newer": "Newer",
         "older": "Older",
@@ -126,7 +126,14 @@
         "cancel": "Cancel",
         "priceUnknown": "Price unknown",
         "none": "None",
-        "error": "Error"
+        "error": "Error",
+        "archive": "Archive",
+        "restore": "Restore",
+        "delete": "Delete",
+        "copy": "Copy output",
+        "collapse": "Collapse",
+        "expand": "Expand",
+        "prompt": "Completion prompt"
       },
       "estimate": {
         "label": "Estimate",
@@ -185,7 +192,8 @@
         "dataTextLabel": "Item text",
         "dataShortcuts": "Use Ctrl or Cmd + Enter to save the item.",
         "executeAll": "Execute for all variants",
-        "itemDefault": "Item {number}"
+        "itemDefault": "Item {number}",
+        "highlight": "Highlight completions of this block"
       },
       "variant": {
         "group": "Variants",
@@ -309,7 +317,75 @@
       "batch": {
         "cancel": "Cancel batch"
       },
-      "newDataset": "New dataset"
+      "newDataset": "New dataset",
+      "fragments": {
+        "group": "Prompt fragments",
+        "system": "System",
+        "user": "User",
+        "unnamedBlock": "Block {id}",
+        "unnamedVariant": "Unnamed variant"
+      },
+      "promptDialog": {
+        "title": "Completion prompt",
+        "hash": "SHA-256",
+        "copyHash": "Copy hash",
+        "system": "System message",
+        "copySystem": "Copy system message",
+        "user": "User message",
+        "copyUser": "Copy user message",
+        "output": "Output",
+        "copyOutput": "Copy output",
+        "characters": "Characters",
+        "words": "Words",
+        "inputTokens": "Input tokens",
+        "outputTokens": "Output tokens",
+        "none": "-",
+        "close": "Close"
+      },
+      "versionHistory": {
+        "title": "Version history",
+        "version": "Version {number}",
+        "current": "current",
+        "copy": "Copy text",
+        "loading": "Loading versions...",
+        "empty": "No versions of this variant yet.",
+        "loadError": "Could not load the versions."
+      },
+      "rating": {
+        "label": "Rating",
+        "rate": "Rate: {grade}",
+        "barLabel": "Ratings: {great} great, {good} good, {neutral} neutral, {bad} bad",
+        "great": "Great",
+        "good": "Good",
+        "neutral": "Neutral",
+        "bad": "Bad",
+        "clear": "Clear rating"
+      },
+      "list": {
+        "total": "{count} completions",
+        "search": "Search completions",
+        "grades": "Filter by grade",
+        "mode": "List mode",
+        "format": "Output format",
+        "modes": {
+          "minimal": "Minimal",
+          "details": "Details",
+          "details-fragments": "Details + Fragments"
+        },
+        "formats": {
+          "text": "Text",
+          "markdown": "Markdown"
+        },
+        "archiveView": "Archived",
+        "clearFilters": "Clear filters",
+        "noMatch": "No completions match these filters.",
+        "deleteAll": "Delete all",
+        "delete": "Delete",
+        "deleteAllTitle": "Delete all completions",
+        "deleteAllText": "Delete every completion of this prompt? This cannot be undone.",
+        "deleteCompletionTitle": "Delete completion",
+        "deleteCompletionText": "Delete this completion? This cannot be undone."
+      }
     }
   }
 }

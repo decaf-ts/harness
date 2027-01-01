@@ -12,11 +12,14 @@
  * @property {string} handle - the drag handle control.
  * @property {string} title - the block name.
  * @property {string} tokens - the token count.
- * @property {string} actions - collapse, copy and menu controls of the header.
+ * @property {string} actions - highlight, collapse, copy and menu controls of the header.
  * @property {string} body - the editor and its variant bar.
  * @property {string} wrapLine - a prefix or suffix line of a data block.
  * @property {string} note - the placeholder of a data block (spec 3).
  * @property {string} modalBody - body of the rename and delete windows.
+ * @property {string} item - one dataset item chip with its rating bar.
+ * @property {string} ratingBar - the segmented rating bar under a dataset item chip.
+ * @property {string} ratingSegment - one grade segment of the rating bar.
  */
 export interface IHarnessPromptStudioBlockTheme {
   readonly root: string;
@@ -30,6 +33,9 @@ export interface IHarnessPromptStudioBlockTheme {
   readonly wrapLine: string;
   readonly note: string;
   readonly modalBody: string;
+  readonly item: string;
+  readonly ratingBar: string;
+  readonly ratingSegment: string;
 }
 
 export const harnessPromptStudioBlockTheme = {
@@ -45,4 +51,8 @@ export const harnessPromptStudioBlockTheme = {
   wrapLine: "m-0 whitespace-pre-wrap break-words text-xs text-[var(--dcf-harness-fg-muted)]",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   modalBody: "flex w-full min-w-0 flex-col gap-3",
+  item: "inline-flex min-w-0 flex-col gap-0.5",
+  ratingBar:
+    "flex h-1 w-full min-w-6 overflow-hidden rounded-full bg-[var(--dcf-harness-bg-2)]",
+  ratingSegment: "block h-full",
 } as const satisfies IHarnessPromptStudioBlockTheme;

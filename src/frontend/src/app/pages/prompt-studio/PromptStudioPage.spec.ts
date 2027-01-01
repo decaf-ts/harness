@@ -41,6 +41,7 @@ import {
   promptStudioSummary,
 } from "../../../../../../plugins/prompt-studio/src/ui/testing/fake-transport";
 import { PromptStudioPlugin } from "@decaf-ts/harness-prompt-studio/ui/shell";
+import type { PromptStudioCompletionView } from "../../../../../../plugins/prompt-studio/src/shared/contracts";
 import { PromptStudioPage } from "./PromptStudioPage";
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -344,5 +345,510 @@ describe("PromptStudioPage", () => {
         host().querySelector('[data-testid="prompt-studio-completion-output"]')?.textContent
       ).toContain("Answer ready");
     });
+  });
+});
+
+describe("PromptStudioPage completion list controls", () => {
+  let fixture: ComponentFixture<DcfHarnessPromptStudioWorkspaceComponent>;
+  let transport: FakePromptStudioTransport;
+
+  const done = (
+    id: string,
+    overrides: Partial<PromptStudioCompletionView> = {}
+  ): PromptStudioCompletionView =>
+    promptStudioCompletion({
+      id,
+      promptId: "p1",
+      status: "done",
+      provider: "openai",
+      model: "gpt-test",
+      priceKnown: true,
+      fragments: [
+        {
+          role: "user",
+          blockId: "user-block",
+          blockName: "User",
+          refId: "user-v1",
+          refName: "Variant 1",
+          versionId: "ver-u",
+          versionNumber: 1,
+          text: "Hello",
+        },
+      ],
+      refs: "user-v1",
+      ...overrides,
+    });
+
+  const configure = (completions: PromptStudioCompletionView[], promptView = VIEW) => {
+    transport = fakePromptStudioTransport({
+      projects: [projectView({ id: "default", name: "Default", key: "DEF" })],
+      prompts: {
+        default: [
+          promptStudioSummary({
+            id: "p1",
+            name: "Alpha",
+            revision: 1,
+            completionCount: completions.length,
+          }),
+        ],
+      },
+      promptViews: { p1: promptView },
+      completions: { p1: completions },
+    });
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessPromptStudioWorkspaceComponent, DcfHarnessPromptStudioRowComponent],
+      providers: [
+        provideRouter([]),
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
+        { provide: HARNESS_PROVIDERS_API, useValue: { aiProviders: async () => [] } },
+        { provide: HARNESS_UPDATES, useValue: { observe: () => () => undefined } },
+      ],
+    });
+    NgxRenderingEngine.environment = TestBed.inject(EnvironmentInjector);
+    translate();
+  };
+
+  const mount = (): void => {
+    fixture = TestBed.createComponent(DcfHarnessPromptStudioWorkspaceComponent);
+    document.body.appendChild(fixture.nativeElement);
+    fixture.detectChanges();
+  };
+
+  const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+
+  const openAlpha = async (): Promise<void> => {
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport["listPrompts"]).toHaveBeenCalledWith("default");
+      expect(host().querySelectorAll("[data-testid='prompt-studio-row']").length).toBeGreaterThan(0);
+    }, 4000);
+    const row = [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')).not.toBeNull();
+    }, 4000);
+  };
+
+  const setup = async (
+    completions: PromptStudioCompletionView[],
+    promptView = VIEW
+  ): Promise<void> => {
+    localStorage.clear();
+    configure(completions, promptView);
+    mount();
+    await openAlpha();
+  };
+
+  const press = (selector: string): void => {
+    const element = document.querySelector<HTMLElement>(selector)!;
+    (element.querySelector<HTMLButtonElement>("button") ?? element).click();
+    fixture.detectChanges();
+  };
+
+  const cardIds = (): string[] =>
+    [...host().querySelectorAll<HTMLElement>('[data-testid^="prompt-studio-completion-"][data-status]')]
+      .map((card) => card.dataset["testid"] ?? "")
+      .filter((id) => /^prompt-studio-completion-c/.test(id))
+      .map((id) => id.replace("prompt-studio-completion-", ""));
+
+  const waitCards = (expected: string[]): Promise<void> =>
+    vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(cardIds().sort()).toEqual([...expected].sort());
+    }, 4000);
+
+  const SEED = () => [
+    done("c1", {
+      output: "Alpha needle here",
+      rating: "great",
+      refs: "user-v1|sys-v1",
+      createdAt: 4,
+    }),
+    done("c2", {
+      output: "Beta answer",
+      rating: "good",
+      refs: "sys-v1",
+      createdAt: 3,
+    }),
+    done("c3", {
+      output: "Another Needle",
+      refs: "user-v1",
+      createdAt: 2,
+    }),
+    done("c4", {
+      output: "Archived needle",
+      rating: "bad",
+      refs: "user-v1",
+      createdAt: 1,
+      archivedAt: 1_700_000_500_000,
+    }),
+  ];
+
+  afterEach(() => {
+    fixture?.destroy();
+    localStorage.clear();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it("[C9] rating a completion on the open page re-reads the ratings and redraws the bars without a reload", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-variant-ratings-user-v1"]')
+      ).not.toBeNull();
+    }, 4000);
+    const calls = transport["getRatings"].mock.calls.length;
+    press('[data-testid="prompt-studio-completion-c1"] [data-testid="prompt-studio-rating-good"] button');
+    await vi.waitFor(() => {
+      expect(transport["patchCompletion"]).toHaveBeenCalledWith("c1", { rating: "good" });
+      expect(transport["getRatings"].mock.calls.length).toBeGreaterThan(calls);
+    }, 4000);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const good = host().querySelector<HTMLElement>(
+        '[data-testid="prompt-studio-variant-rating-user-v1-good"]'
+      );
+      expect(good?.style.width).toBe(`${(2 / 3) * 100}%`);
+      expect(
+        host().querySelector('[data-testid="prompt-studio-variant-rating-user-v1-great"]')
+      ).toBeNull();
+    }, 4000);
+  });
+
+  it("[C26] typing in the completions search field lists only completions whose output contains the text, ignoring case", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-completions-search"] input'
+    )!;
+    input.value = "needle";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, { search: "needle" })
+    );
+    await waitCards(["c1", "c3"]);
+  });
+
+  it("[C27] the grade filter chooses one or more grades and lists only completions with one of the chosen grades", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    press('[data-testid="prompt-studio-grade-filter-great"]');
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, { rating: ["great"] })
+    );
+    await waitCards(["c1"]);
+    press('[data-testid="prompt-studio-grade-filter-good"]');
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, {
+        rating: ["great", "good"],
+      })
+    );
+    await waitCards(["c1", "c2"]);
+  });
+
+  it("[C28] pressing the highlight control of a block filters by its active ref and pressing it again lists all", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-highlight-user-block"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-block-highlight-user-block"]');
+    await vi.waitFor(() =>
+      expect(transport["listCompletions"]).toHaveBeenCalledWith("p1", 1, 20, { ref: "user-v1" })
+    );
+    await waitCards(["c1", "c3"]);
+    press('[data-testid="prompt-studio-block-highlight-user-block"]');
+    await waitCards(["c1", "c2", "c3"]);
+  });
+
+  it("[C29] applies search, grade filter, highlight and archive view together, pages by 20 and shows the total", async () => {
+    const archived = Array.from({ length: 25 }, (_, index) =>
+      done(`c${String(index + 1).padStart(2, "0")}`, {
+        output: `Archived needle ${index + 1}`,
+        rating: "great",
+        refs: "user-v1",
+        createdAt: 100 - index,
+        archivedAt: 1_700_000_500_000 + index,
+      })
+    );
+    archived.push(done("c90", { output: "Archived needle other", rating: "good", archivedAt: 1_700_000_600_000 }));
+    archived.push(done("c91", { output: "Active needle", rating: "great" }));
+    await setup(archived);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-archive-view"]')).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-archive-view"]');
+    press('[data-testid="prompt-studio-grade-filter-great"]');
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-completions-search"] input'
+    )!;
+    input.value = "needle";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-highlight-user-block"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-block-highlight-user-block"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelectorAll('[data-testid^="prompt-studio-completion-c"][data-status]').length).toBe(20);
+    }, 4000);
+    expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 1, 20, {
+      rating: ["great"],
+      search: "needle",
+      ref: "user-v1",
+      archived: true,
+    });
+    expect(
+      host().querySelector('[data-testid="prompt-studio-completions-total"]')?.textContent?.trim()
+    ).toBe("25 completions");
+    expect(host().querySelector('[data-testid="prompt-studio-pager-page"]')?.textContent).toContain(
+      "Page 1 of 2"
+    );
+    press('[data-testid="prompt-studio-pager-older"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelectorAll('[data-testid^="prompt-studio-completion-c"][data-status]').length).toBe(5);
+    }, 4000);
+    expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 2, 20, {
+      rating: ["great"],
+      search: "needle",
+      ref: "user-v1",
+      archived: true,
+    });
+    expect(host().querySelector('[data-testid="prompt-studio-pager-page"]')?.textContent).toContain(
+      "Page 2 of 2"
+    );
+  });
+
+  it("[C30] shows No completions yet with none, and a no-match message with a clear-filters control that resets everything", async () => {
+    localStorage.clear();
+    configure([]);
+    mount();
+    await openAlpha();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-no-completions"]')?.textContent).toContain(
+        "No completions yet"
+      );
+    }, 4000);
+    fixture.destroy();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    const input = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-completions-search"] input'
+    )!;
+    input.value = "does-not-exist";
+    input.dispatchEvent(new Event("input"));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-no-match"]')).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-grade-filter-great"]');
+    press('[data-testid="prompt-studio-archive-view"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host().querySelector('[data-testid="prompt-studio-block-highlight-user-block"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-block-highlight-user-block"]');
+    press('[data-testid="prompt-studio-clear-filters"]');
+    await waitCards(["c1", "c2", "c3"]);
+    expect(
+      host().querySelector<HTMLInputElement>('[data-testid="prompt-studio-completions-search"] input')?.value
+    ).toBe("");
+    const pressed = (testid: string): string | null => {
+      const element = host().querySelector<HTMLElement>(`[data-testid="${testid}"]`)!;
+      const control = element.querySelector<HTMLElement>("button, [aria-pressed]") ?? element;
+      return control.getAttribute("aria-pressed");
+    };
+    expect(pressed("prompt-studio-grade-filter-great")).toBe("false");
+    expect(pressed("prompt-studio-archive-view")).toBe("false");
+    expect(pressed("prompt-studio-block-highlight-user-block")).toBe("false");
+  });
+
+  it("[C31] list mode control offers Minimal, Details and Details + Fragments and draws each", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    const card = () => host().querySelector<HTMLElement>('[data-testid="prompt-studio-completion-c1"]')!;
+    expect(card().dataset["mode"]).toBe("details");
+    expect(card().querySelector('[data-testid="prompt-studio-completion-body"]')).not.toBeNull();
+    expect(card().querySelector('[data-testid="prompt-studio-fragments"]')).toBeNull();
+
+    press('[data-testid="prompt-studio-mode-minimal"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(card().dataset["mode"]).toBe("minimal");
+      expect(card().querySelector('[data-testid="prompt-studio-completion-minimal"]')).not.toBeNull();
+      expect(card().querySelector('[data-testid="prompt-studio-completion-footer"]')).toBeNull();
+    }, 4000);
+
+    press('[data-testid="prompt-studio-mode-details-fragments"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(card().dataset["mode"]).toBe("details-fragments");
+      expect(card().querySelector('[data-testid="prompt-studio-completion-minimal"]')).toBeNull();
+      expect(card().querySelector('[data-testid="prompt-studio-fragments"]')).not.toBeNull();
+    }, 4000);
+
+    press('[data-testid="prompt-studio-mode-details"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(card().dataset["mode"]).toBe("details");
+      expect(card().querySelector('[data-testid="prompt-studio-completion-body"]')).not.toBeNull();
+      expect(card().querySelector('[data-testid="prompt-studio-fragments"]')).toBeNull();
+    }, 4000);
+  });
+
+  it("[C33] the chosen list mode and format survive a reload in this browser", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    press('[data-testid="prompt-studio-mode-minimal"]');
+    press('[data-testid="prompt-studio-format-markdown"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(localStorage.getItem("dcf-harness.prompt-studio.completion-mode")).toBe("minimal");
+      expect(localStorage.getItem("dcf-harness.prompt-studio.completion-format")).toBe("markdown");
+    });
+    fixture.destroy();
+    document.body.replaceChildren();
+    mount();
+    await openAlpha();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      const card = host().querySelector<HTMLElement>('[data-testid="prompt-studio-completion-c1"]');
+      expect(card?.dataset["mode"]).toBe("minimal");
+      expect(card?.dataset["format"]).toBe("markdown");
+    }, 4000);
+  });
+
+  it("[C42] archiving removes the card from the active list and shows it in the archive view, restoring returns it", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    press('[data-testid="prompt-studio-completion-c1"] [data-testid="prompt-studio-completion-archive"]');
+    await vi.waitFor(() =>
+      expect(transport["patchCompletion"]).toHaveBeenCalledWith("c1", { archived: true })
+    );
+    await waitCards(["c2", "c3"]);
+    press('[data-testid="prompt-studio-archive-view"]');
+    await waitCards(["c1", "c4"]);
+    expect(
+      host().querySelector('[data-testid="prompt-studio-completion-c1"] [data-testid="prompt-studio-completion-restore"]')
+    ).not.toBeNull();
+    press('[data-testid="prompt-studio-completion-c1"] [data-testid="prompt-studio-completion-restore"]');
+    await vi.waitFor(() =>
+      expect(transport["patchCompletion"]).toHaveBeenCalledWith("c1", { archived: false })
+    );
+    await waitCards(["c4"]);
+    press('[data-testid="prompt-studio-archive-view"]');
+    await waitCards(["c1", "c2", "c3"]);
+  });
+
+  it("[C44] deleting one completion asks confirmation, cancels without DELETE, confirms and removes it", async () => {
+    await setup(SEED());
+    await waitCards(["c1", "c2", "c3"]);
+    press('[data-testid="prompt-studio-completion-c2"] [data-testid="prompt-studio-completion-delete"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        document.body.querySelector('[data-testid="prompt-studio-delete-completion-modal"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-completion-cancel"]');
+    expect(transport["deleteCompletion"]).not.toHaveBeenCalled();
+    await waitCards(["c1", "c2", "c3"]);
+    press('[data-testid="prompt-studio-completion-c2"] [data-testid="prompt-studio-completion-delete"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        document.body.querySelector('[data-testid="prompt-studio-delete-completion-confirm"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-completion-confirm"]');
+    await vi.waitFor(() => expect(transport["deleteCompletion"]).toHaveBeenCalledWith("c2"));
+    await waitCards(["c1", "c3"]);
+  });
+
+  it("[C44] a 409 on deleting one completion keeps the card and shows the error", async () => {
+    await setup([done("c1", { output: "A" }), done("cRun", { status: "running", output: "" })]);
+    await waitCards(["c1", "cRun"]);
+    press('[data-testid="prompt-studio-completion-cRun"] [data-testid="prompt-studio-completion-delete"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        document.body.querySelector('[data-testid="prompt-studio-delete-completion-confirm"]')
+      ).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-completion-confirm"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent).toContain(
+        "running"
+      );
+    }, 4000);
+    await waitCards(["c1", "cRun"]);
+  });
+
+  it("[C44] deleting all completions asks confirmation, cancels and confirms; a 409 keeps them and shows the error", async () => {
+    await setup([done("c1", { output: "A" }), done("cRun", { status: "running", output: "" })]);
+    await waitCards(["c1", "cRun"]);
+    press('[data-testid="prompt-studio-delete-all"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.body.querySelector('[data-testid="prompt-studio-delete-all-confirm"]')).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-all-cancel"]');
+    expect(transport["deletePromptCompletions"]).not.toHaveBeenCalled();
+    await waitCards(["c1", "cRun"]);
+    press('[data-testid="prompt-studio-delete-all"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.body.querySelector('[data-testid="prompt-studio-delete-all-confirm"]')).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-all-confirm"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-action-error"]')?.textContent).toContain(
+        "queued or running"
+      );
+    }, 4000);
+    await waitCards(["c1", "cRun"]);
+    fixture.destroy();
+    document.body.replaceChildren();
+    TestBed.resetTestingModule();
+
+    await setup([done("c1", { output: "A" }), done("c2", { output: "B" })]);
+    await waitCards(["c1", "c2"]);
+    press('[data-testid="prompt-studio-delete-all"]');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(document.body.querySelector('[data-testid="prompt-studio-delete-all-confirm"]')).not.toBeNull();
+    }, 4000);
+    press('[data-testid="prompt-studio-delete-all-confirm"]');
+    await vi.waitFor(() =>
+      expect(transport["deletePromptCompletions"]).toHaveBeenCalledWith("p1")
+    );
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-no-completions"]')).not.toBeNull();
+    }, 4000);
+    await waitCards([]);
   });
 });

@@ -132,11 +132,40 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 - Completions are paged 20 at a time through `GET /prompt-studio/prompts/:id/completions?page=&limit=`;
   the Newer/Older pager appears when the prompt has more than one page. The Details tab shows the
   `costs` and the `unpricedCount` the server sums over every completion of the prompt, not the
-  values of the loaded page.
+  values of the loaded page, and `allTotal` (every completion, archived included) as its total.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions. The prompt
   summary of the side menu takes the completion total of the server list after every load of
   completions, so its count is never stale after Generate or Cancel.
 - Deleting the open prompt clears the editor and stops observing the update source.
+
+## Completion list controls (spec 4)
+
+- Filter bar (`prompt-studio-completions-filters`): search (`prompt-studio-completions-search`,
+  output contains, ignoring case), grade toggles (`prompt-studio-grade-filter-<grade>`, one or more
+  grades), archive view toggle (`prompt-studio-archive-view`), clear filters
+  (`prompt-studio-clear-filters`, resets search, grades, highlight and archive view), list mode
+  (`prompt-studio-mode-minimal|details|details-fragments`) and output format
+  (`prompt-studio-format-text|markdown`). With no filter set, `listCompletions` is called with the
+  three positional arguments; otherwise a fourth filters object `{ rating?, search?, ref?, archived?
+  }` is passed.
+- The block highlight control (`highlightEvent` of the editor) toggles `highlightRef` and filters
+  by `ref`; pressing it again clears it. Opening another prompt or clearing the filters resets the
+  highlight, search, grades and archive view.
+- The header shows the matching total (`prompt-studio-completions-total`, `list.total`), the archive
+  view toggle and Delete all (`prompt-studio-delete-all`) once the prompt has any completion.
+- Rating a completion on a card (`ratedEvent`) re-reads the completions and
+  `GET /prompt-studio/prompts/:id/ratings`, redrawing the bars under every chip without a reload.
+  Ratings also reload on prompt open, Generate and every `PromptStudio` update event.
+- Archive (`archiveEvent`) and restore (`restoreEvent`) send `PATCH { archived: true|false }` and
+  reload the list. Deleting one completion (`deleteEvent`) or all (`deletePromptCompletions`) opens
+  a confirmation modal first (`prompt-studio-delete-completion-modal` /
+  `prompt-studio-delete-all-modal`, `-cancel`/`-confirm` buttons); cancel sends no `DELETE`; a `409`
+  keeps the rows, leaves the error in `prompt-studio-action-error` and keeps the dialog open.
+- The chosen list mode and format are stored in this browser (`localStorage`
+  `dcf-harness.prompt-studio.completion-mode` and `-format`), so they survive a reload.
+- Empty states: with no completion at all (`allTotalCompletions() === 0` and no filter) the page
+  shows "No completions yet" (`prompt-studio-no-completions`); with active filters matching
+  nothing it shows `prompt-studio-no-match` and the clear-filters control.
 
 ## Gotchas
 

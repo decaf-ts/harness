@@ -63,6 +63,8 @@
             [promptVariables]="promptVariables()"
             [projectVariables]="projectVariables()"
             [versions]="versions()"
+            [ratings]="ratings()"
+            [highlightRef]="highlightRef()"
             [dataset]="datasetOf(block)"
             [itemTexts]="dataTexts()"
             [disabled]="disabled()"
@@ -87,6 +89,7 @@
             (saveEvent)="saveEvent.emit()"
             (saveAndAddEvent)="saveAndAddEvent.emit({ blockId: block.id })"
             (variableValueChange)="variableValueChange.emit($event)"
+            (highlightEvent)="highlightEvent.emit($event)"
           ></ngx-decaf-harness-prompt-studio-block>
         }
       </div>

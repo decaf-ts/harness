@@ -16,7 +16,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { EditorView } from "@codemirror/view";
 import pluginEn from "../../i18n/en.json";
 import type { PromptStudioBlock, PromptStudioMessage } from "../../../shared/contracts";
-import { promptStudioPrompt } from "../../testing/fake-transport";
+import {
+  promptStudioDatasetView,
+  promptStudioItem,
+  promptStudioPrompt,
+} from "../../testing/fake-transport";
 import { DcfHarnessPromptStudioEditorComponent } from "../editor/editor.component";
 import { DcfHarnessPromptStudioMessageComponent } from "../message/message.component";
 import { DcfHarnessPromptStudioBlockComponent } from "./block.component";
@@ -360,5 +364,68 @@ describe("DcfHarnessPromptStudioEditorComponent blocks", () => {
     expect(user.blocks).toHaveLength(2);
     expect(user.blocks[0].id).toBe("user-block");
     expect(user.blocks[1].kind).toBe("text");
+  });
+});
+
+describe("DcfHarnessPromptStudioBlockComponent data ratings", () => {
+  let fixture: ComponentFixture<DcfHarnessPromptStudioBlockComponent>;
+
+  beforeEach(() => {
+    document.body.replaceChildren();
+    configure();
+    fixture = TestBed.createComponent(DcfHarnessPromptStudioBlockComponent);
+    document.body.appendChild(fixture.nativeElement);
+  });
+
+  afterEach(() => {
+    fixture?.destroy();
+    document.body.replaceChildren();
+    vi.restoreAllMocks();
+  });
+
+  it("[C8] data block item chips show rating bars split by grade share and highlight emits the active ref", () => {
+    fixture.componentRef.setInput("block", {
+      id: "data1",
+      kind: "data",
+      muted: false,
+      activeId: "i1",
+      datasetId: "d1",
+      variants: [{ id: "i1" }, { id: "i2" }],
+    });
+    fixture.componentRef.setInput(
+      "dataset",
+      promptStudioDatasetView({
+        id: "d1",
+        projectId: "default",
+        name: "Tickets",
+        items: [
+          promptStudioItem({ id: "i1", datasetId: "d1", text: "First" }),
+          promptStudioItem({ id: "i2", datasetId: "d1", text: "Second", order: 1 }),
+        ],
+      })
+    );
+    fixture.componentRef.setInput("ratings", {
+      i1: { great: 1, good: 1, neutral: 0, bad: 0 },
+      i2: { great: 0, good: 0, neutral: 0, bad: 2 },
+    });
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="prompt-studio-data-item-ratings-data1-i1"]')).not.toBeNull();
+    expect(
+      host.querySelector<HTMLElement>('[data-testid="prompt-studio-data-item-rating-data1-i1-great"]')?.style.width
+    ).toBe("50%");
+    expect(
+      host.querySelector<HTMLElement>('[data-testid="prompt-studio-data-item-rating-data1-i1-good"]')?.style.width
+    ).toBe("50%");
+    expect(
+      host.querySelector<HTMLElement>('[data-testid="prompt-studio-data-item-rating-data1-i2-bad"]')?.style.width
+    ).toBe("100%");
+    const highlighted: string[] = [];
+    fixture.componentInstance.highlightEvent.subscribe((ref) => highlighted.push(ref));
+    const highlight = host.querySelector<HTMLElement>(
+      '[data-testid="prompt-studio-block-highlight-data1"]'
+    )!;
+    (highlight.querySelector<HTMLButtonElement>("button") ?? highlight).click();
+    expect(highlighted).toEqual(["i1"]);
   });
 });

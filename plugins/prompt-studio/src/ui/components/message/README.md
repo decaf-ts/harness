@@ -7,12 +7,12 @@ control between blocks, "Add Block", the token count, a collapse control and a c
 
 - Inputs: `role` (`"system" | "user"`, required), `blocks` (default `[]`), `texts` (draft by
   variant id), `versions` (head version by variant id), `promptVariables`, `projectVariables`,
-  `dirtyVariants`, `disabled`, plus the component contract inputs.
+  `dirtyVariants`, `ratings`, `highlightRef`, `disabled`, plus the component contract inputs.
 - Outputs: `blocksChange` `{ role, blocks }` after any block or variant structural edit,
   `dropEvent` `{ fromRole, toRole, fromIndex, toIndex }` (cdkDropList drop),
   `textChange` `{ id, value }`, `addVariantEvent` `{ blockId, variantId }`,
   `duplicateVariantEvent` `{ blockId, variantId, newId }`, `clearVariantEvent` `{ blockId, variantId }`,
-  `saveEvent`, `saveAndAddEvent` `{ blockId }`, `variableValueChange`.
+  `saveEvent`, `saveAndAddEvent` `{ blockId }`, `variableValueChange`, `highlightEvent`.
 
 ## Behaviour contracts
 
@@ -23,6 +23,7 @@ control between blocks, "Add Block", the token count, a collapse control and a c
 - "Add Block" appends a new text block (`Data` disabled until spec 3); the insert control adds at
   its place; menu actions move, rename, mute and delete through the parent.
 - Do not regress: the section only emits; the editor rebuilds the full message list.
+- Spec 4: forwards `ratings` and `highlightRef` to every block and re-emits `highlightEvent`.
 
 ## Contract spec
 

@@ -1,85 +1,219 @@
 <article
-  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
-  [attr.data-testid]="'prompt-studio-completion-' + completion().id"
-  [attr.data-status]="completion().status"
+  [class]="rootClass()"
+  [attr.data-testid]="'prompt-studio-completion-' + current().id"
+  [attr.data-status]="current().status"
+  [attr.data-mode]="mode()"
+  [attr.data-format]="format()"
+  [attr.data-rating]="rating() ?? 'none'"
 >
-  <header [class]="resolvedTheme().header">
-    <span [class]="resolvedTheme().model" data-testid="prompt-studio-completion-model">{{
-      modelText()
-    }}</span>
-    <span [class]="resolvedTheme().actions">
-      <span [class]="resolvedTheme().status">
-        <ngx-decaf-badge
-          fill="light"
-          color="primary"
-          data-testid="prompt-studio-completion-status"
-          >{{ statusKey() | translate }}</ngx-decaf-badge
-        >
+  @if (mode() === "minimal") {
+    <div [class]="resolvedTheme().minimal" data-testid="prompt-studio-completion-minimal">
+      <span [class]="resolvedTheme().minimalModel" data-testid="prompt-studio-completion-model">{{
+        modelText()
+      }}</span>
+      <span [class]="resolvedTheme().minimalOutput" data-testid="prompt-studio-completion-minimal-output">{{
+        outputLine()
+      }}</span>
+      <span [class]="resolvedTheme().minimalMeta" data-testid="prompt-studio-completion-status">{{
+        statusKey() | translate
+      }}</span>
+      <time [class]="resolvedTheme().minimalMeta" data-testid="prompt-studio-completion-ago">{{
+        agoText()
+      }}</time>
+    </div>
+  } @else {
+    <header [class]="resolvedTheme().header">
+      <span [class]="resolvedTheme().model" data-testid="prompt-studio-completion-model">{{
+        modelText()
+      }}</span>
+      <span [class]="resolvedTheme().actions">
+        <ngx-decaf-harness-prompt-studio-rating
+          [completionId]="current().id"
+          [rating]="rating()"
+          (ratedEvent)="handleRated($event)"
+        ></ngx-decaf-harness-prompt-studio-rating>
+        <span [class]="resolvedTheme().status">
+          <ngx-decaf-badge
+            fill="light"
+            color="primary"
+            data-testid="prompt-studio-completion-status"
+            >{{ statusKey() | translate }}</ngx-decaf-badge
+          >
+        </span>
+        @if (cancellable()) {
+          <ngx-decaf-button
+            type="button"
+            fill="clear"
+            color="danger"
+            size="small"
+            [label]="'harness.promptStudio.completion.cancel'"
+            data-testid="prompt-studio-completion-cancel"
+            (clickEvent)="cancelEvent.emit(current().id)"
+          ></ngx-decaf-button>
+        }
       </span>
-      @if (cancellable()) {
+      <time [class]="resolvedTheme().time" data-testid="prompt-studio-completion-ago">{{
+        agoText()
+      }}</time>
+    </header>
+
+    @if (!collapsed()) {
+      <div [class]="resolvedTheme().body" data-testid="prompt-studio-completion-body">
+        @if (current().output) {
+          @if (outputIsJson()) {
+            <div [class]="resolvedTheme().outputJson" data-testid="prompt-studio-completion-output-json">
+              <ngx-decaf-harness-chat-code-block
+                [code]="output()"
+                language="json"
+                [showHeader]="false"
+                [highlight]="false"
+              ></ngx-decaf-harness-chat-code-block>
+            </div>
+          } @else if (format() === "markdown") {
+            <div
+              [class]="resolvedTheme().outputMarkdown"
+              data-testid="prompt-studio-completion-output-markdown"
+            >
+              <ngx-decaf-harness-markdown [text]="output()"></ngx-decaf-harness-markdown>
+            </div>
+          } @else {
+            <pre [class]="resolvedTheme().output" data-testid="prompt-studio-completion-output">{{
+              output()
+            }}</pre>
+          }
+        }
+        @if (errorText()) {
+          <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-completion-error">{{
+            errorText()
+          }}</p>
+        }
+        @if (mode() === "details-fragments") {
+          <ngx-decaf-harness-prompt-studio-fragments
+            [fragments]="current().fragments ?? []"
+            [variables]="current().variables ?? []"
+          ></ngx-decaf-harness-prompt-studio-fragments>
+        }
+        <dl [class]="resolvedTheme().meta">
+          <div [class]="resolvedTheme().metaItem">
+            <dt [class]="resolvedTheme().metaLabel">
+              {{ "harness.promptStudio.completion.duration" | translate }}
+            </dt>
+            <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-duration">
+              {{ durationText() }}
+            </dd>
+          </div>
+          <div [class]="resolvedTheme().metaItem">
+            <dt [class]="resolvedTheme().metaLabel">
+              {{ "harness.promptStudio.completion.tokensPerSecond" | translate }}
+            </dt>
+            <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tps">
+              {{ tokensPerSecond() }}
+            </dd>
+          </div>
+          <div [class]="resolvedTheme().metaItem">
+            <dt [class]="resolvedTheme().metaLabel">
+              {{ "harness.promptStudio.completion.tokensInOut" | translate }}
+            </dt>
+            <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tokens">
+              {{ tokensText() }}
+            </dd>
+          </div>
+          <div [class]="resolvedTheme().metaItem">
+            <dt [class]="resolvedTheme().metaLabel">
+              {{ "harness.promptStudio.completion.cost" | translate }}
+            </dt>
+            <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-cost">
+              {{ costText() }}
+            </dd>
+          </div>
+        </dl>
+      </div>
+    }
+
+    <footer [class]="resolvedTheme().footer" data-testid="prompt-studio-completion-footer">
+      <p [class]="resolvedTheme().params" data-testid="prompt-studio-completion-params">
+        <span>{{ "harness.promptStudio.completion.params" | translate }}: </span>{{ paramsText() }}
+      </p>
+      <span [class]="resolvedTheme().footerActions">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().control"
+          [ariaLabel]="collapseLabel()"
+          [ariaExpanded]="!collapsed()"
+          [ngx-decaf-tooltip]="{ text: collapseLabel(), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-completion-collapse"
+          (clickEvent)="collapsed.set(!collapsed())"
+        >
+          <ngx-decaf-icon
+            [name]="collapsed() ? 'chevron-down' : 'chevron-up'"
+            [size]="12"
+            aria-hidden="true"
+          />
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().control"
+          [ariaLabel]="'harness.promptStudio.completion.copy' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.copy' | translate), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-completion-copy"
+          (clickEvent)="copyOutput()"
+        >
+          <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
         <ngx-decaf-button
           type="button"
           fill="clear"
-          color="danger"
           size="small"
-          [label]="'harness.promptStudio.completion.cancel'"
-          data-testid="prompt-studio-completion-cancel"
-          (clickEvent)="cancelEvent.emit(completion().id)"
+          [ariaLabel]="'harness.promptStudio.completion.prompt' | translate"
+          [label]="'harness.promptStudio.completion.prompt'"
+          data-testid="prompt-studio-completion-prompt"
+          (clickEvent)="promptOpen.set(true)"
         ></ngx-decaf-button>
-      }
-    </span>
-    <time [class]="resolvedTheme().time" data-testid="prompt-studio-completion-ago">{{
-      agoText()
-    }}</time>
-  </header>
+        @if (archived()) {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().control"
+            [ariaLabel]="'harness.promptStudio.completion.restore' | translate"
+            [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.restore' | translate), limit: 0, position: 'bottom' }"
+            data-testid="prompt-studio-completion-restore"
+            (clickEvent)="restoreEvent.emit(current().id)"
+          >
+            <ngx-decaf-icon name="restore" [size]="12" aria-hidden="true" />
+          </ngx-decaf-button>
+        } @else {
+          <ngx-decaf-button
+            type="button"
+            [unstyled]="true"
+            [className]="resolvedTheme().control"
+            [ariaLabel]="'harness.promptStudio.completion.archive' | translate"
+            [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.archive' | translate), limit: 0, position: 'bottom' }"
+            data-testid="prompt-studio-completion-archive"
+            (clickEvent)="archiveEvent.emit(current().id)"
+          >
+            <ngx-decaf-icon name="archive" [size]="12" aria-hidden="true" />
+          </ngx-decaf-button>
+        }
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().controlDanger"
+          [ariaLabel]="'harness.promptStudio.completion.delete' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.delete' | translate), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-completion-delete"
+          (clickEvent)="deleteEvent.emit(current().id)"
+        >
+          <ngx-decaf-icon name="trash" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
+      </span>
+    </footer>
 
-  @if (completion().output) {
-    <pre [class]="resolvedTheme().output" data-testid="prompt-studio-completion-output">{{
-      completion().output
-    }}</pre>
+    <ngx-decaf-harness-prompt-studio-prompt-dialog
+      [open]="promptOpen()"
+      [completion]="current()"
+      (openChange)="promptOpen.set($event)"
+    ></ngx-decaf-harness-prompt-studio-prompt-dialog>
   }
-  @if (errorText()) {
-    <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-completion-error">{{
-      errorText()
-    }}</p>
-  }
-
-  <dl [class]="resolvedTheme().meta">
-    <div [class]="resolvedTheme().metaItem">
-      <dt [class]="resolvedTheme().metaLabel">
-        {{ "harness.promptStudio.completion.duration" | translate }}
-      </dt>
-      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-duration">
-        {{ durationText() }}
-      </dd>
-    </div>
-    <div [class]="resolvedTheme().metaItem">
-      <dt [class]="resolvedTheme().metaLabel">
-        {{ "harness.promptStudio.completion.tokensPerSecond" | translate }}
-      </dt>
-      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tps">
-        {{ tokensPerSecond() }}
-      </dd>
-    </div>
-    <div [class]="resolvedTheme().metaItem">
-      <dt [class]="resolvedTheme().metaLabel">
-        {{ "harness.promptStudio.completion.tokensInOut" | translate }}
-      </dt>
-      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-tokens">
-        {{ tokensText() }}
-      </dd>
-    </div>
-    <div [class]="resolvedTheme().metaItem">
-      <dt [class]="resolvedTheme().metaLabel">
-        {{ "harness.promptStudio.completion.cost" | translate }}
-      </dt>
-      <dd [class]="resolvedTheme().metaValue" data-testid="prompt-studio-completion-cost">
-        {{ costText() }}
-      </dd>
-    </div>
-  </dl>
-
-  <p [class]="resolvedTheme().params" data-testid="prompt-studio-completion-params">
-    <span>{{ "harness.promptStudio.completion.params" | translate }}: </span>{{ paramsText() }}
-  </p>
 </article>

@@ -1,0 +1,65 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-fragments"
+>
+  <ol
+    [class]="resolvedTheme().trail"
+    [attr.aria-label]="'harness.promptStudio.fragments.group' | translate"
+    data-testid="prompt-studio-fragments-trail"
+  >
+    @for (fragment of fragments(); track $index) {
+      <li class="contents">
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().step + (activeIndex() === $index ? ' ' + resolvedTheme().stepActive : '')"
+          [attr.aria-describedby]="activeIndex() === $index ? uid() + '-popover' : null"
+          [attr.data-testid]="'prompt-studio-fragment-' + $index"
+          (mouseover)="show($index)"
+          (mouseout)="hide($index)"
+          (focusin)="show($index)"
+          (focusout)="hide($index)"
+        >
+          <span [class]="resolvedTheme().block" data-testid="prompt-studio-fragment-block">{{
+            blockName(fragment)
+          }}</span>
+          <span [class]="resolvedTheme().variant" data-testid="prompt-studio-fragment-variant">{{
+            variantName(fragment)
+          }}</span>
+          @if (fragment.versionNumber > 1) {
+            <span [class]="resolvedTheme().version" data-testid="prompt-studio-fragment-version"
+              >(v{{ fragment.versionNumber }})</span
+            >
+          }
+        </ngx-decaf-button>
+      </li>
+    }
+  </ol>
+  @if (activeFragment(); as fragment) {
+    <div
+      [id]="uid() + '-popover'"
+      [class]="resolvedTheme().popover"
+      role="tooltip"
+      data-testid="prompt-studio-fragment-popover"
+    >
+      <span [class]="resolvedTheme().popoverRole" data-testid="prompt-studio-fragment-role">{{
+        roleKey(fragment) | translate
+      }}</span>
+      <p [class]="resolvedTheme().popoverText" data-testid="prompt-studio-fragment-text">
+        @for (part of activeParts(); track $index) {
+          @if (part.variable) {
+            <mark
+              [class]="variableClass(part)"
+              [attr.data-variable]="part.variable.name"
+              [attr.data-scope]="part.variable.scope"
+              data-testid="prompt-studio-fragment-variable"
+              >{{ part.text }}</mark
+            >
+          } @else {
+            <span>{{ part.text }}</span>
+          }
+        }
+      </p>
+    </div>
+  }
+</div>

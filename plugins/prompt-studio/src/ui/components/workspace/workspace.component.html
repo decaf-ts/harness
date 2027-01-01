@@ -153,7 +153,10 @@
         [dataTexts]="dataDrafts()"
         [dirtyVariants]="dirtyVariants()"
         [projectVariables]="projectVariables()"
-        [totalCompletions]="totalCompletions()"
+        [totalCompletions]="allTotalCompletions()"
+        [ratings]="ratings()"
+        [highlightRef]="highlightRef()"
+        (highlightEvent)="completionDesk.toggleHighlight($event)"
         [costs]="costs()"
         [unpricedCount]="unpricedCount()"
         [evaluatorCount]="current.evaluatorCount"
@@ -184,9 +187,97 @@
       ></ngx-decaf-harness-prompt-studio-preview>
 
       <section [class]="resolvedTheme().completions" data-testid="prompt-studio-completions">
-        <h3 [class]="resolvedTheme().sectionTitle">
-          {{ "harness.promptStudio.completions" | translate }}
-        </h3>
+        <div [class]="resolvedTheme().sectionHead">
+          <h3 [class]="resolvedTheme().sectionTitle">
+            {{ "harness.promptStudio.completions" | translate }}
+          </h3>
+          <span [class]="resolvedTheme().total" data-testid="prompt-studio-completions-total">{{
+            "harness.promptStudio.list.total" | translate: { count: totalCompletions() }
+          }}</span>
+          @if (allTotalCompletions() > 0) {
+            <div [class]="resolvedTheme().group">
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().chip + (archivedView() ? ' ' + resolvedTheme().chipActive : '')"
+                [ariaPressed]="archivedView()"
+                [attr.data-testid]="'prompt-studio-archive-view'"
+                [label]="'harness.promptStudio.list.archiveView'"
+                (clickEvent)="completionDesk.toggleArchiveView()"
+              ></ngx-decaf-button>
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().chip"
+                [attr.data-testid]="'prompt-studio-delete-all'"
+                [label]="'harness.promptStudio.list.deleteAll'"
+                (clickEvent)="completionDesk.requestDeleteAll()"
+              ></ngx-decaf-button>
+            </div>
+          }
+        </div>
+        <div [class]="resolvedTheme().filterBar" data-testid="prompt-studio-completions-filters">
+          <div [class]="resolvedTheme().search">
+            <ngx-decaf-input
+              type="search"
+              [name]="uid() + '-completions-search'"
+              [harnessInnerAria]="{ 'aria-label': ('harness.promptStudio.list.search' | translate) }"
+              [placeholder]="'harness.promptStudio.list.search' | translate"
+              [value]="completionSearch()"
+              data-testid="prompt-studio-completions-search"
+              (inputEvent)="completionDesk.handleSearch($event)"
+            ></ngx-decaf-input>
+          </div>
+          <div [class]="resolvedTheme().group" role="group" [attr.aria-label]="'harness.promptStudio.list.grades' | translate">
+            @for (grade of gradeFilterOptions; track grade) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().chip + (completionDesk.gradeSelected(grade) ? ' ' + resolvedTheme().chipActive : '')"
+                [ariaPressed]="completionDesk.gradeSelected(grade)"
+                [attr.data-testid]="'prompt-studio-grade-filter-' + grade"
+                [label]="'harness.promptStudio.rating.' + grade"
+                (clickEvent)="completionDesk.toggleGrade(grade)"
+              ></ngx-decaf-button>
+            }
+          </div>
+          <div [class]="resolvedTheme().group" role="group" [attr.aria-label]="'harness.promptStudio.list.mode' | translate">
+            @for (mode of completionModes; track mode) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().chip + (completionMode() === mode ? ' ' + resolvedTheme().chipActive : '')"
+                [ariaPressed]="completionMode() === mode"
+                [attr.data-testid]="'prompt-studio-mode-' + mode"
+                [label]="'harness.promptStudio.list.modes.' + mode"
+                (clickEvent)="completionDesk.setMode(mode)"
+              ></ngx-decaf-button>
+            }
+          </div>
+          <div [class]="resolvedTheme().group" role="group" [attr.aria-label]="'harness.promptStudio.list.format' | translate">
+            @for (format of completionFormats; track format) {
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [className]="resolvedTheme().chip + (completionFormat() === format ? ' ' + resolvedTheme().chipActive : '')"
+                [ariaPressed]="completionFormat() === format"
+                [attr.data-testid]="'prompt-studio-format-' + format"
+                [label]="'harness.promptStudio.list.formats.' + format"
+                (clickEvent)="completionDesk.setFormat(format)"
+              ></ngx-decaf-button>
+            }
+          </div>
+          @if (hasCompletionFilter()) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().chip"
+              data-testid="prompt-studio-clear-filters"
+              [label]="'harness.promptStudio.list.clearFilters'"
+              (clickEvent)="completionDesk.clearFilters()"
+            ></ngx-decaf-button>
+          }
+        </div>
         @if (liveBatches().length) {
           <div class="flex flex-wrap gap-2" data-testid="prompt-studio-live-batches">
             @for (batchId of liveBatches(); track batchId) {
@@ -206,12 +297,22 @@
           @for (row of completions(); track row.id) {
             <ngx-decaf-harness-prompt-studio-completion-card
               [completion]="row"
+              [mode]="completionMode()"
+              [format]="completionFormat()"
               (cancelEvent)="cancelCompletion($event)"
+              (ratedEvent)="completionDesk.handleRated()"
+              (archiveEvent)="completionDesk.archive($event)"
+              (restoreEvent)="completionDesk.restore($event)"
+              (deleteEvent)="completionDesk.requestDelete($event)"
             ></ngx-decaf-harness-prompt-studio-completion-card>
           }
-        } @else {
+        } @else if (noCompletionsAtAll()) {
           <p [class]="resolvedTheme().note" data-testid="prompt-studio-no-completions">
             {{ "harness.promptStudio.noCompletions" | translate }}
+          </p>
+        } @else {
+          <p [class]="resolvedTheme().note" role="status" data-testid="prompt-studio-no-match">
+            {{ "harness.promptStudio.list.noMatch" | translate }}
           </p>
         }
         @if (completionPages() > 1) {
@@ -304,6 +405,72 @@
         label="harness.promptStudio.block.select"
         data-testid="prompt-studio-select-dataset-confirm"
         (clickEvent)="datasetDesk.confirmSelect()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [open]="!!deleteCompletionId()"
+    [title]="'harness.promptStudio.list.deleteCompletionTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-delete-completion-modal"
+    (openChange)="!$event && completionDesk.cancelDelete()"
+  >
+    @if (deleteCompletionId()) {
+      <p [class]="resolvedTheme().dialogText">
+        {{ "harness.promptStudio.list.deleteCompletionText" | translate }}
+      </p>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-delete-completion-cancel"
+        (clickEvent)="completionDesk.cancelDelete()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="danger"
+        size="small"
+        [disabled]="deleteBusy()"
+        label="harness.promptStudio.list.delete"
+        data-testid="prompt-studio-delete-completion-confirm"
+        (clickEvent)="completionDesk.confirmDelete()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [open]="deleteAllOpen()"
+    [title]="'harness.promptStudio.list.deleteAllTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-delete-all-modal"
+    (openChange)="!$event && completionDesk.cancelDeleteAll()"
+  >
+    @if (deleteAllOpen()) {
+      <p [class]="resolvedTheme().dialogText">
+        {{ "harness.promptStudio.list.deleteAllText" | translate }}
+      </p>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-delete-all-cancel"
+        (clickEvent)="completionDesk.cancelDeleteAll()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="danger"
+        size="small"
+        [disabled]="deleteBusy()"
+        label="harness.promptStudio.list.delete"
+        data-testid="prompt-studio-delete-all-confirm"
+        (clickEvent)="completionDesk.confirmDeleteAll()"
       ></ngx-decaf-button>
     </div>
   </ngx-decaf-harness-modal>

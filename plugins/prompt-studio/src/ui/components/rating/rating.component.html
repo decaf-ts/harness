@@ -1,0 +1,37 @@
+<div [class]="resolvedTheme().root + (className() ? ' ' + className() : '')">
+  <div
+    class="inline-flex flex-wrap items-center gap-1"
+    role="group"
+    [attr.aria-label]="'harness.promptStudio.rating.label' | translate"
+    data-testid="prompt-studio-rating"
+  >
+    @for (grade of grades; track grade) {
+      <ngx-decaf-button
+        type="button"
+        [unstyled]="true"
+        [className]="buttonClass(grade)"
+        [ariaLabel]="rateLabel(grade)"
+        [ariaPressed]="pressed(grade)"
+        [disabled]="disabled() || busy()"
+        [ngx-decaf-tooltip]="{ text: rateLabel(grade), limit: 0, position: 'bottom' }"
+        [attr.data-testid]="'prompt-studio-rating-' + grade"
+        (clickEvent)="rate(grade)"
+      >
+        <span
+          [class]="resolvedTheme().dot + ' ' + colorClass(grade)"
+          aria-hidden="true"
+        ></span>
+        <ngx-decaf-icon
+          [name]="icon(grade)"
+          [size]="12"
+          [class]="resolvedTheme().icon"
+          aria-hidden="true"
+        />
+        <span [class]="resolvedTheme().label">{{ "harness.promptStudio.rating." + grade | translate }}</span>
+      </ngx-decaf-button>
+    }
+  </div>
+  @if (error()) {
+    <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-rating-error">{{ error() }}</p>
+  }
+</div>

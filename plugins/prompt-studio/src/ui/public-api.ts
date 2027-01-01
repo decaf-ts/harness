@@ -89,3 +89,22 @@ export type {
   IHarnessPromptStudioAffixTemplatesTheme,
   IPromptStudioAffixTemplate,
 } from "./components/affix-templates/theme";
+export { DcfHarnessPromptStudioRatingComponent } from "./components/rating/rating.component";
+export {
+  harnessPromptStudioRatingTheme,
+  PROMPT_STUDIO_RATING_COLORS,
+  PROMPT_STUDIO_RATING_EDGES,
+  PROMPT_STUDIO_RATING_GRADES,
+  PROMPT_STUDIO_RATING_ICONS,
+} from "./components/rating/theme";
+export type { IHarnessPromptStudioRatingTheme } from "./components/rating/theme";
+export { DcfHarnessPromptStudioFragmentsComponent, fragmentTextParts } from "./components/fragments/fragments.component";
+export type { IPromptStudioFragmentTextPart } from "./components/fragments/fragments.component";
+export { harnessPromptStudioFragmentsTheme } from "./components/fragments/theme";
+export type { IHarnessPromptStudioFragmentsTheme } from "./components/fragments/theme";
+export { DcfHarnessPromptStudioPromptDialogComponent } from "./components/prompt-dialog/prompt-dialog.component";
+export { harnessPromptStudioPromptDialogTheme } from "./components/prompt-dialog/theme";
+export type { IHarnessPromptStudioPromptDialogTheme } from "./components/prompt-dialog/theme";
+export { DcfHarnessPromptStudioVersionHistoryComponent } from "./components/version-history/version-history.component";
+export { harnessPromptStudioVersionHistoryTheme } from "./components/version-history/theme";
+export type { IHarnessPromptStudioVersionHistoryTheme } from "./components/version-history/theme";

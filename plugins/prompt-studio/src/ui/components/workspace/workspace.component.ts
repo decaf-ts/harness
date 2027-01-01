@@ -52,6 +52,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { ActivatedRoute, NavigationEnd, Router } from "@angular/router";
 import {
   DcfButtonComponent,
+  DcfInputFieldComponent,
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
@@ -61,13 +62,14 @@ import { TranslateService } from "@ngx-translate/core";
 import { filter } from "rxjs";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessModalComponent,
+  HarnessInnerAriaDirective,
+} from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { PROMPT_STUDIO_UPDATES } from "../../../shared/constants";
 import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
 import type {
-  PromptStudioCompletionView,
-  PromptStudioCostTotal,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
   PromptStudioItemView,
@@ -79,11 +81,16 @@ import type {
 } from "../../../shared/contracts";
 import { resolveVariables } from "../../../shared/compose";
 import { setOwnProperty } from "../../../shared/own";
-import type { PromptStudioCost } from "../../helpers/format";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
+import type {
+  PromptStudioCompletionFormat,
+  PromptStudioCompletionMode,
+} from "../completion-card/theme";
+import { PROMPT_STUDIO_RATING_GRADES } from "../rating/theme";
+import { PromptStudioCompletionDesk } from "./completions";
 import { DcfHarnessPromptStudioDatasetComponent } from "../dataset/dataset.component";
 import { DcfHarnessPromptStudioEditorComponent } from "../editor/editor.component";
 import { DcfHarnessPromptStudioModelBarComponent } from "../model-bar/model-bar.component";
@@ -141,7 +148,8 @@ import {
   imports: [
     CommonModule,
     DcfButtonComponent,
-      DcfTranslatePipe,
+    DcfInputFieldComponent,
+    DcfTranslatePipe,
     DcfHarnessPromptStudioSideMenuComponent,
     DcfHarnessPromptStudioModelBarComponent,
     DcfHarnessPromptStudioEditorComponent,
@@ -149,6 +157,7 @@ import {
     DcfHarnessModalComponent,
     DcfHarnessPromptStudioDatasetComponent,
     DcfHarnessPromptStudioPreviewComponent,
+    HarnessInnerAriaDirective,
   ],
   templateUrl: "./workspace.component.html",
   styleUrl: "./workspace.component.scss",
@@ -242,12 +251,42 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
     return ids;
   });
-  protected readonly completions = signal<PromptStudioCompletionView[]>([]);
-  protected readonly totalCompletions = signal(0);
+  /** State and actions of the completions list of the open prompt. */
+  protected readonly completionDesk = new PromptStudioCompletionDesk({
+    transport: this.transport,
+    translate: this.translate,
+    promptId: () => this.selectedId(),
+    setError: (message) => this.actionError.set(message),
+    setCount: (promptId, count) => this.syncCompletionCount(promptId, count),
+  });
+  protected readonly completions = this.completionDesk.rows;
+  /** Completions matching the active filters, counted by the server. */
+  protected readonly totalCompletions = this.completionDesk.total;
+  /** Every completion of the open prompt, archived ones included (Details and side menu counts). */
+  protected readonly allTotalCompletions = this.completionDesk.allTotal;
+  /** List mode and output format of the completions, kept in this browser. */
+  protected readonly completionMode = this.completionDesk.mode;
+  protected readonly completionFormat = this.completionDesk.format;
+  /** Completion search text: output must contain it, ignoring case. */
+  protected readonly completionSearch = this.completionDesk.search;
+  /** Grades the completion list is filtered by (one or more). */
+  protected readonly ratingFilter = this.completionDesk.ratingFilter;
+  /** Whether the archived completions are listed instead of the active ones. */
+  protected readonly archivedView = this.completionDesk.archivedView;
+  /** Variant or item id the block highlight control selected; empty when none. */
+  protected readonly highlightRef = this.completionDesk.highlightRef;
+  /** Rating counts by ref id, read from the server after any change. */
+  protected readonly ratings = this.completionDesk.ratings;
+  /** Completion waiting for delete confirmation. */
+  protected readonly deleteCompletionId = this.completionDesk.deleteCompletionId;
+  /** Whether the delete-all confirmation window is open. */
+  protected readonly deleteAllOpen = this.completionDesk.deleteAllOpen;
+  /** Whether a delete request is in flight. */
+  protected readonly deleteBusy = this.completionDesk.deleteBusy;
   /** Finished completions of the open prompt with no known price, counted by the server. */
-  protected readonly unpricedCount = signal(0);
-  protected readonly completionPage = signal(1);
-  protected readonly costTotals = signal<PromptStudioCostTotal[]>([]);
+  protected readonly unpricedCount = this.completionDesk.unpricedCount;
+  protected readonly completionPage = this.completionDesk.page;
+  protected readonly costTotals = this.completionDesk.costTotals;
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly generating = signal(false);
@@ -289,8 +328,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       this.applyDataBlock(request, datasetId, firstItem),
     syncPrompt: () => this.syncSelected(),
     savePrompt: () => this.save(),
-    loadCompletions: (promptId, page) => this.loadCompletions(promptId, page),
-    setCompletionPage: (page) => this.completionPage.set(page),
+    loadCompletions: (promptId, page) => this.completionDesk.load(promptId, page),
+    setCompletionPage: (page) => this.completionDesk.page.set(page),
   });
   /** Dataset open on its page; empty while a prompt or the list is shown. */
   protected readonly selectedDatasetId = this.datasetDesk.selectedDatasetId;
@@ -340,14 +379,32 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   };
 
   /** Inference cost per currency, summed by the server over every completion of the prompt. */
-  protected readonly costs = computed<PromptStudioCost[]>(() =>
-    this.costTotals().map((total) => ({ currency: total.currency, amount: total.cost }))
-  );
+  protected readonly costs = this.completionDesk.costs;
 
   /** Number of completion pages. */
-  protected readonly completionPages = computed<number>(() =>
-    Math.max(1, Math.ceil(this.totalCompletions() / COMPLETION_PAGE_SIZE))
-  );
+  protected readonly completionPages = this.completionDesk.pages;
+
+  /** Grades the filter can choose, in display order. */
+  protected readonly gradeFilterOptions = PROMPT_STUDIO_RATING_GRADES;
+
+  /** List modes the completions can be drawn in. */
+  protected readonly completionModes: readonly PromptStudioCompletionMode[] = [
+    "minimal",
+    "details",
+    "details-fragments",
+  ];
+
+  /** Output formats the completions can be drawn in. */
+  protected readonly completionFormats: readonly PromptStudioCompletionFormat[] = ["text", "markdown"];
+
+  /** Whether any completion filter or the archive view is active. */
+  protected readonly hasCompletionFilter = this.completionDesk.hasFilter;
+
+  /** Whether the prompt has no completion at all (labels, search and highlight aside). */
+  protected readonly noCompletionsAtAll = this.completionDesk.noCompletionsAtAll;
+
+  /** Completion of the open prompt waiting for delete confirmation. */
+  protected readonly deleteTarget = this.completionDesk.deleteTarget;
 
   ngOnInit(): void {
     this.destroyRef.onDestroy(() => {
@@ -711,7 +768,9 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       }
       this.subscribeUpdates(id);
       this.completionPage.set(1);
-      await this.loadCompletions(id, 1);
+      this.completionDesk.resetFilters();
+      await this.completionDesk.load(id, 1);
+      await this.completionDesk.loadRatings(id);
       return true;
     } catch (error) {
       if (ticket !== this.openToken) return false;
@@ -727,10 +786,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.prompt.set(null);
           this.drafts.set({});
           this.dirty.set(new Set());
-          this.completions.set([]);
-          this.totalCompletions.set(0);
-          this.unpricedCount.set(0);
-          this.costTotals.set([]);
+          this.completionDesk.clear();
           this.notFound.set(true);
           this.updateSaving();
         } else {
@@ -755,7 +811,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       if (this.selectedId() !== current.id || this.prompt()?.id !== current.id) return;
       await this.transport.generate(current.id);
       this.completionPage.set(1);
-      await this.loadCompletions(current.id, 1);
+      await this.completionDesk.load(current.id, 1);
+      await this.completionDesk.loadRatings(current.id);
     } catch (error) {
       this.actionError.set(
         promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.generate"))
@@ -771,7 +828,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.actionError.set(null);
     try {
       await this.transport.cancelCompletion(id);
-      await this.loadCompletions(promptId);
+      await this.completionDesk.load(promptId);
     } catch (error) {
       this.actionError.set(
         promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.error"))
@@ -783,14 +840,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected async loadOlder(): Promise<void> {
     const promptId = this.selectedId();
     if (!promptId || this.completionPage() >= this.completionPages()) return;
-    await this.loadCompletions(promptId, this.completionPage() + 1);
+    await this.completionDesk.load(promptId, this.completionPage() + 1);
   }
 
   /** Loads the previous page of newer completions. */
   protected async loadNewer(): Promise<void> {
     const promptId = this.selectedId();
     if (!promptId || this.completionPage() <= 1) return;
-    await this.loadCompletions(promptId, this.completionPage() - 1);
+    await this.completionDesk.load(promptId, this.completionPage() - 1);
   }
 
   /** Follows a change of the address: the open prompt always matches the URL. */
@@ -935,39 +992,6 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const selected = this.selectedId();
     if (selected && this.prompts().some((row) => row.id === selected)) {
       await this.reloadPrompt(selected, true);
-    }
-  }
-
-  private async loadCompletions(
-    promptId: string,
-    page: number = this.completionPage()
-  ): Promise<void> {
-    try {
-      const result = await this.transport.listCompletions(
-        promptId,
-        page,
-        COMPLETION_PAGE_SIZE
-      );
-      if (this.selectedId() !== promptId) return;
-      const total = typeof result?.total === "number" ? result.total : 0;
-      this.completionPage.set(page);
-      this.completions.set(Array.isArray(result?.rows) ? result.rows : []);
-      this.totalCompletions.set(total);
-      this.unpricedCount.set(typeof result?.unpricedCount === "number" ? result.unpricedCount : 0);
-      this.costTotals.set(Array.isArray(result?.costs) ? result.costs : []);
-      // The server count of completions of a prompt is `total`, kept in step so the side menu
-      // never shows a stale count after Generate, Cancel or any other change of the list.
-      this.prompts.update((rows) =>
-        rows.map((row) =>
-          row.id === promptId && row.completionCount !== total ? { ...row, completionCount: total } : row
-        )
-      );
-    } catch (error) {
-      if (this.selectedId() === promptId) {
-        this.actionError.set(
-          promptStudioErrorMessage(error, this.translate.instant("harness.promptStudio.completions"))
-        );
-      }
     }
   }
 
@@ -1317,12 +1341,24 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     if (!state || !hasUnsavedDocument(state)) this.stale.set(false);
   }
 
+  /** Keeps the completion count of a prompt row in step with the server total. */
+  private syncCompletionCount(promptId: string, count: number): void {
+    this.prompts.update((rows) =>
+      rows.map((row) =>
+        row.id === promptId && row.completionCount !== count ? { ...row, completionCount: count } : row
+      )
+    );
+  }
+
   private subscribeUpdates(promptId: string): void {
     this.stopUpdates?.();
     this.stopUpdates = this.updates.observe(
       PROMPT_STUDIO_UPDATES,
       promptId,
-      () => void this.loadCompletions(promptId)
+      () => {
+        void this.completionDesk.load(promptId);
+        void this.completionDesk.loadRatings(promptId);
+      }
     );
   }
 
@@ -1336,11 +1372,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.drafts.set({});
     this.dirty.set(new Set());
     this.previewOpen.set(false);
-    this.completions.set([]);
-    this.totalCompletions.set(0);
-    this.unpricedCount.set(0);
-    this.completionPage.set(1);
-    this.costTotals.set([]);
+    this.completionDesk.clear();
     this.stale.set(false);
     this.notFound.set(false);
     this.datasetDesk.clearPromptData();
@@ -1395,9 +1427,6 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 }
 
-
-/** Completions read per page. */
-const COMPLETION_PAGE_SIZE = 20;
 
 /** One merge conflict notice shown on screen until dismissed. */
 interface IMergeNoticeRow {

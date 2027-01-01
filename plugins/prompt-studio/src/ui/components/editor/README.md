@@ -14,7 +14,8 @@ Variables (with its count), Evaluators (with its count) and Details
   `{ id, value }`, `saveEvent`, `saveAndAddEvent`, `notesEvent` `{ notes }`,
   `variableChangeEvent` `{ name, scope, value }`, `openProjectEvent`,
   `addVariantEvent` `{ blockId, variantId }`,
-  `duplicateVariantEvent` `{ blockId, variantId, newId }`, `clearVariantEvent` `{ blockId, variantId }`.
+  `duplicateVariantEvent` `{ blockId, variantId, newId }`, `clearVariantEvent` `{ blockId, variantId }`,
+  `highlightEvent` (the active ref id of the block whose highlight control was pressed).
 
 ## Behaviour contracts
 
@@ -33,3 +34,4 @@ Variables (with its count), Evaluators (with its count) and Details
 
 - Data blocks (spec 3): forwards `datasets` and `dataTexts` to both messages and re-emits
   `addDataRequestEvent`, `openDatasetEvent`, `dataTextChange` and `executeAllEvent`.
+- Spec 4: forwards `ratings` and `highlightRef` to both messages and re-emits `highlightEvent`.

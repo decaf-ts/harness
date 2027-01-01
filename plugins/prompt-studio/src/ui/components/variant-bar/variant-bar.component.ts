@@ -3,11 +3,12 @@
  * @description Variant bar of a block: one chip per wording, the active chip marked, the version
  * number when above 1, a per-chip menu and "+" to add a variant.
  * @summary Composes the library badge/button and the harness menu. An unnamed variant is
- * numbered by its place (`Variant N`). The menu offers History (until spec 4), Rename, Clear,
- * Duplicate and Delete; Delete is refused while the block has only one variant. The component
- * only emits the chosen action; the owner keeps the messages and the texts.
+ * numbered by its place (`Variant N`). The menu offers History, Rename, Clear, Duplicate and
+ * Delete; Delete is refused while the block has only one variant; History opens the version
+ * history dialog. Under every chip a rating bar splits by the share of each grade across all
+ * rated completions of that ref id. The component only emits the chosen action; the owner keeps
+ * the messages and the texts.
  */
-import { CommonModule } from "@angular/common";
 import {
   ChangeDetectionStrategy,
   Component,
@@ -27,11 +28,23 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { CommonModule } from "@angular/common";
 import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioBlock, PromptStudioVariant } from "../../../shared/contracts";
+import type {
+  PromptStudioBlock,
+  PromptStudioRating,
+  PromptStudioRatingCounts,
+  PromptStudioVariant,
+} from "../../../shared/contracts";
+import { promptStudioRatingCount } from "../../helpers/rating";
+import { DcfHarnessPromptStudioVersionHistoryComponent } from "../version-history/version-history.component";
+import {
+  PROMPT_STUDIO_RATING_COLORS,
+  PROMPT_STUDIO_RATING_GRADES,
+} from "../rating/theme";
 import {
   harnessPromptStudioVariantBarTheme,
   type IHarnessPromptStudioVariantBarTheme,
@@ -52,6 +65,7 @@ import { inject } from "@angular/core";
     DcfButtonComponent,
     DcfHarnessMenuComponent,
     DcfHarnessModalComponent,
+    DcfHarnessPromptStudioVersionHistoryComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfTranslatePipe,
@@ -81,6 +95,8 @@ export class DcfHarnessPromptStudioVariantBarComponent implements IDecafComponen
   readonly block = input.required<PromptStudioBlock>();
   /** Head version number by variant id. */
   readonly versions = input<Record<string, number>>({});
+  /** Rating counts by variant id (archived completions included). */
+  readonly ratings = input<PromptStudioRatingCounts>({});
   /** Whether the chips and the menu are disabled (another prompt is being loaded). */
   readonly disabled = input(false);
 
@@ -110,15 +126,12 @@ export class DcfHarnessPromptStudioVariantBarComponent implements IDecafComponen
   protected readonly renameTarget = signal<string | null>(null);
   /** Name typed in the rename window. */
   protected readonly renameValue = signal("");
+  /** Variant whose version history dialog is open. */
+  protected readonly historyVariant = signal<string | null>(null);
 
   /** Rows of the open variant menu. */
   protected readonly menuItems = computed<IHarnessMenuItem[]>(() => [
-    {
-      id: "history",
-      icon: "list",
-      label: "harness.promptStudio.variant.history",
-      disabled: true,
-    },
+    { id: "history", icon: "history", label: "harness.promptStudio.variant.history" },
     { id: "rename", icon: "pencil", label: "harness.promptStudio.variant.rename" },
     { id: "clear", icon: "x", label: "harness.promptStudio.variant.clear" },
     { id: "duplicate", icon: "copy", label: "harness.promptStudio.variant.duplicate" },
@@ -141,6 +154,58 @@ export class DcfHarnessPromptStudioVariantBarComponent implements IDecafComponen
   /** Head version number of a variant, 1 when none is known. */
   protected versionOf(id: string): number {
     return this.versions()[id] ?? 1;
+  }
+
+  /** Name of the variant whose history is open, for the dialog title. */
+  protected readonly historyName = computed<string>(() => {
+    const id = this.historyVariant();
+    if (!id) return "";
+    const index = this.block().variants.findIndex((variant) => variant.id === id);
+    const variant = this.block().variants[index];
+    return variant ? this.variantLabel(variant, index < 0 ? 0 : index) : "";
+  });
+
+  /** Counts of one ref id, with zeroes when none were reported. */
+  private countsOf(id: string) {
+    return promptStudioRatingCount(this.ratings()[id]);
+  }
+
+  /** Number of rated completions of one ref id. */
+  protected ratingTotal(id: string): number {
+    const counts = this.countsOf(id);
+    return counts.great + counts.good + counts.neutral + counts.bad;
+  }
+
+  /** Whether a chip shows a rating bar (at least one rated completion). */
+  protected hasRatings(id: string): boolean {
+    return this.ratingTotal(id) > 0;
+  }
+
+  /** Bar segments of one ref id: one per grade with a share above zero. */
+  protected ratingSegments(id: string): Array<{ grade: PromptStudioRating; share: number }> {
+    const total = this.ratingTotal(id);
+    if (total <= 0) return [];
+    const counts = this.countsOf(id);
+    return PROMPT_STUDIO_RATING_GRADES.filter((grade) => counts[grade] > 0).map((grade) => ({
+      grade,
+      share: (counts[grade] / total) * 100,
+    }));
+  }
+
+  /** Colour class of a bar segment. */
+  protected ratingColor(grade: PromptStudioRating): string {
+    return PROMPT_STUDIO_RATING_COLORS[grade];
+  }
+
+  /** Accessible description of a rating bar. */
+  protected ratingsLabel(id: string): string {
+    const counts = this.countsOf(id);
+    return this.translate.instant("harness.promptStudio.rating.barLabel", {
+      great: counts.great,
+      good: counts.good,
+      neutral: counts.neutral,
+      bad: counts.bad,
+    });
   }
 
   /** Makes the chosen variant active. */
@@ -171,6 +236,10 @@ export class DcfHarnessPromptStudioVariantBarComponent implements IDecafComponen
     this.lastMenuVariant.set(null);
     this.menuAnchor.set(null);
     if (!variantId) return;
+    if (item.id === "history") {
+      this.historyVariant.set(variantId);
+      return;
+    }
     if (item.id === "rename") {
       const variant = this.block().variants.find((entry) => entry.id === variantId);
       this.renameTarget.set(variantId);

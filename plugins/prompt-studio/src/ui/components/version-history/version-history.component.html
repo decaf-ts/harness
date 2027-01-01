@@ -1,0 +1,71 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  [title]="'harness.promptStudio.versionHistory.title' | translate"
+  size="large"
+  data-testid="prompt-studio-version-history"
+  (openChange)="open.set($event)"
+>
+  <div [class]="resolvedTheme().root + (className() ? ' ' + className() : '')">
+    @if (loading()) {
+      <p [class]="resolvedTheme().note" role="status" data-testid="prompt-studio-version-history-loading">
+        {{ "harness.promptStudio.versionHistory.loading" | translate }}
+      </p>
+    } @else if (error()) {
+      <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-version-history-error">
+        {{ error() }}
+      </p>
+    } @else if (!versions().length) {
+      <p [class]="resolvedTheme().note" data-testid="prompt-studio-version-history-empty">
+        {{ "harness.promptStudio.versionHistory.empty" | translate }}
+      </p>
+    } @else {
+      @for (version of versions(); track version.id) {
+        <article [class]="resolvedTheme().version" [attr.data-testid]="'prompt-studio-version-' + version.number">
+          <header [class]="resolvedTheme().versionHeader">
+            <h4 [class]="resolvedTheme().versionTitle">
+              {{ "harness.promptStudio.versionHistory.version" | translate: { number: version.number } }}
+            </h4>
+            <span class="inline-flex items-center gap-1">
+              @if (isCurrent(version)) {
+                <span
+                  [class]="resolvedTheme().current"
+                  [attr.data-testid]="'prompt-studio-version-current-' + version.number"
+                  >{{ "harness.promptStudio.versionHistory.current" | translate }}</span
+                >
+              }
+              <ngx-decaf-button
+                type="button"
+                [unstyled]="true"
+                [ariaLabel]="'harness.promptStudio.versionHistory.copy' | translate"
+                [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.versionHistory.copy' | translate), limit: 0, position: 'bottom' }"
+                [attr.data-testid]="'prompt-studio-version-copy-' + version.number"
+                (clickEvent)="copy(version)"
+              >
+                <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+              </ngx-decaf-button>
+            </span>
+          </header>
+          <pre [class]="resolvedTheme().body" [attr.data-testid]="'prompt-studio-version-body-' + version.number">{{ version.body }}</pre>
+          @if (previousOf(version); as previous) {
+            <div [class]="resolvedTheme().diff" [attr.data-testid]="'prompt-studio-version-diff-' + version.number">
+              <ngx-decaf-harness-git-artifact-diff
+                [previous]="previous.body"
+                [current]="version.body"
+              ></ngx-decaf-harness-git-artifact-diff>
+            </div>
+          }
+        </article>
+      }
+    }
+  </div>
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.promptDialog.close"
+      data-testid="prompt-studio-version-history-close"
+      (clickEvent)="open.set(false)"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

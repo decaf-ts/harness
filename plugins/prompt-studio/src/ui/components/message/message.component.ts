@@ -34,6 +34,7 @@ import { TranslateService } from "@ngx-translate/core";
 import type {
   PromptStudioBlock,
   PromptStudioDatasetView,
+  PromptStudioRatingCounts,
 } from "../../../shared/contracts";
 import {
   composePrompt,
@@ -97,6 +98,10 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   readonly texts = input<Record<string, string>>({});
   /** Head version number by variant id. */
   readonly versions = input<Record<string, number>>({});
+  /** Rating counts by variant or item id (archived completions included). */
+  readonly ratings = input<PromptStudioRatingCounts>({});
+  /** Ref id highlighted in the completion list; empty when none. */
+  readonly highlightRef = input("");
   /** Datasets of the data blocks, with their items and affix. */
   readonly datasets = input<readonly PromptStudioDatasetView[]>([]);
   /** Latest item texts by item id, for data blocks. */
@@ -154,6 +159,8 @@ export class DcfHarnessPromptStudioMessageComponent implements IDecafComponent {
   readonly dataTextChange = output<{ itemId: string; value: string }>();
   /** Emitted when "Execute for all variants" is chosen on a block. */
   readonly executeAllEvent = output<{ blockId: string }>();
+  /** Emitted with the active ref id when a block's highlight control is pressed. */
+  readonly highlightEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);

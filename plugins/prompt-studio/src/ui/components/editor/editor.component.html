@@ -14,6 +14,8 @@
               [blocks]="systemBlocks()"
               [texts]="texts()"
               [versions]="prompt()?.versions ?? {}"
+              [ratings]="ratings()"
+              [highlightRef]="highlightRef()"
               [datasets]="datasets()"
               [dataTexts]="dataTexts()"
               [promptVariables]="prompt()?.variables ?? {}"
@@ -33,12 +35,15 @@
               (addVariantEvent)="addVariantEvent.emit($event)"
               (duplicateVariantEvent)="duplicateVariantEvent.emit($event)"
               (clearVariantEvent)="clearVariantEvent.emit($event)"
+              (highlightEvent)="highlightEvent.emit($event)"
             ></ngx-decaf-harness-prompt-studio-message>
             <ngx-decaf-harness-prompt-studio-message
               role="user"
               [blocks]="userBlocks()"
               [texts]="texts()"
               [versions]="prompt()?.versions ?? {}"
+              [ratings]="ratings()"
+              [highlightRef]="highlightRef()"
               [datasets]="datasets()"
               [dataTexts]="dataTexts()"
               [promptVariables]="prompt()?.variables ?? {}"
@@ -58,6 +63,7 @@
               (addVariantEvent)="addVariantEvent.emit($event)"
               (duplicateVariantEvent)="duplicateVariantEvent.emit($event)"
               (clearVariantEvent)="clearVariantEvent.emit($event)"
+              (highlightEvent)="highlightEvent.emit($event)"
             ></ngx-decaf-harness-prompt-studio-message>
           </div>
           <div [class]="resolvedTheme().actions">

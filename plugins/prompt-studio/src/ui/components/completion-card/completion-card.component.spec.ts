@@ -12,7 +12,7 @@ import {
 } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
 import { expectNoAxeViolations } from "@harness/testing/harness-ui-testing";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import pluginPt from "../../i18n/pt.json";
 import {
@@ -234,5 +234,69 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
     fixture.detectChanges();
     expect(text("prompt-studio-completion-params")).toContain("Nenhum");
     expect(text("prompt-studio-completion-params")).not.toContain("None");
+  });
+
+  it("[C32] draws Text raw, Markdown through the markdown reader and JSON as a code block in both formats", () => {
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({ id: "c1", output: "**bold** answer" })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="prompt-studio-completion-output"]')?.textContent).toContain(
+      "**bold** answer"
+    );
+    expect(host.querySelector("ngx-decaf-harness-markdown")).toBeNull();
+    fixture.componentRef.setInput("format", "markdown");
+    fixture.detectChanges();
+    const markdown = host.querySelector('[data-testid="prompt-studio-completion-output-markdown"]');
+    expect(markdown?.querySelector("ngx-decaf-harness-markdown")).not.toBeNull();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-output"]')).toBeNull();
+
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({ id: "c1", output: '{"answer":42}' })
+    );
+    for (const format of ["text", "markdown"] as const) {
+      fixture.componentRef.setInput("format", format);
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-completion-output-json"]')).not.toBeNull();
+      expect(host.querySelector('[data-testid="prompt-studio-completion-output"]')).toBeNull();
+      expect(host.querySelector('[data-testid="prompt-studio-completion-output-markdown"]')).toBeNull();
+    }
+  });
+
+  it("[C34] collapsing one completion hides its body and leaves only its footer line", () => {
+    fixture.componentRef.setInput("completion", promptStudioCompletion({ id: "c1", output: "Body text" }));
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="prompt-studio-completion-body"]')).not.toBeNull();
+    host
+      .querySelector<HTMLElement>('[data-testid="prompt-studio-completion-collapse"] button, [data-testid="prompt-studio-completion-collapse"]')!
+      .click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-body"]')).toBeNull();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-footer"]')).not.toBeNull();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-output"]')).toBeNull();
+    host
+      .querySelector<HTMLElement>('[data-testid="prompt-studio-completion-collapse"] button, [data-testid="prompt-studio-completion-collapse"]')!
+      .click();
+    fixture.detectChanges();
+    expect(host.querySelector('[data-testid="prompt-studio-completion-body"]')).not.toBeNull();
+  });
+
+  it("[C43] the copy control puts the output on the clipboard", async () => {
+    const writeText = vi.fn(async () => undefined);
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+    fixture.componentRef.setInput(
+      "completion",
+      promptStudioCompletion({ id: "c1", output: "Copy this output." })
+    );
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    host
+      .querySelector<HTMLElement>('[data-testid="prompt-studio-completion-copy"] button, [data-testid="prompt-studio-completion-copy"]')!
+      .click();
+    await vi.waitFor(() => expect(writeText).toHaveBeenCalledWith("Copy this output."));
   });
 });

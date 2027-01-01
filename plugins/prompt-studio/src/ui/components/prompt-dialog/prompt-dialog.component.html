@@ -1,0 +1,156 @@
+<ngx-decaf-harness-modal
+  [open]="open()"
+  [title]="'harness.promptStudio.promptDialog.title' | translate"
+  size="large"
+  data-testid="prompt-studio-prompt-dialog"
+  (openChange)="open.set($event)"
+>
+  @if (completion(); as completion) {
+    <div
+      [class]="resolvedTheme().body + (className() ? ' ' + className() : '')"
+      data-testid="prompt-studio-prompt-dialog-body"
+    >
+      <div [class]="resolvedTheme().hash" data-testid="prompt-studio-prompt-dialog-hash-row">
+        <span [class]="resolvedTheme().hashLabel">{{ "harness.promptStudio.promptDialog.hash" | translate }}</span>
+        <code [class]="resolvedTheme().hashText" data-testid="prompt-studio-prompt-dialog-hash">{{
+          completion.hash
+        }}</code>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [ariaLabel]="copyLabel('harness.promptStudio.promptDialog.copyHash')"
+          [ngx-decaf-tooltip]="{ text: copyLabel('harness.promptStudio.promptDialog.copyHash'), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-prompt-dialog-copy-hash"
+          (clickEvent)="copy(completion.hash)"
+        >
+          <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
+      </div>
+
+      <div [class]="resolvedTheme().grid">
+        <section [class]="resolvedTheme().section" data-testid="prompt-studio-prompt-dialog-system">
+          <div [class]="resolvedTheme().sectionHeader">
+            <h4 [class]="resolvedTheme().sectionTitle">
+              {{ "harness.promptStudio.promptDialog.system" | translate }}
+            </h4>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              [ariaLabel]="copyLabel('harness.promptStudio.promptDialog.copySystem')"
+              [ngx-decaf-tooltip]="{ text: copyLabel('harness.promptStudio.promptDialog.copySystem'), limit: 0, position: 'bottom' }"
+              data-testid="prompt-studio-prompt-dialog-copy-system"
+              (clickEvent)="copy(systemText())"
+            >
+              <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+          <div [class]="resolvedTheme().text" data-testid="prompt-studio-prompt-dialog-system-text">
+            <ngx-decaf-harness-chat-code-block
+              [code]="systemText()"
+              [showHeader]="false"
+              [highlight]="false"
+            ></ngx-decaf-harness-chat-code-block>
+          </div>
+        </section>
+
+        <section [class]="resolvedTheme().section" data-testid="prompt-studio-prompt-dialog-user">
+          <div [class]="resolvedTheme().sectionHeader">
+            <h4 [class]="resolvedTheme().sectionTitle">
+              {{ "harness.promptStudio.promptDialog.user" | translate }}
+            </h4>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              [ariaLabel]="copyLabel('harness.promptStudio.promptDialog.copyUser')"
+              [ngx-decaf-tooltip]="{ text: copyLabel('harness.promptStudio.promptDialog.copyUser'), limit: 0, position: 'bottom' }"
+              data-testid="prompt-studio-prompt-dialog-copy-user"
+              (clickEvent)="copy(userText())"
+            >
+              <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+          <div [class]="resolvedTheme().text" data-testid="prompt-studio-prompt-dialog-user-text">
+            <ngx-decaf-harness-chat-code-block
+              [code]="userText()"
+              [showHeader]="false"
+              [highlight]="false"
+            ></ngx-decaf-harness-chat-code-block>
+          </div>
+        </section>
+
+        <section [class]="resolvedTheme().section" data-testid="prompt-studio-prompt-dialog-output">
+          <div [class]="resolvedTheme().sectionHeader">
+            <h4 [class]="resolvedTheme().sectionTitle">
+              {{ "harness.promptStudio.promptDialog.output" | translate }}
+            </h4>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              [ariaLabel]="copyLabel('harness.promptStudio.promptDialog.copyOutput')"
+              [ngx-decaf-tooltip]="{ text: copyLabel('harness.promptStudio.promptDialog.copyOutput'), limit: 0, position: 'bottom' }"
+              data-testid="prompt-studio-prompt-dialog-copy-output"
+              (clickEvent)="copy(outputText())"
+            >
+              <ngx-decaf-icon name="copy" [size]="12" aria-hidden="true" />
+            </ngx-decaf-button>
+          </div>
+          <div [class]="resolvedTheme().text" data-testid="prompt-studio-prompt-dialog-output-text">
+            <ngx-decaf-harness-chat-code-block
+              [code]="outputText()"
+              [showHeader]="false"
+              [highlight]="false"
+            ></ngx-decaf-harness-chat-code-block>
+          </div>
+        </section>
+      </div>
+
+      <dl [class]="resolvedTheme().counts">
+        <div [class]="resolvedTheme().count">
+          <dt [class]="resolvedTheme().countLabel">
+            {{ "harness.promptStudio.promptDialog.characters" | translate }}
+          </dt>
+          <dd [class]="resolvedTheme().countValue" data-testid="prompt-studio-prompt-dialog-output-chars">
+            {{ outputChars() }}
+          </dd>
+        </div>
+        <div [class]="resolvedTheme().count">
+          <dt [class]="resolvedTheme().countLabel">
+            {{ "harness.promptStudio.promptDialog.words" | translate }}
+          </dt>
+          <dd [class]="resolvedTheme().countValue" data-testid="prompt-studio-prompt-dialog-output-words">
+            {{ outputWords() }}
+          </dd>
+        </div>
+        <div [class]="resolvedTheme().count">
+          <dt [class]="resolvedTheme().countLabel">
+            {{ "harness.promptStudio.promptDialog.inputTokens" | translate }}
+          </dt>
+          <dd [class]="resolvedTheme().countValue" data-testid="prompt-studio-prompt-dialog-input-tokens">
+            {{ inputTokens() === null ? ("harness.promptStudio.promptDialog.none" | translate) : inputTokens() }}
+          </dd>
+        </div>
+        <div [class]="resolvedTheme().count">
+          <dt [class]="resolvedTheme().countLabel">
+            {{ "harness.promptStudio.promptDialog.outputTokens" | translate }}
+          </dt>
+          <dd [class]="resolvedTheme().countValue" data-testid="prompt-studio-prompt-dialog-output-tokens">
+            {{ outputTokens() === null ? ("harness.promptStudio.promptDialog.none" | translate) : outputTokens() }}
+          </dd>
+        </div>
+      </dl>
+    </div>
+  }
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.promptDialog.close"
+      data-testid="prompt-studio-prompt-dialog-close"
+      (clickEvent)="open.set(false)"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

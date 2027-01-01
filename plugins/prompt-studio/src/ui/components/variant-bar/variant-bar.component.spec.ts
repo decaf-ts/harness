@@ -15,6 +15,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import type { PromptStudioBlock, PromptStudioMessage } from "../../../shared/contracts";
 import { DcfHarnessPromptStudioMessageComponent } from "../message/message.component";
+import { fakePromptStudioTransport } from "../../testing/fake-transport";
+import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioVariantBarComponent } from "./variant-bar.component";
 
 function translate(): void {
@@ -42,7 +44,20 @@ describe("DcfHarnessPromptStudioVariantBarComponent", () => {
     document.body.replaceChildren();
     TestBed.configureTestingModule({
       imports: [DcfHarnessPromptStudioVariantBarComponent],
-      providers: [provideTranslateService({ parser: provideTranslateParser(I18nParser) })],
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        {
+          provide: PROMPT_STUDIO_TRANSPORT,
+          useValue: fakePromptStudioTransport({
+            variantVersions: {
+              v1: [
+                { id: "ver2", number: 2, body: "new text", usedAt: 2 },
+                { id: "ver1", number: 1, body: "old text" },
+              ],
+            },
+          }),
+        },
+      ],
     });
     translate();
     fixture = TestBed.createComponent(DcfHarnessPromptStudioVariantBarComponent);
@@ -77,15 +92,47 @@ describe("DcfHarnessPromptStudioVariantBarComponent", () => {
     expect(added).toBe(1);
   });
 
-  it("[C16] the variant menu offers History, Rename, Clear, Duplicate and Delete", () => {
+  it("[C16] the variant menu offers History, Rename, Clear, Duplicate and Delete, and History opens the version history", async () => {
     openMenu("v1");
     for (const id of ["history", "rename", "clear", "duplicate", "delete"]) {
       expect(document.body.querySelector(`[data-testid="prompt-studio-variant-menu-${id}"]`)).not.toBeNull();
     }
-    expect(
-      document.body.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variant-menu-history"]')!
-        .disabled
-    ).toBe(true);
+    const history = document.body.querySelector<HTMLButtonElement>(
+      '[data-testid="prompt-studio-variant-menu-history"]'
+    )!;
+    expect(history.disabled).toBe(false);
+    history.click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-version-history"]')).not.toBeNull();
+    }, 4000);
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-version-2"]')).not.toBeNull();
+    }, 4000);
+  });
+
+  it("[C8] shows a rating bar under a variant chip split by the grade share", () => {
+    fixture.componentRef.setInput("ratings", {
+      v1: { great: 3, good: 1, neutral: 0, bad: 0 },
+      v2: { great: 0, good: 0, neutral: 1, bad: 1 },
+    });
+    fixture.detectChanges();
+    const bar = host().querySelector('[data-testid="prompt-studio-variant-ratings-v1"]')!;
+    expect(bar).not.toBeNull();
+    expect(bar.getAttribute("role")).toBe("img");
+    expect(bar.getAttribute("aria-label")).toContain("3");
+    const great = host().querySelector<HTMLElement>(
+      '[data-testid="prompt-studio-variant-rating-v1-great"]'
+    )!;
+    const good = host().querySelector<HTMLElement>(
+      '[data-testid="prompt-studio-variant-rating-v1-good"]'
+    )!;
+    expect(great.style.width).toBe("75%");
+    expect(good.style.width).toBe("25%");
+    expect(great.className).toContain("bg-emerald-500");
+    expect(host().querySelector('[data-testid="prompt-studio-variant-ratings-v2"]')).not.toBeNull();
   });
 
   it("[C17] duplicate and clear emit the chosen variant", async () => {
