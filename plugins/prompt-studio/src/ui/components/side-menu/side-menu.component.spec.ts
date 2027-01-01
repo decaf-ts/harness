@@ -20,6 +20,7 @@ import {
   fakePromptStudioTransport,
   projectView,
   promptStudioDataset,
+  promptStudioPrompt,
   promptStudioSummary,
 } from "../../testing/fake-transport";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
@@ -136,6 +137,26 @@ describe("DcfHarnessPromptStudioSideMenuComponent", () => {
     });
     expect(host().querySelector("[data-slot='row-name']")?.textContent?.trim()).toBe("Alpha");
     expect(byTestId("prompt-studio-no-datasets")).not.toBeNull();
+  });
+
+  it("renames the open prompt with its current revision after an edit [C77]", async () => {
+    transport["getPrompt"].mockResolvedValue(
+      promptStudioPrompt({ id: "p1", name: "Alpha", revision: 5 }) as never
+    );
+    await openMenu("p1");
+    byTestId("prompt-studio-prompt-menu-rename")!.click();
+    fixture.detectChanges();
+    const renameInput = host().querySelector<HTMLInputElement>(
+      '[data-testid="prompt-studio-rename-input"] input'
+    )!;
+    await until(() => expect(renameInput.value).toBe("Alpha"));
+    renameInput.value = "Renamed";
+    renameInput.dispatchEvent(new Event("input"));
+    fixture.detectChanges();
+    byTestId("prompt-studio-rename-save")!.querySelector<HTMLButtonElement>("button")!.click();
+    await until(() =>
+      expect(transport["patchPrompt"]).toHaveBeenCalledWith("p1", { name: "Renamed", revision: 5 })
+    );
   });
 
   it("renames, duplicates and deletes from the prompt menu, asking confirmation before DELETE [C77]", async () => {

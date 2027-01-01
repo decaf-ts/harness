@@ -17,8 +17,9 @@ Project select, search field, prompts and datasets of the chosen project. Compos
 - Lists prompts with `completionsCount` and datasets with `itemsCount`; typing in the search keeps
   only rows whose name contains the text, ignoring case (`noMatch` when the section empties).
 - "New Prompt" emits `newPromptEvent`; the owner creates the prompt.
-- Each prompt row menu offers Rename, Duplicate and Delete. Rename and Duplicate call the transport
-  (`patchPrompt` with the summary revision, `duplicatePrompt`) and emit `changedEvent`. Delete opens
+- Each prompt row menu offers Rename, Duplicate and Delete. Rename reads the prompt (`getPrompt`)
+  for its current revision before `patchPrompt`, Duplicate calls `duplicatePrompt`; both emit
+  `changedEvent`. Delete opens
   a confirmation window first: only the confirmed button sends `DELETE`, then emits `deletedEvent`
   and `changedEvent`.
 - **Do not regress:** the core menu emits `closeEvent` before `selectEvent`; the selected prompt is

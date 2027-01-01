@@ -143,8 +143,8 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
   protected readonly renameValue = signal("");
   /** Name refusals shown in the rename window. */
   protected readonly renameError = signal<string | null>(null);
-  /** Prompt being renamed, with the revision its summary carried. */
-  protected readonly renameTarget = signal<{ id: string; revision: number } | null>(null);
+  /** Prompt being renamed. */
+  protected readonly renameTarget = signal<{ id: string } | null>(null);
   /** Prompt whose delete window is open. */
   protected readonly deleteTarget = signal<{ id: string; title: string } | null>(null);
   /** Whether the delete window is open. */
@@ -243,7 +243,7 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
       const summary = this.prompts().find((row) => row.id === open.id);
       this.renameValue.set(summary?.name ?? open.title);
       this.renameError.set(null);
-      this.renameTarget.set({ id: open.id, revision: summary?.revision ?? 1 });
+      this.renameTarget.set({ id: open.id });
       this.renameOpen.set(true);
       return;
     }
@@ -278,7 +278,8 @@ export class DcfHarnessPromptStudioSideMenuComponent implements IDecafComponent 
     }
     this.busy.set(true);
     try {
-      await this.transport.patchPrompt(target.id, { name, revision: target.revision });
+      const current = await this.transport.getPrompt(target.id);
+      await this.transport.patchPrompt(target.id, { name, revision: current.revision });
       this.renameOpen.set(false);
       this.renameTarget.set(null);
       this.changedEvent.emit();
