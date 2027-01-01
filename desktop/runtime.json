@@ -33,10 +33,5 @@
       }
     ]
   },
-  "carried": [
-    {
-      "name": "@decaf-ts/integrations",
-      "reason": "node_modules carries the embedded-IPv6 link-local address fix (web/allowlist.js) not yet in the published 1.8.2-1 tarball"
-    }
-  ]
+  "carried": []
 }

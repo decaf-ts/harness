@@ -570,8 +570,6 @@ release, raise its version in every `package.json` that names it (root and plugi
 `package-lock.json` with npm. Keep `legacy-peer-deps=true` in `.npmrc` while the published peer
 ranges do not all resolve against the pins (for example `@decaf-ts/cli` `^0.14.2-0` against the
 installed `0.14.1`); without it npm stops or installs extra copies of `@decaf-ts/*`.
-`@decaf-ts/for-angular` is pinned to `1.7.3-8` (no caret): later prereleases up to `1.7.3-12`
-come from a branch without the virtual list (`DcfVirtualForDirective`); raise it when a release has both.
 
 ## Commands
 

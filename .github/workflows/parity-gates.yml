@@ -103,7 +103,7 @@ jobs:
           NG=(npx ng)
 
           LOG="$(mktemp)"
-          "${NG[@]}" build --configuration development >"$LOG" 2>&1 &
+          "${NG[@]}" build --configuration development --output-path ../../dist/client >"$LOG" 2>&1 &
           NG_PID=$!
 
           descendants() {
