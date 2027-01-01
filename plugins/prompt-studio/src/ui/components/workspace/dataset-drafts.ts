@@ -838,7 +838,7 @@ export class PromptStudioDatasetDrafts {
       if (serverValue !== baseValue) {
         // Both sides changed the field: keep the newer stored value and tell the person.
         drop.push(kind);
-        this.pushNotice({ kind: "affix-conflict", datasetId });
+        this.pushNotice({ kind: "affix-conflict", datasetId, text: local });
       }
     }
     this.setView(fresh);
@@ -858,7 +858,13 @@ export class PromptStudioDatasetDrafts {
     return "saved";
   }
 
-  /** Replays every backup entry of a dataset over its fresh server view. */
+  /**
+   * Replays every backup entry of a dataset over its fresh server view. Server content equal to
+   * the entry's draft removes the entry; a server still at the entry's base takes the draft (saved,
+   * then the entry is removed after acceptance); a server moved past the base keeps its text, and
+   * another writer's different value never replaces the adopted one: both are shown in a notice
+   * carrying the discarded text. An entry with a change that was not adopted is never removed.
+   */
   private replayBackups(view: PromptStudioDatasetView): boolean {
     const storage = promptStudioStorage();
     const entries = readDatasetBackups(storage, view.id);
@@ -870,14 +876,37 @@ export class PromptStudioDatasetDrafts {
     const accepted: IPromptStudioDatasetBackup[] = [];
     for (const entry of entries) {
       let differs = false;
+      let unused = false;
       for (const [itemId, localItem] of Object.entries(entry.local.items)) {
         const baseItem = entry.base.items[itemId];
         if (!baseItem || localItem.text === baseItem.text) continue;
         const serverItem = (view.items ?? []).find((item) => item.id === itemId);
         differs = true;
-        if (!serverItem) continue;
-        if (localItem.text === (serverItem.text ?? "")) continue;
-        if (hasOwn(drafts, itemId) && drafts[itemId] !== (serverItem.text ?? "")) continue;
+        if (!serverItem) {
+          // The item was deleted elsewhere: the draft cannot be stored, keep its text visible.
+          this.pushNotice({ kind: "item-deleted", datasetId: view.id, itemId, text: localItem.text });
+          unused = true;
+          continue;
+        }
+        const serverText = serverItem.text ?? "";
+        if (localItem.text === serverText) continue;
+        const serverMoved =
+          serverText !== baseItem.text ||
+          serverItem.version !== baseItem.version ||
+          (baseItem.updatedAt !== undefined && serverItem.updatedAt !== baseItem.updatedAt);
+        if (serverMoved) {
+          // The server moved past the backup's base: its newer text stays current.
+          this.pushNotice({ kind: "item-backup-kept", datasetId: view.id, itemId, text: localItem.text });
+          unused = true;
+          continue;
+        }
+        const existing = hasOwn(drafts, itemId) ? drafts[itemId] : undefined;
+        if (existing !== undefined && existing !== localItem.text) {
+          // Another writer's draft was already adopted: this text stays visible in a notice.
+          this.pushNotice({ kind: "item-backup-kept", datasetId: view.id, itemId, text: localItem.text });
+          unused = true;
+          continue;
+        }
         setOwnProperty(drafts, itemId, localItem.text);
         this.bases.set(itemId, {
           text: baseItem.text,
@@ -893,17 +922,24 @@ export class PromptStudioDatasetDrafts {
         differs = true;
         const serverValue = view[kind] ?? "";
         if (localValue === serverValue) continue;
-        if (serverValue === baseValue) {
-          affix[kind] = localValue;
-          touchedAffix = true;
-          applied = true;
-        } else {
+        if (serverValue !== baseValue) {
           // Another tab changed the affix meanwhile: never replace the newer server text.
-          this.pushNotice({ kind: "affix-conflict", datasetId: view.id });
+          this.pushNotice({ kind: "affix-conflict", datasetId: view.id, text: localValue });
+          unused = true;
+          continue;
         }
+        if (hasOwn(affix, kind) && affix[kind] !== localValue) {
+          // Another writer's value was already adopted: keep this one visible in a notice.
+          this.pushNotice({ kind: "affix-conflict", datasetId: view.id, text: localValue });
+          unused = true;
+          continue;
+        }
+        affix[kind] = localValue;
+        touchedAffix = true;
+        applied = true;
       }
-      if (differs) accepted.push(entry);
-      else removeDatasetBackup(storage, view.id, entry.writerId);
+      if (!differs) removeDatasetBackup(storage, view.id, entry.writerId);
+      else if (!unused) accepted.push(entry);
     }
     if (applied) {
       this.drafts.set(drafts);

@@ -121,7 +121,7 @@ describe("PromptStudioDatasetDrafts", () => {
     expect(store.hasDirty()).toBe(false);
   });
 
-  it("[F5-replay] replay over a moved item never replaces the newer text in place", async () => {
+  it("[fix4] replay over an item the server moved past keeps the server text and shows the old draft", async () => {
     const first = createStore("w-old");
     first.attach(view());
     first.changeItem("i1", "LOCAL DRAFT");
@@ -132,12 +132,34 @@ describe("PromptStudioDatasetDrafts", () => {
       baseVersion: 1,
       baseUpdatedAt: NOW,
     });
+    const fresh = await api().getDataset("d1");
     const next = createStore("w-new");
-    next.attach(view());
+    next.attach(fresh);
     expect(await next.flush(["d1"])).toBe(true);
-    expect(next.notices().map((row) => row.notice.kind)).toContain("item-conflict");
-    expect(next.item("i1")).toMatchObject({ text: "LOCAL DRAFT", version: 2 });
-    expect(readDatasetBackups(localStorage, "d1")).toHaveLength(0);
+    expect(next.item("i1")?.text).toBe("NEWER SERVER");
+    expect(next.itemDraft("i1")).toBeUndefined();
+    const notice = next.notices().find((row) => row.notice.kind === "item-backup-kept")?.notice;
+    expect(notice).toMatchObject({ datasetId: "d1", itemId: "i1", text: "LOCAL DRAFT" });
+    // The newer server text was not overwritten and the unused backup entry stays.
+    expect(transport["patchItem"]).toHaveBeenCalledTimes(1);
+    expect(readDatasetBackups(localStorage, "d1").map((entry) => entry.writerId)).toEqual(["w-old"]);
+  });
+
+  it("[fix4-affix] replay over an affix the server moved past keeps the server value and shows the old one", async () => {
+    const first = createStore("w-old");
+    first.attach(view());
+    first.changeAffix("d1", "prefix", "OLD-EDIT");
+    first.backup(["d1"]);
+    await api().patchDataset("d1", { prefix: "NEWER SERVER", baseUpdatedAt: NOW });
+    const fresh = await api().getDataset("d1");
+    const next = createStore("w-new");
+    next.attach(fresh);
+    expect(await next.flush(["d1"])).toBe(true);
+    expect(next.view("d1")?.prefix).toBe("NEWER SERVER");
+    expect(next.affixValue("d1", "prefix", next.view("d1")?.prefix ?? "")).toBe("NEWER SERVER");
+    const notice = next.notices().find((row) => row.notice.kind === "affix-conflict")?.notice;
+    expect(notice).toMatchObject({ datasetId: "d1", text: "OLD-EDIT" });
+    expect(readDatasetBackups(localStorage, "d1").map((entry) => entry.writerId)).toEqual(["w-old"]);
   });
 
   it("[fix2] keeps a reverted item text while its save is in flight and stores the final text", async () => {
