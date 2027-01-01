@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-datasets proofs
 
-**HEAD**: 12b7cfec3
+**HEAD**: 2401a8c02
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 67 pass, 0 fail
@@ -81,60 +81,60 @@
 
 ```
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-datasets-api.test.ts > Prompt Studio datasets API
-INFO [2027-01-01T17:12:16.493Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T17:55:16.402Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-datasets-api.test.ts > Prompt Studio datasets API
-INFO [2027-01-01T17:12:16.493Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T17:55:16.402Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-datasets-api.test.ts > Prompt Studio datasets API > [C46] deleting all items keeps the dataset and data blocks that use it compose as empty 171ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-datasets-api.test.ts > Prompt Studio datasets API > [C46] deleting all items keeps the dataset and data blocks that use it compose as empty 179ms
 
  Test Files  1 passed (1)
       Tests  22 passed (22)
-   Start at  14:12:07
-   Duration  8.72s (transform 75ms, setup 13ms, import 622ms, tests 8.00s, environment 0ms)
+   Start at  14:55:07
+   Duration  8.61s (transform 72ms, setup 13ms, import 626ms, tests 7.88s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-datasets-api.test.ts > Prompt Studio datasets API
-WARN [2027-01-01T17:12:16.488Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T17:55:16.397Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-datasets-run` - exit 0
 
 ```
-stdout | tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition
-INFO [2027-01-01T17:12:19.928Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-01T17:55:19.819Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition
-INFO [2027-01-01T17:12:19.928Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-01T17:55:19.819Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition > [C14] deleting the active item of a data block makes the first remaining item active 75ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition > [C29] edits a data item under the versioning rule: unused head overwritten in place, used head creates a new version 103ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition > [C14] deleting the active item of a data block makes the first remaining item active 71ms
 
  Test Files  1 passed (1)
       Tests  5 passed (5)
-   Start at  14:12:16
-   Duration  3.00s (transform 34ms, setup 13ms, import 580ms, tests 2.32s, environment 0ms)
+   Start at  14:55:16
+   Duration  2.99s (transform 33ms, setup 16ms, import 566ms, tests 2.32s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-datasets-run.test.ts > Prompt Studio datasets composition
-WARN [2027-01-01T17:12:19.922Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T17:55:19.813Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-batches` - exit 0
 
 ```
-ERROR [2027-01-01T17:12:24.206Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
+ERROR [2027-01-01T17:55:24.220Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
 Error: [ConnectionError][503] LLM provider error: upstream failed this call
  at parseOpenAiFrame (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:598:15)
  at ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1394:37)
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
- at async PromptRunService.execute (file:///tmp/harness-ps-batches-WirE9Z/home/plugins/module-cache/decaf-ts_harness-prompt-studio/71952c23d80e17fa402efa2591087aced423a64c738f5ca983b6632f165dc397/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:510:30)
+ at async PromptRunService.execute (file:///tmp/harness-ps-batches-zBY7lN/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a1993e507e133d330d406783336b30fb9249b70f47e2b1403b00f2c55f8bb0f3/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/PromptRunService.js:510:30)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-batches.test.ts > Prompt Studio batches > [C40] cancels every queued and running completion of a batch and no completion of another batch
-WARN [2027-01-01T17:12:24.670Z] ChatCompletionsLlmService.stream - Aborted local completion {"model":"alpha"}
+WARN [2027-01-01T17:55:24.699Z] ChatCompletionsLlmService.stream - Aborted local completion {"model":"alpha"}
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-batches.test.ts > Prompt Studio batches
-WARN [2027-01-01T17:12:25.670Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-01T17:55:25.704Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-batches.test.ts > Prompt Studio batches
-ERROR [2027-01-01T17:12:25.676Z] ram adapter.ContextualLoggedClass.updateObservers - Failed to update observable [object Object]: TypeError: fetch failed
+ERROR [2027-01-01T17:55:25.710Z] ram adapter.ContextualLoggedClass.updateObservers - Failed to update observable [object Object]: TypeError: fetch failed
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/side-menu/*.spec.ts'` - exit 0
@@ -161,8 +161,8 @@ NG0956: The configured tracking expression (track by identity) caused re-creatio
 
 ```
 NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
-NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
+Could not parse CSS stylesheet
 Could not parse CSS stylesheet
 Could not parse CSS stylesheet
 Could not parse CSS stylesheet
@@ -225,8 +225,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  14:15:09
-   Duration  7.90s (transform 202ms, setup 34ms, import 640ms, tests 10.36s, environment 0ms)
+   Start at  14:58:09
+   Duration  8.22s (transform 207ms, setup 35ms, import 680ms, tests 10.91s, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/own-texts.test.ts` - exit 0
@@ -237,8 +237,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  14:15:17
-   Duration  285ms (transform 14ms, setup 12ms, import 131ms, tests 51ms, environment 0ms)
+   Start at  14:58:18
+   Duration  291ms (transform 14ms, setup 13ms, import 133ms, tests 53ms, environment 0ms)
 ```
 
 `for d in dataset affix-templates; do test -s plugins/prompt-studio/src/ui/components/$d/README.md // exit 1; d` - exit 0
