@@ -91,18 +91,31 @@ let fakeRouter: { url: string; events: Subject<NavigationEnd> };
 
 const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
 
-async function mount(promptView: PromptStudioPromptView | null = DATA_PROMPT): Promise<void> {
+interface IMountOptions {
+  url?: string;
+  projects?: ReturnType<typeof projectView>[];
+  prompts?: Record<string, ReturnType<typeof promptStudioSummary>[]>;
+  datasetViews?: Record<string, ReturnType<typeof promptStudioDatasetView>>;
+  promptViews?: Record<string, PromptStudioPromptView>;
+  completions?: Record<string, ReturnType<typeof promptStudioCompletion>[]>;
+}
+
+async function mount(
+  options: IMountOptions | PromptStudioPromptView | null = {}
+): Promise<void> {
+  const opts: IMountOptions =
+    options && "id" in options ? { promptViews: { p1: options } } : (options as IMountOptions) ?? {};
   TestBed.resetTestingModule();
   transport = fakePromptStudioTransport({
-    projects: [projectView()],
-    prompts: {
+    projects: opts.projects ?? [projectView()],
+    prompts: opts.prompts ?? {
       default: [promptStudioSummary({ id: "p1", name: "Alpha", revision: 1 })],
     },
-    datasetViews: { d1: datasetView() },
-    promptViews: { p1: promptView ?? DATA_PROMPT },
-    completions: { p1: [] },
+    datasetViews: opts.datasetViews ?? { d1: datasetView() },
+    promptViews: opts.promptViews ?? { p1: DATA_PROMPT },
+    completions: opts.completions ?? { p1: [] },
   });
-  fakeRouter = { url: "/studio/prompts", events: new Subject<NavigationEnd>() };
+  fakeRouter = { url: opts.url ?? "/studio/prompts", events: new Subject<NavigationEnd>() };
   TestBed.configureTestingModule({
     imports: [DcfHarnessPromptStudioWorkspaceComponent, DcfHarnessPromptStudioRowComponent],
     providers: [
@@ -143,9 +156,14 @@ async function mount(promptView: PromptStudioPromptView | null = DATA_PROMPT): P
   fixture = TestBed.createComponent(DcfHarnessPromptStudioWorkspaceComponent);
   document.body.appendChild(fixture.nativeElement);
   fixture.detectChanges();
+  const expected = fakeRouter.url.includes("/datasets/")
+    ? transport["getDataset"]
+    : fakeRouter.url !== "/studio/prompts"
+      ? transport["getPrompt"]
+      : transport["listPrompts"];
   await vi.waitFor(() => {
     fixture.detectChanges();
-    expect(transport["listPrompts"]).toHaveBeenCalledWith("default");
+    expect(expected).toHaveBeenCalled();
   }, 4000);
 }
 
@@ -314,6 +332,69 @@ describe("workspace datasets", () => {
       expect(
         host().querySelector('[data-testid="prompt-studio-block-dataset-data-block"]')?.textContent?.trim()
       ).toBe("Support")
+    );
+  });
+
+  it("[fix1] opening a dataset URL loads the dataset's project", async () => {
+    await mount({
+      url: "/studio/prompts/datasets/d1",
+      projects: [projectView(), projectView({ id: "p2", name: "Second", key: "SEC" })],
+      prompts: {
+        default: [],
+        p2: [promptStudioSummary({ id: "p9", name: "Second prompt", projectId: "p2" })],
+      },
+      datasetViews: {
+        d1: promptStudioDatasetView({
+          id: "d1",
+          projectId: "p2",
+          name: "Second DS",
+          items: [promptStudioItem({ id: "i1", datasetId: "d1", order: 0, text: "first", version: 1 })],
+        }),
+      },
+      promptViews: {},
+      completions: {},
+    });
+    await until(() =>
+      expect(transport["listPrompts"]).toHaveBeenCalledWith("p2")
+    );
+    await until(() =>
+      expect(host().querySelector('[data-testid="prompt-studio-dataset-title"]')?.textContent?.trim()).toBe(
+        "Second DS"
+      )
+    );
+    expect(
+      [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].some((row) =>
+        row.textContent?.includes("Second prompt")
+      )
+    ).toBe(true);
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-new"] button')!.click();
+    await until(() => expect(transport["createPrompt"]).toHaveBeenCalledWith("p2"));
+  });
+
+  it("[fix1] opening a prompt URL loads the prompt's project", async () => {
+    await mount({
+      url: "/studio/prompts/p9",
+      projects: [projectView(), projectView({ id: "p2", name: "Second", key: "SEC" })],
+      prompts: {
+        default: [],
+        p2: [promptStudioSummary({ id: "p9", name: "Second prompt", projectId: "p2" })],
+      },
+      datasetViews: {},
+      promptViews: {
+        p9: promptStudioPrompt({
+          id: "p9",
+          projectId: "p2",
+          name: "Second prompt",
+          texts: { "sys-v1": "System text", "user-v1": "User text" },
+        }),
+      },
+      completions: { p9: [] },
+    });
+    await until(() => expect(transport["listPrompts"]).toHaveBeenCalledWith("p2"));
+    await until(() =>
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent?.trim()).toBe(
+        "Second prompt"
+      )
     );
   });
 });

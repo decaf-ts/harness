@@ -280,6 +280,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     actionError: this.actionError,
     datasets: this.datasets,
     projectId: () => this.projectId(),
+    openProject: (projectId) => this.openProject(projectId),
     datasetComponent: () => this.datasetComponent(),
     promptId: () => this.selectedId(),
     promptDraft: () => this.selectedDraft(),
@@ -705,8 +706,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       void this.datasetDesk.ensureViews(this.stateById.get(id)?.messages ?? view.messages ?? []);
       if (!options.fromRoute) this.navigateToPrompt(id);
       if (view.projectId && view.projectId !== this.projectId()) {
-        this.projectId.set(view.projectId);
-        await this.loadProject(view.projectId);
+        await this.openProject(view.projectId);
         if (ticket !== this.openToken) return false;
       }
       this.subscribeUpdates(id);
@@ -882,6 +882,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     } finally {
       this.loading.set(false);
     }
+  }
+
+  /** Selects a project and loads its prompts, datasets and variables. */
+  private async openProject(projectId: string): Promise<void> {
+    this.projectId.set(projectId);
+    await this.loadProject(projectId);
   }
 
   private async loadProject(projectId: string): Promise<void> {

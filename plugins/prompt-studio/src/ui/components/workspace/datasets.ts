@@ -43,6 +43,8 @@ export interface IPromptStudioDatasetHost {
   actionError: WritableSignal<string | null>;
   datasets: WritableSignal<PromptStudioDatasetSummary[]>;
   projectId(): string;
+  /** Loads a project's lists when an opened dataset belongs to another project. */
+  openProject(projectId: string): Promise<void>;
   datasetComponent(): DcfHarnessPromptStudioDatasetComponent | undefined;
   promptId(): string;
   promptDraft(): IPromptDraft | undefined;
@@ -306,6 +308,10 @@ export class PromptStudioDatasetDesk {
       const view = initial ?? (await this.host.transport.getDataset(id));
       if (this.selectedDatasetId() !== id) return false;
       this.draftStore.attach(view as PromptStudioDatasetView);
+      if (view.projectId && view.projectId !== this.host.projectId()) {
+        await this.host.openProject(view.projectId);
+        if (this.selectedDatasetId() !== id) return false;
+      }
       return true;
     } catch (error) {
       if (this.selectedDatasetId() !== id) return false;
