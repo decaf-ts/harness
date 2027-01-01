@@ -163,14 +163,14 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     (fixture.componentInstance as unknown as { openRename(ws: unknown): void }).openRename(ws);
     fixture.detectChanges();
     expect(byTestId("projects-rename-modal")).not.toBeNull();
-    const footer = byTestId("modal-footer")!;
+    const footer = byTestId("dialog-footer")!;
     expect(footer).not.toBeNull();
     expect([...footer.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
       "settings.cancel",
       "harness.workspaces.projects.renameAction",
     ]);
-    expect(byTestId("projects-rename-cancel")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
-    expect(byTestId("projects-rename-save")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(byTestId("projects-rename-cancel")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
+    expect(byTestId("projects-rename-save")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
     (fixture.componentInstance as unknown as { renameValue: { set(value: string): void } }).renameValue.set("Taken");
     (fixture.componentInstance as unknown as { submitRename(): void }).submitRename();
     await vi.waitFor(() => expect(byTestId("projects-rename-error")?.textContent).toContain("name taken"));

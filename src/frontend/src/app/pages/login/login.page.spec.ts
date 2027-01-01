@@ -262,6 +262,28 @@ describe("login screen [C24]", () => {
     }
   });
 
+  it("opens the token window with the focus on the first field of the token form", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
+    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
+    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
+    await until(() =>
+      expect(document.activeElement).toBe(find(root, '[data-testid="login-token-form"] input'))
+    );
+  });
+
   it("[C24] closes the token modal on Escape and returns focus to the button", async () => {
     const { root } = await open({
       session: { admitted: false, account: true, session: false, token: true },

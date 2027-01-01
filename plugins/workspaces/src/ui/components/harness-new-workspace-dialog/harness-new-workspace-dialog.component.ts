@@ -29,11 +29,11 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import {
-  DcfHarnessModalComponent,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -44,7 +44,7 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
 
 /**
  * @description Harness new-workspace dialog (`ngx-decaf-harness-new-workspace-dialog`).
- * @summary Modal form, drawn in `ngx-decaf-harness-modal`, that registers a real folder on disk as a
+ * @summary Modal form, drawn in `ngx-decaf-dialog`, that registers a real folder on disk as a
  * workspace (`POST /workspaces`), optionally assigns it to a project, and offers the shared folder
  * field of the core (`ngx-decaf-harness-folder-field`) with its server-side folder tree and
  * creation. The host binds `[(open)]`; opening resets the form and loads the project catalog; the
@@ -71,7 +71,7 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,

@@ -27,8 +27,9 @@ import {
   Dynamic,
   copyToClipboard,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
 import {
   GIT_PR_DESCRIPTION_MAX,
@@ -62,7 +63,7 @@ export const PULL_REQUEST_BASE_DEBOUNCE_MS = 400;
     DcfCheckboxComponent,
     DcfInputFieldComponent,
     DcfTextAreaComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
   ],
   templateUrl: "./pull-request.component.html",
   styleUrl: "./pull-request.component.scss",
@@ -305,7 +306,7 @@ export class DcfHarnessGitPullRequestComponent {
     this.focusAfterRender(
       '[data-testid="git-pr-base"] input',
       '[data-testid="git-pr-check-again"] button',
-      '[data-testid="modal-dialog"]'
+      '[data-testid="dialog-dialog"]'
     );
   }
 
@@ -472,7 +473,7 @@ export class DcfHarnessGitPullRequestComponent {
       this.focusAfterRender(
         'a[data-testid="git-pr-result-link"]',
         '[data-testid="git-pr-close"] button',
-        '[data-testid="modal-dialog"]'
+        '[data-testid="dialog-dialog"]'
       );
       void this.store.read(workspaceId, base || undefined);
       return;

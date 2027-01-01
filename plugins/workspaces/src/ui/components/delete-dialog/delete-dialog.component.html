@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="store.deleteDialog() !== null"
   (closeEvent)="store.dismissDeleteDialog()"
   [title]="'harness.sessionsList.delete.confirm.title' | translate"
@@ -6,7 +6,7 @@
   [closeOnEscape]="!store.deleteBusy()"
   data-testid="sessions-list-delete-dialog"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     @if (store.deleteActivityLines().length) {
       <ul
         [class]="theme.activity"
@@ -28,12 +28,12 @@
         {{ error }}
       </p>
     }
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
-      data-modal-autofocus
+      data-dialog-autofocus
       data-testid="sessions-list-delete-cancel"
       [disabled]="store.deleteBusy()"
       (clickEvent)="store.dismissDeleteDialog()"
@@ -58,4 +58,4 @@
       }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

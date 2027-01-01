@@ -7,7 +7,7 @@ With `state.program` (the CLIs) the models come from the program: there is no ad
 default, "Fetch" asks the program, a help line says so and each row shows its reasoning levels. The switches are the same.
 
 - "Fetch available models" adds the unknown ones at the end, turned off; it changes and removes nothing.
-- "Add model" and the pencil open the harness modal with `CustomProviderModel` drawn twice by the renderer:
+- "Add model" and the pencil open the dialog with `CustomProviderModel` drawn twice by the renderer:
   the basic fields, and under a closed `<details>` the advanced ones (open when one has a value or an error).
   One Save reads both. The basic fields include the price: input and output per 1M tokens and the currency,
   all optional. One price alone, a negative one or a currency that is not 3 letters is refused on its field.

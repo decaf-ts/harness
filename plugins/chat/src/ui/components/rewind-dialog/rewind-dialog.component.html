@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'rewind.confirm.title' | translate"
@@ -6,7 +6,7 @@
   [closeOnEscape]="!busy()"
   data-testid="rewind-dialog"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     <p [class]="theme.body">{{ 'rewind.confirm.body' | translate }}</p>
     <ul [class]="theme.facts" data-testid="rewind-dialog-facts">
       @for (fact of facts; track fact) {
@@ -20,12 +20,12 @@
       <p [class]="theme.quoteLabel">{{ 'rewind.confirm.reply' | translate }}</p>
       <blockquote [class]="theme.quote" data-testid="rewind-dialog-reply">{{ text }}</blockquote>
     }
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
-      data-modal-autofocus
+      data-dialog-autofocus
       data-testid="rewind-dialog-cancel"
       [disabled]="busy()"
       (clickEvent)="open.set(false)"
@@ -45,4 +45,4 @@
       {{ 'rewind.confirm.confirm' | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

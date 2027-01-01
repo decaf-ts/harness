@@ -23,11 +23,12 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { FEEDBACK_CATEGORIES } from '@decaf-ts/harness/shared';
 import type { FeedbackCategory } from '@decaf-ts/harness/shared';
-import { DcfHarnessModalComponent } from '@decaf-ts/harness-core/ui/common';
+
 import { harnessFeedbackDialogTheme } from './theme';
 import type { IHarnessFeedbackDialogTheme } from './theme';
 
@@ -41,7 +42,7 @@ export interface HarnessFeedbackDraft {
 
 /**
  * @description Session feedback dialog (`ngx-decaf-harness-chat-feedback-dialog`)
- * @summary Built on the shared {@link DcfHarnessModalComponent} frame. Renders
+ * @summary Built on the shared {@link DcfDialogComponent} frame. Renders
  * the fixed category taxonomy as toggleable chips (`aria-pressed`) and an
  * optional description field; emits `submit` with the optional draft.
  * @class DcfHarnessChatFeedbackDialogComponent
@@ -54,7 +55,7 @@ export interface HarnessFeedbackDraft {
   imports: [
     CommonModule,
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
   ],

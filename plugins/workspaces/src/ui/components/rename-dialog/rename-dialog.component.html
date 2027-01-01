@@ -1,18 +1,18 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="store.renameDialog() !== null"
   (closeEvent)="store.dismissRenameDialog()"
   [title]="'harness.sessionsList.rename.title' | translate"
   [closeOnEscape]="!store.renameBusy()"
   data-testid="sessions-list-rename-dialog"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     <div [class]="theme.field" (keydown)="handleKeydown($event)">
       <ngx-decaf-label [for]="inputId" [label]="'harness.sessionsList.rename.label' | translate"></ngx-decaf-label>
       <ngx-decaf-input
         [for]="inputId"
         [name]="inputId"
         type="text"
-        data-modal-autofocus
+        data-dialog-autofocus
         data-testid="sessions-list-rename-input"
         [value]="value()"
         [disabled]="store.renameBusy()"
@@ -31,8 +31,8 @@
         {{ 'harness.sessionsList.rename.pending' | translate }}
       </p>
     }
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -54,4 +54,4 @@
       {{ 'harness.sessionsList.rename.action' | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -18,9 +18,9 @@ refresh button, New column, the project selector and the count are the layout of
 - Rows of that menu, with the moves disabled at the ends of the visible list: Move up, Move down,
   Edit, then Delete (a person column, asks first through `HARNESS_BOARD_COLUMN_CONFIRM`) or Back
   to the original (a base or plugin column, no question).
-- The New and Edit window (`ngx-decaf-harness-modal`, size `small`): `BoardColumnForm` drawn by
+- The New and Edit window (`ngx-decaf-dialog`, size `small`): `BoardColumnForm` drawn by
   `ngx-decaf-renderer` (`data-testid="board-column-form"`), the general refusal in
-  `data-testid="board-column-form-error"`, Cancel and Save in `dcfModalFooter`. An edit hides the
+  `data-testid="board-column-form-error"`, Cancel and Save in `dcfDialogFooter`. An edit hides the
   status field and sends the revision it was read with as `expectedRevision`.
 - The action failure over the list (`ngx-decaf-alert`, `data-testid="board-columns-alert"`), for
   example the `403` of a limited device or a conflict; a `409` also reads the list again.

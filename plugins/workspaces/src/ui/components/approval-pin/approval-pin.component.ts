@@ -14,6 +14,7 @@ import {
   DcfCrudFieldComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import {
   DcfHarnessPinComponent,
@@ -21,7 +22,7 @@ import {
   type IHarnessPinChange,
 } from "@decaf-ts/harness-core/ui";
 import { HARNESS_READS } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessModalComponent, HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_UI_API_BASE } from "@decaf-ts/harness-core/ui/common";
 import { READ_ITEM } from "@decaf-ts/harness/shared";
 import { firstValueFrom } from "rxjs";
 import { APPROVAL_PIN_LENGTHS, DEFAULT_WORKSPACE_SETTINGS } from "../../../shared/settings.js";
@@ -50,7 +51,7 @@ interface PinState {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfCrudFieldComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessPinComponent,
     DcfHarnessSettingsItemComponent,
     DcfTranslatePipe,

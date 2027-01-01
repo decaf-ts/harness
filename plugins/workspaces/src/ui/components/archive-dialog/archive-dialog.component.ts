@@ -12,9 +12,10 @@ import {
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import { harnessWorkspacesArchiveDialogTheme } from "./theme";
 import type { IHarnessWorkspacesArchiveDialogTheme } from "./theme";
@@ -30,8 +31,8 @@ import type { IHarnessWorkspacesArchiveDialogTheme } from "./theme";
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
   ],

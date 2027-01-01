@@ -85,8 +85,8 @@ Layout and behavior:
 - Graph dialog (`ngx-decaf-harness-git-graph`, size xlarge): filter/refresh, details, row menu for
   View diff/copies/Revert/Cherry-pick, infinite scroll pages of 100 up to 1000 (the backend cap),
   a loading row and a Retry row on error; opening View diff closes the graph and shows the commit.
-- Open file (row arrow and file menu "Open file"): opens the harness modal
-  (`ngx-decaf-harness-modal`, `size="large"`, resizable and with the fullscreen toggle, no fixed height, title =
+- Open file (row arrow and file menu "Open file"): opens the dialog
+  (`ngx-decaf-dialog`, `size="large"`, resizable and with the fullscreen toggle, no fixed height, title =
   workspace-relative path) showing the Files
   plugin viewer (`ngx-decaf-harness-workspace-files-tab`) with an `openRequest` for the path when
   the files plugin is active (`GIT_HOST.openFile` present). It reuses the tab viewer: edit, preview,

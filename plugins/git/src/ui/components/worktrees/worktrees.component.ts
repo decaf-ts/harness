@@ -42,6 +42,8 @@ import {
   generateRandomValue,
   getNgxToast,
   presentModalConfirm,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
@@ -66,7 +68,7 @@ import {
   nameRefreshButton,
   nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { DcfHarnessMenuComponent, type IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { OpenInAppClient, formatLaunchFailure, kindFallbackIcon, orderMenuApps } from "@decaf-ts/harness-open-in-app/ui/shell";
 import { firstValueFrom } from "rxjs";
@@ -139,8 +141,8 @@ function pathKey(path: string): string {
     DcfIconComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,

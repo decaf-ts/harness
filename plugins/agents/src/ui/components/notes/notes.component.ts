@@ -23,10 +23,11 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme";
@@ -40,7 +41,7 @@ import { harnessAgentsNotesTheme, type IHarnessAgentsNotesTheme } from "./theme"
 @Component({
   selector: "ngx-decaf-harness-agents-notes",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfHarnessTextEditorComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfDialogComponent, DcfHarnessTextEditorComponent, DcfTranslatePipe],
   templateUrl: "./notes.component.html",
   styleUrl: "./notes.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

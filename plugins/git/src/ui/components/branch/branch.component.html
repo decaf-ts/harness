@@ -128,7 +128,7 @@
 }
 
 @if (createOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="createOpen()"
     (openChange)="createOpen.set($event)"
     [title]="'harness.git.selector.createDialog.title' | translate"
@@ -145,7 +145,7 @@
           for="git-branch-name"
           name="git-branch-name"
           type="text"
-          data-modal-autofocus
+          data-dialog-autofocus
           data-testid="git-branch-name-input"
           [value]="createName()"
           [placeholder]="'harness.git.selector.createDialog.placeholder' | translate"
@@ -156,7 +156,7 @@
         <p role="alert" [class]="theme.error" data-testid="git-branch-name-error">{{ error }}</p>
       }
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         color="default"
@@ -177,11 +177,11 @@
         {{ 'harness.git.selector.createDialog.confirm' | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }
 
 @if (graphOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="graphOpen()"
     (openChange)="graphOpen.set($event)"
     [title]="'harness.git.selector.graphDialog.title' | translate"
@@ -202,11 +202,11 @@
         (more)="loadMoreGraph()"
       />
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }
 
 @if (worktreeCreateOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="worktreeCreateOpen()"
     (openChange)="worktreeCreateOpen.set($event)"
     [title]="'harness.git.selector.worktree.dialog.title' | translate"
@@ -223,7 +223,7 @@
           for="git-worktree-name"
           name="git-worktree-name"
           type="text"
-          data-modal-autofocus
+          data-dialog-autofocus
           data-testid="git-worktree-name-input"
           [value]="worktreeName()"
           [placeholder]="'harness.git.selector.worktree.dialog.namePlaceholder' | translate"
@@ -249,7 +249,7 @@
         <p role="alert" [class]="theme.error" data-testid="git-worktree-error">{{ error }}</p>
       }
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         color="default"
@@ -270,11 +270,11 @@
         {{ 'harness.git.selector.worktree.dialog.confirm' | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }
 
 @if (managerOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="managerOpen()"
     (openChange)="managerOpen.set($event)"
     [title]="'harness.git.selector.worktree.manager.title' | translate"
@@ -368,7 +368,7 @@
         <p role="alert" [class]="theme.error" data-testid="git-worktree-manager-error">{{ error }}</p>
       }
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         color="default"
@@ -379,5 +379,5 @@
         {{ 'harness.git.selector.worktree.manager.close' | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }

@@ -2,6 +2,11 @@
 // override lives in theme/variables.scss.
 // Positioning and hover reveal of the `ngx-decaf-tooltip` bubble.
 @use "@decaf-ts/for-angular/assets/theme/utils/tooltip";
+// Library motion (`DcfAnimationDirective`): the styles animations sheet first, then the library
+// presets and durations, and the reduced-motion guard of `a11y.scss`.
+@use "@decaf-ts/styles/dist/components/animations.css";
+@use "@decaf-ts/for-angular/assets/theme/utils/animation";
+@use "@decaf-ts/for-angular/assets/theme/utils/a11y";
 
 // The library paints the bubble gray-950 on a dark page with no edge: hard to tell from the page.
 // Same dark fill and gray-400 edge in both palettes. Unlayered, so it wins over the utilities.

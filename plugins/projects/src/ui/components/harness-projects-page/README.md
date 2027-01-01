@@ -198,7 +198,7 @@ Control ids derive from the component `uid`: `<uid>-search`, `<uid>-name`, `<uid
 `<uid>-card-name-<id>`. Selected nav rows and the card hit area expose `aria-current="true"` on
 their inner native buttons (`harnessInnerAria`); the grid keeps `role="list"`, the table is a native
 semantic `<table>` inside a labelled focusable region, and windows go through
-`ngx-decaf-harness-modal` with the footer in `<div dcfModalFooter>`.
+`ngx-decaf-dialog` with the footer in `<div dcfDialogFooter>`.
 
 ## i18n key groups
 

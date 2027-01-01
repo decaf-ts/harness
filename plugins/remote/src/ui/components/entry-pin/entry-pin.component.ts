@@ -18,13 +18,14 @@ import {
   DcfCheckboxComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import {
   DcfHarnessPinComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsItemComponent,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import type { RemoteState } from "../../../shared/contracts";
 import { switchPosition } from "../../helpers/switch";
 import { remoteEntryPinTheme } from "./theme";
@@ -46,7 +47,7 @@ const PIN_PATTERN = /^\d{4,12}$/;
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfTranslatePipe,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessPinComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,

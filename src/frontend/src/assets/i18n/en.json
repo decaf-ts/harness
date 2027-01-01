@@ -197,12 +197,6 @@
       },
       "noContext": "No context reading yet."
     },
-    "modal": {
-      "close": "Close",
-      "expand": "Expand to full screen",
-      "collapse": "Exit full screen",
-      "resize": "Resize dialog"
-    },
     "pathInput": {
       "browse": "Browse folders",
       "loading": "Loading the folder...",
@@ -3055,6 +3049,12 @@
     "settingsSaveError": "Could not save the settings."
   },
   "component": {
+    "dialog": {
+      "close": "Close",
+      "expand": "Expand to full screen",
+      "collapse": "Exit full screen",
+      "resize": "Resize dialog"
+    },
     "crud_wizard": {
       "steps": "Steps"
     },

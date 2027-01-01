@@ -15,7 +15,7 @@ in it; when it is absent or fails the worktree is removed again.
 The trigger and the popover look like the panel of the model selector of the chat; their classes are in `theme.ts`. The popover lists local branches with the current one checked, the uncommitted count in a neutral badge and
 the four actions: create and switch to a new branch, Git graph, start a new session in a worktree and
 manage worktrees. The create-branch, create-worktree, Git graph and worktree-manager dialogs are
-content of `DcfHarnessModalComponent`; Escape leaves the graph and the worktree manager open.
+content of `DcfDialogComponent`; Escape leaves the graph and the worktree manager open.
 The graph dialog draws the shared `ngx-decaf-harness-git-graph` table read-only (`toolbar` and
 `actions` off): rows show details but offer no row actions. The list is infinite: the graph asks
 the next 100 commits (`GRAPH_STEP`) when the modal body scrolls near its bottom or the first page

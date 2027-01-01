@@ -1,6 +1,6 @@
 # DcfHarnessChatRewindDialogComponent
 
-`ngx-decaf-harness-chat-rewind-dialog` is the question asked before "Roll back to here", in `ngx-decaf-harness-modal`.
+`ngx-decaf-harness-chat-rewind-dialog` is the question asked before "Roll back to here", in `ngx-decaf-dialog`.
 It only asks: `ngx-decaf-harness-chat` runs the rewind.
 
 ## Use

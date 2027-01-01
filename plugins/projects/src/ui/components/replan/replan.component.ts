@@ -34,11 +34,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessSettingsCardComponent } from "@decaf-ts/harness-core/ui";
 import {
-  DcfHarnessModalComponent,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -89,7 +89,7 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
   imports: [
     CommonModule,
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsCardComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,

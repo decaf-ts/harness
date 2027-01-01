@@ -19,9 +19,10 @@ import {
   DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
-  } from "@decaf-ts/for-angular";
+  DcfDialogComponent,
+} from "@decaf-ts/for-angular";
 import { ComponentEventNames } from "@decaf-ts/ui-decorators";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { TranslateService } from "@ngx-translate/core";
 import { CommandForm, setScopeOptions } from "../../../shared/models/CommandForm.js";
 import { confirmCommandDelete } from "../../helpers/confirm";
@@ -41,7 +42,7 @@ void DcfCrudFieldComponent;
   selector: "ngx-decaf-harness-commands-form",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfRendererComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfDialogComponent, DcfRendererComponent, DcfTranslatePipe],
   templateUrl: "./form.component.html",
   styleUrl: "./form.component.scss",
 })

@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="'agents.versions.title' | translate"
   size="xlarge"
@@ -59,7 +59,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-versions-close" (clickEvent)="close()">
       {{ "agents.action.close" | translate }}
     </ngx-decaf-button>
@@ -74,4 +74,4 @@
       {{ "agents.versions.restore" | translate: { n: restoreRevision() } }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

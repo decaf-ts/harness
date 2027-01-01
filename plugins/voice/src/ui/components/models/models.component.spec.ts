@@ -56,6 +56,20 @@ describe("DcfHarnessVoiceModelsComponent", () => {
     expect(text(id("voice-model-small"))).toContain("Active");
   });
 
+  it("puts the focus on Keep when the replacement question opens", async () => {
+    const { fixture, host, button, until } = await draw([model("tiny", "ready"), model("small", "ready"), model("turbo")]);
+    document.body.appendChild(host);
+    try {
+      button("voice-model-download", "voice-model-turbo")!.click();
+      await until(() => expect(document.querySelector('[role="dialog"]')).not.toBeNull());
+      const keep = document.querySelector<HTMLButtonElement>('[data-testid="voice-replace-keep"] button');
+      await until(() => expect(document.activeElement).toBe(keep));
+    } finally {
+      fixture.destroy();
+      host.remove();
+    }
+  });
+
   it("asks about the Whisper models already there, and sends the answer", async () => {
     const { api, fixture, button, text, until, settle } = await draw([model("tiny", "ready"), model("small", "ready"), model("turbo")]);
     const dialog = (): Element | null => document.querySelector('[role="dialog"]');

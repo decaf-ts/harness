@@ -29,7 +29,7 @@ and `theme.ts` to see what it already does before saying that it does not serve.
 |:--|:--|
 | Context menu, row menu, small list of actions | `ngx-decaf-harness-menu` (`@decaf-ts/harness-core/ui`), the shared menu: [menus and dialogs](./menus-and-dialogs.md) |
 | Selector with search, list and actions (model, effort, branch) | the panel of `plugins/chat/src/ui/components/model-selector`, copied |
-| Large panel that holds other content (form, list, preview, graph) | `DcfHarnessModalComponent` |
+| Large panel that holds other content (form, list, preview, graph) | `ngx-decaf-dialog` (`DcfDialogComponent`) of `@decaf-ts/for-angular`; its body block is `ngx-decaf-dialog-section` |
 | Confirm or alert | `presentModalConfirm` / `presentModalAlert` of the library |
 | Button, input, select, badge, tabs, search bar, empty state, progress, toast, upload | the library ones |
 | Settings page | skill `harness-settings` |

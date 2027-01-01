@@ -24,10 +24,9 @@ import {
 } from "@angular/core";
 import { Router } from "@angular/router";
 import { TranslatePipe, TranslateService } from "@ngx-translate/core";
-import { DcfSelectComponent, DcfVirtualForDirective, Dynamic, presentModalConfirm } from "@decaf-ts/for-angular";
+import { DcfSelectComponent, DcfVirtualForDirective, Dynamic, presentModalConfirm, DcfDialogComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessComposerInsertService,
-  DcfHarnessModalComponent,
   HARNESS_WORKSPACE_PAGE,
   ShellResizeHandleComponent,
 } from "@decaf-ts/harness-core/ui/common";
@@ -116,7 +115,7 @@ type ViewOption = keyof GitViewOptions;
     DcfSelectComponent,
     DcfVirtualForDirective,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     ShellResizeHandleComponent,
     DcfHarnessGitHeaderComponent,
     DcfHarnessGitFileListComponent,

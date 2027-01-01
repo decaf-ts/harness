@@ -125,9 +125,9 @@
   chosen folder at the next start (`src/backend/core/home/`); the row copies nothing.
 - `plugins/core/src/ui/components/settings/video-acceleration/`: `ngx-decaf-harness-settings-video-acceleration`,
   the desktop "Video acceleration" switch (`GeneralSettings.videoAcceleration`, default off): toggling asks in
-  `ngx-decaf-harness-modal`, Confirm saves through `HarnessPreferencesService.saveGeneral` and invokes the desktop
+  `ngx-decaf-dialog`, Confirm saves through `HarnessPreferencesService.saveGeneral` and invokes the desktop
   command `restart_app_at` with the current path and query; Cancel, close, Escape and the mask revert the switch
-  without saving, and are ignored while the save or restart runs (`closeDisabled` of `ngx-decaf-harness-modal`). The
+  without saving, and are ignored while the save or restart runs (`closeDisabled` of `ngx-decaf-dialog`). The
   shell reads the stored row before its first webview, always sets `WEBKIT_DISABLE_DMABUF_RENDERER=1`, sets
   `WEBKIT_DISABLE_COMPOSITING_MODE=1` only when the choice is off (each variable left alone when the person set it),
   and drops its own values before every relaunch so a change applies after the restart

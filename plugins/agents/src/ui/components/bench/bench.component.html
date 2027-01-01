@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="'agents.bench.title' | translate: { name: agentName() }"
   size="large"
@@ -52,7 +52,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-bench-close" (clickEvent)="close()">
       {{ "agents.action.close" | translate }}
     </ngx-decaf-button>
@@ -70,4 +70,4 @@
       {{ (result() ? "agents.bench.again" : "agents.bench.run") | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

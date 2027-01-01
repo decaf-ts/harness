@@ -158,7 +158,7 @@
 </div>
 }
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!window()"
   (closeEvent)="state.editingModel.set(null)"
   [title]="(window()?.record ? 'harness.ai.providers.editModelTitle' : 'harness.ai.providers.addModel') | translate"
@@ -172,7 +172,7 @@
       </details>
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     @if (window()?.record) {
       <ngx-decaf-button type="button" color="danger" fill="outline" size="small" data-testid="provider-model-delete" (clickEvent)="deleteEdited()">
         {{ "harness.ai.providers.deleteModel" | translate }}
@@ -185,7 +185,7 @@
       {{ "harness.ai.providers.saveModel" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
 <ng-template #fetchButton>
   <ngx-decaf-button

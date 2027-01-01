@@ -9,7 +9,7 @@ model removes only the link), activate, remove after a confirmation (`VOICE_CONF
 the active one at the click; while it downloads the Active badge shows beside the progress. The Parakeet model
 reads as active while its engine is chosen.
 
-Downloading a Whisper model while other Whisper models are installed first asks, in the harness modal, whether
+Downloading a Whisper model while other Whisper models are installed first asks, in the dialog (`ngx-decaf-dialog`), whether
 they are removed when the new one is ready ("keep" sends no `replace`, closing downloads nothing). The removal
 is the server's. While it waits for an old model in use, the models are read again (`removing`). When an install
 or that wait ends, the settings are read again, as the active model may have changed.

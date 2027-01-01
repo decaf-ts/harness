@@ -29,12 +29,13 @@ import {
   Dynamic,
   NgxMediaService,
   mergeTheme,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { formatValidationError } from "@decaf-ts/harness/shared";
 import { HarnessPreferencesService } from "../../../preferences/harness-preferences.service";
-import { DcfHarnessModalComponent } from "../../harness-modal/harness-modal.component";
-import { DcfHarnessModalSectionComponent } from "../../harness-modal-section/harness-modal-section.component";
+
 import type { IHarnessSettingsVideoAccelerationTheme } from "./theme";
 import { harnessSettingsVideoAccelerationTheme } from "./theme";
 
@@ -64,8 +65,8 @@ function tauriInvoke(): TauriInvoke | undefined {
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
   ],

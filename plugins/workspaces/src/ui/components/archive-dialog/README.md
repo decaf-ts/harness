@@ -11,6 +11,6 @@ before archiving a conversation whose work is still running.
   request runs, and the error inside the dialog when that request fails.
 - Cancel calls `dismissArchiveDialog` (ignored while busy); Confirm calls `confirmArchiveDialog`, which sends
   `stopActivity: true` through the store.
-- The host element is `display: contents`; the modal is drawn by `ngx-decaf-harness-modal`.
+- The host element is `display: contents`; the modal is drawn by `ngx-decaf-dialog`.
 
 Spec: `archive-dialog.component.spec.ts`.

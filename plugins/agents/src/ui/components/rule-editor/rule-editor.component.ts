@@ -27,9 +27,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { AGENT_RULES_LIMITS } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import type { AgentRuleView } from "../../../shared/contracts.js";
@@ -49,7 +50,7 @@ import { harnessAgentsRuleEditorTheme, type IHarnessAgentsRuleEditorTheme } from
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfTextAreaComponent,

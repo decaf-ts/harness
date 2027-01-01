@@ -1,7 +1,7 @@
 /**
  * @module harness/tests/unit/structure/ui-skill.test
  * @description The harness UI skill (`workdocs/ai/skills/harness-ui`) stays true to the code: the generated
- * `api.json`, `INDEX.md` and README API tables are current, each of the ten shared components has its guide,
+ * `api.json`, `INDEX.md` and README API tables are current, each of the eight shared components has its guide,
  * and every plugin template, layout model and README example binds only inputs and outputs the components
  * declare. The checker learns the harness directives, tooltip and position marks, so those are not reported.
  * The pending table (`workdocs/ai/skills/harness-ui/pending.json`, shared with the check command) lists the cases
@@ -20,13 +20,11 @@ import {
 
 const SHARED = [
   "ngx-decaf-harness-settings-item",
-  "ngx-decaf-harness-modal",
   "ngx-decaf-harness-menu",
   "ngx-decaf-harness-settings-empty",
   "ngx-decaf-harness-settings-card",
   "ngx-decaf-harness-settings-rows",
   "ngx-decaf-harness-resize-handle",
-  "ngx-decaf-harness-modal-section",
   "ngx-decaf-harness-approval-question",
   "ngx-decaf-harness-pin",
 ];
@@ -56,7 +54,7 @@ function countByKey(issues: ReadonlyArray<{ rule: string; file: string; name: st
 }
 
 describe("harness-ui skill", () => {
-  it("lists the ten shared components in the configuration", () => {
+  it("lists the eight shared components in the configuration", () => {
     expect([...readConfig().guides.selectors].sort()).toEqual([...SHARED].sort());
     expect(readConfig().guides.form).toBe("readme");
   });
@@ -73,7 +71,7 @@ describe("harness-ui skill", () => {
 
   it("learns the harness directives, the tooltip and the position marks", () => {
     const { directives, projections } = learnedNames(readConfig());
-    for (const name of ["harnessInnerAria", "ngx-decaf-tooltip", "itemText", "dcfModalFooter", "dcfModalActions", "top", "actions"]) {
+    for (const name of ["harnessInnerAria", "ngx-decaf-tooltip", "itemText", "dcfDialogFooter", "dcfDialogActions", "dcfDialogTitleIcon", "top", "actions"]) {
       expect(directives.has(name) || projections.has(name), name).toBe(true);
     }
   });

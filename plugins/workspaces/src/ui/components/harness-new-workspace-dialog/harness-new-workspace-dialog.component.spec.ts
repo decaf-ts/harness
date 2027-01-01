@@ -121,12 +121,12 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.componentRef.setInput('open', true);
     fixture.detectChanges();
     fixture.detectChanges();
-    const dialog = byTestId(fixture, 'modal-dialog');
+    const dialog = byTestId(fixture, 'dialog-dialog');
     expect(dialog?.getAttribute('role')).toBe('dialog');
     expect(dialog?.getAttribute('aria-modal')).toBe('true');
     expect(dialog?.getAttribute('aria-label')).toBeTruthy();
-    expect(byTestId(fixture, 'modal-description')?.textContent?.trim()).toBeTruthy();
-    expect(byTestId(fixture, 'modal-close')).not.toBeNull();
+    expect(byTestId(fixture, 'dialog-description')?.textContent?.trim()).toBeTruthy();
+    expect(byTestId(fixture, 'dialog-close')).not.toBeNull();
     expect(byTestId(fixture, 'new-workspace-form')).not.toBeNull();
     expect(api.projects).toHaveBeenCalledTimes(1);
   });
@@ -136,7 +136,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     await fixture.whenStable();
     await vi.waitFor(() => {
       fixture.detectChanges();
-      expect(document.activeElement).toBe(byTestId(fixture, 'modal-dialog'));
+      expect(document.activeElement).toBe(byTestId(fixture, 'dialog-dialog'));
     });
   });
 
@@ -187,11 +187,11 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
 
   it('aligns the footer actions to the end with Cancel first and Create Workspace second', () => {
     const fixture = mount();
-    const footer = byTestId(fixture, 'modal-footer')!;
+    const footer = byTestId(fixture, 'dialog-footer')!;
     expect(footer.className).toContain('justify-end');
-    // The shared modal makes a class-less footer div transparent (`contents`), so its buttons are the row's items.
+    // The shared dialog makes a class-less footer div transparent (`contents`), so its buttons are the row's items.
     const projected = footer.firstElementChild as HTMLElement | null;
-    expect(projected?.hasAttribute('dcfmodalfooter')).toBe(true);
+    expect(projected?.hasAttribute('dcfdialogfooter')).toBe(true);
     expect(projected?.getAttribute('class')).toBeNull();
     const order = Array.from(footer.querySelectorAll<HTMLElement>('[data-testid^="new-workspace-"]')).map((node) =>
       node.getAttribute('data-testid')
@@ -207,7 +207,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     fixture.detectChanges();
     expect(byTestId(fixture, 'new-workspace-submit')?.querySelector('button')?.disabled).toBe(false);
     expect(byTestId(fixture, 'new-workspace-submit')?.getAttribute('aria-busy')).toBe('true');
-    expect(byTestId(fixture, 'modal-close')?.querySelector('button')?.disabled).toBe(true);
+    expect(byTestId(fixture, 'dialog-close')?.querySelector('button')?.disabled).toBe(true);
     fixture.componentInstance.handleSubmit();
     fixture.componentInstance.handleCancel();
     expect(api.createWorkspace).not.toHaveBeenCalled();
@@ -313,7 +313,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     const fixture = mount();
     let closed = 0;
     fixture.componentInstance.closeEvent.subscribe(() => closed++);
-    clickTestId(fixture, 'modal-close');
+    clickTestId(fixture, 'dialog-close');
     expect(closed).toBe(1);
     expect(fixture.componentInstance.open()).toBe(false);
   });
@@ -323,14 +323,14 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     const toggle = buttonOf(fixture, '[data-folder-toggle] button');
     toggle.click();
     await settle(fixture);
-    expect(byTestId(fixture, 'modal-dialog')?.querySelector('[data-folder-panel]')).not.toBeNull();
+    expect(byTestId(fixture, 'dialog-dialog')?.querySelector('[data-folder-panel]')).not.toBeNull();
 
     toggle.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await settle(fixture);
-    expect(byTestId(fixture, 'modal-dialog')?.querySelector('[data-folder-panel]')).toBeNull();
+    expect(byTestId(fixture, 'dialog-dialog')?.querySelector('[data-folder-panel]')).toBeNull();
     expect(fixture.componentInstance.open()).toBe(true);
 
-    byTestId(fixture, 'modal-dialog')!.dispatchEvent(
+    byTestId(fixture, 'dialog-dialog')!.dispatchEvent(
       new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true })
     );
     fixture.detectChanges();
@@ -352,7 +352,7 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
 
   it('closes on a backdrop click but not on a click inside the dialog', () => {
     const fixture = mount();
-    byTestId(fixture, 'modal-dialog')!.click();
+    byTestId(fixture, 'dialog-dialog')!.click();
     fixture.detectChanges();
     expect(fixture.componentInstance.open()).toBe(true);
 
@@ -445,9 +445,14 @@ describe('DcfHarnessNewWorkspaceDialogComponent', () => {
     expect(alerts.some((alert) => alert.textContent?.includes('denied'))).toBe(true);
   });
 
-  it('renders every theme slot through the DOM', () => {
+  it('renders every theme slot through the DOM', async () => {
     const theme = harnessNewWorkspaceDialogTheme;
+    api.projects.mockReturnValue(of([projectView({ id: 'p1', name: 'Decaf', key: 'DEC' })]));
+    api.projectSuggestion.mockReturnValue(of({ projectId: 'p1', reason: 'folder' }));
     const fixture = mount();
+    await settle(fixture);
+    fixture.componentInstance.handlePathCommit('/work/decaf/lib');
+    await settle(fixture);
     fixture.componentInstance.createError.set('bad path');
     fixture.detectChanges();
 

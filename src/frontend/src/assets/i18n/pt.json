@@ -197,12 +197,6 @@
       },
       "noContext": "Ainda não há leitura de contexto."
     },
-    "modal": {
-      "close": "Fechar",
-      "expand": "Expandir para tela cheia",
-      "collapse": "Sair da tela cheia",
-      "resize": "Redimensionar janela"
-    },
     "pathInput": {
       "browse": "Procurar pastas",
       "loading": "Carregando a pasta...",
@@ -3055,6 +3049,12 @@
     "settingsSaveError": "Não foi possível guardar as definições."
   },
   "component": {
+    "dialog": {
+      "close": "Fechar",
+      "expand": "Expandir para tela cheia",
+      "collapse": "Sair da tela cheia",
+      "resize": "Redimensionar janela"
+    },
     "crud_wizard": {
       "steps": "Passos"
     },

@@ -3,8 +3,8 @@
  * @description The window that shows the source of one item of a settings list, as text.
  */
 import { ChangeDetectionStrategy, Component, input, output } from "@angular/core";
-import { DcfButtonComponent, DcfTranslatePipe, Dynamic } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "../../harness-modal/harness-modal.component";
+import { DcfButtonComponent, DcfTranslatePipe, Dynamic, DcfDialogComponent } from "@decaf-ts/for-angular";
+
 import { harnessSettingsPreviewTheme } from "./theme";
 
 /**
@@ -17,7 +17,7 @@ import { harnessSettingsPreviewTheme } from "./theme";
   selector: "ngx-decaf-harness-settings-preview",
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [DcfButtonComponent, DcfTranslatePipe, DcfHarnessModalComponent],
+  imports: [DcfButtonComponent, DcfTranslatePipe, DcfDialogComponent],
   templateUrl: "./preview.component.html",
 })
 export class DcfHarnessSettingsPreviewComponent {

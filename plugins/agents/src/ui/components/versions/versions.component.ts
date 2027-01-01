@@ -22,10 +22,10 @@ import {
   signal,
   untracked,
 } from "@angular/core";
-import { DcfButtonComponent, DcfSpinnerComponent, DcfTranslatePipe, Dynamic, generateRandomValue } from "@decaf-ts/for-angular";
+import { DcfButtonComponent, DcfSpinnerComponent, DcfTranslatePipe, Dynamic, generateRandomValue, DcfDialogComponent } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessGitArtifactDiffComponent } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import type { AgentProfileVersionView } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { reasonOf } from "../../helpers/values";
@@ -42,7 +42,7 @@ import { harnessAgentsVersionsTheme, type IHarnessAgentsVersionsTheme } from "./
 @Component({
   selector: "ngx-decaf-harness-agents-versions",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessGitArtifactDiffComponent, DcfHarnessModalComponent, DcfSpinnerComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfHarnessGitArtifactDiffComponent, DcfDialogComponent, DcfSpinnerComponent, DcfTranslatePipe],
   templateUrl: "./versions.component.html",
   styleUrl: "./versions.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

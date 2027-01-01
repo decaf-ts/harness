@@ -156,7 +156,7 @@ describe("worktrees section of the settings", () => {
     expect(follows(description, search)).toBe(true);
     expect(search.getAttribute("placeholder")).toBe("Search by branch or folder");
     expect(search.getAttribute("aria-label")).toBe("Search by branch or folder");
-    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
+    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-dialog"));
     expect(frames).toHaveLength(1);
     expect(frames[0].closest("ngx-decaf-harness-settings-card")).not.toBeNull();
     expect(all("section.border")).toHaveLength(0);

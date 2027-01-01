@@ -140,7 +140,7 @@ describe("commands section of the settings", () => {
     await open();
     const Layout = await new CommandsPlugin().layout();
     expect((Layout as unknown as { ownCard: boolean }).ownCard).toBe(true);
-    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
+    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-dialog"));
     expect(frames).toHaveLength(1);
     expect(frames[0].closest("ngx-decaf-harness-settings-card")).not.toBeNull();
     expect(all("section.border")).toHaveLength(0);

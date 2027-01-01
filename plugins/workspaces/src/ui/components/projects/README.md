@@ -23,8 +23,8 @@ under it (`[itemText]`).
   `ngx-decaf-harness-new-workspace-dialog`.
 - Loading, failure with Retry, empty and no results (`ngx-decaf-harness-settings-empty`) are drawn by the settings card
   (`settings-card-loading`, `settings-card-error`, `settings-card-retry`).
-- The rename window is a harness modal with the field in its body and Cancel then Rename in its footer
-  (`dcfModalFooter`); Enter saves and a refusal stays in the window.
+- The rename window is the library dialog (`ngx-decaf-dialog`) with the field in its body and Cancel then Rename in its footer
+  (`dcfDialogFooter`); Enter saves and a refusal stays in the window.
 
 Test ids: `projects-list`, `projects-row-<id>`, `projects-menu-button-<id>`, `projects-branch-<id>`,
 `projects-active-<id>`, `projects-archived-<id>`, `projects-updated-<id>`, `projects-rename-modal`, `projects-empty`,

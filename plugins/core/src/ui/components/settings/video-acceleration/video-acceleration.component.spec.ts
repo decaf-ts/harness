@@ -64,7 +64,7 @@ describe("DcfHarnessSettingsVideoAccelerationComponent", () => {
   });
 
   const toggle = (): HTMLInputElement => root.querySelector<HTMLInputElement>('input[name="videoAcceleration"]')!;
-  const dialog = (): HTMLElement | null => root.querySelector('ngx-decaf-harness-modal [role="dialog"]');
+  const dialog = (): HTMLElement | null => root.querySelector('ngx-decaf-dialog [role="dialog"]');
   const clickIn = (testId: string): void => {
     root.querySelector<HTMLButtonElement>(`[data-testid="${testId}"] button`)!.click();
   };
@@ -89,12 +89,25 @@ describe("DcfHarnessSettingsVideoAccelerationComponent", () => {
     expect(invoke).not.toHaveBeenCalled();
   });
 
+  it("puts the focus on Cancel when the confirmation opens", async () => {
+    toggle().click();
+    fixture.detectChanges();
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const cancel = root.querySelector<HTMLButtonElement>('[data-testid="video-acceleration-cancel"] button');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(cancel).not.toBeNull();
+      expect(document.activeElement).toBe(cancel);
+    });
+  });
+
   it("a close without confirming also puts the switch back and saves nothing", async () => {
     toggle().click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('[data-testid="modal-close"] button')!.click();
+    root.querySelector<HTMLButtonElement>('[data-testid="dialog-close"] button')!.click();
     fixture.detectChanges();
     await fixture.whenStable();
     fixture.detectChanges();
@@ -137,7 +150,7 @@ describe("DcfHarnessSettingsVideoAccelerationComponent", () => {
     fixture.detectChanges();
     clickIn("video-acceleration-confirm-save");
     fixture.detectChanges();
-    root.querySelector<HTMLButtonElement>('[data-testid="modal-close"] button')!.click();
+    root.querySelector<HTMLButtonElement>('[data-testid="dialog-close"] button')!.click();
     root.querySelector<HTMLElement>('[role="presentation"]')!.click();
     document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
     fixture.detectChanges();

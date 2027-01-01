@@ -53,7 +53,7 @@
   <p [class]="theme.error" role="alert" data-testid="approval-pin-error">{{ message | translate }}</p>
 }
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!action()"
   (openChange)="$event || open(null)"
   [title]="'settings.workspace.approvalPin.pinLabel' | translate"
@@ -79,4 +79,4 @@
       }
     </div>
   }
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

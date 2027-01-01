@@ -48,13 +48,13 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessApprovalQuestionComponent,
   DcfHarnessApprovalService,
-  DcfHarnessModalComponent,
-  DcfHarnessModalSectionComponent,
   HarnessInnerAriaDirective,
   HarnessUiApi,
   HARNESS_PAGE_UPDATES,
@@ -147,8 +147,8 @@ const TASK_PAGE_MAX = 100;
     DcfTranslatePipe,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessFolderFieldComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessMenuComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,

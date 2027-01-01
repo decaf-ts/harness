@@ -156,7 +156,7 @@
 }
 
 @if (page.pinOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="true"
     size="small"
     [title]="page.pinTitleKey() | translate"
@@ -174,5 +174,5 @@
         <p role="alert" data-testid="remote-pin-error" [class]="theme.error">{{ reason }}</p>
       }
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }

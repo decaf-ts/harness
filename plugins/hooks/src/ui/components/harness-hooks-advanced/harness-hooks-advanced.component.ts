@@ -37,8 +37,9 @@ import {
   DcfTranslatePipe,
   Dynamic,
   NgxMediaService,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent, HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_UI_API_BASE, HARNESS_UI_API_TOKEN } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessNoticesService } from "@decaf-ts/harness-core/ui/shell";
 import { DcfHarnessFolderFieldComponent, DcfHarnessSettingsEmptyComponent, DcfHarnessSettingsCardComponent, DcfHarnessSettingsItemComponent, harnessSettingsRowsClass, DcfHarnessSettingsSaveQueueService, withinLimit } from "@decaf-ts/harness-core/ui";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
@@ -98,7 +99,7 @@ function errorMessageOf(error: unknown): string {
     DcfSelectComponent,
     DcfTextAreaComponent,
     DcfTranslatePipe,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessFolderFieldComponent,
     DcfHarnessSettingsItemComponent,

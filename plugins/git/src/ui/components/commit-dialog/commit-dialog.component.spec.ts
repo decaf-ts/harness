@@ -267,7 +267,7 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
       expect(generate.classList.contains(name)).toBe(true);
     }
     expect(generate.querySelector("button")!.className).not.toContain("absolute");
-    const footer = root().querySelector<HTMLElement>('[data-testid="modal-footer"]')!;
+    const footer = root().querySelector<HTMLElement>('[data-testid="dialog-footer"]')!;
     expect(footer).toBeTruthy();
     const actions = Array.from(footer.querySelectorAll<HTMLElement>("ngx-decaf-button")).map((host) =>
       host.getAttribute("data-testid")
@@ -315,8 +315,8 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   it("[GP-C29] draws the framed modal header instead of a headless body", async () => {
     await mount();
-    expect(one("modal-header")?.textContent).toContain("Commit");
-    expect(root().querySelector('[data-testid="git-commit-body"]')?.closest('[data-testid="modal-body"]')).toBeTruthy();
+    expect(one("dialog-header")?.textContent).toContain("Commit");
+    expect(root().querySelector('[data-testid="git-commit-body"]')?.closest('[data-testid="dialog-body"]')).toBeTruthy();
     expect(root().querySelector("h2.sr-only")).toBeNull();
     expect(root().querySelector('[data-testid="git-commit-dialog"] .sr-only')).toBeNull();
   });

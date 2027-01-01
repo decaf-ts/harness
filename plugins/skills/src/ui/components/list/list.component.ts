@@ -33,6 +33,7 @@ import {
   NgxMediaService,
   generateRandomValue,
   presentModalConfirm,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type {
@@ -53,7 +54,7 @@ import {
   nameRefreshButton,
   nameSettingsSearch,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { SkillsSectionHandler } from "../../handlers/section.handler";
 import { SKILL_LIBRARY_TRANSPORT } from "../../transport/token";
@@ -77,7 +78,7 @@ function messageOf(error: unknown): string {
     DcfSelectComponent,
     DcfTranslatePipe,
     SlicePipe,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPreviewComponent,

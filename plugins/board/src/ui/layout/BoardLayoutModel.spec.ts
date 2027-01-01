@@ -102,7 +102,7 @@ describe("board section of the settings", () => {
     await open();
     expect((BoardLayoutModel as unknown as { ownCard: boolean }).ownCard).toBe(true);
     expect(BoardLayoutModel.ngxProviders).toHaveLength(4);
-    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
+    const frames = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-dialog"));
     expect(frames).toHaveLength(1);
     expect(frames[0].closest("ngx-decaf-harness-settings-card")).not.toBeNull();
     expect(frames[0].querySelectorAll('[data-testid="board-column-row"]')).toHaveLength(2);

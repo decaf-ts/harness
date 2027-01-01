@@ -13,8 +13,8 @@ import { provideTranslateService } from '@ngx-translate/core';
 import { of, Subject, throwError } from 'rxjs';
 import type { Observable } from 'rxjs';
 
-import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
-import { DcfHarnessModalComponent } from '../../components/harness-modal/harness-modal.component';
+import { AngularEngineKeys, NgxMediaService, DcfDialogComponent } from '@decaf-ts/for-angular';
+
 import { DcfHarnessPathInputComponent } from './harness-path-input.component';
 import type { HarnessUiApi } from '../../api/harness-api.service';
 import type { IPathInputEntry, IPathInputListing } from './theme';
@@ -31,13 +31,13 @@ let listEntries: Mock<ListEntries>;
 
 /** A modal with a path input, another field, and an opener outside it. */
 @Component({
-  imports: [DcfHarnessModalComponent, DcfHarnessPathInputComponent],
+  imports: [DcfDialogComponent, DcfHarnessPathInputComponent],
   template: `
     <button data-testid="outside">outside</button>
-    <ngx-decaf-harness-modal title="Modal" [(open)]="open">
+    <ngx-decaf-dialog title="Modal" [(open)]="open">
       <ngx-decaf-harness-path-input [listEntries]="source" />
       <input data-testid="other" />
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   `,
 })
 class ModalHostComponent {

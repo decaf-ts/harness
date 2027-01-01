@@ -1,6 +1,6 @@
 ---
 name: harness-ui
-description: 'Choose and bind the shared UI components of the harness before writing a plugin screen, layout model or template: `ngx-decaf-harness-settings-item`, `-modal`, `-menu`, `-settings-empty`, `-settings-card`, `-settings-rows`, `-resize-handle`, `-modal-section`, `-approval-question` and `-pin`. Use when picking a component, deciding whether a harness or a library component fits, checking which inputs and outputs exist, or when a template or layout model binds them: "qual componente uso", "which component", "how do I bind", "entrada que não existe", "check my component bindings". This skill decides which harness component goes in and how to bind it; the README of each component is its guide. Do NOT use for ownership, folder, names, styles or creating a component (harness-ui-components), for settings pages and models (harness-settings), or for how a plugin declares itself (harness-plugin).'
+description: 'Choose and bind the shared UI components of the harness before writing a plugin screen, layout model or template: `ngx-decaf-harness-settings-item`, `-menu`, `-settings-empty`, `-settings-card`, `-settings-rows`, `-resize-handle`, `-approval-question` and `-pin`. Use when picking a component, deciding whether a harness or a library component fits, checking which inputs and outputs exist, or when a template or layout model binds them: "qual componente uso", "which component", "how do I bind", "entrada que não existe", "check my component bindings". This skill decides which harness component goes in and how to bind it; the README of each component is its guide. Do NOT use for ownership, folder, names, styles or creating a component (harness-ui-components), for settings pages and models (harness-settings), or for how a plugin declares itself (harness-plugin).'
 ---
 
 # harness-ui
@@ -11,7 +11,7 @@ The shared components of the harness and their guides. Every component's guide i
 
 ## Flow
 
-1. **Match the request against the index** in `INDEX.md`: the ten shared harness
+1. **Match the request against the index** in `INDEX.md`: the eight shared harness
    components, grouped by package, each linked to its README guide. When two look alike, read the
    "Not for" section of the guides.
 2. **Open the README guide** linked from the row. Read "When to use it", "Words", "Not for",
@@ -20,7 +20,8 @@ The shared components of the harness and their guides. Every component's guide i
 3. **Library components live in `../decaf-angular-ui/`** (`../decaf-angular-ui/INDEX.md`): the
    exact copy of the `decaf-angular-ui` skill of the library. Use its index for anything the harness
    index does not list, and remember the harness exceptions: the empty state of a settings card is
-   `ngx-decaf-harness-settings-empty`, not the library one.
+   `ngx-decaf-harness-settings-empty`, not the library one. The dialog frame and its content block are
+   library components (`ngx-decaf-dialog`, `ngx-decaf-dialog-section`): bind them from `@decaf-ts/for-angular`.
 4. **Check the bindings you wrote** before saying the work is done:
 
    ```bash
@@ -31,20 +32,20 @@ The shared components of the harness and their guides. Every component's guide i
    `ngx-decaf-*` tag, input or output, and on an unknown input of a decorator tag (`@uielement`,
    `@uilayout`, `@uichild`, ...), with file and line. It knows the harness directives
    (`harnessInnerAria`), the tooltip (`ngx-decaf-tooltip`) and the position marks (`itemText`,
-   `dcfModalFooter`, ...) found in the sources, so they are not reported.
+   `dcfDialogFooter`, ...) found in the sources, so they are not reported.
 5. The component's owner, folder, names, styles and the wiring of a new plugin stay in
    `harness-ui-components`; settings page and model flow in `harness-settings`; the decorators per
    kind of file in `harness-plugin`, `references/decorators.md`.
 
 ## Index and guides
 
-- `INDEX.md` — generated: the ten shared components grouped by package, each linked to its README.
+- `INDEX.md` — generated: the eight shared components grouped by package, each linked to its README.
 - `api.json` — generated from the `public-api.ts` of every plugin: selector, class, package,
   source file, inputs (type, default, required), outputs (type) and `internal`. Components outside
-  `undrawn/`, `src/ui/agent` and `plugins/dummy` that are not one of the ten are `internal`: they
+  `undrawn/`, `src/ui/agent` and `plugins/dummy` that are not one of the eight are `internal`: they
   are known to the checker, not offered as shared.
 - `config.json` — the configuration that reads the `public-api.ts` of each plugin, the tsconfig,
-  the excluded paths, the ten guide selectors, the directives the checker learns and the short list
+  the excluded paths, the eight guide selectors, the directives the checker learns and the short list
   of DOM host attributes accepted on any component, each with its reason; any other name must be a
   declared input.
 - A component README's guide is hand-written (intention, words in Portuguese and English, "not

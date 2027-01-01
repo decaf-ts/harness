@@ -11,10 +11,10 @@ import {
   DcfProgressComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessApprovalQuestionComponent, DcfHarnessSettingsCardComponent } from "@decaf-ts/harness-core/ui";
 import {
-  DcfHarnessModalComponent,
   HARNESS_WORKSPACE_API,
   HARNESS_WORKSPACE_PAGE,
   isPluginActive,
@@ -53,7 +53,7 @@ const DROP_REQUEST_MS = 1_500;
     DcfProgressComponent,
     DcfTranslatePipe,
     DcfHarnessApprovalQuestionComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessRemoteCloudflareComponent,
     DcfHarnessRemoteDevicesComponent,

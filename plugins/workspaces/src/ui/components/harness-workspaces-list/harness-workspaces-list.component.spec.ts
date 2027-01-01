@@ -80,7 +80,7 @@ describe('HarnessWorkspacesList new-workspace action', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
     openDialog(fixture);
     expect(byTestId(fixture, 'new-workspace-form')).not.toBeNull();
-    expect(byTestId(fixture, 'modal-dialog')?.getAttribute('role')).toBe('dialog');
+    expect(byTestId(fixture, 'dialog-dialog')?.getAttribute('role')).toBe('dialog');
     expect(navigate).not.toHaveBeenCalled();
   });
 

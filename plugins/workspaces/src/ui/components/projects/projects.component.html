@@ -77,7 +77,7 @@
   (createdEvent)="onCreated()"
 ></ngx-decaf-harness-new-workspace-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="renameOpen"
   [title]="'harness.workspaces.projects.renameTitle' | translate"
   size="small"
@@ -99,7 +99,7 @@
       (keydown.enter)="submitRename()"
     ></ngx-decaf-input>
   </div>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -121,4 +121,4 @@
       {{ "harness.workspaces.projects.renameAction" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -65,7 +65,7 @@ declares no `ariaLabel` input). The action and failure alerts are `ngx-decaf-ale
 their own live roles. When the drawer shows a task waiting on its checks file
 (`waiting.on = "checks"`, `waiting.who = "person"`) it draws
 `board-approve-checks`; that button opens the checks window
-(`ngx-decaf-harness-modal` with `ngx-decaf-harness-chat-code-block` rows) that
+(`ngx-decaf-dialog` with `ngx-decaf-harness-chat-code-block` rows) that
 shows the setup and the checks of `.harness/checks.json` before approving them.
 A waiting badge whose `waiting.who` is `person` says `harness.board.waiting.person`
 whatever `waiting.on` is. A card whose `waiting.on` is `paused` says `harness.board.waiting.paused`
@@ -151,7 +151,7 @@ input changes, and again after each `Board` update that follows the answer of a 
 connected source (`board-sync-sync:<sourceId>`, or `board-sync-sync` with one source, "Sync now")
 then "Bring by address" (`board-sync-links`). A sync calls `boardIntake` with the source and the
 project of the page; a result with refused tickets sets `board-alert` to
-`harness.board.sources.refused` with the count. "Bring by address" opens `ngx-decaf-harness-modal`
+`harness.board.sources.refused` with the count. "Bring by address" opens `ngx-decaf-dialog`
 (`board-links`, small): one address per line in `ngx-decaf-text-area` (`board-links-text`), Cancel
 and Bring (`board-links-bring`, disabled while busy or blank). `boardLinks` carries the links with
 the project, else the workspace; when all enter the window closes and the board reads again; else

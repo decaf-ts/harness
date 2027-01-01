@@ -169,7 +169,7 @@ The host `openTalk(taskId)` opens a read-only window over the Workspace page. It
 `GET /tasks/:id` through `HarnessUiApi.task(id)`, takes the `sessionId`, `kind` and
 `agentProfileId` of the task and mounts the `workspace.conversation` slot screen
 (`components/chat/conversation.registry.ts`) with `{ sessionId }`. The window is
-`ngx-decaf-harness-modal` `size="large"`, `data-testid="workspace-talk-window"`, with no footer; its title is
+`ngx-decaf-dialog` `size="large"`, `data-testid="workspace-talk-window"`, with no footer; its title is
 the name of the agent, from `HARNESS_CHAT_AGENTS` or the profiles `HarnessUiApi.agents()` gives, else the
 translated `harness.workspace.tools.openTalk`. An older answer never replaces a newer one. Reading the task
 shows a spinner; a task without a conversation or a failed reading shows the danger `ngx-decaf-alert`

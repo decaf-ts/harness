@@ -30,6 +30,8 @@ import {
   generateRandomValue,
   getNgxToast,
   mergeTheme,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
@@ -47,8 +49,6 @@ import type {
   OrchestrationUsage,
 } from "@decaf-ts/harness-core/ui/common";
 import {
-  DcfHarnessModalComponent,
-  DcfHarnessModalSectionComponent,
   DcfHarnessSettingsCardComponent,
   DcfHarnessSettingsEmptyComponent,
   DcfHarnessSettingsItemComponent,
@@ -194,8 +194,8 @@ function capsText(map: Readonly<Record<string, number>>): string {
     DcfProgressComponent,
     DcfSelectComponent,
     DcfTranslatePipe,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     NgClass,
     SlicePipe,
   ],

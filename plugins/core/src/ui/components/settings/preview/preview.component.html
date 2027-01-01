@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   (openChange)="closed.emit()"
   [title]="heading()"
@@ -7,7 +7,7 @@
   size="large"
 >
   <pre [class]="theme.preview" [attr.data-testid]="testId()">{{ content() }}</pre>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -18,4 +18,4 @@
       {{ closeLabel() | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

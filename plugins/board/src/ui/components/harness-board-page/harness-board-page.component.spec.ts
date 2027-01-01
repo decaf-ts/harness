@@ -3042,7 +3042,7 @@ describe('HarnessBoardPage', () => {
     );
     expect(root.querySelector('[data-testid="board-checks-cancel"]')?.tagName).toBe('NGX-DECAF-BUTTON');
     expect(root.querySelector('[data-testid="board-checks-approve"]')?.tagName).toBe('NGX-DECAF-BUTTON');
-    expect(root.querySelector('[data-testid="board-checks-cancel"]')?.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(root.querySelector('[data-testid="board-checks-cancel"]')?.closest('[data-testid="dialog-footer"]')).not.toBeNull();
 
     const wrong: ChecksView = {
       workspaceId: 'w1',
@@ -3252,7 +3252,7 @@ describe('HarnessBoardPage', () => {
     await flushBoard(fixture);
     expect(api.workspaceCheckLog).toHaveBeenCalledWith('w1', 'run-1');
     expect(root.querySelector('[data-testid="board-check-log-text"]')?.textContent).toBe('whole log\nsecond');
-    const header = normalizeText(root.querySelector('[data-testid="modal-header"]')?.textContent);
+    const header = normalizeText(root.querySelector('[data-testid="dialog-header"]')?.textContent);
     expect(header).toContain('harness.board.checks.log');
     expect(header).toContain('harness.board.checks.logCut');
     const close = root.querySelector('[data-testid="board-check-log-text-close"]') as HTMLElement | null;
@@ -3286,7 +3286,7 @@ describe('HarnessBoardPage', () => {
     ((host.querySelector('button') ?? host) as HTMLButtonElement).click();
     await flushBoard(fixture);
     expect(root.querySelector('[data-testid="board-check-log-text"]')?.textContent).toBe('tail one\ntail two');
-    const header = normalizeText(root.querySelector('[data-testid="modal-header"]')?.textContent);
+    const header = normalizeText(root.querySelector('[data-testid="dialog-header"]')?.textContent);
     expect(header).toContain('harness.board.checks.logGone');
     expect(root.querySelector('[data-testid="board-alert"]')).toBeNull();
   });

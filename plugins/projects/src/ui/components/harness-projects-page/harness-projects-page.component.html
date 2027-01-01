@@ -953,7 +953,7 @@
     </div>
   }
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="createOpen"
     [title]="'harness.projects.createTitle' | translate"
     size="default"
@@ -961,7 +961,7 @@
     (closeEvent)="closeCreate()"
   >
     @if (createOpen()) {
-      <ngx-decaf-harness-modal-section>
+      <ngx-decaf-dialog-section>
         <form
           [formGroup]="form"
           [class]="theme.modalBody"
@@ -1099,10 +1099,10 @@
             ></ngx-decaf-input>
           </div>
         </form>
-      </ngx-decaf-harness-modal-section>
+      </ngx-decaf-dialog-section>
     }
     @if (createOpen()) {
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -1125,10 +1125,10 @@
         </ngx-decaf-button>
       </div>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   <ng-template #pauseDialog>
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [(open)]="pauseOpen"
       [title]="
         pauseBatch().length
@@ -1140,7 +1140,7 @@
       (closeEvent)="cancelPause()"
     >
       @if (pauseOpen() && (pauseBatch().length || pauseTarget())) {
-        <ngx-decaf-harness-modal-section>
+        <ngx-decaf-dialog-section>
           <p data-testid="projects-pause-text">
             {{
               'harness.projects.pause.text' | translate: { count: pauseRunning() }
@@ -1149,10 +1149,10 @@
           <p [class]="theme.muted" data-testid="projects-pause-workflow">
             {{ 'harness.projects.pause.workflow' | translate }}
           </p>
-        </ngx-decaf-harness-modal-section>
+        </ngx-decaf-dialog-section>
       }
       @if (pauseOpen() && (pauseBatch().length || pauseTarget())) {
-        <div dcfModalFooter>
+        <div dcfDialogFooter>
           <ngx-decaf-button
             type="button"
             fill="outline"
@@ -1187,11 +1187,11 @@
           </ngx-decaf-button>
         </div>
       }
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   </ng-template>
   <ng-container [ngTemplateOutlet]="pauseDialog"></ng-container>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="bulkArchiveOpen"
     [title]="'harness.projects.bulk.archiveTitle' | translate: { count: bulkArchiveTargets().length }"
     size="small"
@@ -1199,7 +1199,7 @@
     (closeEvent)="cancelBulkArchive()"
   >
     @if (bulkArchiveOpen() && bulkArchiveTargets().length) {
-      <ngx-decaf-harness-modal-section>
+      <ngx-decaf-dialog-section>
         <p data-testid="projects-bulk-archive-text">
           {{ 'harness.projects.archive.text' | translate }}
         </p>
@@ -1210,10 +1210,10 @@
                 : { running: bulkArchiveRunning(), blocked: bulkArchiveBlocked() }
           }}
         </p>
-      </ngx-decaf-harness-modal-section>
+      </ngx-decaf-dialog-section>
     }
     @if (bulkArchiveOpen() && bulkArchiveTargets().length) {
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -1236,7 +1236,7 @@
         </ngx-decaf-button>
       </div>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   @if (approval.prompt(); as prompt) {
     <ngx-decaf-harness-approval-question

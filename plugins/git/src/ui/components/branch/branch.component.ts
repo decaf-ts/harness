@@ -6,7 +6,7 @@
  * branches and the four actions: create branch, Git graph, start a session in a worktree and
  * manage worktrees. With no repository, or while loading, it draws nothing. It follows the
  * workspace through the updates entry (`GitWorkspace`) and window focus (at most once per 5 s), so
- * a branch switched in a shell shows up without a reload. The dialog panels use `DcfHarnessModalComponent`; the graph and the worktree
+ * a branch switched in a shell shows up without a reload. The dialog panels use `DcfDialogComponent`; the graph and the worktree
  * manager ignore Escape, by design. A change of workspace closes every panel and drops the late
  * answers of the one left.
  */
@@ -33,6 +33,7 @@ import {
   DcfSelectComponent,
   Dynamic,
   getNgxToast,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import {
   GIT_WORKSPACE_UPDATES,
@@ -56,7 +57,7 @@ import { GIT_HOST } from "../../transport/git-host";
 import { GIT_TRANSPORT, type IGitTransport } from "../../transport/git.transport";
 import { HARNESS_WORKSPACE_PAGE } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { harnessGitBranchTheme } from "./theme";
 import type { IHarnessGitBranchTheme } from "./theme";
 
@@ -89,7 +90,7 @@ export const GRAPH_MAX = 1000;
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessGitGraphComponent,
   ],
   templateUrl: "./branch.component.html",

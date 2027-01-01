@@ -9,6 +9,8 @@ import {
   DcfProgressComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import {
   DcfHarnessSettingsCardComponent,
@@ -16,7 +18,7 @@ import {
   harnessSettingsRowTheme,
   harnessSettingsRowsClass,
 } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { TranslateService } from "@ngx-translate/core";
 import type { VoiceModelView } from "../../../shared/catalog";
 import { keepFocus } from "../../helpers/focus";
@@ -36,8 +38,8 @@ import { voiceSectionTheme } from "../theme";
   imports: [
     DcfBadgeComponent,
     DcfButtonComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfProgressComponent,

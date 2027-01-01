@@ -8,10 +8,9 @@
  * created on the computer with `harness account set`; an unreadable account is told as such. An
  * admitted caller is sent on to the requested address instead of being shown the login screen.
  */
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
-import { DcfButtonComponent, DcfRendererComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfButtonComponent, DcfRendererComponent, DcfDialogComponent } from "@decaf-ts/for-angular";
 import { TranslatePipe } from "@ngx-translate/core";
 import {
   ACCOUNT_SIGN_IN_ERROR_EVENT,
@@ -41,7 +40,7 @@ const SIGN_IN_ERROR_KEYS: Readonly<Record<string, string>> = {
 @Component({
   selector: "app-login-page",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfRendererComponent, TranslatePipe],
+  imports: [DcfButtonComponent, DcfDialogComponent, DcfRendererComponent, TranslatePipe],
   templateUrl: "./login.page.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -50,6 +49,7 @@ export class DcfHarnessLoginPageComponent {
   protected readonly theme: IHarnessLoginTheme = harnessLoginTheme;
   private readonly auth = inject(DcfHarnessAuthService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Sign-in state of the page. */
   protected readonly state = this.auth.state;
@@ -93,6 +93,29 @@ export class DcfHarnessLoginPageComponent {
       const state = this.state();
       if (state.kind !== "answer" || state.session.admitted !== true) return;
       void this.router.navigateByUrl(signInDestination(this.router.url), { replaceUrl: true });
+    });
+    // The dialog focuses its autofocus mark when it opens, before the renderer has drawn the
+    // token field; move the focus to the field once it is on the page.
+    effect((onCleanup) => {
+      if (!this.tokenOpen()) return;
+      const focusField = (): boolean => {
+        const field = this.host.nativeElement.querySelector<HTMLElement>(
+          '[data-testid="login-token-form"] input:not([disabled])'
+        );
+        if (!field) return false;
+        field.focus();
+        return document.activeElement === field;
+      };
+      if (focusField()) return;
+      const observer = new MutationObserver(() => {
+        if (!this.tokenOpen()) {
+          observer.disconnect();
+          return;
+        }
+        if (focusField()) observer.disconnect();
+      });
+      observer.observe(this.host.nativeElement, { childList: true, subtree: true });
+      onCleanup(() => observer.disconnect());
     });
   }
 

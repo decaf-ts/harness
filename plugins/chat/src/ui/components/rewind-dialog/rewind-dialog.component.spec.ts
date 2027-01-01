@@ -49,7 +49,7 @@ describe('DcfHarnessChatRewindDialogComponent', () => {
 
   it('is a harness modal, drawn only while open', async () => {
     const root = await mount();
-    const dialog = root.querySelector('ngx-decaf-harness-modal [role="dialog"]')!;
+    const dialog = root.querySelector('ngx-decaf-dialog [role="dialog"]')!;
     expect(dialog.getAttribute('aria-label')).toBe('Roll back to this reply?');
     fixture.componentRef.setInput('open', false);
     fixture.detectChanges();
@@ -89,7 +89,7 @@ describe('DcfHarnessChatRewindDialogComponent', () => {
   it('focuses Cancel and ends with the destructive button, named by the action', async () => {
     const root = await mount();
     expect(document.activeElement).toBe(get(root, 'cancel')!.querySelector('button'));
-    const names = [...root.querySelectorAll('[data-testid="modal-footer"] button')].map((button) => button.textContent!.trim());
+    const names = [...root.querySelectorAll('[data-testid="dialog-footer"] button')].map((button) => button.textContent!.trim());
     expect(names).toEqual(['Cancel', 'Roll back and continue']);
     expect(kitButton('confirm').color()).toBe('danger');
     expect(kitButton('cancel').color()).not.toBe('danger');
@@ -116,7 +116,7 @@ describe('DcfHarnessChatRewindDialogComponent', () => {
 
   it.each<[string, (root: HTMLElement) => void]>([
     ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
-    ['the close button', (root) => root.querySelector<HTMLElement>('[data-testid="modal-close"] button')!.click()],
+    ['the close button', (root) => root.querySelector<HTMLElement>('[data-testid="dialog-close"] button')!.click()],
     ['a click on the mask', (root) => root.querySelector('[role="dialog"]')!.parentElement!.click()],
   ])('stays open while busy, and closes after it, with %s', async (_name, close) => {
     const root = await mount({ busy: true });

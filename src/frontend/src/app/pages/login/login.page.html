@@ -54,7 +54,7 @@
     }
   </section>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="tokenOpen"
     [title]="'login.tokenTitle' | translate"
     size="small"
@@ -65,7 +65,7 @@
         @if (tokenError(); as error) {
           <p [class]="theme.error" role="alert" data-testid="login-token-error">{{ error | translate }}</p>
         }
-        <div data-modal-autofocus data-testid="login-token-form">
+        <div data-dialog-autofocus data-testid="login-token-form">
           <ngx-decaf-renderer
             [model]="tokenModel()"
             [handlers]="tokenHandlers"
@@ -74,6 +74,6 @@
         </div>
       </div>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
   }
 </main>

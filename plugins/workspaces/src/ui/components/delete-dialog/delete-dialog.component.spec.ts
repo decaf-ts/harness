@@ -136,7 +136,7 @@ describe("DcfHarnessWorkspacesDeleteDialogComponent", () => {
     expect(text).toContain("title=Deploy pipeline");
     expect(text).toContain("harness.sessionsList.archive.confirm.turn");
     const cancel = find(fixture, "sessions-list-delete-cancel")!;
-    expect(cancel.hasAttribute("data-modal-autofocus")).toBe(true);
+    expect(cancel.hasAttribute("data-dialog-autofocus")).toBe(true);
     expect(document.activeElement).toBe(cancel.querySelector("button"));
   });
 

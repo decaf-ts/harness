@@ -111,7 +111,7 @@ describe("skills section of the settings", () => {
     button("Import").click();
     await until(() => expect(find('[data-testid="skills-import-dialog"]')).not.toBeNull());
     expect(transport.scanSkillImports).toHaveBeenCalledOnce();
-    find<HTMLElement>('[data-testid="modal-controls"] button:last-of-type')?.click();
+    find<HTMLElement>('[data-testid="dialog-controls"] button:last-of-type')?.click();
     button("Scan again").click();
     await until(() => expect(transport.refreshSkillLibrary).toHaveBeenCalledOnce());
 

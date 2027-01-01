@@ -47,13 +47,13 @@ import {
   Dynamic,
   generateRandomValue,
   presentModalConfirm,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessApprovalQuestionComponent,
   DcfHarnessApprovalService,
-  DcfHarnessModalComponent,
-  DcfHarnessModalSectionComponent,
   HarnessInViewDirective,
   HarnessUiApi,
   harnessErrorMessage,
@@ -198,8 +198,8 @@ export const HARNESS_WORKSPACES_CHECKS_CONFIRM = new InjectionToken<
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsPreviewComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessMenuComponent,
     HarnessInViewDirective,

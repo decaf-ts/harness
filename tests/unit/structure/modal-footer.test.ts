@@ -1,6 +1,6 @@
 /**
  * @module harness/tests/unit/structure/modal-footer.test
- * @description The buttons of every window sit on the right: a `div` projected with `dcfModalFooter` and no
+ * @description The buttons of every window sit on the right: a `div` projected with `dcfDialogFooter` and no
  * class of its own becomes the footer row (`contents`), so its buttons are the items of that row. A class
  * on the footer makes the caller arrange it alone, and only the windows that need it take one. The list
  * goes down; a file that drops its class leaves the list.
@@ -68,14 +68,14 @@ function attributeNames(body: string): string[] {
   return names;
 }
 
-/** The files with a `dcfModalFooter` opening tag that has a class of its own. */
+/** The files with a `dcfDialogFooter` opening tag that has a class of its own. */
 function selfArranged(): string[] {
   const found: string[] = [];
   for (const file of htmlFiles()) {
     const html = readFileSync(join(ROOT, file), "utf8").replace(/<!--[\s\S]*?-->/g, "");
     const holds = [...html.matchAll(OPENING_TAG)].some(([, body]) => {
       const names = attributeNames(body);
-      return names.includes("dcfModalFooter") && names.some((name) => CLASS_ATTRIBUTE.test(name));
+      return names.includes("dcfDialogFooter") && names.some((name) => CLASS_ATTRIBUTE.test(name));
     });
     if (holds) found.push(file);
   }

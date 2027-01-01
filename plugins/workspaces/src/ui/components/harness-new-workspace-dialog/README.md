@@ -5,10 +5,10 @@ touching the component internals.
 
 ## What it is
 
-Modal form that registers a folder on disk as a harness workspace. It is drawn in the shared
-`ngx-decaf-harness-modal` (`@decaf-ts/harness-core/ui/common`), which owns the overlay, surface,
+Dialog form that registers a folder on disk as a harness workspace. It is drawn in the library
+dialog `ngx-decaf-dialog` of `@decaf-ts/for-angular`, which owns the overlay, surface,
 title, description, close button, focus trap, Tab order, Escape, backdrop, focus return and the
-`dcfModalFooter` footer. The dialog owns the create flow: path, optional name, optional project,
+`dcfDialogFooter` footer. The dialog owns the create flow: path, optional name, optional project,
 the shared core folder field (`ngx-decaf-harness-folder-field`) with its folder tree and computer
 chooser, and the `POST /workspaces` call. Hosts only open it and react to the result. Exported from
 `@decaf-ts/harness-workspaces/ui`.
@@ -51,7 +51,7 @@ as `role="alert"` text.
 
 ## Behaviour contracts (do not regress)
 
-- The modal renders the dialog with `ngx-decaf-harness-modal`: title, description, close button
+- The dialog is `ngx-decaf-dialog`: title, description, close button
   and a footer aligned to the end with Cancel (outline) first, then Create Workspace (solid,
   primary). Neither footer button is `disabled` while a request runs; their handlers ignore clicks
   while `creating()` and the submit host carries `aria-busy="true"`; the modal close button and
@@ -79,7 +79,7 @@ as `role="alert"` text.
 Kit controls are styled by their own props only: `ngx-decaf-button` `color`/`fill`, `ngx-decaf-input`
 and `ngx-decaf-select` with no `className`. `theme.ts` holds only the form column, the field column
 and the error line from the harness tokens (`--dcf-harness-fg`, `--dcf-harness-color-text-danger`).
-The modal owns overlay and surface.
+The library dialog owns overlay and surface.
 
 ## Gotchas
 

@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   (openChange)="handleOpenChange($event)"
   (closeEvent)="close()"
@@ -207,7 +207,7 @@
       </p>
     }
   </div>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     @if (created()) {
       <ngx-decaf-button
         type="button"
@@ -253,4 +253,4 @@
       }
     }
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

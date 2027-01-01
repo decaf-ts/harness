@@ -139,7 +139,7 @@ describe("DcfHarnessAgentsCreateComponent", () => {
     await type(input("agents-create-name"), "Reviewer");
     // The close button asks and an answer that stays keeps the window and what was typed.
     discard.mockResolvedValueOnce(false);
-    click("modal-close");
+    click("dialog-close");
     await until(() => expect(discard).toHaveBeenCalledTimes(1));
     await settle();
     expect(byId("agents-create-name")).not.toBeNull();

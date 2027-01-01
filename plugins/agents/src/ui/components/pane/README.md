@@ -6,7 +6,7 @@ placed in the Agents tab through the `part` input.
 - `part="header"`: initials, name, the state of publication in words (while paused, the pause with
   the hour and the reason in place of the publication), Publish (off when there is nothing to
   publish), the menu with Talk, Pause or Resume (Pause asks for an optional reason in a `size="small"`
-  `ngx-decaf-harness-modal` with `ngx-decaf-harness-modal-section`, `ngx-decaf-label` and
+  `ngx-decaf-dialog` with `ngx-decaf-dialog-section`, `ngx-decaf-label` and
   `ngx-decaf-input`; Resume sends it at once), Versions and Delete, the delete question, and the
   approval question when a wide approval mode asks for the PIN or the configured credential. After
   Pause or Resume the pane shows the answer at once; a refusal shows in `agents-action-error`. Talk opens the

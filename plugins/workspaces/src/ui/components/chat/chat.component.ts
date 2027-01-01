@@ -39,6 +39,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import { DcfHarnessMenuComponent, harnessMenuTheme } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessMenuTheme } from "@decaf-ts/harness-core/ui";
@@ -55,7 +56,6 @@ import {
 } from "@decaf-ts/harness-chat/ui";
 import {
   DcfHarnessComposerInsertService,
-  DcfHarnessModalComponent,
   HARNESS_UI_API_BASE,
   HARNESS_UI_API_TOKEN,
   HARNESS_WORKSPACE_API,
@@ -123,7 +123,7 @@ function chatPage(): HarnessWorkspacePage {
     DcfHarnessChatComponent,
     DcfHarnessMenuComponent,
     DcfHarnessChatMicButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,

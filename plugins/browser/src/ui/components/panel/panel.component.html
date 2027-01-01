@@ -437,7 +437,7 @@
     </div>
   }
 
-  <ngx-decaf-harness-modal [(open)]="permModal" [title]="permModalTitle()">
+  <ngx-decaf-dialog [(open)]="permModal" [title]="permModalTitle()">
     <div data-testid="browser-perm-modal">
       @if (currentPermState(); as state) {
         <div [class]="theme.permHead">
@@ -510,5 +510,5 @@
         <div [class]="theme.permLoading" role="status" aria-busy="true">{{ 'browser.perm.loading' | translate }}</div>
       }
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 </div>

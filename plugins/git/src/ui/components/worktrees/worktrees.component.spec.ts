@@ -731,14 +731,14 @@ describe("DcfHarnessGitWorktreesComponent", () => {
     await vi.waitFor(() => expect(instance().canRemoveUnused()).toBe(true));
     instance().openUnused();
     fixture.detectChanges();
-    const footer = byTestId("modal-footer")!;
+    const footer = byTestId("dialog-footer")!;
     expect(footer).not.toBeNull();
     expect([...footer.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
       "settings.cancel",
       "harness.git.worktrees.unusedConfirm",
     ]);
-    expect(byTestId("worktrees-unused-cancel")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
-    expect(byTestId("worktrees-unused-confirm")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(byTestId("worktrees-unused-cancel")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
+    expect(byTestId("worktrees-unused-confirm")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
   });
 
   it("shows the empty state inside the card", async () => {

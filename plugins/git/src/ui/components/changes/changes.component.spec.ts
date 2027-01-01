@@ -666,12 +666,12 @@ describe("DcfHarnessGitChangesComponent", () => {
     await mount();
     await openFileMenu("src/b.ts");
     press("git-file-menu-open-file");
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
-    expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')?.getAttribute("aria-label")).toBe("src/b.ts");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeTruthy());
+    expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')?.getAttribute("aria-label")).toBe("src/b.ts");
     expect(filesTab()!.openRequest()).toMatchObject({ path: "src/b.ts" });
     expect(host.openFile).not.toHaveBeenCalled();
-    press("modal-close");
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeFalsy());
+    press("dialog-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeFalsy());
     await settle();
 
     await openFileMenu("src/b.ts");
@@ -1043,26 +1043,26 @@ describe("DcfHarnessGitChangesComponent", () => {
   it("[GP-C50] open file shows the Files viewer in the large modal and closes when the viewer allows it", async () => {
     await mount();
     press("git-file-open", blocks().indexOf(block("src/b.ts")!));
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
-    const dialog = one("git-file-modal")!.querySelector('[data-testid="modal-dialog"]')!;
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeTruthy());
+    const dialog = one("git-file-modal")!.querySelector('[data-testid="dialog-dialog"]')!;
     expect(dialog.getAttribute("aria-label")).toBe("src/b.ts");
     expect(filesTab()!.workspaceId()).toBe("w1");
     expect(filesTab()!.workspacePath()).toBe("/w");
     expect(filesTab()!.openRequest()).toMatchObject({ path: "src/b.ts" });
-    press("modal-close");
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeFalsy());
+    press("dialog-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeFalsy());
     await settle();
   });
 
   it("[GP-C50] a refused close keeps the file modal open on the same file", async () => {
     await mount();
     press("git-file-open", blocks().indexOf(block("src/b.ts")!));
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeTruthy());
     const first = filesTab()!;
     const before = first.openRequest()?.token;
     vi.spyOn(first, "canClose").mockResolvedValueOnce(false);
-    press("modal-close");
-    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="modal-dialog"]')).toBeTruthy());
+    press("dialog-close");
+    await until(() => expect(one("git-file-modal")?.querySelector('[data-testid="dialog-dialog"]')).toBeTruthy());
     await until(() => expect(filesTab()).not.toBe(first));
     expect(filesTab()!.openRequest()?.path).toBe("src/b.ts");
     expect(filesTab()!.openRequest()?.token).toBeGreaterThan(before!);
