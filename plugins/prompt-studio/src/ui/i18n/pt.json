@@ -59,7 +59,8 @@
         "variantConflict": "Outra aba alterou a mesma variante ao mesmo tempo. Seu texto foi mantido e o outro texto foi adicionado como uma nova variante.",
         "editKept": "Um bloco excluído por outra aba foi mantido porque você o editou.",
         "deleteReverted": "Um bloco que você excluiu foi mantido porque outra aba o editou.",
-        "dismiss": "Dispensar"
+        "dismiss": "Dispensar",
+        "recoveredVariant": "Texto não salvo recuperado de um rascunho foi mantido como uma nova variante."
       },
       "generate": "Gerar",
       "generating": "Gerando…",

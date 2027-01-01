@@ -20,16 +20,20 @@
  * workspace follows the address (`/studio/prompts/:promptId`) on every navigation, so what is shown
  * always matches the URL and only one workspace stays mounted. An unknown or deleted prompt shows a
  * not-found state with the default project loaded. Leaves always save the dirty draft and first
- * write a synchronous local backup of the unsaved document (prompt id, base and local draft) in
- * `localStorage`: going back to the list, switching prompt or project, destroying the component
- * and a page unload write the backup before any request; a page unload also sends the pending
- * draft with a keepalive request, and blocks with `beforeunload` while a save is in flight or when
- * the backup cannot be stored (quota). Opening a prompt with a backup merges it three ways against
- * the fresh server view, saves it and removes the backup only after the server accepted it;
- * identical content is a no-op. A backup is never applied to another prompt and backups of deleted
- * prompts are removed. A server view older than the known revision is ignored, and conflicts
- * resolved by keeping both sides (the same variant text edited on both tabs, an edit or move
- * against a delete) show a notice that stays until dismissed.
+ * write a synchronous local backup of the unsaved document in `localStorage`: going back to the
+ * list, switching prompt or project, destroying the component and a page unload write this
+ * instance's own entry before any request; a page unload also sends the pending draft with a
+ * keepalive request, and blocks with `beforeunload` while a save is in flight or when the backup
+ * cannot be stored (quota). Every editor instance is its own writer (key prefix, prompt id and
+ * writer id) and removes only its own entry; a successful save removes the entry when the saved
+ * content covers the draft, else rewrites it. Opening a prompt replays every entry of that prompt:
+ * server content equal to the entry's draft removes the entry; the same base revision applies the
+ * draft, saves and removes the entry after acceptance; another revision never replaces the active
+ * server text and adds only the draft's changed texts as non-active recovery variants (with a
+ * notice), saving before removing the entry. A failed replay save keeps the entry, and only a
+ * deleted prompt removes every entry of that prompt. A server view older than the known revision
+ * is ignored, and conflicts resolved by keeping both sides (the same variant text edited on both
+ * tabs, an edit or move against a delete) show a notice that stays until dismissed.
  */
 import { CommonModule } from "@angular/common";
 import {
@@ -88,10 +92,13 @@ import {
 } from "./merge";
 import {
   promptStudioStorage,
-  readPromptBackup,
+  readPromptBackups,
+  recoverBackupEntry,
   removePromptBackup,
+  removePromptBackups,
   sameDocumentParts,
   writePromptBackup,
+  type IPromptStudioBackup,
 } from "./backup";
 import {
   cloneMessages,
@@ -231,6 +238,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private openToken = 0;
   /** Sequence of merge notice rows, so their ids are stable. */
   private noticeSeq = 0;
+  /** Id of this editor instance; it owns one backup entry per prompt. */
+  private readonly writerId = generateRandomValue(12);
   /**
    * Leaves the page: writes the local backup of the unsaved document synchronously first, then
    * blocks while a save is in flight or when the backup could not be stored (quota), else sends
@@ -265,7 +274,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       if (!id || !this.selectedDraft()) return;
       this.backupOpenDraft();
       void this.flushPending().then((ok) => {
-        if (ok) removePromptBackup(promptStudioStorage(), id);
+        if (ok) removePromptBackup(promptStudioStorage(), id, this.writerId);
       });
     });
     window.addEventListener("beforeunload", this.beforeUnload);
@@ -398,7 +407,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     const previous = this.selectedId();
     this.backupOpenDraft();
     if (!(await this.flushPending())) return;
-    if (previous) removePromptBackup(promptStudioStorage(), previous);
+    if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
     this.projectId.set(projectId);
     this.clearSelection();
     this.clearAddress();
@@ -430,7 +439,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.prompts.update((rows) => rows.filter((row) => row.id !== id));
     this.stateById.delete(id);
     this.queues.delete(id);
-    removePromptBackup(promptStudioStorage(), id);
+    removePromptBackups(promptStudioStorage(), id);
     if (this.selectedId() === id) {
       this.clearSelection();
       this.clearAddress();
@@ -531,7 +540,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       const previous = this.selectedId();
       this.backupOpenDraft();
       if (!(await this.flushPending())) return false;
-      removePromptBackup(promptStudioStorage(), previous);
+      removePromptBackup(promptStudioStorage(), previous, this.writerId);
       if (ticket !== this.openToken) return false;
     }
     if (ticket !== this.openToken) return false;
@@ -549,7 +558,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       } else {
         this.stateById.set(id, draftFromView(view));
       }
-      this.applyBackup(id, view);
+      this.applyBackups(id, view);
       this.syncSelected();
       if (!options.fromRoute) this.navigateToPrompt(id);
       if (view.projectId && view.projectId !== this.projectId()) {
@@ -569,7 +578,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
           this.stopUpdates = null;
           this.stateById.delete(id);
           this.queues.delete(id);
-          removePromptBackup(promptStudioStorage(), id);
+          removePromptBackups(promptStudioStorage(), id);
           this.selectedId.set(id);
           this.loadedId.set("");
           this.prompt.set(null);
@@ -674,7 +683,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       }
       return;
     }
-    if (previous) removePromptBackup(promptStudioStorage(), previous);
+    if (previous) removePromptBackup(promptStudioStorage(), previous, this.writerId);
     if (this.selectedId() === previous) this.clearSelection();
   }
 
@@ -910,6 +919,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
               revision: state.revision,
             });
             this.applyServerAnswer(state, updated, sent);
+            this.syncOwnBackup(id, state);
             if (this.selectedId() === id) {
               this.stale.set(false);
               this.syncSelected();
@@ -1186,18 +1196,12 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     );
   }
 
-  /**
-   * Writes the local backup of the open prompt's unsaved document synchronously. Returns `false`
-   * only when the local storage refused the write (quota); a clean draft writes nothing and
-   * returns `true`.
-   */
-  private backupOpenDraft(): boolean {
-    const id = this.selectedId();
-    const state = this.selectedDraft();
-    if (!id || !state) return true;
-    if (!documentDiffers(state)) return true;
+  /** Writes this writer's backup entry of one prompt; returns `false` only when storage refuses. */
+  private writeOwnBackup(id: string, state: IPromptDraft): boolean {
     return writePromptBackup(promptStudioStorage(), {
       promptId: id,
+      writerId: this.writerId,
+      baseRevision: state.revision,
       base: {
         messages: cloneMessages(state.savedMessages),
         texts: copyVariables(state.savedTexts),
@@ -1212,44 +1216,96 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   /**
-   * Applies the local backup of a prompt being opened: merges it three ways against the fresh
-   * server view (base = backup base, local = backup draft), shows the merge notices, saves the
-   * merged document and removes the backup only after the server accepted it. A merged document
-   * identical to the server view is a no-op and removes the backup without a request.
+   * A successful save of that prompt by this instance removes this instance's entry when the
+   * saved content covers the draft; while newer unsaved text remains, the entry is rewritten.
    */
-  private applyBackup(id: string, view: PromptStudioPromptView): boolean {
+  private syncOwnBackup(id: string, state: IPromptDraft): void {
+    if (!documentDiffers(state)) {
+      removePromptBackup(promptStudioStorage(), id, this.writerId);
+      return;
+    }
+    this.writeOwnBackup(id, state);
+  }
+
+  /**
+   * Writes the local backup of the open prompt's unsaved document synchronously. Returns `false`
+   * only when the local storage refused the write (quota); a clean draft writes nothing and
+   * returns `true`.
+   */
+  private backupOpenDraft(): boolean {
+    const id = this.selectedId();
+    const state = this.selectedDraft();
+    if (!id || !state) return true;
+    if (!documentDiffers(state)) return true;
+    return this.writeOwnBackup(id, state);
+  }
+
+  /**
+   * Replays every backup entry of the prompt being opened over the fresh server view:
+   * server content equal to the entry's draft removes the entry; the server at the entry's base
+   * revision takes the draft (saved, then removed after acceptance); any other revision keeps the
+   * server document active and only adds the entry's changed texts as non-active recovery
+   * variants (re-adding a deleted block), shown as a notice and saved before the entry is removed.
+   * A refused replay save keeps the entry.
+   */
+  private applyBackups(id: string, view: PromptStudioPromptView): boolean {
     const storage = promptStudioStorage();
-    const backup = readPromptBackup(storage, id);
-    if (!backup) return false;
     const state = this.stateById.get(id);
     if (!state) return false;
+    const entries = readPromptBackups(storage, id);
+    if (!entries.length) return false;
     const server: PromptStudioDocumentParts = {
       messages: cloneMessages(view.messages ?? []),
       texts: copyVariables(view.texts ?? {}),
       variables: copyVariables(view.variables ?? {}),
     };
-    const merged = mergePromptDocument(backup.base, backup.local, server);
-    const content: PromptStudioDocumentParts = {
-      messages: merged.messages,
-      texts: merged.texts,
-      variables: merged.variables,
+    const working: PromptStudioDocumentParts = {
+      messages: cloneMessages(server.messages),
+      texts: copyVariables(server.texts),
+      variables: copyVariables(server.variables),
     };
-    if (sameDocumentParts(content, server)) {
-      removePromptBackup(storage, id);
-      return false;
+    const accepted: IPromptStudioBackup[] = [];
+    const notices: PromptStudioMergeNotice[] = [];
+    let changed = false;
+    for (const entry of entries) {
+      if (sameDocumentParts(entry.local, server)) {
+        removePromptBackup(storage, id, entry.writerId);
+        continue;
+      }
+      if (entry.baseRevision === view.revision) {
+        working.messages = cloneMessages(entry.local.messages);
+        working.texts = copyVariables(entry.local.texts);
+        working.variables = copyVariables(entry.local.variables);
+        accepted.push(entry);
+        changed = true;
+        continue;
+      }
+      const recovered = recoverBackupEntry(entry, working, notices);
+      if (recovered === "added") {
+        changed = true;
+        accepted.push(entry);
+      } else if (recovered === "present") {
+        // Every changed text already exists among the variants: nothing is lost.
+        removePromptBackup(storage, id, entry.writerId);
+      }
     }
+    if (!changed) return false;
     state.view = view;
     state.revision = view.revision;
-    state.messages = content.messages;
-    state.texts = content.texts;
-    state.variables = content.variables;
+    state.messages = working.messages;
+    state.texts = working.texts;
+    state.variables = working.variables;
     state.savedMessages = server.messages;
     state.savedTexts = server.texts;
     state.savedVariables = server.variables;
     pruneDocumentTexts(state);
-    this.pushNotices(merged.notices);
+    this.pushNotices(notices);
     void this.patch(id, null, { document: true, structural: true }).then((ok) => {
-      if (ok) removePromptBackup(promptStudioStorage(), id);
+      if (ok) {
+        for (const entry of accepted) {
+          removePromptBackup(promptStudioStorage(), id, entry.writerId);
+        }
+      }
     });
     return true;
   }
@@ -1336,6 +1392,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected noticeKey(notice: PromptStudioMergeNotice): string {
     if (notice.kind === "variant-conflict") return "harness.promptStudio.merge.variantConflict";
     if (notice.kind === "edit-kept") return "harness.promptStudio.merge.editKept";
+    if (notice.kind === "recovered-variant") return "harness.promptStudio.merge.recoveredVariant";
     return "harness.promptStudio.merge.deleteReverted";
   }
 
@@ -1375,6 +1432,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.updateSaving();
   }
 }
+
 
 /** Completions read per page. */
 const COMPLETION_PAGE_SIZE = 20;

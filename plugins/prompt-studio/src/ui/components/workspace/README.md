@@ -40,19 +40,26 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   panel (`projectPanelOpen`); a stored name or variable change updates the projects list and the
   project variables.
 - Every way of leaving saves the dirty editor and first writes a synchronous local backup of the
-  unsaved document (`backup.ts`, `localStorage` key `dcf-harness.prompt-studio.backup.<promptId>`:
-  prompt id, the last server-confirmed document as base and the local draft; no secret and no
-  other field): going back to the prompt list, switching prompt or project, destroying the
-  workspace and a page unload write the backup before any request; a page unload (`beforeunload`)
-  also sends the pending draft with a `keepalive` PATCH, and blocks while a save is in flight or
-  when the backup cannot be stored (quota). Opening a prompt with a backup merges it three ways
-  against the fresh server view, shows the merge notices, saves the merged document and removes
-  the backup only after the server accepted it; content identical to the server view is a no-op
-  that removes the backup without a request. A backup is applied only to the prompt id it names
-  (a foreign `promptId` is ignored and kept) and the backups of deleted prompts are removed (side
-  menu delete and a `404` open). The pending check (`hasUnsavedDocument`) covers the document
-  parts, notes, provider/model and params, so a duplicate, a prompt switch or a leave flushes all
-  of them.
+  unsaved document (`backup.ts`, `localStorage` key
+  `dcf-harness.prompt-studio.backup.<promptId>.<writerId>`: prompt id, writer id, base revision,
+  the last server-confirmed document as base and the local draft; no secret and no other field):
+  going back to the prompt list, switching prompt or project, destroying the workspace and a page
+  unload write this instance's own entry before any request; a page unload (`beforeunload`) also
+  sends the pending draft with a `keepalive` PATCH, and blocks while a save is in flight or when
+  the backup cannot be stored (quota). Each editor instance is its own writer: it writes and
+  removes only its own entry in normal operation, and a successful save of that prompt removes
+  its entry when the saved content covers the draft, else rewrites it with the newer unsaved
+  draft (the entry is never shared between tabs). Opening a prompt replays every entry of that
+  prompt: server content equal to the entry's draft removes the entry; the server at the entry's
+  base revision takes the draft, saves, and removes the entry only after the server accepted it;
+  any other revision keeps the server document active and never deletes anything, adding only the
+  draft's changed texts (relative to the entry's base) as non-active recovery variants (skipping a
+  text already among the block's variants; a block the server no longer has is re-added) with a
+  notice, saving and removing the entry after acceptance. A failed replay save keeps the entry. A
+  backup is applied only to the prompt id it names (a foreign `promptId` is ignored and kept) and
+  only a deleted prompt removes every entry of that prompt (side menu delete and a `404` open).
+  The pending check (`hasUnsavedDocument`) covers the document parts, notes, provider/model and
+  params, so a duplicate, a prompt switch or a leave flushes all of them.
 - Preview opens `ngx-decaf-harness-prompt-studio-preview` with the draft messages, texts and
   project variables. The model bar receives the resolved variables (prompt wins over project).
 
@@ -143,7 +150,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
 
 `workspace.component.spec.ts` and `src/frontend/src/app/pages/prompt-studio/PromptStudioPage.spec.ts`
 prove C70, C73, C76, C80 and C88, plus the acceptance review fixes of findings 1-4, 6, 7, 9 and 10
-(leave saving, merge conflicts and notices, older revision guard, stale notice) and round 2
+(leave saving, merge conflicts and notices, older revision guard, stale notice), round 2
 (local backup on every leave, restore through the merge on the next open, quota block, no-op and
-prompt-id scoping, move against delete, duplicate conflict text). Run:
+prompt-id scoping, move against delete, duplicate conflict text) and round 3 (one entry per
+writer, own-entry removal and rewrite on save, replay of every entry with server-active recovery
+variants, kept entry on failed replay save). Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/workspace/*.spec.ts' '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'`.

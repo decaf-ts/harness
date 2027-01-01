@@ -30,13 +30,15 @@ export interface PromptStudioDocumentParts {
 export type PromptStudioMergeNoticeKind =
   | "variant-conflict"
   | "edit-kept"
-  | "delete-reverted";
+  | "delete-reverted"
+  | "recovered-variant";
 
 /** One conflict resolved by the merge, shown to the person as a notice. */
 export interface PromptStudioMergeNotice {
   /** `variant-conflict`: both sides edited the same variant text; `edit-kept`: an edit from
    * this tab beat a delete made elsewhere; `delete-reverted`: a delete made here was reverted by
-   * an edit made elsewhere. */
+   * an edit made elsewhere; `recovered-variant`: an unsaved draft was replayed over a server
+   * document changed elsewhere and its text was kept as a non-active variant. */
   readonly kind: PromptStudioMergeNoticeKind;
   /** Block whose variant or presence was resolved. */
   readonly blockId: string;

@@ -59,7 +59,8 @@
         "variantConflict": "Another tab changed the same variant at the same time. Your text was kept and the other text was added as a new variant.",
         "editKept": "A block another tab deleted was kept because you edited it.",
         "deleteReverted": "A block you deleted was kept because another tab edited it.",
-        "dismiss": "Dismiss"
+        "dismiss": "Dismiss",
+        "recoveredVariant": "Unsaved text recovered from a draft was kept as a new variant."
       },
       "generate": "Generate",
       "generating": "Generating…",

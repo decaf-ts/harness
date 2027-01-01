@@ -31,7 +31,11 @@ import {
   promptStudioSummary,
 } from "../../testing/fake-transport";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
-import { promptBackupKey, writePromptBackup } from "./backup";
+import {
+  PROMPT_STUDIO_BACKUP_PREFIX,
+  promptBackupKey,
+  writePromptBackup,
+} from "./backup";
 import { DcfHarnessPromptStudioWorkspaceComponent } from "./workspace.component";
 
 Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
@@ -103,6 +107,40 @@ function pressKey(view: EditorView, key: string, init: KeyboardEventInit = {}): 
 
 function blurEditor(view: EditorView): void {
   view.contentDOM.dispatchEvent(new FocusEvent("blur"));
+}
+
+interface IStoredBackup {
+  key: string;
+  promptId: string;
+  writerId: string;
+  baseRevision: number;
+  base: {
+    messages: unknown[];
+    texts: Record<string, string>;
+    variables: Record<string, string>;
+  };
+  local: {
+    messages: unknown[];
+    texts: Record<string, string>;
+    variables: Record<string, string>;
+  };
+}
+
+function storedBackups(promptId = "p1"): IStoredBackup[] {
+  const rows: IStoredBackup[] = [];
+  for (let index = 0; index < localStorage.length; index++) {
+    const key = localStorage.key(index)!;
+    if (!key.startsWith(PROMPT_STUDIO_BACKUP_PREFIX)) continue;
+    const raw = localStorage.getItem(key);
+    if (!raw) continue;
+    try {
+      const parsed = JSON.parse(raw) as IStoredBackup;
+      if (parsed.promptId === promptId) rows.push({ ...parsed, key });
+    } catch {
+      // An unreadable entry is ignored.
+    }
+  }
+  return rows;
 }
 
 async function mount(options: IMountOptions = {}): Promise<void> {
@@ -2415,12 +2453,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       transport["patchPrompt"].mockClear();
     };
     const backupTexts = (): { texts: Record<string, string>; messages: unknown[] } | null => {
-      const raw = localStorage.getItem(promptBackupKey("p1"));
-      if (!raw) return null;
-      const parsed = JSON.parse(raw) as {
-        local: { texts: Record<string, string>; messages: unknown[] };
-      };
-      return parsed.local;
+      const entry = storedBackups("p1")[0];
+      return entry ? entry.local : null;
     };
     const openRowMenu = (name: string, item: string): void => {
       const row = findRow(name)!;
@@ -2452,7 +2486,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       const patch = patchCalls()[0] as { texts?: Record<string, string> };
       expect(patch.texts?.["user-v1"]).toBe(big);
       expect(blockViewSync("user-block").state.doc.toString()).toBe(big);
-      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
     });
 
     it("[blocker 1] blocks the unload when the local backup cannot be stored", async () => {
@@ -2466,7 +2500,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(transport["patchPrompt"]).not.toHaveBeenCalled();
     });
 
-    it("[blocker 2] merges a backup left by a stale tab against the fresh server view", async () => {
+    it("[blocker 2] keeps the changed server text active and recovers a stale tab draft as a variant", async () => {
       await openRow("Alpha");
       await typeUser("Local typed");
       await saveOnServer("Server text");
@@ -2493,13 +2527,14 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(block.activeId).toBe("user-v1");
       expect(block.variants).toHaveLength(2);
       const extra = block.variants[1].id;
-      expect(patch.texts["user-v1"]).toBe("Local typed");
-      expect(patch.texts[extra]).toBe("Server text");
-      expect(userText()).toBe("Local typed");
-      expect(host().querySelector('[data-testid="prompt-studio-merge-notice"]')?.textContent).toContain(
-        "Another tab changed the same variant"
+      expect(patch.texts["user-v1"]).toBe("Server text");
+      expect(patch.texts[extra]).toBe("Local typed");
+      expect(userText()).toBe("Server text");
+      const notice = host().querySelector(
+        '[data-testid="prompt-studio-merge-notice"][data-kind="recovered-variant"]'
       );
-      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+      expect(notice?.textContent).toContain("kept as a new variant");
+      expect(storedBackups("p1")).toHaveLength(0);
     });
 
     it("[blocker 2] history back to Home merges and retries a stale save", async () => {
@@ -2527,7 +2562,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(user.blocks[0].variants).toHaveLength(2);
       expect(retried.texts["user-v1"]).toBe("Local typed");
       expect(retried.texts[user.blocks[0].variants[1].id]).toBe("Server text");
-      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
     });
 
     it("[blocker 2] destroying the workspace merges and retries a stale save", async () => {
@@ -2540,7 +2575,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       fixture.destroy();
       await waitPatchCount(2);
       await vi.waitFor(
-        () => expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull(),
+        () => expect(storedBackups("p1")).toHaveLength(0),
         4000
       );
       const retried = patchCalls()[1] as {
@@ -2561,6 +2596,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(
         writePromptBackup(localStorage, {
           promptId: "p1",
+          writerId: "other-tab",
+          baseRevision: 1,
           base: {
             messages: baseMessages,
             texts: { "sys-v1": "System text", "user-v1": "User text" },
@@ -2592,7 +2629,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       };
       const userMessage = instance.prompt().messages.find((message) => message.role === "user")!;
       expect(userMessage.blocks[0].variants).toHaveLength(1);
-      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
     });
 
     it("[blocker 2] applies a backup only to the prompt id it names", async () => {
@@ -2604,6 +2641,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(
         writePromptBackup(localStorage, {
           promptId: "p1",
+          writerId: "stale-writer",
+          baseRevision: 1,
           base: {
             messages: structuredClone(VIEW.messages),
             texts: { "sys-v1": "System text", "user-v1": "User text" },
@@ -2629,20 +2668,22 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       fixture.detectChanges();
       expect(transport["patchPrompt"]).not.toHaveBeenCalled();
       expect(userText()).toBe("Beta text");
-      expect(localStorage.getItem(promptBackupKey("p1"))).not.toBeNull();
+      expect(storedBackups("p1")).toHaveLength(1);
       await openRow("Alpha");
       await waitPatchCount(1);
       await waitIdle();
       const patch = patchCalls()[0] as { texts?: Record<string, string> };
       expect(patch.texts?.["user-v1"]).toBe("Alpha backup text");
-      expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
     });
 
     it("[blocker 2] ignores a backup whose stored prompt id differs from the key", async () => {
       localStorage.setItem(
-        promptBackupKey("p1"),
+        promptBackupKey("p1", "foreign-writer"),
         JSON.stringify({
           promptId: "p2",
+          writerId: "foreign-writer",
+          baseRevision: 1,
           base: { messages: VIEW.messages, texts: VIEW.texts, variables: {} },
           local: {
             messages: VIEW.messages,
@@ -2656,7 +2697,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       fixture.detectChanges();
       expect(transport["patchPrompt"]).not.toHaveBeenCalled();
       expect(userText()).toBe("User text");
-      expect(localStorage.getItem(promptBackupKey("p1"))).not.toBeNull();
+      expect(localStorage.getItem(promptBackupKey("p1", "foreign-writer"))).not.toBeNull();
     });
 
     it("[blocker 2] removes the backup of a deleted prompt", async () => {
@@ -2664,6 +2705,8 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
       expect(
         writePromptBackup(localStorage, {
           promptId: "p1",
+          writerId: "another-tab",
+          baseRevision: 1,
           base: {
             messages: structuredClone(VIEW.messages),
             texts: { "sys-v1": "System text", "user-v1": "User text" },
@@ -2689,9 +2732,280 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         4000
       );
       await vi.waitFor(
-        () => expect(localStorage.getItem(promptBackupKey("p1"))).toBeNull(),
+        () => expect(storedBackups("p1")).toHaveLength(0),
         4000
       );
+    });
+  });
+
+  describe("acceptance review fixes round 3", () => {
+    const host = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const findRow = (name: string): HTMLElement | undefined =>
+      [...host().querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find((entry) =>
+        entry.textContent?.includes(name)
+      );
+    const openRow = async (name: string): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(findRow(name)).toBeTruthy();
+      }, 4000);
+      findRow(name)!.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-title"]')?.textContent).toContain(name);
+      }, 4000);
+    };
+    const patchCalls = (): Record<string, unknown>[] =>
+      transport["patchPrompt"].mock.calls.map((call) => call[1] as Record<string, unknown>);
+    const waitPatchCount = async (count: number): Promise<void> => {
+      await vi.waitFor(() => expect(transport["patchPrompt"]).toHaveBeenCalledTimes(count), 4000);
+    };
+    const waitIdle = async (): Promise<void> => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(fixture.componentInstance["saving"]()).toBe(false);
+      }, 4000);
+    };
+    const typeUser = async (value: string): Promise<void> => {
+      const view = await blockView("user-block");
+      setBlockText(view, value);
+    };
+    const userText = (): string => blockViewSync("user-block").state.doc.toString();
+    const unload = (): Event => {
+      const event = new Event("beforeunload", { cancelable: true });
+      window.dispatchEvent(event);
+      return event;
+    };
+    const dropComponent = (keepFlush = false): void => {
+      if (!fixture) return;
+      if (!keepFlush) {
+        vi.spyOn(
+          fixture.componentInstance as unknown as { flushPending(): Promise<boolean> },
+          "flushPending"
+        ).mockResolvedValue(false);
+      }
+      fixture.destroy();
+      document.body.replaceChildren();
+      TestBed.resetTestingModule();
+    };
+    const originalPatch = (): ((
+      id: string,
+      patch: Record<string, unknown>
+    ) => Promise<unknown>) =>
+      transport["patchPrompt"].getMockImplementation() as (
+        id: string,
+        patch: Record<string, unknown>
+      ) => Promise<unknown>;
+    const holdNextPatch = (): { release: () => void; sent: () => Record<string, unknown> | null } => {
+      const original = originalPatch();
+      let release!: () => void;
+      const gate = new Promise<void>((resolve) => (release = resolve));
+      let sent: Record<string, unknown> | null = null;
+      transport["patchPrompt"].mockImplementationOnce(
+        async (id: string, patch: Record<string, unknown>) => {
+          sent = patch;
+          await gate;
+          return original(id, patch);
+        }
+      );
+      return { release: () => release(), sent: () => sent };
+    };
+
+    it("(a) a held save stays consistent after Stay, rewrite and reload", async () => {
+      await openRow("Alpha");
+      const view = await blockView("user-block");
+      const held = holdNextPatch();
+      setBlockText(view, "Saved text");
+      blurEditor(view);
+      await waitPatchCount(1);
+      expect(held.sent()?.["texts"]).toEqual({
+        "sys-v1": "System text",
+        "user-v1": "Saved text",
+      });
+      setBlockText(view, "Typed while held");
+      const stay = unload();
+      expect(stay.defaultPrevented).toBe(true);
+      expect(storedBackups("p1")[0].local.texts["user-v1"]).toBe("Typed while held");
+      held.release();
+      await waitIdle();
+      // The accepted save rewrote this tab's entry from the new base.
+      const rewritten = storedBackups("p1");
+      expect(rewritten).toHaveLength(1);
+      expect(rewritten[0].baseRevision).toBe(2);
+      expect(rewritten[0].base.texts["user-v1"]).toBe("Saved text");
+      expect(rewritten[0].local.texts["user-v1"]).toBe("Typed while held");
+      setBlockText(view, "Rewrite");
+      blurEditor(view);
+      await waitPatchCount(2);
+      await waitIdle();
+      expect(storedBackups("p1")).toHaveLength(0);
+      expect(userText()).toBe("Rewrite");
+      dropComponent();
+      await mount({ transport });
+      transport["patchPrompt"].mockClear();
+      await openRow("Alpha");
+      await new Promise((resolve) => setTimeout(resolve, 30));
+      fixture.detectChanges();
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      expect(userText()).toBe("Rewrite");
+      const instance = fixture.componentInstance as unknown as {
+        prompt(): { messages: { role: string; blocks: { variants: unknown[] }[] }[] };
+      };
+      const userMessage = instance.prompt().messages.find((message) => message.role === "user")!;
+      expect(userMessage.blocks[0].variants).toHaveLength(1);
+    });
+
+    it("(b) keeps the changed server text active and recovers a closed-tab draft as a variant", async () => {
+      await openRow("Alpha");
+      await typeUser("Typed before close");
+      const event = unload();
+      expect(event.defaultPrevented).toBe(false);
+      expect(transport["patchPrompt"]).toHaveBeenCalledTimes(1);
+      expect(storedBackups("p1")).toHaveLength(1);
+      dropComponent();
+      // The prompt is changed elsewhere after the keepalive save.
+      await originalPatch()("p1", {
+        messages: VIEW.messages,
+        texts: { "sys-v1": "System text", "user-v1": "Server changed" },
+        revision: 2,
+      });
+      transport["patchPrompt"].mockClear();
+      await mount({ transport });
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      fixture.detectChanges();
+      const patch = patchCalls()[0] as {
+        revision: number;
+        messages: { role: string; blocks: { activeId: string; variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(patch.revision).toBe(3);
+      const user = patch.messages.find((message) => message.role === "user")!;
+      const block = user.blocks[0];
+      expect(block.activeId).toBe("user-v1");
+      expect(block.variants).toHaveLength(2);
+      const extra = block.variants[1].id;
+      expect(patch.texts["user-v1"]).toBe("Server changed");
+      expect(patch.texts[extra]).toBe("Typed before close");
+      expect(userText()).toBe("Server changed");
+      expect(
+        host().querySelector(
+          '[data-testid="prompt-studio-merge-notice"][data-kind="recovered-variant"]'
+        )
+      ).not.toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
+    });
+
+    it("(b) re-adds a block deleted on the server with the draft text as a non-active variant", async () => {
+      await openRow("Alpha");
+      await typeUser("Typed before delete");
+      unload();
+      dropComponent();
+      transport["patchPrompt"].mockClear();
+      await mount({ transport });
+      transport["getPrompt"].mockResolvedValueOnce({
+        ...VIEW,
+        revision: 3,
+        messages: [VIEW.messages[0]],
+        texts: { "sys-v1": "System text" },
+      });
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      fixture.detectChanges();
+      const patch = patchCalls()[0] as {
+        revision: number;
+        messages: { role: string; blocks: { id: string; activeId: string; variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(patch.revision).toBe(3);
+      const user = patch.messages.find((message) => message.role === "user")!;
+      expect(user.blocks).toHaveLength(1);
+      const block = user.blocks[0];
+      expect(block.id).toBe("user-block");
+      expect(block.activeId).toBe("user-v1");
+      expect(block.variants).toHaveLength(2);
+      const extra = block.variants[1].id;
+      expect(patch.texts["user-v1"]).toBe("User text");
+      expect(patch.texts[extra]).toBe("Typed before delete");
+      expect(userText()).toBe("User text");
+      expect(
+        host().querySelector(
+          '[data-testid="prompt-studio-merge-notice"][data-kind="recovered-variant"]'
+        )
+      ).not.toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
+    });
+
+    it("(c) recovers another tab's entry after opening another prompt and coming back", async () => {
+      const beta = promptStudioPrompt({
+        id: "p2",
+        name: "Beta",
+        revision: 1,
+        texts: { "sys-v1": "Beta system", "user-v1": "Beta user" },
+      });
+      dropComponent(true);
+      await mount({
+        prompts: [
+          promptStudioSummary({ id: "p1", name: "Alpha", revision: 1, completionCount: 1 }),
+          promptStudioSummary({ id: "p2", name: "Beta", revision: 1, completionCount: 0 }),
+        ],
+        promptViews: { p1: VIEW, p2: beta },
+      });
+      await openRow("Alpha");
+      // Tab B typed and closed with its save refused: only its own entry stays.
+      expect(
+        writePromptBackup(localStorage, {
+          promptId: "p1",
+          writerId: "tab-b",
+          baseRevision: 1,
+          base: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "User text" },
+            variables: {},
+          },
+          local: {
+            messages: structuredClone(VIEW.messages),
+            texts: { "sys-v1": "System text", "user-v1": "B typed" },
+            variables: {},
+          },
+        })
+      ).toBe(true);
+      await originalPatch()("p1", {
+        messages: VIEW.messages,
+        texts: { "sys-v1": "System text", "user-v1": "Changed by API" },
+        revision: 1,
+      });
+      transport["patchPrompt"].mockClear();
+      await openRow("Beta");
+      // Leaving Alpha removed only this tab's own entry; B's entry is still there.
+      expect(storedBackups("p1")).toHaveLength(1);
+      expect(transport["patchPrompt"]).not.toHaveBeenCalled();
+      await openRow("Alpha");
+      await waitPatchCount(1);
+      await waitIdle();
+      fixture.detectChanges();
+      const patch = patchCalls()[0] as {
+        revision: number;
+        messages: { role: string; blocks: { activeId: string; variants: { id: string }[] }[] }[];
+        texts: Record<string, string>;
+      };
+      expect(patch.revision).toBe(2);
+      const user = patch.messages.find((message) => message.role === "user")!;
+      const block = user.blocks[0];
+      expect(block.activeId).toBe("user-v1");
+      expect(block.variants).toHaveLength(2);
+      const extra = block.variants[1].id;
+      expect(patch.texts["user-v1"]).toBe("Changed by API");
+      expect(patch.texts[extra]).toBe("B typed");
+      expect(userText()).toBe("Changed by API");
+      expect(
+        host().querySelector(
+          '[data-testid="prompt-studio-merge-notice"][data-kind="recovered-variant"]'
+        )
+      ).not.toBeNull();
+      expect(storedBackups("p1")).toHaveLength(0);
     });
   });
 });

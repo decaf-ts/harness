@@ -62,13 +62,20 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   refused with `409` is retried once at the merged revision, duplicate waits for the pending saves
   (notes, provider/model and params included), and the last clicked prompt wins. Leaving always
   saves the dirty draft and first writes a synchronous local backup (`localStorage`:
-  `dcf-harness.prompt-studio.backup.<promptId>` with prompt id, base document and local draft):
-  back to the list, switching prompt or project, history navigation and destroy flush and retry a
-  stale save after the merge, and a page unload sends the pending draft with a keepalive PATCH or
-  blocks while a save is in flight or when the backup cannot be stored (quota). Opening a prompt
-  with a backup merges it three ways against the fresh server view and removes it only after the
-  server accepted the merged document; identical content is a no-op, a foreign prompt id is never
-  applied and backups of deleted prompts are removed. Merging is by block identity across both
+  `dcf-harness.prompt-studio.backup.<promptId>.<writerId>` with prompt id, writer id, base revision,
+  base document and local draft): back to the list, switching prompt or project, history navigation
+  and destroy flush and retry a stale save after the merge, and a page unload sends the pending
+  draft with a keepalive PATCH or blocks while a save is in flight or when the backup cannot be
+  stored (quota). Each editor instance is its own writer and writes and removes only its own entry
+  in normal operation (only a deleted prompt removes every entry of that prompt); a successful save
+  of that prompt by the instance removes its entry when the saved content covers the draft, else
+  rewrites it. Opening a prompt replays every entry of that prompt: server content equal to the
+  entry's draft removes the entry; the server at the entry's base revision takes the draft, saves
+  and removes the entry after acceptance; any other revision never replaces the active server text
+  and adds only the draft's changed texts (relative to the entry's base) as non-active recovery
+  variants (skipping a text already among the block's variants, re-adding a block the server no
+  longer has) with a notice, saving and removing the entry after acceptance; a failed replay save
+  keeps the entry, and a foreign prompt id is never applied. Merging is by block identity across both
   messages; when both tabs edit the same variant text the local text stays in the variant and the
   server text becomes a new non-active variant (skipped when that text already exists among the
   block's variants), and an edit or move against a delete keeps the block with the edit, each
