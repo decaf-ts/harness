@@ -96,7 +96,7 @@ describe("PromptStudioPage", () => {
     expect(route).toBeDefined();
     expect(route.canActivate ?? []).toContain(promptStudioGuard);
     expect(route.loadComponent).toBeDefined();
-    expect(route.children?.map((child) => child.path)).toEqual(["", ":promptId"]);
+    expect(route.children?.map((child) => child.path)).toEqual(["", "datasets/:datasetId", ":promptId"]);
     expect(routes.find((entry) => entry.path === "studio/prompts/:promptId")).toBeUndefined();
     expect((route as unknown as { menu?: unknown }).menu).toMatchObject({
       label: "menu.promptStudio",
