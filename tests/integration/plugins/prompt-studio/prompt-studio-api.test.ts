@@ -603,7 +603,13 @@ describe("Prompt Studio API", () => {
       `/prompt-studio/prompts/${duplicated.body.id}/completions`
     );
     expect(completions.status).toBe(200);
-    expect(completions.body).toEqual({ rows: [], total: 0, costs: [], unpricedCount: 0 });
+    expect(completions.body).toEqual({
+      rows: [],
+      total: 0,
+      allTotal: 0,
+      costs: [],
+      unpricedCount: 0,
+    });
   });
 
   it("[C30] answers 404 duplicating an unknown prompt", async () => {

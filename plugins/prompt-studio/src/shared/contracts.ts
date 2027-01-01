@@ -73,6 +73,45 @@ export type PromptStudioCompletionStatus =
 
 export type PromptStudioRating = "great" | "good" | "neutral" | "bad";
 
+/** The four grades, in order from best to worst. */
+export const PROMPT_STUDIO_RATINGS: readonly PromptStudioRating[] = [
+  "great",
+  "good",
+  "neutral",
+  "bad",
+];
+
+/** Count of rated completions per grade for one variant or dataset item id. */
+export interface PromptStudioRatingCount {
+  great: number;
+  good: number;
+  neutral: number;
+  bad: number;
+}
+
+/** Rating counts by ref id (variant id or dataset item id). */
+export type PromptStudioRatingCounts = Record<string, PromptStudioRatingCount>;
+
+/** Filters of the completion list, applied together by the server. */
+export interface PromptStudioCompletionFilters {
+  /** Grades to keep (one or more); absent keeps every grade and unrated rows. */
+  rating?: PromptStudioRating[];
+  /** Text the output must contain, ignoring case. */
+  search?: string;
+  /** Variant or dataset item id the `refs` must hold. */
+  ref?: string;
+  /** `true` lists archived completions, `false` (default) the active ones. */
+  archived?: boolean;
+}
+
+/** One version row of a variant as `GET /prompt-studio/variants/:id/versions` returns it. */
+export interface PromptStudioVariantVersion {
+  id: string;
+  number: number;
+  body: string;
+  usedAt?: number;
+}
+
 export interface PromptStudioUsage {
   inputTokens: number;
   outputTokens: number;
@@ -215,7 +254,10 @@ export interface PromptStudioCostTotal {
 
 export interface PromptStudioCompletionPage {
   rows: PromptStudioCompletionView[];
+  /** Every completion matching the filters, not only the page. */
   total: number;
+  /** Every completion of the prompt, archived ones included and filters ignored. */
+  allTotal: number;
   /** Known costs of every completion of the prompt, not only of the page. */
   costs: PromptStudioCostTotal[];
   /** Finished completions of the prompt with no known price, not only of the page. */

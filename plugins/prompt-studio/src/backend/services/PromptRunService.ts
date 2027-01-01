@@ -22,7 +22,7 @@ import {
 import { composePrompt } from "../../shared/compose.js";
 import { maxTemperatureFor } from "../../shared/params.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
-import { PROMPT_STUDIO_CHANGED_EVENT } from "../updates/PromptStudioSource.js";
+import { emitPromptStudioChanged } from "../updates/PromptStudioSource.js";
 import { buildRunRequest, sendableParams } from "./compose.js";
 import {
   cloneJson,
@@ -97,15 +97,7 @@ export class PromptRunService extends Service {
   }
 
   private emitChanged(promptId: string): void {
-    let bus: any;
-    try {
-      bus = Service.get<any>("harness-event-bus");
-    } catch {
-      return;
-    }
-    void Promise.resolve(
-      bus.dispatch(PROMPT_STUDIO_CHANGED_EVENT, { promptId })
-    ).catch(() => undefined);
+    emitPromptStudioChanged(promptId);
   }
 
   private serializeCompletion<T>(id: string, work: () => Promise<T>): Promise<T> {

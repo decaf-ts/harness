@@ -7,17 +7,21 @@ import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import type {
   PromptStudioBatchCancelView,
   PromptStudioBatchView,
+  PromptStudioCompletionFilters,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
+  PromptStudioDeletedCount,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
-  PromptStudioDeletedCount,
   PromptStudioItemView,
   PromptStudioModelInfo,
   PromptStudioPromptPatch,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioRating,
+  PromptStudioRatingCounts,
   PromptStudioVariablePair,
+  PromptStudioVariantVersion,
 } from "../../shared/contracts.js";
 
 /**
@@ -223,14 +227,67 @@ export class PromptStudioClient {
     );
   }
 
+  /**
+   * Lists the completions of a prompt, newest first. `filters` applies search, grades, ref and
+   * archive view together; omitted filters list the active completions with every grade.
+   */
   listCompletions(
     promptId: string,
     page = 1,
-    limit = 20
+    limit = 20,
+    filters: PromptStudioCompletionFilters = {}
   ): Promise<PromptStudioCompletionPage> {
+    const params = new URLSearchParams({ page: String(page), limit: String(limit) });
+    for (const grade of filters.rating ?? []) params.append("rating", grade);
+    if (filters.search) params.set("search", filters.search);
+    if (filters.ref) params.set("ref", filters.ref);
+    if (filters.archived) params.set("archived", "true");
     return this.request(
       "GET",
-      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/completions?page=${page}&limit=${limit}`
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/completions?${params.toString()}`
+    );
+  }
+
+  /** Rating counts of every variant or item id used by the completions of a prompt. */
+  getRatings(promptId: string): Promise<PromptStudioRatingCounts> {
+    return this.request(
+      "GET",
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/ratings`
+    );
+  }
+
+  getCompletion(id: string): Promise<PromptStudioCompletionView> {
+    return this.request("GET", `/prompt-studio/completions/${encodeURIComponent(id)}`);
+  }
+
+  /** Stores a rating (`null` clears it) or the archive state of one completion. */
+  patchCompletion(
+    id: string,
+    body: { rating?: PromptStudioRating | null; archived?: boolean }
+  ): Promise<PromptStudioCompletionView> {
+    return this.request(
+      "PATCH",
+      `/prompt-studio/completions/${encodeURIComponent(id)}`,
+      body
+    );
+  }
+
+  async deleteCompletion(id: string): Promise<void> {
+    await this.request("DELETE", `/prompt-studio/completions/${encodeURIComponent(id)}`);
+  }
+
+  deletePromptCompletions(promptId: string): Promise<PromptStudioDeletedCount> {
+    return this.request(
+      "DELETE",
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/completions`
+    );
+  }
+
+  /** Every version of a variant, newest first. */
+  getVariantVersions(variantId: string): Promise<PromptStudioVariantVersion[]> {
+    return this.request(
+      "GET",
+      `/prompt-studio/variants/${encodeURIComponent(variantId)}/versions`
     );
   }
 
@@ -313,6 +370,12 @@ export type PromptStudioTransport = Pick<
   | "createBatch"
   | "cancelBatch"
   | "listCompletions"
+  | "getRatings"
+  | "getCompletion"
+  | "patchCompletion"
+  | "deleteCompletion"
+  | "deletePromptCompletions"
+  | "getVariantVersions"
   | "cancelCompletion"
   | "modelInfo"
 >;

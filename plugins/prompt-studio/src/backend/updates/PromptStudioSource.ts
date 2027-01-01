@@ -7,6 +7,26 @@ import type { PromptStudioService } from "../services/PromptStudioService.js";
 export const PROMPT_STUDIO_CHANGED_EVENT = "prompt-studio/completion-changed";
 
 /**
+ * @description Tell every open page that the completions of one prompt changed
+ * @summary Dispatches {@link PROMPT_STUDIO_CHANGED_EVENT} with the prompt id; the `PromptStudio`
+ * update source sends `changed()` with no piece to whoever follows that prompt.
+ * @param {string} promptId - the prompt whose completions changed.
+ * @return {void}
+ * @function emitPromptStudioChanged
+ */
+export function emitPromptStudioChanged(promptId: string): void {
+  let bus: any;
+  try {
+    bus = Service.get<any>("harness-event-bus");
+  } catch {
+    return;
+  }
+  void Promise.resolve(
+    bus.dispatch(PROMPT_STUDIO_CHANGED_EVENT, { promptId })
+  ).catch(() => undefined);
+}
+
+/**
  * @description Prompt Studio as a source of updates
  * @summary An item is a stored prompt id: `check` refuses an unknown id, and
  * `open` follows the completion changes of that prompt, sending `changed()`

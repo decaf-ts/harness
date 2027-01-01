@@ -7,6 +7,7 @@ import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { templateVarNames } from "../../shared/template";
 import { setOwnProperty } from "../../shared/own";
 import type {
+  PromptStudioCompletionFilters,
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
@@ -14,7 +15,9 @@ import type {
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioRatingCounts,
   PromptStudioVariablePair,
+  PromptStudioVariantVersion,
 } from "../../shared/contracts";
 import { promptStudioTokenCount } from "../../shared/tokens";
 import { PromptStudioRequestError, type PromptStudioTransport } from "../transport/client";
@@ -227,6 +230,7 @@ export interface FakePromptStudioOptions {
   readonly datasetViews?: Record<string, PromptStudioDatasetView>;
   readonly promptViews?: Record<string, PromptStudioPromptView>;
   readonly completions?: Record<string, PromptStudioCompletionView[]>;
+  readonly variantVersions?: Record<string, PromptStudioVariantVersion[]>;
   readonly projectVariables?: Record<string, Record<string, string>>;
   readonly modelInfo?: (provider: string, model: string) => PromptStudioModelInfo;
 }
@@ -550,22 +554,122 @@ export function fakePromptStudioTransport(
       }
       return { cancelled };
     }),
-    listCompletions: vi.fn(async (promptId: string, page = 1, limit = 20) => {
-      const rows = completionLists.get(promptId) ?? [];
-      const start = (Math.max(1, page) - 1) * limit;
-      const totals = new Map<string, number>();
-      for (const row of rows) {
-        if (row.priceKnown === false || typeof row.cost !== "number" || !row.currency) continue;
-        totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.cost);
+    listCompletions: vi.fn(
+      async (
+        promptId: string,
+        page = 1,
+        limit = 20,
+        filters: PromptStudioCompletionFilters = {}
+      ) => {
+        const rows = completionLists.get(promptId) ?? [];
+        const start = (Math.max(1, page) - 1) * limit;
+        const totals = new Map<string, number>();
+        for (const row of rows) {
+          if (row.priceKnown === false || typeof row.cost !== "number" || !row.currency) continue;
+          totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.cost);
+        }
+        const costs = [...totals.entries()]
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([currency, cost]) => ({ currency, cost }));
+        const unpricedCount = rows.filter(
+          (row) => row.status === "done" && row.priceKnown !== true
+        ).length;
+        const archived = filters.archived === true;
+        const grades = filters.rating ?? [];
+        const needle = filters.search?.toLowerCase();
+        const matching = rows.filter((row) => {
+          if ((row.archivedAt !== undefined) !== archived) return false;
+          if (grades.length && (!row.rating || !grades.includes(row.rating))) return false;
+          if (needle !== undefined && !(row.output ?? "").toLowerCase().includes(needle)) {
+            return false;
+          }
+          if (filters.ref && !String(row.refs ?? "").split("|").includes(filters.ref)) {
+            return false;
+          }
+          return true;
+        });
+        return {
+          rows: matching.slice(start, start + limit),
+          total: matching.length,
+          allTotal: rows.length,
+          costs,
+          unpricedCount,
+        };
       }
-      const costs = [...totals.entries()]
-        .sort(([left], [right]) => left.localeCompare(right))
-        .map(([currency, cost]) => ({ currency, cost }));
-      const unpricedCount = rows.filter(
-        (row) => row.status === "done" && row.priceKnown !== true
-      ).length;
-      return { rows: rows.slice(start, start + limit), total: rows.length, costs, unpricedCount };
+    ),
+    getRatings: vi.fn(async (promptId: string): Promise<PromptStudioRatingCounts> => {
+      const rows = completionLists.get(promptId) ?? [];
+      const counts: PromptStudioRatingCounts = {};
+      for (const row of rows) {
+        for (const fragment of row.fragments ?? []) {
+          if (!fragment.refId) continue;
+          if (!Object.prototype.hasOwnProperty.call(counts, fragment.refId)) {
+            counts[fragment.refId] = { great: 0, good: 0, neutral: 0, bad: 0 };
+          }
+          if (row.rating) counts[fragment.refId][row.rating] += 1;
+        }
+      }
+      return counts;
     }),
+    getCompletion: vi.fn(async (id: string): Promise<PromptStudioCompletionView> => {
+      for (const list of completionLists.values()) {
+        const row = list.find((entry) => entry.id === id);
+        if (row) return { ...row };
+      }
+      throw new PromptStudioRequestError(404, "Completion not found");
+    }),
+    patchCompletion: vi.fn(
+      async (
+        id: string,
+        body: { rating?: PromptStudioCompletionView["rating"] | null; archived?: boolean }
+      ): Promise<PromptStudioCompletionView> => {
+        for (const list of completionLists.values()) {
+          const index = list.findIndex((entry) => entry.id === id);
+          if (index < 0) continue;
+          const current = list[index];
+          const next: PromptStudioCompletionView = { ...current };
+          if (Object.prototype.hasOwnProperty.call(body ?? {}, "rating")) {
+            const rating = (body as { rating?: PromptStudioCompletionView["rating"] | null }).rating;
+            if (rating === null || rating === undefined) delete next.rating;
+            else next.rating = rating;
+          }
+          if (Object.prototype.hasOwnProperty.call(body ?? {}, "archived")) {
+            if (body.archived === true) next.archivedAt = next.archivedAt ?? 1_700_000_500_000;
+            else delete next.archivedAt;
+          }
+          next.updatedAt = current.updatedAt + 1;
+          list[index] = next;
+          return { ...next };
+        }
+        throw new PromptStudioRequestError(404, "Completion not found");
+      }
+    ),
+    deleteCompletion: vi.fn(async (id: string): Promise<void> => {
+      for (const [promptId, list] of completionLists.entries()) {
+        const index = list.findIndex((entry) => entry.id === id);
+        if (index < 0) continue;
+        const row = list[index];
+        if (row.status === "queued" || row.status === "running") {
+          throw new PromptStudioRequestError(409, `Completion "${id}" is ${row.status} and cannot be deleted`);
+        }
+        list.splice(index, 1);
+        completionLists.set(promptId, list);
+        return;
+      }
+      throw new PromptStudioRequestError(404, "Completion not found");
+    }),
+    deletePromptCompletions: vi.fn(async (promptId: string) => {
+      const list = completionLists.get(promptId) ?? [];
+      if (list.some((row) => row.status === "queued" || row.status === "running")) {
+        throw new PromptStudioRequestError(409, "The prompt has a queued or running completion");
+      }
+      completionLists.set(promptId, []);
+      return { deleted: list.length };
+    }),
+    getVariantVersions: vi.fn(
+      async (variantId: string): Promise<PromptStudioVariantVersion[]> =>
+        (options.variantVersions?.[variantId] ?? []).map((version) => ({ ...version }))
+    ),
     cancelCompletion: vi.fn(async (id: string) => promptStudioCompletion({ id, status: "cancelled" })),
     modelInfo: vi.fn(async (provider: string, model: string) =>
       options.modelInfo?.(provider, model) ?? {

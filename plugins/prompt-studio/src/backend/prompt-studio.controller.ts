@@ -15,6 +15,7 @@ import { Service } from "@decaf-ts/core";
 import type {
   PromptStudioBatchCancelView,
   PromptStudioBatchView,
+  PromptStudioCompletionPage,
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
@@ -23,7 +24,9 @@ import type {
   PromptStudioModelInfo,
   PromptStudioPromptView,
   PromptStudioPromptSummary,
+  PromptStudioRatingCounts,
   PromptStudioVariablePair,
+  PromptStudioVariantVersion,
 } from "../shared/contracts.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
@@ -192,9 +195,56 @@ export class PromptStudioController {
   listCompletions(
     @Param("id") id: string,
     @Query("page") page: unknown,
-    @Query("limit") limit: unknown
-  ) {
-    return studio().listCompletions(id, page, limit);
+    @Query("limit") limit: unknown,
+    @Query("rating") rating: unknown,
+    @Query("search") search: unknown,
+    @Query("ref") ref: unknown,
+    @Query("archived") archived: unknown
+  ): Promise<PromptStudioCompletionPage> {
+    return studio().listCompletions(id, page, limit, {
+      rating,
+      search,
+      ref,
+      archived,
+    });
+  }
+
+  @Get("prompts/:id/ratings")
+  listRatings(@Param("id") id: string): Promise<PromptStudioRatingCounts> {
+    return studio().listRatings(id);
+  }
+
+  @Get("completions/:id")
+  getCompletion(@Param("id") id: string): Promise<PromptStudioCompletionView> {
+    return studio().getCompletionView(id);
+  }
+
+  @Patch("completions/:id")
+  patchCompletion(
+    @Param("id") id: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioCompletionView> {
+    return studio().patchCompletion(id, body);
+  }
+
+  @Delete("completions/:id")
+  @HttpCode(204)
+  async deleteCompletion(@Param("id") id: string): Promise<void> {
+    await studio().deleteCompletion(id);
+  }
+
+  @Delete("prompts/:id/completions")
+  deletePromptCompletions(
+    @Param("id") id: string
+  ): Promise<PromptStudioDeletedCount> {
+    return studio().deletePromptCompletions(id);
+  }
+
+  @Get("variants/:id/versions")
+  listVariantVersions(
+    @Param("id") id: string
+  ): Promise<PromptStudioVariantVersion[]> {
+    return studio().listVariantVersions(id);
   }
 
   @Post("completions/:id/cancel")

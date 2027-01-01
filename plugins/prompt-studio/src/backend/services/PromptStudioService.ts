@@ -7,12 +7,10 @@ import {
   type MaybeContextualArg,
 } from "@decaf-ts/core";
 import { NotFoundError } from "@decaf-ts/db-decorators";
-import { PROMPT_STUDIO_LIMITS } from "../../shared/constants.js";
 import type {
   PromptStudioVariablePair,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
-  PromptStudioCostTotal,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
   PromptStudioDeletedCount,
@@ -21,6 +19,8 @@ import type {
   PromptStudioModelInfo,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
+  PromptStudioRatingCounts,
+  PromptStudioVariantVersion,
 } from "../../shared/contracts.js";
 import {
   PromptStudioConflictError,
@@ -54,6 +54,16 @@ import {
   patchDataset,
   patchItem,
 } from "./datasets.js";
+import {
+  type PromptStudioCompletionFilterInput,
+  deleteCompletion,
+  deletePromptCompletions,
+  getCompletion,
+  listCompletions as listCompletionPage,
+  patchCompletion,
+  ratingsForPrompt,
+  variantVersions,
+} from "./completions.js";
 import {
   cloneJson,
   isPlainObject,
@@ -1059,76 +1069,120 @@ export class PromptStudioService extends Service {
       priceKnown: row.priceKnown === true,
       ...(row.startedAt !== undefined ? { startedAt: row.startedAt } : {}),
       ...(row.durationMs !== undefined ? { durationMs: row.durationMs } : {}),
-      ...(row.rating !== undefined ? { rating: row.rating } : {}),
-      ...(row.archivedAt !== undefined ? { archivedAt: row.archivedAt } : {}),
+      ...(row.rating !== undefined && row.rating !== null ? { rating: row.rating } : {}),
+      ...(row.archivedAt !== undefined && row.archivedAt !== null
+        ? { archivedAt: row.archivedAt }
+        : {}),
       evaluations: cloneJson(row.evaluations ?? []),
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
     };
   }
 
+  /**
+   * @description List the completions of a prompt with search, grades, ref and archive view
+   * @param {string} promptId - the prompt.
+   * @param {unknown} pageQuery - `page` query value.
+   * @param {unknown} limitQuery - `limit` query value (at most 100).
+   * @param {PromptStudioCompletionFilterInput} [filters] - `rating`, `search`, `ref` and `archived`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioCompletionPage>} rows, totals and cost sums.
+   */
   async listCompletions(
     promptId: string,
     pageQuery: unknown,
     limitQuery: unknown,
+    filters: PromptStudioCompletionFilterInput = {},
     ...args: MaybeContextualArg<any>[]
   ): Promise<PromptStudioCompletionPage> {
     await this.logCtx(args, "listCompletions", true);
-    await this.requirePromptRow(promptId, ...args);
-    const parse = (value: unknown, name: string, fallback: number, max?: number): number => {
-      if (value === undefined || value === null || value === "") return fallback;
-      if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
-        throw new PromptStudioValidationError(`${name} must be a positive integer`);
-      }
-      const parsed = Number(value);
-      if (!Number.isSafeInteger(parsed) || parsed < 1 || (max !== undefined && parsed > max)) {
-        throw new PromptStudioValidationError(
-          max !== undefined
-            ? `${name} must be a positive integer up to ${max}`
-            : `${name} must be a positive integer`
-        );
-      }
-      return parsed;
-    };
-    const page = parse(pageQuery, "page", 1);
-    const limit = parse(
-      limitQuery,
-      "limit",
-      PROMPT_STUDIO_LIMITS.completionsPage,
-      PROMPT_STUDIO_LIMITS.completionsPageMax
-    );
-    const rows = (await this.completionsForPrompt(promptId, ...args)).sort(
-      (left, right) => right.createdAt - left.createdAt || right.id.localeCompare(left.id)
-    );
-    const costsByCurrency = new Map<string, number>();
-    for (const row of rows) {
-      if (
-        row.priceKnown !== true ||
-        typeof row.cost !== "number" ||
-        !Number.isFinite(row.cost) ||
-        typeof row.currency !== "string" ||
-        !row.currency.length
-      ) {
-        continue;
-      }
-      costsByCurrency.set(
-        row.currency,
-        (costsByCurrency.get(row.currency) ?? 0) + row.cost
-      );
-    }
-    const costs: PromptStudioCostTotal[] = [...costsByCurrency.entries()]
-      .map(([currency, cost]) => ({ currency, cost }))
-      .sort((left, right) => left.currency.localeCompare(right.currency));
-    const unpricedCount = rows.filter(
-      (row) => row.status === "done" && row.priceKnown !== true
-    ).length;
-    const start = (page - 1) * limit;
-    return {
-      rows: rows.slice(start, start + limit).map((row) => this.completionView(row)),
-      total: rows.length,
-      costs,
-      unpricedCount,
-    };
+    return listCompletionPage(this, promptId, pageQuery, limitQuery, filters, ...args);
+  }
+
+  /**
+   * @description Rating counts of every variant or item id used by a prompt's completions
+   * @param {string} promptId - the prompt.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioRatingCounts>} counts per ref id.
+   */
+  async listRatings(
+    promptId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioRatingCounts> {
+    await this.logCtx(args, "listRatings", true);
+    return ratingsForPrompt(this, promptId, ...args);
+  }
+
+  /**
+   * @description Read one completion with its frozen fields
+   * @param {string} id - the completion id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioCompletionView>} the stored completion.
+   */
+  async getCompletionView(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioCompletionView> {
+    await this.logCtx(args, "getCompletionView", true);
+    return getCompletion(this, id, ...args);
+  }
+
+  /**
+   * @description Store a rating (`null` clears) or the archive state of one completion
+   * @param {string} id - the completion id.
+   * @param {unknown} input - patch body with `rating` and/or `archived`.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioCompletionView>} the stored completion.
+   */
+  async patchCompletion(
+    id: string,
+    input: unknown,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioCompletionView> {
+    await this.logCtx(args, "patchCompletion", true);
+    return patchCompletion(this, id, input, ...args);
+  }
+
+  /**
+   * @description Delete one finished completion
+   * @param {string} id - the completion id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<void>}
+   */
+  async deleteCompletion(
+    id: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<void> {
+    await this.logCtx(args, "deleteCompletion", true);
+    return deleteCompletion(this, id, ...args);
+  }
+
+  /**
+   * @description Delete every completion of a prompt
+   * @param {string} promptId - the prompt.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioDeletedCount>} how many completions were deleted.
+   */
+  async deletePromptCompletions(
+    promptId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioDeletedCount> {
+    await this.logCtx(args, "deletePromptCompletions", true);
+    return deletePromptCompletions(this, promptId, ...args);
+  }
+
+  /**
+   * @description List every version of a variant, newest first
+   * @param {string} variantId - the variant id.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<PromptStudioVariantVersion[]>} versions, newest first.
+   */
+  async listVariantVersions(
+    variantId: string,
+    ...args: MaybeContextualArg<any>[]
+  ): Promise<PromptStudioVariantVersion[]> {
+    await this.logCtx(args, "listVariantVersions", true);
+    return variantVersions(this, variantId, ...args);
   }
 
   // ------------------------------------------------------------- model info
