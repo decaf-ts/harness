@@ -9,7 +9,7 @@ import { uiFolders } from "../../support/ui-folders";
 import { describe, it, expect } from "vitest";
 
 /** First segments of the keys that are ours. A key of another family is the library's. */
-const OURS = "harness|component\\.agent|settings|main|rewind|goal|resume|message|agent|at|shell|login|theme\\.toggle";
+const OURS = "harness|component\\.agent|settings|main|rewind|goal|resume|message|agent|at|shell|login|theme\\.toggle|menu";
 /** A whole key between quotes. */
 const KEY = new RegExp(`["'\`]((?:${OURS})(?:\\.[\\w-]+)*)["'\`]`, "g");
 /** The fixed start of a key built from parts: `'harness.x.' + part` or `` `harness.x.${part}` ``. */
@@ -170,7 +170,7 @@ describe.each(["en", "pt"])("our texts: %s", (language) => {
   const other = catalogue(language === "en" ? "pt" : "en");
 
   it("finds the keys, those of a screen of the application, of a plugin and built from parts among them", () => {
-    expect(keys).toEqual(expect.arrayContaining(["settings.failure.save", "component.agent.composer.send", "harness.ai.providers.apiKeyLabel"]));
+    expect(keys).toEqual(expect.arrayContaining(["settings.failure.save", "component.agent.composer.send", "harness.ai.providers.apiKeyLabel", "menu.promptStudio"]));
     expect(prefixes).toEqual(expect.arrayContaining(["component.agent.chat_tool.state", "harness.graph.status"]));
   });
 
