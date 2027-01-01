@@ -16,6 +16,8 @@
  * @property {string} alert - error line.
  * @property {string} completions - the completions section.
  * @property {string} sectionTitle - completions heading.
+ * @property {string} pager - pagination row of the completions.
+ * @property {string} pagerPage - page indicator of the completions.
  * @property {string} empty - empty column message.
  * @property {string} note - muted note.
  */
@@ -30,6 +32,8 @@ export interface IHarnessPromptStudioWorkspaceTheme {
   readonly alert: string;
   readonly completions: string;
   readonly sectionTitle: string;
+  readonly pager: string;
+  readonly pagerPage: string;
   readonly empty: string;
   readonly note: string;
 }
@@ -47,6 +51,8 @@ export const harnessPromptStudioWorkspaceTheme = {
     "m-0 rounded-md border border-error-500/40 bg-error-500/10 px-2 py-1 text-xs text-error-600 dark:text-error-400",
   completions: "flex min-w-0 flex-col gap-2",
   sectionTitle: "m-0 text-sm font-semibold text-[var(--dcf-harness-fg)]",
+  pager: "flex flex-wrap items-center justify-between gap-2",
+  pagerPage: "text-xs text-[var(--dcf-harness-fg-muted)]",
   empty: "flex min-h-48 flex-1 items-center justify-center p-6 text-sm text-[var(--dcf-harness-fg-muted)]",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IHarnessPromptStudioWorkspaceTheme;

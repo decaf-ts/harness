@@ -85,6 +85,32 @@
             {{ "harness.promptStudio.noCompletions" | translate }}
           </p>
         }
+        @if (completionPages() > 1) {
+          <div [class]="resolvedTheme().pager" data-testid="prompt-studio-pager">
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              [disabled]="completionPage() <= 1"
+              [label]="'harness.promptStudio.pager.newer'"
+              data-testid="prompt-studio-pager-newer"
+              (clickEvent)="loadNewer()"
+            ></ngx-decaf-button>
+            <span [class]="resolvedTheme().pagerPage" data-testid="prompt-studio-pager-page">{{
+              "harness.promptStudio.pager.page"
+                | translate: { page: completionPage(), pages: completionPages() }
+            }}</span>
+            <ngx-decaf-button
+              type="button"
+              fill="clear"
+              size="small"
+              [disabled]="completionPage() >= completionPages()"
+              [label]="'harness.promptStudio.pager.older'"
+              data-testid="prompt-studio-pager-older"
+              (clickEvent)="loadOlder()"
+            ></ngx-decaf-button>
+          </div>
+        }
       </section>
     } @else {
       <p [class]="resolvedTheme().empty" data-testid="prompt-studio-empty">

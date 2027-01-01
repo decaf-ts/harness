@@ -123,6 +123,7 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
         }),
       ],
       total: 1,
+      costs: [],
     });
     observed!.changed();
     await vi.waitFor(() => {
@@ -227,6 +228,53 @@ describe("DcfHarnessPromptStudioWorkspaceComponent", () => {
     expect(
       host.querySelector<HTMLTextAreaElement>('[data-testid="prompt-studio-system"] textarea')!.value
     ).toBe("Server system");
+  });
+
+  it("pages completions 20 at a time and shows the server cost total", async () => {
+    const host = fixture.nativeElement as HTMLElement;
+    const row = [...host.querySelectorAll<HTMLElement>("[data-testid='prompt-studio-row']")].find(
+      (entry) => entry.textContent?.includes("Alpha")
+    )!;
+    row.querySelector<HTMLButtonElement>('[data-action="open"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-completion-c1"]')).not.toBeNull();
+    }, 4000);
+    const rows = (from: number, count: number) =>
+      Array.from({ length: count }, (_, index) =>
+        promptStudioCompletion({
+          id: `c-${from + index}`,
+          promptId: "p1",
+          status: "done",
+          cost: 0.01,
+          currency: "USD",
+        })
+      );
+    transport["listCompletions"].mockImplementation(async (_id: string, page = 1) =>
+      page === 1
+        ? { rows: rows(1, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }] }
+        : { rows: rows(21, 20), total: 45, costs: [{ currency: "USD", cost: 1.5 }] }
+    );
+    observed!.changed();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-pager-older"]')).not.toBeNull();
+    }, 4000);
+    expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 1, 20);
+    expect(fixture.componentInstance["costs"]()).toEqual([{ currency: "USD", amount: 1.5 }]);
+    expect(host.querySelector('[data-testid="prompt-studio-pager-page"]')?.textContent).toContain("1");
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-pager-older"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 2, 20);
+      expect(host.querySelector('[data-testid="prompt-studio-completion-c-21"]')).not.toBeNull();
+    }, 4000);
+    expect(host.querySelector('[data-testid="prompt-studio-pager-page"]')?.textContent).toContain("2");
+    host.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-pager-newer"] button')!.click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(transport["listCompletions"]).toHaveBeenLastCalledWith("p1", 1, 20);
+    }, 4000);
   });
 
   it("cancels a running completion from its card and reloads the list", async () => {

@@ -25,6 +25,9 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the rou
 - The update source `PromptStudio` reloads the completions of the open prompt, so a new status is
   shown without reload. Cancel on a queued or running completion card calls
   `POST /prompt-studio/completions/:id/cancel` and reloads the completions.
+- Completions are paged 20 at a time through `GET /prompt-studio/prompts/:id/completions?page=&limit=`;
+  the Newer/Older pager appears when the prompt has more than one page. The Details tab shows the
+  `costs` the server sums over every completion of the prompt, not the costs of the loaded page.
 - Generation calls `POST /prompts/:id/completions` and reloads the completions.
 - Deleting the open prompt clears the editor and stops observing the update source.
 

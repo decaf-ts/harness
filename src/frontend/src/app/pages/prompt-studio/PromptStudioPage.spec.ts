@@ -343,6 +343,7 @@ describe("PromptStudioPage", () => {
           }),
         ],
         total: 1,
+        costs: [],
       });
       observed!.changed();
       await vi.waitFor(() => {

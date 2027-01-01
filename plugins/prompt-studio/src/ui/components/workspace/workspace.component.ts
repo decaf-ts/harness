@@ -34,12 +34,13 @@ import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { PROMPT_STUDIO_UPDATES } from "../../../shared/constants";
 import type {
   PromptStudioCompletionView,
+  PromptStudioCostTotal,
   PromptStudioDatasetSummary,
   PromptStudioParams,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
 } from "../../../shared/contracts";
-import { promptStudioCosts, type PromptStudioCost } from "../../helpers/format";
+import type { PromptStudioCost } from "../../helpers/format";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
@@ -128,6 +129,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   private readonly dirty = signal<Set<string>>(new Set());
   protected readonly completions = signal<PromptStudioCompletionView[]>([]);
   protected readonly totalCompletions = signal(0);
+  protected readonly completionPage = signal(1);
+  protected readonly costTotals = signal<PromptStudioCostTotal[]>([]);
   protected readonly loading = signal(false);
   protected readonly saving = signal(false);
   protected readonly generating = signal(false);
@@ -137,9 +140,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
 
   private stopUpdates: (() => void) | null = null;
 
-  /** Inference cost per currency of the listed completions. */
+  /** Inference cost per currency, summed by the server over every completion of the prompt. */
   protected readonly costs = computed<PromptStudioCost[]>(() =>
-    promptStudioCosts(this.completions())
+    this.costTotals().map((total) => ({ currency: total.currency, amount: total.cost }))
+  );
+
+  /** Number of completion pages. */
+  protected readonly completionPages = computed<number>(() =>
+    Math.max(1, Math.ceil(this.totalCompletions() / COMPLETION_PAGE_SIZE))
   );
 
   ngOnInit(): void {
@@ -257,7 +265,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
         await this.loadProject(view.projectId);
       }
       this.subscribeUpdates(id);
-      await this.loadCompletions(id);
+      this.completionPage.set(1);
+      await this.loadCompletions(id, 1);
     } catch (error) {
       if (this.selectedId() === id) {
         this.actionError.set(messageOf(error, "harness.promptStudio.loading"));
@@ -273,7 +282,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     try {
       if (!(await this.save())) return;
       await this.transport.generate(current.id);
-      await this.loadCompletions(current.id);
+      this.completionPage.set(1);
+      await this.loadCompletions(current.id, 1);
     } catch (error) {
       this.actionError.set(messageOf(error, "harness.promptStudio.generate"));
     } finally {
@@ -291,6 +301,20 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     } catch (error) {
       this.actionError.set(messageOf(error, "harness.promptStudio.completion.cancel"));
     }
+  }
+
+  /** Loads the next page of older completions. */
+  protected async loadOlder(): Promise<void> {
+    const promptId = this.selectedId();
+    if (!promptId || this.completionPage() >= this.completionPages()) return;
+    await this.loadCompletions(promptId, this.completionPage() + 1);
+  }
+
+  /** Loads the previous page of newer completions. */
+  protected async loadNewer(): Promise<void> {
+    const promptId = this.selectedId();
+    if (!promptId || this.completionPage() <= 1) return;
+    await this.loadCompletions(promptId, this.completionPage() - 1);
   }
 
   private async start(routePrompt: string): Promise<void> {
@@ -357,12 +381,21 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     }
   }
 
-  private async loadCompletions(promptId: string): Promise<void> {
+  private async loadCompletions(
+    promptId: string,
+    page: number = this.completionPage()
+  ): Promise<void> {
     try {
-      const page = await this.transport.listCompletions(promptId, 1, 20);
+      const result = await this.transport.listCompletions(
+        promptId,
+        page,
+        COMPLETION_PAGE_SIZE
+      );
       if (this.selectedId() !== promptId) return;
-      this.completions.set(Array.isArray(page?.rows) ? page.rows : []);
-      this.totalCompletions.set(typeof page?.total === "number" ? page.total : 0);
+      this.completionPage.set(page);
+      this.completions.set(Array.isArray(result?.rows) ? result.rows : []);
+      this.totalCompletions.set(typeof result?.total === "number" ? result.total : 0);
+      this.costTotals.set(Array.isArray(result?.costs) ? result.costs : []);
     } catch (error) {
       if (this.selectedId() === promptId) {
         this.actionError.set(messageOf(error, "harness.promptStudio.completions"));
@@ -453,9 +486,14 @@ export class DcfHarnessPromptStudioWorkspaceComponent
     this.dirty.set(new Set());
     this.completions.set([]);
     this.totalCompletions.set(0);
+    this.completionPage.set(1);
+    this.costTotals.set([]);
     this.stale.set(false);
   }
 }
+
+/** Completions read per page. */
+const COMPLETION_PAGE_SIZE = 20;
 
 /** Whether a message list holds a system block with an active variant. */
 function hasSystemVariant(messages: PromptStudioPromptView["messages"]): boolean {

@@ -53,6 +53,11 @@
       "generating": "Generating…",
       "completions": "Completions",
       "noCompletions": "No completion yet.",
+      "pager": {
+        "newer": "Newer",
+        "older": "Older",
+        "page": "Page {page} of {pages}"
+      },
       "modelBar": {
         "label": "Model",
         "params": "Parameters",

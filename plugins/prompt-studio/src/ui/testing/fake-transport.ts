@@ -192,9 +192,18 @@ export function fakePromptStudioTransport(
       views.delete(id);
     }),
     generate: vi.fn(async (id: string) => promptStudioCompletion({ id: "c-new", promptId: id, status: "queued" })),
-    listCompletions: vi.fn(async (promptId: string) => {
+    listCompletions: vi.fn(async (promptId: string, page = 1, limit = 20) => {
       const rows = completionLists.get(promptId) ?? [];
-      return { rows, total: rows.length };
+      const start = (Math.max(1, page) - 1) * limit;
+      const totals = new Map<string, number>();
+      for (const row of rows) {
+        if (row.priceKnown === false || typeof row.cost !== "number" || !row.currency) continue;
+        totals.set(row.currency, (totals.get(row.currency) ?? 0) + row.cost);
+      }
+      const costs = [...totals.entries()]
+        .sort(([left], [right]) => left.localeCompare(right))
+        .map(([currency, cost]) => ({ currency, cost }));
+      return { rows: rows.slice(start, start + limit), total: rows.length, costs };
     }),
     cancelCompletion: vi.fn(async (id: string) => promptStudioCompletion({ id, status: "cancelled" })),
     modelInfo: vi.fn(async (provider: string, model: string) =>
