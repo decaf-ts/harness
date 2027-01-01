@@ -6,14 +6,14 @@
       [attr.aria-label]="'harness.promptStudio.variables.suggestLabel' | translate"
       data-testid="prompt-studio-variable-suggestions"
     >
-      @for (offer of suggestions(); track offer.name) {
+      @for (offer of suggestions(); track offer.name; let i = $index) {
         <li role="presentation">
           <ngx-decaf-button
             type="button"
             [unstyled]="true"
             role="option"
             [className]="resolvedTheme().suggestion"
-            [attr.aria-selected]="false"
+            [attr.aria-selected]="i === activeIndex()"
             [attr.data-testid]="'prompt-studio-variable-offer-' + offer.name"
             (clickEvent)="pick(offer.name)"
           >

@@ -58,7 +58,7 @@ export const harnessPromptStudioVariablePopoverTheme = {
     "flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-2 py-1 text-left text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   error: "m-0 text-xs text-error-600 dark:text-error-400",
   promptMark:
-    "rounded-sm bg-[var(--dcf-harness-color-primary-tint)] text-[var(--dcf-harness-fg)]",
+    "rounded-sm bg-primary-100 text-primary-900 dark:bg-primary-900 dark:text-primary-100",
   projectMark:
-    "rounded-sm bg-[var(--dcf-harness-color-bg-secondary)] text-[var(--dcf-harness-fg)] ring-1 ring-[var(--dcf-harness-color-border)]",
+    "rounded-sm bg-secondary-light-100 text-secondary-light-900 ring-1 ring-secondary-light-400 dark:bg-secondary-light-900 dark:text-secondary-light-100",
 } as const satisfies IHarnessPromptStudioVariablePopoverTheme;

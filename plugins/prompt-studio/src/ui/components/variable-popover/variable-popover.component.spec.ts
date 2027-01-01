@@ -164,6 +164,65 @@ describe("DcfHarnessPromptStudioBlockComponent variables", () => {
     await vi.waitFor(() => expect(view.state.doc.toString()).toBe("{{topic}}"), 4000);
   });
 
+  it("[C27] offers are pickable with the arrow keys and Enter, and Escape closes them", async () => {
+    fixture.componentRef.setInput("promptVariables", { alpha: "A", beta: "B" });
+    fixture.componentRef.setInput("projectVariables", { gamma: "G" });
+    fixture.componentRef.setInput("text", "");
+    fixture.detectChanges();
+    const view = await waitEditor(host());
+    const press = (key: string): void => {
+      view.contentDOM.dispatchEvent(
+        new KeyboardEvent("keydown", { key, bubbles: true, cancelable: true })
+      );
+    };
+    const offers = (): HTMLElement[] => [
+      ...host().querySelectorAll<HTMLElement>('[role="option"]'),
+    ];
+    await vi.waitFor(() => {
+      if (view.state.doc.toString() !== "{{") {
+        view.dispatch({
+          changes: { from: 0, to: view.state.doc.length, insert: "{{" },
+          selection: { anchor: 2 },
+        });
+      }
+      fixture.detectChanges();
+      expect(offers()).toHaveLength(3);
+    }, 4000);
+    expect(offers().map((node) => node.getAttribute("data-testid"))).toEqual([
+      "prompt-studio-variable-offer-alpha",
+      "prompt-studio-variable-offer-beta",
+      "prompt-studio-variable-offer-gamma",
+    ]);
+    expect(offers()[0].getAttribute("aria-selected")).toBe("true");
+    press("ArrowDown");
+    fixture.detectChanges();
+    expect(offers()[1].getAttribute("aria-selected")).toBe("true");
+    press("ArrowDown");
+    press("ArrowDown");
+    fixture.detectChanges();
+    expect(offers()[0].getAttribute("aria-selected")).toBe("true");
+    press("ArrowUp");
+    fixture.detectChanges();
+    expect(offers()[2].getAttribute("aria-selected")).toBe("true");
+    press("Enter");
+    fixture.detectChanges();
+    expect(view.state.doc.toString()).toBe("{{gamma}}");
+    expect(host().querySelector('[data-testid="prompt-studio-variable-suggestions"]')).toBeNull();
+
+    view.dispatch({
+      changes: { from: 0, to: view.state.doc.length, insert: "{{" },
+      selection: { anchor: 2 },
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(offers()).toHaveLength(3);
+    }, 4000);
+    press("Escape");
+    fixture.detectChanges();
+    expect(host().querySelector('[data-testid="prompt-studio-variable-suggestions"]')).toBeNull();
+    expect(view.state.doc.toString()).toBe("{{");
+  });
+
   it("[C31] pointing at or focusing a variable shows its scope and value, and pressing it edits the value", async () => {
     const view = await waitEditor(host());
     view.dispatch({ selection: { anchor: 4 } });
@@ -195,5 +254,88 @@ describe("DcfHarnessPromptStudioBlockComponent variables", () => {
     input.dispatchEvent(new Event("input"));
     host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-variable-save"] button')!.click();
     expect(changes).toEqual([{ name: "topic", scope: "prompt", value: "Changed here" }]);
+  });
+
+  it("[C30] the prompt and project marks read at 4.5:1 or more in both themes", () => {
+    const toLinear = (channel: number): number =>
+      channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+    const fromLinear = (channel: number): number =>
+      channel <= 0.0031308 ? channel * 12.92 : 1.055 * channel ** (1 / 2.4) - 0.055;
+    const channels = (hex: string): number[] =>
+      [1, 3, 5].map((at) => parseInt(hex.slice(at, at + 2), 16) / 255);
+    const toOklab = (hex: string): number[] => {
+      const [r, g, b] = channels(hex).map(toLinear);
+      const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+      const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+      const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+      return [
+        0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+        1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+        0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+      ];
+    };
+    const fromOklab = (lab: number[]): string => {
+      const [L, a, b] = lab;
+      const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+      const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+      const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+      return `#${[
+        4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+        -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+        -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+      ]
+        .map((value) =>
+          Math.round(Math.min(1, Math.max(0, fromLinear(value))) * 255)
+            .toString(16)
+            .padStart(2, "0")
+        )
+        .join("")}`;
+    };
+    // color-mix(in oklch, base pct%, white|black) as the palette utilities draw it.
+    const mix = (base: string, pct: number, towards: "white" | "black"): string => {
+      const share = pct / 100;
+      const lab = toOklab(base).map((value) => value * share);
+      return fromOklab([
+        lab[0] + (towards === "white" ? 1 : 0) * (1 - share),
+        lab[1],
+        lab[2],
+      ]);
+    };
+    const luminance = (hex: string): number => {
+      const [r, g, b] = channels(hex).map(toLinear);
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (left: string, right: string): number => {
+      const [low, high] = [luminance(left), luminance(right)].sort((x, y) => x - y);
+      return (high + 0.05) / (low + 0.05);
+    };
+    const palette: Record<string, { base: string; pct: number; towards: "white" | "black" }> = {
+      "primary-100": { base: "#5b2ecc", pct: 20, towards: "white" },
+      "primary-900": { base: "#5b2ecc", pct: 30, towards: "black" },
+      "secondary-light-100": { base: "#2563eb", pct: 20, towards: "white" },
+      "secondary-light-900": { base: "#2563eb", pct: 30, towards: "black" },
+    };
+    const prompt = harnessPromptStudioVariablePopoverTheme.promptMark;
+    const project = harnessPromptStudioVariablePopoverTheme.projectMark;
+    expect(prompt).not.toBe(project);
+    for (const theme of ["light", "dark"] as const) {
+      const prefix = theme === "dark" ? "dark:" : "";
+      for (const slot of [prompt, project]) {
+        const tokens = slot.split(/\s+/).filter(Boolean);
+        const bgToken = tokens.find((token) => token.startsWith(`${prefix}bg-`));
+        const textToken = tokens.find((token) => token.startsWith(`${prefix}text-`));
+        expect(bgToken, `${theme} ${slot} background`).toBeDefined();
+        expect(textToken, `${theme} ${slot} text`).toBeDefined();
+        const bg = palette[bgToken!.slice(`${prefix}bg-`.length)];
+        const ink = palette[textToken!.slice(`${prefix}text-`.length)];
+        expect(bg, `${theme} ${slot} background token`).toBeDefined();
+        expect(ink, `${theme} ${slot} text token`).toBeDefined();
+        const ratio = contrast(
+          mix(bg.base, bg.pct, bg.towards),
+          mix(ink.base, ink.pct, ink.towards)
+        );
+        expect(ratio, `${theme} ${slot}`).toBeGreaterThanOrEqual(4.5);
+      }
+    }
   });
 });

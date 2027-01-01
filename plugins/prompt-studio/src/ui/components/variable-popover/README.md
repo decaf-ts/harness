@@ -6,15 +6,19 @@ names offered while typing `{{` in a block editor.
 ## Consumer API
 
 - Inputs: `variable` (`{ name, scope, value } | null`), `editing` (value turns into a field),
-  `suggestionOpen`, `suggestions` (`{ name, scope }[]`), `saving`, plus the component contract
-  inputs.
+  `suggestionOpen`, `suggestions` (`{ name, scope }[]`), `activeIndex` (offer pointed at by the
+  arrow keys), `saving`, plus the component contract inputs.
 - Outputs: `valueChange` `{ name, scope, value }`, `pickEvent` (chosen name), `closeEvent`.
 
 ## Behaviour contracts
 
 - `variable-extension.ts` builds the CodeMirror 6 extensions on demand (loaded lazily): decorations
-  from the shared `extractTemplateVarSpans` scanner, hover/cursor/click handlers and the `{{`
-  completion. Prompt and project marks use distinct theme classes from `theme.ts`.
+  from the shared `extractTemplateVarSpans` scanner, hover/cursor/click handlers, the `{{`
+  completion and the keymap of the block: ArrowUp/ArrowDown move the highlighted offer, Enter picks
+  it, Escape closes the list, Mod-Enter saves and Shift-Mod-Enter saves and adds a block (all
+  without inserting text).
+- Prompt and project marks use distinct theme classes from `theme.ts` with a `dark:` pair; both
+  pairs contrast at 4.5:1 or more in light and dark (proved in the spec).
 - The prompt scope wins over the project scope for a name in both.
 - Pressing a highlighted variable opens the value field; Save emits `valueChange`.
 

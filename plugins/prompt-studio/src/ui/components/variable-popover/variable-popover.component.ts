@@ -91,6 +91,8 @@ export class DcfHarnessPromptStudioVariablePopoverComponent implements IDecafCom
   readonly suggestionOpen = input(false);
   /** Names offered while typing `{{`. */
   readonly suggestions = input<readonly PromptStudioVariableOffer[]>([]);
+  /** Index of the offer the arrow keys point at. */
+  readonly activeIndex = input(0);
   /** Whether a save is in flight. */
   readonly saving = input(false);
 

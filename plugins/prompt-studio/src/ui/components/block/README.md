@@ -18,7 +18,9 @@ variant bar and text editor (variable highlight, popover and `{{` completion) fo
 - An unnamed block shows `Block#` plus the first 6 characters of its id; the token count and
   header copy use `estimateContent` / the shared scanner with variables resolved.
 - Ctrl/Cmd+Enter emits `saveEvent`; Ctrl/Cmd+Shift+Enter emits `saveAndAddEvent`; leaving the editor
-  with `dirty` emits `saveEvent`.
+  with `dirty` emits `saveEvent`. Both shortcuts are bound in the CodeMirror keymap of the variable
+  extensions (`Mod-Enter`, `Shift-Mod-Enter`), so they never insert a newline; the host keydown
+  listener also ignores events already handled by CodeMirror (`defaultPrevented`).
 - Muting marks the block `data-muted="true"` and adds the faded class; delete asks confirmation in
   a modal first.
 - Do not regress: new variant ids are generated here and passed to the owner, which creates the

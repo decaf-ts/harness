@@ -174,6 +174,8 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   protected readonly suggestionOpen = signal(false);
   /** Names offered while typing `{{`. */
   protected readonly suggestions = signal<readonly PromptStudioVariableOffer[]>([]);
+  /** Index of the offer the arrow keys point at. */
+  protected readonly suggestionActive = signal(0);
   /** Extra CodeMirror extensions, loaded on demand. */
   protected readonly editorExtensions = signal<Extension[]>([]);
 
@@ -220,7 +222,14 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
     suggest: (suggestion: PromptStudioSuggestion | null) => {
       this.suggestionOpen.set(!!suggestion && suggestion.names.length > 0);
       this.suggestions.set(suggestion?.names ?? []);
+      this.suggestionActive.set(suggestion?.active ?? 0);
       if (!suggestion || !suggestion.names.length) this.suggestions.set([]);
+    },
+    save: () => {
+      if (!this.disabled()) this.saveEvent.emit();
+    },
+    saveAndAdd: () => {
+      if (!this.disabled()) this.saveAndAddEvent.emit();
     },
   };
 
@@ -309,6 +318,9 @@ export class DcfHarnessPromptStudioBlockComponent implements IDecafComponent {
   /** Keyboard shortcuts of the block editor. */
   protected handleKeydown(event: KeyboardEvent): void {
     if (this.disabled()) return;
+    // CodeMirror handles its own keymap first (Mod-Enter and Shift-Mod-Enter included)
+    // and marks the event handled; do not run the shortcut a second time.
+    if (event.defaultPrevented) return;
     if (!(event.ctrlKey || event.metaKey) || event.key !== "Enter") return;
     event.preventDefault();
     event.stopPropagation();

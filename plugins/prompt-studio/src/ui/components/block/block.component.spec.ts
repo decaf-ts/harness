@@ -166,17 +166,42 @@ describe("DcfHarnessPromptStudioBlockComponent", () => {
     expect(writeText).toHaveBeenCalledWith("Hello Ana");
   });
 
-  it("[C22] Ctrl/Cmd+Enter and leaving the editor with changes emit a save", async () => {
+  it("[C22] Ctrl/Cmd+Enter and Shift+Mod+Enter in the editor save without inserting a newline", async () => {
+    let saves = 0;
+    let saveAdds = 0;
+    fixture.componentInstance.saveEvent.subscribe(() => (saves += 1));
+    fixture.componentInstance.saveAndAddEvent.subscribe(() => (saveAdds += 1));
+    const view = await waitEditor(host(), "abcdef123456");
+    const before = view.state.doc.toString();
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true, cancelable: true })
+    );
+    expect(saves).toBe(1);
+    expect(view.state.doc.toString()).toBe(before);
+    view.contentDOM.dispatchEvent(
+      new KeyboardEvent("keydown", {
+        key: "Enter",
+        ctrlKey: true,
+        shiftKey: true,
+        bubbles: true,
+        cancelable: true,
+      })
+    );
+    await vi.waitFor(() => expect(saveAdds).toBe(1), 4000);
+    expect(saves).toBe(1);
+    expect(view.state.doc.toString()).toBe(before);
+  });
+
+  it("[C22] leaving the editor emits a save only while dirty", async () => {
     let saves = 0;
     fixture.componentInstance.saveEvent.subscribe(() => (saves += 1));
-    const root = host().querySelector('[data-testid="prompt-studio-block-abcdef123456"]')!;
-    root.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
-    expect(saves).toBe(1);
-    fixture.componentRef.setInput("dirty", true);
-    fixture.detectChanges();
     const view = await waitEditor(host(), "abcdef123456");
     view.contentDOM.dispatchEvent(new FocusEvent("blur"));
-    await vi.waitFor(() => expect(saves).toBe(2), 4000);
+    expect(saves).toBe(0);
+    fixture.componentRef.setInput("dirty", true);
+    fixture.detectChanges();
+    view.contentDOM.dispatchEvent(new FocusEvent("blur"));
+    await vi.waitFor(() => expect(saves).toBe(1), 4000);
   });
 
   it("[C23] Ctrl/Cmd+Shift+Enter saves and adds a new text block after it", async () => {

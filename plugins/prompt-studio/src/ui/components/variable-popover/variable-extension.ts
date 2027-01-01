@@ -22,6 +22,8 @@ export interface PromptStudioSuggestion {
   readonly from: number;
   readonly to: number;
   readonly names: readonly PromptStudioVariableOffer[];
+  /** Index of the offer the arrow keys currently point at. */
+  readonly active: number;
 }
 
 /** What the extensions read and report back to the block component. */
@@ -36,6 +38,10 @@ export interface PromptStudioVariableSource {
   activate(variable: PromptStudioVariableInfo): void;
   /** Offers of names while typing `{{`, or `null` when there is nothing to offer. */
   suggest(suggestion: PromptStudioSuggestion | null): void;
+  /** Ctrl or Cmd + Enter: saves the variant without typing a newline. */
+  save?(): void;
+  /** Ctrl or Cmd + Shift + Enter: saves and adds a text block after this one. */
+  saveAndAdd?(): void;
 }
 
 /** The mounted extensions and the two actions the block component calls into them. */
@@ -72,10 +78,17 @@ export function scopeOfVariable(
 export async function promptStudioVariableExtensions(
   source: PromptStudioVariableSource
 ): Promise<PromptStudioVariableExtensions> {
-  const [{ StateField, StateEffect }, { Decoration, EditorView, ViewPlugin }] =
+  const [{ StateField, StateEffect }, { Decoration, EditorView, ViewPlugin, keymap }] =
     await Promise.all([import("@codemirror/state"), import("@codemirror/view")]);
   const views = new Set<EditorView>();
-  let pending: { view: EditorView; from: number; to: number } | null = null;
+  let pending: {
+    view: EditorView;
+    prefix: string;
+    from: number;
+    to: number;
+    names: readonly PromptStudioVariableOffer[];
+    active: number;
+  } | null = null;
   const refreshEffect = StateEffect.define<null>();
 
   const infoFor = (name: string): PromptStudioVariableInfo =>
@@ -125,9 +138,71 @@ export async function promptStudioVariableExtensions(
     }
   }
 
+  const notify = (): void => {
+    if (!pending || !pending.names.length) {
+      source.suggest(null);
+      return;
+    }
+    source.suggest({
+      prefix: pending.prefix,
+      from: pending.from,
+      to: pending.to,
+      names: pending.names,
+      active: pending.active,
+    });
+  };
+
+  const move = (step: number): boolean => {
+    if (!pending || !pending.names.length) return false;
+    const count = pending.names.length;
+    pending.active = (pending.active + step + count) % count;
+    notify();
+    return true;
+  };
+
+  const closeSuggestion = (): void => {
+    if (!pending) return;
+    pending = null;
+    source.suggest(null);
+  };
+
   const extensions: Extension[] = [
     decorations,
     ViewPlugin.fromClass(Tracker),
+    keymap.of([
+      {
+        key: "Shift-Mod-Enter",
+        run: () => {
+          source.saveAndAdd?.();
+          return true;
+        },
+      },
+      {
+        key: "Mod-Enter",
+        run: () => {
+          source.save?.();
+          return true;
+        },
+      },
+      { key: "ArrowDown", run: () => move(1) },
+      { key: "ArrowUp", run: () => move(-1) },
+      {
+        key: "Enter",
+        run: () => {
+          if (!pending || !pending.names.length) return false;
+          const offer = pending.names[pending.active] ?? pending.names[0];
+          return offer ? accept(offer.name) : false;
+        },
+      },
+      {
+        key: "Escape",
+        run: () => {
+          if (!pending) return false;
+          closeSuggestion();
+          return true;
+        },
+      },
+    ]),
     EditorView.domEventHandlers({
       mousemove: (event: MouseEvent, editor: EditorView) => {
         const position = editor.posAtCoords({ x: event.clientX, y: event.clientY });
@@ -168,10 +243,29 @@ export async function promptStudioVariableExtensions(
       }
       const prefix = open[1] ?? "";
       const names = source.names().filter((offer) => offer.name.startsWith(prefix));
-      pending = { view: update.view, from: line.from + (open.index ?? 0), to: head };
-      source.suggest({ prefix, from: pending.from, to: pending.to, names });
+      pending = {
+        view: update.view,
+        prefix,
+        from: line.from + (open.index ?? 0),
+        to: head,
+        names,
+        active: 0,
+      };
+      notify();
     }),
   ];
+
+  function accept(name: string): boolean {
+    if (!pending) return false;
+    const target = pending;
+    pending = null;
+    source.suggest(null);
+    target.view.dispatch({
+      changes: { from: target.from, to: target.to, insert: `{{${name}}}` },
+      selection: { anchor: target.from + name.length + 4 },
+    });
+    return true;
+  }
 
   return {
     extensions,
@@ -180,16 +274,6 @@ export async function promptStudioVariableExtensions(
         editor.dispatch({ effects: refreshEffect.of(null) });
       }
     },
-    accept(name: string): boolean {
-      if (!pending) return false;
-      const target = pending;
-      pending = null;
-      source.suggest(null);
-      target.view.dispatch({
-        changes: { from: target.from, to: target.to, insert: `{{${name}}}` },
-        selection: { anchor: target.from + name.length + 4 },
-      });
-      return true;
-    },
+    accept,
   };
 }
