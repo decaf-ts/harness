@@ -1,6 +1,6 @@
 # access-tokens proofs
 
-**HEAD**: 5ccb66887
+**HEAD**: 1158d4464
 **Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
 **Shell**: /bin/sh
 **Result**: 14 pass, 0 fail
@@ -27,14 +27,14 @@
 `Run api` - exit 0
 
 ```
- at canActivateFn (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-execution-context.js:250:59)
- at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-execution-context.js:112:37
- at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-proxy.js:6:23
- at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
- at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-explorer.js:311:58
- at AuthController.generateAccountToken (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-explorer.js:268:162)
+stderr | tests/integration/server/account-token.test.ts > account token > answers 503 when the account record cannot be read
+ERROR - Unhandled error on POST /auth/account/token | Unhandled error on POST /auth/account/token - Stack trace:
+Error: [AccountReadError][503] The account record cannot be read
+ at AuthController.generateAccountToken (/home/demerson/development/pdm/harness/src/backend/server/auth/auth.controller.ts:410:39)
+ at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
+ at async file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-execution-context.js:97:48
 
-stderr | tests/integration/server/account-token.test.ts > account token > replaces the account token
+stderr | tests/integration/server/account-token.test.ts > account token > answers 503 when the account record cannot be read
 WARN TaskEngine<fs>.stop - stop method called when task engine was not running
 
 stderr | tests/integration/server/account-token.test.ts > account token > keeps the token across a password change
@@ -112,8 +112,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness
 
  Test Files  2 passed (2)
       Tests  126 passed (126)
-   Start at  22:35:02
-   Duration  3.29s (transform 503ms, setup 215ms, import 596ms, tests 2.62s, environment 0ms)
+   Start at  22:50:38
+   Duration  3.04s (transform 146ms, setup 37ms, import 425ms, tests 2.73s, environment 0ms)
 ```
 
 `npx vitest run tests/integration/server/account-door.test.ts tests/integration/server/account-auth.test.ts` - exit 0
@@ -124,6 +124,6 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness
 
  Test Files  2 passed (2)
       Tests  22 passed (22)
-   Start at  22:35:06
-   Duration  28.60s (transform 3.08s, setup 41ms, import 1.32s, tests 53.71s, environment 0ms)
+   Start at  22:50:41
+   Duration  26.37s (transform 3.17s, setup 33ms, import 1.33s, tests 50.52s, environment 0ms)
 ```
