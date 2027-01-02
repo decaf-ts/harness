@@ -13,6 +13,7 @@ import {
   type PromptStudioSpreadsheetRow,
 } from "../../src/shared/spreadsheet.js";
 import { buildPromptStudioXlsx } from "../../src/backend/services/xlsx.js";
+import { sanitizeEvaluatorUrl } from "../../src/backend/services/PromptExportService.js";
 
 /** Prompt export rows: headers, string cells and a numeric version cell. */
 const PROMPT_ROWS: PromptStudioSpreadsheetRow[] = [
@@ -112,5 +113,39 @@ describe("Prompt Studio export units", () => {
     const sheet = parts["xl/worksheets/sheet1.xml"];
     expect(sheet).toContain("&lt;tag&gt;");
     expect(sheet).toContain("a &amp; b");
+  });
+
+  it("[fix 2] XLSX cells drop characters XML 1.0 forbids and cut text at 32767 characters with a visible marker", () => {
+    const long = "a".repeat(40_000);
+    const sheet = promptStudioWorksheetXml([["bad \uFFFF\uFFFE\u0001\uD800 tail", long]]);
+    expect(sheet).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF\uD800-\uDFFF]/);
+    expect(sheet).toContain(">bad  tail<");
+    const match =
+      /<c r="B1"[^>]*><is><t xml:space="preserve">(.*?)<\/t><\/is><\/c>/.exec(sheet);
+    expect(match).toBeTruthy();
+    expect(match![1].length).toBe(32767);
+    expect(match![1].endsWith("…")).toBe(true);
+    expect(match![1].slice(0, -1)).toBe("a".repeat(32766));
+  });
+
+  it("[fix 8] CSV starts with a byte-order mark and quotes a field holding a semicolon", () => {
+    const csv = promptStudioCsv([
+      ["header", "value"],
+      ["a;b", "x;=HYPERLINK(1)"],
+    ]);
+    expect(csv.startsWith("\uFEFF")).toBe(true);
+    expect(csv.slice(1).split("\n")[1]).toBe('"a;b","x;=HYPERLINK(1)"');
+  });
+
+  it("[fix 9] sanitizeEvaluatorUrl strips credentials, fragment and sensitive query parameters", () => {
+    expect(
+      sanitizeEvaluatorUrl("https://user:pass@example.com/eval?token=abc&mode=fast#frag")
+    ).toBe("https://example.com/eval?mode=fast");
+    expect(sanitizeEvaluatorUrl("https://example.com/eval?mode=fast")).toBe(
+      "https://example.com/eval?mode=fast"
+    );
+    expect(sanitizeEvaluatorUrl("https://example.com/eval?api_key=k&sig=s")).toBe(
+      "https://example.com/eval"
+    );
   });
 });

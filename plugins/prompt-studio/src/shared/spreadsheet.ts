@@ -5,8 +5,12 @@
  * @summary A cell a spreadsheet would read as a formula (`=`, `+`, `-`, `@`, a tab or a carriage
  * return at its start) is written with a leading `'` so it is read as text; a cell not starting
  * with one is unchanged. The XLSX writer is a minimal sheet XML: string cells are text cells
- * (`inlineStr`) and number cells are numeric cells (`<v>` without a type). Zipping the parts is
- * the backend's job (`backend/services/xlsx.ts`), so this module stays framework-free.
+ * (`inlineStr`) and number cells are numeric cells (`<v>` without a type); XML 1.0 illegal
+ * characters (control characters, U+FFFE, U+FFFF, lone surrogates) are dropped and a text longer
+ * than the 32767-character cell limit of Excel is cut with a trailing `…`. CSV starts with a
+ * byte-order mark and quotes a field holding `;`, so a spreadsheet in a `;`-separated locale
+ * keeps it in one cell. Zipping the parts is the backend's job (`backend/services/xlsx.ts`), so
+ * this module stays framework-free.
  */
 
 /** One cell value of an exported table: text, a finite number, or empty. */
@@ -20,6 +24,12 @@ const FORMULA_START = /^[=+\-@\t\r]/;
 
 /** Characters outside the safe file-name alphabet. */
 const UNSAFE_FILE_CHAR = /[^A-Za-z0-9._-]/g;
+
+/** Longest text one XLSX cell may hold (Excel's cell limit). */
+export const PROMPT_STUDIO_XLSX_CELL_MAX = 32767;
+
+/** Visible marker appended to a cell cut at {@link PROMPT_STUDIO_XLSX_CELL_MAX}. */
+export const PROMPT_STUDIO_XLSX_CELL_MARKER = "…";
 
 /**
  * @description Neutralise one text cell for CSV and XLSX so a spreadsheet reads it as text
@@ -76,38 +86,60 @@ export function promptStudioExportFileName(
   return `${promptStudioFileStem(name)}${suffix}-${promptStudioLocalDay(date)}.${extension}`;
 }
 
-/** CSV field: neutralised text, quoted when it holds a comma, a quote or a line break. */
+/** CSV field: neutralised text, quoted when it holds a delimiter, a quote or a line break. */
 function csvField(value: PromptStudioSpreadsheetCell): string {
   if (value === null || value === undefined) return "";
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   const text = neutralizeSpreadsheetCell(String(value));
-  return /[",\n\r]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+  return /[",\n\r;]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
 }
+
+/** Byte-order mark written at the start of a CSV file so editors read accents correctly. */
+const CSV_BOM = "\uFEFF";
 
 /**
  * @description Serialise rows to CSV text
- * @summary One line per row, fields separated by commas, a field quoted when it holds a comma,
- * a quote or a line break (quotes doubled inside); text cells are neutralised so a spreadsheet
- * reads a formula-like text as text, numbers are written as plain decimals.
+ * @summary Starts with a byte-order mark; one line per row, fields separated by commas, a field
+ * quoted when it holds a comma, a semicolon, a quote or a line break (quotes doubled inside); text
+ * cells are neutralised so a spreadsheet reads a formula-like text as text, numbers are written
+ * as plain decimals.
  * @param {readonly PromptStudioSpreadsheetRow[]} rows - the table rows.
- * @return {string} the CSV text, lines separated by `\n`.
+ * @return {string} the CSV text, beginning with a BOM and lines separated by `\n`.
  * @function promptStudioCsv
  */
 export function promptStudioCsv(rows: readonly PromptStudioSpreadsheetRow[]): string {
-  return rows.map((row) => row.map(csvField).join(",")).join("\n");
+  return `${CSV_BOM}${rows.map((row) => row.map(csvField).join(",")).join("\n")}`;
 }
 
-/** XML-escaped text without the control characters XML 1.0 forbids. */
+/** Whether a code point is allowed by XML 1.0 (controls, U+FFFE, U+FFFF and lone surrogates are not). */
+function isXml10CodePoint(code: number): boolean {
+  return (
+    code === 0x09 ||
+    code === 0x0a ||
+    code === 0x0d ||
+    (code >= 0x20 && code <= 0xd7ff) ||
+    (code >= 0xe000 && code <= 0xfffd) ||
+    (code >= 0x10000 && code <= 0x10ffff)
+  );
+}
+
+/** XML-escaped text without the characters XML 1.0 forbids. */
 function xmlText(value: string): string {
   return Array.from(String(value ?? ""))
-    .filter((character) => {
-      const code = character.charCodeAt(0);
-      return code === 0x09 || code === 0x0a || code === 0x0d || code >= 0x20;
-    })
+    .filter((character) => isXml10CodePoint(character.codePointAt(0) as number))
     .join("")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
+}
+
+/** Cut a cell text to the Excel cell limit, keeping the marker visible and never splitting a surrogate pair. */
+function xlsxCellText(value: string): string {
+  if (value.length <= PROMPT_STUDIO_XLSX_CELL_MAX) return value;
+  let cut = value.slice(0, PROMPT_STUDIO_XLSX_CELL_MAX - PROMPT_STUDIO_XLSX_CELL_MARKER.length);
+  const last = cut.charCodeAt(cut.length - 1);
+  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
+  return `${cut}${PROMPT_STUDIO_XLSX_CELL_MARKER}`;
 }
 
 /** XML-escaped attribute value. */
@@ -129,8 +161,9 @@ function columnName(index: number): string {
 /**
  * @description Build the XML of one worksheet of the minimal XLSX writer
  * @summary String cells are written as inline text cells (`t="inlineStr"`) after the cell
- * neutralisation; finite number cells are written as numeric cells (`<v>` without a type);
- * empty cells are left out of the row.
+ * neutralisation; a text longer than 32767 characters is cut with a trailing `…`, and characters
+ * XML 1.0 forbids are dropped. Finite number cells are written as numeric cells (`<v>` without a
+ * type); empty cells are left out of the row.
  * @param {readonly PromptStudioSpreadsheetRow[]} rows - the table rows.
  * @return {string} the `xl/worksheets/sheet1.xml` document.
  * @function promptStudioWorksheetXml
@@ -152,7 +185,7 @@ export function promptStudioWorksheetXml(
         cells.push(`<c r="${reference}"><v>${value}</v></c>`);
         return;
       }
-      const text = xmlText(neutralizeSpreadsheetCell(String(value)));
+      const text = xmlText(xlsxCellText(neutralizeSpreadsheetCell(String(value))));
       cells.push(
         `<c r="${reference}" t="inlineStr"><is><t xml:space="preserve">${text}</t></is></c>`
       );
