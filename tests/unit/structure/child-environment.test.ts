@@ -87,19 +87,22 @@ const ACCEPTED: Readonly<Record<string, Accepted>> = {
     },
     usedBy: {
       endedBeforeReboot: [
-        "src/backend/core/home/harnessHome.ts",
+        "src/backend/core/home/lease.ts",
+        "src/backend/core/home/record.ts",
         "src/backend/core/interaction/InteractionService.ts",
         "src/backend/core/persistence/lockFile.ts",
       ],
       newLockOwner: [
-        "src/backend/core/home/harnessHome.ts",
+        "src/backend/core/home/lease.ts",
+        "src/backend/core/home/record.ts",
         "src/backend/core/interaction/InteractionService.ts",
         "src/backend/core/persistence/lockFile.ts",
         "src/backend/core/persistence/persistenceLock.ts",
         "src/backend/core/workflow/WorkflowService.ts",
       ],
       ownerState: [
-        "src/backend/core/home/harnessHome.ts",
+        "src/backend/core/home/lease.ts",
+        "src/backend/core/home/record.ts",
         "src/backend/core/interaction/InteractionService.ts",
         "src/backend/core/persistence/lockFile.ts",
         "src/backend/core/workflow/WorkflowService.ts",

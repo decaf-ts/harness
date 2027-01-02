@@ -91,6 +91,36 @@ Proof: `npm run build:plugins`
 **C21** - The front-end build exits 0 (AC 8, 10)
 Proof: `(cd src/frontend && npx ng build)`
 
+### Lot 3 - harnessHome
+
+**C22** - `LONG_FILES` in `eslint.max-lines.js` no longer lists `src/backend/core/home/harnessHome.ts`, the 14 files of `home/` have at most 1500 lines, and `npm run lint` exits 0 (AC 15)
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs lines && NODE_OPTIONS=--max-old-space-size=16384 npm run lint`
+
+**C23** - The 32 names exported by `src/backend/core/home/index.ts` at `27af1c326`, types included, are the same set, and no private helper or interface is exported (AC 11)
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs exports`
+
+**C24** - Every one of the 69 moved declarations has the same body, comments, name and export status as at `27af1c326`, but for `export` and formatting; the old `harnessHome.ts` is gone and `home/` holds the plan's files plus `errors.ts` and `locations.ts`, with `index.ts` the only file holding re-exports (AC 15; criterion 4)
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs moved`
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs layout`
+
+**C25** - The 5 harness home tests and `child-environment.test.ts` pass with none skipped and change only in import paths and home file lists (AC 12; AC 14)
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs tests`
+Proof: run home | Test Files 6 passed (6)
+Proof: run home | Tests 123 passed (123)
+
+**C26** - With a stored choice, a pending copy and a missing folder the start acts as before the split (AC 13)
+Proof: run home | Test Files 6 passed (6)
+Proof: run home | Tests 123 passed (123)
+
+**C27** - The split adds no runtime import cycle: `npm run test:circular` exits 0 and the value imports of `home/` are acyclic, with type-only modules imported through `import type` (AC 16)
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs cycles`
+Proof: `npm run test:circular`
+
+**C28** - The lot 3 diff touches only the split target, its importers (import lines and the child-process path text in `folders.test.ts`), `eslint.max-lines.js`, `PARITY.md`, the test files above and the feature artifacts; every changed line outside the split files is an import line, an export line, a home path or a removed `LONG_FILES` entry (plan shape; "moving only")
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape`
+
+Run home: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/unit/core/home/harness-home.test.ts tests/unit/core/home/harness-home-fix2.test.ts tests/unit/cli/config-home.test.ts tests/integration/server/folders.test.ts tests/integration/server/sandbox-protected-home.test.ts tests/unit/structure/child-environment.test.ts --reporter=dot`
+
 Run round-a-unit: `npx vitest run tests/unit/plugins/gen-ui tests/unit/frontend/gen-ui tests/unit/core/workflow tests/unit/server/workflow-triggers.test.ts tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts --reporter=dot`
 Run round-a-integration: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration/core/workflow tests/integration/server/workflow-triggers.test.ts tests/integration/server/genui-actions-assets.test.ts tests/integration/server/genui-engines-first-use.test.ts tests/integration/server/genui-fence-feedback.test.ts tests/integration/server/genui-plugin-boot.test.ts tests/integration/server/genui-plugin-default.test.ts tests/integration/server/genui-plugin-inactive.test.ts tests/integration/server/genui-plugin-v2.test.ts --reporter=dot`
 
@@ -124,6 +154,17 @@ Run round-a-integration: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size
 | round A area test runs (2) | unit C19 · integration C19 | - |
 | round A builds (2) | `build:plugins` C20 · front-end build C21 | - |
 | round A criteria (11) | AC 2 C10 · AC 4 C12 · AC 5 C19 · AC 6 C14 · AC 7 C11 · AC 8 C20 · AC 10 C10 · AC 11 C11 · AC 14 C15 · AC 15 C19 · AC 16 C18 | - |
+| files of lot 3 bounded to 1500 lines (14) | table-driven over all 14, C22 | - |
+| LONG_FILES lines removed in lot 3 (1) | `src/backend/core/home/harnessHome.ts` C22 | - |
+| home entry names (1) | `home/index.ts` C23 | - |
+| private declarations kept out of `home/index.ts` (49) | table-driven over all 49, C23 | - |
+| lot 3 moved declarations (69) | table-driven over all 69, C24 | - |
+| lot 3 new folder files (12) | `constants.ts` C24 · `types.ts` C24 · `interfaces.ts` C24 · `context.ts` C24 · `record.ts` C24 · `lease.ts` C24 · `validate.ts` C24 · `copy.ts` C24 · `state.ts` C24 · `start.ts` C24 · `choose.ts` C24 · `index.ts` C24 | - |
+| harness home tests changed in import paths (5) | `harness-home.test.ts` C25 · `harness-home-fix2.test.ts` C25 · `config-home.test.ts` C25 · `folders.test.ts` C25 · `sandbox-protected-home.test.ts` C25 | - |
+| lockOwner functions named by `child-environment.test.ts` (3) | `endedBeforeReboot` C25 · `newLockOwner` C25 · `ownerState` C25 | - |
+| runtime cycle check of `home/` (1) | `home/` C27 | - |
+| harness home tests (5) | `harness-home.test.ts` C25 · `harness-home-fix2.test.ts` C25 · `config-home.test.ts` C25 · `folders.test.ts` C25 · `sandbox-protected-home.test.ts` C25 | - |
+| lot 3 criteria (6) | AC 11 C23 · AC 12 C25 · AC 13 C26 · AC 14 C25 · AC 15 C22 · AC 16 C27 | - |
 
 ## Swept
 

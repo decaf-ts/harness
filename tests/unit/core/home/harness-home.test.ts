@@ -3,15 +3,11 @@ import { chmod, lstat, mkdir, readlink, readFile, symlink, writeFile } from "nod
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { resolveHarnessHome, setResolvedHarnessHome } from "../../../../src/backend/core/config";
-import {
-  chooseHarnessHome,
-  configureHarnessHomeLocation,
-  defaultHarnessHome,
-  harnessHomeConfigFile,
-  harnessHomeState,
-  resolveHarnessHomeAtStart,
-  type HarnessHomeOptions,
-} from "../../../../src/backend/core/home/harnessHome";
+import { chooseHarnessHome } from "../../../../src/backend/core/home/choose";
+import { configureHarnessHomeLocation, defaultHarnessHome, harnessHomeConfigFile } from "../../../../src/backend/core/home/locations";
+import { harnessHomeState } from "../../../../src/backend/core/home/state";
+import { resolveHarnessHomeAtStart } from "../../../../src/backend/core/home/start";
+import type { HarnessHomeOptions } from "../../../../src/backend/core/home/interfaces";
 import { harnessHomeProtectedPlaces } from "../../../../src/backend/core/home/locations";
 import { HarnessHomeError } from "../../../../src/backend/core/home/errors";
 import { removeDir, tempDir } from "../tools/support";

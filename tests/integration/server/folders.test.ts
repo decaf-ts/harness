@@ -8,7 +8,8 @@ import { Service } from "@decaf-ts/core";
 import { APPROVAL_ACCESS_SERVICE_KEY } from "@decaf-ts/harness-plugin-sdk/shared";
 import { HarnessHomeController } from "../../../src/backend/server/controllers/harness-home.controller";
 import { remoteRouteAllowed } from "../../../src/backend/server/remote/policy";
-import { harnessHomeConfigFile, readHarnessHomeConfig, writeHarnessHomeConfig, configureHarnessHomeLocation } from "../../../src/backend/core/home/harnessHome";
+import { readHarnessHomeConfig, writeHarnessHomeConfig } from "../../../src/backend/core/home/record";
+import { configureHarnessHomeLocation, harnessHomeConfigFile } from "../../../src/backend/core/home/locations";
 import { setResolvedHarnessHome } from "../../../src/backend/core/config";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
 import { removeDir, tempDir, waitFor } from "../../unit/core/tools/support";
@@ -318,7 +319,7 @@ describe("harness server integration: the global folder", () => {
     const script = join(root, "boot-child.mts");
     await writeFile(
       script,
-      `import { resolveHarnessHomeAtStart } from ${JSON.stringify(join(process.cwd(), "src/backend/core/home/harnessHome.ts"))};\n` +
+      `import { resolveHarnessHomeAtStart } from ${JSON.stringify(join(process.cwd(), "src/backend/core/home/start.ts"))};\n` +
         `await resolveHarnessHomeAtStart({ warn: () => undefined });\n`,
       "utf8"
     );

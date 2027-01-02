@@ -16,15 +16,13 @@ import {
 import { dirname, join, relative } from "node:path";
 import { resolveHarnessHome, setResolvedHarnessHome } from "../../../../src/backend/core/config";
 import { newLockOwner } from "../../../../src/backend/core/persistence/lockOwner";
-import {
-  HARNESS_HOME_CONFIG_VERSION,
-  claimHarnessHome,
-  chooseHarnessHome,
-  configureHarnessHomeLocation,
-  harnessHomeState,
-  resolveHarnessHomeAtStart,
-  type HarnessHomeOptions,
-} from "../../../../src/backend/core/home/harnessHome";
+import { HARNESS_HOME_CONFIG_VERSION } from "../../../../src/backend/core/home/constants";
+import { claimHarnessHome } from "../../../../src/backend/core/home/lease";
+import { chooseHarnessHome } from "../../../../src/backend/core/home/choose";
+import { configureHarnessHomeLocation } from "../../../../src/backend/core/home/locations";
+import { harnessHomeState } from "../../../../src/backend/core/home/state";
+import { resolveHarnessHomeAtStart } from "../../../../src/backend/core/home/start";
+import type { HarnessHomeOptions } from "../../../../src/backend/core/home/interfaces";
 import { HarnessHomeError } from "../../../../src/backend/core/home/errors";
 import {
   forbiddenPlaces,

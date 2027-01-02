@@ -3,7 +3,7 @@ import { mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { runCli } from "../../../src/backend/cli";
-import { HARNESS_HOME_CONFIG_VERSION } from "../../../src/backend/core/home/harnessHome";
+import { HARNESS_HOME_CONFIG_VERSION } from "../../../src/backend/core/home/constants";
 import { setResolvedHarnessHome } from "../../../src/backend/core/config";
 import { afterEach, describe, expect, it } from "vitest";
 

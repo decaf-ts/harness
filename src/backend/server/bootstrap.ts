@@ -276,14 +276,11 @@ import {
   resolvePersistenceRoot,
   type HarnessPersistenceAdapter,
 } from "../core/config";
-import {
-  claimHarnessHome,
-  configureHarnessHomeContext,
-  configureHarnessHomeLocation,
-  harnessHomeEnv,
-  resolveHarnessHomeAtStart,
-  type HarnessHomeLease,
-} from "../core/home/harnessHome";
+import { claimHarnessHome } from "../core/home/lease";
+import { configureHarnessHomeContext } from "../core/home/context";
+import { configureHarnessHomeLocation, harnessHomeEnv } from "../core/home/locations";
+import { resolveHarnessHomeAtStart } from "../core/home/start";
+import type { HarnessHomeLease } from "../core/home/interfaces";
 
 /**
  * @description Optional bootstrap overrides

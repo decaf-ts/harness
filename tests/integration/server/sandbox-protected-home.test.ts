@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, symlinkSync } from "n
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
-import { harnessHomeConfigDir } from "../../../src/backend/core/home/harnessHome";
+import { harnessHomeConfigDir } from "../../../src/backend/core/home/locations";
 import type { SandboxPolicyService } from "../../../src/backend/core/tools/SandboxPolicy";
 import type { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { isSandboxData } from "../../../src/backend/core/tools/sandboxWrite";
