@@ -13,6 +13,7 @@ const LAZY = [
   "plugins/gen-ui/src/ui/components/chart/chart.component.ts",
   "plugins/gen-ui/src/ui/components/node/node.component.ts",
   "plugins/usage/src/ui/components/attribution/attribution.component.ts",
+  "plugins/prompt-studio/src/ui/components/dashboard/dashboard.component.ts",
 ];
 
 /**
