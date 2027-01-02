@@ -150,3 +150,7 @@ Not available (this harness exposes no token reporting command).
 ## Known limit after verification
 
 The 64 MB bound is a ceiling: the usable JavaScript heap is about 30 MB (32 MB heap under 120 MB of `RLIMIT_DATA`). Realistic 1 MB inputs pass; a contrived input that expands into hundreds of thousands of objects answers `error`.
+
+## Open: the evaluator does not run with the packaged Bubblewrap
+
+Running the sandbox tests with `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM=/usr/lib/decaf-harness/bwrap` (installed desktop package) fails 23 tests: every run answers `error` with `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The AppArmor profile lacks `capability net_admin`, which the network namespace needs. Criterion 4 is not met for the `deb`. It fails closed. Criteria 2 and 3 (`isolated-vm`) were not tried.
