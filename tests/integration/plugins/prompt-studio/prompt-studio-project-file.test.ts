@@ -232,7 +232,7 @@ describe("Prompt Studio project file", () => {
           },
         ],
         variables: [{ name: "who", scope: "prompt" as const, value: "World" }],
-        refs: `${textVariantId}|${itemIds[0]}`,
+        refs: `${textVariantId}|${textVersionId}|${itemIds[0]}|${itemVersionIds[0]}`,
       },
       {
         id: `completion-export-${randomUUID()}`,
@@ -256,7 +256,7 @@ describe("Prompt Studio project file", () => {
           },
         ],
         variables: [],
-        refs: textVariantId,
+        refs: `${textVariantId}|${textVersionId}`,
       },
     ];
     for (const row of rows) {
@@ -703,7 +703,7 @@ describe("Prompt Studio project file", () => {
       { role: "user", text: "Question: World\n\n[I1]" },
     ]);
     expect(ok.variables).toEqual([{ name: "who", scope: "prompt", value: "World" }]);
-    expect(ok.refs).toBe(`${newVariantId}|${newItemId}`);
+    expect(ok.refs).toBe(`${newVariantId}|${newTextVersionId}|${newItemId}|${newItemVersionId}`);
     const textFragment = ok.fragments.find((fragment: any) => fragment.refId === newVariantId);
     const itemFragment = ok.fragments.find((fragment: any) => fragment.refId === newItemId);
     expect(textFragment).toBeTruthy();
@@ -714,7 +714,21 @@ describe("Prompt Studio project file", () => {
     expect(itemFragment.versionId).toBe(newItemVersionId);
     const bad = list.body.rows.find((row: any) => row.output === "not good");
     expect(bad.rating).toBe("bad");
-    expect(bad.refs).toBe(newVariantId);
+    expect(bad.refs).toBe(`${newVariantId}|${newTextVersionId}`);
+    const byVersion = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${importedPromptId}/completions?limit=100&ref=${newTextVersionId}`
+    );
+    expect(byVersion.status, byVersion.text).toBe(200);
+    expect(byVersion.body.rows.map((row: any) => row.id).sort()).toEqual([...importedIds].sort());
+    const byOldVersion = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${importedPromptId}/completions?limit=100&ref=${textVersionId}`
+    );
+    expect(byOldVersion.status, byOldVersion.text).toBe(200);
+    expect(byOldVersion.body.rows).toHaveLength(0);
     const costService = await libService<any>("harness-cost");
     const costRows = (costService.rows?.() ?? []).map((row: any) => row.id);
     for (const id of importedIds) expect(costRows).not.toContain(id);
@@ -808,5 +822,228 @@ describe("Prompt Studio project file", () => {
       }
     }
     expect(new Set(allIds).size).toBe(allIds.length);
+  });
+
+  it("[fix 3] a failed import write rolls back every row it wrote", async () => {
+    const target = await project("Target fix3");
+    const studio = await libService<any>("harness-prompt-studio");
+    const originalRepo = studio.repo.bind(studio);
+    const versionsBefore = (await studio.select(PromptStudioVersion)).length;
+    studio.repo = (model: any) => {
+      if (model === PromptStudioCompletion || model?.name === "PromptStudioCompletion") {
+        return {
+          create: async () => {
+            throw new Error("simulated write failure");
+          },
+        };
+      }
+      return originalRepo(model);
+    };
+    try {
+      const response = await importProject(target, fileWithCompletions);
+      expect(response.status, response.text).toBe(500);
+    } finally {
+      studio.repo = originalRepo;
+    }
+    await expectEmpty(target);
+    expect((await studio.select(PromptStudioVersion)).length).toBe(versionsBefore);
+    const retry = await importProject(target, fileWithCompletions);
+    expect(retry.status, retry.text.slice(0, 300)).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.body).toHaveLength(1);
+  });
+
+  it("[fix 4] duplicating a prompt with the longest name keeps the name within 200 characters and round-trips", async () => {
+    const source = await project("Target fix4");
+    const created = await api(baseUrl, "POST", `/prompt-studio/projects/${source}/prompts`, {
+      name: "n".repeat(200),
+    });
+    expect(created.status, created.text).toBe(201);
+    const duplicate = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${created.body.id}/duplicate`
+    );
+    expect(duplicate.status, duplicate.text).toBe(201);
+    expect(duplicate.body.name.length).toBeLessThanOrEqual(200);
+    const exported = await exportProject(source);
+    expect(exported.status, exported.text.slice(0, 300)).toBe(200);
+    const target = await project("Target fix4 import");
+    const imported = await importProject(target, JSON.parse(exported.text));
+    expect(imported.status, imported.text).toBe(201);
+    expect(imported.body.prompts).toBe(2);
+  });
+
+  it("[fix 5] import rejects dates out of range, negative tokens or cost and priced rows without cost", async () => {
+    const target = await project("Target fix5");
+    const mutations: Array<[string, (file: any) => void]> = [
+      ["out-of-range date", (file) => (file.completions[0].createdAt = 1e300)],
+      ["negative input tokens", (file) => (file.completions[0].usage.inputTokens = -5000)],
+      ["negative cost", (file) => (file.completions[0].cost = -100)],
+      ["priced without cost", (file) => delete file.completions[0].cost],
+      ["priced without currency", (file) => delete file.completions[0].currency],
+    ];
+    for (const [label, mutate] of mutations) {
+      const file = JSON.parse(JSON.stringify(fileWithCompletions));
+      mutate(file);
+      const response = await importProject(target, file);
+      expect(response.status, `${label}: ${response.text}`).toBe(422);
+      await expectEmpty(target);
+    }
+    const dashboard = await api(baseUrl, "GET", `/prompt-studio/projects/${projectId}/dashboard`);
+    expect(dashboard.status, dashboard.text.slice(0, 200)).toBe(200);
+  });
+
+  it("[fix 9] exported external evaluator URLs drop credentials and sensitive query parameters", async () => {
+    const source = await project("Target fix9");
+    const fixture = await createPrompt(baseUrl, source, "Secret eval");
+    const created = await api(
+      baseUrl,
+      "POST",
+      `/prompt-studio/prompts/${fixture.id}/evaluators`,
+      {
+        name: "Remote check",
+        kind: "external",
+        config: {
+          url: "https://example.com/eval?token=secret-value&mode=fast#frag",
+          timeoutSeconds: 5,
+        },
+      }
+    );
+    expect(created.status, created.text).toBe(201);
+    const exported = await exportProject(source);
+    expect(exported.status, exported.text.slice(0, 300)).toBe(200);
+    const file = JSON.parse(exported.text);
+    const external = file.prompts[0].evaluators.find((row: any) => row.kind === "external");
+    expect(external.config.url).toBe("https://example.com/eval?mode=fast");
+    expect(exported.text).not.toContain("secret-value");
+    expect(exported.text).not.toContain("frag");
+    const target = await project("Target fix9 import");
+    const imported = await importProject(target, file);
+    expect(imported.status, imported.text).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    const evaluators = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${prompts.body[0].id}/evaluators`
+    );
+    const importedExternal = evaluators.body.find((row: any) => row.kind === "external");
+    expect(importedExternal.enabled).toBe(false);
+    expect(importedExternal.config.url).toBe("https://example.com/eval?mode=fast");
+  });
+
+  it("[fix 10] queued and running completions import as interrupted and can be deleted", async () => {
+    const target = await project("Target fix10");
+    const file = JSON.parse(JSON.stringify(fileWithCompletions));
+    file.completions[0].status = "queued";
+    file.completions[1].status = "running";
+    const response = await importProject(target, file);
+    expect(response.status, response.text).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    const list = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${prompts.body[0].id}/completions?limit=100`
+    );
+    expect(list.status, list.text).toBe(200);
+    expect(list.body.rows.map((row: any) => row.status)).toEqual([
+      "interrupted",
+      "interrupted",
+    ]);
+    const cleared = await api(
+      baseUrl,
+      "DELETE",
+      `/prompt-studio/prompts/${prompts.body[0].id}/completions`
+    );
+    expect(cleared.status, cleared.text).toBe(200);
+    expect(cleared.body).toEqual({ deleted: 2 });
+  });
+
+  it("[fix 12] import rejects unknown dataset or item ids and deep nesting", async () => {
+    const target = await project("Target fix12");
+    const other = await project("Other project fix12");
+    const otherDataset = await createDataset(baseUrl, other, { name: "Other" });
+    const otherItem = await addDatasetItem(baseUrl, otherDataset.id, { text: "secret other" });
+    const blockOf = (file: any): any =>
+      file.prompts[0].messages
+        .flatMap((message: any) => message.blocks)
+        .find((block: any) => block.kind === "data");
+    const mutations: Array<[string, (file: any) => void]> = [
+      ["unknown dataset", (file) => (blockOf(file).datasetId = "dataset-unknown")],
+      ["unknown item", (file) => (blockOf(file).activeId = "item-unknown")],
+      [
+        "dataset and item of another project",
+        (file) => {
+          blockOf(file).datasetId = otherDataset.id;
+          blockOf(file).activeId = otherItem.id;
+        },
+      ],
+    ];
+    for (const [label, mutate] of mutations) {
+      const file = JSON.parse(JSON.stringify(fileWithoutCompletions));
+      mutate(file);
+      const response = await importProject(target, file);
+      expect(response.status, `${label}: ${response.text}`).toBe(422);
+      await expectEmpty(target);
+    }
+    const nested = "[".repeat(4400) + "]".repeat(4400);
+    const raw = `{"format":"prompt-studio","version":1,"variables":{},"datasets":[],"prompts":[{"id":"p","name":"n","params":{"x":${nested}},"variables":{},"messages":[],"texts":{},"versions":{},"evaluators":[]}]}`;
+    const deep = await fetch(`${baseUrl}/prompt-studio/projects/${target}/import`, {
+      method: "POST",
+      headers: { ...AUTH, "content-type": "application/json" },
+      body: raw,
+    });
+    expect(deep.status).toBe(422);
+    await expectEmpty(target);
+  });
+
+  it("[fix 12] PATCH of a data block refuses a dataset or item of another project", async () => {
+    const other = await project("Other project patch");
+    const otherDataset = await createDataset(baseUrl, other, { name: "Other" });
+    const otherItem = await addDatasetItem(baseUrl, otherDataset.id, { text: "secret other" });
+    const own = await project("Own project patch");
+    const ownDataset = await createDataset(baseUrl, own, { name: "Own" });
+    const ownItem = await addDatasetItem(baseUrl, ownDataset.id, { text: "own" });
+    const prompt = await createPrompt(baseUrl, own, "Guarded");
+    const current = await readPrompt(baseUrl, prompt.id);
+    const messages = (datasetId: string, activeId: string) => [
+      { role: "system", blocks: [] },
+      {
+        role: "user",
+        blocks: [
+          {
+            id: "text-block",
+            kind: "text",
+            muted: false,
+            activeId: prompt.variantId,
+            variants: [{ id: prompt.variantId }],
+          },
+          { id: "data-block", kind: "data", datasetId, muted: false, activeId, variants: [] },
+        ],
+      },
+    ];
+    const foreignDataset = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${prompt.id}`, {
+      revision: current.revision,
+      messages: messages(otherDataset.id, otherItem.id),
+    });
+    expect(foreignDataset.status, foreignDataset.text).toBe(400);
+    const foreignItem = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${prompt.id}`, {
+      revision: current.revision,
+      messages: messages(ownDataset.id, otherItem.id),
+    });
+    expect(foreignItem.status, foreignItem.text).toBe(400);
+    const untouched = await readPrompt(baseUrl, prompt.id);
+    expect(untouched.messages.flatMap((message: any) => message.blocks)).toHaveLength(1);
+    const accepted = await api(baseUrl, "PATCH", `/prompt-studio/prompts/${prompt.id}`, {
+      revision: current.revision,
+      messages: messages(ownDataset.id, ownItem.id),
+    });
+    expect(accepted.status, accepted.text).toBe(200);
+    const stored = await readPrompt(baseUrl, prompt.id);
+    const dataBlock = stored.messages
+      .flatMap((message: any) => message.blocks)
+      .find((block: any) => block.kind === "data");
+    expect(dataBlock.datasetId).toBe(ownDataset.id);
+    expect(dataBlock.activeId).toBe(ownItem.id);
   });
 });

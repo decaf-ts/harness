@@ -5,7 +5,10 @@
  * version, the variables, every dataset with its items and versions, every prompt with its
  * messages, blocks, variants, texts, versions and evaluators, and every completion when present.
  * Any invalid record answers `422` and writes nothing. Shared validators that raise `400` are
- * mapped to `422` here, since the whole file is what is refused.
+ * mapped to `422` here, since the whole file is what is refused. Times must be real dates, token
+ * counts and costs must be non-negative, a priced completion must carry its cost and currency, a
+ * completion still `queued` or `running` is imported as `interrupted`, data blocks must name a
+ * dataset and items the file defines, and a file nested deeper than the depth limit is refused.
  */
 import type {
   PromptStudioFileCompletion,
@@ -90,9 +93,20 @@ function optionalString(value: unknown, what: string): string | undefined {
   return stringAt(value, what);
 }
 
+/** Largest value a JavaScript `Date` accepts (epoch milliseconds). */
+const MAX_DATE_MS = 8_640_000_000_000_000;
+
+/** Largest nesting depth accepted in a project file record. */
+export const PROMPT_STUDIO_FILE_MAX_DEPTH = 64;
+
 function timeAt(value: unknown, what: string): number {
-  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
-    fail(`${what} must be a non-negative integer`);
+  if (
+    typeof value !== "number" ||
+    !Number.isInteger(value) ||
+    value < 0 ||
+    value > MAX_DATE_MS
+  ) {
+    fail(`${what} must be a valid time no later than ${MAX_DATE_MS}`);
   }
   return value;
 }
@@ -107,6 +121,28 @@ function integerAt(value: unknown, what: string): number {
     fail(`${what} must be an integer`);
   }
   return value;
+}
+
+function nonNegativeIntegerAt(value: unknown, what: string): number {
+  if (typeof value !== "number" || !Number.isInteger(value) || value < 0) {
+    fail(`${what} must be a non-negative integer`);
+  }
+  return value;
+}
+
+/** Refuse an input nested deeper than {@link PROMPT_STUDIO_FILE_MAX_DEPTH} without recursing. */
+function assertDepth(value: unknown): void {
+  const stack: Array<{ value: unknown; depth: number }> = [{ value, depth: 0 }];
+  while (stack.length) {
+    const { value: current, depth } = stack.pop()!;
+    if (!current || typeof current !== "object") continue;
+    if (depth >= PROMPT_STUDIO_FILE_MAX_DEPTH) {
+      fail(`The project file is nested too deeply (at most ${PROMPT_STUDIO_FILE_MAX_DEPTH} levels)`);
+    }
+    for (const child of Array.isArray(current) ? current : Object.values(current)) {
+      if (child && typeof child === "object") stack.push({ value: child, depth: depth + 1 });
+    }
+  }
 }
 
 /** Run a shared validator, turning its `400` into the `422` of an invalid file record. */
@@ -241,7 +277,12 @@ function validateFileEvaluator(value: unknown, what: string): PromptStudioFileEv
   };
 }
 
-function validateFilePrompt(value: unknown, what: string): PromptStudioFilePrompt {
+function validateFilePrompt(
+  value: unknown,
+  what: string,
+  datasets: ReadonlyMap<string, ReadonlySet<string>>,
+  itemOwner: ReadonlyMap<string, string>
+): PromptStudioFilePrompt {
   const source = objectAt(value, what);
   const id = stringAt(source.id, `${what}.id`, true);
   const name = asFileError(`${what}.name`, () => validateName(source.name, true))!;
@@ -261,6 +302,25 @@ function validateFilePrompt(value: unknown, what: string): PromptStudioFilePromp
   const messages: PromptStudioMessage[] = asFileError(`${what}.messages`, () =>
     validateMessages(source.messages)
   );
+  for (const message of messages) {
+    for (const block of message.blocks ?? []) {
+      if (block.kind !== "data") continue;
+      const items = block.datasetId ? datasets.get(block.datasetId) : undefined;
+      if (!block.datasetId || !items) {
+        fail(`${what}.messages data block "${block.id}" names unknown dataset "${block.datasetId ?? ""}"`);
+      }
+      if (items.size) {
+        if (!items.has(block.activeId)) {
+          fail(`${what}.messages data block "${block.id}" names unknown item "${block.activeId}"`);
+        }
+      } else {
+        const owner = itemOwner.get(block.activeId);
+        if (owner !== undefined && owner !== block.datasetId) {
+          fail(`${what}.messages data block "${block.id}" names an item of another dataset`);
+        }
+      }
+    }
+  }
   const variantIds = new Set<string>();
   for (const message of messages) {
     for (const block of message.blocks ?? []) {
@@ -346,6 +406,13 @@ function validateFileCompletion(
   if (typeof status !== "string" || !COMPLETION_STATUSES.includes(status as PromptStudioCompletionStatus)) {
     fail(`${what}.status must be one of ${COMPLETION_STATUSES.join(", ")}`);
   }
+  // A completion still queued or running in the source installation never resumes here: an
+  // imported one lands `interrupted` like the ones a restart leaves behind.
+  const importedStatus = status as PromptStudioCompletionStatus;
+  const normalizedStatus: PromptStudioCompletionStatus =
+    importedStatus === "queued" || importedStatus === "running"
+      ? "interrupted"
+      : importedStatus;
   const provider = stringAt(source.provider, `${what}.provider`);
   const model = stringAt(source.model, `${what}.model`);
   const answeredModel = optionalString(source.answeredModel, `${what}.answeredModel`);
@@ -409,8 +476,8 @@ function validateFileCompletion(
   let usage: PromptStudioUsage | undefined;
   if (source.usage !== undefined && source.usage !== null) {
     const raw = objectAt(source.usage, `${what}.usage`);
-    const inputTokens = integerAt(raw.inputTokens, `${what}.usage.inputTokens`);
-    const outputTokens = integerAt(raw.outputTokens, `${what}.usage.outputTokens`);
+    const inputTokens = nonNegativeIntegerAt(raw.inputTokens, `${what}.usage.inputTokens`);
+    const outputTokens = nonNegativeIntegerAt(raw.outputTokens, `${what}.usage.outputTokens`);
     usage = { inputTokens, outputTokens };
     for (const key of [
       "totalTokens",
@@ -419,7 +486,7 @@ function validateFileCompletion(
       "reasoningTokens",
     ] as const) {
       if (raw[key] !== undefined) {
-        Object.assign(usage, { [key]: integerAt(raw[key], `${what}.usage.${key}`) });
+        Object.assign(usage, { [key]: nonNegativeIntegerAt(raw[key], `${what}.usage.${key}`) });
       }
     }
     if (raw.serviceTier !== undefined) {
@@ -431,11 +498,18 @@ function validateFileCompletion(
     if (typeof source.cost !== "number" || !Number.isFinite(source.cost)) {
       fail(`${what}.cost must be a finite number`);
     }
+    if (source.cost < 0) fail(`${what}.cost must not be negative`);
     cost = source.cost;
   }
   const currency = optionalString(source.currency, `${what}.currency`);
   if (typeof source.priceKnown !== "boolean") {
     fail(`${what}.priceKnown must be a boolean`);
+  }
+  if (source.priceKnown === true) {
+    if (cost === undefined) fail(`${what}.cost is required when priceKnown is true`);
+    if (!currency || !currency.trim().length) {
+      fail(`${what}.currency is required when priceKnown is true`);
+    }
   }
   const startedAt = optionalTime(source.startedAt, `${what}.startedAt`);
   const durationMs = optionalTime(source.durationMs, `${what}.durationMs`);
@@ -493,7 +567,7 @@ function validateFileCompletion(
     id,
     promptId,
     ...(batchId !== undefined ? { batchId } : {}),
-    status: status as PromptStudioCompletionStatus,
+    status: normalizedStatus,
     provider,
     model,
     ...(answeredModel !== undefined ? { answeredModel } : {}),
@@ -530,6 +604,7 @@ function validateFileCompletion(
  * @function validateProjectFile
  */
 export function validateProjectFile(input: unknown): PromptStudioProjectFile {
+  assertDepth(input);
   const source = objectAt(input, "The project file");
   if (source.format !== PROMPT_STUDIO_FILE_FORMAT) {
     fail(`format must be "${PROMPT_STUDIO_FILE_FORMAT}"`);
@@ -544,9 +619,19 @@ export function validateProjectFile(input: unknown): PromptStudioProjectFile {
   const datasets = source.datasets.map((entry, index) =>
     validateFileDataset(entry, `datasets[${index}]`)
   );
+  const datasetItems = new Map<string, Set<string>>();
+  const itemOwner = new Map<string, string>();
+  for (const dataset of datasets) {
+    const items = datasetItems.get(dataset.id) ?? new Set<string>();
+    for (const item of dataset.items) {
+      items.add(item.id);
+      itemOwner.set(item.id, dataset.id);
+    }
+    datasetItems.set(dataset.id, items);
+  }
   if (!Array.isArray(source.prompts)) fail("prompts must be an array");
   const prompts = source.prompts.map((entry, index) =>
-    validateFilePrompt(entry, `prompts[${index}]`)
+    validateFilePrompt(entry, `prompts[${index}]`, datasetItems, itemOwner)
   );
   const promptIds = new Set(prompts.map((prompt) => prompt.id));
   let completions: PromptStudioFileCompletion[] | undefined;

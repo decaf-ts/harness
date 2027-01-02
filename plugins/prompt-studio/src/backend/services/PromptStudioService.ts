@@ -29,6 +29,7 @@ import {
   PromptStudioValidationError,
 } from "../../shared/errors.js";
 import { maxTemperatureFor, validateParams } from "../../shared/params.js";
+import { assertPromptDataBlockOwners, promptCopyName } from "./promptGuards.js";
 import { PromptStudioCompletion } from "../../shared/models/PromptStudioCompletion.js";
 import { PromptStudioDataset } from "../../shared/models/PromptStudioDataset.js";
 import { PromptStudioEvaluator } from "../../shared/models/PromptStudioEvaluator.js";
@@ -520,6 +521,7 @@ export class PromptStudioService extends Service {
       }
       if (requested.messages !== undefined) {
         next.messages = validateMessages(requested.messages);
+        await assertPromptDataBlockOwners(this, row.projectId, next.messages ?? [], ...ctxArgs);
         changed = true;
       }
       const droppedVariantIds =
@@ -659,7 +661,7 @@ export class PromptStudioService extends Service {
           }),
         })
       );
-      const name = await this.copyName(original.projectId, original.name, ...ctxArgs);
+      const name = await promptCopyName(this, original.projectId, original.name, ...ctxArgs);
       const copy = new PromptStudioPrompt({
         id: `prompt-${identifier()}`,
         projectId: original.projectId,
@@ -708,17 +710,6 @@ export class PromptStudioService extends Service {
       log.info("Duplicated prompt", { from: original.id, to: created.id });
       return this.view(created, ...ctxArgs);
     });
-  }
-
-  private async copyName(projectId: string, base: string, ...args: any[]): Promise<string> {
-    const rows = (await this.select<PromptStudioPrompt>(PromptStudioPrompt, ...args)).filter(
-      (row) => row.projectId === projectId
-    );
-    const taken = new Set(rows.map((row) => row.name.trim().toLowerCase()));
-    for (let n = 1; ; n += 1) {
-      const candidate = `${base} copy${n === 1 ? "" : ` ${n}`}`;
-      if (!taken.has(candidate.toLowerCase())) return candidate;
-    }
   }
 
   async deletePrompt(

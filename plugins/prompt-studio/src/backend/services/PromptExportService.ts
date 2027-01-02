@@ -23,6 +23,7 @@ import type {
 import {
   PromptStudioNotFoundError,
   PromptStudioTooLargeError,
+  PromptStudioUnprocessableError,
   PromptStudioValidationError,
 } from "../../shared/errors.js";
 import {
@@ -97,6 +98,65 @@ const XLSX_TYPE = "application/vnd.openxmlformats-officedocument.spreadsheetml.s
 const TEXT_TYPE = "text/plain; charset=utf-8";
 const CSV_TYPE = "text/csv; charset=utf-8";
 const JSON_TYPE = "application/json; charset=utf-8";
+
+/** Query parameter names of a URL that may carry a credential or token. */
+const SENSITIVE_URL_PARAM =
+  /token|secret|passw|pwd|api[-_]?key|credential|signature|session|bearer|^key$|^auth$|^sig$/i;
+
+/**
+ * @description Remove credentials from an external evaluator URL before it is exported
+ * @summary User info, the URL fragment and query parameters whose name names a token, secret,
+ * key, password, credential, signature, session or bearer are removed; every other query
+ * parameter and the path stay, so the evaluator keeps working after an import. A URL with
+ * nothing to strip is returned unchanged.
+ * @param {string} url - the stored evaluator URL.
+ * @return {string} the URL without credentials or sensitive query parameters.
+ * @function sanitizeEvaluatorUrl
+ */
+export function sanitizeEvaluatorUrl(url: string): string {
+  try {
+    const parsed = new URL(url);
+    let changed = false;
+    if (parsed.username || parsed.password) {
+      parsed.username = "";
+      parsed.password = "";
+      changed = true;
+    }
+    for (const name of [...parsed.searchParams.keys()]) {
+      if (SENSITIVE_URL_PARAM.test(name)) {
+        parsed.searchParams.delete(name);
+        changed = true;
+      }
+    }
+    if (parsed.hash) {
+      parsed.hash = "";
+      changed = true;
+    }
+    return changed ? parsed.toString() : url;
+  } catch {
+    return url;
+  }
+}
+
+/** Parsed evaluator config of an external evaluator with its URL stripped of credentials. */
+function sanitizedEvaluatorConfig(parsed: unknown): unknown {
+  if (!isPlainObject(parsed) || typeof parsed["url"] !== "string") return parsed ?? {};
+  return { ...parsed, url: sanitizeEvaluatorUrl(parsed["url"]) };
+}
+
+/** One evaluator version row of an external evaluator, its config URL stripped of credentials. */
+function sanitizedEvaluatorVersion(version: PromptStudioFileVersion): PromptStudioFileVersion {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(version.body ?? "");
+  } catch {
+    return version;
+  }
+  if (!isPlainObject(parsed) || typeof parsed["url"] !== "string") return version;
+  const url = sanitizeEvaluatorUrl(parsed["url"]);
+  if (url === parsed["url"]) return version;
+  return { ...version, body: JSON.stringify({ ...parsed, url }) };
+}
 
 function textFile(filename: string, contentType: string, text: string): PromptStudioExportFile {
   return { filename, contentType, bytes: Buffer.from(text, "utf8") };
@@ -434,8 +494,10 @@ export class PromptExportService extends Service {
         order: row.order ?? 0,
         ...(typeof row.createdAt === "number" ? { createdAt: row.createdAt } : {}),
         ...(typeof row.updatedAt === "number" ? { updatedAt: row.updatedAt } : {}),
-        config: parsed ?? {},
-        versions,
+        config:
+          row.kind === "external" ? sanitizedEvaluatorConfig(parsed) : (parsed ?? {}),
+        versions:
+          row.kind === "external" ? versions.map(sanitizedEvaluatorVersion) : versions,
       };
     });
   }
@@ -728,7 +790,16 @@ export class PromptExportService extends Service {
   ): Promise<PromptStudioImportResult> {
     await this.logCtx(args, "importProject", true);
     const source = this.jsonBody(body);
-    if (Buffer.byteLength(JSON.stringify(source), "utf8") > PROMPT_STUDIO_FILE_MAX_BYTES) {
+    let serialized: string;
+    try {
+      serialized = JSON.stringify(source);
+    } catch (error) {
+      if (error instanceof RangeError) {
+        throw new PromptStudioUnprocessableError("The project file is nested too deeply");
+      }
+      throw error;
+    }
+    if (Buffer.byteLength(serialized, "utf8") > PROMPT_STUDIO_FILE_MAX_BYTES) {
       throw new PromptStudioTooLargeError("The project file must be at most 20 MB");
     }
     const studio = this.studio();
@@ -737,13 +808,65 @@ export class PromptExportService extends Service {
     return studio.withProjectQueue(projectId, () => this.writeImportedFile(studio, projectId, file));
   }
 
-  /** Write a validated project file into the project; runs inside the project queue. */
+  /** Write a validated project file into the project; runs inside the project queue and rolls back on failure. */
   private async writeImportedFile(
     studio: PromptStudioService,
     projectId: string,
     file: PromptStudioProjectFile
   ): Promise<PromptStudioImportResult> {
     const now = Date.now();
+    const existing = await studio.readRow<PromptStudioProject>(PromptStudioProject, projectId);
+    const written: Array<{ model: any; id: string }> = [];
+    try {
+      return await this.writeImportedRecords(studio, projectId, file, now, written);
+    } catch (error) {
+      await this.rollbackImported(
+        studio,
+        projectId,
+        written,
+        existing,
+        existing?.variables ? cloneJson(existing.variables) : undefined,
+        now
+      );
+      throw error;
+    }
+  }
+
+  /** Delete every row a failed import wrote and restore the project variables it changed. */
+  private async rollbackImported(
+    studio: PromptStudioService,
+    projectId: string,
+    written: ReadonlyArray<{ model: any; id: string }>,
+    existing: PromptStudioProject | undefined,
+    previousVariables: Record<string, string> | undefined,
+    now: number
+  ): Promise<void> {
+    for (const entry of [...written].reverse()) {
+      try {
+        await studio.deleteRow(entry.model, entry.id);
+      } catch {
+        // Best effort: the original error is what the caller sees.
+      }
+    }
+    try {
+      if (existing) {
+        await this.writeProjectVariables(studio, projectId, previousVariables ?? {}, now);
+      } else {
+        await studio.deleteRow(PromptStudioProject, projectId);
+      }
+    } catch {
+      // Best effort: the original error is what the caller sees.
+    }
+  }
+
+  /** Write the validated records under new ids; every created row is recorded in `written` for rollback. */
+  private async writeImportedRecords(
+    studio: PromptStudioService,
+    projectId: string,
+    file: PromptStudioProjectFile,
+    now: number,
+    written: Array<{ model: any; id: string }>
+  ): Promise<PromptStudioImportResult> {
     const storedVariables = await studio.projectVariables(projectId);
     const nextVariables: Record<string, string> = cloneJson(storedVariables ?? {});
     const keptVariables: string[] = [];
@@ -776,6 +899,7 @@ export class PromptExportService extends Service {
           updatedAt: dataset.updatedAt ?? now,
         })
       );
+      written.push({ model: PromptStudioDataset, id: datasetId });
       for (const item of dataset.items) {
         const itemId = `item-${randomUUID()}`;
         itemMap.set(item.id, itemId);
@@ -789,9 +913,10 @@ export class PromptExportService extends Service {
             updatedAt: item.updatedAt ?? now,
           })
         );
+        written.push({ model: PromptStudioItem, id: itemId });
         const versions = item.versions.length ? item.versions : [{ number: 1, body: "" }];
         for (const version of versions) {
-          await this.writeVersionRow(studio, itemId, version, now, versionMap);
+          await this.writeVersionRow(studio, itemId, version, now, versionMap, written);
         }
         items += 1;
       }
@@ -819,14 +944,14 @@ export class PromptExportService extends Service {
           });
           const activeId =
             block.kind === "data"
-              ? itemMap.get(block.activeId) ?? block.activeId
+              ? itemMap.get(block.activeId) ?? "item-unset"
               : localVariants.get(block.activeId) ?? variants[0]?.id ?? block.activeId;
           return {
             id: blockId,
             ...(block.name !== undefined ? { name: block.name } : {}),
             kind: block.kind,
-            ...(block.datasetId !== undefined
-              ? { datasetId: datasetMap.get(block.datasetId) ?? block.datasetId }
+            ...(block.kind === "data" && block.datasetId !== undefined
+              ? { datasetId: datasetMap.get(block.datasetId) as string }
               : {}),
             muted: block.muted,
             activeId,
@@ -848,7 +973,7 @@ export class PromptExportService extends Service {
                 },
               ];
         for (const version of versions) {
-          await this.writeVersionRow(studio, newVariantId, version, now, versionMap);
+          await this.writeVersionRow(studio, newVariantId, version, now, versionMap, written);
         }
       }
       await studio.repo(PromptStudioPrompt).create(
@@ -867,6 +992,7 @@ export class PromptExportService extends Service {
           updatedAt: prompt.updatedAt ?? now,
         })
       );
+      written.push({ model: PromptStudioPrompt, id: promptId });
       let order = 0;
       for (const evaluator of prompt.evaluators ?? []) {
         const evaluatorId = `evaluator-${randomUUID()}`;
@@ -885,12 +1011,13 @@ export class PromptExportService extends Service {
             updatedAt: evaluator.updatedAt ?? now,
           })
         );
+        written.push({ model: PromptStudioEvaluator, id: evaluatorId });
         const versions =
           evaluator.versions && evaluator.versions.length
             ? evaluator.versions
             : [{ number: 1, body: JSON.stringify(evaluator.config ?? {}) }];
         for (const version of versions) {
-          await this.writeVersionRow(studio, evaluatorId, version, now, versionMap);
+          await this.writeVersionRow(studio, evaluatorId, version, now, versionMap, written);
         }
         evaluators += 1;
         order += 1;
@@ -910,7 +1037,7 @@ export class PromptExportService extends Service {
       return next;
     };
     const remapRef = (id: string): string =>
-      variantMap.get(id) ?? itemMap.get(id) ?? id;
+      variantMap.get(id) ?? itemMap.get(id) ?? versionMap.get(id) ?? orphanVersions.get(id) ?? id;
     let completions = 0;
     for (const completion of file.completions ?? []) {
       const id = `completion-${randomUUID()}`;
@@ -980,6 +1107,7 @@ export class PromptExportService extends Service {
           updatedAt: completion.updatedAt,
         })
       );
+      written.push({ model: PromptStudioCompletion, id });
       completions += 1;
     }
 
@@ -1000,11 +1128,12 @@ export class PromptExportService extends Service {
     ownerId: string,
     version: PromptStudioFileVersion,
     now: number,
-    map: Map<string, string>
+    map: Map<string, string>,
+    written: Array<{ model: any; id: string }>
   ): Promise<PromptStudioVersion> {
     const id = `version-${randomUUID()}`;
     if (version.id) map.set(version.id, id);
-    return studio.repo(PromptStudioVersion).create(
+    const created = await studio.repo(PromptStudioVersion).create(
       new PromptStudioVersion({
         id,
         ownerId,
@@ -1015,6 +1144,8 @@ export class PromptExportService extends Service {
         updatedAt: version.updatedAt ?? now,
       })
     );
+    written.push({ model: PromptStudioVersion, id });
+    return created;
   }
 
   /** Store the variables row of one project; runs inside the project queue. */
