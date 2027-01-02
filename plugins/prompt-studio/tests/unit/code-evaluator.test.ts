@@ -589,6 +589,160 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
   }, 40000);
 
+  it("[C31] stops resizable and growable buffers past 64 MB without relying on watchdog timing", async () => {
+    const service = runner();
+    const attacks: Array<[string, string]> = [
+      [
+        "review snippet",
+        "const b = new ArrayBuffer(1024, { maxByteLength: 100 * 1024 * 1024 }); b.resize(100 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+      ],
+      [
+        "65 MB resize",
+        "const b = new ArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.resize(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+      ],
+      [
+        "65 MB grow",
+        "const b = new SharedArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.grow(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+      ],
+    ];
+    for (const [label, code] of attacks) {
+      const started = Date.now();
+      const outcome = await service.run(code, INPUT);
+      expect(outcome.status, label).toBe("error");
+      expect(outcome.reason, label).toMatch(/64 MB/);
+      expect(Date.now() - started, label).toBeLessThan(5000);
+    }
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+  }, 40000);
+
+  it("[C31] the child peak memory stops the resizable-buffer snippet and 65 MB buffers on the watchdog-only path", async () => {
+    const service = runner();
+    const seams = service as unknown as {
+      prlimitPath?: () => string | undefined;
+      sandboxProgram?: () => string;
+    };
+    seams.prlimitPath = () => undefined;
+    seams.sandboxProgram = () => "/nonexistent/watchdog-bwrap";
+    try {
+      for (const code of [
+        "const b = new ArrayBuffer(1024, { maxByteLength: 100 * 1024 * 1024 }); b.resize(100 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+        "const b = new ArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.resize(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+        "const b = new SharedArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.grow(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
+      ]) {
+        const started = Date.now();
+        const outcome = await service.run(code, INPUT);
+        expect(outcome.status, code).toBe("error");
+        expect(outcome.reason, code).toMatch(/64 MB/);
+        expect(Date.now() - started, code).toBeLessThan(5000);
+      }
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+    } finally {
+      delete seams.prlimitPath;
+      delete seams.sandboxProgram;
+    }
+  }, 40000);
+
+  it("answers error instead of running when the parent memory probe fails", async () => {
+    const service = runner();
+    const seams = service as unknown as {
+      sandboxPid?: (rootPid: number | undefined) => number | undefined;
+      residentBytes?: (pid: number) => Promise<number | undefined>;
+    };
+    try {
+      seams.sandboxPid = () => undefined;
+      const noPid = await service.run("return true;", INPUT);
+      expect(noPid.status).toBe("error");
+      expect(noPid.reason).toMatch(/could not measure its memory/);
+      delete seams.sandboxPid;
+
+      seams.residentBytes = async () => undefined;
+      const noBaseline = await service.run("return true;", INPUT);
+      expect(noBaseline.status).toBe("error");
+      expect(noBaseline.reason).toMatch(/could not measure its memory/);
+      delete seams.residentBytes;
+
+      const real = Object.getPrototypeOf(service).residentBytes as (
+        pid: number
+      ) => Promise<number | undefined>;
+      let calls = 0;
+      seams.residentBytes = async (pid: number) => {
+        calls += 1;
+        return calls === 1 ? real.call(service, pid) : undefined;
+      };
+      const midRun = await service.run(
+        "const end = Date.now() + 300; while (Date.now() < end) {} return true;",
+        INPUT
+      );
+      expect(midRun.status).toBe("error");
+      expect(midRun.reason).toMatch(/could not measure its memory/);
+      delete seams.residentBytes;
+
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+    } finally {
+      delete seams.sandboxPid;
+      delete seams.residentBytes;
+    }
+  }, 30000);
+
+  it("reports no proven isolation before the first run", () => {
+    if (process.platform !== "linux" || !BWRAP_BINARY) return;
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+    const seams = runner() as unknown as { lastIsolation?: unknown };
+    const previousIsolation = seams.lastIsolation;
+    try {
+      delete seams.lastIsolation;
+      process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = BWRAP_BINARY;
+      expect(runner().isolation()).toEqual({
+        bwrap: false,
+        networkIsolated: false,
+      });
+    } finally {
+      if (previousIsolation === undefined) delete seams.lastIsolation;
+      else seams.lastIsolation = previousIsolation;
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+    }
+  });
+
+  it("retries the network namespace cut after activate()", async () => {
+    if (process.platform !== "linux" || !BWRAP_BINARY) return;
+    const dir = tempDir("bwrap-retry");
+    const marker = join(dir, "reject-network");
+    const wrapper = join(dir, "bwrap-flaky.sh");
+    writeFileSync(marker, "1");
+    writeFileSync(
+      wrapper,
+      [
+        "#!/bin/sh",
+        'for arg in "$@"; do',
+        `  if [ "$arg" = "--unshare-net" ] && [ -f ${JSON.stringify(marker)} ]; then`,
+        '    echo "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted" >&2',
+        "    exit 1",
+        "  fi",
+        "done",
+        `exec ${JSON.stringify(BWRAP_BINARY)} "$@"`,
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    const service = runner();
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+    process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = wrapper;
+    try {
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+      expect(service.isolation()).toEqual({ bwrap: true, networkIsolated: false });
+      rmSync(marker, { force: true });
+      service.activate();
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+      expect(service.isolation()).toEqual({ bwrap: true, networkIsolated: true });
+    } finally {
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+      service.activate();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+
   it("the resident-memory watchdog bounds a child without prlimit or Bubblewrap", async () => {
     const service = runner();
     const seams = service as unknown as {

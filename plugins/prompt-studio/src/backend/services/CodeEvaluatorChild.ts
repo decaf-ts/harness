@@ -7,7 +7,11 @@
  * marker, waits for the go line, then creates a V8 isolate bounded to 64 MB, passes only a JSON
  * string into it and runs the body of `function evaluate({ output, variables, sent })` under a
  * 2 s timeout. The answer is a JSON string printed on standard output (`{ ok: true, value }` or
- * `{ ok: false, error }`). The isolate is the security boundary for user code: it has its own
+ * `{ ok: false, error }`) carrying the host-side peak memory measurement (`memory: { peakBytes }`:
+ * `process.resourceUsage().maxRSS` after the run, measured by host code the isolate cannot reach
+ * and without reading `/proc`, which is not mounted inside Bubblewrap; the runner compares it
+ * with the child RSS it measured before the run). The
+ * isolate is the security boundary for user code: it has its own
  * heap, no host objects, no `process`, `require`, `import`, `fetch` or module loader. The runner
  * may wrap this child in Bubblewrap on Linux and under `prlimit`, and watches its resident
  * memory from the parent. Started with an empty environment, `--no-warnings`,
@@ -21,9 +25,11 @@ const WALL_MS = 2000;
 /**
  * V8 isolate heap limit. isolated-vm adds a few MB of V8 bookkeeping to the limit, so 60 MB
  * here makes a check's own allocations stop at the 64 MB door 1 allows: a 40 MB typed array
- * fits and a 64 MB one fails. Resizable/growable buffers and WebAssembly memory are not counted by
- * this isolate limit; `--jitless` removes WebAssembly and `prlimit --data` plus the runner's RSS
- * watchdog bound the whole process.
+ * fits and a 64 MB one fails. Resizable/growable buffers are rejected inside the isolate when their
+ * `maxByteLength` exceeds the 64 MB budget and WebAssembly memory is removed by `--jitless`; in
+ * addition the child reports the process peak resident memory after the run (measured from host
+ * code the isolate cannot reach) and the runner rejects a peak above the pre-run baseline plus
+ * 64 MB, in addition to `prlimit --data` and the parent's RSS watchdog.
  */
 const MEMORY_MB = 60;
 const LIMIT_MB = 64;
@@ -36,6 +42,28 @@ const ISOLATE_SCRIPT = `
 (function () {
   var out;
   try {
+    var LIMIT_BYTES = ${LIMIT_MB} * 1024 * 1024;
+    function guardResizable(name) {
+      var Original = globalThis[name];
+      if (typeof Original !== "function" || typeof Proxy !== "function") return;
+      var Guarded = new Proxy(Original, {
+        construct: function (target, args) {
+          var options = args[1];
+          if (options && typeof options === "object" && "maxByteLength" in options) {
+            var max = options.maxByteLength;
+            if (typeof max !== "number" || !(max <= LIMIT_BYTES)) {
+              throw new RangeError(
+                "Array buffer allocation failed: maxByteLength exceeds the ${LIMIT_MB} MB memory limit"
+              );
+            }
+          }
+          return Reflect.construct(target, args);
+        }
+      });
+      globalThis[name] = Guarded;
+    }
+    guardResizable("ArrayBuffer");
+    guardResizable("SharedArrayBuffer");
     var payload = JSON.parse(globalThis.__payload__);
     var evaluate = eval("(function evaluate({ output, variables, sent }) {\\n" + payload.code + "\\n})");
     var value = evaluate(payload.input);
@@ -73,6 +101,26 @@ function failure(error: unknown): string {
     return `Code execution exceeded the ${LIMIT_MB} MB memory limit`;
   }
   return message || "evaluation failed";
+}
+
+/** Peak resident memory of this process in bytes (`maxRSS` is kilobytes except on macOS). */
+function peakResidentBytes(): number {
+  const raw = process.resourceUsage().maxRSS;
+  return process.platform === "darwin" ? raw : raw * 1024;
+}
+
+/** Adds the host-measured peak memory to an answer envelope after the run. */
+function withMemory(text: string, memory: { peakBytes: number }): string {
+  try {
+    const parsed = JSON.parse(text);
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      (parsed as Record<string, unknown>)["memory"] = memory;
+      return JSON.stringify(parsed);
+    }
+  } catch {
+    // not our JSON envelope; keep the text
+  }
+  return text;
 }
 
 /** Prints the answer and ends the child once the output is flushed. */
@@ -173,9 +221,13 @@ async function main(): Promise<void> {
   } catch (error) {
     out = answer(error, failure(error));
   }
+  // Measured in host code after the check; user code inside the isolate cannot reach process or
+  // this value. `resourceUsage` uses getrusage, so it works without `/proc`.
+  const memory = { peakBytes: peakResidentBytes() };
+  const text = typeof out === "string" ? out : answer(new Error("The check produced no result"));
   // The child ends right after the answer; disposing the isolate after an OOM fill can crash
   // Node 22 with SIGSEGV, so the process exit releases it instead.
-  emit(typeof out === "string" ? out : answer(new Error("The check produced no result")));
+  emit(withMemory(text, memory));
 }
 
 main().catch((error: unknown) => {

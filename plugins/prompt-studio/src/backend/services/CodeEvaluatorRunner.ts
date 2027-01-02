@@ -16,11 +16,18 @@
  * PID/IPC/UTS/cgroup/user namespace view and a network namespace (`--unshare-net`),
  * with `prlimit --data=120 MB --nofile=64` and an unprivileged user namespace. When the network
  * namespace set-up fails (the packaged deb rule needs `capability net_admin` for it), the runner
- * retries Bubblewrap without the network namespace and reports `networkIsolated: false`. Where
+ * retries Bubblewrap without the network namespace and reports `networkIsolated: false`; a
+ * failed network cut is tried again after `activate()`. Where
  * Bubblewrap is not available or cannot start (other platforms, or a failed start), the child
  * runs as isolated-vm alone through `prlimit` on Linux. In every path the parent watches the
  * child's resident memory (baseline captured after readiness, before the code starts) and kills
- * it past the 64 MB budget a check may allocate. Limits of door 1: 2 s wall time, 64 MB of memory
+ * it past the 64 MB budget a check may allocate; when that probe fails the run answers `error`
+ * instead of running without the parent's bound. The child also reports its host-measured peak
+ * resident memory after the check (`process.resourceUsage().maxRSS` against the pre-run RSS),
+ * and the run answers `error` when that peak exceeds the 64 MB budget, so resizable
+ * `ArrayBuffer`s and growable `SharedArrayBuffer`s are caught regardless of watchdog sampling.
+ * `isolation()` reports only what a run proved: before the first run it answers
+ * `{ bwrap: false, networkIsolated: false }`. Limits of door 1: 2 s wall time, 64 MB of memory
  * a check may allocate, 1 MB input, 4 kB reason. The `isolated-vm@6.2.0` and
  * `node-gyp-build@4.8.4` tarballs are installed into `externals` by the host installer when the
  * plugin is turned on and never while it is off. While the install is not ready or after it
@@ -150,11 +157,30 @@ function cutBytes(text: unknown, maxBytes: number): string {
 }
 
 /** Turn the child's answer into the runner outcome of door 1. */
-function classifyResult(parsed: unknown): CodeEvaluatorOutcome {
+function classifyResult(
+  parsed: unknown,
+  baselineBytes: number | undefined
+): CodeEvaluatorOutcome {
   if (!parsed || typeof parsed !== "object") {
     return { status: "error", reason: "The check produced no result" };
   }
   const answer = parsed as Record<string, any>;
+  const memory = answer["memory"];
+  const measured =
+    !!memory &&
+    typeof memory === "object" &&
+    typeof memory["peakBytes"] === "number";
+  if (
+    measured &&
+    baselineBytes !== undefined &&
+    memory["peakBytes"] - baselineBytes >
+      PROMPT_STUDIO_CODE_MEMORY_MB * 1024 * 1024
+  ) {
+    return {
+      status: "error",
+      reason: `Code execution exceeded the ${PROMPT_STUDIO_CODE_MEMORY_MB} MB memory limit`,
+    };
+  }
   if (answer["ok"] !== true) {
     const raw =
       answer["error"] && typeof answer["error"]["message"] === "string"
@@ -166,6 +192,12 @@ function classifyResult(parsed: unknown): CodeEvaluatorOutcome {
     return {
       status: "error",
       reason: cutBytes(message, PROMPT_STUDIO_CODE_REASON_BYTES),
+    };
+  }
+  if (!measured || baselineBytes === undefined) {
+    return {
+      status: "error",
+      reason: "The code sandbox could not measure its memory",
     };
   }
   const value = answer["value"];
@@ -296,6 +328,27 @@ function sandboxProcessPid(rootPid: number | undefined): number | undefined {
   return undefined;
 }
 
+/** Whether a process ended (gone or zombie), used to tell an ended child from a probe failure. */
+function processEnded(pid: number): boolean {
+  if (!pid) return true;
+  if (process.platform === "linux") {
+    try {
+      const stat = readFileSync(`/proc/${pid}/stat`, "utf8");
+      const close = stat.lastIndexOf(")");
+      const state = close >= 0 ? stat.slice(close + 2, close + 3) : "";
+      return state === "Z" || state === "X";
+    } catch (error: unknown) {
+      return (error as NodeJS.ErrnoException | undefined)?.code === "ENOENT";
+    }
+  }
+  try {
+    process.kill(pid, 0);
+    return false;
+  } catch (error: unknown) {
+    return (error as NodeJS.ErrnoException | undefined)?.code === "ESRCH";
+  }
+}
+
 /** Resident memory (RSS) of one process in bytes, `undefined` when it cannot be read. */
 function readResidentBytes(pid: number): Promise<number | undefined> {
   if (process.platform === "linux") {
@@ -402,22 +455,13 @@ export class CodeEvaluatorRunner extends Service {
 
   /**
    * @description How the runner confines a code check on this server
-   * @return {PromptStudioCodeSandboxView} whether Bubblewrap runs the child and whether the child
-   * has its own network namespace; before the first run it reports what the platform and the
-   * sandbox program allow.
+   * @return {PromptStudioCodeSandboxView} whether Bubblewrap ran the child and whether the child
+   * had its own network namespace, as proven by the last run; before the first run nothing is
+   * proven yet and it answers `{ bwrap: false, networkIsolated: false }`.
    */
   isolation(): PromptStudioCodeSandboxView {
     if (!this.platformSupported()) return { bwrap: false, networkIsolated: false };
     if (this.lastIsolation) return { ...this.lastIsolation };
-    if (this.isLinux()) {
-      const program = this.sandboxProgram();
-      if (programAvailable(program)) {
-        return {
-          bwrap: true,
-          networkIsolated: !this.networkCutUnsupported.has(program),
-        };
-      }
-    }
     return { bwrap: false, networkIsolated: false };
   }
 
@@ -435,6 +479,16 @@ export class CodeEvaluatorRunner extends Service {
   protected prlimitPath(): string | undefined {
     if (process.platform !== "linux") return undefined;
     return SANDBOX_RLIMIT_CANDIDATES.find((path) => existsSync(path));
+  }
+
+  /** Host pid of the Node sandbox process under `rootPid` (test seam). */
+  protected sandboxPid(rootPid: number | undefined): number | undefined {
+    return sandboxProcessPid(rootPid);
+  }
+
+  /** Resident memory (RSS) of one process in bytes (test seam). */
+  protected residentBytes(pid: number): Promise<number | undefined> {
+    return readResidentBytes(pid);
   }
 
   private isLinux(): boolean {
@@ -462,6 +516,9 @@ export class CodeEvaluatorRunner extends Service {
   /** Prepare the runner when the plugin registers; retries a failed install once. */
   activate(): void {
     this.stopped = false;
+    // A failed network cut is retried after the plugin is re-activated, so a transient start
+    // failure or a host fix does not leave every later run without the network namespace.
+    this.networkCutUnsupported.clear();
     if (this.installer) void this.ensureInstalled(this.installer);
   }
 
@@ -774,6 +831,7 @@ export class CodeEvaluatorRunner extends Service {
       let nodePid: number | undefined;
       let watchdog: ReturnType<typeof setInterval> | undefined;
       let polling = false;
+      let probeFailures = 0;
       let child: ChildProcess;
       try {
         child = spawn(command, args, {
@@ -829,20 +887,49 @@ export class CodeEvaluatorRunner extends Service {
         });
       }, PROMPT_STUDIO_CODE_WALL_MS);
 
+      const failProbe = (): void => {
+        if (done) return;
+        this.killChild(child);
+        finishOutcome({
+          status: "error",
+          reason: "The code sandbox could not measure its memory",
+        });
+      };
+
       const tick = async (): Promise<void> => {
         if (done || polling) return;
         polling = true;
         try {
-          nodePid = nodePid ?? sandboxProcessPid(child.pid);
+          nodePid = nodePid ?? this.sandboxPid(child.pid);
           if (nodePid !== undefined) this.childNodePids.set(child, nodePid);
-          if (nodePid === undefined) return;
-          const rss = await readResidentBytes(nodePid);
-          if (done || rss === undefined) return;
-          if (baseline === undefined) {
-            baseline = rss;
+          if (nodePid === undefined) {
+            if (
+              child.exitCode !== null ||
+              child.signalCode !== null ||
+              (child.pid !== undefined && processEnded(child.pid))
+            ) {
+              return;
+            }
+            probeFailures += 1;
+            if (probeFailures >= 3) failProbe();
             return;
           }
-          if (rss - baseline > PROMPT_STUDIO_CODE_MEMORY_MB * 1024 * 1024) {
+          const rss = await this.residentBytes(nodePid);
+          if (done) return;
+          if (rss === undefined) {
+            // An ended child answers through its close event; a live child whose RSS cannot be
+            // read is retried for a few ticks (a process leaving its mm during exit briefly has
+            // no VmRSS) and then stops the run instead of losing its parent bound.
+            if (processEnded(nodePid)) return;
+            probeFailures += 1;
+            if (probeFailures >= 3) failProbe();
+            return;
+          }
+          probeFailures = 0;
+          if (
+            baseline !== undefined &&
+            rss - baseline > PROMPT_STUDIO_CODE_MEMORY_MB * 1024 * 1024
+          ) {
             this.killChild(child);
             finishOutcome({
               status: "error",
@@ -855,10 +942,17 @@ export class CodeEvaluatorRunner extends Service {
       };
 
       const beginRun = async (): Promise<void> => {
-        nodePid = sandboxProcessPid(child.pid);
-        if (nodePid !== undefined) this.childNodePids.set(child, nodePid);
-        if (nodePid !== undefined) baseline = await readResidentBytes(nodePid);
+        const pid = this.sandboxPid(child.pid);
+        if (pid !== undefined) this.childNodePids.set(child, pid);
+        const rss = pid === undefined ? undefined : await this.residentBytes(pid);
         if (done) return;
+        if (pid === undefined || rss === undefined) {
+          // Never send the go line without a parent memory bound.
+          failProbe();
+          return;
+        }
+        nodePid = pid;
+        baseline = rss;
         try {
           child.stdin?.write("\n");
         } catch {
@@ -899,7 +993,7 @@ export class CodeEvaluatorRunner extends Service {
         const text = stdout.trim();
         if (text) {
           try {
-            finishOutcome(classifyResult(JSON.parse(text)));
+            finishOutcome(classifyResult(JSON.parse(text), baseline));
           } catch {
             finishOutcome({
               status: "error",

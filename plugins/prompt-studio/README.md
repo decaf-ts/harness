@@ -147,8 +147,10 @@ the reason and never falls back to `node:vm` or the server process.
   level, and `GET /prompt-studio/code-sandbox` reports `networkIsolated: false`; the evaluator
   form and evaluator list show the English/Portuguese notice
   `harness.promptStudio.evaluators.codeNetworkNotice` ("Network is not isolated..." / "A rede não
-  está isolada..."). The AppArmor rule change is a deduction from that deb error and has not
-  been tested against an installed deb.
+  está isolada..."). `activate()` clears the failed-cut mark so the network namespace is tried
+  again after the plugin is re-activated, and `isolation()` reports only what a run proved:
+  before the first run it answers `{ bwrap: false, networkIsolated: false }`. The AppArmor rule
+  change is a deduction from that deb error and has not been tested against an installed deb.
 - **Bubblewrap unavailable or cannot start (other platforms, or a failed start).** The child runs
   as isolated-vm alone: directly with the same Node flags (empty environment, `--permission`,
   `--allow-addons`, real sandbox folder allowed), through `prlimit` on Linux when present. The
@@ -157,26 +159,35 @@ the reason and never falls back to `node:vm` or the server process.
   `{ bwrap: false, networkIsolated: false }`.
 - **Memory cap in every path.** The isolate `memoryLimit` alone does not count
   WebAssembly.Memory, resizable `ArrayBuffer` (`maxByteLength` + `resize`) or growable
-  `SharedArrayBuffer` (`grow`); user code reached 874 MB child RSS and answered `passed` before
-  the review round. Now `--jitless` removes WebAssembly (and keeps the Node baseline small enough
-  for the data limit), `prlimit --data=120 MB --nofile=64` stops resizable/growable buffers and
-  typed arrays on Linux, and the parent runs a resident-memory watchdog in every path: the child
-  prints a readiness line after preparing the isolate and waits for the parent's go line; the
-  parent reads the child's RSS as the baseline and kills it past 64 MB while the check runs
-  (`/proc/<pid>/status` on Linux, `ps` on macOS/BSD, `powershell` on Windows). 40 MB typed
-  arrays pass; 64 MB typed arrays, 64/80 MB `ArrayBuffer`s, resizable and growable 200 MB fills
-  and WebAssembly attempts answer `error`.
+  `SharedArrayBuffer` (`grow`). `--jitless` removes WebAssembly; inside the isolate the
+  `ArrayBuffer` and `SharedArrayBuffer` constructors reject a `maxByteLength` over the 64 MB
+  budget before allocating (so the reviewer's 100 MB resizable snippet and 65 MB resize/grow
+  sizes answer `error` on both the Bubblewrap+`prlimit` and the watchdog-only paths regardless of
+  timing); `prlimit --data=120 MB --nofile=64` remains on Linux. After the check the child
+  reports its host-measured peak resident memory (`process.resourceUsage().maxRSS`, getrusage
+  without `/proc`) and the parent fails the run when that peak exceeds its pre-run RSS baseline
+  plus 64 MB, independent of watchdog sampling. The parent also runs a resident-memory watchdog:
+  the child prints a readiness line after preparing the isolate and waits for the parent's go
+  line; the parent reads the child's RSS as the baseline and kills it past 64 MB while the check
+  runs (`/proc/<pid>/status` on Linux, `ps` on macOS/BSD, `powershell` on Windows). When that
+  parent probe fails, the run answers `error` (`could not measure its memory`) and never starts
+  or continues the check without the bound. 40 MB typed arrays pass; 64 MB typed arrays,
+  64/80 MB `ArrayBuffer`s, resizable and growable fills and WebAssembly attempts answer `error`.
 
 The probe route `GET /prompt-studio/code-sandbox` returns `{ bwrap, networkIsolated }` for the
-screen; before the first run it reports what the platform and configured Bubblewrap allow.
+screen; it reports only what a run proved, so before the first run it answers
+`{ bwrap: false, networkIsolated: false }`, and the evaluator list re-reads it whenever its
+evaluators change so the notice follows a later code run.
 
 ### Tests and what is not verified
 
 Tests use the real `isolated-vm` installed by the real installer into a temporary harness home;
 without network the install ends `failed` and the code evaluator tests fail with that install
 error (nothing is skipped or faked). `plugins/prompt-studio/tests/unit/code-evaluator.test.ts`
-covers both sandbox paths, the network-cut fallback, the watchdog-only path, the symlinked
-folder, the three memory allocation kinds, parameter reassignment, the `import('x').catch(...)`
+covers both sandbox paths, the network-cut fallback and its retry after `activate()`, the
+unproven isolation before the first run, the watchdog-only path, probe failure, the symlinked
+folder, the memory allocation kinds (the reviewer's resizable-buffer snippet and 65 MB sizes on
+both paths), parameter reassignment, the `import('x').catch(...)`
 escape (which fails under `node:vm`), install retry rules and the platform guard; the
 integration suites cover the runner route and completion flow. Not verified: the packed desktop
 `deb` build and run (not run this round and no earlier packed result exists), the AppArmor

@@ -296,7 +296,9 @@ environment, `--no-warnings`, `--no-node-snapshot`, `--jitless`, `--permission -
 security boundary for user code: only JSON strings cross into it, no host objects, `process`,
 `require`, `import`, `fetch`, module loader or file system, `memoryLimit` 60 MB (user
 allocations stop at 64 MB, typed arrays included; the evaluate parameters stay mutable
-bindings), and the parent kills the child after 2 s wall time. `node:vm` is never used.
+bindings), a `maxByteLength` over the 64 MB budget on resizable `ArrayBuffer` or growable
+`SharedArrayBuffer` is rejected inside the isolate before allocation, and the parent kills the
+child after 2 s wall time. `node:vm` is never used.
 
 On Linux the child runs inside Bubblewrap (`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` >
 `SANDBOX_BWRAP__PROGRAM` > `bwrap`) when available: read-only mounts of Node, its libraries, the
@@ -306,16 +308,20 @@ namespace set-up fails (the packaged deb AppArmor rule needs `capability net_adm
 `decaf-harness-bwrap` program profile; the stacked child profile keeps `deny capability`), the
 runner retries Bubblewrap without the network namespace and `GET /prompt-studio/code-sandbox`
 reports `networkIsolated: false`, which `evaluator-form` and `evaluator-list` show with
-`harness.promptStudio.evaluators.codeNetworkNotice` in English and Portuguese. Where
+`harness.promptStudio.evaluators.codeNetworkNotice` in English and Portuguese; `activate()`
+forgets a failed network cut so it is tried again. `isolation()` reports only what a run proved:
+before the first run it answers `{ bwrap: false, networkIsolated: false }`. Where
 Bubblewrap is unavailable or cannot start (other platforms, or a failed start), the child runs
 as isolated-vm alone (through `prlimit` on Linux when present). Every path runs a parent
 resident-memory watchdog (baseline read after the readiness handshake, before the check starts,
-kills past baseline + 64 MB) because the isolate limit alone did not bound
-WebAssembly.Memory, resizable `ArrayBuffer` or growable `SharedArrayBuffer`; `--jitless` also
-removes WebAssembly. Limits: 2 s wall time, 64 MB of memory a check may allocate, 1 MB input
-JSON, 4096-byte reason (cut byte-wise); `true`/`false` or `{ passed }` map to
-`passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot start is `error` and
-never runs in the server process.
+kills past baseline + 64 MB); when that probe fails the run answers `error` without sending the
+go line (or kills the child if it fails mid-run), never silently without the bound. After the
+check the child also reports its host-measured peak resident memory (`process.resourceUsage()
+.maxRSS`, getrusage without `/proc`), which the runner compares with its pre-run baseline and
+rejects past 64 MB, independent of watchdog sampling. Limits: 2 s wall time, 64 MB of memory a
+check may allocate, 1 MB input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or
+`{ passed }` map to `passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot
+start is `error` and never runs in the server process.
 
 `isolated-vm@6.2.0` and its only dependency `node-gyp-build@4.8.4` are pinned npm tarballs
 checked by SHA-512 in `backend/install/plans.ts` (`prompt-studio.code-sandbox`, folder

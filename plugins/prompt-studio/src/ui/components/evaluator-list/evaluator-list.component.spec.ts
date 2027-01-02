@@ -146,6 +146,38 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     ).toContain("Network is not isolated");
   });
 
+  it("refreshes the sandbox isolation when the list changes so the notice follows a later code run", async () => {
+    const row = (): PromptStudioEvaluatorView =>
+      promptStudioEvaluator({
+        id: "ev-code",
+        promptId: "p1",
+        name: "Code check",
+        kind: "code",
+        config: { code: "return true;" },
+      });
+    transport["codeSandbox"].mockResolvedValue({ bwrap: true, networkIsolated: true });
+    fixture.componentRef.setInput("evaluators", [row()]);
+    fixture.detectChanges();
+    await vi.waitFor(() => expect(transport["codeSandbox"]).toHaveBeenCalled());
+    const host = fixture.nativeElement as HTMLElement;
+    expect(host.querySelector('[data-testid="prompt-studio-code-network-notice"]')).toBeNull();
+    const calls = (transport["codeSandbox"] as unknown as { mock: { calls: unknown[] } }).mock
+      .calls.length;
+
+    transport["codeSandbox"].mockResolvedValue({ bwrap: true, networkIsolated: false });
+    fixture.componentRef.setInput("evaluators", [row()]);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector('[data-testid="prompt-studio-code-network-notice"]')
+      ).not.toBeNull();
+    });
+    expect(
+      (transport["codeSandbox"] as unknown as { mock: { calls: unknown[] } }).mock.calls.length
+    ).toBeGreaterThan(calls);
+  });
+
   it("[C14] Edit reopens the form after keeping the typed edits from the X and after discarding", async () => {
     const evaluator = promptStudioEvaluator({
       id: "ev-1",

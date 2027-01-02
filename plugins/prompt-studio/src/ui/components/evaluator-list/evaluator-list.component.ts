@@ -165,21 +165,30 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     () => this.rows().some((row) => row.kind === "code") && this.codeSandbox()?.networkIsolated === false
   );
 
+  /** Sequence of the last sandbox read so a late answer never replaces a newer one. */
+  private sandboxRequest = 0;
+
   constructor() {
-    void this.loadCodeSandbox();
     effect(() => {
+      this.promptId();
       this.evaluators();
-      untracked(() => this.overrides.set({}));
+      untracked(() => {
+        this.overrides.set({});
+        // Re-read the server's proven isolation on every list change so the notice follows a
+        // code run that started after this tab was opened.
+        void this.loadCodeSandbox();
+      });
     });
   }
 
   /** Loads how the server confines a code check, to warn when the network is not isolated. */
   private async loadCodeSandbox(): Promise<void> {
+    const request = ++this.sandboxRequest;
     try {
       const view = await this.transport.codeSandbox();
-      this.codeSandbox.set(view ?? null);
+      if (request === this.sandboxRequest) this.codeSandbox.set(view ?? null);
     } catch {
-      this.codeSandbox.set(null);
+      if (request === this.sandboxRequest) this.codeSandbox.set(null);
     }
   }
 
