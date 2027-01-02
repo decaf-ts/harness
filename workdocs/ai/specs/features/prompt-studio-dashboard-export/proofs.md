@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-dashboard-export proofs
 
-**HEAD**: beb057de9
+**HEAD**: a4504cfff
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 77 pass, 1 fail
@@ -91,21 +91,21 @@
 `Run ps-dashboard` - exit 0
 
 ```
-INFO [2027-01-02T02:44:23.148Z] MockLlmService.shutdown - Shutting down...
+stdout | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
+INFO [2027-01-02T03:00:00.238Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-INFO [2027-01-02T02:44:23.148Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T03:00:00.238Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C5] completions with priceKnown false are counted apart and add nothing to spend 11ms
  ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C6] answers 404 for an unknown project id 2ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  23:44:20
-   Duration  2.42s (transform 82ms, setup 13ms, import 608ms, tests 1.70s, environment 0ms)
+   Start at  23:59:57
+   Duration  2.40s (transform 79ms, setup 13ms, import 593ms, tests 1.70s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-WARN [2027-01-02T02:44:23.142Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T03:00:00.232Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export` - exit 0
@@ -113,19 +113,19 @@ WARN [2027-01-02T02:44:23.142Z] TaskEngine<ram>.stop - stop method called when t
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T02:44:29.803Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-02T03:00:06.800Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T02:44:29.803Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T03:00:06.801Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
       Tests  29 passed (29)
-   Start at  23:44:23
-   Duration  6.24s (transform 84ms, setup 12ms, import 608ms, tests 5.53s, environment 0ms)
+   Start at  00:00:00
+   Duration  6.15s (transform 87ms, setup 14ms, import 605ms, tests 5.44s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-WARN [2027-01-02T02:44:29.798Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T03:00:06.795Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export-unit` - exit 0
@@ -133,8 +133,8 @@ WARN [2027-01-02T02:44:29.798Z] TaskEngine<ram>.stop - stop method called when t
 ```
 RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio
 
- ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C19] the prompt export sheet is minimal XLSX XML zipped with fflate: strings are text cells and numbers numeric cells 5ms
- ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C26] the completions export sheet uses the same minimal writer: strings are text cells and numbers numeric cells 2ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C19] the prompt export sheet is minimal XLSX XML zipped with fflate: strings are text cells and numbers numeric cells 4ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C26] the completions export sheet uses the same minimal writer: strings are text cells and numbers numeric cells 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C41] CSV and XLSX cells starting with =, +, -, @, a tab or a carriage return get a leading quote; others stay unchanged 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > escapes XML characters in the sheet parts 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [fix 2] XLSX cells drop characters XML 1.0 forbids and cut text at 32767 characters with a visible marker 1ms
@@ -143,14 +143,14 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  7 passed (7)
-   Start at  23:44:30
-   Duration  385ms (transform 94ms, setup 15ms, import 271ms, tests 11ms, environment 0ms)
+   Start at  00:00:07
+   Duration  348ms (transform 80ms, setup 13ms, import 237ms, tests 9ms, environment 0ms)
 ```
 
 `Run ps-project-file` - exit 0
 
 ```
-ERROR [2027-01-02T02:44:34.742Z] - Unhandled error on POST /prompt-studio/projects/6342b8ac-4a47-4b89-a11b-aa60757e757d/import | Unhandled error on POST /prompt-studio/projects/6342b8ac-4a47-4b89-a11b-aa60757e757d/import - Stack trace:
+ERROR [2027-01-02T03:00:11.303Z] - Unhandled error on POST /prompt-studio/projects/d34a74be-752d-43f9-ab43-a0aa3804ceee/import | Unhandled error on POST /prompt-studio/projects/d34a74be-752d-43f9-ab43-a0aa3804ceee/import - Stack trace:
 Error: [InternalError][500] simulated write failure
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:73:29)
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/server/exception-filter.js:137:27)
@@ -164,7 +164,7 @@ Error: [InternalError][500] simulated write failure
  at next (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:305:5)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-project-file.test.ts > Prompt Studio project file
-WARN [2027-01-02T02:44:35.043Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T03:00:11.610Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'` - exit 0
@@ -315,8 +315,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  23:51:22
-   Duration  298ms (transform 14ms, setup 13ms, import 138ms, tests 56ms, environment 0ms)
+   Start at  00:05:50
+   Duration  317ms (transform 16ms, setup 14ms, import 147ms, tests 55ms, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tes` - exit 0
@@ -327,8 +327,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  23:51:23
-   Duration  7.94s (transform 201ms, setup 39ms, import 635ms, tests 10.40s, environment 0ms)
+   Start at  00:05:51
+   Duration  8.31s (transform 162ms, setup 31ms, import 659ms, tests 11.14s, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/dashboard/README.md && test -s plugins/prompt-studio/src/ui/co` - exit 0
