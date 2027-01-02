@@ -34,7 +34,7 @@ export const harnessPromptStudioVariablesTheme = {
   heading: "m-0 text-sm font-medium text-[var(--dcf-harness-fg)]",
   rows: "flex w-full min-w-0 flex-col gap-2",
   row: "flex w-full min-w-0 items-end gap-2",
-  field: "min-w-0 flex-1",
+  field: "min-w-0 flex-1 [&_label]:min-w-0 [&_label]:flex-wrap [&_label]:break-words",
   readOnlyValue: "min-w-0 flex-1 break-words text-sm text-[var(--dcf-harness-fg)]",
   note: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   link: "self-start",

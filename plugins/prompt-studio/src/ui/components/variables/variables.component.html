@@ -10,14 +10,11 @@
       <div [class]="resolvedTheme().rows">
         @for (name of promptNames(); track name) {
           <div [class]="resolvedTheme().row" [attr.data-testid]="'prompt-studio-prompt-variable-' + name">
-            <span class="min-w-0 shrink-0 text-xs text-[var(--dcf-harness-fg-muted)]"
-              >{{ "{{" }}{{ name }}{{ "}}" }}</span
-            >
             <ngx-decaf-input
               [className]="resolvedTheme().field"
               [name]="uid() + '-prompt-' + name"
               type="text"
-              label="harness.promptStudio.variables.value"
+              [label]="('harness.promptStudio.variables.value' | translate) + ' ' + name"
               [value]="valueOf(name)"
               [disabled]="disabled()"
               [attr.data-testid]="'prompt-studio-prompt-variable-input-' + name"

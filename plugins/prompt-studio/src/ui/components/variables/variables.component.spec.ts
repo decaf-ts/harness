@@ -57,6 +57,13 @@ describe("DcfHarnessPromptStudioVariablesComponent", () => {
     expect(promptInput).not.toBeNull();
     expect(promptInput!.value).toBe("Archery");
     expect(promptInput!.disabled).toBe(false);
+    const label = host().querySelector<HTMLLabelElement>(
+      '[data-testid="prompt-studio-prompt-variable-topic"] label'
+    );
+    expect(label?.textContent?.trim()).toBe("Value topic");
+    expect(host().querySelector('[data-testid="prompt-studio-prompt-variable-topic"]')?.textContent).not.toContain(
+      "{{topic}}"
+    );
     expect(host().querySelector('[data-testid="prompt-studio-project-variable-locale"]')?.textContent).toContain(
       "pt-BR"
     );

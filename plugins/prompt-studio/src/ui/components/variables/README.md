@@ -11,7 +11,9 @@ variables, read only, with a link to the project panel.
 ## Behaviour contracts
 
 - Each prompt variable row has a field and Save (`prompt-studio-prompt-variable-save-<name>`);
-  project values are text (no input) and the link emits `openProjectEvent`.
+  the field label is the translated `harness.promptStudio.variables.value` followed by the
+  variable name (`Value company_name`) and wraps on long names, with no separate `{{name}}`
+  span. Project values are text (no input) and the link emits `openProjectEvent`.
 - After a save the server returns the prompt variables synced with the saved texts: a new
   `{{name}}` appears with `""` and an unused one is dropped (see `variables-tab.spec.ts`).
 
