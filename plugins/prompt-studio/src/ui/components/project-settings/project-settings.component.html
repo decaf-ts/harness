@@ -164,6 +164,13 @@
             completions: outcome.result.completions
           } }}
         </p>
+        @if (outcome.result.codeEvaluatorsOff?.length) {
+          <p [class]="resolvedTheme().label" data-testid="prompt-studio-import-code-off">
+            {{ "harness.promptStudio.importProject.codeOff" | translate: {
+              names: outcome.result.codeEvaluatorsOff.join(", ")
+            } }}
+          </p>
+        }
         @if (outcome.kept.length) {
           <p [class]="resolvedTheme().label" data-testid="prompt-studio-import-kept-title">
             {{ "harness.promptStudio.importProject.keptTitle" | translate }}

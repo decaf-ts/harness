@@ -298,7 +298,8 @@
           "time": "Time",
           "external": "External",
           "schema": "Schema",
-          "cost": "Cost"
+          "cost": "Cost",
+          "code": "Code"
         },
         "fields": {
           "mode": "Mode",
@@ -328,7 +329,9 @@
           "url": "URL",
           "timeoutSeconds": "Timeout (seconds)",
           "currency": "Currency",
-          "providerModel": "Provider and model"
+          "providerModel": "Provider and model",
+          "code": "Code",
+          "codePlaceholder": "// Body of function evaluate({ output, variables, sent })"
         },
         "options": {
           "none": "Not set",
@@ -402,11 +405,15 @@
           "format": "valid {format}",
           "time": "time {op} {value} {unit}",
           "cost": "cost {op} {value} {currency}",
-          "external": "POST to {url}"
+          "external": "POST to {url}",
+          "code": "JavaScript check"
         },
         "externalConfirmTitle": "Turn on external evaluator",
         "externalConfirmText": "Turning on \"{name}\" sends completion data to this address:",
-        "externalConfirmAction": "Turn on"
+        "externalConfirmAction": "Turn on",
+        "codeConfirmTitle": "Turn on code evaluator",
+        "codeConfirmText": "Turning on \"{name}\" runs this code in a sandbox when a completion finishes. Review it before turning it on:",
+        "codeConfirmAction": "Turn on"
       },
       "dataset": {
         "title": "Dataset",
@@ -608,7 +615,8 @@
         "resultTitle": "Import result",
         "counts": "Imported {prompts} prompts, {datasets} datasets, {items} items, {variables} variables, {evaluators} evaluators and {completions} completions.",
         "keptTitle": "Variables kept with their stored value:",
-        "keptLine": "{name}: {value}"
+        "keptLine": "{name}: {value}",
+        "codeOff": "Code evaluators imported turned off (review their code before turning them on): {names}"
       }
     }
   }

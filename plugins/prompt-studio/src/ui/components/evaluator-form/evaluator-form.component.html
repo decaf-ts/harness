@@ -511,6 +511,22 @@
             (inputEvent)="setField('cost', 'currency', textOf($event))"
           ></ngx-decaf-input>
         }
+        @case ("code") {
+          <div [class]="resolvedTheme().field" data-testid="prompt-studio-evaluator-field-code">
+            <ngx-decaf-harness-text-editor
+              [value]="draft().config.code.code"
+              [documentId]="codeDocumentId()"
+              path="evaluate.js"
+              [label]="'harness.promptStudio.evaluators.fields.code'"
+              [ariaLabel]="'harness.promptStudio.evaluators.fields.code' | translate"
+              [placeholder]="'harness.promptStudio.evaluators.fields.codePlaceholder' | translate"
+              height="sm"
+              [disabled]="disabled() || saving()"
+              [testId]="'prompt-studio-evaluator-field-code'"
+              (valueChange)="setField('code', 'code', $event)"
+            ></ngx-decaf-harness-text-editor>
+          </div>
+        }
         @case ("external") {
           <ngx-decaf-input
             type="url"

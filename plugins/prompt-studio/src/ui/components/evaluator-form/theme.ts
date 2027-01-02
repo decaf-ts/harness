@@ -164,6 +164,11 @@ export interface IEvaluatorExternalDraft {
   timeoutSeconds: string;
 }
 
+/** Draft of the code evaluator fields. */
+export interface IEvaluatorCodeDraft {
+  code: string;
+}
+
 /** Draft of every kind's configuration. */
 export interface IEvaluatorConfigDraft {
   text: IEvaluatorTextDraft;
@@ -178,6 +183,7 @@ export interface IEvaluatorConfigDraft {
   time: IEvaluatorTimeDraft;
   cost: IEvaluatorCostDraft;
   external: IEvaluatorExternalDraft;
+  code: IEvaluatorCodeDraft;
 }
 
 /** Draft of the whole evaluator form. */
@@ -222,6 +228,7 @@ export function defaultEvaluatorDraft(): IPromptStudioEvaluatorFormDraft {
       time: { maxOp: "<=", maxValue: "5000", minOp: "none", minValue: "", unit: "ms" },
       cost: { maxOp: "<=", maxValue: "", currency: "USD" },
       external: { url: "", timeoutSeconds: "10" },
+      code: { code: "" },
     },
   };
 }

@@ -880,6 +880,7 @@ export function fakePromptStudioTransport(
             items: 0,
             variables: 0,
             evaluators: 0,
+            codeEvaluatorsOff: [],
             completions: 0,
             keptVariables: [],
           }

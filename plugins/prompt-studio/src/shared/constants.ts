@@ -15,6 +15,7 @@ export const PROMPT_STUDIO_UPDATES = "PromptStudio";
 /** Service keys of the plugin. */
 export const PROMPT_STUDIO_SERVICE = "harness-prompt-studio";
 export const PROMPT_STUDIO_RUNS_SERVICE = "harness-prompt-studio-runs";
+export const PROMPT_STUDIO_CODE_RUNNER_SERVICE = "harness-code-evaluator-runner";
 
 /** Limits of Prompt Studio. */
 export const PROMPT_STUDIO_LIMITS = {

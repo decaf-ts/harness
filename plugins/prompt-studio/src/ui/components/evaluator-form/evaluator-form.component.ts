@@ -2,9 +2,12 @@
  * @module harness-prompt-studio/ui/components/evaluator-form
  * @description Add and edit form of a Prompt Studio evaluator.
  * @summary The form asks name, type and description and shows only the fields of the chosen
- * type; the picker offers the twelve kinds (Code arrives with spec 7). Every length bound keeps
- * its own unit. The judge provider and model come from the model picker of the configured
- * providers (API providers only). In edit mode it shows the config version "(vN)" and
+ * type; the picker offers the thirteen kinds, Code included. Choosing Code shows the shared code
+ * editor (`ngx-decaf-harness-text-editor`) with the starting example of the evaluate function
+ * (the body of `function evaluate({ output, variables, sent })`) and keeps the typed code on
+ * leave, reload and a cancelled navigation. Every length bound keeps its own unit. The judge
+ * provider and model come from the model picker of the configured providers (API providers
+ * only). In edit mode it shows the config version "(vN)" and
  * "EXECUTED" or "NOT EXECUTED". Saving sends `baseVersion` and `baseUpdatedAt` (the version and
  * updatedAt the form opened with): a stale tab answers `409`, and the form reloads the head
  * version and updatedAt, keeps the typed values and asks for review instead of overwriting; a
@@ -48,6 +51,7 @@ import {
   DcfHarnessModalComponent,
   HARNESS_PROVIDERS_API,
 } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessChatModelSelectorComponent } from "@decaf-ts/harness-chat/ui";
 import {
   DcfHarnessChatModelFavoritesService,
@@ -60,6 +64,7 @@ import type {
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
 import {
+  PROMPT_STUDIO_CODE_EVALUATOR_EXAMPLE,
   PROMPT_STUDIO_EVALUATOR_KINDS,
   validateEvaluatorConfig,
   type PromptStudioEvaluatorKind,
@@ -214,6 +219,8 @@ function buildConfig(kind: string, config: IEvaluatorConfigDraft): unknown {
       };
     case "external":
       return externalConfigFromDraft(config.external);
+    case "code":
+      return { code: config.code.code };
     default:
       return {};
   }
@@ -340,6 +347,9 @@ function draftFromEvaluator(view: PromptStudioEvaluatorView): IPromptStudioEvalu
         timeoutSeconds: valueText(raw["timeoutSeconds"], "10") || "10",
       };
       break;
+    case "code":
+      draft.config.code = { code: valueText(raw["code"]) };
+      break;
     default:
       break;
   }
@@ -361,6 +371,7 @@ function draftFromEvaluator(view: PromptStudioEvaluatorView): IPromptStudioEvalu
     DcfCheckboxComponent,
     DcfHarnessChatModelSelectorComponent,
     DcfHarnessModalComponent,
+    DcfHarnessTextEditorComponent,
     DcfIconComponent,
     DcfInputFieldComponent,
     DcfSelectComponent,
@@ -477,7 +488,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     () => JSON.stringify(this.draft()) !== this.snapshot()
   );
 
-  /** Type options: the twelve kinds with their translated names. */
+  /** Type options: the thirteen kinds with their translated names. */
   protected readonly kindOptions = computed<ISelectOption[]>(() =>
     KIND_OPTIONS.map((kind) => ({ value: kind, text: promptStudioEvaluatorKindKey(kind) }))
   );
@@ -643,9 +654,22 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
     this.favoritesService.toggle(entry);
   }
 
-  /** Updates the name, description or kind of the draft. */
+  /** Updates the name, description or kind of the draft; choosing Code fills the starting example. */
   protected setBasics(patch: Partial<Pick<IPromptStudioEvaluatorFormDraft, "name" | "description" | "kind">>): void {
-    this.draft.update((current) => ({ ...current, ...patch }));
+    this.draft.update((current) => {
+      const next = { ...current, ...patch };
+      if (
+        patch.kind === "code" &&
+        current.kind !== "code" &&
+        !current.config.code.code.trim().length
+      ) {
+        next.config = {
+          ...current.config,
+          code: { code: PROMPT_STUDIO_CODE_EVALUATOR_EXAMPLE },
+        };
+      }
+      return next;
+    });
   }
 
   /** Updates one field of a kind's configuration draft. */
@@ -701,6 +725,11 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
         config: { ...current.config, judge: { ...current.config.judge, rubric } },
       };
     });
+  }
+
+  /** Document id of the code editor: one per evaluator, recreated with the field cycle. */
+  protected codeDocumentId(): string {
+    return `${this.uid()}-code-${this.evaluator()?.id ?? "new"}-${this.fieldCycles()[0]}`;
   }
 
   /** Accessible label of the remove action of a rubric row. */

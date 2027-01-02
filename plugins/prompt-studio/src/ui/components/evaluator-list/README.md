@@ -39,7 +39,7 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 - **Empty state:** no evaluator draws the explanation (`harness.promptStudio.evaluators.emptyDescription`)
   and the "Add New" button (`harness.promptStudio.evaluators.addNew`); Add New opens
   `ngx-decaf-harness-evaluator-form` in add mode (`open`).
-- **Row (each of the twelve kinds):** kind icon from `PROMPT_STUDIO_EVALUATOR_ICONS` (shared with
+- **Row (each of the thirteen kinds):** kind icon from `PROMPT_STUDIO_EVALUATOR_ICONS` (shared with
   the completion card through `helpers/evaluators.ts`), name, version tag "Version (vN)" of
   `configVersion`, the kind name, the one-line rule from `evaluatorRule(kind, config,
   translate)` in the caller's language (negated text modes use their own grammar and units come
@@ -72,8 +72,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 
 `evaluator-list.component.spec.ts` proves C13 (empty state and Add New opening the form), C14
 (Edit reopens the form after keeping typed edits from the X and after discarding), the stored row
-reload before reopening after a stale `409` and C15 (all twelve kinds with icon, name, "(vN)",
-translated rule, description and a toggle that sends `PATCH` enabled). Run it with:
+reload before reopening after a stale `409`, C15 (all thirteen kinds with icon, name, "(vN)",
+translated rule, description and a toggle that sends `PATCH` enabled) and C26 (an imported code
+evaluator is off; turning it on shows its code, cancel leaves it off and confirm sends
+`PATCH { enabled: true }`). Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'
@@ -84,4 +86,14 @@ npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evalu
 - Turning an external evaluator (`kind === "external"`) on first opens a confirmation modal
   (`prompt-studio-evaluator-external-modal`) showing its URL (`prompt-studio-evaluator-external-url`);
   cancelling sends nothing and reverts the switch; only "Turn on" sends
-  `PATCH { enabled: true }` (C68). Non-external kinds keep the immediate toggle.
+  `PATCH { enabled: true }` (C68).
+
+## Code evaluator confirmation (spec 7)
+
+- Turning a code evaluator (`kind === "code"`) on first opens a confirmation modal
+  (`prompt-studio-evaluator-code-modal`) holding the translated warning
+  (`prompt-studio-evaluator-code-text`) and its code in `ngx-decaf-harness-chat-code-block`
+  (`prompt-studio-evaluator-code`, theme slot `modalCode`); cancelling
+  (`prompt-studio-evaluator-code-cancel`) sends nothing and reverts the switch, confirming
+  (`prompt-studio-evaluator-code-confirm`) sends `PATCH { enabled: true }` (C26). Other kinds keep
+  the immediate toggle.

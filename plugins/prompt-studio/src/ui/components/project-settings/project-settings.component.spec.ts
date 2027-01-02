@@ -242,6 +242,7 @@ describe("Project panel from the side menu", () => {
       variables: 1,
       evaluators: 2,
       completions: 4,
+      codeEvaluatorsOff: [],
       keptVariables: [],
     });
     host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
@@ -279,6 +280,7 @@ describe("Project panel from the side menu", () => {
       variables: 0,
       evaluators: 0,
       completions: 0,
+      codeEvaluatorsOff: [],
       keptVariables: ["shared"],
     });
     transport["getProjectVariables"].mockResolvedValue([{ name: "shared", value: "stored" }]);
@@ -308,7 +310,8 @@ describe("Project panel from the side menu", () => {
         variables: 1,
         evaluators: 2,
         completions: 4,
-        keptVariables: ["shared"],
+        codeEvaluatorsOff: [],
+      keptVariables: ["shared"],
       },
       projectVariables: { default: { shared: "stored" } },
     });

@@ -1,6 +1,6 @@
 /**
  * @module harness-prompt-studio/ui/components/evaluator-form/spec
- * @summary Evaluator form: the twelve kinds with only the chosen type's fields; edit version and
+ * @summary Evaluator form: the thirteen kinds with only the chosen type's fields; edit version and
  * executed mark; unsaved input asks before closing; a stale save keeps the typed values and
  * reloads the head version as the new base.
  */
@@ -14,6 +14,8 @@ import {
 } from "@ngx-translate/core";
 import { en as appEn } from "@harness/testing/catalogs";
 import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
+import { By } from "@angular/platform-browser";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
@@ -54,6 +56,7 @@ const KIND_NAMES = [
   "External",
   "Schema",
   "Cost",
+  "Code",
 ];
 
 const REQUIRED_FIELDS: Record<string, string[]> = {
@@ -69,6 +72,7 @@ const REQUIRED_FIELDS: Record<string, string[]> = {
   external: ["url", "timeoutSeconds"],
   schema: ["requiredKeys"],
   cost: ["max-op", "max-value", "currency"],
+  code: ["code"],
 };
 
 const UNIQUE_FIELDS: Record<string, string> = {
@@ -83,6 +87,7 @@ const UNIQUE_FIELDS: Record<string, string> = {
   external: "url",
   schema: "requiredKeys",
   cost: "currency",
+  code: "code",
 };
 
 describe("DcfHarnessEvaluatorFormComponent", () => {
@@ -166,7 +171,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     host = fixture.nativeElement as HTMLElement;
   });
 
-  it("[C14] asks name, type and description, offers exactly the twelve kinds and shows only the chosen type's fields", async () => {
+  it("[C14] asks name, type and description, offers exactly the thirteen kinds and shows only the chosen type's fields", async () => {
     open();
     expect(field("name")).not.toBeNull();
     expect(field("description")).not.toBeNull();
@@ -181,7 +186,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
       node.textContent?.trim()
     );
     expect(offers).toEqual(KIND_NAMES);
-    expect(offers).not.toContain("Code");
+    expect(offers).toContain("Code");
     document.querySelector<HTMLElement>('[role="option"]')!.click();
     fixture.detectChanges();
 
@@ -198,6 +203,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
       External: "external",
       Schema: "schema",
       Cost: "cost",
+      Code: "code",
     };
     for (const label of KIND_NAMES) {
       await pick("kind", label);
@@ -211,6 +217,73 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
         expect(field(marker), `${label} hides ${other} field ${marker}`).toBeNull();
       }
     }
+  });
+
+  it("[C5] choosing Code shows the shared code editor with the starting example of the evaluate function", async () => {
+    open(null);
+    await pick("kind", "Code");
+    const field = host.querySelector('[data-testid="prompt-studio-evaluator-field-code"]');
+    expect(field).not.toBeNull();
+    const debug = fixture.debugElement.query(By.directive(DcfHarnessTextEditorComponent));
+    expect(debug).not.toBeNull();
+    const editor = debug.componentInstance as DcfHarnessTextEditorComponent;
+    expect(editor.value()).toContain("function evaluate({ output, variables, sent })");
+    expect(editor.path()).toBe("evaluate.js");
+    editor.valueChange.emit("return output === 'ok';");
+    fixture.detectChanges();
+    type("name", "Code check");
+    save().click();
+    await vi.waitFor(() =>
+      expect(transport["createEvaluator"]).toHaveBeenLastCalledWith(
+        "p1",
+        expect.objectContaining({
+          name: "Code check",
+          kind: "code",
+          config: { code: "return output === 'ok';" },
+        })
+      )
+    );
+  });
+
+  it("keeps typed code after Keep editing and a cancelled navigation re-binds the editor to it", async () => {
+    open(
+      promptStudioEvaluator({
+        id: "ev-code",
+        promptId: "p1",
+        kind: "code",
+        config: { code: "return true;" },
+      })
+    );
+    const editor = (): DcfHarnessTextEditorComponent =>
+      fixture.debugElement.query(By.directive(DcfHarnessTextEditorComponent))
+        .componentInstance as DcfHarnessTextEditorComponent;
+    expect(editor().value()).toBe("return true;");
+    editor().valueChange.emit("return output.length > 2;");
+    fixture.detectChanges();
+    const reload = new Event("beforeunload", { cancelable: true });
+    window.dispatchEvent(reload);
+    expect(reload.defaultPrevented).toBe(true);
+    const router = TestBed.inject(Router) as unknown as {
+      _events: { next: (event: unknown) => void };
+    };
+    router._events.next(new NavigationStart(1, "/studio/prompts"));
+    fixture.detectChanges();
+    const leaving = leavePromptStudioGuard(
+      null as never,
+      {} as never,
+      {} as never,
+      {} as never
+    ) as Promise<boolean>;
+    fixture.detectChanges();
+    keepEditing().click();
+    fixture.detectChanges();
+    expect(await leaving).toBe(false);
+    expect(editor().value()).toBe("return output.length > 2;");
+    router._events.next(new NavigationStart(2, "/studio/prompts"));
+    fixture.detectChanges();
+    router._events.next(new NavigationCancel(2, "/studio/prompts", "another guard"));
+    fixture.detectChanges();
+    expect(editor().value()).toBe("return output.length > 2;");
   });
 
   it("[C16] opening an evaluator for edit shows its version and EXECUTED or NOT EXECUTED", () => {

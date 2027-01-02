@@ -489,6 +489,7 @@ describe("Prompt Studio project file", () => {
       items: 2,
       variables: 2,
       evaluators: 2,
+      codeEvaluatorsOff: [],
       completions: 0,
       keptVariables: [],
     });

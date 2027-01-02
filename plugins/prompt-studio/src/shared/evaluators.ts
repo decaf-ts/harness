@@ -2,13 +2,15 @@
  * @module harness-prompt-studio/shared/evaluators
  * @description Evaluator kinds, configuration unions, validation and word rules of Prompt Studio.
  * @summary Every kind of the evaluator picker is declared here with its configuration shape
- * (door 2 of spec 5): text, length, number, regex, schema, judge (LLM), boolean, json, format,
- * time, cost and external. The same validation serves the routes and the screen; the rule in
- * words is derived from the stored configuration.
+ * (door 2 of spec 5 and spec 7): text, length, number, regex, schema, judge (LLM), boolean, json,
+ * format, time, cost, external and code. The same validation serves the routes and the screen;
+ * the rule in words is derived from the stored configuration. A code evaluator stores the body
+ * of `function evaluate({ output, variables, sent })` in `code` (door 1 of spec 7); parsing it
+ * happens in the backend, which owns the JavaScript parser.
  */
 import { PromptStudioValidationError } from "./errors.js";
 
-/** The twelve kinds the picker offers (Code arrives with spec 7). */
+/** The thirteen kinds the picker offers, in picker order. */
 export const PROMPT_STUDIO_EVALUATOR_KINDS = [
   "length",
   "regex",
@@ -22,6 +24,7 @@ export const PROMPT_STUDIO_EVALUATOR_KINDS = [
   "external",
   "schema",
   "cost",
+  "code",
 ] as const;
 
 export type PromptStudioEvaluatorKind = (typeof PROMPT_STUDIO_EVALUATOR_KINDS)[number];
@@ -123,6 +126,22 @@ export interface PromptStudioExternalConfig {
   timeoutSeconds: number;
 }
 
+export interface PromptStudioCodeConfig {
+  /** Body of `function evaluate({ output, variables, sent })`. */
+  code: string;
+}
+
+/** Longest code body a code evaluator accepts (characters). */
+export const PROMPT_STUDIO_CODE_MAX_CHARS = 20000;
+
+/** Starting example of a code evaluator: the signature shown as a comment and a simple body. */
+export const PROMPT_STUDIO_CODE_EVALUATOR_EXAMPLE = [
+  "// Runs as: function evaluate({ output, variables, sent }) { <this code> }",
+  "// Return true or false, or { passed, score, reason }.",
+  "const trimmed = String(output ?? '').trim();",
+  "return trimmed.length > 0;",
+].join("\n");
+
 export type PromptStudioEvaluatorConfig =
   | PromptStudioTextConfig
   | PromptStudioLengthConfig
@@ -135,7 +154,8 @@ export type PromptStudioEvaluatorConfig =
   | PromptStudioFormatConfig
   | PromptStudioTimeConfig
   | PromptStudioCostConfig
-  | PromptStudioExternalConfig;
+  | PromptStudioExternalConfig
+  | PromptStudioCodeConfig;
 
 function isObject(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === "object" && !Array.isArray(value);
@@ -239,7 +259,7 @@ function numberBound(value: unknown, ops: readonly string[], field: string) {
 }
 
 /**
- * @description Whether a value names one of the twelve evaluator kinds
+ * @description Whether a value names one of the thirteen evaluator kinds
  * @param {unknown} value - the value to check.
  * @return {boolean} true for a known kind.
  * @function isPromptStudioEvaluatorKind
@@ -454,6 +474,16 @@ export function validateEvaluatorConfig(
         url: stringOf(value['url'], "config.url"),
         timeoutSeconds,
       };
+    }
+    case "code": {
+      rejectExtra(value, ["code"], kind);
+      const code = stringOf(value['code'], "config.code", true);
+      if (code.length > PROMPT_STUDIO_CODE_MAX_CHARS) {
+        throw new PromptStudioValidationError(
+          `config.code must be at most ${PROMPT_STUDIO_CODE_MAX_CHARS} characters`
+        );
+      }
+      return { code };
     }
     default:
       throw new PromptStudioValidationError(`Unknown evaluator kind "${String(kind)}"`);
@@ -702,6 +732,8 @@ export function evaluatorRule(
       }).trim();
     case "external":
       return text("external", "POST to {url}", { url: String(cfg['url'] ?? "") });
+    case "code":
+      return text("code", "JavaScript check");
     default:
       return String(kind);
   }

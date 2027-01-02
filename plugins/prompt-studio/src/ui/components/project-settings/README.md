@@ -31,6 +31,8 @@ in its modal, and from the Variables tab link.
   and "Without completions" sends `false`; nothing is sent before a choice (C64).
 - "Import Project" (`prompt-studio-project-import`) opens a browser file picker built in script
   (`helpers/project-import.ts`), parses the JSON, sends `importProject(id, parsed)` and shows the
-  counts and the kept variable names with their stored values (`prompt-studio-import-result`,
-  `prompt-studio-import-kept-<name>`); it then refreshes the variables and emits `savedEvent`
+  counts, the kept variable names with their stored values (`prompt-studio-import-result`,
+  `prompt-studio-import-kept-<name>`) and the names of imported code evaluators stored turned off
+  (`prompt-studio-import-code-off`, from `result.codeEvaluatorsOff`); it then refreshes the
+  variables and emits `savedEvent`
   with them (C65, C66). A file that is not JSON is refused on the panel before any request.

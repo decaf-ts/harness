@@ -6,7 +6,9 @@
  * @summary An empty prompt explains what evaluators do and offers "Add New". Each row shows the
  * type icon, name, "(vN)", the rule in words and the description; the on/off switch owns the
  * `PATCH /prompt-studio/evaluators/:id { enabled }` and the list reports every change with
- * `changedEvent` so its owner reloads the list and the Evaluators tab count. The evaluator form is
+ * `changedEvent` so its owner reloads the list and the Evaluators tab count. Turning on an
+ * external evaluator asks confirmation with its URL; turning on an imported code evaluator asks
+ * confirmation showing its code, and cancelling leaves it off. The evaluator form is
  * hosted by the list in add and edit modes; Edit reloads the stored row before opening the form, so
  * a stale save followed by closing and reopening shows the other tab's values.
  */
@@ -34,7 +36,11 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import {
+  DcfHarnessChatCodeBlockComponent,
+  DcfHarnessModalComponent,
+  HarnessInnerAriaDirective,
+} from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
 import { evaluatorRule } from "../../../shared/evaluators";
@@ -88,6 +94,7 @@ function toggleValue(event: unknown): boolean {
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
+    DcfHarnessChatCodeBlockComponent,
     DcfHarnessEvaluatorFormComponent,
     DcfHarnessModalComponent,
     DcfIconComponent,
@@ -143,6 +150,8 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
   protected readonly error = signal<string | null>(null);
   /** External evaluator waiting for the confirmation that shows its URL before turning on. */
   protected readonly externalConfirm = signal<PromptStudioEvaluatorView | null>(null);
+  /** Code evaluator waiting for the confirmation that shows its code before turning on. */
+  protected readonly codeConfirm = signal<PromptStudioEvaluatorView | null>(null);
 
   constructor() {
     effect(() => {
@@ -224,9 +233,16 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     return typeof url === "string" ? url : "";
   }
 
+  /** Code body of a code evaluator, shown in its confirmation. */
+  protected codeOf(evaluator: PromptStudioEvaluatorView): string {
+    const code = evaluator.config?.["code"];
+    return typeof code === "string" ? code : "";
+  }
+
   /**
    * Turns a row on or off. Turning an external evaluator on first shows a confirmation with its
-   * URL; nothing is sent until the person confirms.
+   * URL, and turning a code evaluator on shows a confirmation with its code; nothing is sent
+   * until the person confirms.
    */
   protected async handleToggle(
     evaluator: PromptStudioEvaluatorView,
@@ -234,7 +250,7 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
   ): Promise<void> {
     if (this.disabled()) return;
     const enabled = toggleValue(event);
-    if (enabled && evaluator.kind === "external") {
+    if (enabled && (evaluator.kind === "external" || evaluator.kind === "code")) {
       this.error.set(null);
       // Optimistic visual state keeps the checkbox and its bound input in step; cancel reverts it
       // and confirm sends the PATCH.
@@ -242,7 +258,8 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
         ...current,
         [evaluator.id]: { ...evaluator, enabled: true },
       }));
-      this.externalConfirm.set(evaluator);
+      if (evaluator.kind === "code") this.codeConfirm.set(evaluator);
+      else this.externalConfirm.set(evaluator);
       return;
     }
     await this.applyToggle(evaluator, enabled);
@@ -281,6 +298,26 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
   protected cancelExternal(): void {
     const target = this.externalConfirm();
     this.externalConfirm.set(null);
+    if (target) {
+      this.overrides.update((current) => ({
+        ...current,
+        [target.id]: { ...target, enabled: false },
+      }));
+    }
+  }
+
+  /** Confirms turning the code evaluator on. */
+  protected async confirmCode(): Promise<void> {
+    const target = this.codeConfirm();
+    if (!target || this.disabled()) return;
+    this.codeConfirm.set(null);
+    await this.applyToggle(target, true);
+  }
+
+  /** Closes the code evaluator confirmation without sending anything and reverts the switch. */
+  protected cancelCode(): void {
+    const target = this.codeConfirm();
+    this.codeConfirm.set(null);
     if (target) {
       this.overrides.update((current) => ({
         ...current,

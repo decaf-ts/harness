@@ -418,6 +418,8 @@ export interface PromptStudioImportResult {
   variables: number;
   /** Evaluators written under new ids. */
   evaluators: number;
+  /** Names of imported code evaluators, stored turned off until the person reviews their code. */
+  codeEvaluatorsOff: string[];
   /** Completions written under new ids; no cost row is created for them. */
   completions: number;
   /** Variable names of the file already stored with another value; the stored value was kept. */

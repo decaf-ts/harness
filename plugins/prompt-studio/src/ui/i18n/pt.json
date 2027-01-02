@@ -298,7 +298,8 @@
           "time": "Tempo",
           "external": "Externo",
           "schema": "Schema",
-          "cost": "Custo"
+          "cost": "Custo",
+          "code": "Código"
         },
         "fields": {
           "mode": "Modo",
@@ -328,7 +329,9 @@
           "url": "URL",
           "timeoutSeconds": "Tempo limite (segundos)",
           "currency": "Moeda",
-          "providerModel": "Provedor e modelo"
+          "providerModel": "Provedor e modelo",
+          "code": "Código",
+          "codePlaceholder": "// Corpo de function evaluate({ output, variables, sent })"
         },
         "options": {
           "none": "Não definido",
@@ -402,11 +405,15 @@
           "format": "{format} válido",
           "time": "tempo {op} {value} {unit}",
           "cost": "custo {op} {value} {currency}",
-          "external": "POST para {url}"
+          "external": "POST para {url}",
+          "code": "Verificação em JavaScript"
         },
         "externalConfirmTitle": "Ativar avaliador externo",
         "externalConfirmText": "Ativar \"{name}\" envia dados da completion para este endereço:",
-        "externalConfirmAction": "Ativar"
+        "externalConfirmAction": "Ativar",
+        "codeConfirmTitle": "Ativar avaliador de código",
+        "codeConfirmText": "Ativar \"{name}\" executa este código em um sandbox quando uma completion termina. Revise o código antes de ativar:",
+        "codeConfirmAction": "Ativar"
       },
       "dataset": {
         "title": "Dataset",
@@ -608,7 +615,8 @@
         "resultTitle": "Resultado da importação",
         "counts": "Importados {prompts} prompts, {datasets} datasets, {items} itens, {variables} variáveis, {evaluators} avaliadores e {completions} completions.",
         "keptTitle": "Variáveis mantidas com o valor armazenado:",
-        "keptLine": "{name}: {value}"
+        "keptLine": "{name}: {value}",
+        "codeOff": "Avaliadores de código importados desativados (revise o código antes de ativá-los): {names}"
       }
     }
   }

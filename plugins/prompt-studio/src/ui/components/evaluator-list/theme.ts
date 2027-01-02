@@ -25,6 +25,7 @@
  * @property {string} error - the refusal text.
  * @property {string} modalText - the confirmation text of turning an external evaluator on.
  * @property {string} modalUrl - the URL of the external evaluator in its confirmation.
+ * @property {string} modalCode - the code box of the code evaluator confirmation.
  */
 export interface IHarnessPromptStudioEvaluatorListTheme {
   readonly root: string;
@@ -46,6 +47,7 @@ export interface IHarnessPromptStudioEvaluatorListTheme {
   readonly error: string;
   readonly modalText: string;
   readonly modalUrl: string;
+  readonly modalCode: string;
 }
 
 /**
@@ -74,4 +76,5 @@ export const harnessPromptStudioEvaluatorListTheme = {
   error: "m-0 text-sm text-error-600 dark:text-error-400",
   modalText: "m-0 text-sm text-[var(--dcf-harness-fg)]",
   modalUrl: "m-0 break-all rounded-md bg-[var(--dcf-harness-bg-2)] px-2 py-1 font-mono text-xs text-[var(--dcf-harness-fg)]",
+  modalCode: "max-h-64 w-full min-w-0 overflow-auto rounded-md bg-[var(--dcf-harness-bg-2)] p-2 text-xs",
 } as const satisfies IHarnessPromptStudioEvaluatorListTheme;

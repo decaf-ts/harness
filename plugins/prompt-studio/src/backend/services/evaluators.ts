@@ -16,6 +16,7 @@ import {
   isPromptStudioEvaluatorKind,
   readEvaluatorConfig,
   validateEvaluatorConfig,
+  type PromptStudioCodeConfig,
   type PromptStudioEvaluatorConfig,
   type PromptStudioExternalConfig,
   type PromptStudioJudgeConfig,
@@ -29,6 +30,7 @@ import {
 import { PromptStudioEvaluator } from "../../shared/models/PromptStudioEvaluator.js";
 import { PromptStudioVersion } from "../../shared/models/PromptStudioVersion.js";
 import { isPlainObject, validateName } from "../validation.js";
+import { codeEvaluatorSyntaxError } from "./CodeEvaluatorRunner.js";
 import { validateExternalUrl } from "./ExternalEvaluatorClient.js";
 import type { PromptStudioService } from "./PromptStudioService.js";
 
@@ -116,6 +118,11 @@ async function assertConfigAllowed(
     assertJudgeConfigured(config as PromptStudioJudgeConfig);
   } else if (kind === "external") {
     validateExternalUrl((config as PromptStudioExternalConfig).url);
+  } else if (kind === "code") {
+    const failure = codeEvaluatorSyntaxError((config as PromptStudioCodeConfig).code);
+    if (failure) {
+      throw new PromptStudioValidationError(`The code does not parse: ${failure}`);
+    }
   }
 }
 
@@ -186,8 +193,8 @@ export async function listEvaluators(
 /**
  * @description Create an evaluator of a prompt with its config as version 1
  * @summary `404` for an unknown prompt, `400` for an invalid body, kind or config (and for an
- * unsafe regex, an unconfigured judge provider/model or a blocked external URL), `409` when the
- * prompt already has six evaluators.
+ * unsafe regex, an unconfigured judge provider/model, a blocked external URL or code that does
+ * not parse), `409` when the prompt already has six evaluators.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} promptId - the prompt.
  * @param {unknown} input - body with `name`, `kind`, `description?` and `config`.
@@ -268,7 +275,8 @@ interface EvaluatorPatch {
 /**
  * @description Update an evaluator: name, description, enabled and config
  * @summary Changing the config of a version with `usedAt` creates version `number + 1` and
- * leaves the old version unchanged; the unused head is updated in place. An optional
+ * leaves the old version unchanged; the unused head is updated in place. Code configs must
+ * parse as the body of the evaluate function (`400` otherwise). An optional
  * `baseVersion` refuses a stale tab with `409` when the config version moved, and an optional
  * `baseUpdatedAt` (the row `updatedAt` the edit started from) refuses any stale tab with `409`
  * even when the version number did not move (an unexecuted head or a name, description or

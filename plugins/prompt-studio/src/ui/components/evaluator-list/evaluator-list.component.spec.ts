@@ -47,6 +47,7 @@ const CONFIGS: Record<string, Record<string, unknown>> = {
   external: { url: "https://example.com/evaluate", timeoutSeconds: 5 },
   schema: { requiredKeys: ["name"] },
   cost: { max: { op: "<=", value: 1 }, currency: "USD" },
+  code: { code: "return output.length > 0;" },
 };
 
 const EXPECTED_RULES: Record<string, string> = {
@@ -62,6 +63,7 @@ const EXPECTED_RULES: Record<string, string> = {
   external: "POST to https://example.com/evaluate",
   schema: "JSON object with keys: name",
   cost: "cost <= 1 USD",
+  code: "JavaScript check",
 };
 
 function allKinds(): PromptStudioEvaluatorView[] {
@@ -251,7 +253,7 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     fixture.detectChanges();
     const host = fixture.nativeElement as HTMLElement;
     const rows = [...host.querySelectorAll<HTMLElement>('[data-testid="prompt-studio-evaluator-row"]')];
-    expect(rows.length).toBe(12);
+    expect(rows.length).toBe(13);
     for (const kind of PROMPT_STUDIO_EVALUATOR_KINDS) {
       const row = rows.find((entry) => entry.getAttribute("data-kind") === kind);
       expect(row, kind).toBeTruthy();
@@ -312,6 +314,52 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     service.use("pt");
     fixture.detectChanges();
     expect(rule()).toBe('não contém "hello"');
+  });
+
+  it("[C26] imported code evaluator is off and turning it on asks a confirmation showing its code", async () => {
+    const code = "return output === 'ok';";
+    const evaluator = promptStudioEvaluator({
+      id: "ev-code",
+      promptId: "p1",
+      name: "Imported code",
+      kind: "code",
+      enabled: false,
+      config: { code },
+    });
+    fixture.componentRef.setInput("evaluators", [evaluator]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-toggle"] input')!;
+    expect(toggle().checked).toBe(false);
+    toggle().click();
+    fixture.detectChanges();
+    expect(transport["patchEvaluator"]).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-code"]')).not.toBeNull();
+    });
+    expect(
+      host.querySelector('[data-testid="prompt-studio-evaluator-code"]')!.textContent
+    ).toContain(code);
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-code-cancel"] button')!
+      .click();
+    fixture.detectChanges();
+    expect(transport["patchEvaluator"]).not.toHaveBeenCalled();
+    expect(toggle().checked).toBe(false);
+    toggle().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-code-confirm"]')).not.toBeNull();
+    });
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-code-confirm"] button')!
+      .click();
+    await vi.waitFor(() =>
+      expect(transport["patchEvaluator"]).toHaveBeenCalledWith("ev-code", { enabled: true })
+    );
   });
 
   it("[C68] imported external evaluator is off and turning it on asks a confirmation showing its URL", async () => {

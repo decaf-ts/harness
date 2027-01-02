@@ -797,7 +797,9 @@ export class PromptExportService extends Service {
    * evaluator and completion is written under new ids. A project variable already stored with
    * another value is kept and its name returned in `keptVariables`; with the same value it is
    * not listed. An external evaluator is stored with `enabled: false` and its URL in its
-   * config. Completions keep their frozen fields and create no cost row.
+   * config; an imported code evaluator is stored with `enabled: false` too and its name is
+   * returned in `codeEvaluatorsOff`, so the screen tells the person to review its code before
+   * turning it on. Completions keep their frozen fields and create no cost row.
    * @param {string} projectId - the core project id.
    * @param {unknown} body - the parsed project file.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -946,6 +948,7 @@ export class PromptExportService extends Service {
     const variantMap = new Map<string, string>();
     const blockMap = new Map<string, string>();
     const evaluatorMap = new Map<string, string>();
+    const codeEvaluatorsOff: string[] = [];
     let evaluators = 0;
     for (const prompt of file.prompts) {
       const promptId = `prompt-${randomUUID()}`;
@@ -1017,7 +1020,11 @@ export class PromptExportService extends Service {
       for (const evaluator of prompt.evaluators ?? []) {
         const evaluatorId = `evaluator-${randomUUID()}`;
         evaluatorMap.set(evaluator.id, evaluatorId);
-        const enabled = evaluator.kind === "external" ? false : evaluator.enabled !== false;
+        const enabled =
+          evaluator.kind === "external" || evaluator.kind === "code"
+            ? false
+            : evaluator.enabled !== false;
+        if (evaluator.kind === "code") codeEvaluatorsOff.push(evaluator.name);
         await studio.repo(PromptStudioEvaluator).create(
           new PromptStudioEvaluator({
             id: evaluatorId,
@@ -1137,6 +1144,7 @@ export class PromptExportService extends Service {
       items,
       variables: addedVariables,
       evaluators,
+      codeEvaluatorsOff,
       completions,
       keptVariables,
     };

@@ -1,7 +1,7 @@
 /**
  * @module harness-prompt-studio/ui/helpers/evaluators
  * @description Icons and labels of the Prompt Studio evaluator kinds and evaluation results.
- * @summary One map owns the icon of every one of the twelve kinds and of every evaluation status,
+ * @summary One map owns the icon of every one of the thirteen kinds and of every evaluation status,
  * shared by the evaluator list and the completion card.
  */
 import { evaluatorRule, type EvaluatorRuleTranslator } from "../../shared/evaluators";
@@ -21,6 +21,7 @@ export const PROMPT_STUDIO_EVALUATOR_ICONS: Readonly<Record<string, string>> = {
   external: "globe",
   schema: "schema",
   cost: "coin",
+  code: "code",
 };
 
 /** Icon name of each evaluation status. */

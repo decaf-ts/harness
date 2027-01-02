@@ -4,14 +4,17 @@
  * @summary Text, length, number, boolean, JSON, format, time and cost are pure functions of the
  * plugin. Regex, schema and the LLM judge go through `EvalService.scoreOutput`
  * (`Service.get("harness-evals")`) so the core regex guard, the bounded worker and the judge
- * prompt and parser have one owner. External goes through {@link runExternalEvaluator}. A check
- * that cannot run answers `error`, never `failed`.
+ * prompt and parser have one owner. External goes through {@link runExternalEvaluator}. Code
+ * goes through `CodeEvaluatorRunner` (`harness-code-evaluator-runner`), the sandboxed runner of
+ * door 1 of spec 7. A check that cannot run answers `error`, never `failed`.
  */
 import { Service } from "@decaf-ts/core";
 import { XMLValidator } from "fast-xml-parser";
 import { parse as parseYaml } from "yaml";
+import { PROMPT_STUDIO_CODE_RUNNER_SERVICE } from "../../shared/constants.js";
 import type {
   PromptStudioBooleanConfig,
+  PromptStudioCodeConfig,
   PromptStudioCostConfig,
   PromptStudioEvaluatorConfig,
   PromptStudioExternalConfig,
@@ -25,6 +28,7 @@ import type {
   PromptStudioTimeConfig,
 } from "../../shared/evaluators.js";
 import { promptStudioTokenCount } from "../../shared/tokens.js";
+import type { CodeEvaluatorRunner } from "./CodeEvaluatorRunner.js";
 import { runExternalEvaluator } from "./ExternalEvaluatorClient.js";
 
 /** Outcome of one evaluator check. */
@@ -495,6 +499,31 @@ async function runJudge(
   return fromSeam(result);
 }
 
+async function runCode(
+  config: PromptStudioCodeConfig,
+  input: EvaluatorInput
+): Promise<EvaluatorOutcome> {
+  let runner: CodeEvaluatorRunner | undefined;
+  try {
+    runner = Service.get<CodeEvaluatorRunner>(PROMPT_STUDIO_CODE_RUNNER_SERVICE);
+  } catch {
+    runner = undefined;
+  }
+  if (!runner || typeof runner.run !== "function") {
+    return { status: "error", reason: "The code evaluator runner is not available" };
+  }
+  const outcome = await runner.run(config.code, {
+    output: String(input.output ?? ""),
+    variables: input.variables ?? [],
+    sent: input.sent ?? [],
+  });
+  return {
+    status: outcome.status,
+    ...(outcome.reason !== undefined ? { reason: outcome.reason } : {}),
+    ...(typeof outcome.score === "number" ? { score: outcome.score } : {}),
+  };
+}
+
 async function runExternal(
   evaluatorId: string,
   config: PromptStudioExternalConfig,
@@ -569,6 +598,8 @@ export async function evaluateEvaluator(
           config as PromptStudioExternalConfig,
           input
         );
+      case "code":
+        return await runCode(config as PromptStudioCodeConfig, input);
       default:
         return {
           status: "error",

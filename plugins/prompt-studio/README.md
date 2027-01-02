@@ -38,12 +38,15 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - `evaluator-list` (`ngx-decaf-harness-evaluator-list`): evaluators of the prompt on the
   Evaluators tab; empty state with explanation and Add New, one row per evaluator with kind icon,
   name, "Version (vN)", translated one-line rule, description, on/off switch (`PATCH enabled`) and
-  edit, which reloads the stored row before opening the form; hosts the evaluator form and
-  reports changes with `changedEvent`.
+  edit, which reloads the stored row before opening the form; turning an external evaluator on
+  asks confirmation with its URL, turning an imported code evaluator on asks confirmation showing
+  its code; hosts the evaluator form and reports changes with `changedEvent`.
 - `evaluator-form` (`ngx-decaf-harness-evaluator-form`): add/edit form of an evaluator; asks
-  name, type and description, offers the twelve kinds (Length, Regex, Boolean, Text, Number, JSON,
-  Format, LLM, Time, External, Schema, Cost) and only the chosen type's fields (each length bound
-  keeps its own unit; the judge chooses configured provider/model through the chat model picker);
+  name, type and description, offers the thirteen kinds (Length, Regex, Boolean, Text, Number,
+  JSON, Format, LLM, Time, External, Schema, Cost, Code) and only the chosen type's fields (each
+  length bound keeps its own unit; the judge chooses configured provider/model through the chat
+  model picker; Code shows `ngx-decaf-harness-text-editor` with the starting example of
+  `function evaluate({ output, variables, sent })`);
   shows the config version and EXECUTED / NOT EXECUTED on edit; sends `baseVersion` and
   `baseUpdatedAt` so a stale tab gets `409` and reloads the head keeping typed text; asks before
   discarding unsaved input (only the explicit Discard button discards; closing the question any
@@ -72,9 +75,10 @@ Components under `src/ui/components/` (each folder has its README and contract s
   search or filters active..."), include info/ratings/model settings/prompts, csv/xlsx/json and
   the single-completion export from a completion card or its dialog.
 - Project panel: "Export project" asks whether completions go in before downloading; "Import
-  Project" imports a project file, shows its counts and lists kept variables with their stored
-  values. The evaluator list asks confirmation, showing its URL, before turning an external
-  evaluator on; the model bar marks an unconfigured imported model as Unavailable.
+  Project" imports a project file, shows its counts, lists kept variables with their stored
+  values and names imported code evaluators stored turned off. The evaluator list asks
+  confirmation, showing its URL or its code, before turning an external or code evaluator on; the
+  model bar marks an unconfigured imported model as Unavailable.
 
 ## Routes (spec 6)
 

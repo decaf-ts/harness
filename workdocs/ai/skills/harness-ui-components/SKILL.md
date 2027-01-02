@@ -154,6 +154,11 @@ The file picker and download of project files and exports go through
 `plugins/prompt-studio/src/ui/helpers/project-import.ts` and `helpers/download.ts`; the picker is
 built in script so no native `<input type="file">` sits in a template.
 
+The evaluator form's code type (`evaluator-form`, spec `prompt-studio-code-evaluator`) draws
+`ngx-decaf-harness-text-editor` with `path="evaluate.js"` and the starting example of the evaluate
+function; the evaluator list confirms an imported code evaluator with
+`ngx-decaf-harness-chat-code-block` (code block from core `ui/common`) before turning it on.
+
 ## Before reporting done
 
 - No model or interface repeats one of `src/shared`; no component repeats one we have; every new one was told to the owner.

@@ -11,6 +11,8 @@ import { PromptStudioProject } from "../shared/models/PromptStudioProject.js";
 import { PromptStudioPrompt } from "../shared/models/PromptStudioPrompt.js";
 import { PromptStudioVersion } from "../shared/models/PromptStudioVersion.js";
 import { PromptStudioController } from "./prompt-studio.controller.js";
+import { PROMPT_STUDIO_CODE_RUNNER_SERVICE } from "../shared/constants.js";
+import { CodeEvaluatorRunner } from "./services/CodeEvaluatorRunner.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
 import { PromptStudioSource } from "./updates/PromptStudioSource.js";
@@ -41,6 +43,7 @@ interface PromptStudioContext extends PluginContext {
 
 void PromptStudioService;
 void PromptRunService;
+void CodeEvaluatorRunner;
 
 /**
  * @description Registers the seven tables, the prompt-studio controller and the update source
@@ -58,12 +61,15 @@ export const promptStudioBundle = defineBundle({
     }
     const studio = Service.get<PromptStudioService>("harness-prompt-studio");
     const runs = Service.get<PromptRunService>("harness-prompt-studio-runs");
+    const codeRunner = Service.get<CodeEvaluatorRunner>(PROMPT_STUDIO_CODE_RUNNER_SERVICE);
     runs.activate();
+    codeRunner.activate();
     const updates = Service.get<any>("harness-update-sources") as {
       register(source: unknown): () => void;
     };
     ctx.effect(updates.register(new PromptStudioSource(studio)));
     ctx.effect(() => runs.stop());
+    ctx.effect(() => codeRunner.stop());
     await runs.recoverInterrupted();
   },
 });

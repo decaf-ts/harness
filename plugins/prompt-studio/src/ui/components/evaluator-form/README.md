@@ -40,10 +40,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 
 ## Behavior contracts
 
-- **Basics:** name, type and description. The type picker offers exactly the twelve kinds of
+- **Basics:** name, type and description. The type picker offers exactly the thirteen kinds of
   `PROMPT_STUDIO_EVALUATOR_KINDS` with their translated names (Length, Regex, Boolean, Text,
-  Number, JSON, Format, LLM, Time, External, Schema, Cost); Code arrives with spec 7 and is never
-  offered. In edit mode the type is locked (a patch changes config, not kind).
+  Number, JSON, Format, LLM, Time, External, Schema, Cost, Code). In edit mode the type is locked
+  (a patch changes config, not kind).
 - **Fields of the chosen kind only** (door 2 shapes): text mode/text/caseSensitive/negate; length
   min/max/exact bounds, each with its own unit selector (tokens|chars|words) so mixed units
   survive save; number value/min/max; regex pattern/negate; schema required keys (comma
@@ -51,8 +51,15 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   `ngx-decaf-harness-chat-model-selector` (`ownTools` CLI providers and `ownTools` models left
   out) under the visible "Provider and model" label, threshold and a rubric list with add/remove
   criterion rows; boolean expected (not set/true/false); JSON root type; format; time max/min
-  bounds and unit ms|s; cost max bound and currency (uppercased); external URL and timeoutSeconds.
-  Switches (case sensitive, negate, exact) carry visible labels.
+  bounds and unit ms|s; cost max bound and currency (uppercased); external URL and timeoutSeconds;
+  code: the shared `ngx-decaf-harness-text-editor` (`path="evaluate.js"`, field testid
+  `prompt-studio-evaluator-field-code`), prefilled with
+  `PROMPT_STUDIO_CODE_EVALUATOR_EXAMPLE` (the signature shown as a comment and a simple body) when
+  Code is chosen on an empty draft, sent as `config: { code }` (the body of
+  `function evaluate({ output, variables, sent })`; an unparseable body is refused by the server
+  with `400` and shown in the form alert). The editor is inside the `fieldCycles` block, so a
+  cancelled navigation and Keep editing recreate it with the draft code (typed code is never
+  lost). Switches (case sensitive, negate, exact) carry visible labels.
 - **Edit meta:** edit mode shows "Version (vN)" and "EXECUTED" or "NOT EXECUTED" from the stored
   view (`configVersion`, `executed`).
 - **Saving:** the draft config is validated with the shared `validateEvaluatorConfig` before the
@@ -100,8 +107,10 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 
 ## Tests
 
-`evaluator-form.component.spec.ts` proves C14 (exactly the twelve kinds and only the chosen
-type's fields), C16 (version and EXECUTED / NOT EXECUTED), per-bound length units, the Keep
+`evaluator-form.component.spec.ts` proves C14 (exactly the thirteen kinds and only the chosen
+type's fields), C5 (choosing Code shows the shared code editor with the starting example and
+saves the typed code), typed code kept after Keep editing and a cancelled navigation, C16
+(version and EXECUTED / NOT EXECUTED), per-bound length units, the Keep
 editing flow from X and Escape and from the discard question's X, the field re-bind after a
 cancelled navigation, translated dialog titles, visible switch labels, the judge model
 picker, the stale `baseUpdatedAt` base reload, the route leave guard and `beforeunload`, and the

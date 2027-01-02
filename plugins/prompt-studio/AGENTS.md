@@ -224,13 +224,14 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
 Evaluators are checks of a prompt run automatically when a completion reaches `done`: each
 completion keeps one frozen result per enabled evaluator (`evaluatorId`, `versionId`, `status`
 `running`/`passed`/`failed`/`error`, `evaluatorName`, `kind`, `configVersion`, `config`, `rule`,
-`reason?`, `score?`), so results read after an evaluator is edited or deleted. The twelve kinds
+`reason?`, `score?`), so results read after an evaluator is edited or deleted. The thirteen kinds
 (`shared/evaluators.ts`, `PROMPT_STUDIO_EVALUATOR_KINDS`, picker order) are length, regex,
-boolean, text, number, json, format, judge (LLM), time, external, schema and cost; `Code` belongs
-to spec 7. `validateEvaluatorConfig` (shared, door 2) accepts only each kind's own fields; the
-routes refuse `400` for an invalid body/config, an unsafe or invalid regex (core guard reasons
-`regex pattern exceeds`, `regex pattern is unsafe`, `invalid regex`), an unconfigured judge
-provider/model and a blocked external URL; a prompt keeps at most six evaluators (`409`).
+boolean, text, number, json, format, judge (LLM), time, external, schema, cost and code.
+`validateEvaluatorConfig` (shared, door 2) accepts only each kind's own fields; the routes refuse
+`400` for an invalid body/config, an unsafe or invalid regex (core guard reasons `regex pattern
+exceeds`, `regex pattern is unsafe`, `invalid regex`), an unconfigured judge provider/model, a
+blocked external URL and code over 20000 characters or that does not parse as the body of the
+evaluate function; a prompt keeps at most six evaluators (`409`).
 
 - Routes (owned by `PromptStudioService` through `backend/services/evaluators.ts`):
   `GET`/`POST /prompt-studio/prompts/:id/evaluators`, `PATCH`/`DELETE /prompt-studio/evaluators/:id`.
@@ -263,7 +264,9 @@ provider/model and a blocked external URL; a prompt keeps at most six evaluators
   "Version (vN)", rule in words, description, switcher sending `PATCH enabled`, edit, which asks
   the transport for the stored row before opening the form so a stale `409` followed by closing
   and reopening shows the other tab's values) and
-  `evaluator-form` (shared `ngx-decaf-harness-modal`: name, type (12 kinds, no Code),
+  `evaluator-form` (shared `ngx-decaf-harness-modal`: name, type (13 kinds, Code included;
+  choosing Code shows `ngx-decaf-harness-text-editor` with the starting example of
+  `function evaluate({ output, variables, sent })`),
   description, only the chosen type's fields with one unit per length bound, judge provider and
   model through `ngx-decaf-harness-chat-model-selector` over configured providers, edit version
   and EXECUTED/NOT EXECUTED, `baseVersion`/`baseUpdatedAt` on save with `409` reload keeping
@@ -280,3 +283,27 @@ provider/model and a blocked external URL; a prompt keeps at most six evaluators
   `completion-card` draws one status icon per evaluation result with tooltip type, name,
   translated rule, status and reason; `evaluatorRule` accepts a translator for the UI keys
   (`rules.*`, `options.units.*`, `options.timeUnits.*`) while the stored result keeps English.
+
+## Code evaluator and sandbox (spec `prompt-studio-code-evaluator`)
+
+A `code` evaluator stores `{ code }`, the body of `function evaluate({ output, variables, sent })`
+returning `boolean` or `{ passed, score?, reason? }`. The runner is `CodeEvaluatorRunner`
+(`backend/services/CodeEvaluatorRunner.ts`, service `harness-code-evaluator-runner`, door 1):
+`run(code, input)` starts a child `node` process confined by Bubblewrap (`--unshare-all`,
+`--die-with-parent`, `--new-session`, `--clearenv`, read-only mounts of the Node binary and its
+libraries, `--max-old-space-size=64`) and kills it after 2 s wall time; inside the child the
+body runs in a fresh `node:vm` context whose input is a JSON copy created in that context, so the
+code sees no `process`, `require`, `import`, `fetch`, environment, file or host object. Limits:
+2 s wall time, 64 MB heap, 1 MB input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or
+`{ passed }` map to `passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot
+start is `error` and never runs in the server process. At most
+`PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox processes run at once; the program is
+`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`, then `SANDBOX_BWRAP__PROGRAM` (the desktop shell's
+packaged Bubblewrap), then `bwrap`. The bundle calls `activate()` and stops the runner with the
+plugin or server. S1 chose Bubblewrap by spike after the `isolated-vm` install was denied by the
+auto-mode permission check (`workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md`);
+if the sandbox cannot start the answer is `error`, never a run outside it. A project file import
+stores a code evaluator with `enabled: false`, returns its name in `codeEvaluatorsOff` and the
+project panel says so; turning it on in `evaluator-list` first shows a confirmation with its
+code. `codeEvaluatorSyntaxError` is the one parse check used by the routes (`400`) and the
+project-file validation (`422`).

@@ -47,6 +47,7 @@ import {
 } from "../../shared/errors.js";
 import { validateParams } from "../../shared/params.js";
 import { setOwnProperty } from "../../shared/own.js";
+import { codeEvaluatorSyntaxError } from "./CodeEvaluatorRunner.js";
 import {
   validateMessages,
   validateName,
@@ -246,6 +247,10 @@ function validateFileEvaluator(value: unknown, what: string): PromptStudioFileEv
   const config = asFileError(`${what}.config`, () =>
     validateEvaluatorConfig(kind, source.config)
   );
+  if (kind === "code") {
+    const failure = codeEvaluatorSyntaxError((config as { code: string }).code);
+    if (failure) fail(`${what}.config.code does not parse: ${failure}`);
+  }
   const createdAt = optionalTime(source.createdAt, `${what}.createdAt`);
   const updatedAt = optionalTime(source.updatedAt, `${what}.updatedAt`);
   let versions: PromptStudioFileVersion[] | undefined;
@@ -258,9 +263,15 @@ function validateFileEvaluator(value: unknown, what: string): PromptStudioFileEv
       } catch {
         fail(`${what}.versions[${index}].body must be a JSON configuration`);
       }
-      asFileError(`${what}.versions[${index}].body`, () =>
+      const versionConfig = asFileError(`${what}.versions[${index}].body`, () =>
         validateEvaluatorConfig(kind, parsed)
       );
+      if (kind === "code") {
+        const failure = codeEvaluatorSyntaxError((versionConfig as { code: string }).code);
+        if (failure) {
+          fail(`${what}.versions[${index}].body.code does not parse: ${failure}`);
+        }
+      }
     }
   }
   return {

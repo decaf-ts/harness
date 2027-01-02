@@ -151,4 +151,44 @@
       ></ngx-decaf-button>
     </div>
   </ngx-decaf-harness-modal>
+
+  <ngx-decaf-harness-modal
+    [open]="!!codeConfirm()"
+    [title]="'harness.promptStudio.evaluators.codeConfirmTitle' | translate"
+    size="default"
+    data-testid="prompt-studio-evaluator-code-modal"
+    (openChange)="!$event && cancelCode()"
+  >
+    @if (codeConfirm(); as target) {
+      <p [class]="resolvedTheme().modalText" data-testid="prompt-studio-evaluator-code-text">
+        {{ "harness.promptStudio.evaluators.codeConfirmText" | translate: { name: target.name } }}
+      </p>
+      <div [class]="resolvedTheme().modalCode" data-testid="prompt-studio-evaluator-code">
+        <ngx-decaf-harness-chat-code-block
+          [code]="codeOf(target)"
+          [showHeader]="false"
+          [highlight]="false"
+          [wrapLines]="true"
+        ></ngx-decaf-harness-chat-code-block>
+      </div>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-evaluator-code-cancel"
+        (clickEvent)="cancelCode()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.evaluators.codeConfirmAction"
+        data-testid="prompt-studio-evaluator-code-confirm"
+        (clickEvent)="confirmCode()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
 </div>
