@@ -133,6 +133,7 @@ mailpit.md
 # must stay tracked (placed after the three rules above; last rule wins)
 !workdocs/ai/**/*bkp*
 !workdocs/ai/**/*copy*
+!src/backend/core/home/copy.ts
 !workdocs/ai/**/*_old*
 
 # Chaves e certificados
