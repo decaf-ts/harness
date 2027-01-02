@@ -1,4 +1,15 @@
 import "reflect-metadata";
+import {
+  chmodSync,
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   CodeEvaluatorRunner,
@@ -15,6 +26,55 @@ const INPUT = {
 
 function runner(): CodeEvaluatorRunner {
   return new CodeEvaluatorRunner();
+}
+
+function tempDir(label: string): string {
+  return mkdtempSync(join(tmpdir(), `ps-code-${label}-`));
+}
+
+/**
+ * Code that first escapes the `node:vm` context through the dynamic `import()` rejection
+ * (the rejection error comes from the child's host realm, its constructor is the host
+ * `Function`) and then runs `action` with the child's host `process` as `hostProcess`.
+ * The action runs in the rejection microtask, after the check result was computed.
+ */
+function escaped(action: string): string {
+  return [
+    "import('x').catch(function (e) {",
+    "  try {",
+    "    const hostProcess = e.constructor.constructor('return process')();",
+    action,
+    "  } catch (error) {}",
+    "});",
+    "return true;",
+  ].join("\n");
+}
+
+/** Live host sandbox node processes (argv[0] is the mounted `/node` binary). */
+function liveSandboxChildren(): number {
+  let count = 0;
+  let entries: string[];
+  try {
+    entries = readdirSync("/proc");
+  } catch {
+    return 0;
+  }
+  for (const entry of entries) {
+    if (!/^\d+$/.test(entry)) continue;
+    try {
+      const cmdline = readFileSync(`/proc/${entry}/cmdline`, "utf8");
+      const argv = cmdline.split("\0");
+      if (
+        argv[0] === "/node" &&
+        cmdline.includes("globalThis.__evaluate = function evaluate")
+      ) {
+        count += 1;
+      }
+    } catch {
+      // the process ended while reading
+    }
+  }
+  return count;
 }
 
 describe("Prompt Studio code evaluator runner", () => {
@@ -220,4 +280,185 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(codeEvaluatorSyntaxError("return (;")).toBeTruthy();
     expect(codeEvaluatorSyntaxError("function evaluate() {}")).toBeUndefined();
   });
+
+  it("[C31] bounds the whole child memory, not only the V8 heap: typed arrays past 64 MB fail and a 40 MB one fits", async () => {
+    const service = runner();
+    expect(
+      await service.run(
+        "const u = new Uint8Array(40 * 1024 * 1024); u.fill(1); return true;",
+        INPUT
+      )
+    ).toEqual({ status: "passed" });
+    for (const code of [
+      "const a = []; for (let i = 0; i < 10; i += 1) { const u = new Uint8Array(100 * 1024 * 1024); u.fill(1); a.push(u); } return true;",
+      "const u = new Uint8Array(64 * 1024 * 1024); u.fill(1); return true;",
+      "const u = new Uint8Array(80 * 1024 * 1024); u.fill(1); return true;",
+    ]) {
+      const started = Date.now();
+      const outcome = await service.run(code, INPUT);
+      expect(outcome.status, code).toBe("error");
+      expect(Date.now() - started, code).toBeLessThan(5000);
+    }
+  }, 30000);
+
+  it("[C31] four parallel memory fills each fail and leave the runner working", async () => {
+    const service = runner();
+    const fill =
+      "const a = []; for (let i = 0; i < 10; i += 1) { const u = new Uint8Array(100 * 1024 * 1024); u.fill(1); a.push(u); } return true;";
+    const outcomes = await Promise.all(
+      Array.from({ length: 4 }, () => service.run(fill, INPUT))
+    );
+    expect(outcomes.map((entry) => entry.status)).toEqual([
+      "error",
+      "error",
+      "error",
+      "error",
+    ]);
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+  }, 30000);
+
+  it("the dynamic import rejection reaches the child's host process, which the sandbox contains", async () => {
+    const outcome = await runner().run(
+      escaped('hostProcess.stdout.write("ESCAPED");'),
+      INPUT
+    );
+    expect(outcome.status).toBe("error");
+    expect(outcome.reason).toContain("ESCAPED");
+  });
+
+  it("[C32] an escaped process has no host environment, cwd / and no host path or /proc", async () => {
+    const outcome = await runner().run(
+      escaped(
+        [
+          'hostProcess.stdout.write("CWD=" + hostProcess.cwd() + ";ENV=" + JSON.stringify(hostProcess.env) + ";PROC=" + (function () { try { hostProcess.getBuiltinModule("fs").readFileSync("/proc/self/mountinfo", "utf8"); return "read"; } catch (error) { return "denied:" + error.code; } })());',
+        ].join("")
+      ),
+      INPUT
+    );
+    expect(outcome.status).toBe("error");
+    const reason = outcome.reason ?? "";
+    expect(reason).toContain("CWD=/;");
+    expect(reason).toContain('ENV={"PWD":"/"}');
+    expect(reason).toContain("PROC=denied:ERR_ACCESS_DENIED");
+    expect(reason).not.toMatch(/\/home\/|harness-prompt-studio|\/proc\/|\/usr\/bin/);
+    const home = await runner().run(
+      escaped(
+        'try { hostProcess.stdout.write("HOME=" + hostProcess.getBuiltinModule("os").homedir()); } catch (error) { hostProcess.stdout.write("HOME=denied:" + error.code); }'
+      ),
+      INPUT
+    );
+    expect(home.status).toBe("error");
+    expect(home.reason ?? "").toContain("HOME=denied:ERR_SYSTEM_ERROR");
+    expect(home.reason ?? "").not.toMatch(/\/home\/|harness-prompt-studio/);
+  });
+
+  it("[C32] an escaped process finds no writable mount", async () => {
+    const dir = tempDir("readonly");
+    const marker = join(dir, "escaped-marker");
+    try {
+      const outcome = await runner().run(
+        escaped(
+          [
+            `const fs = hostProcess.getBuiltinModule("fs");`,
+            `const targets = [${JSON.stringify(marker)}, "/escape.txt", "/tmp/escape.txt", "/dev/shm/escape.txt", "/dev/escape.txt"];`,
+            "for (const target of targets) { try { fs.writeFileSync(target, 'escaped'); } catch (error) {} }",
+          ].join("\n")
+        ),
+        INPUT
+      );
+      expect(outcome).toEqual({ status: "passed" });
+      expect(existsSync(marker)).toBe(false);
+      expect(readdirSync(dir)).toEqual([]);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("[C33] process creation is refused after the escape: no child process, no worker, no fork bomb", async () => {
+    const service = runner();
+    const attempts = [
+      'try { const cp = hostProcess.getBuiltinModule("child_process"); const done = cp.spawnSync(hostProcess.execPath, ["-e", "process.exit(0)"]); hostProcess.stdout.write("SPAWNED=" + done.status); } catch (error) {}',
+      'try { const wt = hostProcess.getBuiltinModule("worker_threads"); const worker = new wt.Worker("0", { eval: true }); hostProcess.stdout.write("WORKER"); worker.terminate(); } catch (error) {}',
+      'try { const cp = hostProcess.getBuiltinModule("child_process"); for (let i = 0; i < 50; i += 1) { cp.spawnSync(hostProcess.execPath, ["-e", "process.exit(0)"]); hostProcess.stdout.write("FORKBOMB"); } } catch (error) {}',
+    ];
+    for (const action of attempts) {
+      const outcome = await service.run(escaped(action), INPUT);
+      expect(outcome, action).toEqual({ status: "passed" });
+    }
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+  }, 30000);
+
+  it("[C34] the escape attack writes the host marker when the sandbox program is plain node, so the sandbox tests hold the boundary", async () => {
+    const dir = tempDir("plain");
+    const marker = join(dir, "plain-node-marker");
+    const wrapper = join(dir, "plain-node.sh");
+    writeFileSync(
+      wrapper,
+      [
+        "#!/bin/sh",
+        "for arg in \"$@\"; do last=\"$arg\"; done",
+        `exec ${JSON.stringify(process.execPath)} -e "$last"`,
+        "",
+      ].join("\n")
+    );
+    chmodSync(wrapper, 0o755);
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+    process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = wrapper;
+    try {
+      const attack = escaped(
+        `hostProcess.getBuiltinModule("fs").writeFileSync(${JSON.stringify(marker)}, "escaped");`
+      );
+      const unsandboxed = await runner().run(attack, INPUT);
+      expect(unsandboxed).toEqual({ status: "passed" });
+      expect(existsSync(marker)).toBe(true);
+      rmSync(marker, { force: true });
+      delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      const sandboxed = await runner().run(attack, INPUT);
+      expect(sandboxed).toEqual({ status: "passed" });
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 20000);
+
+  it("[C35] keeps the concurrency bound across stop() and activate()", async () => {
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
+    process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE = "2";
+    const service = runner();
+    try {
+      const slow =
+        "const end = Date.now() + 800; while (Date.now() < end) {} return true;";
+      const first = [
+        service.run(slow, INPUT),
+        service.run(slow, INPUT),
+      ];
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      service.stop();
+      service.activate();
+      const burst = Array.from({ length: 12 }, () =>
+        service.run(
+          "const end = Date.now() + 150; while (Date.now() < end) {} return true;",
+          INPUT
+        )
+      );
+      let max = 0;
+      const probe = setInterval(() => {
+        const live = liveSandboxChildren();
+        if (live > max) max = live;
+      }, 5);
+      try {
+        await Promise.allSettled([...first, ...burst]);
+      } finally {
+        clearInterval(probe);
+      }
+      expect(max).toBeLessThanOrEqual(2);
+      service.activate();
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+    } finally {
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE = previous;
+    }
+  }, 30000);
 });

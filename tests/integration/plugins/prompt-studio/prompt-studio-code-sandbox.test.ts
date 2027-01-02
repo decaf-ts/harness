@@ -211,6 +211,33 @@ describe("Prompt Studio code evaluator sandbox", () => {
     expect(next.status).toBe("done");
   });
 
+  it("[C37] cancelling a completion while its code evaluation runs answers 409 and the evaluation finishes", async () => {
+    const projectId = await project("Code cancel evaluation");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Cancel evaluation check");
+    await addCode(
+      fixture.id,
+      "Slow evaluation",
+      "const end = Date.now() + 1400; while (Date.now() < end) {} return true;"
+    );
+    const done = await generateMock(fixture.id, "cancel evaluation output");
+    await waitFor(
+      async () => {
+        const response = await api(baseUrl, "GET", `/prompt-studio/completions/${done.id}`);
+        return response.body?.evaluations?.[0]?.status === "running" ? true : undefined;
+      },
+      5000,
+      "evaluation running"
+    );
+    const cancel = await api(baseUrl, "POST", `/prompt-studio/completions/${done.id}/cancel`);
+    expect(cancel.status, cancel.text).toBe(409);
+    expect(cancel.text).toMatch(/cannot be cancelled/);
+    const evaluated = await waitEvaluations(fixture.id, done.id);
+    expect(evaluated.status).toBe("done");
+    expect(evaluated.evaluations[0]).toMatchObject({ status: "passed" });
+    expect((await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`)).status).toBe(200);
+  });
+
   it("deleting a completion or a prompt while its code evaluator runs keeps the server up", async () => {
     const projectId = await project("Code delete running");
     const fixture = await createPrompt(baseUrl, projectId);

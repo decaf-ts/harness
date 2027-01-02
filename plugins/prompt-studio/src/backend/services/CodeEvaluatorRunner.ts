@@ -2,17 +2,28 @@
  * @module harness-prompt-studio/backend/services/CodeEvaluatorRunner
  * @description Sandboxed runner of the Prompt Studio code evaluator (door 1 of spec 7)
  * @summary Runs the JavaScript body of `function evaluate({ output, variables, sent })` in a
- * child process confined by Bubblewrap (`--unshare-all`: no network namespace, no host mounts,
- * no environment, read-only mount of the Node binary and its libraries only), with the V8 heap
- * bounded to 64 MB (`--max-old-space-size`) and the process killed after 2 s wall time. Inside
- * the confined child the code runs in a fresh `node:vm` context that receives only a JSON copy
- * of the input; the kernel boundary is the sandbox, the context only keeps `process`, `require`,
- * `import`, `fetch` and the host objects away from the code. Limits of door 1: 2 s wall time,
- * 64 MB heap, 1 MB input, 4 kB reason. A sandbox that cannot start answers `error` and never
+ * child process confined by Bubblewrap and killed after 2 s wall time. Bubblewrap is the only
+ * security boundary: `--unshare-all` gives no network, `--die-with-parent --new-session` kills
+ * the child with its parent, `--clearenv` leaves an empty environment, `--chdir /` hides the
+ * host working folder, only the Node binary and its libraries are mounted read-only, the root
+ * is remounted read-only and /proc and /dev are not mounted, so nothing is writable and no host
+ * path is visible. The whole child process is bounded in memory: `prlimit --data` (120 MB,
+ * ~50 MB of Node baseline plus the 64 MB a check may allocate) caps all anonymous memory, V8
+ * buffers included (the V8 heap is kept at 32 MB with `--max-old-space-size` so a fill aborts
+ * quickly); `--jitless` keeps Node's memory map small (about 50 MB instead of 575 MB on Node
+ * 24) and `--permission` (no fs read or write, no child process, no worker, no addon) stops a
+ * check that escaped the context from touching files or spawning processes. Inside the child the code runs
+ * in a fresh `node:vm` context that receives only a JSON copy of the input: the context is NOT a security boundary (code can reach the child's host `process` through a dynamic `import()`
+ * rejection) and only keeps `process`, `require`, `import`, `fetch` and host objects out of
+ * reach of ordinary code; the Bubblewrap namespaces, the read-only mounts and the Node
+ * permission model are the boundary. Limits of door 1: 2 s wall time, 64 MB of memory a check
+ * may allocate, 1 MB input, 4 kB reason. A sandbox that cannot start answers `error` and never
  * falls back to running the code in the server process. At most
- * `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox processes run at once.
+ * `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox processes run at once, also across
+ * `stop()` and `activate()`.
  */
 import { spawn, type ChildProcess } from "node:child_process";
+import { existsSync } from "node:fs";
 import { Script } from "node:vm";
 import {
   Service,
@@ -27,12 +38,25 @@ import { PROMPT_STUDIO_CODE_RUNNER_SERVICE } from "../../shared/constants.js";
 
 /** Wall time a code evaluator may run, in milliseconds (door 1). */
 export const PROMPT_STUDIO_CODE_WALL_MS = 2000;
-/** V8 heap limit of the sandbox process, in MB (door 1). */
+/** Memory a code evaluator may allocate, in MB (door 1). */
 export const PROMPT_STUDIO_CODE_MEMORY_MB = 64;
 /** Largest input JSON text accepted, in bytes (door 1). */
 export const PROMPT_STUDIO_CODE_INPUT_BYTES = 1024 * 1024;
 /** Longest reason stored on a result, in bytes (door 1). */
 export const PROMPT_STUDIO_CODE_REASON_BYTES = 4096;
+
+/**
+ * RLIMIT_DATA of the sandbox process, in MB: about the 50 MB Node baseline of a `--jitless`
+ * child plus the 64 MB a check may allocate. A 64 MB typed array fails to allocate on Node 22
+ * and Node 24; a 60 MB one still fits.
+ */
+const SANDBOX_DATA_LIMIT_MB = 120;
+/** V8 old-space limit of the sandbox child, in MB; keeps an OOM fill aborting in well under 2 s. */
+const SANDBOX_HEAP_MB = 32;
+/** Host paths of util-linux `prlimit`, mounted read-only into the sandbox. */
+const SANDBOX_RLIMIT_CANDIDATES = ["/usr/bin/prlimit", "/bin/prlimit"];
+/** Inside the sandbox, the path the `prlimit` binary is mounted at. */
+const SANDBOX_RLIMIT_PATH = "/usr/bin/prlimit";
 
 /** The values a code evaluator receives as `{ output, variables, sent }`. */
 export interface CodeEvaluatorInput {
@@ -176,10 +200,12 @@ function classifyResult(parsed: unknown): CodeEvaluatorOutcome {
  * @description Sandboxed runner of Prompt Studio code evaluators
  * @summary Registered as `harness-code-evaluator-runner`. {@link run} never throws: a check that
  * throws, returns another shape, passes a limit or cannot start its sandbox answers `error` with
- * a reason of at most 4096 bytes. At most `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4)
- * sandbox processes run at once; the rest wait for a slot. `stop()` kills the running sandbox
- * processes when the plugin or the server stops; `activate()` prepares the runner when the
- * plugin registers again.
+ * a reason of at most 4096 bytes. The child runs under `prlimit --data` (120 MB) around
+ * Bubblewrap with no writable mount, no network, no environment and the Node permission model;
+ * see the module header. At most `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox
+ * processes run at once, also across `stop()` and `activate()`: each run releases the slot it
+ * acquired when it settles. `stop()` kills the running sandbox processes when the plugin or the
+ * server stops; `activate()` prepares the runner when the plugin registers again.
  * @class CodeEvaluatorRunner
  * @extends Service
  * @category Plugins
@@ -200,7 +226,11 @@ export class CodeEvaluatorRunner extends Service {
     this.stopped = false;
   }
 
-  /** Kill the running sandbox processes and turn waiting runs away when the plugin stops. */
+  /**
+   * Kill the running sandbox processes and turn waiting runs away when the plugin stops. The
+   * slot counter is not reset: every killed run releases its own slot when it settles, so a
+   * burst right after `activate()` never exceeds the bound.
+   */
   stop(): void {
     this.stopped = true;
     for (const child of this.active) {
@@ -211,7 +241,6 @@ export class CodeEvaluatorRunner extends Service {
       }
     }
     this.active.clear();
-    this.running = 0;
     while (this.waiters.length) {
       const waiter = this.waiters.shift()!;
       waiter(false);
@@ -230,11 +259,7 @@ export class CodeEvaluatorRunner extends Service {
   }
 
   private releaseSlot(): void {
-    if (this.stopped) {
-      this.running = 0;
-      return;
-    }
-    const waiter = this.waiters.shift();
+    const waiter = this.stopped ? undefined : this.waiters.shift();
     if (waiter) {
       waiter(true);
       return;
@@ -247,7 +272,8 @@ export class CodeEvaluatorRunner extends Service {
    * @summary The code receives `{ output, variables, sent }` and returns `boolean` or
    * `{ passed, score?, reason? }`. `true` or `{ passed: true }` is `passed`; `false` or
    * `{ passed: false }` is `failed`; a thrown error, another shape, a passed limit or a sandbox
-   * that cannot start is `error`, with a reason cut to at most 4096 bytes. An input whose JSON
+   * that cannot start is `error`, with a reason cut to at most 4096 bytes. Memory is bounded in
+   * the whole child process (`prlimit --data`), not only in the V8 heap. An input whose JSON
    * text is over 1 MB answers `error` without starting the sandbox.
    * @param {string} code - body of `function evaluate({ output, variables, sent })`.
    * @param {CodeEvaluatorInput} input - the completion values to check.
@@ -294,37 +320,62 @@ export class CodeEvaluatorRunner extends Service {
     return new Promise<CodeEvaluatorOutcome>((resolve) => {
       const program = promptStudioCodeSandboxProgram();
       const node = process.execPath;
+      const dataBytes = SANDBOX_DATA_LIMIT_MB * 1024 * 1024;
+      const rlimit = SANDBOX_RLIMIT_CANDIDATES.find((path) => existsSync(path));
+      if (!rlimit) {
+        resolve(
+          sandboxStartError(
+            `prlimit was not found (${SANDBOX_RLIMIT_CANDIDATES.join(", ")})`
+          )
+        );
+        return;
+      }
       const args = [
         "--unshare-all",
         "--die-with-parent",
         "--new-session",
         "--clearenv",
-        "--ro-bind", node, "/node",
-        "--ro-bind", "/lib", "/lib",
-        "--ro-bind", "/lib64", "/lib64",
-        "--ro-bind", "/usr/lib", "/usr/lib",
-        "--dev", "/dev",
-        "--proc", "/proc",
+        "--chdir",
+        "/",
+        "--ro-bind",
+        node,
         "/node",
-        `--max-old-space-size=${PROMPT_STUDIO_CODE_MEMORY_MB}`,
-        "-e", CHILD_BOOTSTRAP,
+        "--ro-bind",
+        "/lib",
+        "/lib",
+        "--ro-bind",
+        "/lib64",
+        "/lib64",
+        "--ro-bind",
+        "/usr/lib",
+        "/usr/lib",
+        "--ro-bind",
+        rlimit,
+        SANDBOX_RLIMIT_PATH,
+        "--remount-ro",
+        "/",
+        SANDBOX_RLIMIT_PATH,
+        `--data=${dataBytes}`,
+        "--",
+        "/node",
+        "--no-warnings",
+        "--jitless",
+        "--permission",
+        `--max-old-space-size=${SANDBOX_HEAP_MB}`,
+        "-e",
+        CHILD_BOOTSTRAP,
       ];
       let done = false;
       let stdout = "";
       let stderr = "";
       let child: ChildProcess;
       try {
-        child = spawn(program, args, { stdio: ["pipe", "pipe", "pipe"], env: {} });
-      } catch (error: unknown) {
-        resolve({
-          status: "error",
-          reason: cutBytes(
-            `The code sandbox could not start: ${
-              error instanceof Error ? error.message : String(error)
-            }`,
-            PROMPT_STUDIO_CODE_REASON_BYTES
-          ),
+        child = spawn(program, args, {
+          stdio: ["pipe", "pipe", "pipe"],
+          env: {},
         });
+      } catch (error: unknown) {
+        resolve(sandboxStartError(error));
         return;
       }
       this.active.add(child);
@@ -347,13 +398,7 @@ export class CodeEvaluatorRunner extends Service {
         });
       }, PROMPT_STUDIO_CODE_WALL_MS);
       child.on("error", (error) => {
-        finish({
-          status: "error",
-          reason: cutBytes(
-            `The code sandbox could not start: ${error.message}`,
-            PROMPT_STUDIO_CODE_REASON_BYTES
-          ),
-        });
+        finish(sandboxStartError(error));
       });
       child.stdout?.setEncoding("utf8");
       child.stderr?.setEncoding("utf8");
@@ -390,6 +435,17 @@ export class CodeEvaluatorRunner extends Service {
           finish({ status: "error", reason: "The code sandbox stopped" });
           return;
         }
+        if (
+          (status === 126 || status === 127) &&
+          /failed to execute|cannot execute|no such file/i.test(stderr)
+        ) {
+          finish(
+            sandboxStartError(
+              `${stderr.trim().split("\n")[0] || `exit code ${String(status)}`}`
+            )
+          );
+          return;
+        }
         if (signal) {
           finish({
             status: "error",
@@ -397,7 +453,7 @@ export class CodeEvaluatorRunner extends Service {
           });
           return;
         }
-        if (/heap out of memory|Allocation failed|memory limit/i.test(stderr)) {
+        if (/heap out of memory|Allocation failed|memory limit|out of memory/i.test(stderr)) {
           finish({
             status: "error",
             reason: "Code execution exceeded the 64 MB memory limit",
@@ -417,4 +473,16 @@ export class CodeEvaluatorRunner extends Service {
       child.stdin?.end(payload);
     });
   }
+}
+
+/** Error outcome of a sandbox that could not start (door 1: never runs the code in-process). */
+function sandboxStartError(error: unknown): CodeEvaluatorOutcome {
+  const message = error instanceof Error ? error.message : String(error);
+  return {
+    status: "error",
+    reason: cutBytes(
+      `The code sandbox could not start: ${message}`,
+      PROMPT_STUDIO_CODE_REASON_BYTES
+    ),
+  };
 }
