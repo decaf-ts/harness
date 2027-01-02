@@ -5,7 +5,8 @@
  * @memberOf module:harness-genui
  */
 
-import { partialRepairGenuiSpec, processGenuiSpec, type GenuiProcessResult } from './genui/guard'
+import { partialRepairGenuiSpec, processGenuiSpec } from './genui/guard/process'
+import type { GenuiProcessResult } from './genui/guard/interfaces'
 import { parsePartialGenuiSpec } from './genui/parse-partial'
 import type { GenuiSpec } from './genui/spec'
 import { completeFenceJson, repairFenceJson } from './fence-repair'

@@ -1373,7 +1373,7 @@ component contract is ported in phase 10, and the matching DOM renderers are in
   `shared/genui/schedule-data.ts`; the new `GENUI_LIMITS` entries
   (`maxXThreadPosts`, `maxSocialImages`, `maxXPostText`, `maxLinkedInText`,
   `maxScheduleRows`, `maxScheduleItemsPerGroup`); the guard repair/validate
-  branches in `shared/genui/guard.ts`; and the quick-reference lines in the
+  branches in `shared/genui/guard/`; and the quick-reference lines in the
   bundled `skills/genui/SKILL.md` and `backend/prompts.ts`. These fences are now
   accepted, deterministically repaired, and semantically validated instead of
   rejected.

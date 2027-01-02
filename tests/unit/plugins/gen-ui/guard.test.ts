@@ -1,11 +1,8 @@
 import "reflect-metadata";
-import {
-  countGenuiNodes,
-  isRenderableProcess,
-  processGenuiSpec,
-  repairGenuiSpec,
-  validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { countGenuiNodes } from "../../../../plugins/gen-ui/src/shared/genui/guard/count";
+import { repairGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/repair-node";
+import { isRenderableProcess, processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/process";
+import { validateGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/validate";
 import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 
 const text = (content: string) => ({ type: "text", content });

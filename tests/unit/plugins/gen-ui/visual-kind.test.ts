@@ -1,8 +1,6 @@
 import "reflect-metadata";
-import {
-  processGenuiSpec,
-  validateGenuiSpec,
-} from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/process";
+import { validateGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/validate";
 import { GENUI_LIMITS } from "../../../../plugins/gen-ui/src/shared/genui/runtime/limits";
 import {
   COMPONENT_SCHEMAS,

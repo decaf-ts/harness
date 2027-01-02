@@ -4,7 +4,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { GENUI_FENCE_TEXT } from "../../../../plugins/gen-ui/src/backend/prompts";
-import { validateCanonicalGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { validateCanonicalGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/validate";
 import { chartView } from "../../../../plugins/gen-ui/src/ui/helpers/chart-view";
 import { describe, expect, it } from "vitest";
 

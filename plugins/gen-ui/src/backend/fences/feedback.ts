@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { resolveFence } from "../../shared/fence-resolve";
-import { heldProgressErrors } from "../../shared/genui/guard";
+import { heldProgressErrors } from "../../shared/genui/guard/process";
 import { isGenuiFenceLanguage } from "../../shared/fence-language";
 import { droppedNodeFailure } from "../tools/genui-diagnostic";
 

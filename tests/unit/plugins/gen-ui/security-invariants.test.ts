@@ -4,7 +4,7 @@ import {
   safeHref,
   safeMediaSrc,
 } from "../../../../plugins/gen-ui/src/shared/genui/runtime/value-utils";
-import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/process";
 import {
   analyzeSubmissionRegistry,
   isSubmissionMemberAnswered,

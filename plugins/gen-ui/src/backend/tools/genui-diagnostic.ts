@@ -5,7 +5,7 @@
  * @memberOf module:harness-genui
  */
 
-import type { GenuiProcessResult } from '../../shared/genui/guard'
+import type { GenuiProcessResult } from '../../shared/genui/guard/interfaces'
 import { COMPONENT_SCHEMAS } from '../../shared/genui/runtime/schema'
 
 /** 获取指定组件类型已知字段，保持提示顺序稳定。 */
