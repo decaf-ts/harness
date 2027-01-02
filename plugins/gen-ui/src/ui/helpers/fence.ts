@@ -1,5 +1,6 @@
 import { GENUI_NATIVE_TYPES } from '../../shared/genui/runtime/schema';
-import type { GenuiNode, GenuiSpec } from './types';
+import type { GenuiNode } from './types/node';
+import type { GenuiSpec } from './types/spec';
 import { wellFormed } from './well-formed';
 
 /** Canonical GenUI fence language label. */

@@ -3,7 +3,16 @@
  * @description Client entry of the genui plugin (`@decaf-ts/harness-genui/ui`).
  * @summary The components that draw the generated UI. It never imports `backend/`.
  */
-export * from "./helpers/types";
+export * from "./helpers/types/constants";
+export * from "./helpers/types/spec";
+export * from "./helpers/types/content";
+export * from "./helpers/types/inputs";
+export * from "./helpers/types/layout";
+export * from "./helpers/types/data";
+export * from "./helpers/types/diagrams";
+export * from "./helpers/types/schedule";
+export * from "./helpers/types/social";
+export * from "./helpers/types/node";
 export * from "./helpers/sanitize";
 export * from "./helpers/fence";
 export * from "./helpers/panel";

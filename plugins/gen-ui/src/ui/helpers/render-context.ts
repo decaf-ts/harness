@@ -3,7 +3,7 @@ import type { GenuiSpec as SharedSpec } from '../../shared/genui/spec';
 import { evaluateComputed } from '../../shared/genui/computed';
 import { walkGenuiNodes } from '../../shared/genui/walk-spec';
 import type { GenuiConditionState } from '../../shared/genui/conditions';
-import type { GenuiComputedCell, GenuiComputedRef, GenuiSpec } from './types';
+import type { GenuiComputedCell, GenuiComputedRef, GenuiSpec } from './types/spec';
 
 /**
  * @description Identity of one rendered GenUI block

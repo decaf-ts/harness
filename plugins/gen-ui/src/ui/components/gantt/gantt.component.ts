@@ -5,7 +5,7 @@ import { DcfGanttComponent, type GanttConfig, type GanttTaskSelectionEvent } fro
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { ganttRows, type IGanttTaskRow } from '../../helpers/gantt-rows';
 import { type GenuiBlockState } from '../../helpers/render-context';
-import { type GenuiNode } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
 import type { IDcfHarnessGenUiGanttTheme } from './theme';
 import { dcfHarnessGenUiGanttTheme } from './theme';
 

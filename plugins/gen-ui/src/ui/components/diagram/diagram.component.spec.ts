@@ -4,7 +4,7 @@ import { NgxMediaService } from '@decaf-ts/for-angular';
 import { readFileSync } from 'fs';
 import { join } from 'path';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import type { GenuiNode } from '../../helpers/types';
+import type { GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiDiagramComponent } from './diagram.component';
 import { genuiDiagramTheme } from './theme';
 

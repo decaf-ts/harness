@@ -22,7 +22,8 @@ import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import type { GenuiMesh, GenuiNode } from '../../helpers/types';
+import type { GenuiMesh } from '../../helpers/types/diagrams';
+import type { GenuiNode } from '../../helpers/types/node';
 import type { IGenuiScene3dTheme } from './theme';
 import { genuiScene3dTheme } from './theme';
 

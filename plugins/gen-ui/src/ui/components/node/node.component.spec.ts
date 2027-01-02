@@ -4,7 +4,7 @@ import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { GenuiBlockState } from '../../helpers/render-context';
 import { GenuiI18nService } from '../../services/genui-i18n';
-import { type GenuiNode } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiNodeComponent } from './node.component';
 import { genuiNodeTheme } from './theme';
 

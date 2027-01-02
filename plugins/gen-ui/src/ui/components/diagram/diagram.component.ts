@@ -20,12 +20,8 @@ import { genuiDiagramTheme } from "./theme";
 import { layoutDiagram } from "../../helpers/diagram-layout";
 import { GenuiI18nService } from "../../services/genui-i18n";
 import { GENUI_LIMITS } from "../../../shared/genui/runtime/limits";
-import type {
-  GenuiDiagramEdge,
-  GenuiDiagramNode,
-  GenuiDiagramZone,
-  GenuiNode,
-} from "../../helpers/types";
+import type { GenuiDiagramEdge, GenuiDiagramNode, GenuiDiagramZone } from "../../helpers/types/diagrams";
+import type { GenuiNode } from "../../helpers/types/node";
 
 /**
  * @description Renders an SVG architecture diagram from nodes, edges, and zones

@@ -8,7 +8,7 @@
  */
 import { GENUI_SPEC_SCHEMA, getComponentSchema } from "../../shared/genui/runtime/schema";
 import type { ComponentFieldKind, ComponentRecordSchema } from "../../shared/genui/runtime/schema";
-import type { GenuiSpec } from "./types";
+import type { GenuiSpec } from "./types/spec";
 
 type Holder = Record<string, unknown>;
 

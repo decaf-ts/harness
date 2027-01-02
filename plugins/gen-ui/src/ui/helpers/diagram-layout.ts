@@ -8,7 +8,7 @@
  * @module gen-ui/diagram-layout
  */
 
-import type { GenuiDiagramEdge, GenuiDiagramNode } from './types';
+import type { GenuiDiagramEdge, GenuiDiagramNode } from './types/diagrams';
 
 /**
  * @description One laid-out diagram node box

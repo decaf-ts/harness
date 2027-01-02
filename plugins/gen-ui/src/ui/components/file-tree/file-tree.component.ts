@@ -10,7 +10,7 @@ import {
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import type { GenuiFileTreeNode } from '../../helpers/types';
+import type { GenuiFileTreeNode } from '../../helpers/types/data';
 import type { IGenuiFileTreeTheme } from './theme';
 import { genuiFileTreeTheme } from './theme';
 

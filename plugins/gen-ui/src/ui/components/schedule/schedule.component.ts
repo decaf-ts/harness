@@ -6,7 +6,8 @@ import { GenuiI18nService } from '../../services/genui-i18n';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import type { GenuiBlockState } from '../../helpers/render-context';
 import { safeScheduleColor, scheduleMinutes } from '../../../shared/genui/schedule-data';
-import type { GenuiNode, GenuiSchedule, GenuiScheduleEvent, GenuiScheduleRow } from '../../helpers/types';
+import type { GenuiNode } from '../../helpers/types/node';
+import type { GenuiSchedule, GenuiScheduleEvent, GenuiScheduleRow } from '../../helpers/types/schedule';
 import type { IGenuiScheduleTheme, ScheduleTone } from './theme';
 import { genuiScheduleTheme } from './theme';
 

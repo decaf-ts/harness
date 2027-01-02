@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { NgxMediaService } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { GenuiBlockState } from '../../helpers/render-context';
-import { type GenuiNode } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 import { DcfHarnessGenUiChartComponent } from './chart.component';
 

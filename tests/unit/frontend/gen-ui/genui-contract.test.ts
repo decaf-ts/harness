@@ -4,7 +4,7 @@ import { resolve } from "node:path";
 import { isKnownNodeType, parseGenuiSpec } from "../../../../plugins/gen-ui/src/ui/helpers/fence";
 import { GENUI_NATIVE_TYPES } from "../../../../plugins/gen-ui/src/shared/genui/runtime/schema";
 import { repairSchedule } from "../../../../plugins/gen-ui/src/shared/genui/schedule-data";
-import type { GenuiNode } from "../../../../plugins/gen-ui/src/ui/helpers/types";
+import type { GenuiNode } from "../../../../plugins/gen-ui/src/ui/helpers/types/node";
 import {
   isGenuiFenceLanguage,
   normalizeFenceLanguage,

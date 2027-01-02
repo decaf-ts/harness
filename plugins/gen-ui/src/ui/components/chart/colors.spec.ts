@@ -9,7 +9,7 @@ import ApexCharts from 'apexcharts';
 import { vi } from 'vitest';
 import { KIT_SERIES } from '../../helpers/chart-view';
 import { GenuiBlockState } from '../../helpers/render-context';
-import { type GenuiNode } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 
 interface Built {

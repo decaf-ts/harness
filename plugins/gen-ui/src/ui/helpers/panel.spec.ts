@@ -1,5 +1,6 @@
 import { mergePanelSpecs } from './panel';
-import type { GenuiNode, GenuiSpec } from './types';
+import type { GenuiNode } from './types/node';
+import type { GenuiSpec } from './types/spec';
 
 function text(value: string): GenuiNode {
   return { type: 'text', content: value };

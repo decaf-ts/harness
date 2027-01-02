@@ -24,7 +24,8 @@ import { GenuiAssetLoaderService } from "../../services/genui-asset-loader.servi
 import { GenuiI18nService } from "../../services/genui-i18n";
 import { GENUI_LIMITS } from "../../../shared/genui/runtime/limits";
 import type { GenuiBlockState } from "../../helpers/render-context";
-import type { GenuiMapLocation, GenuiMapRoute, GenuiNode } from "../../helpers/types";
+import type { GenuiMapLocation, GenuiMapRoute } from "../../helpers/types/diagrams";
+import type { GenuiNode } from "../../helpers/types/node";
 import type { IGenuiMapTheme } from "./theme";
 import { genuiMapTheme } from "./theme";
 

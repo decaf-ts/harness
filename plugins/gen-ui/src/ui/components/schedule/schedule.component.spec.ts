@@ -12,7 +12,7 @@ import { TranslateModule } from "@ngx-translate/core";
 import { GENUI_LIMITS } from "../../../shared/genui/runtime/limits";
 import { GenuiBlockState } from "../../helpers/render-context";
 import { repairSchedule } from "../../../shared/genui/schedule-data";
-import type { GenuiNode } from "../../helpers/types";
+import type { GenuiNode } from "../../helpers/types/node";
 import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
 import { DcfHarnessGenUiScheduleComponent } from "./schedule.component";
 import { genuiScheduleTheme } from "./theme";

@@ -14,7 +14,7 @@ import { join } from "path";
 import { onTestFinished, vi } from "vitest";
 import { GenuiBlockState } from "../../helpers/render-context";
 import { X_POST_LIMIT } from "../../helpers/social-text";
-import type { GenuiNode } from "../../helpers/types";
+import type { GenuiNode } from "../../helpers/types/node";
 import { DcfHarnessGenUiBlockComponent } from '@decaf-ts/harness-genui/ui';
 import { DcfHarnessGenUiSocialPostComponent } from "./social-post.component";
 import { genuiSocialPostTheme } from "./theme";

@@ -9,7 +9,8 @@ import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GenuiI18nService } from '../../services/genui-i18n';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
-import type { GenuiNode, GenuiScene3D } from '../../helpers/types';
+import type { GenuiNode } from '../../helpers/types/node';
+import type { GenuiScene3D } from '../../helpers/types/diagrams';
 import { DcfHarnessGenUiScene3dComponent } from './scene3d.component';
 import { genuiScene3dTheme } from './theme';
 

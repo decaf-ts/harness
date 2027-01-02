@@ -16,7 +16,6 @@ const LONG_FILES = [
   "plugins/files/src/ui/components/tab/tab.component.ts",
   "plugins/gen-ui/src/shared/genui/guard.ts",
   "plugins/gen-ui/src/ui/components/node/node.component.ts",
-  "plugins/gen-ui/src/ui/helpers/types.ts",
   // The two git files were written while the rule arrived.
   "plugins/git/src/backend/services/GitRepositoryService.ts",
   "plugins/git/src/ui/components/changes/changes.component.ts",
