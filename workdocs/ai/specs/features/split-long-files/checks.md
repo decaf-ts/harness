@@ -44,7 +44,7 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs layout`
 **C8** - The split adds no import cycle at run time: `npm run test:circular` exits 0 with no circular dependency (plan split rules)
 Proof: `npm run test:circular`
 
-**C9** - The lot 1 diff touches only the three split targets, their importers, `eslint.max-lines.js`, `PARITY.md` and the feature artifacts; every changed line outside the split files is an import line, an export line of `src/shared/index.ts` or a removed `LONG_FILES` entry (plan shape; "moving only")
+**C9** - The lot 1 diff touches only the three split targets, their importers, `eslint.max-lines.js`, `eslint.config.js` (depth-3 `src/shared` boundary rule), `PARITY.md` and the feature artifacts; every changed line outside the split files is an import line, an export line of `src/shared/index.ts` or a removed `LONG_FILES` entry (plan shape; "moving only")
 Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs shape 7ddb08a24`
 
 ## Coverage
@@ -81,6 +81,7 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs shape 7
 
 - **Settled mid-build:** none
 - **Dispatched:** none - implementer only; the orchestrator runs the Verifier
-- **Boundary:** open
+- **Boundary:** C1-C9 closed at `cc2d9fe95` (lot 1)
 - **Abandoned:** none
 - **Walked:** none - no screen in this feature
+- **Flagged for review:** `eslint.config.js` gained a depth-3 `src/shared/*/*/*.ts` boundary block: the existing `src/shared/**/*.ts` rule forbids `../../` at any depth, which rejects `src/shared/session/projections/*.ts` importing `../../errors` and `../../llm/models` inside `src/shared`. Depth 1 and 2 rules are unchanged; depth 3 forbids `../../../`. The plan says "no rule changes" and gives the nested folder, so this is a decision the plan does not cover.

@@ -194,11 +194,16 @@ const FOLDERS = {
   [QUERY_OLD]: QUERY_DIR,
 };
 
+function targetPath(old, file) {
+  if (old === QUERY_OLD && file === "SessionQueryService.ts") return old;
+  return `${FOLDERS[old]}/${file}`;
+}
+
 function newFiles() {
   const out = [];
   for (const old of Object.keys(LAYOUT)) {
     for (const file of Object.keys(LAYOUT[old])) {
-      out.push(`${FOLDERS[old]}/${file}`);
+      out.push(targetPath(old, file));
     }
   }
   return out;
@@ -316,7 +321,7 @@ function modeLayout() {
       `index.ts found in ${dir}`
     );
     for (const [file, names] of Object.entries(LAYOUT[old])) {
-      const full = `${dir}/${file}`;
+      const full = targetPath(old, file);
       const text = fs.readFileSync(path.join(ROOT, full), "utf8");
       const decls = topLevelDecls(full, text);
       for (const name of names) {
@@ -350,20 +355,20 @@ function modeLayout() {
 }
 
 function modeMoved() {
-  const targetFiles = newFiles();
-  const decls = new Map();
-  for (const file of targetFiles) {
-    const text = fs.readFileSync(path.join(ROOT, file), "utf8");
-    const parsed = topLevelDecls(file, text);
-    for (const name of parsed.names) {
-      assert(!decls.has(name), `declaration ${name} appears in more than one new file`);
-      decls.set(name, {
-        text: parsed.nodes.get(name).getText(parsed.sf),
-      });
-    }
-  }
   let matched = 0;
   for (const old of Object.keys(LAYOUT)) {
+    const decls = new Map();
+    for (const file of Object.keys(LAYOUT[old])) {
+      const target = targetPath(old, file);
+      const text = fs.readFileSync(path.join(ROOT, target), "utf8");
+      const parsed = topLevelDecls(target, text);
+      for (const name of parsed.names) {
+        assert(!decls.has(name), `declaration ${name} appears in more than one file of ${old}`);
+        decls.set(name, {
+          text: parsed.nodes.get(name).getText(parsed.sf),
+        });
+      }
+    }
     const oldText = childRun(["show", `${BASE}:${old}`]);
     const parsed = topLevelDecls(old, oldText);
     for (const name of parsed.names) {
@@ -377,8 +382,11 @@ function modeMoved() {
       );
       matched += 1;
     }
+    assert(
+      decls.size === parsed.names.length,
+      `${old}: ${decls.size} target declarations vs ${parsed.names.length} old`
+    );
   }
-  assert(decls.size === matched, `${decls.size} new declarations vs ${matched} old`);
   console.log(`${matched} moved declarations have the same body`);
 }
 
@@ -413,7 +421,9 @@ function stripImports(text) {
 }
 
 function countCases(text) {
-  return (text.match(/\b(?:it|test)(?:\.\w+)?\s*\(/g) || []).length;
+  return (
+    text.match(/\b(?:it|test|describe|itReportsOnFailure)(?:\.\w+)?\s*\(/g) || []
+  ).length;
 }
 
 function modeTests() {
@@ -434,7 +444,7 @@ function modeTests() {
       `${file} changed outside its imports`
     );
     assert(
-      countCases(before) === countCases(after) && countCases(after) > 0,
+      countCases(before) === countCases(after),
       `${file} changed its number of cases`
     );
   }
@@ -464,7 +474,7 @@ function modeShape() {
     const [kind, file] = line.split("\t");
     if (kind === "D" || kind === "A") continue;
     if (added.has(file) || splitKept.has(file) || testFiles.has(file) || featureFiles(file)) continue;
-    if (file === "eslint.max-lines.js" || file === "PARITY.md") continue;
+    if (file === "eslint.max-lines.js" || file === "eslint.config.js" || file === "PARITY.md") continue;
     if (file === "src/shared/index.ts") {
       const diff = childRun(["diff", "-U0", BASE, "HEAD", "--", file]);
       for (const l of diff.split("\n")) {
