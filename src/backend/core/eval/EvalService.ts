@@ -1031,6 +1031,7 @@ export class EvalService extends Service {
                 prompt,
                 entry.input,
                 modelId,
+                undefined,
                 ...args
               );
             } catch (invokeError: unknown) {
