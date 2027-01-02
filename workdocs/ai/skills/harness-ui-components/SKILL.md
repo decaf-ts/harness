@@ -156,8 +156,10 @@ built in script so no native `<input type="file">` sits in a template.
 
 The evaluator form's code type (`evaluator-form`, spec `prompt-studio-code-evaluator`) draws
 `ngx-decaf-harness-text-editor` with `path="evaluate.js"` and the starting example of the evaluate
-function; the evaluator list confirms an imported code evaluator with
-`ngx-decaf-harness-chat-code-block` (code block from core `ui/common`) before turning it on.
+function; the evaluator list confirms a code evaluator with
+`ngx-decaf-harness-chat-code-block` (code block from core `ui/common`) before turning it on,
+sends `confirmCode: true` with the confirmed row's `baseUpdatedAt`, and reloads the row after a
+stale `409`.
 
 ## Before reporting done
 

@@ -12,6 +12,7 @@ its proofs read the record `workdocs/ai/specs/features/prompt-studio-code-evalua
 written with the command and output of each trial. The Promptmetheus captures are functional
 reference only (AD-206); no check compares a screenshot.
 30 checks in 3 slices · 1 one-way door · 1 open, of which 1 blocks S2 until the spike answers it.
+Fix round after the Verifier (2027-01-02): checks C31-C38 were appended for the findings.
 
 ## Checks
 
@@ -112,6 +113,32 @@ Proof: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/
 **C30** - The evaluator form README and `harness-ui-components` name the code type, and `PARITY.md` records the code evaluator runner (Also part of done)
 Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md && grep -qi "code" workdocs/ai/skills/harness-ui-components/SKILL.md && grep -qi "code evaluator" PARITY.md`
 
+**C31** - Code that allocates typed arrays (ArrayBuffers) past 64 MB is stopped with result `error` — total child memory, not only the V8 heap: 64 MB, 80 MB and a loop of 100 MB typed arrays answer `error` quickly, a 40 MB one answers `passed`, four parallel fills each answer `error` and the runner keeps working (door 1, AC 9)
+Proof: run ps-code-sandbox | ✓ [C31]
+
+**C32** - The sandbox mounts nothing writable and shows no host path: after escaping the vm the child has cwd `/`, no host environment, no `/proc`, no homedir, cannot write `/`, `/tmp`, `/dev/shm`, `/dev` or a host path, and its result and reason carry no path of the harness (AC 10, door 1)
+Proof: run ps-code-sandbox | ✓ [C32]
+
+**C33** - Process creation after escaping the vm is refused: child process, worker and a fork-bomb loop spawn nothing and the runner keeps working (AC 10, door 1)
+Proof: run ps-code-sandbox | ✓ [C33]
+
+**C34** - The isolation tests hold the OS sandbox: C15, C19-C22, C31-C33 escape `node:vm` first and fail when `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` is a plain `node` script; the unit test proves the escape attack writes a host marker under plain `node` and cannot in the sandbox (door 1)
+Proof: run ps-code-sandbox | ✓ [C34]
+Proof: `grep -qi "plain .node." workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md`
+
+**C35** - The concurrency bound holds across `stop()` and `activate()`: a 12-run burst after stop and activate never has more than the configured number of live sandbox processes (door 1)
+Proof: run ps-code-sandbox | ✓ [C35]
+
+**C36** - Enabling a code evaluator requires explicit confirmation: `PATCH { enabled: true }` of a code evaluator answers `400` without `confirmCode: true` and without `baseUpdatedAt`, answers `409` when the code changed after the confirmed row and stays off, turns on `200` with both matching, disabling needs no confirmation, and the evaluator list sends both and reloads the row after `409` (AC 12)
+Proof: run ps-code | ✓ [C36]
+Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'`
+
+**C37** - Cancelling a completion while its code evaluation runs answers `409` (`done`), the evaluation finishes and stores its result, and the server stays up (AC 7)
+Proof: run ps-code-sandbox | ✓ [C37]
+
+**C38** - The runner module header states the `node:vm` context is not a security boundary and Bubblewrap is, and the runner mounts no writable path and runs the child under `prlimit --data`, `--permission` and `--jitless` (AC 10, door 1)
+Proof: `grep -qi "NOT a security boundary" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "prlimit" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--remount-ro"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--jitless"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts`
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |
@@ -131,6 +158,7 @@ Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md
 | concurrent completions (1) | own inputs C24 | - |
 | limited device (1) | 403 C27 | - |
 | also part of done (3) | en and pt texts C28 · structure test C29 · docs and PARITY C30 | - |
+| hardened sandbox (8) | whole-process memory C31 · no writable mount or host path C32 · no process creation C33 · tests hold the boundary C34 · bound across stop/activate C35 · enable confirmation C36 · cancel during evaluation C37 · header and flags C38 | - |
 
 ## Swept
 
@@ -151,3 +179,4 @@ Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** 2027-01-02 on the built client served by `desktop/server/start.mjs` with temporary `HARNESS__HOME`/`PERSISTENCE__ROOT` and `HARNESS__LLM__PROVIDER=mock` (local page port 17480, server stopped by its process group only): created `Prompt 1`, opened Evaluators, Add New -> Type listed 13 kinds with Code -> the code field showed the editable example; typed `return String(output).includes("yes")`, saved -> row `Walks check`, `Version (v1)`, `Code`, `JavaScript check`; typed `Say yes please`, picked `mock-model`, Generate -> completion `Mock response: Say yes please` showed evaluation `Code: Walks check · JavaScript check · PASSED` (`data-status="passed"`); Cancel with unsaved code opened `Discard changes?`, Keep Editing kept `return false;`, and browser Back was cancelled by the same question keeping the typed code; edited code to `return false;` (v2), saved, Generates showed `FAILED` next to the first `PASSED`; reloaded the page, opened Edit and saw `return false;`, `Version (v2)`, `EXECUTED`; edited to `throw new Error("walk boom");` (v3), Generate showed `ERROR · walk boom` next to `FAILED` and `PASSED`; toggling a code evaluator on showed `Turn on code evaluator` holding its code, Cancel left it off and Turn On kept it on; importing a project file with an enabled code evaluator reported `Code evaluators imported turned off ...: Imported code check` and the imported prompt's evaluator arrived unchecked, whose toggle showed its code before turning on; dark palette (`dcf-palette-dark`) rendered light text and One Dark tokens on the dark editor, and at 390 px no horizontal overflow (`scrollWidth 390`, dialog 358 wide, code field 316 wide, overflow false). Console errors were the pre-existing `/api/voice/settings` 404 and favicon 404 only (voice plugin off in this boot). No screenshot kept (AD-206); the 390 px dark screenshot was opened and deleted.
+- **Walked (fix round after the Verifier, 2027-01-02):** the HIGH findings walked in the real built server (`node bin/harness.cjs web` from the built `lib/` and rebuilt plugin dist, temporary `HARNESS__HOME`/`PERSISTENCE__ROOT`, `HARNESS__LLM__PROVIDER=mock`, `HARNESS__AUTH__TOKEN`, port 3098; the user's desktop app and port 17480 were not touched; own server stopped by its pid). Created project `Walk fix1`, prompt `Walk prompt`, configured mock/mock-model, five code evaluators, one completion `done`: `Memory fill` answered `error` `Array buffer allocation failed` (the 100 MB typed-array loop held nothing), `Escape write` `passed` with host marker `exists false`, `Escape spawn` `passed` with no `SPAWNED` output (child process refused), `Escape network` `passed` with listener requests `0`, `Escape read` `passed` with no `READ` output; prompt read `200` after and all five evaluators stayed enabled. Confirmation flow walked on the same server: disabling `200`, enabling a code evaluator without `confirmCode` `400`, another tab changing its code `200`, enabling with the stale `baseUpdatedAt` `409`, enabling with `confirmCode: true` and the fresh `baseUpdatedAt` `200` with `enabled true` and the new code. The UI confirmation and stale reload are proven by the evaluator-list specs (C26, C36).

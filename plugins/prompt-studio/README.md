@@ -39,8 +39,10 @@ Components under `src/ui/components/` (each folder has its README and contract s
   Evaluators tab; empty state with explanation and Add New, one row per evaluator with kind icon,
   name, "Version (vN)", translated one-line rule, description, on/off switch (`PATCH enabled`) and
   edit, which reloads the stored row before opening the form; turning an external evaluator on
-  asks confirmation with its URL, turning an imported code evaluator on asks confirmation showing
-  its code; hosts the evaluator form and reports changes with `changedEvent`.
+  asks confirmation with its URL, turning a code evaluator on asks confirmation showing its code
+  (confirming sends `confirmCode: true` and the confirmed row's `baseUpdatedAt`; a stale `409`
+  reloads the row and shows the other tab's code before turning on); hosts the evaluator form
+  and reports changes with `changedEvent`.
 - `evaluator-form` (`ngx-decaf-harness-evaluator-form`): add/edit form of an evaluator; asks
   name, type and description, offers the thirteen kinds (Length, Regex, Boolean, Text, Number,
   JSON, Format, LLM, Time, External, Schema, Cost, Code) and only the chosen type's fields (each
@@ -77,8 +79,9 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - Project panel: "Export project" asks whether completions go in before downloading; "Import
   Project" imports a project file, shows its counts, lists kept variables with their stored
   values and names imported code evaluators stored turned off. The evaluator list asks
-  confirmation, showing its URL or its code, before turning an external or code evaluator on; the
-  model bar marks an unconfigured imported model as Unavailable.
+  confirmation, showing its URL or its code, before turning an external or code evaluator on, and
+  sends `confirmCode` with the confirmed row's `baseUpdatedAt` so the server refuses stale code
+  with `409`; the model bar marks an unconfigured imported model as Unavailable.
 
 ## Routes (spec 6)
 

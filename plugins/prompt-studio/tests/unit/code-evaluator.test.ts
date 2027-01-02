@@ -50,7 +50,22 @@ function escaped(action: string): string {
   ].join("\n");
 }
 
-/** Live host sandbox node processes (argv[0] is the mounted `/node` binary). */
+/** Parent pid of a host process, from `/proc/<pid>/status` (`undefined` when it ended). */
+function parentPid(pid: string): string | undefined {
+  try {
+    const status = readFileSync(`/proc/${pid}/status`, "utf8");
+    const match = /^PPid:\s+(\d+)/m.exec(status);
+    return match ? match[1] : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Live host sandbox node processes (argv[0] is the mounted `/node` binary) that this test
+ * process started: the sandbox node's parent is its Bubblewrap process, whose parent is this
+ * process. Processes of other test workers are not counted.
+ */
 function liveSandboxChildren(): number {
   let count = 0;
   let entries: string[];
@@ -65,11 +80,22 @@ function liveSandboxChildren(): number {
       const cmdline = readFileSync(`/proc/${entry}/cmdline`, "utf8");
       const argv = cmdline.split("\0");
       if (
-        argv[0] === "/node" &&
-        cmdline.includes("globalThis.__evaluate = function evaluate")
+        argv[0] !== "/node" ||
+        !cmdline.includes("globalThis.__evaluate = function evaluate")
       ) {
-        count += 1;
+        continue;
       }
+      let ancestor = parentPid(entry);
+      let owned = false;
+      for (let depth = 0; depth < 4 && ancestor; depth += 1) {
+        if (ancestor === String(process.pid)) {
+          owned = true;
+          break;
+        }
+        if (ancestor === "1" || ancestor === "0") break;
+        ancestor = parentPid(ancestor);
+      }
+      if (owned) count += 1;
     } catch {
       // the process ended while reading
     }

@@ -7,7 +7,7 @@ Node `24.24.0` (`desktop/runtime.json`) and ships Bubblewrap 0.9.0-1ubuntu0.3 at
 
 The throwaway spike code lives in the scratch folder `bwrap-runner.mjs` / `probe.mjs` (not
 committed). The spikes ran the candidate sandbox exactly as door 1 states the limits (2 s wall
-time, 64 MB heap, 1 MB input, 4 kB reason) and classified the outputs.
+time, 64 MB of memory a check may allocate, 1 MB input, 4 kB reason) and classified the outputs.
 
 ## Candidate 1: isolated-vm 6.2.0 through @decaf-ts/as-graph
 
@@ -321,3 +321,65 @@ What could not be proven, and why:
   tested. The dev-server probes above ran on an unconfined profile with `/usr/bin/bwrap`
   0.9.0 and Node 24.18.1 / 22.23.2, and the pinned binaries probe ran with Node 24.24.0 and
   Bubblewrap 0.9.0-1ubuntu0.3.
+
+## Fix round after the Verifier (2027-01-02)
+
+The runner was hardened after the verifier's FAIL (`verification.md`): the whole child process is
+now bounded with `prlimit --data=120 MB` inside Bubblewrap (about the 50 MB `--jitless` Node
+baseline plus the 64 MB a check may allocate), the V8 heap is 32 MB, `/proc`, `/dev` and `/tmp`
+are not mounted, the root is remounted read-only, the working directory is `/` and the child runs
+with `--permission` (no fs read or write, no child process, no worker, no addon). The `node:vm`
+context is documented as not a security boundary; Bubblewrap is. The fixes were proven on Node 24
+(`v24.18.1`) and Node 22 (`v22.23.2`), the two server versions.
+
+Memory bound, measured baseline and allocation threshold (`prlimit --data=120 MB`, heap 32 MB,
+`--jitless`):
+
+```
+$ node --jitless --max-old-space-size=32 -e 'const s=require("fs").readFileSync("/proc/self/status","utf8");console.log(s.match(/VmData:\s+\d+ kB/)[0], s.match(/Threads:\s+\d+/)[0])'
+VmData:	   50588 kB Threads:	7
+$ /home/demerson/.nvm/versions/node/v22.23.2/bin/node --jitless --max-old-space-size=32 -e ...
+VmData:	   48768 kB Threads:	7
+```
+
+`Uint8Array` sizes through the sandbox command on Node 24 and Node 22 at `--data=120 MB`
+(40 MB, 50 MB, 55 MB, 58 MB, 60 MB fit; 64 MB and 80 MB answer `Array buffer allocation failed`;
+the 100 MB loop and four parallel fills answer `error`):
+
+```
+Node 24: ab40 {"status":"passed"} ab50 {"status":"passed"} ab55 {"status":"passed"} ab58 {"status":"passed"}
+         ab60 {"status":"passed"} ab64 {"ok":false,"error":{"name":"RangeError","message":"Array buffer allocation failed"}}
+         ab80 same; ab1000 same
+Node 22: ab40..ab60 passed (ab62 passed); ab64, ab80, ab1000 failed with "Array buffer allocation failed"
+```
+
+Mount layout without the permission flag (so the mounts themselves are shown):
+
+```
+$ bwrap --unshare-all --die-with-parent --new-session --clearenv --chdir / --ro-bind <node> /node \
+    --ro-bind /lib /lib --ro-bind /lib64 /lib64 --ro-bind /usr/lib /usr/lib \
+    --ro-bind /usr/bin/prlimit /usr/bin/prlimit --remount-ro / \
+    /usr/bin/prlimit --data=125829120 -- /node --no-warnings --jitless --max-old-space-size=32 -e '<probe>'
+{"proc":false,"dev":false,"tmp":false,"cwd":"/","root":"EROFS"}
+```
+
+Process creation and host access after escaping the context are refused on Node 24 and Node 22
+(unit suite, `[C32]`, `[C33]`): the dynamic `import()` rejection gives the child's host
+`process`, which sees `cwd /`, `env {"PWD":"/"}`, no `/proc`, no homedir (`uv_os_homedir
+ENOENT`), `ERR_ACCESS_DENIED` on fs reads and writes, `ERR_ACCESS_DENIED` on `child_process`
+spawn and workers, and no host marker is written. The same unit file passed all 20 tests on both
+Node 24 (`node_modules/vitest/vitest.mjs run plugins/prompt-studio/tests/unit/code-evaluator.test.ts`)
+and Node 22 (`/home/demerson/.nvm/versions/node/v22.23.2/bin/node node_modules/vitest/vitest.mjs run
+plugins/prompt-studio/tests/unit/code-evaluator.test.ts`): 20 passed each.
+
+The isolation tests hold the sandbox: run once with `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` set to a
+scratch script that ignores Bubblewrap and runs plain `node -e <bootstrap>` on the host, the
+integration isolation tests fail (`C19`, `C20`, `C21`, `C22` failed, 11 passed of 15) and the unit
+sandbox tests fail (`C15`, the crash test, `C31` x2, `C32` x2, `C33` failed, 13 passed of 20).
+The permanent `[C34]` test repeats the proof: the escape attack writes a host marker under plain
+`node` and cannot write it in the sandbox.
+
+cgroup v2 was writable in this development session's delegated scope
+(`/sys/fs/cgroup/user.slice/.../app-com.anthropic.Claude-...scope`) but delegation is not
+guaranteed on a user's desktop, so cgroups are not used or required; `prlimit` from util-linux
+(always present on Linux, mounted read-only into the sandbox) is the memory bound.

@@ -290,20 +290,33 @@ A `code` evaluator stores `{ code }`, the body of `function evaluate({ output, v
 returning `boolean` or `{ passed, score?, reason? }`. The runner is `CodeEvaluatorRunner`
 (`backend/services/CodeEvaluatorRunner.ts`, service `harness-code-evaluator-runner`, door 1):
 `run(code, input)` starts a child `node` process confined by Bubblewrap (`--unshare-all`,
-`--die-with-parent`, `--new-session`, `--clearenv`, read-only mounts of the Node binary and its
-libraries, `--max-old-space-size=64`) and kills it after 2 s wall time; inside the child the
-body runs in a fresh `node:vm` context whose input is a JSON copy created in that context, so the
-code sees no `process`, `require`, `import`, `fetch`, environment, file or host object. Limits:
-2 s wall time, 64 MB heap, 1 MB input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or
-`{ passed }` map to `passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot
-start is `error` and never runs in the server process. At most
-`PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox processes run at once; the program is
-`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`, then `SANDBOX_BWRAP__PROGRAM` (the desktop shell's
-packaged Bubblewrap), then `bwrap`. The bundle calls `activate()` and stops the runner with the
-plugin or server. S1 chose Bubblewrap by spike after the `isolated-vm` install was denied by the
-auto-mode permission check (`workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md`);
-if the sandbox cannot start the answer is `error`, never a run outside it. A project file import
-stores a code evaluator with `enabled: false`, returns its name in `codeEvaluatorsOff` and the
-project panel says so; turning it on in `evaluator-list` first shows a confirmation with its
-code. `codeEvaluatorSyntaxError` is the one parse check used by the routes (`400`) and the
-project-file validation (`422`).
+`--die-with-parent`, `--new-session`, `--clearenv`, `--chdir /`, read-only mounts of the Node
+binary and its libraries plus `prlimit`, `--remount-ro /`, no `/proc`, no `/dev`, no `/tmp`, so
+nothing is writable and no host path is visible) and kills it after 2 s wall time. Inside the
+sandbox `prlimit --data=120 MB` wraps the child (about the 50 MB Node baseline plus the 64 MB a
+check may allocate) and the child runs with `--jitless` (small memory map), `--permission` (no
+fs read or write, no child process, no worker, no addon) and `--max-old-space-size=32`. The body
+runs in a fresh `node:vm` context whose input is a JSON copy created in that context: the context
+is not a security boundary (a dynamic `import()` rejection reaches the child's host `process`)
+and only keeps `process`, `require`, `import`, `fetch` and host objects away from ordinary code;
+Bubblewrap, the read-only mounts and the Node permission model are the boundary. Limits: 2 s
+wall time, 64 MB of memory a check may allocate (whole process, typed arrays included), 1 MB
+input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or `{ passed }` map to
+`passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot start is `error` and
+never runs in the server process. At most `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4)
+sandbox processes run at once, also across `stop()`/`activate()` (each run releases the slot it
+acquired); the program is `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`, then `SANDBOX_BWRAP__PROGRAM`
+(the desktop shell's packaged Bubblewrap), then `bwrap`. The bundle calls `activate()` and stops
+the runner with the plugin or server. S1 chose Bubblewrap by spike after the `isolated-vm` install
+was denied by the auto-mode permission check
+(`workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md`); if the sandbox cannot start
+the answer is `error`, never a run outside it. A project file import stores a code evaluator with
+`enabled: false`, returns its name in `codeEvaluatorsOff` and the project panel says so; turning
+a code evaluator on in `evaluator-list` first shows a confirmation with its code, and
+`PATCH /prompt-studio/evaluators/:id { enabled: true }` of a code evaluator requires
+`confirmCode: true` and the confirmed row's `baseUpdatedAt` (`400` without them; stale code
+answers `409` and stays off), which the list sends; a stale `409` reloads the row so the next
+confirmation shows the other tab's code. Cancelling a completion while its evaluations run
+answers `409` (`done`), and the running evaluation finishes and stores its result; deleting the
+completion or the prompt stays allowed and the server stays up. `codeEvaluatorSyntaxError` is the
+one parse check used by the routes (`400`) and the project-file validation (`422`).

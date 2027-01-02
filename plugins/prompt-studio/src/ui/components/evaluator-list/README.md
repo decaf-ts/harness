@@ -46,8 +46,12 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   from the translated options), the description when present, a checkbox switcher and an
   icon-only edit button with a kit tooltip and `aria-label` ("Edit {name}").
 - **On/off switch:** clicking the switcher sends `PATCH /prompt-studio/evaluators/:id`
-  `{ enabled }` and shows the stored row at once; a refusal shows the message in an alert.
-  `changedEvent` fires after the answer so the owner reloads the list and the Evaluators tab count.
+  `{ enabled }` and shows the stored row at once; a refusal shows the message in an alert and
+  puts the switch back to the stored state. Turning a code evaluator on sends
+  `{ enabled: true, confirmCode: true, baseUpdatedAt }` with the `updatedAt` of the row whose code
+  was confirmed; a stale `409` keeps it off and reloads the stored row so the next confirmation
+  shows the other tab's code. `changedEvent` fires after the answer so the owner reloads the list
+  and the Evaluators tab count.
 - **At the limit:** with six evaluators Add New is disabled (a prompt keeps at most six).
 - **Edit reloads first:** the edit action asks the transport for `listEvaluators(promptId)` and
   opens the form with the stored row (falling back to the row it has when the read fails), so
@@ -75,7 +79,9 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
 reload before reopening after a stale `409`, C15 (all thirteen kinds with icon, name, "(vN)",
 translated rule, description and a toggle that sends `PATCH` enabled) and C26 (an imported code
 evaluator is off; turning it on shows its code, cancel leaves it off and confirm sends
-`PATCH { enabled: true }`). Run it with:
+`PATCH { enabled: true, confirmCode: true, baseUpdatedAt }`). C36 proves that a stale code
+confirmation answers `409`, reloads the row and shows the other tab's code before turning it on.
+Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'
@@ -95,5 +101,5 @@ npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evalu
   (`prompt-studio-evaluator-code-text`) and its code in `ngx-decaf-harness-chat-code-block`
   (`prompt-studio-evaluator-code`, theme slot `modalCode`); cancelling
   (`prompt-studio-evaluator-code-cancel`) sends nothing and reverts the switch, confirming
-  (`prompt-studio-evaluator-code-confirm`) sends `PATCH { enabled: true }` (C26). Other kinds keep
-  the immediate toggle.
+  (`prompt-studio-evaluator-code-confirm`) sends `PATCH { enabled: true, confirmCode: true,
+  baseUpdatedAt }` (C26, C36). Other kinds keep the immediate toggle.
