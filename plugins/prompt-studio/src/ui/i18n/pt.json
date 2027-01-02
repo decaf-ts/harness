@@ -563,6 +563,7 @@
         "spendPerDay": "Gasto por dia local (últimos 30 dias)",
         "inputTokensSeries": "Tokens de entrada",
         "outputTokensSeries": "Tokens de saída",
+        "unpricedOne": "1 completion não tem preço conhecido e não entra no gasto.",
         "unpriced": "{count} completions não têm preço conhecido e não entram no gasto."
       },
       "exportPrompt": {

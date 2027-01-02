@@ -14,6 +14,7 @@
  * @property {string} tile - one totals tile.
  * @property {string} tileLabel - the caption of a tile.
  * @property {string} tileValue - the value of a tile.
+ * @property {string} spendAmount - one currency amount of the total spend tile.
  * @property {string} tileNote - the note under a tile value.
  * @property {string} section - one chart section.
  * @property {string} heading - the heading of a section.
@@ -38,6 +39,7 @@ export interface IHarnessPromptStudioDashboardTheme {
   readonly tile: string;
   readonly tileLabel: string;
   readonly tileValue: string;
+  readonly spendAmount: string;
   readonly tileNote: string;
   readonly section: string;
   readonly heading: string;
@@ -64,6 +66,7 @@ export const harnessPromptStudioDashboardTheme = {
     "flex min-w-0 flex-col gap-1 rounded-lg border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-1)] p-3",
   tileLabel: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   tileValue: "m-0 min-w-0 break-words text-lg font-medium text-[var(--dcf-harness-fg)]",
+  spendAmount: "whitespace-nowrap",
   tileNote: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
   section: "flex w-full min-w-0 flex-col gap-2",
   heading: "m-0 text-sm font-medium text-[var(--dcf-harness-fg)]",

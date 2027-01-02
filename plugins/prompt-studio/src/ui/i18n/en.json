@@ -563,6 +563,7 @@
         "spendPerDay": "Spend per local day (last 30 days)",
         "inputTokensSeries": "Input tokens",
         "outputTokensSeries": "Output tokens",
+        "unpricedOne": "1 completion has no known price and is not counted in spend.",
         "unpriced": "{count} completions have no known price and are not counted in spend."
       },
       "exportPrompt": {

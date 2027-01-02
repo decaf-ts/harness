@@ -27,10 +27,12 @@ prompt it shows the empty view with "New Prompt" and "Import Project".
   (`Input tokens`, `Output tokens`, translated) over the 30 days.
 - Spend per local day is one `ngx-decaf-apex-line-chart` per currency (`prompt-studio-dashboard-spend-chart-<currency>`);
   currencies are never added: the total spend tile renders one amount per currency
-  (`prompt-studio-dashboard-total-spend-<currency>`).
+  (`prompt-studio-dashboard-total-spend-<currency>`), each in a no-wrap span, separated by
+  `, ` so two amounts never glue together or wrap inside one amount.
 - Totals tiles: completions, input tokens, output tokens, total spend (per currency), latest
   completion time. With `unpricedCount > 0` the note `prompt-studio-dashboard-unpriced` says how
-  many completions have no known price and are not counted in spend.
+  many completions have no known price and are not counted in spend; `unpricedOne` is used for
+  exactly one completion.
 - Empty view (`hasPrompts === false`): buttons `prompt-studio-dashboard-new-prompt` and
   `prompt-studio-dashboard-import`; no charts or totals. Import picks a JSON file through a
   hidden native input built in script (`helpers/project-import.ts`), validates the text is JSON

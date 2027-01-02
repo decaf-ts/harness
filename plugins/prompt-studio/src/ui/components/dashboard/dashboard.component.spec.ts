@@ -253,6 +253,9 @@ describe("Prompt Studio dashboard", () => {
     expect(flat(spend).match(/€2\.00/g)?.length).toBe(1);
     expect(flat(spend)).toContain(formatPromptStudioMoney(2, "EUR", "en"));
     expect(flat(spend)).toContain(formatPromptStudioMoney(1.5, "USD", "en"));
+    expect(flat(spend)).toBe(
+      `${formatPromptStudioMoney(2, "EUR", "en")}, ${formatPromptStudioMoney(1.5, "USD", "en")}`
+    );
     expect(flat(spend)).not.toContain("3.50");
     expect(byTestId("prompt-studio-dashboard-spend-chart-EUR")).not.toBeNull();
     expect(byTestId("prompt-studio-dashboard-spend-chart-USD")).not.toBeNull();
@@ -267,6 +270,13 @@ describe("Prompt Studio dashboard", () => {
     const note = byTestId("prompt-studio-dashboard-unpriced");
     expect(note).not.toBeNull();
     expect(flat(note)).toContain("3");
+    expect(flat(note)).toContain("3 completions have no known price");
+    (fixture.componentInstance as any).view.set(promptStudioDashboardView({ unpricedCount: 1 }));
+    fixture.detectChanges();
+    expect(flat(byTestId("prompt-studio-dashboard-unpriced"))).toContain(
+      "1 completion has no known price"
+    );
+    expect(flat(byTestId("prompt-studio-dashboard-unpriced"))).not.toContain("1 completions");
     fixture.componentRef.setInput("revision", 1);
     (fixture.componentInstance as any).view.set(promptStudioDashboardView({ unpricedCount: 0 }));
     fixture.detectChanges();

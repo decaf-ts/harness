@@ -142,8 +142,8 @@ with the dashboard and export/import spec; read each README before changing them
 
 - `dashboard` (`ngx-decaf-harness-prompt-studio-dashboard`): project totals, completions by model
   and provider as two bar charts with legends, tokens and spend per local day for 30 days (one
-  series per currency), latest completion, unpriced note, and the empty project view with "New
-  Prompt" and "Import Project".
+  series per currency), latest completion, unpriced note (singular for one), total spend amounts
+  separated by `, `, and the empty project view with "New Prompt" and "Import Project".
 - `export-prompt` (`ngx-decaf-harness-prompt-studio-export-prompt`): "How to display variables?"
   (Value/Name) and txt/csv/xlsx/json; opened from Preview and the workspace completions actions.
 - `export-completions` (`ngx-decaf-harness-prompt-studio-export-completions`): "Apply search and

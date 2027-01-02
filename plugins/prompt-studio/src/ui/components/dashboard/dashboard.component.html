@@ -110,10 +110,14 @@
             {{ "harness.promptStudio.dashboard.totalSpend" | translate }}
           </p>
           <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-total-spend">
-            @for (amount of spendAmounts(); track amount.currency) {
-              <span [attr.data-testid]="'prompt-studio-dashboard-total-spend-' + amount.currency">{{
-                money(amount.cost, amount.currency)
-              }}</span>
+            @for (amount of spendAmounts(); track amount.currency; let last = $last) {
+              <span
+                [class]="resolvedTheme().spendAmount"
+                [attr.data-testid]="'prompt-studio-dashboard-total-spend-' + amount.currency"
+                >{{ money(amount.cost, amount.currency) }}</span
+              >@if (!last) {
+                <span aria-hidden="true">, </span>
+              }
             }
             @if (!spendAmounts().length) {
               <span>—</span>
@@ -132,7 +136,11 @@
 
       @if (current.unpricedCount > 0) {
         <p [class]="resolvedTheme().note" data-testid="prompt-studio-dashboard-unpriced">
-          {{ "harness.promptStudio.dashboard.unpriced" | translate: { count: current.unpricedCount } }}
+          {{
+            (current.unpricedCount === 1
+              ? "harness.promptStudio.dashboard.unpricedOne"
+              : "harness.promptStudio.dashboard.unpriced") | translate: { count: current.unpricedCount }
+          }}
         </p>
       }
 
