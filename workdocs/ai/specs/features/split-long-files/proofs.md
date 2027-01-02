@@ -1,9 +1,9 @@
 # split-long-files proofs
 
-**HEAD**: f9a5034e0
+**HEAD**: 6d320bd70
 **Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
 **Shell**: /bin/sh
-**Result**: 42 pass, 1 fail
+**Result**: 43 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -46,7 +46,7 @@
 | C26 | `run home / Tests 123 passed (123)` | pass |
 | C27 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs cycles` | pass |
 | C27 | `npm run test:circular` | pass |
-| C28 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape` | **fail** |
+| C28 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape 27af1c326 586f0f229` | pass |
 | Build | `npx tsc -p tsconfig.json --noEmit` | pass |
 | Build | `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | pass |
 | Build | `NODE_OPTIONS=--max-old-space-size=16384 npm run lint` | pass |
@@ -66,7 +66,7 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 
 stderr | tests/unit/core/agent/turn-activity.test.ts > Agent turn activity events > does not leave the session running when a handler of its events throws
-ERROR AgentLoopService.runTurn - Agent turn "90f25d35-2c59-41bb-8249-d72ef8defd8f" failed | Agent turn "90f25d35-2c59-41bb-8249-d72ef8defd8f" failed - Stack trace:
+ERROR AgentLoopService.runTurn - Agent turn "58e953eb-1081-4f53-a2c9-2d744bbb36d0" failed | Agent turn "58e953eb-1081-4f53-a2c9-2d744bbb36d0" failed - Stack trace:
 Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken handler
  at asHarnessError (/home/demerson/development/pdm/harness/src/shared/errors.ts:350:10)
  at EventBus.dispatchNow (/home/demerson/development/pdm/harness/src/backend/core/events/EventBus.ts:335:23)
@@ -84,10 +84,10 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at WorkspaceChecksController.run (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-explorer.js:268:162)
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T03:04:59.109Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
+WARN [2027-01-02T03:14:19.192Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T03:04:59.129Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
+WARN [2027-01-02T03:14:19.213Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
 
 stderr | tests/integration/server/workspace-checks.test.ts
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
@@ -106,8 +106,8 @@ create ram adapter.anonymous - {"model":"WorkflowRunEvent","operation":"create"}
 
  Test Files  38 passed (38)
       Tests  572 passed (572)
-   Start at  00:05:03
-   Duration  3.65s (transform 4.51s, setup 817ms, import 10.42s, tests 6.92s, environment 316ms)
+   Start at  00:14:23
+   Duration  3.10s (transform 4.39s, setup 721ms, import 9.99s, tests 6.44s, environment 329ms)
 
 stderr | tests/unit/core/workflow/run-state.test.ts > workflow run state listener > the listener hears a gate, the answer to it and the end, with the task
 WARN LlmSelector.initialize - LLM provider "custom" has no adapter yet; its turns fail until it is configured
@@ -293,21 +293,21 @@ no runtime import cycle in the new folders
 `npm run build:plugins` - exit 0
 
 ```
-INFO [2027-01-02T03:08:30.408Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
-INFO [2027-01-02T03:08:31.167Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-02T03:08:31.308Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
-INFO [2027-01-02T03:08:32.052Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
-INFO [2027-01-02T03:08:32.117Z] Command - Scripts built successfully.
+INFO [2027-01-02T03:17:38.958Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
+INFO [2027-01-02T03:17:39.676Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-02T03:17:39.812Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
+INFO [2027-01-02T03:17:40.527Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
+INFO [2027-01-02T03:17:40.591Z] Command - Scripts built successfully.
 
 > @decaf-ts/harness-workspaces@0.3.1-0 build
 > build-scripts --dev --buildMode build
 
-INFO [2027-01-02T03:08:32.486Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
-INFO [2027-01-02T03:08:33.552Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
-INFO [2027-01-02T03:08:34.207Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-02T03:08:34.273Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
-INFO [2027-01-02T03:08:34.905Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
-INFO [2027-01-02T03:08:34.919Z] Command - Scripts built successfully.
+INFO [2027-01-02T03:17:40.941Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
+INFO [2027-01-02T03:17:41.936Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
+INFO [2027-01-02T03:17:42.561Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-02T03:17:42.624Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
+INFO [2027-01-02T03:17:43.227Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
+INFO [2027-01-02T03:17:43.242Z] Command - Scripts built successfully.
 ```
 
 `(cd src/frontend && npx ng build)` - exit 0
@@ -380,8 +380,8 @@ layout matches the plan; old file gone; index.ts names the public exports
 no runtime import cycle in home/; type-only modules use import type
 ```
 
-`node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape` - exit 1
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape 27af1c326 586f0f229` - exit 0
 
 ```
-non-import change in .gitignore: +!src/backend/core/home/copy.ts
+diff shape is imports, LONG_FILES, PARITY and the split files only
 ```
