@@ -298,7 +298,7 @@ Proof: `test -s plugins/prompt-studio/src/ui/components/dashboard/README.md && t
 ## Handoff
 
 - **Settled mid-build:** none
-**Dispatched:** claudep implementer ps-s6-build (Build, AC 24 left out: no Forge sample)
+**Dispatched:** claudep implementer ps-s6-build (Build, AC 24 left out: no Forge sample); independent Verifier (with real-app walk)
 - **Boundary:** nothing closed
 - **Abandoned:** none
 - **Walked:** nothing yet; screens to be walked in the running app when the build runs
