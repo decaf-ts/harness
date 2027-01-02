@@ -40,6 +40,8 @@ prompt it shows the empty view with "New Prompt" and "Import Project".
   is JSON before sending it, and renders the counts, the kept variable names with their stored
   values (`prompt-studio-import-result`, `prompt-studio-import-kept-<name>`) and one
   `prompt-studio-import-notice` line per import notice (`result.notices`).
+- The import result and notices render outside the empty/dashboard branches, so they stay
+  visible when the import adds prompts and the workspace switches to the dashboard view.
 
 ## Gotchas (do not regress)
 

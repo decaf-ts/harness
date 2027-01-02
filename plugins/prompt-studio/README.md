@@ -69,9 +69,10 @@ Components under `src/ui/components/` (each folder has its README and contract s
   the rating bar under every variant and item chip (`variant-bar`, `block`).
 - `dashboard` (`...-dashboard`): shown by the workspace when no prompt is selected: totals per
   currency, completions by model and by provider as two bar charts with legends, input/output
-  tokens and spend per local day for the last 30 days, latest completion, unpriced note; with no
-  prompt in the project it draws the empty view with "New Prompt", "Import Project" and
-  "Import Forge Project".
+  tokens and spend per local day for the last 30 days, latest completion, unpriced note and the
+  import result with its notices (kept visible after the import adds prompts); with no prompt in
+  the project it draws the empty view with "New Prompt", "Import Project" and "Import Forge
+  Project".
 - `export-prompt` (`...-export-prompt`): "How to display variables?" (Value/Name) and
   txt/csv/xlsx/json; opened from Preview and the workspace completions actions.
 - `export-completions` (`...-export-completions`): "Apply search and filters" (disabled with "No
@@ -97,12 +98,13 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - `GET /prompt-studio/projects/:projectId/export?completions=1` - project file (door 1), at most
   20 MB; completions only when asked; never cost rows, keys, tokens or provider addresses.
 - `POST /prompt-studio/projects/:projectId/import` - accepts a Prompt Studio project file or a
-  Forge export (converted through `backend/services/forgeFile.ts`: HTML content to plain text,
-  variables to `{{name}}`, blocks, datasets, variables and model options mapped, what cannot be
-  held returned in `notices`); validates the whole file before writing (`422` invalid, `413` over
-  20 MB, `400` non-object, `404` unknown project) and writes every record under new ids; kept
-  project variables listed; external evaluators stored off; imported completions create no cost
-  row.
+  Forge export (converted through `backend/services/forgeFile.ts`: HTML content to plain text
+  through a single-pass linear scanner capped per content string, variables to `{{name}}`, item
+  ids unique across datasets, blocks, datasets, variables and model options mapped, every
+  dropped datum returned in `notices`); validates the whole file before writing (`422` invalid,
+  `413` over 20 MB, `400` non-object, `404` unknown project) and writes every record under new
+  ids; kept project variables listed; external evaluators stored off; imported completions
+  create no cost row.
 
 Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
 helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.

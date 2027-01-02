@@ -1156,6 +1156,60 @@ describe("Prompt Studio project file", () => {
     expect(second.texts[second.messages[1].blocks[0].variants[0].id]).toBe("Second probe prompt.");
   });
 
+  it("[finding 3] Forge datasets sharing an item id import with references to their own dataset's item", async () => {
+    const target = await project("Target Forge duplicate items");
+    const body = forgeFixture();
+    body.data.datasets.datasetList = [
+      {
+        id: "forge-dataset-a",
+        name: "Dataset A",
+        items: [{ id: "dup", version: 1, content: "<p>A row</p>", active: true }],
+      },
+      {
+        id: "forge-dataset-b",
+        name: "Dataset B",
+        items: [{ id: "dup", version: 1, content: "<p>B row</p>", active: true }],
+      },
+    ];
+    body.data.prompts.promptList[0].systemBlocks = [];
+    body.data.prompts.promptList[0].blocks = [
+      {
+        id: "forge-block-a",
+        type: "data",
+        actor: "user",
+        name: "A",
+        optionSet: { id: "forge-dataset-a", name: "Dataset A", items: [] },
+        activeOptionId: "dup",
+        active: true,
+      },
+      {
+        id: "forge-block-b",
+        type: "data",
+        actor: "user",
+        name: "B",
+        optionSet: { id: "forge-dataset-b", name: "Dataset B", items: [] },
+        activeOptionId: "dup",
+        active: true,
+      },
+    ];
+    const response = await importProject(target, body);
+    expect(response.status, response.text.slice(0, 500)).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    const first = prompts.body.find((row: any) => row.name === "Forge Probe One");
+    const view = await readPrompt(baseUrl, first.id);
+    const blocks = view.messages[1].blocks;
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/datasets`);
+    const datasetA = datasets.body.find((row: any) => row.name === "Dataset A");
+    const datasetB = datasets.body.find((row: any) => row.name === "Dataset B");
+    const viewA = await readDataset(baseUrl, datasetA.id);
+    const viewB = await readDataset(baseUrl, datasetB.id);
+    expect(viewA.items[0].id).not.toBe(viewB.items[0].id);
+    expect(viewA.items[0].text).toBe("A row");
+    expect(viewB.items[0].text).toBe("B row");
+    expect(blocks[0]).toMatchObject({ datasetId: datasetA.id, activeId: viewA.items[0].id });
+    expect(blocks[1]).toMatchObject({ datasetId: datasetB.id, activeId: viewB.items[0].id });
+  });
+
   it("[C59] an invalid Forge export answers 422, writes nothing, and one over 20 MB answers 413", async () => {
     const target = await project("Target C59 invalid");
     const cases: Array<[string, (value: any) => void]> = [

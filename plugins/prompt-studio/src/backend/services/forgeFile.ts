@@ -4,10 +4,10 @@
  * file (door 1 of spec 6), reused by the project import (AC 24).
  * @summary A Forge export (`info.exportVersion` 4, `data.prompts.promptList`,
  * `data.variables.variableList`, `data.datasets.datasetList`, `data.outputs.outputList`) is
- * untrusted input: its HTML content becomes plain text through a small regex scanner that never
- * renders or executes it, `<variable id>` becomes `{{name}}`, text and data blocks, datasets,
- * project and prompt variables and model options are mapped to the project file shape. What
- * Prompt Studio cannot hold is reported as a notice instead of being dropped in silence. The
+ * untrusted input: its HTML content becomes plain text through a single-pass linear scanner that
+ * never renders or executes it, `<variable id>` becomes `{{name}}`, text and data blocks,
+ * datasets, project and prompt variables and model options are mapped to the project file shape.
+ * What Prompt Studio cannot hold is reported as a notice instead of being dropped in silence. The
  * converted file goes through the same whole-file validation and import as a native project file,
  * so every record gets new ids and references are remapped there.
  */
@@ -33,6 +33,9 @@ import { isTemplateVarName } from "../../shared/template.js";
 
 /** The Forge export version this converter reads. */
 export const FORGE_EXPORT_VERSION = 4;
+
+/** Largest HTML content string accepted per Forge block, item or affix (characters). */
+const FORGE_CONTENT_MAX_CHARS = PROMPT_STUDIO_LIMITS.itemTextMax;
 
 /** Converted project file and the notices of what Prompt Studio could not hold. */
 export interface ForgeProjectConversion {
@@ -111,90 +114,349 @@ class NoticeList {
   }
 }
 
+const NAMED_ENTITIES: Readonly<Record<string, string>> = {
+  amp: "&",
+  lt: "<",
+  gt: ">",
+  quot: '"',
+  apos: "'",
+  nbsp: " ",
+  mdash: "—",
+  ndash: "–",
+  hellip: "…",
+  lsquo: "‘",
+  rsquo: "’",
+  ldquo: "“",
+  rdquo: "”",
+  bull: "•",
+  middot: "·",
+  times: "×",
+  divide: "÷",
+  copy: "©",
+  reg: "®",
+  trade: "™",
+};
+
+const BLOCK_TAGS: ReadonlySet<string> = new Set([
+  "p",
+  "div",
+  "li",
+  "ul",
+  "ol",
+  "tr",
+  "table",
+  "tbody",
+  "thead",
+  "tfoot",
+  "blockquote",
+  "pre",
+  "section",
+  "article",
+  "header",
+  "footer",
+]);
+
+function isBlockTag(name: string): boolean {
+  if (BLOCK_TAGS.has(name)) return true;
+  return (
+    name.length === 2 &&
+    name.charCodeAt(0) === 104 &&
+    name.charCodeAt(1) >= 49 &&
+    name.charCodeAt(1) <= 54
+  );
+}
+
+function isAsciiLetter(code: number): boolean {
+  return (code >= 65 && code <= 90) || (code >= 97 && code <= 122);
+}
+
+function isAsciiDigit(code: number): boolean {
+  return code >= 48 && code <= 57;
+}
+
+function isHexDigit(code: number): boolean {
+  return isAsciiDigit(code) || (code >= 65 && code <= 70) || (code >= 97 && code <= 102);
+}
+
+function isWordCode(code: number): boolean {
+  return isAsciiLetter(code) || isAsciiDigit(code) || code === 95;
+}
+
+function isSpaceCode(code: number): boolean {
+  return code === 32 || (code >= 9 && code <= 13);
+}
+
+function asciiLowerCode(code: number): number {
+  return code >= 65 && code <= 90 ? code + 32 : code;
+}
+
+function asciiLowerSlice(source: string, start: number, end: number): string {
+  let out = "";
+  for (let i = start; i < end; i += 1) {
+    out += String.fromCharCode(asciiLowerCode(source.charCodeAt(i)));
+  }
+  return out;
+}
+
+function matchesAsciiWordCI(source: string, at: number, word: string): boolean {
+  if (at + word.length > source.length) return false;
+  for (let index = 0; index < word.length; index += 1) {
+    if (asciiLowerCode(source.charCodeAt(at + index)) !== word.charCodeAt(index)) return false;
+  }
+  return true;
+}
+
+/** Whether a numeric reference decodes to a usable text code point (no control character or lone surrogate). */
+function isAllowedTextCodePoint(code: number): boolean {
+  if (!Number.isInteger(code) || code < 0 || code > 0x10ffff) return false;
+  if (code >= 0xd800 && code <= 0xdfff) return false;
+  if (code < 0x20 && code !== 0x09 && code !== 0x0a && code !== 0x0d) return false;
+  if (code === 0x7f || (code >= 0x80 && code <= 0x9f)) return false;
+  return true;
+}
+
 /**
  * @description Decode the HTML entities a Forge content string can carry
- * @summary Named entities (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp`) and decimal or hexadecimal
- * numeric references are decoded once; anything unknown is left as written.
+ * @summary Named entities (`amp`, `lt`, `gt`, `quot`, `apos`, `nbsp` and a few typographic
+ * entities) and decimal or hexadecimal numeric references are decoded once in a single linear
+ * pass; anything unknown, a reference to a control character or a lone surrogate stays as
+ * written.
  * @param {string} text - the text after tag removal.
  * @return {string} the decoded text.
  */
 function decodeHtmlEntities(text: string): string {
-  const named: Record<string, string> = {
-    amp: "&",
-    lt: "<",
-    gt: ">",
-    quot: '"',
-    apos: "'",
-    nbsp: " ",
-    mdash: "—",
-    ndash: "–",
-    hellip: "…",
-    lsquo: "‘",
-    rsquo: "’",
-    ldquo: "“",
-    rdquo: "”",
-    bull: "•",
-    middot: "·",
-    times: "×",
-    divide: "÷",
-    copy: "©",
-    reg: "®",
-    trade: "™",
-  };
-  return text.replace(/&(#x[0-9a-fA-F]+|#\d+|[a-zA-Z]+);/g, (match, body: string) => {
-    if (body.startsWith("#")) {
-      const hex = body[1] === "x" || body[1] === "X";
-      const code = hex ? Number.parseInt(body.slice(2), 16) : Number.parseInt(body.slice(1), 10);
-      if (!Number.isFinite(code) || code < 0 || code > 0x10ffff) return match;
-      try {
-        return String.fromCodePoint(code);
-      } catch {
-        return match;
+  const length = text.length;
+  const parts: string[] = [];
+  let last = 0;
+  let i = 0;
+  while (i < length) {
+    if (text.charCodeAt(i) !== 38) {
+      i += 1;
+      continue;
+    }
+    let j = i + 1;
+    let replacement: string | undefined;
+    if (text.charCodeAt(j) === 35) {
+      j += 1;
+      const hex = text.charCodeAt(j) === 120 || text.charCodeAt(j) === 88;
+      if (hex) j += 1;
+      const digitsStart = j;
+      while (j < length && (hex ? isHexDigit(text.charCodeAt(j)) : isAsciiDigit(text.charCodeAt(j)))) {
+        j += 1;
+      }
+      if (j > digitsStart && text.charCodeAt(j) === 59) {
+        const code = Number.parseInt(text.slice(digitsStart, j), hex ? 16 : 10);
+        if (isAllowedTextCodePoint(code)) replacement = String.fromCodePoint(code);
+      }
+    } else {
+      const nameStart = j;
+      while (j < length && isAsciiLetter(text.charCodeAt(j))) j += 1;
+      if (j > nameStart && text.charCodeAt(j) === 59) {
+        const name = text.slice(nameStart, j);
+        if (Object.prototype.hasOwnProperty.call(NAMED_ENTITIES, name)) {
+          replacement = NAMED_ENTITIES[name];
+        }
       }
     }
-    return Object.prototype.hasOwnProperty.call(named, body) ? named[body] : match;
-  });
+    if (replacement !== undefined) {
+      parts.push(text.slice(last, i), replacement);
+      i = j + 1;
+      last = i;
+    } else {
+      i += 1;
+    }
+  }
+  if (!parts.length) return text;
+  parts.push(text.slice(last));
+  return parts.join("");
+}
+
+/** Index just after the closing `</word ...>` of `word` at or after `from`, or `-1` when none. */
+function findClosingTagEnd(source: string, word: string, from: number): number {
+  const length = source.length;
+  let i = from;
+  while (i < length) {
+    const lt = source.indexOf("</", i);
+    if (lt < 0) return -1;
+    if (matchesAsciiWordCI(source, lt + 2, word)) {
+      let j = lt + 2 + word.length;
+      while (j < length && isSpaceCode(source.charCodeAt(j))) j += 1;
+      if (j < length && source.charCodeAt(j) === 62) return j + 1;
+    }
+    i = lt + 2;
+  }
+  return -1;
+}
+
+/** Index just after `</variable\s*>` starting at `at`, or `-1`. */
+function variableClosingEndAt(source: string, at: number): number {
+  const word = "</variable";
+  if (!matchesAsciiWordCI(source, at, word)) return -1;
+  const length = source.length;
+  let j = at + word.length;
+  while (j < length && isSpaceCode(source.charCodeAt(j))) j += 1;
+  if (j < length && source.charCodeAt(j) === 62) return j + 1;
+  return -1;
+}
+
+/**
+ * @description Read the first `id="..."` or `id='...'` attribute of a tag body
+ * @summary Linear scan of the attribute range; the first `id` word followed by `=`, quoted
+ * with a matching closing quote, wins. Absent or malformed answers `undefined`.
+ */
+function parseIdAttribute(source: string, start: number, end: number): string | undefined {
+  for (let i = start; i < end; i += 1) {
+    if (asciiLowerCode(source.charCodeAt(i)) !== 105) continue;
+    if (i + 1 >= end || asciiLowerCode(source.charCodeAt(i + 1)) !== 100) continue;
+    const before = i > start ? source.charCodeAt(i - 1) : 32;
+    if (isWordCode(before)) continue;
+    const after = i + 2 < end ? source.charCodeAt(i + 2) : 32;
+    if (isWordCode(after)) continue;
+    let j = i + 2;
+    while (j < end && isSpaceCode(source.charCodeAt(j))) j += 1;
+    if (j >= end || source.charCodeAt(j) !== 61) continue;
+    j += 1;
+    while (j < end && isSpaceCode(source.charCodeAt(j))) j += 1;
+    const quote = source.charCodeAt(j);
+    if (quote !== 34 && quote !== 39) continue;
+    let k = j + 1;
+    while (k < end && source.charCodeAt(k) !== quote) k += 1;
+    if (k >= end) continue;
+    return source.slice(j + 1, k);
+  }
+  return undefined;
 }
 
 /**
  * @description Convert the untrusted HTML content of a Forge block, item or affix to plain text
- * @summary Scripts, styles and comments are removed whole, every `<variable id="...">` is
- * replaced by the text the resolver answers for its id, `<br>` and block tags become line breaks,
- * the remaining tags are stripped before entities are decoded (so escaped markup stays text), and
- * the lines are trimmed and blank lines collapsed. Nothing is rendered or executed.
+ * @summary Single-pass linear scanner over the content; scripts, styles and comments are removed
+ * whole, every `<variable id="...">` is replaced by the text the resolver answers for its id,
+ * `<br>` and block tags become line breaks, the remaining tags are stripped before entities are
+ * decoded (so escaped markup stays text), and the lines are trimmed and blank lines dropped.
+ * Nothing is rendered or executed, no placeholder is stored inside the text, and a content
+ * string over the per-content cap is refused.
  * @param {string} html - the HTML content of the Forge record.
  * @param {(id: string) => string} resolveVariable - replacement text for a variable id.
  * @return {string} the plain text.
+ * @throws {PromptStudioUnprocessableError} when the content is longer than the cap.
  * @function forgeHtmlToText
  */
 export function forgeHtmlToText(html: string, resolveVariable: (id: string) => string): string {
-  let text = html ?? "";
-  text = text.replace(/<!--[\s\S]*?-->/g, "");
-  text = text.replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, "");
-  const replacements: string[] = [];
-  text = text.replace(
-    /<variable\b([^>]*?)(?:\/\s*>|>\s*<\/variable\s*>)/gi,
-    (_match, attributes: string) => {
-      const found = /\bid\s*=\s*(?:"([^"]*)"|'([^']*)')/i.exec(attributes);
-      if (!found) return "";
-      replacements.push(resolveVariable(found[1] ?? found[2] ?? ""));
-      return `\uE000${replacements.length - 1}\uE001`;
+  const source = html ?? "";
+  if (source.length > FORGE_CONTENT_MAX_CHARS) {
+    fail(`Forge content must be at most ${FORGE_CONTENT_MAX_CHARS} characters`);
+  }
+  const parts: string[] = [];
+  let textChunks: string[] = [];
+  const flushText = (): void => {
+    if (!textChunks.length) return;
+    const joined = textChunks.join("");
+    textChunks = [];
+    parts.push(decodeHtmlEntities(joined));
+  };
+  const emitText = (chunk: string): void => {
+    if (chunk.length) textChunks.push(chunk);
+  };
+  const emitVariable = (id: string): void => {
+    flushText();
+    parts.push(resolveVariable(id));
+  };
+  const closeMissing = new Set<string>();
+  let noCommentClose = false;
+  let noTagEnd = false;
+  const length = source.length;
+  let i = 0;
+  while (i < length) {
+    const lt = source.indexOf("<", i);
+    if (lt < 0) {
+      emitText(source.slice(i));
+      break;
     }
-  );
-  text = text.replace(/<br\s*\/?>/gi, "\n");
-  const block =
-    "p|div|li|ul|ol|h[1-6]|tr|table|tbody|thead|tfoot|blockquote|pre|section|article|header|footer";
-  text = text.replace(new RegExp(`</?(?:${block})\\b[^>]*>`, "gi"), "\n");
-  text = text.replace(/<\/?[a-zA-Z][^>]*>/g, "");
-  text = decodeHtmlEntities(text);
-  text = text.replace(/\uE000(\d+)\uE001/g, (_match, index: string) => {
-    return replacements[Number(index)] ?? "";
-  });
-  const lines = text
+    if (lt > i) emitText(source.slice(i, lt));
+    i = lt;
+    if (source.startsWith("<!--", i)) {
+      const close = noCommentClose ? -1 : source.indexOf("-->", i + 4);
+      if (close >= 0) {
+        i = close + 3;
+        continue;
+      }
+      noCommentClose = true;
+      emitText("<");
+      i += 1;
+      continue;
+    }
+    const slash = source.charCodeAt(i + 1) === 47;
+    const nameStart = slash ? i + 2 : i + 1;
+    if (!isAsciiLetter(source.charCodeAt(nameStart))) {
+      emitText("<");
+      i += 1;
+      continue;
+    }
+    const gt = noTagEnd ? -1 : source.indexOf(">", nameStart);
+    if (gt < 0) {
+      noTagEnd = true;
+      emitText("<");
+      i += 1;
+      continue;
+    }
+    let nameEnd = nameStart;
+    while (nameEnd < gt && isWordCode(source.charCodeAt(nameEnd))) nameEnd += 1;
+    const name = asciiLowerSlice(source, nameStart, nameEnd);
+    if (slash) {
+      if (isBlockTag(name)) emitText("\n");
+      i = gt + 1;
+      continue;
+    }
+    if (name === "br") {
+      let j = nameEnd;
+      while (j < gt && isSpaceCode(source.charCodeAt(j))) j += 1;
+      const selfClose = source.charCodeAt(j) === 47 && j + 1 === gt;
+      if (j === gt || selfClose) emitText("\n");
+      i = gt + 1;
+      continue;
+    }
+    if (name === "script" || name === "style") {
+      const close = closeMissing.has(name) ? -1 : findClosingTagEnd(source, name, gt + 1);
+      if (close >= 0) {
+        i = close;
+        continue;
+      }
+      closeMissing.add(name);
+      i = gt + 1;
+      continue;
+    }
+    if (name === "variable") {
+      let last = gt - 1;
+      while (last >= nameEnd && isSpaceCode(source.charCodeAt(last))) last -= 1;
+      const selfClosing = last >= nameEnd && source.charCodeAt(last) === 47;
+      const id = parseIdAttribute(source, nameEnd, gt);
+      if (selfClosing) {
+        if (id !== undefined) emitVariable(id);
+        i = gt + 1;
+        continue;
+      }
+      let j = gt + 1;
+      while (j < length && isSpaceCode(source.charCodeAt(j))) j += 1;
+      const close = variableClosingEndAt(source, j);
+      if (close >= 0) {
+        if (id !== undefined) emitVariable(id);
+        i = close;
+        continue;
+      }
+      i = gt + 1;
+      continue;
+    }
+    if (isBlockTag(name)) emitText("\n");
+    i = gt + 1;
+  }
+  flushText();
+  const lines = parts
+    .join("")
     .replace(/\r\n?/g, "\n")
     .split("\n")
-    .map((line) => line.trim());
-  return lines.join("\n").replace(/\n{2,}/g, "\n").trim();
+    .map((line) => line.trim())
+    .filter((line) => line.length > 0);
+  return lines.join("\n");
 }
 
 /** One variable of the Forge export, with its scope already read. */
@@ -241,7 +503,7 @@ function parseVariables(list: unknown[], notices: NoticeList): Map<string, Forge
   return map;
 }
 
-/** Resolver of `<variable id>` tags to `{{name}}`; an unknown id is reported and removed. */
+/** Resolver of `<variable id>` tags to `{{name}}`; an unknown or unusable id is reported once and removed. */
 function variableResolver(
   variables: ReadonlyMap<string, ForgeVariable>,
   notices: NoticeList
@@ -255,8 +517,10 @@ function variableResolver(
     if (!variable) {
       notices.add("unknownVariable", { name: id });
       replacement = "";
+    } else if (!variable.validName) {
+      // An unusable name never becomes a placeholder; the variable was already reported.
+      replacement = "";
     } else {
-      // An invalid name stays literal text: the template scanner ignores it.
       replacement = `{{${variable.name}}}`;
     }
     cache.set(id, replacement);
@@ -352,6 +616,36 @@ function readDataset(
   return { id, name, prefix, suffix, items };
 }
 
+/** Item ids taken across every dataset and the original-to-file item id map of each dataset. */
+interface ForgeItemRegistry {
+  readonly used: Set<string>;
+  readonly byDataset: Map<string, Map<string, string>>;
+}
+
+/**
+ * Make the item ids of one converted dataset unique across every dataset of the export, keeping
+ * the original id of each item in the map the data blocks resolve their active choice through.
+ */
+function registerForgeDataset(
+  dataset: PromptStudioFileDataset,
+  registry: ForgeItemRegistry
+): void {
+  const ids = new Map<string, string>();
+  for (const item of dataset.items) {
+    const original = item.id;
+    let unique = original;
+    if (registry.used.has(unique)) {
+      let suffix = 2;
+      while (registry.used.has(`${original}#${suffix}`)) suffix += 1;
+      unique = `${original}#${suffix}`;
+      item.id = unique;
+    }
+    registry.used.add(unique);
+    ids.set(original, unique);
+  }
+  registry.byDataset.set(dataset.id, ids);
+}
+
 function readPromptParams(
   value: unknown,
   what: string,
@@ -397,6 +691,9 @@ interface ForgePromptContext {
   readonly localVariables: ReadonlyMap<string, readonly ForgeVariable[]>;
   readonly datasets: PromptStudioFileDataset[];
   readonly datasetById: Map<string, PromptStudioFileDataset>;
+  readonly itemRegistry: ForgeItemRegistry;
+  /** Output ids the export defines in `data.outputs.outputList`. */
+  readonly definedOutputIds: ReadonlySet<string>;
   readonly toText: (html: string) => string;
   readonly notices: NoticeList;
   readonly promptIds: Set<string>;
@@ -417,7 +714,13 @@ function readPrompt(
   const model = modelRaw !== undefined && modelRaw.trim().length ? modelRaw.trim() : undefined;
   const params = readPromptParams(source.options, `${what}.options`, context.notices);
   if (source.outputs !== undefined && source.outputs !== null) {
-    arrayAt(source.outputs, `${what}.outputs`);
+    const outputs = arrayAt(source.outputs, `${what}.outputs`);
+    let skipped = 0;
+    outputs.forEach((outputValue, at) => {
+      const outputId = stringAt(outputValue, `${what}.outputs[${at}]`);
+      if (!context.definedOutputIds.has(outputId)) skipped += 1;
+    });
+    if (skipped > 0) context.notices.add("outputsSkipped", { count: skipped });
   }
   const declaredVariables =
     source.variables === undefined || source.variables === null
@@ -481,6 +784,15 @@ function readPrompt(
         const variantId = idAt(item.id, `${itemWhat}.id`);
         if (variantIds.has(variantId)) fail(`${itemWhat}.id repeats variant "${variantId}"`);
         variantIds.add(variantId);
+        if (item.variables !== undefined && item.variables !== null) {
+          const listed = arrayAt(item.variables, `${itemWhat}.variables`);
+          listed.forEach((variableValue, variableAt) => {
+            const variableId = stringAt(variableValue, `${itemWhat}.variables[${variableAt}]`);
+            if (!context.variables.has(variableId)) {
+              context.notices.add("unknownVariable", { name: variableId });
+            }
+          });
+        }
         const variantName = optionalStringAt(item.name, `${itemWhat}.name`);
         const content = optionalStringAt(item.content, `${itemWhat}.content`) ?? "";
         const body = context.toText(content);
@@ -518,17 +830,19 @@ function readPrompt(
           context.toText,
           context.notices
         );
+        registerForgeDataset(synthesized, context.itemRegistry);
         context.datasets.push(synthesized);
         context.datasetById.set(datasetId, synthesized);
       }
       const dataset = context.datasetById.get(datasetId)!;
+      const itemIds = context.itemRegistry.byDataset.get(datasetId) ?? new Map<string, string>();
       let activeId = "item-unset";
       if (dataset.items.length) {
-        const itemIds = dataset.items.map((item) => item.id);
-        if (activeOptionId !== undefined && itemIds.includes(activeOptionId)) {
-          activeId = activeOptionId;
+        const mapped = activeOptionId !== undefined ? itemIds.get(activeOptionId) : undefined;
+        if (mapped !== undefined) {
+          activeId = mapped;
         } else {
-          activeId = itemIds[0];
+          activeId = dataset.items[0].id;
           if (activeOptionId !== undefined) {
             context.notices.add("activeFallback", { name: label });
           }
@@ -602,12 +916,15 @@ export function isForgeExport(value: unknown): value is Record<string, unknown> 
  * @description Convert a Forge project export into the Prompt Studio project file
  * @summary The whole export is checked as it is converted: `info.exportVersion` must be `4`,
  * every collection must be present, and any malformed record answers `422` before anything is
- * written. HTML content is reduced to plain text, `<variable id>` becomes `{{name}}`, text and
- * data blocks keep their variants, disabled blocks become muted, model options map to the
- * parameters Prompt Studio takes, project variables become project variables and local ones
+ * written. HTML content is reduced to plain text by a linear scanner, `<variable id>` becomes
+ * `{{name}}` (an unusable name removes its reference instead of creating a placeholder), item
+ * ids are made unique across datasets with data blocks resolved to their own dataset's item,
+ * text and data blocks keep their variants, disabled blocks become muted, model options map to
+ * the parameters Prompt Studio takes, project variables become project variables and local ones
  * (`prompt` and `fragment` set) become prompt variables. What cannot be held (outputs, dataset
- * descriptions, inactive dataset items, unsupported variable names or options, extra stop
- * sequences, unknown active choices) is listed in `notices`.
+ * descriptions, inactive dataset items, unsupported variable names, unknown variable references
+ * or output ids, local variables of an unknown prompt, conflicting variables, unsupported
+ * options, extra stop sequences, unknown active choices) is listed in `notices`.
  * @param {unknown} input - the parsed Forge export.
  * @return {ForgeProjectConversion} the project file and its notices.
  * @throws {PromptStudioUnprocessableError} for an invalid Forge export or record.
@@ -639,6 +956,12 @@ export function convertForgeProject(input: unknown): ForgeProjectConversion {
       ? []
       : arrayAt(outputsBlock.outputList, "Forge export data.outputs.outputList");
   if (outputList.length) notices.add("outputsSkipped", { count: outputList.length });
+  const definedOutputIds = new Set<string>();
+  for (const entry of outputList) {
+    if (isRecord(entry) && typeof entry.id === "string" && entry.id.length) {
+      definedOutputIds.add(entry.id);
+    }
+  }
 
   const variables = parseVariables(variableList, notices);
   const resolve = variableResolver(variables, notices);
@@ -665,6 +988,7 @@ export function convertForgeProject(input: unknown): ForgeProjectConversion {
 
   const datasets: PromptStudioFileDataset[] = [];
   const datasetById = new Map<string, PromptStudioFileDataset>();
+  const itemRegistry: ForgeItemRegistry = { used: new Set<string>(), byDataset: new Map() };
   datasetList.forEach((entry, index) => {
     const dataset = readDataset(
       entry,
@@ -674,6 +998,7 @@ export function convertForgeProject(input: unknown): ForgeProjectConversion {
       notices
     );
     if (datasetById.has(dataset.id)) fail(`datasetList[${index}].id repeats dataset "${dataset.id}"`);
+    registerForgeDataset(dataset, itemRegistry);
     datasets.push(dataset);
     datasetById.set(dataset.id, dataset);
   });
@@ -684,11 +1009,19 @@ export function convertForgeProject(input: unknown): ForgeProjectConversion {
     localVariables,
     datasets,
     datasetById,
+    itemRegistry,
+    definedOutputIds,
     toText,
     notices,
     promptIds,
   };
   const prompts = promptList.map((entry, index) => readPrompt(entry, index, context));
+  for (const [promptId, locals] of localVariables) {
+    if (promptIds.has(promptId)) continue;
+    for (const variable of locals) {
+      if (variable.validName) notices.add("orphanLocalVariable", { name: variable.name });
+    }
+  }
 
   return {
     file: {

@@ -123,17 +123,25 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `data.datasets.datasetList`, `data.outputs.outputList`), recognised by having no `format` and
   `info` and `data` objects (`isForgeExport`). `services/forgeFile.ts`
   (`convertForgeProject`, `forgeHtmlToText`) turns it into the native project file before the same
-  whole-file validation and write: HTML content becomes plain text through a regex scanner that
-  never renders or executes it (scripts, styles and comments dropped, block tags to line breaks,
-  tags stripped before entities are decoded), `<variable id>` becomes `{{name}}`, text blocks
-  keep their variants, `active: false` becomes muted, system/user actors become messages, data
-  blocks name their dataset (`optionSet` snapshot) and active item, datasets keep name, prefix,
-  suffix and items, local variables (`prompt` and `fragment` set) become prompt variables and
-  project variables become project variables, model options map to Prompt Studio params (stop
-  sequences capped at 4). Any invalid Forge record answers `422` and writes nothing. What the
-  model cannot hold is answered in `notices` (codes `PromptStudioImportNoticeCode`: outputs,
+  whole-file validation and write: HTML content becomes plain text through a single-pass linear
+  scanner (no backtracking regex over content) that never renders or executes it (scripts, styles
+  and comments dropped, block tags to line breaks, tags stripped before entities are decoded,
+  entities decoded in a linear pass leaving invalid character references — control characters and
+  lone surrogates — as written, each content string capped at `PROMPT_STUDIO_LIMITS.itemTextMax`
+  characters with `422` over it, no in-band placeholder so private-use characters stay text),
+  `<variable id>` becomes `{{name}}` (an unusable variable name removes its reference instead of
+  creating a placeholder), text blocks keep their variants, `active: false` becomes muted,
+  system/user actors become messages, data blocks name their dataset (`optionSet` snapshot) and
+  active item, datasets keep name, prefix, suffix and items with item ids made unique across
+  every dataset and each data block resolved to its own dataset's item (the native project file
+  validation likewise refuses an item id repeated across datasets with `422`), local variables
+  (`prompt` and `fragment` set) become prompt variables and project variables become project
+  variables, model options map to Prompt Studio params (stop sequences capped at 4). Any invalid
+  Forge record answers `422` and writes nothing. What the model cannot hold is answered in
+  `notices` (codes `PromptStudioImportNoticeCode`: outputs and unknown output references,
   dataset descriptions, inactive dataset items, unsupported/unknown/conflicting variables,
-  unsupported options, extra stop sequences, shortened names, missing active choices).
+  local variables of an unknown prompt, unknown ids listed by variant `variables`, unsupported
+  options, extra stop sequences, shortened names, missing active choices).
 - UI (spec 6): `dashboard`, `export-prompt`, `export-completions` in `src/ui/components`; the
   workspace draws the dashboard when no prompt is selected, offers "Export prompt" and "Export
   completions" in the completions actions and hosts both dialogs; Preview hosts the export prompt
@@ -142,7 +150,10 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   stored values) through `helpers/project-import.ts` (the file picker is built in script, no
   native input in templates) and `helpers/download.ts`; both the project panel and the empty
   project view offer "Import Forge Project" beside "Import Project" (same picker and route) and
-  list the import notices through `promptStudioImportNoticeText`; model-bar shows an unconfigured stored
+  list the import notices through `promptStudioImportNoticeText`, and the dashboard's import
+  result and notices stay visible after the import adds prompts; the Variables tab wraps the
+  input in a shrinking wrapper and puts its wrap classes on the label and text span so long
+  variable names wrap without pushing Save off screen; model-bar shows an unconfigured stored
   model as unavailable; evaluator-list asks confirmation showing the URL before turning an
   external evaluator on.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,

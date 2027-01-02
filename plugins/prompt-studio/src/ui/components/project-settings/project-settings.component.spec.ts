@@ -11,9 +11,10 @@ import {
   provideTranslateParser,
   provideTranslateService,
 } from "@ngx-translate/core";
-import { en as appEn } from "@harness/testing/catalogs";
+import { en as appEn, pt as appPt } from "@harness/testing/catalogs";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import pluginEn from "../../i18n/en.json";
+import pluginPt from "../../i18n/pt.json";
 import { promptStudioDate } from "../../helpers/format";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import {
@@ -356,6 +357,23 @@ describe("Project panel from the side menu", () => {
       .trim();
     expect(keptRow).toContain("company_name");
     expect(keptRow).toContain("Stored Co");
+  });
+
+  it("[finding 7] the Portuguese Forge import label does not read as capitalized 'do Forge'", async () => {
+    const service = TestBed.inject(TranslateService);
+    const base = appPt as unknown as { harness?: Record<string, unknown> };
+    service.setTranslation("pt", {
+      ...(appPt as object),
+      harness: { ...(base.harness ?? {}), ...pluginPt.harness },
+    });
+    service.use("pt");
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const label = (
+      document.body.querySelector('[data-testid="prompt-studio-project-import-forge"]')?.textContent ?? ""
+    ).replace(/\s+/g, " ").trim();
+    expect(label).toBe("Importar projeto Forge");
+    expect(label.toLowerCase()).not.toContain("do forge");
   });
 
   it("[C65] the empty project view imports a project file and shows the imported counts", async () => {

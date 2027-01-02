@@ -12,6 +12,7 @@ import {
 } from "../../src/backend/services/forgeFile.js";
 import { PromptStudioUnprocessableError } from "../../src/shared/errors.js";
 import { validateProjectFile } from "../../src/backend/services/projectFile.js";
+import { templateVarNames } from "../../src/shared/template.js";
 
 /** Small synthetic Forge export with the schema of export version 4. */
 function forgeExport(): any {
@@ -338,5 +339,156 @@ describe("Forge export conversion", () => {
     invalid((value) => {
       value.data.prompts.promptList[0].blocks[0].optionSet.items[1].id = "variant-a";
     });
+  });
+
+  it("[finding 1] parses hostile content in linear time and caps each content string", () => {
+    const resolve = (): string => "";
+    const hostile = [
+      "<script ".repeat(24_000),
+      '<variable id="'.repeat(14_000),
+      "<p ".repeat(66_000),
+      "<!--".repeat(50_000),
+      "</script ".repeat(22_000),
+    ];
+    for (const input of hostile) {
+      expect(input.length).toBeLessThanOrEqual(200_000);
+      const started = performance.now();
+      expect(() => forgeHtmlToText(input, resolve)).not.toThrow();
+      expect(performance.now() - started).toBeLessThan(500);
+    }
+    const megabytes = "<script ".repeat(300_000);
+    const started = performance.now();
+    expect(() => forgeHtmlToText(megabytes, resolve)).toThrow(PromptStudioUnprocessableError);
+    const value = forgeExport();
+    value.data.prompts.promptList[0].blocks[0].optionSet.items[0].content = megabytes;
+    expect(() => convertForgeProject(value)).toThrow(PromptStudioUnprocessableError);
+    expect(performance.now() - started).toBeLessThan(500);
+  });
+
+  it("[finding 2] an unusable variable name never injects a placeholder", () => {
+    const value = forgeExport();
+    value.data.variables.variableList.push({
+      id: "var-inject",
+      name: "x}} {{injected",
+      value: "boom",
+    });
+    value.data.prompts.promptList[0].blocks[0].optionSet.items[0].content =
+      '<p>a <variable id="var-inject"></variable> b</p>';
+    const { file, notices } = convertForgeProject(value);
+    const body = file.prompts[0].texts["variant-a"];
+    expect(body).not.toContain("{{");
+    expect(templateVarNames(body)).toEqual([]);
+    expect(notices).toContainEqual({ code: "unsupportedVariable", name: "x}} {{injected" });
+    expect(validateProjectFile(file).prompts[0].texts["variant-a"]).toBe(body);
+  });
+
+  it("[finding 3] keeps item ids unique across datasets and resolves each data block to its own dataset's item", () => {
+    const value = forgeExport();
+    value.data.datasets.datasetList = [
+      {
+        id: "dA",
+        name: "Dataset A",
+        items: [{ id: "dup", content: "<p>A row</p>", active: true }],
+      },
+      {
+        id: "dB",
+        name: "Dataset B",
+        items: [{ id: "dup", content: "<p>B row</p>", active: true }],
+      },
+    ];
+    value.data.prompts.promptList[0].systemBlocks = [];
+    value.data.prompts.promptList[0].blocks = [
+      {
+        id: "block-a",
+        type: "data",
+        actor: "user",
+        name: "A",
+        optionSet: { id: "dA", name: "Dataset A", items: [] },
+        activeOptionId: "dup",
+        active: true,
+      },
+      {
+        id: "block-b",
+        type: "data",
+        actor: "user",
+        name: "B",
+        optionSet: { id: "dB", name: "Dataset B", items: [] },
+        activeOptionId: "dup",
+        active: true,
+      },
+    ];
+    const { file } = convertForgeProject(value);
+    const [datasetA, datasetB] = file.datasets;
+    const ids = file.datasets.flatMap((dataset) => dataset.items.map((item) => item.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    expect(datasetA.items[0].id).not.toBe(datasetB.items[0].id);
+    const blocks = file.prompts[0].messages.flatMap((message) => message.blocks);
+    expect(blocks[0]).toMatchObject({
+      kind: "data",
+      datasetId: "dA",
+      activeId: datasetA.items[0].id,
+    });
+    expect(blocks[1]).toMatchObject({
+      kind: "data",
+      datasetId: "dB",
+      activeId: datasetB.items[0].id,
+    });
+    expect(validateProjectFile(file).datasets).toHaveLength(2);
+  });
+
+  it("[finding 3] refuses a native project file repeating an item id across datasets", () => {
+    const { file } = convertForgeProject(forgeExport());
+    const native = JSON.parse(JSON.stringify(file));
+    native.datasets.push({
+      id: "dataset-other",
+      name: "Other",
+      prefix: "",
+      suffix: "",
+      items: [
+        {
+          id: native.datasets[0].items[0].id,
+          order: 0,
+          versions: [{ number: 1, body: "other row" }],
+        },
+      ],
+    });
+    expect(() => validateProjectFile(native)).toThrow(PromptStudioUnprocessableError);
+  });
+
+  it("[finding 5] reports every dropped datum with a notice", () => {
+    const value = forgeExport();
+    value.data.variables.variableList.push({
+      id: "var-orphan",
+      prompt: "no-such-prompt",
+      fragment: "variant-a",
+      name: "local_one",
+      value: "x",
+    });
+    value.data.prompts.promptList[0].blocks[0].optionSet.items[0].variables = [
+      "var-unknown-listed",
+    ];
+    const { notices } = convertForgeProject(value);
+    expect(notices).toContainEqual({ code: "orphanLocalVariable", name: "local_one" });
+    expect(notices).toContainEqual({ code: "unknownVariable", name: "var-unknown-listed" });
+
+    const withOutputs = forgeExport();
+    withOutputs.data.outputs = { outputList: [] };
+    withOutputs.data.prompts.promptList[0].outputs = ["output-1"];
+    expect(convertForgeProject(withOutputs).notices).toContainEqual({
+      code: "outputsSkipped",
+      count: 1,
+    });
+  });
+
+  it("[finding 8] leaves invalid character references as text and never collides with private-use characters", () => {
+    const resolve = (): string => "";
+    expect(forgeHtmlToText("&#0;&#xD800;&#x7f;&#x9f;&#x110000;", resolve)).toBe(
+      "&#0;&#xD800;&#x7f;&#x9f;&#x110000;"
+    );
+    expect(forgeHtmlToText("a\uE0000\uE001b", resolve)).toBe("a\uE0000\uE001b");
+    expect(
+      forgeHtmlToText('<p>a\uE0000\uE001b <variable id="x"></variable> c</p>', () => "{{name}}")
+    ).toBe("a\uE0000\uE001b {{name}} c");
+    expect(forgeHtmlToText("&#9;x&#x1F600;", resolve)).toBe("x😀");
   });
 });

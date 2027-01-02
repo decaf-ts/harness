@@ -265,6 +265,54 @@ describe("Prompt Studio dashboard", () => {
     expect((lineCharts[2].data() as any[])[29].cost).toBe(1.5);
   });
 
+  it("[finding 4] keeps the import result and notices visible after the import adds prompts", async () => {
+    await mount(promptStudioDashboardView(), { hasPrompts: false });
+    transport["importProject"].mockResolvedValue({
+      prompts: 1,
+      datasets: 1,
+      items: 2,
+      variables: 0,
+      evaluators: 0,
+      completions: 0,
+      codeEvaluatorsOff: [],
+      keptVariables: [],
+      notices: [{ code: "outputsSkipped", count: 2 }],
+    });
+    const picked: { input: HTMLInputElement | null } = { input: null };
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+      this: HTMLInputElement
+    ) {
+      if (this.type === "file") picked.input = this;
+    });
+    (
+      byTestId("prompt-studio-dashboard-import")!.querySelector("button") as HTMLButtonElement
+    ).click();
+    await vi.waitFor(() => expect(picked.input).not.toBeNull(), 4000);
+    const file = new File([JSON.stringify({ info: {}, data: {} })], "PROJECT.json", {
+      type: "application/json",
+    });
+    Object.defineProperty(picked.input!, "files", { value: [file], configurable: true });
+    picked.input!.dispatchEvent(new Event("change"));
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId("prompt-studio-import-result")).not.toBeNull();
+    }, 4000);
+    expect(flat(byTestId("prompt-studio-import-notice"))).toBe(
+      "2 outputs from the Forge export were not imported."
+    );
+    fixture.componentRef.setInput("hasPrompts", true);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(byTestId("prompt-studio-dashboard-totals")).not.toBeNull();
+    }, 4000);
+    expect(byTestId("prompt-studio-import-result")).not.toBeNull();
+    expect(flat(byTestId("prompt-studio-import-counts"))).toContain("1 prompts");
+    expect(flat(byTestId("prompt-studio-import-notice"))).toBe(
+      "2 outputs from the Forge export were not imported."
+    );
+  });
+
   it("[C15] says how many completions have no known price when some have none", async () => {
     await mount(promptStudioDashboardView({ unpricedCount: 3 }));
     const note = byTestId("prompt-studio-dashboard-unpriced");

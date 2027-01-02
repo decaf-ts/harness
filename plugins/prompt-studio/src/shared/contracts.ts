@@ -413,6 +413,7 @@ export type PromptStudioImportNoticeCode =
   | "inactiveDatasetItem"
   | "unsupportedVariable"
   | "unknownVariable"
+  | "orphanLocalVariable"
   | "conflictingVariable"
   | "unsupportedOption"
   | "stopTruncated"

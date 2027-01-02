@@ -10,16 +10,18 @@
       <div [class]="resolvedTheme().rows">
         @for (name of promptNames(); track name) {
           <div [class]="resolvedTheme().row" [attr.data-testid]="'prompt-studio-prompt-variable-' + name">
-            <ngx-decaf-input
-              [className]="resolvedTheme().field"
-              [name]="uid() + '-prompt-' + name"
-              type="text"
-              [label]="('harness.promptStudio.variables.value' | translate) + ' ' + name"
-              [value]="valueOf(name)"
-              [disabled]="disabled()"
-              [attr.data-testid]="'prompt-studio-prompt-variable-input-' + name"
-              (inputEvent)="handleInput(name, $event)"
-            ></ngx-decaf-input>
+            <div [class]="resolvedTheme().fieldWrap">
+              <ngx-decaf-input
+                [className]="resolvedTheme().field"
+                [name]="uid() + '-prompt-' + name"
+                type="text"
+                [label]="('harness.promptStudio.variables.value' | translate) + ' ' + name"
+                [value]="valueOf(name)"
+                [disabled]="disabled()"
+                [attr.data-testid]="'prompt-studio-prompt-variable-input-' + name"
+                (inputEvent)="handleInput(name, $event)"
+              ></ngx-decaf-input>
+            </div>
             <ngx-decaf-button
               type="button"
               color="primary"

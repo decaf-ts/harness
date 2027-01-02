@@ -76,6 +76,24 @@ describe("DcfHarnessPromptStudioVariablesComponent", () => {
     expect(opened).toBe(1);
   });
 
+  it("[finding 6] puts the wrap classes on the label itself and its text span for long names", () => {
+    const longName = "customer_billing_address_with_a_very_long_descriptive_name_here";
+    fixture.componentRef.setInput("promptVariables", { [longName]: "Archery" });
+    fixture.detectChanges();
+    const row = host().querySelector(`[data-testid="prompt-studio-prompt-variable-${longName}"]`)!;
+    const wrap = row.firstElementChild!;
+    expect(wrap.classList.contains("min-w-0")).toBe(true);
+    expect(wrap.classList.contains("flex-1")).toBe(true);
+    const label = row.querySelector("label")!;
+    expect(label.classList.contains("flex-wrap")).toBe(true);
+    expect(label.classList.contains("break-words")).toBe(true);
+    expect(label.classList.contains("min-w-0")).toBe(true);
+    const span = label.querySelector("span")!;
+    expect(span.textContent).toContain(longName);
+    expect(label.classList.contains("[&_span]:min-w-0")).toBe(true);
+    expect(label.classList.contains("[&_span]:break-words")).toBe(true);
+  });
+
   it("[C32] saving a prompt variable value emits the change", () => {
     const changes: IPromptStudioVariableChange[] = [];
     fixture.componentInstance.promptVariableChange.subscribe((change) => changes.push(change));

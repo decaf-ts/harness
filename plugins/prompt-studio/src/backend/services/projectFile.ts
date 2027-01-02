@@ -635,6 +635,9 @@ export function validateProjectFile(input: unknown): PromptStudioProjectFile {
   for (const dataset of datasets) {
     const items = datasetItems.get(dataset.id) ?? new Set<string>();
     for (const item of dataset.items) {
+      if (itemOwner.has(item.id)) {
+        fail(`datasets repeat item id "${item.id}"`);
+      }
       items.add(item.id);
       itemOwner.set(item.id, dataset.id);
     }

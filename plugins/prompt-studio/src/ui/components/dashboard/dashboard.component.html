@@ -35,45 +35,6 @@
           (clickEvent)="openImport()"
         ></ngx-decaf-button>
       </div>
-      @if (importError()) {
-        <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dashboard-import-error">
-          {{ importError() }}
-        </p>
-      }
-      @if (importOutcome(); as outcome) {
-        <div [class]="resolvedTheme().result" data-testid="prompt-studio-import-result">
-          <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-counts">
-            {{ "harness.promptStudio.importProject.counts" | translate: {
-              prompts: outcome.result.prompts,
-              datasets: outcome.result.datasets,
-              items: outcome.result.items,
-              variables: outcome.result.variables,
-              evaluators: outcome.result.evaluators,
-              completions: outcome.result.completions
-            } }}
-          </p>
-          @if (outcome.result.notices?.length) {
-            @for (notice of outcome.result.notices; track $index) {
-              <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-notice">
-                {{ noticeText(notice) }}
-              </p>
-            }
-          }
-          @if (outcome.kept.length) {
-            <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-kept-title">
-              {{ "harness.promptStudio.importProject.keptTitle" | translate }}
-            </p>
-            @for (row of outcome.kept; track row.name) {
-              <p
-                [class]="resolvedTheme().resultLine"
-                [attr.data-testid]="'prompt-studio-import-kept-' + row.name"
-              >
-                {{ "harness.promptStudio.importProject.keptLine" | translate: { name: row.name, value: row.value } }}
-              </p>
-            }
-          }
-        </div>
-      }
     </section>
   } @else {
     <div [class]="resolvedTheme().header">
@@ -251,5 +212,44 @@
         {{ "harness.promptStudio.dashboard.loading" | translate }}
       </p>
     }
+  }
+  @if (importError()) {
+    <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dashboard-import-error">
+      {{ importError() }}
+    </p>
+  }
+  @if (importOutcome(); as outcome) {
+    <div [class]="resolvedTheme().result" data-testid="prompt-studio-import-result">
+      <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-counts">
+        {{ "harness.promptStudio.importProject.counts" | translate: {
+          prompts: outcome.result.prompts,
+          datasets: outcome.result.datasets,
+          items: outcome.result.items,
+          variables: outcome.result.variables,
+          evaluators: outcome.result.evaluators,
+          completions: outcome.result.completions
+        } }}
+      </p>
+      @if (outcome.result.notices?.length) {
+        @for (notice of outcome.result.notices; track $index) {
+          <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-notice">
+            {{ noticeText(notice) }}
+          </p>
+        }
+      }
+      @if (outcome.kept.length) {
+        <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-kept-title">
+          {{ "harness.promptStudio.importProject.keptTitle" | translate }}
+        </p>
+        @for (row of outcome.kept; track row.name) {
+          <p
+            [class]="resolvedTheme().resultLine"
+            [attr.data-testid]="'prompt-studio-import-kept-' + row.name"
+          >
+            {{ "harness.promptStudio.importProject.keptLine" | translate: { name: row.name, value: row.value } }}
+          </p>
+        }
+      }
+    </div>
   }
 </div>
