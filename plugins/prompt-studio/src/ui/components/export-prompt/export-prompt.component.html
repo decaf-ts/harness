@@ -1,0 +1,86 @@
+<ngx-decaf-harness-modal
+  [(open)]="open"
+  [title]="'harness.promptStudio.exportPrompt.title' | translate"
+  size="small"
+  data-testid="prompt-studio-export-prompt-modal"
+>
+  @if (open()) {
+    <div
+      [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+      data-testid="prompt-studio-export-prompt"
+    >
+      <section [class]="resolvedTheme().section">
+        <p [class]="resolvedTheme().label" data-testid="prompt-studio-export-prompt-variables-question">
+          {{ "harness.promptStudio.exportPrompt.variablesQuestion" | translate }}
+        </p>
+        <div
+          [class]="resolvedTheme().group"
+          role="group"
+          [attr.aria-label]="'harness.promptStudio.exportPrompt.variablesQuestion' | translate"
+        >
+          @for (mode of variableModes; track mode) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().chip + (variables() === mode ? ' ' + resolvedTheme().chipActive : '')"
+              [ariaPressed]="variables() === mode"
+              [attr.data-testid]="'prompt-studio-export-prompt-variables-' + mode"
+              (clickEvent)="setVariables(mode)"
+            >
+              <span>{{ variablesModeKey(mode) | translate }}</span>
+            </ngx-decaf-button>
+          }
+        </div>
+      </section>
+
+      <section [class]="resolvedTheme().section">
+        <p [class]="resolvedTheme().label" data-testid="prompt-studio-export-prompt-format-label">
+          {{ "harness.promptStudio.exportPrompt.format" | translate }}
+        </p>
+        <div
+          [class]="resolvedTheme().group"
+          role="group"
+          [attr.aria-label]="'harness.promptStudio.exportPrompt.format' | translate"
+        >
+          @for (choice of formats; track choice) {
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().chip + (format() === choice ? ' ' + resolvedTheme().chipActive : '')"
+              [ariaPressed]="format() === choice"
+              [attr.data-testid]="'prompt-studio-export-prompt-format-' + choice"
+              (clickEvent)="setFormat(choice)"
+            >
+              <span>{{ choice }}</span>
+            </ngx-decaf-button>
+          }
+        </div>
+      </section>
+
+      @if (error()) {
+        <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-export-prompt-error">
+          {{ error() }}
+        </p>
+      }
+    </div>
+  }
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      fill="outline"
+      size="small"
+      label="harness.promptStudio.exportPrompt.cancel"
+      data-testid="prompt-studio-export-prompt-cancel"
+      (clickEvent)="open.set(false)"
+    ></ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.exportPrompt.submit"
+      [disabled]="busy() || !promptId()"
+      data-testid="prompt-studio-export-prompt-submit"
+      (clickEvent)="submit()"
+    ></ngx-decaf-button>
+  </div>
+</ngx-decaf-harness-modal>

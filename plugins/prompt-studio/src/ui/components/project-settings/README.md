@@ -23,3 +23,14 @@ in its modal, and from the Variables tab link.
 
 `project-settings.component.spec.ts` proves C33. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/project-settings/*.spec.ts'`.
+
+## Project file actions (spec 6)
+
+- "Export project" (`prompt-studio-project-export`) opens a confirmation asking whether
+  completions go into the file; "Include completions" sends `exportProject(id, { completions: true })`
+  and "Without completions" sends `false`; nothing is sent before a choice (C64).
+- "Import Project" (`prompt-studio-project-import`) opens a browser file picker built in script
+  (`helpers/project-import.ts`), parses the JSON, sends `importProject(id, parsed)` and shows the
+  counts and the kept variable names with their stored values (`prompt-studio-import-result`,
+  `prompt-studio-import-kept-<name>`); it then refreshes the variables and emits `savedEvent`
+  with them (C65, C66). A file that is not JSON is refused on the panel before any request.

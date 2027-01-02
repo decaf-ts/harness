@@ -87,6 +87,10 @@ import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { PROMPT_STUDIO_FIELD_VALUE_ROUTER } from "../../services/field-values";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
+import { DcfHarnessPromptStudioDashboardComponent } from "../dashboard/dashboard.component";
+import { PromptStudioExportDesk } from "./exports";
+import { DcfHarnessPromptStudioExportCompletionsComponent } from "../export-completions/export-completions.component";
+import { DcfHarnessPromptStudioExportPromptComponent } from "../export-prompt/export-prompt.component";
 import type {
   PromptStudioCompletionFormat,
   PromptStudioCompletionMode,
@@ -156,6 +160,9 @@ import {
     DcfHarnessPromptStudioModelBarComponent,
     DcfHarnessPromptStudioEditorComponent,
     DcfHarnessPromptStudioCompletionCardComponent,
+    DcfHarnessPromptStudioDashboardComponent,
+    DcfHarnessPromptStudioExportCompletionsComponent,
+    DcfHarnessPromptStudioExportPromptComponent,
     DcfHarnessModalComponent,
     DcfHarnessPromptStudioDatasetComponent,
     DcfHarnessPromptStudioPreviewComponent,
@@ -228,6 +235,8 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   protected readonly projectVariables = signal<Record<string, string>>({});
   /** Whether the Preview dialog is open. */
   protected readonly previewOpen = signal(false);
+  /** Export dialogs and reload state of the dashboard. */
+  protected readonly exportDesk = new PromptStudioExportDesk();
   /** Whether the project panel is open. */
   protected readonly projectPanelOpen = signal(false);
   /** Resolved values of the project and prompt variables: the prompt scope wins. */
@@ -576,6 +585,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
       );
     }
     if (payload.variables) this.setProjectVariables(payload.variables);
+    this.exportDesk.bumpRevision();
   }
 
   protected async handleProjectChange(projectId: string): Promise<void> {
@@ -598,6 +608,7 @@ export class DcfHarnessPromptStudioWorkspaceComponent
   }
 
   protected handleChanged(): void {
+    this.exportDesk.bumpRevision();
     void this.refreshProject();
     void this.datasetDesk.refreshViews();
   }

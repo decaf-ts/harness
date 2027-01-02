@@ -54,3 +54,9 @@ No form field for a key, address or URL exists here.
 
 `model-bar.component.spec.ts` proves C81–C86 and C90. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/model-bar/*.spec.ts'`.
+
+## Unconfigured model (spec 6)
+
+- An imported prompt may keep a provider and model that are not configured: once the provider
+  list loads, `modelUnavailable` shows the badge `prompt-studio-model-unavailable` ("Unavailable")
+  until another model is chosen (C67).

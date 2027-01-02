@@ -148,6 +148,8 @@ export class DcfHarnessPromptStudioCompletionCardComponent
   readonly restoreEvent = output<string>();
   /** Emitted with the completion id when Delete is pressed. */
   readonly deleteEvent = output<string>();
+  /** Emitted with the completion id when Export is pressed on the card or in its prompt dialog. */
+  readonly exportEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
   private readonly destroyRef = inject(DestroyRef);
@@ -356,6 +358,12 @@ export class DcfHarnessPromptStudioCompletionCardComponent
   protected handleRated(updated: PromptStudioCompletionView): void {
     this.override.set(updated);
     this.ratedEvent.emit(updated);
+  }
+
+  /** Opens the export dialog for this completion from the prompt dialog. */
+  protected handleDialogExport(id: string): void {
+    this.promptOpen.set(false);
+    this.exportEvent.emit(id);
   }
 
   /** Copies the output on the clipboard. */

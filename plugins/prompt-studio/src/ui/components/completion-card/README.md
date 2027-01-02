@@ -55,3 +55,10 @@ archive/restore and delete controls, and the frozen fragments trail in Details +
 `completion-card.component.spec.ts` proves C7 (card edge colours), C32 (formats and JSON), C34
 (collapse), C43 (copy) and C87 and runs axe on the rendered card. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/completion-card/*.spec.ts'`.
+
+## Export action (spec 6)
+
+- Footer icon control `prompt-studio-completion-export` emits `exportEvent` with the completion
+  id; the export action inside the completion prompt dialog (`prompt-dialog`) closes the dialog
+  and emits the same event. The workspace opens the `export-completions` dialog with that
+  `completionId` (C63, proven in the export-completions spec).

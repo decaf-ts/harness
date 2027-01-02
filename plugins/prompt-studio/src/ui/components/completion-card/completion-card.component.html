@@ -180,6 +180,17 @@
           type="button"
           [unstyled]="true"
           [className]="resolvedTheme().control"
+          [ariaLabel]="'harness.promptStudio.completion.export' | translate"
+          [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.export' | translate), limit: 0, position: 'bottom' }"
+          data-testid="prompt-studio-completion-export"
+          (clickEvent)="exportEvent.emit(current().id)"
+        >
+          <ngx-decaf-icon name="download" [size]="12" aria-hidden="true" />
+        </ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          [unstyled]="true"
+          [className]="resolvedTheme().control"
           [ariaLabel]="'harness.promptStudio.completion.copy' | translate"
           [ngx-decaf-tooltip]="{ text: ('harness.promptStudio.completion.copy' | translate), limit: 0, position: 'bottom' }"
           data-testid="prompt-studio-completion-copy"
@@ -239,6 +250,7 @@
       [open]="promptOpen()"
       [completion]="current()"
       (openChange)="promptOpen.set($event)"
+      (exportEvent)="handleDialogExport($event)"
     ></ngx-decaf-harness-prompt-studio-prompt-dialog>
   }
 </article>

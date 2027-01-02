@@ -13,6 +13,11 @@
       (modelChange)="handleModel($event)"
       (favoriteToggleEvent)="handleFavorite($event)"
     ></ngx-decaf-harness-chat-model-selector>
+    @if (modelUnavailable()) {
+      <ngx-decaf-badge fill="light" color="warning" data-testid="prompt-studio-model-unavailable">{{
+        "harness.promptStudio.modelBar.unavailable" | translate
+      }}</ngx-decaf-badge>
+    }
   </div>
 
   @if (info(); as current) {

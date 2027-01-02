@@ -217,6 +217,24 @@
               ></ngx-decaf-button>
             </div>
           }
+          <div [class]="resolvedTheme().group">
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().chip"
+              [attr.data-testid]="'prompt-studio-export-prompt-open'"
+              [label]="'harness.promptStudio.exportPrompt.open'"
+              (clickEvent)="exportDesk.promptOpen.set(true)"
+            ></ngx-decaf-button>
+            <ngx-decaf-button
+              type="button"
+              [unstyled]="true"
+              [className]="resolvedTheme().chip"
+              [attr.data-testid]="'prompt-studio-export-completions-open'"
+              [label]="'harness.promptStudio.exportCompletions.open'"
+              (clickEvent)="exportDesk.openCompletions(null)"
+            ></ngx-decaf-button>
+          </div>
         </div>
         <div [class]="resolvedTheme().filterBar" data-testid="prompt-studio-completions-filters">
           <div [class]="resolvedTheme().search">
@@ -306,6 +324,7 @@
               (archiveEvent)="completionDesk.archive($event)"
               (restoreEvent)="completionDesk.restore($event)"
               (deleteEvent)="completionDesk.requestDelete($event)"
+              (exportEvent)="exportDesk.openCompletions($event)"
             ></ngx-decaf-harness-prompt-studio-completion-card>
           }
         } @else if (noCompletionsAtAll()) {
@@ -356,14 +375,30 @@
           </div>
         }
       </section>
+
+      <ngx-decaf-harness-prompt-studio-export-prompt
+        [(open)]="exportDesk.promptOpen"
+        [promptId]="current.id"
+      ></ngx-decaf-harness-prompt-studio-export-prompt>
+      <ngx-decaf-harness-prompt-studio-export-completions
+        [open]="exportDesk.completionsOpen()"
+        [promptId]="current.id"
+        [filters]="completionDesk.filters()"
+        [completionId]="exportDesk.completionId()"
+        (openChange)="exportDesk.handleCompletionsOpen($event)"
+      ></ngx-decaf-harness-prompt-studio-export-completions>
     } @else if (notFound()) {
       <p [class]="resolvedTheme().empty" role="status" data-testid="prompt-studio-not-found">
         {{ "harness.promptStudio.notFound" | translate }}
       </p>
     } @else if (!selectedDatasetId()) {
-      <p [class]="resolvedTheme().empty" data-testid="prompt-studio-empty">
-        {{ "harness.promptStudio.selectPrompt" | translate }}
-      </p>
+      <ngx-decaf-harness-prompt-studio-dashboard
+        [projectId]="projectId()"
+        [hasPrompts]="prompts().length > 0"
+        [revision]="exportDesk.revision()"
+        (newPromptEvent)="newPrompt()"
+        (changedEvent)="handleChanged()"
+      ></ngx-decaf-harness-prompt-studio-dashboard>
     }
   </section>
 

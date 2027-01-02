@@ -149,6 +149,15 @@
   <div dcfModalFooter>
     <ngx-decaf-button
       type="button"
+      fill="outline"
+      size="small"
+      label="harness.promptStudio.completion.export"
+      [disabled]="!completion()"
+      data-testid="prompt-studio-prompt-dialog-export"
+      (clickEvent)="completion() && exportEvent.emit(completion()!.id)"
+    ></ngx-decaf-button>
+    <ngx-decaf-button
+      type="button"
       color="primary"
       size="small"
       label="harness.promptStudio.promptDialog.close"

@@ -82,7 +82,8 @@
         "jsonNotice": "Algumas APIs exigem a palavra \"json\" no prompt com o modo JSON ligado.",
         "priceUnknown": "Preço desconhecido",
         "inputPrice": "Entrada {price} / 1M tokens",
-        "outputPrice": "Saída {price} / 1M tokens"
+        "outputPrice": "Saída {price} / 1M tokens",
+        "unavailable": "Indisponível"
       },
       "param": {
         "open": "Abrir parâmetro",
@@ -133,7 +134,8 @@
         "copy": "Copiar saída",
         "collapse": "Recolher",
         "expand": "Expandir",
-        "prompt": "Prompt da completion"
+        "prompt": "Prompt da completion",
+        "export": "Exportar"
       },
       "estimate": {
         "label": "Estimativa",
@@ -401,7 +403,10 @@
           "time": "tempo {op} {value} {unit}",
           "cost": "custo {op} {value} {currency}",
           "external": "POST para {url}"
-        }
+        },
+        "externalConfirmTitle": "Ativar avaliador externo",
+        "externalConfirmText": "Ativar \"{name}\" envia dados da completion para este endereço:",
+        "externalConfirmAction": "Ativar"
       },
       "dataset": {
         "title": "Dataset",
@@ -540,6 +545,69 @@
         "deleteAllText": "Excluir todas as completions deste prompt? Isto não pode ser desfeito.",
         "deleteCompletionTitle": "Excluir completion",
         "deleteCompletionText": "Excluir esta completion? Isto não pode ser desfeito."
+      },
+      "dashboard": {
+        "title": "Painel",
+        "newPrompt": "Novo prompt",
+        "importProject": "Importar projeto",
+        "empty": "Este projeto ainda não tem prompt. Crie um ou importe um arquivo de projeto.",
+        "loading": "Carregando painel...",
+        "totalCompletions": "Completions",
+        "totalInputTokens": "Tokens de entrada",
+        "totalOutputTokens": "Tokens de saída",
+        "totalSpend": "Gasto total",
+        "latest": "Última completion",
+        "byModel": "Completions por modelo",
+        "byProvider": "Completions por provedor",
+        "tokensPerDay": "Tokens de entrada e saída por dia local",
+        "spendPerDay": "Gasto por dia local (últimos 30 dias)",
+        "inputTokensSeries": "Tokens de entrada",
+        "outputTokensSeries": "Tokens de saída",
+        "unpriced": "{count} completions não têm preço conhecido e não entram no gasto."
+      },
+      "exportPrompt": {
+        "title": "Exportar prompt",
+        "open": "Exportar prompt",
+        "variablesQuestion": "Como exibir as variáveis?",
+        "variables": {
+          "value": "Valor",
+          "name": "Nome"
+        },
+        "format": "Formato",
+        "submit": "Exportar",
+        "cancel": "Cancelar"
+      },
+      "exportCompletions": {
+        "title": "Exportar completions",
+        "open": "Exportar completions",
+        "apply": "Aplicar busca e filtros",
+        "noFilters": "Nenhuma busca ou filtro ativo...",
+        "include": "Incluir",
+        "includeInfo": "Incluir informações",
+        "includeRatings": "Incluir avaliações",
+        "includeSettings": "Incluir configurações do modelo",
+        "includePrompts": "Incluir prompts",
+        "single": "Exportando apenas a completion selecionada.",
+        "format": "Formato",
+        "submit": "Exportar",
+        "cancel": "Cancelar"
+      },
+      "exportProject": {
+        "open": "Exportar projeto",
+        "title": "Exportar projeto",
+        "question": "Incluir as completions no arquivo do projeto?",
+        "withoutCompletions": "Sem completions",
+        "withCompletions": "Incluir completions",
+        "cancel": "Cancelar"
+      },
+      "importProject": {
+        "open": "Importar projeto",
+        "invalidJson": "O arquivo não é um JSON válido.",
+        "error": "Falha na importação",
+        "resultTitle": "Resultado da importação",
+        "counts": "Importados {prompts} prompts, {datasets} datasets, {items} itens, {variables} variáveis, {evaluators} avaliadores e {completions} completions.",
+        "keptTitle": "Variáveis mantidas com o valor armazenado:",
+        "keptLine": "{name}: {value}"
       }
     }
   }

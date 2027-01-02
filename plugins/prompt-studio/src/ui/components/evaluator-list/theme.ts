@@ -23,6 +23,8 @@
  * @property {string} toggle - the on/off switch wrap.
  * @property {string} control - an icon control of a row.
  * @property {string} error - the refusal text.
+ * @property {string} modalText - the confirmation text of turning an external evaluator on.
+ * @property {string} modalUrl - the URL of the external evaluator in its confirmation.
  */
 export interface IHarnessPromptStudioEvaluatorListTheme {
   readonly root: string;
@@ -42,6 +44,8 @@ export interface IHarnessPromptStudioEvaluatorListTheme {
   readonly toggle: string;
   readonly control: string;
   readonly error: string;
+  readonly modalText: string;
+  readonly modalUrl: string;
 }
 
 /**
@@ -68,4 +72,6 @@ export const harnessPromptStudioEvaluatorListTheme = {
   control:
     "inline-flex items-center gap-1 rounded-md px-1.5 py-1 text-xs text-[var(--dcf-harness-fg)] hover:bg-[var(--dcf-harness-interactive-hover)] focus-visible:outline-2 focus-visible:outline-[var(--dcf-harness-color-brand-primary)]",
   error: "m-0 text-sm text-error-600 dark:text-error-400",
+  modalText: "m-0 text-sm text-[var(--dcf-harness-fg)]",
+  modalUrl: "m-0 break-all rounded-md bg-[var(--dcf-harness-bg-2)] px-2 py-1 font-mono text-xs text-[var(--dcf-harness-fg)]",
 } as const satisfies IHarnessPromptStudioEvaluatorListTheme;

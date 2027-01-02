@@ -24,3 +24,9 @@ copy control.
 - Data blocks (spec 3): `datasets` (`PromptStudioDatasetView[]`) and `dataTexts` (drafts by item
   id) let `composePrompt` wrap the latest item text with the dataset prefix and suffix literally,
   without scanning `{{name}}` inside the item; a missing dataset/item composes empty.
+
+## Export prompt (spec 6)
+
+- The modal footer offers "Export prompt" (`prompt-studio-preview-export`), which closes Preview
+  and opens the `export-prompt` dialog (`ngx-decaf-harness-prompt-studio-export-prompt`) for the
+  prompt shown. Proof: C60 in the export-prompt spec.

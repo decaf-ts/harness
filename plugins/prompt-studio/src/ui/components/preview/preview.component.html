@@ -82,4 +82,20 @@
       </section>
     </div>
   }
+  <div dcfModalFooter>
+    <ngx-decaf-button
+      type="button"
+      color="primary"
+      size="small"
+      label="harness.promptStudio.exportPrompt.open"
+      [disabled]="!prompt()"
+      data-testid="prompt-studio-preview-export"
+      (clickEvent)="openExport()"
+    ></ngx-decaf-button>
+  </div>
 </ngx-decaf-harness-modal>
+
+<ngx-decaf-harness-prompt-studio-export-prompt
+  [(open)]="exportOpen"
+  [promptId]="prompt()?.id ?? ''"
+></ngx-decaf-harness-prompt-studio-export-prompt>

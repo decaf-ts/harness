@@ -82,7 +82,8 @@
         "jsonNotice": "Some APIs require the word \"json\" in the prompt when JSON mode is on.",
         "priceUnknown": "Price unknown",
         "inputPrice": "Input {price} / 1M tokens",
-        "outputPrice": "Output {price} / 1M tokens"
+        "outputPrice": "Output {price} / 1M tokens",
+        "unavailable": "Unavailable"
       },
       "param": {
         "open": "Open parameter",
@@ -133,7 +134,8 @@
         "copy": "Copy output",
         "collapse": "Collapse",
         "expand": "Expand",
-        "prompt": "Completion prompt"
+        "prompt": "Completion prompt",
+        "export": "Export"
       },
       "estimate": {
         "label": "Estimate",
@@ -401,7 +403,10 @@
           "time": "time {op} {value} {unit}",
           "cost": "cost {op} {value} {currency}",
           "external": "POST to {url}"
-        }
+        },
+        "externalConfirmTitle": "Turn on external evaluator",
+        "externalConfirmText": "Turning on \"{name}\" sends completion data to this address:",
+        "externalConfirmAction": "Turn on"
       },
       "dataset": {
         "title": "Dataset",
@@ -540,6 +545,69 @@
         "deleteAllText": "Delete every completion of this prompt? This cannot be undone.",
         "deleteCompletionTitle": "Delete completion",
         "deleteCompletionText": "Delete this completion? This cannot be undone."
+      },
+      "dashboard": {
+        "title": "Dashboard",
+        "newPrompt": "New Prompt",
+        "importProject": "Import Project",
+        "empty": "This project has no prompt yet. Create one or import a project file.",
+        "loading": "Loading dashboard...",
+        "totalCompletions": "Completions",
+        "totalInputTokens": "Input tokens",
+        "totalOutputTokens": "Output tokens",
+        "totalSpend": "Total spend",
+        "latest": "Latest completion",
+        "byModel": "Completions by model",
+        "byProvider": "Completions by provider",
+        "tokensPerDay": "Input and output tokens per local day",
+        "spendPerDay": "Spend per local day (last 30 days)",
+        "inputTokensSeries": "Input tokens",
+        "outputTokensSeries": "Output tokens",
+        "unpriced": "{count} completions have no known price and are not counted in spend."
+      },
+      "exportPrompt": {
+        "title": "Export prompt",
+        "open": "Export prompt",
+        "variablesQuestion": "How to display variables?",
+        "variables": {
+          "value": "Value",
+          "name": "Name"
+        },
+        "format": "Format",
+        "submit": "Export",
+        "cancel": "Cancel"
+      },
+      "exportCompletions": {
+        "title": "Export completions",
+        "open": "Export completions",
+        "apply": "Apply search and filters",
+        "noFilters": "No search or filters active...",
+        "include": "Include",
+        "includeInfo": "Include info",
+        "includeRatings": "Include ratings",
+        "includeSettings": "Include model settings",
+        "includePrompts": "Include prompts",
+        "single": "Exporting the selected completion only.",
+        "format": "Format",
+        "submit": "Export",
+        "cancel": "Cancel"
+      },
+      "exportProject": {
+        "open": "Export project",
+        "title": "Export project",
+        "question": "Include completions in the project file?",
+        "withoutCompletions": "Without completions",
+        "withCompletions": "Include completions",
+        "cancel": "Cancel"
+      },
+      "importProject": {
+        "open": "Import Project",
+        "invalidJson": "The file is not valid JSON.",
+        "error": "Import failed",
+        "resultTitle": "Import result",
+        "counts": "Imported {prompts} prompts, {datasets} datasets, {items} items, {variables} variables, {evaluators} evaluators and {completions} completions.",
+        "keptTitle": "Variables kept with their stored value:",
+        "keptLine": "{name}: {value}"
       }
     }
   }

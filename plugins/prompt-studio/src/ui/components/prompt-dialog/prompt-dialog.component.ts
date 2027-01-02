@@ -14,6 +14,7 @@ import {
   inject,
   input,
   model,
+  output,
 } from "@angular/core";
 import {
   DcfButtonComponent,
@@ -79,6 +80,9 @@ export class DcfHarnessPromptStudioPromptDialogComponent implements IDecafCompon
   readonly open = model(false);
   /** Completion whose frozen prompt is shown. */
   readonly completion = input<PromptStudioCompletionView | null>(null);
+
+  /** Emitted with the completion id when Export is pressed. */
+  readonly exportEvent = output<string>();
 
   private readonly translate = inject(TranslateService);
 

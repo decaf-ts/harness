@@ -21,6 +21,7 @@ import {
   projectView,
   type FakePromptStudioTransport,
 } from "../../testing/fake-transport";
+import { DcfHarnessPromptStudioDashboardComponent } from "../dashboard/dashboard.component";
 import { DcfHarnessPromptStudioRowComponent } from "../row/row.component";
 import { DcfHarnessPromptStudioSideMenuComponent } from "../side-menu/side-menu.component";
 
@@ -34,7 +35,7 @@ function translate(): void {
   service.use("en");
 }
 
-let fixture: ComponentFixture<DcfHarnessPromptStudioSideMenuComponent>;
+let fixture: ComponentFixture<any>;
 let transport: FakePromptStudioTransport;
 const PROJECT = projectView({ id: "default", name: "Alpha", createdAt: 1_700_000_000_000 });
 
@@ -169,5 +170,192 @@ describe("Project panel from the side menu", () => {
         { name: "addedElsewhere", value: "kept" },
       ])
     );
+  });
+
+  async function chooseFile(
+    buttonTestId: string,
+    file: File
+  ): Promise<void> {
+    const pickedBox: { input: HTMLInputElement | null } = { input: null };
+    vi.spyOn(HTMLInputElement.prototype, "click").mockImplementation(function (
+      this: HTMLInputElement
+    ) {
+      if (this.type === "file") pickedBox.input = this;
+    });
+    const button = document.body.querySelector<HTMLElement>(`[data-testid="${buttonTestId}"]`);
+    (button!.querySelector("button") ?? button!).click();
+    await until(() => expect(pickedBox.input).not.toBeNull());
+    const input = pickedBox.input!;
+    Object.defineProperty(input, "files", { value: [file], configurable: true });
+    input.dispatchEvent(new Event("change"));
+  }
+
+  const projectFile = (): File =>
+    new File(
+      [JSON.stringify({ format: "prompt-studio", version: 1, variables: {}, datasets: [], prompts: [] })],
+      "project.json",
+      { type: "application/json" }
+    );
+
+  it("[C64] Export project asks whether completions go in and sends completions=1 only when confirmed", async () => {
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const panel = document.body;
+    panel.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-export"] button')!.click();
+    fixture.detectChanges();
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-project-export-question"]')).not.toBeNull()
+    );
+    expect(
+      (panel.querySelector('[data-testid="prompt-studio-project-export-question"]')?.textContent ?? "").trim()
+    ).toBe("Include completions in the project file?");
+    expect(transport["exportProject"]).not.toHaveBeenCalled();
+    panel
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-export-confirm"] button')!
+      .click();
+    await until(() =>
+      expect(transport["exportProject"]).toHaveBeenCalledWith("default", { completions: true })
+    );
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-project-export-question"]')).toBeNull()
+    );
+    transport["exportProject"].mockClear();
+    panel.querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-export"] button')!.click();
+    fixture.detectChanges();
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-project-export-without-completions"]')).not.toBeNull()
+    );
+    expect(transport["exportProject"]).not.toHaveBeenCalled();
+    panel
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-export-without-completions"] button')!
+      .click();
+    await until(() =>
+      expect(transport["exportProject"]).toHaveBeenCalledWith("default", { completions: false })
+    );
+  });
+
+  it("[C65] the project panel imports a picked project file and shows the imported counts", async () => {
+    transport["importProject"].mockResolvedValue({
+      prompts: 2,
+      datasets: 1,
+      items: 3,
+      variables: 1,
+      evaluators: 2,
+      completions: 4,
+      keptVariables: [],
+    });
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const panel = document.body;
+    await chooseFile("prompt-studio-project-import", projectFile());
+    await until(() =>
+      expect(transport["importProject"]).toHaveBeenCalledWith("default", {
+        format: "prompt-studio",
+        version: 1,
+        variables: {},
+        datasets: [],
+        prompts: [],
+      })
+    );
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-import-result"]')).not.toBeNull()
+    );
+    const counts = (panel.querySelector('[data-testid="prompt-studio-import-counts"]')?.textContent ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(counts).toContain("2 prompts");
+    expect(counts).toContain("1 datasets");
+    expect(counts).toContain("3 items");
+    expect(counts).toContain("1 variables");
+    expect(counts).toContain("2 evaluators");
+    expect(counts).toContain("4 completions");
+  });
+
+  it("[C66] after an import the panel lists the kept variable names with their stored values", async () => {
+    transport["importProject"].mockResolvedValue({
+      prompts: 1,
+      datasets: 0,
+      items: 0,
+      variables: 0,
+      evaluators: 0,
+      completions: 0,
+      keptVariables: ["shared"],
+    });
+    transport["getProjectVariables"].mockResolvedValue([{ name: "shared", value: "stored" }]);
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const panel = document.body;
+    await chooseFile("prompt-studio-project-import", projectFile());
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-import-kept-shared"]')).not.toBeNull()
+    );
+    const keptRow = (panel.querySelector('[data-testid="prompt-studio-import-kept-shared"]')?.textContent ?? "")
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(keptRow).toContain("shared");
+    expect(keptRow).toContain("stored");
+  });
+
+  it("[C65] the empty project view imports a project file and shows the imported counts", async () => {
+    fixture.destroy();
+    document.body.replaceChildren();
+    transport = fakePromptStudioTransport({
+      projects: [PROJECT],
+      importResult: {
+        prompts: 2,
+        datasets: 1,
+        items: 3,
+        variables: 1,
+        evaluators: 2,
+        completions: 4,
+        keptVariables: ["shared"],
+      },
+      projectVariables: { default: { shared: "stored" } },
+    });
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({
+      imports: [DcfHarnessPromptStudioDashboardComponent],
+      providers: [
+        provideTranslateService({ parser: provideTranslateParser(I18nParser) }),
+        { provide: PROMPT_STUDIO_TRANSPORT, useValue: transport },
+      ],
+    });
+    translate();
+    const dashboard = TestBed.createComponent(DcfHarnessPromptStudioDashboardComponent);
+    fixture = dashboard;
+    dashboard.componentRef.setInput("projectId", "default");
+    dashboard.componentRef.setInput("hasPrompts", false);
+    document.body.appendChild(dashboard.nativeElement);
+    dashboard.detectChanges();
+    await until(() =>
+      expect(document.body.querySelector('[data-testid="prompt-studio-dashboard-import"]')).not.toBeNull()
+    );
+    await chooseFile("prompt-studio-dashboard-import", projectFile());
+    await until(() =>
+      expect(transport["importProject"]).toHaveBeenCalledWith("default", {
+        format: "prompt-studio",
+        version: 1,
+        variables: {},
+        datasets: [],
+        prompts: [],
+      })
+    );
+    await until(() =>
+      expect(document.body.querySelector('[data-testid="prompt-studio-import-result"]')).not.toBeNull()
+    );
+    const counts = (
+      document.body.querySelector('[data-testid="prompt-studio-import-counts"]')?.textContent ?? ""
+    )
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(counts).toContain("2 prompts");
+    expect(counts).toContain("4 completions");
+    const kept = (
+      document.body.querySelector('[data-testid="prompt-studio-import-kept-shared"]')?.textContent ?? ""
+    )
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(kept).toContain("shared");
+    expect(kept).toContain("stored");
   });
 });

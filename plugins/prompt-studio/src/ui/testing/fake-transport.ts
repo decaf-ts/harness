@@ -9,7 +9,9 @@ import { setOwnProperty } from "../../shared/own";
 import type {
   PromptStudioCompletionFilters,
   PromptStudioCompletionView,
+  PromptStudioDashboardView,
   PromptStudioDatasetSummary,
+  PromptStudioImportResult,
   PromptStudioDatasetView,
   PromptStudioEvaluatorView,
   PromptStudioItemView,
@@ -21,7 +23,11 @@ import type {
   PromptStudioVariantVersion,
 } from "../../shared/contracts";
 import { promptStudioTokenCount } from "../../shared/tokens";
-import { PromptStudioRequestError, type PromptStudioTransport } from "../transport/client";
+import {
+  PromptStudioRequestError,
+  type PromptStudioDownloadedFile,
+  type PromptStudioTransport,
+} from "../transport/client";
 
 /** One project for the fixtures. */
 export function projectView(overrides: Partial<ProjectView> = {}): ProjectView {
@@ -247,6 +253,38 @@ export function promptStudioEvaluator(
   };
 }
 
+/** A dashboard view for the fixtures: thirty quiet local days and no completion. */
+export function promptStudioDashboardView(
+  overrides: Partial<PromptStudioDashboardView> = {}
+): PromptStudioDashboardView {
+  const base = new Date(1_700_000_000_000);
+  const days = Array.from({ length: 30 }, (_, index) => {
+    const date = new Date(
+      base.getFullYear(),
+      base.getMonth(),
+      base.getDate() - (29 - index)
+    );
+    return {
+      day: `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+        date.getDate()
+      ).padStart(2, "0")}`,
+      inputTokens: 0,
+      outputTokens: 0,
+      spend: [],
+    };
+  });
+  return {
+    totals: { inputTokens: 0, outputTokens: 0, spend: [], completions: 0 },
+    days,
+    spendSeries: [],
+    models: [],
+    providers: [],
+    latest: null,
+    unpricedCount: 0,
+    ...overrides,
+  };
+}
+
 /** Options of the fake transport. */
 export interface FakePromptStudioOptions {
   readonly projects?: ProjectView[];
@@ -259,6 +297,8 @@ export interface FakePromptStudioOptions {
   readonly projectVariables?: Record<string, Record<string, string>>;
   readonly modelInfo?: (provider: string, model: string) => PromptStudioModelInfo;
   readonly evaluators?: Record<string, PromptStudioEvaluatorView[]>;
+  readonly dashboard?: PromptStudioDashboardView | ((projectId: string) => PromptStudioDashboardView);
+  readonly importResult?: PromptStudioImportResult;
 }
 
 /** Fake transport: records calls and keeps a small in-memory store. */
@@ -800,6 +840,52 @@ export function fakePromptStudioTransport(
       if (!found) throw new PromptStudioRequestError(404, "Evaluator not found");
       found.list.splice(found.index, 1);
     }),
+    dashboard: vi.fn(async (projectId: string): Promise<PromptStudioDashboardView> =>
+      typeof options.dashboard === "function"
+        ? options.dashboard(projectId)
+        : options.dashboard ?? promptStudioDashboardView()
+    ),
+    exportPrompt: vi.fn(
+      async (
+        id: string,
+        chosen: { format: string; variables: string }
+      ): Promise<PromptStudioDownloadedFile> => ({
+        filename: `${id}.${chosen.format}`,
+        contentType: "application/octet-stream",
+        bytes: new Blob(["export"]),
+      })
+    ),
+    exportCompletions: vi.fn(
+      async (promptId: string, query: { format: string }): Promise<PromptStudioDownloadedFile> => ({
+        filename: `${promptId}-completions.${query.format}`,
+        contentType: "application/octet-stream",
+        bytes: new Blob(["export"]),
+      })
+    ),
+    exportProject: vi.fn(
+      async (projectId: string): Promise<PromptStudioDownloadedFile> => ({
+        filename: `${projectId}.json`,
+        contentType: "application/json",
+        bytes: new Blob(["{}"]),
+      })
+    ),
+    importProject: vi.fn(
+      async (projectId: string, file: unknown): Promise<PromptStudioImportResult> => {
+        void projectId;
+        void file;
+        return (
+          options.importResult ?? {
+            prompts: 0,
+            datasets: 0,
+            items: 0,
+            variables: 0,
+            evaluators: 0,
+            completions: 0,
+            keptVariables: [],
+          }
+        );
+      }
+    ),
   };
   return transport as unknown as FakePromptStudioTransport;
 }

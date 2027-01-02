@@ -35,6 +35,26 @@
         <span [class]="resolvedTheme().label">{{ "harness.promptStudio.projectSettings.createdOn" | translate }}</span>
         <span [class]="resolvedTheme().value" data-testid="prompt-studio-project-created">{{ createdOn() }}</span>
       </div>
+      <div [class]="resolvedTheme().actions" data-testid="prompt-studio-project-file-actions">
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.exportProject.open"
+          [disabled]="disabled() || fileBusy()"
+          data-testid="prompt-studio-project-export"
+          (clickEvent)="requestExportProject()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.importProject.open"
+          [disabled]="disabled() || fileBusy()"
+          data-testid="prompt-studio-project-import"
+          (clickEvent)="openImport()"
+        ></ngx-decaf-button>
+      </div>
     </section>
 
     <section [class]="resolvedTheme().section" data-testid="prompt-studio-project-variables-section">
@@ -124,5 +144,80 @@
     @if (error()) {
       <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-project-error">{{ error() }}</p>
     }
+    @if (importError()) {
+      <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-project-import-error">
+        {{ importError() }}
+      </p>
+    }
+    @if (importOutcome(); as outcome) {
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-import-result">
+        <h3 [class]="resolvedTheme().heading">
+          {{ "harness.promptStudio.importProject.resultTitle" | translate }}
+        </h3>
+        <p [class]="resolvedTheme().value" data-testid="prompt-studio-import-counts">
+          {{ "harness.promptStudio.importProject.counts" | translate: {
+            prompts: outcome.result.prompts,
+            datasets: outcome.result.datasets,
+            items: outcome.result.items,
+            variables: outcome.result.variables,
+            evaluators: outcome.result.evaluators,
+            completions: outcome.result.completions
+          } }}
+        </p>
+        @if (outcome.kept.length) {
+          <p [class]="resolvedTheme().label" data-testid="prompt-studio-import-kept-title">
+            {{ "harness.promptStudio.importProject.keptTitle" | translate }}
+          </p>
+          @for (row of outcome.kept; track row.name) {
+            <p
+              [class]="resolvedTheme().value"
+              [attr.data-testid]="'prompt-studio-import-kept-' + row.name"
+            >
+              {{ "harness.promptStudio.importProject.keptLine" | translate: { name: row.name, value: row.value } }}
+            </p>
+          }
+        }
+      </section>
+    }
   }
+
+  <ngx-decaf-harness-modal
+    [open]="exportOpen()"
+    [title]="'harness.promptStudio.exportProject.title' | translate"
+    size="small"
+    data-testid="prompt-studio-project-export-modal"
+    (openChange)="exportOpen.set($event)"
+  >
+    <p class="m-0 text-sm text-[var(--dcf-harness-fg)]" data-testid="prompt-studio-project-export-question">
+      {{ "harness.promptStudio.exportProject.question" | translate }}
+    </p>
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.exportProject.cancel"
+        data-testid="prompt-studio-project-export-cancel"
+        (clickEvent)="exportOpen.set(false)"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.exportProject.withoutCompletions"
+        [disabled]="fileBusy()"
+        data-testid="prompt-studio-project-export-without-completions"
+        (clickEvent)="exportProject(false)"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.exportProject.withCompletions"
+        [disabled]="fileBusy()"
+        data-testid="prompt-studio-project-export-confirm"
+        (clickEvent)="exportProject(true)"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
 </div>

@@ -170,6 +170,8 @@ export class DcfHarnessPromptStudioModelBarComponent {
   protected readonly selectorTheme = harnessPromptStudioModelBarSelectorTheme;
 
   protected readonly descriptors = signal<LlmProviderDescriptor[]>([]);
+  /** Whether the provider list finished loading, so an absent model is known to be unconfigured. */
+  protected readonly providersLoaded = signal(false);
   protected readonly info = signal<PromptStudioModelInfo | null>(null);
   protected readonly openParam = signal<PromptStudioParamKey | null>(null);
 
@@ -197,6 +199,20 @@ export class DcfHarnessPromptStudioModelBarComponent {
         (item) =>
           item.id === model && (item.providerId ?? item.provider) === provider
       ) ?? model
+    );
+  });
+
+  /**
+   * Whether the stored provider and model are not configured: an imported prompt keeps them until
+   * another model is chosen, and the bar tells the person that the pair is unavailable.
+   */
+  readonly modelUnavailable = computed<boolean>(() => {
+    if (!this.providersLoaded()) return false;
+    const model = this.model();
+    if (!model) return false;
+    const provider = this.provider();
+    return !this.chatModels().some(
+      (item) => item.id === model && (item.providerId ?? item.provider) === provider
     );
   });
 
@@ -600,6 +616,8 @@ export class DcfHarnessPromptStudioModelBarComponent {
       this.descriptors.set(Array.isArray(descriptors) ? descriptors : []);
     } catch {
       this.descriptors.set([]);
+    } finally {
+      this.providersLoaded.set(true);
     }
   }
 

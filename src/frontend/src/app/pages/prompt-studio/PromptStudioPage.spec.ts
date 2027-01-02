@@ -221,6 +221,19 @@ describe("PromptStudioPage", () => {
       }, 4000);
     };
 
+    it("[C9] opening Prompt Studio on a project with no prompt selected shows its dashboard", async () => {
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(host().querySelector('[data-testid="prompt-studio-dashboard-totals"]')).not.toBeNull();
+      }, 4000);
+      expect(transport["dashboard"]).toHaveBeenCalledWith("default");
+      expect(host().querySelector('[data-testid="prompt-studio-dashboard-new-prompt"]')).not.toBeNull();
+      expect(host().textContent).not.toContain("Select a prompt");
+      await openAlpha();
+      expect(host().querySelector('[data-testid="prompt-studio-dashboard"]')).toBeNull();
+      expect(host().querySelector('[data-testid="prompt-studio-title"]')).not.toBeNull();
+    });
+
     it("[C17] the Evaluators tab draws the evaluator list, Add New opens the form and a saved evaluator appears without a reload", async () => {
       await openAlpha();
       const tabs = [...host().querySelectorAll<HTMLElement>('[role="tab"]')];

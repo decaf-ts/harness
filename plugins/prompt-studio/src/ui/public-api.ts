@@ -114,3 +114,13 @@ export type { IHarnessPromptStudioPromptDialogTheme } from "./components/prompt-
 export { DcfHarnessPromptStudioVersionHistoryComponent } from "./components/version-history/version-history.component";
 export { harnessPromptStudioVersionHistoryTheme } from "./components/version-history/theme";
 export type { IHarnessPromptStudioVersionHistoryTheme } from "./components/version-history/theme";
+
+export { DcfHarnessPromptStudioDashboardComponent } from "./components/dashboard/dashboard.component";
+export { harnessPromptStudioDashboardTheme } from "./components/dashboard/theme";
+export type { IHarnessPromptStudioDashboardTheme } from "./components/dashboard/theme";
+export { DcfHarnessPromptStudioExportPromptComponent, PROMPT_STUDIO_PROMPT_EXPORT_FORMATS, PROMPT_STUDIO_VARIABLES_MODES } from "./components/export-prompt/export-prompt.component";
+export { harnessPromptStudioExportPromptTheme } from "./components/export-prompt/theme";
+export type { IHarnessPromptStudioExportPromptTheme } from "./components/export-prompt/theme";
+export { DcfHarnessPromptStudioExportCompletionsComponent, PROMPT_STUDIO_TABLE_FORMATS } from "./components/export-completions/export-completions.component";
+export { harnessPromptStudioExportCompletionsTheme } from "./components/export-completions/theme";
+export type { IHarnessPromptStudioExportCompletionsTheme } from "./components/export-completions/theme";

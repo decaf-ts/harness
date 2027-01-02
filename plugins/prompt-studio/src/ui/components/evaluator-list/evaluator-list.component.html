@@ -116,4 +116,39 @@
     (deletedEvent)="handleDeleted($event)"
     (closedEvent)="handleClosed()"
   ></ngx-decaf-harness-evaluator-form>
+
+  <ngx-decaf-harness-modal
+    [open]="!!externalConfirm()"
+    [title]="'harness.promptStudio.evaluators.externalConfirmTitle' | translate"
+    size="small"
+    data-testid="prompt-studio-evaluator-external-modal"
+    (openChange)="!$event && cancelExternal()"
+  >
+    @if (externalConfirm(); as target) {
+      <p [class]="resolvedTheme().modalText" data-testid="prompt-studio-evaluator-external-text">
+        {{ "harness.promptStudio.evaluators.externalConfirmText" | translate: { name: target.name } }}
+      </p>
+      <p [class]="resolvedTheme().modalUrl" data-testid="prompt-studio-evaluator-external-url">
+        {{ externalUrl(target) }}
+      </p>
+    }
+    <div dcfModalFooter>
+      <ngx-decaf-button
+        type="button"
+        fill="outline"
+        size="small"
+        label="harness.promptStudio.cancel"
+        data-testid="prompt-studio-evaluator-external-cancel"
+        (clickEvent)="cancelExternal()"
+      ></ngx-decaf-button>
+      <ngx-decaf-button
+        type="button"
+        color="primary"
+        size="small"
+        label="harness.promptStudio.evaluators.externalConfirmAction"
+        data-testid="prompt-studio-evaluator-external-confirm"
+        (clickEvent)="confirmExternal()"
+      ></ngx-decaf-button>
+    </div>
+  </ngx-decaf-harness-modal>
 </div>

@@ -26,3 +26,10 @@ output, output character and word counts, and the input and output tokens.
 
 `prompt-dialog.component.spec.ts` proves C15. Run:
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/prompt-dialog/*.spec.ts'`.
+
+## Export the completion (spec 6)
+
+- Output `exportEvent` (`string`, the completion id) and a footer action "Export"
+  (`prompt-studio-prompt-dialog-export`). The completion card closes this dialog and forwards the
+  id to the workspace, which opens the `export-completions` dialog for that one completion
+  (C63, proven in the export-completions spec).

@@ -34,7 +34,7 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessModalComponent, HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
 import { evaluatorRule } from "../../../shared/evaluators";
@@ -89,6 +89,7 @@ function toggleValue(event: unknown): boolean {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfHarnessEvaluatorFormComponent,
+    DcfHarnessModalComponent,
     DcfIconComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,
@@ -140,6 +141,8 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
   private readonly overrides = signal<Record<string, PromptStudioEvaluatorView>>({});
   /** Refusal text of the last toggle request. */
   protected readonly error = signal<string | null>(null);
+  /** External evaluator waiting for the confirmation that shows its URL before turning on. */
+  protected readonly externalConfirm = signal<PromptStudioEvaluatorView | null>(null);
 
   constructor() {
     effect(() => {
@@ -215,13 +218,41 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     this.formOpen.set(true);
   }
 
-  /** Sends the new enabled state of one evaluator and shows the stored row. */
+  /** URL of an external evaluator, shown in its confirmation. */
+  protected externalUrl(evaluator: PromptStudioEvaluatorView): string {
+    const url = evaluator.config?.["url"];
+    return typeof url === "string" ? url : "";
+  }
+
+  /**
+   * Turns a row on or off. Turning an external evaluator on first shows a confirmation with its
+   * URL; nothing is sent until the person confirms.
+   */
   protected async handleToggle(
     evaluator: PromptStudioEvaluatorView,
     event: unknown
   ): Promise<void> {
     if (this.disabled()) return;
     const enabled = toggleValue(event);
+    if (enabled && evaluator.kind === "external") {
+      this.error.set(null);
+      // Optimistic visual state keeps the checkbox and its bound input in step; cancel reverts it
+      // and confirm sends the PATCH.
+      this.overrides.update((current) => ({
+        ...current,
+        [evaluator.id]: { ...evaluator, enabled: true },
+      }));
+      this.externalConfirm.set(evaluator);
+      return;
+    }
+    await this.applyToggle(evaluator, enabled);
+  }
+
+  /** Sends the new enabled state of one evaluator and shows the stored row. */
+  private async applyToggle(
+    evaluator: PromptStudioEvaluatorView,
+    enabled: boolean
+  ): Promise<void> {
     this.error.set(null);
     try {
       const stored = await this.transport.patchEvaluator(evaluator.id, { enabled });
@@ -235,6 +266,26 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
           this.translate.instant("harness.promptStudio.evaluators.save")
         )
       );
+    }
+  }
+
+  /** Confirms turning the external evaluator on. */
+  protected async confirmExternal(): Promise<void> {
+    const target = this.externalConfirm();
+    if (!target || this.disabled()) return;
+    this.externalConfirm.set(null);
+    await this.applyToggle(target, true);
+  }
+
+  /** Closes the external evaluator confirmation without sending anything and reverts the switch. */
+  protected cancelExternal(): void {
+    const target = this.externalConfirm();
+    this.externalConfirm.set(null);
+    if (target) {
+      this.overrides.update((current) => ({
+        ...current,
+        [target.id]: { ...target, enabled: false },
+      }));
     }
   }
 

@@ -557,4 +557,26 @@ describe("DcfHarnessPromptStudioModelBarComponent", () => {
     expect(byTestId(unknownHost, "prompt-studio-price-output")).toBeNull();
     expect(byTestId(unknownHost, "prompt-studio-cost-estimate")).toBeNull();
   });
+
+  it("[C67] shows an imported prompt's model as unavailable until another model is chosen", async () => {
+    const fixture = await mount({ provider: "ghost", model: "ghost-model" });
+    const host = fixture.nativeElement as HTMLElement;
+    const badge = byTestId(host, "prompt-studio-model-unavailable");
+    expect(badge).not.toBeNull();
+    expect(badge!.textContent).toContain("Unavailable");
+    let picked: { provider: string; model: string } | null = null;
+    fixture.componentInstance.modelChange.subscribe((event) => {
+      picked = event;
+      fixture.componentRef.setInput("provider", event.provider);
+      fixture.componentRef.setInput("model", event.model);
+      fixture.detectChanges();
+    });
+    host.querySelector<HTMLButtonElement>('[data-action="trigger"] button')!.click();
+    fixture.detectChanges();
+    const rows = [...host.querySelectorAll<HTMLElement>("[data-model-id]")];
+    rows.find((row) => row.getAttribute("data-model-id") === "m-b")!.click();
+    fixture.detectChanges();
+    expect(picked).toEqual({ provider: "openai", model: "m-b" });
+    expect(byTestId(host, "prompt-studio-model-unavailable")).toBeNull();
+  });
 });

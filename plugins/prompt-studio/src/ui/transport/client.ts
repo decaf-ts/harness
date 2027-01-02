@@ -10,20 +10,32 @@ import type {
   PromptStudioCompletionFilters,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
+  PromptStudioCompletionsExportQuery,
+  PromptStudioDashboardView,
   PromptStudioDeletedCount,
   PromptStudioDatasetSummary,
   PromptStudioEvaluatorView,
   PromptStudioDatasetView,
+  PromptStudioImportResult,
   PromptStudioItemView,
   PromptStudioModelInfo,
+  PromptStudioPromptExportFormat,
   PromptStudioPromptPatch,
   PromptStudioPromptSummary,
   PromptStudioPromptView,
   PromptStudioRating,
   PromptStudioRatingCounts,
   PromptStudioVariablePair,
+  PromptStudioVariablesMode,
   PromptStudioVariantVersion,
 } from "../../shared/contracts.js";
+
+/** One exported file downloaded from the server. */
+export interface PromptStudioDownloadedFile {
+  readonly filename: string;
+  readonly contentType: string;
+  readonly bytes: Blob;
+}
 
 /**
  * @description A Prompt Studio request the server refused
@@ -296,6 +308,69 @@ export class PromptStudioClient {
     return this.request("POST", `/prompt-studio/completions/${encodeURIComponent(id)}/cancel`);
   }
 
+  /** Project dashboard: totals, the last 30 local days, models, providers and latest completion. */
+  dashboard(projectId: string): Promise<PromptStudioDashboardView> {
+    return this.request(
+      "GET",
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/dashboard`
+    );
+  }
+
+  /** Prompt file in TXT, CSV, XLSX or JSON with the variables replaced by value or left by name. */
+  exportPrompt(
+    id: string,
+    options: { format: PromptStudioPromptExportFormat; variables: PromptStudioVariablesMode }
+  ): Promise<PromptStudioDownloadedFile> {
+    const params = new URLSearchParams({
+      format: options.format,
+      variables: options.variables,
+    });
+    return this.download(`/prompt-studio/prompts/${encodeURIComponent(id)}/export?${params.toString()}`);
+  }
+
+  /** Completions of a prompt in CSV, XLSX or JSON with the chosen filters and include columns. */
+  exportCompletions(
+    promptId: string,
+    query: PromptStudioCompletionsExportQuery
+  ): Promise<PromptStudioDownloadedFile> {
+    const params = new URLSearchParams({ format: query.format });
+    if (query.applyFilters) params.set("apply", "1");
+    if (query.includeInfo) params.set("info", "1");
+    if (query.includeRatings) params.set("ratings", "1");
+    if (query.includeSettings) params.set("settings", "1");
+    if (query.includePrompts) params.set("prompts", "1");
+    if (query.applyFilters && query.filters) {
+      for (const grade of query.filters.rating ?? []) params.append("rating", grade);
+      if (query.filters.search) params.set("search", query.filters.search);
+      if (query.filters.ref) params.set("ref", query.filters.ref);
+      if (query.filters.archived === true) params.set("archived", "true");
+    }
+    if (query.completionId) params.set("completionId", query.completionId);
+    return this.download(
+      `/prompt-studio/prompts/${encodeURIComponent(promptId)}/completions/export?${params.toString()}`
+    );
+  }
+
+  /** Project file; completions join only when `completions` is true. */
+  exportProject(
+    projectId: string,
+    options: { completions: boolean } = { completions: false }
+  ): Promise<PromptStudioDownloadedFile> {
+    const query = options.completions ? "?completions=1" : "";
+    return this.download(
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/export${query}`
+    );
+  }
+
+  /** Imports a project file into an open project; the server validates the whole file first. */
+  importProject(projectId: string, file: unknown): Promise<PromptStudioImportResult> {
+    return this.request(
+      "POST",
+      `/prompt-studio/projects/${encodeURIComponent(projectId)}/import`,
+      file
+    );
+  }
+
   modelInfo(provider: string, model: string): Promise<PromptStudioModelInfo> {
     return this.request(
       "GET",
@@ -362,29 +437,55 @@ export class PromptStudioClient {
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       ...(options.keepalive ? { keepalive: true } : {}),
     });
-    if (!response.ok) {
-      let detail = `${response.status} ${response.statusText}`.trim();
-      try {
-        const parsed = (await response.json()) as {
-          message?: string | string[];
-          error?: string | { message?: string };
-        };
-        const message =
-          typeof parsed?.message === "string"
-            ? parsed.message
-            : Array.isArray(parsed?.message)
-              ? parsed.message.join(", ")
-              : typeof parsed?.error === "string"
-                ? parsed.error
-                : parsed?.error?.message;
-        if (message) detail = message;
-      } catch {
-        // A body that is not JSON leaves the status line as the detail.
-      }
-      throw new PromptStudioRequestError(response.status, detail);
-    }
+    if (!response.ok) throw await this.failure(response);
     if (response.status === 204) return undefined as T;
     return (await response.json()) as T;
+  }
+
+  /** Downloads one export route and reads its file name from `Content-Disposition`. */
+  private async download(
+    path: string,
+    options: { keepalive?: boolean } = {}
+  ): Promise<PromptStudioDownloadedFile> {
+    const response = await fetch(`${this.baseUrl}${path}`, {
+      method: "GET",
+      headers: {
+        accept: "*/*",
+        ...(this.token ? { Authorization: `Bearer ${this.token}` } : {}),
+      },
+      ...(options.keepalive ? { keepalive: true } : {}),
+    });
+    if (!response.ok) throw await this.failure(response);
+    const disposition = response.headers.get("content-disposition") ?? "";
+    const match = /filename="([^"]*)"/.exec(disposition);
+    return {
+      filename: match?.[1] || "download",
+      contentType: response.headers.get("content-type") || "application/octet-stream",
+      bytes: await response.blob(),
+    };
+  }
+
+  /** Builds the refusal error of a failed response, reading the server message when present. */
+  private async failure(response: Response): Promise<PromptStudioRequestError> {
+    let detail = `${response.status} ${response.statusText}`.trim();
+    try {
+      const parsed = (await response.json()) as {
+        message?: string | string[];
+        error?: string | { message?: string };
+      };
+      const message =
+        typeof parsed?.message === "string"
+          ? parsed.message
+          : Array.isArray(parsed?.message)
+            ? parsed.message.join(", ")
+            : typeof parsed?.error === "string"
+              ? parsed.error
+              : parsed?.error?.message;
+      if (message) detail = message;
+    } catch {
+      // A body that is not JSON leaves the status line as the detail.
+    }
+    return new PromptStudioRequestError(response.status, detail);
   }
 }
 
@@ -426,4 +527,9 @@ export type PromptStudioTransport = Pick<
   | "createEvaluator"
   | "patchEvaluator"
   | "deleteEvaluator"
+  | "dashboard"
+  | "exportPrompt"
+  | "exportCompletions"
+  | "exportProject"
+  | "importProject"
 >;

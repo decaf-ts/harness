@@ -242,3 +242,15 @@ variants, kept entry on failed replay save). Run:
   `leaving` locks on the editor and dataset page while a leave is in flight, refreshes dataset
   views on update events (including renames from the side menu) and replays backups against the
   fresh server view.
+
+## Dashboard and exports (spec 6)
+
+- With no prompt selected (and no dataset open, not not-found) the main area draws
+  `ngx-decaf-harness-prompt-studio-dashboard` with `projectId`, `hasPrompts` and `revision`;
+  `newPromptEvent` calls `newPrompt()` and `changedEvent` refreshes the project (C9 in the page
+  spec).
+- The completions section head offers "Export prompt" (`prompt-studio-export-prompt-open`) and
+  "Export completions" (`prompt-studio-export-completions-open`); the workspace hosts both dialogs
+  with the open prompt id, the active completion filters and, for one completion, the id emitted
+  by `completion-card`'s `exportEvent`. `projectRevision` is bumped on project saves, imports and
+  changes so the dashboard reloads its sums.

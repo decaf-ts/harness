@@ -313,4 +313,48 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     fixture.detectChanges();
     expect(rule()).toBe('não contém "hello"');
   });
+
+  it("[C68] imported external evaluator is off and turning it on asks a confirmation showing its URL", async () => {
+    const external = promptStudioEvaluator({
+      id: "ev-ext",
+      promptId: "p1",
+      name: "Remote",
+      kind: "external",
+      enabled: false,
+      config: { url: "https://example.com/hook", timeoutSeconds: 5 },
+    });
+    fixture.componentRef.setInput("evaluators", [external]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-toggle"] input')!;
+    expect(toggle().checked).toBe(false);
+    toggle().click();
+    fixture.detectChanges();
+    expect(transport["patchEvaluator"]).not.toHaveBeenCalled();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-external-url"]')).not.toBeNull();
+    });
+    expect(
+      host.querySelector('[data-testid="prompt-studio-evaluator-external-url"]')!.textContent
+    ).toContain("https://example.com/hook");
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-external-cancel"] button')!
+      .click();
+    fixture.detectChanges();
+    expect(transport["patchEvaluator"]).not.toHaveBeenCalled();
+    toggle().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-external-confirm"]')).not.toBeNull();
+    });
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-external-confirm"] button')!
+      .click();
+    await vi.waitFor(() =>
+      expect(transport["patchEvaluator"]).toHaveBeenCalledWith("ev-ext", { enabled: true })
+    );
+  });
 });

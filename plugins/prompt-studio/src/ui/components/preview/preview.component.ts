@@ -14,6 +14,7 @@ import {
   input,
   model,
   output,
+  signal,
 } from "@angular/core";
 import {
   DcfButtonComponent,
@@ -33,6 +34,7 @@ import {
   type PromptStudioDatasetData,
   type PromptStudioVersionLike,
 } from "../../../shared/compose";
+import { DcfHarnessPromptStudioExportPromptComponent } from "../export-prompt/export-prompt.component";
 import { DcfHarnessPromptStudioFingerprintComponent } from "../fingerprint/fingerprint.component";
 import { harnessPromptStudioPreviewTheme, type IHarnessPromptStudioPreviewTheme } from "./theme";
 
@@ -50,6 +52,7 @@ import { harnessPromptStudioPreviewTheme, type IHarnessPromptStudioPreviewTheme 
     DcfButtonComponent,
     DcfHarnessChatCodeBlockComponent,
     DcfHarnessModalComponent,
+    DcfHarnessPromptStudioExportPromptComponent,
     DcfHarnessPromptStudioFingerprintComponent,
     DcfTranslatePipe,
   ],
@@ -89,6 +92,9 @@ export class DcfHarnessPromptStudioPreviewComponent implements IDecafComponent {
 
   /** Emitted when a composed text or the hash was copied. */
   readonly copyEvent = output<string>();
+
+  /** Whether the export prompt dialog is open. */
+  protected readonly exportOpen = signal(false);
 
   /** Composed prompt of the draft, or `null` while no prompt is shown. */
   readonly composed = computed(() => {
@@ -142,6 +148,12 @@ export class DcfHarnessPromptStudioPreviewComponent implements IDecafComponent {
   readonly userText = computed(
     () => this.composed()?.sent.find((message) => message.role === "user")?.text ?? ""
   );
+
+  /** Opens the export prompt dialog for the prompt shown, closing Preview first. */
+  protected openExport(): void {
+    this.open.set(false);
+    this.exportOpen.set(true);
+  }
 
   /** Copies a text and reports it. */
   protected copy(what: "hash" | "system" | "user"): void {

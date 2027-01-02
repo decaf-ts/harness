@@ -1,0 +1,231 @@
+<div
+  [class]="resolvedTheme().root + (className() ? ' ' + className() : '')"
+  data-testid="prompt-studio-dashboard"
+>
+  @if (!hasPrompts()) {
+    <section [class]="resolvedTheme().empty" data-testid="prompt-studio-dashboard-empty">
+      <p [class]="resolvedTheme().emptyText">
+        {{ "harness.promptStudio.dashboard.empty" | translate }}
+      </p>
+      <div [class]="resolvedTheme().actions">
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.dashboard.newPrompt"
+          data-testid="prompt-studio-dashboard-new-prompt"
+          (clickEvent)="newPromptEvent.emit()"
+        ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.importProject.open"
+          [disabled]="importBusy()"
+          data-testid="prompt-studio-dashboard-import"
+          (clickEvent)="openImport()"
+        ></ngx-decaf-button>
+      </div>
+      @if (importError()) {
+        <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dashboard-import-error">
+          {{ importError() }}
+        </p>
+      }
+      @if (importOutcome(); as outcome) {
+        <div [class]="resolvedTheme().result" data-testid="prompt-studio-import-result">
+          <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-counts">
+            {{ "harness.promptStudio.importProject.counts" | translate: {
+              prompts: outcome.result.prompts,
+              datasets: outcome.result.datasets,
+              items: outcome.result.items,
+              variables: outcome.result.variables,
+              evaluators: outcome.result.evaluators,
+              completions: outcome.result.completions
+            } }}
+          </p>
+          @if (outcome.kept.length) {
+            <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-kept-title">
+              {{ "harness.promptStudio.importProject.keptTitle" | translate }}
+            </p>
+            @for (row of outcome.kept; track row.name) {
+              <p
+                [class]="resolvedTheme().resultLine"
+                [attr.data-testid]="'prompt-studio-import-kept-' + row.name"
+              >
+                {{ "harness.promptStudio.importProject.keptLine" | translate: { name: row.name, value: row.value } }}
+              </p>
+            }
+          }
+        </div>
+      }
+    </section>
+  } @else {
+    <div [class]="resolvedTheme().header">
+      <h2 [class]="resolvedTheme().title">
+        {{ "harness.promptStudio.dashboard.title" | translate }}
+      </h2>
+      <div [class]="resolvedTheme().actions">
+        <ngx-decaf-button
+          type="button"
+          color="primary"
+          size="small"
+          label="harness.promptStudio.dashboard.newPrompt"
+          data-testid="prompt-studio-dashboard-new-prompt"
+          (clickEvent)="newPromptEvent.emit()"
+        ></ngx-decaf-button>
+      </div>
+    </div>
+    @if (error()) {
+      <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dashboard-error">
+        {{ error() }}
+      </p>
+    } @else if (view(); as current) {
+      <div [class]="resolvedTheme().tiles" data-testid="prompt-studio-dashboard-totals">
+        <div [class]="resolvedTheme().tile">
+          <p [class]="resolvedTheme().tileLabel">
+            {{ "harness.promptStudio.dashboard.totalCompletions" | translate }}
+          </p>
+          <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-total-completions">
+            {{ number(current.totals.completions) }}
+          </p>
+        </div>
+        <div [class]="resolvedTheme().tile">
+          <p [class]="resolvedTheme().tileLabel">
+            {{ "harness.promptStudio.dashboard.totalInputTokens" | translate }}
+          </p>
+          <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-total-input-tokens">
+            {{ number(current.totals.inputTokens) }}
+          </p>
+        </div>
+        <div [class]="resolvedTheme().tile">
+          <p [class]="resolvedTheme().tileLabel">
+            {{ "harness.promptStudio.dashboard.totalOutputTokens" | translate }}
+          </p>
+          <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-total-output-tokens">
+            {{ number(current.totals.outputTokens) }}
+          </p>
+        </div>
+        <div [class]="resolvedTheme().tile">
+          <p [class]="resolvedTheme().tileLabel">
+            {{ "harness.promptStudio.dashboard.totalSpend" | translate }}
+          </p>
+          <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-total-spend">
+            @for (amount of spendAmounts(); track amount.currency) {
+              <span [attr.data-testid]="'prompt-studio-dashboard-total-spend-' + amount.currency">{{
+                money(amount.cost, amount.currency)
+              }}</span>
+            }
+            @if (!spendAmounts().length) {
+              <span>—</span>
+            }
+          </p>
+        </div>
+        <div [class]="resolvedTheme().tile">
+          <p [class]="resolvedTheme().tileLabel">
+            {{ "harness.promptStudio.dashboard.latest" | translate }}
+          </p>
+          <p [class]="resolvedTheme().tileValue" data-testid="prompt-studio-dashboard-latest">
+            {{ latestText() || "—" }}
+          </p>
+        </div>
+      </div>
+
+      @if (current.unpricedCount > 0) {
+        <p [class]="resolvedTheme().note" data-testid="prompt-studio-dashboard-unpriced">
+          {{ "harness.promptStudio.dashboard.unpriced" | translate: { count: current.unpricedCount } }}
+        </p>
+      }
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-dashboard-models">
+        <h3 [class]="resolvedTheme().heading">
+          {{ "harness.promptStudio.dashboard.byModel" | translate }}
+        </h3>
+        <div [class]="resolvedTheme().chart" data-testid="prompt-studio-dashboard-models-chart">
+          <ngx-decaf-apex-bar-chart
+            [data]="modelChartData()"
+            [config]="countChartConfig"
+            [height]="220"
+          ></ngx-decaf-apex-bar-chart>
+        </div>
+        <div [class]="resolvedTheme().legend" data-testid="prompt-studio-dashboard-models-legend">
+          @for (group of models(); track group.model) {
+            <span [class]="resolvedTheme().legendRow" data-testid="prompt-studio-dashboard-model-row">
+              <span [class]="resolvedTheme().legendName">{{ group.model }}:&nbsp;</span>
+              <span [class]="resolvedTheme().legendCount" data-testid="prompt-studio-dashboard-model-count">{{
+                number(group.count)
+              }}</span>
+            </span>
+          }
+        </div>
+      </section>
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-dashboard-providers">
+        <h3 [class]="resolvedTheme().heading">
+          {{ "harness.promptStudio.dashboard.byProvider" | translate }}
+        </h3>
+        <div [class]="resolvedTheme().chart" data-testid="prompt-studio-dashboard-providers-chart">
+          <ngx-decaf-apex-bar-chart
+            [data]="providerChartData()"
+            [config]="countChartConfig"
+            [height]="220"
+          ></ngx-decaf-apex-bar-chart>
+        </div>
+        <div [class]="resolvedTheme().legend" data-testid="prompt-studio-dashboard-providers-legend">
+          @for (group of providers(); track group.provider) {
+            <span [class]="resolvedTheme().legendRow" data-testid="prompt-studio-dashboard-provider-row">
+              <span [class]="resolvedTheme().legendName">{{ group.provider }}:&nbsp;</span>
+              <span [class]="resolvedTheme().legendCount" data-testid="prompt-studio-dashboard-provider-count">{{
+                number(group.count)
+              }}</span>
+            </span>
+          }
+        </div>
+      </section>
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-dashboard-tokens">
+        <h3 [class]="resolvedTheme().heading">
+          {{ "harness.promptStudio.dashboard.tokensPerDay" | translate }}
+        </h3>
+        <div [class]="resolvedTheme().chart" data-testid="prompt-studio-dashboard-tokens-chart">
+          <ngx-decaf-apex-line-chart
+            [data]="tokensChartData()"
+            [config]="tokensChartConfig"
+            [height]="260"
+          ></ngx-decaf-apex-line-chart>
+        </div>
+        <div [class]="resolvedTheme().legend" data-testid="prompt-studio-dashboard-tokens-legend">
+          <span [class]="resolvedTheme().legendRow" data-testid="prompt-studio-dashboard-tokens-input">
+            {{ tokenSeriesLabels().input }}
+          </span>
+          <span [class]="resolvedTheme().legendRow" data-testid="prompt-studio-dashboard-tokens-output">
+            {{ tokenSeriesLabels().output }}
+          </span>
+        </div>
+      </section>
+
+      <section [class]="resolvedTheme().section" data-testid="prompt-studio-dashboard-spend-days">
+        <h3 [class]="resolvedTheme().heading">
+          {{ "harness.promptStudio.dashboard.spendPerDay" | translate }}
+        </h3>
+        @for (chart of spendCharts(); track chart.currency) {
+          <div [class]="resolvedTheme().section" [attr.data-testid]="'prompt-studio-dashboard-spend-chart-' + chart.currency">
+            <p [class]="resolvedTheme().note" [attr.data-testid]="'prompt-studio-dashboard-spend-currency-' + chart.currency">
+              {{ chart.currency }}
+            </p>
+            <div [class]="resolvedTheme().chart">
+              <ngx-decaf-apex-line-chart
+                [data]="chart.data"
+                [config]="spendChartConfig"
+                [height]="260"
+              ></ngx-decaf-apex-line-chart>
+            </div>
+          </div>
+        }
+      </section>
+    } @else if (loading()) {
+      <p [class]="resolvedTheme().note" role="status" data-testid="prompt-studio-dashboard-loading">
+        {{ "harness.promptStudio.dashboard.loading" | translate }}
+      </p>
+    }
+  }
+</div>

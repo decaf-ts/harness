@@ -31,13 +31,20 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
+import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioVariablePair } from "../../../shared/contracts";
 import { isTemplateVarName } from "../../../shared/template";
+import { promptStudioDownloadFile } from "../../helpers/download";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { promptStudioDate } from "../../helpers/format";
 import { promptStudioLanguage } from "../../helpers/language";
+import {
+  openPromptStudioProjectPicker,
+  promptStudioImportProjectFile,
+  type IPromptStudioImportOutcome,
+} from "../../helpers/project-import";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import {
   harnessPromptStudioProjectSettingsTheme,
@@ -53,7 +60,13 @@ import {
 @Component({
   selector: "ngx-decaf-harness-prompt-studio-project-settings",
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfInputFieldComponent, DcfTranslatePipe],
+  imports: [
+    CommonModule,
+    DcfButtonComponent,
+    DcfHarnessModalComponent,
+    DcfInputFieldComponent,
+    DcfTranslatePipe,
+  ],
   templateUrl: "./project-settings.component.html",
   styleUrl: "./project-settings.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -110,6 +123,14 @@ export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafCom
   protected readonly error = signal<string | null>(null);
   /** Whether a request is in flight. */
   protected readonly busy = signal(false);
+  /** Whether the export project confirmation is open. */
+  protected readonly exportOpen = signal(false);
+  /** Whether a project export or import is in flight. */
+  protected readonly fileBusy = signal(false);
+  /** Refusal or result of the last project file operation. */
+  protected readonly importError = signal<string | null>(null);
+  /** Result of the last import, shown with its counts and kept variables. */
+  protected readonly importOutcome = signal<IPromptStudioImportOutcome | null>(null);
 
   /** Creation date of the project, written in the active language. */
   protected readonly createdOn = computed(() => {
@@ -157,6 +178,75 @@ export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafCom
       );
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /** Opens the confirmation asking whether completions go into the project file. */
+  protected requestExportProject(): void {
+    const project = this.project();
+    if (!project || this.disabled() || this.fileBusy()) return;
+    this.importError.set(null);
+    this.exportOpen.set(true);
+  }
+
+  /** Exports the project, with or without completions, and downloads the answered file. */
+  protected async exportProject(withCompletions: boolean): Promise<void> {
+    const project = this.project();
+    if (!project || this.disabled() || this.fileBusy()) return;
+    this.importError.set(null);
+    this.fileBusy.set(true);
+    try {
+      const file = await this.transport.exportProject(project.id, {
+        completions: withCompletions,
+      });
+      promptStudioDownloadFile(file);
+      this.exportOpen.set(false);
+    } catch (failure) {
+      this.error.set(
+        promptStudioErrorMessage(failure, this.translate.instant("harness.promptStudio.error"))
+      );
+      this.exportOpen.set(false);
+    } finally {
+      this.fileBusy.set(false);
+    }
+  }
+
+  /** Opens the browser file picker for a project file. */
+  protected openImport(): void {
+    const project = this.project();
+    if (!project || this.disabled() || this.fileBusy()) return;
+    openPromptStudioProjectPicker((file) => void this.importFile(file));
+  }
+
+  /** Imports one picked project file, shows its counts and refreshes the stored variables. */
+  protected async importFile(file: File): Promise<void> {
+    const project = this.project();
+    if (!project || this.disabled() || this.fileBusy()) return;
+    this.error.set(null);
+    this.importError.set(null);
+    this.fileBusy.set(true);
+    try {
+      const outcome = await promptStudioImportProjectFile(
+        this.transport,
+        project.id,
+        file,
+        this.translate.instant("harness.promptStudio.importProject.invalidJson")
+      );
+      this.importOutcome.set(outcome);
+      const variables = await this.transport.getProjectVariables(project.id).catch(() => []);
+      const pairs = Array.isArray(variables) ? variables : [];
+      this.variableDrafts.set(pairs.map((row) => ({ ...row })));
+      this.editing.set(new Set());
+      this.savedEvent.emit({ variables: pairs });
+    } catch (failure) {
+      this.importError.set(
+        promptStudioErrorMessage(
+          failure,
+          this.translate.instant("harness.promptStudio.importProject.error")
+        )
+      );
+    } finally {
+      this.fileBusy.set(false);
     }
   }
 

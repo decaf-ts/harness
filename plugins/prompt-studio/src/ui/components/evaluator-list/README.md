@@ -78,3 +78,10 @@ translated rule, description and a toggle that sends `PATCH` enabled). Run it wi
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'
 ```
+
+## External evaluator confirmation (spec 6)
+
+- Turning an external evaluator (`kind === "external"`) on first opens a confirmation modal
+  (`prompt-studio-evaluator-external-modal`) showing its URL (`prompt-studio-evaluator-external-url`);
+  cancelling sends nothing and reverts the switch; only "Turn on" sends
+  `PATCH { enabled: true }` (C68). Non-external kinds keep the immediate toggle.
