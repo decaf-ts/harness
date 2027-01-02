@@ -1,7 +1,7 @@
 # split-long-files proofs
 
-**HEAD**: cc2d9fe95
-**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/split-long-files/checks.md, workdocs/ai/specs/features/split-long-files/verify-lot1.cjs, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md
+**HEAD**: 41564b557
+**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/split-long-files/proofs.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md
 **Shell**: /bin/sh
 **Result**: 15 pass, 0 fail
 
@@ -38,7 +38,7 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 
 stderr | tests/unit/core/agent/turn-activity.test.ts > Agent turn activity events > does not leave the session running when a handler of its events throws
-ERROR AgentLoopService.runTurn - Agent turn "d69c6e1e-2ce6-41c7-8ea7-bde99139a064" failed | Agent turn "d69c6e1e-2ce6-41c7-8ea7-bde99139a064" failed - Stack trace:
+ERROR AgentLoopService.runTurn - Agent turn "ae065291-2095-4ce0-91af-f0e66b03ec19" failed | Agent turn "ae065291-2095-4ce0-91af-f0e66b03ec19" failed - Stack trace:
 Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken handler
  at asHarnessError (/home/demerson/development/pdm/harness/src/shared/errors.ts:350:10)
  at EventBus.dispatchNow (/home/demerson/development/pdm/harness/src/backend/core/events/EventBus.ts:335:23)
@@ -56,10 +56,10 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at WorkspaceChecksController.run (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-explorer.js:268:162)
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T00:19:42.045Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
+WARN [2027-01-02T00:35:40.970Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T00:19:42.065Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
+WARN [2027-01-02T00:35:40.992Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
 
 stderr | tests/integration/server/workspace-checks.test.ts
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
@@ -94,19 +94,19 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs exports` - exit 0
 
 ```
-shared exports equal (390 names), 3 helpers absent
+shared exports equal to 7ddb08a24 (390 names), 3 helpers absent
 ```
 
 `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs moved 7ddb08a24` - exit 0
 
 ```
-140 moved declarations have the same body
+140 moved declarations have the same body, comments and export status
 ```
 
 `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs tests 7ddb08a24` - exit 0
 
 ```
-12 test files changed only in imports
+12 test files changed only in imports; tests/unit/structure/import-boundaries.test.ts only added cases
 ```
 
 `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs layout` - exit 0
