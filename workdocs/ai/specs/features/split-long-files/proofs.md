@@ -1,9 +1,9 @@
 # split-long-files proofs
 
-**HEAD**: 1dba99be4
-**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/specs/features/split-long-files/checks.md, workdocs/ai/specs/features/split-long-files/plan.md, workdocs/ai/specs/features/split-long-files/proofs.md, workdocs/ai/specs/features/split-long-files/verify-lot1.cjs
+**HEAD**: 504b4414d
+**Tree**: dirty - src/frontend/src/environments/environment.ts, workdocs/ai/analisys/ANALYSIS-31-12-2026-dsh-model-catalog-library.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-ide-feature-comparison.md, workdocs/ai/analisys/ANALYSIS-31-12-2026-prompt-studio.md, workdocs/ai/analisys/assets/promptmetheus/
 **Shell**: /bin/sh
-**Result**: 31 pass, 0 fail
+**Result**: 43 pass, 0 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -23,18 +23,30 @@
 | C11 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs exports` | pass |
 | C12 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs moved` | pass |
 | C13 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs layout` | pass |
-| C14 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests` | pass |
+| C14 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests 4adee4562 27af1c326` | pass |
 | C15 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs naming` | pass |
-| C16 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape` | pass |
+| C16 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape 4adee4562 27af1c326` | pass |
 | C17 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs queued` | pass |
 | C18 | `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs cycles` | pass |
 | C18 | `npm run test:circular` | pass |
-| C19 | `run round-a-unit / Test Files 36 passed (36)` | pass |
-| C19 | `run round-a-unit / Tests 446 passed (446)` | pass |
+| C19 | `run round-a-unit / Test Files 38 passed (38)` | pass |
+| C19 | `run round-a-unit / Tests 572 passed (572)` | pass |
 | C19 | `run round-a-integration / Test Files 29 passed / 1 skipped (30)` | pass |
 | C19 | `run round-a-integration / Tests 184 passed / 1 skipped (185)` | pass |
 | C20 | `npm run build:plugins` | pass |
 | C21 | `(cd src/frontend && npx ng build)` | pass |
+| C22 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs lines && NODE_OPTIONS=--max-old-space-size=16` | pass |
+| C23 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs exports` | pass |
+| C24 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs moved` | pass |
+| C24 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs layout` | pass |
+| C25 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs tests` | pass |
+| C25 | `run home / Test Files 6 passed (6)` | pass |
+| C25 | `run home / Tests 123 passed (123)` | pass |
+| C26 | `run home / Test Files 6 passed (6)` | pass |
+| C26 | `run home / Tests 123 passed (123)` | pass |
+| C27 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs cycles` | pass |
+| C27 | `npm run test:circular` | pass |
+| C28 | `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape` | pass |
 | Build | `npx tsc -p tsconfig.json --noEmit` | pass |
 | Build | `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | pass |
 | Build | `NODE_OPTIONS=--max-old-space-size=16384 npm run lint` | pass |
@@ -54,7 +66,7 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
 
 stderr | tests/unit/core/agent/turn-activity.test.ts > Agent turn activity events > does not leave the session running when a handler of its events throws
-ERROR AgentLoopService.runTurn - Agent turn "76e0abcd-3d1b-4867-98a8-c1c955acb695" failed | Agent turn "76e0abcd-3d1b-4867-98a8-c1c955acb695" failed - Stack trace:
+ERROR AgentLoopService.runTurn - Agent turn "2bcf7015-54b2-45c0-ab9b-c9cdfc4038f7" failed | Agent turn "2bcf7015-54b2-45c0-ab9b-c9cdfc4038f7" failed - Stack trace:
 Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken handler
  at asHarnessError (/home/demerson/development/pdm/harness/src/shared/errors.ts:350:10)
  at EventBus.dispatchNow (/home/demerson/development/pdm/harness/src/backend/core/events/EventBus.ts:335:23)
@@ -72,10 +84,10 @@ Error: [EventDispatchError][500] Event "session/event" dispatch failed: broken h
  at WorkspaceChecksController.run (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-explorer.js:268:162)
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T02:23:30.373Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
+WARN [2027-01-02T02:54:02.221Z] TaskChecksService - Could not keep the start of a check run {"error":"store down"}
 
 stderr | tests/integration/core/task/task-checks-runs.test.ts > TaskChecksService runs > a store that fails does not change a result
-WARN [2027-01-02T02:23:30.394Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
+WARN [2027-01-02T02:54:02.242Z] TaskChecksService - Could not keep the end of a check run {"error":"store down"}
 
 stderr | tests/integration/server/workspace-checks.test.ts
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
@@ -90,12 +102,12 @@ create ram adapter.anonymous - {"model":"WorkflowRunEvent","operation":"create"}
 stdout | tests/unit/core/workflow/run-state.test.ts > workflow run state listener > a listener that throws breaks no run
 create ram adapter.anonymous - {"model":"WorkflowRunEvent","operation":"create"}
 
-·····
+·····································································································
 
- Test Files  36 passed (36)
-      Tests  446 passed (446)
-   Start at  23:23:35
-   Duration  2.45s (transform 4.48s, setup 657ms, import 9.69s, tests 3.53s, environment 312ms)
+ Test Files  38 passed (38)
+      Tests  572 passed (572)
+   Start at  23:54:06
+   Duration  3.27s (transform 4.08s, setup 781ms, import 9.88s, tests 6.60s, environment 320ms)
 
 stderr | tests/unit/core/workflow/run-state.test.ts > workflow run state listener > the listener hears a gate, the answer to it and the end, with the task
 WARN LlmSelector.initialize - LLM provider "custom" has no adapter yet; its turns fail until it is configured
@@ -119,6 +131,26 @@ WARN TaskEngine<ram>.stop - stop method called when task engine was not running
 
 stderr | tests/integration/server/workflow-triggers.test.ts > workflow runs, pages and restores over HTTP
 WARN TaskEngine<ram>.stop - stop method called when task engine was not running
+```
+
+`Run home` - exit 0
+
+```
+ERROR - Unhandled error on PUT /harness-home | Unhandled error on PUT /harness-home - Stack trace:
+Error: [ApprovalUnauthorizedError][401] A valid human approval credential is required
+ at ApprovalAccessService.grant (/home/demerson/development/pdm/harness/src/backend/server/auth/approval-access.ts:228:11)
+ at ApprovalAccessService.verify (/home/demerson/development/pdm/harness/src/backend/server/auth/approval-access.ts:139:24)
+ at HarnessHomeController.choose (/home/demerson/development/pdm/harness/src/backend/server/controllers/harness-home.controller.ts:69:36)
+ at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/router/router-execution-context.js:89:37
+ at InterceptorsConsumer.transformDeferred (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/interceptors/interceptors-consumer.js:57:29)
+ at subscribeLevel (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/interceptors/interceptors-consumer.js:24:32)
+ at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/interceptors/interceptors-consumer.js:44:65
+ at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
+ at file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/interceptors/interceptors-consumer.js:113:27
+ at Observable._subscribe (file:///home/demerson/development/pdm/harness/node_modules/@nestjs/core/interceptors/interceptors-consumer.js:44:53)
+
+stderr | tests/integration/server/folders.test.ts > harness server integration: the global folder > M6 asks the approval credential before changing the folder
+WARN TaskEngine<fs>.stop - stop method called when task engine was not running
 ```
 
 `node -e "const s=require('fs').readFileSync('eslint.max-lines.js','utf8');for(const p of ['src/shared/session/` - exit 0
@@ -228,10 +260,10 @@ all moved declarations of the 3 files keep their body, comments and export statu
 layout matches the plan; no index.ts or re-export file added
 ```
 
-`node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests` - exit 0
+`node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests 4adee4562 27af1c326` - exit 0
 
 ```
-9 test files changed only in imports and file-path lists
+9 test files and 18 plugin specs changed only in imports and the SHIPPED_SOURCE_AND_COPY list
 ```
 
 `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs naming` - exit 0
@@ -240,7 +272,7 @@ layout matches the plan; no index.ts or re-export file added
 decaf-naming.test.ts lists all 11 files of guard/
 ```
 
-`node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape` - exit 0
+`node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape 4adee4562 27af1c326` - exit 0
 
 ```
 diff shape is imports, exports, LONG_FILES, PARITY and the split files only
@@ -249,7 +281,7 @@ diff shape is imports, exports, LONG_FILES, PARITY and the split files only
 `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs queued` - exit 0
 
 ```
-queued files untouched: LlmService.ts, plugins/core/src/ui/api/types.ts, harnessHome.ts
+queued files untouched: LlmService.ts, plugins/core/src/ui/api/types.ts
 ```
 
 `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs cycles` - exit 0
@@ -261,21 +293,21 @@ no runtime import cycle in the new folders
 `npm run build:plugins` - exit 0
 
 ```
-INFO [2027-01-02T02:26:34.021Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
-INFO [2027-01-02T02:26:34.684Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-02T02:26:34.814Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
-INFO [2027-01-02T02:26:35.469Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
-INFO [2027-01-02T02:26:35.528Z] Command - Scripts built successfully.
+INFO [2027-01-02T02:57:21.488Z] BuildScripts.buildTs - Building harness-workflow 0.4.1-0 module (commonjs) in dev mode...
+INFO [2027-01-02T02:57:22.125Z] BuildScripts.buildCjsFromEsm - Building harness-workflow 0.4.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-02T02:57:22.242Z] BuildScripts.buildTypes - Building harness-workflow 0.4.1-0 declaration files...
+INFO [2027-01-02T02:57:22.861Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workflow 0.4.1-0 module in lib...
+INFO [2027-01-02T02:57:22.917Z] Command - Scripts built successfully.
 
 > @decaf-ts/harness-workspaces@0.3.1-0 build
 > build-scripts --dev --buildMode build
 
-INFO [2027-01-02T02:26:35.871Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
-INFO [2027-01-02T02:26:36.721Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
-INFO [2027-01-02T02:26:37.292Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
-INFO [2027-01-02T02:26:37.344Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
-INFO [2027-01-02T02:26:37.882Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
-INFO [2027-01-02T02:26:37.895Z] Command - Scripts built successfully.
+INFO [2027-01-02T02:57:23.232Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (es2022) in dev mode...
+INFO [2027-01-02T02:57:24.072Z] BuildScripts.buildTs - Building harness-workspaces 0.3.1-0 module (commonjs) in dev mode...
+INFO [2027-01-02T02:57:24.610Z] BuildScripts.buildCjsFromEsm - Building harness-workspaces 0.3.1-0 module (commonjs) from ESM output in dev mode...
+INFO [2027-01-02T02:57:24.664Z] BuildScripts.buildTypes - Building harness-workspaces 0.3.1-0 declaration files...
+INFO [2027-01-02T02:57:25.233Z] BuildScripts.patchFiles - Patching @decaf-ts/harness-workspaces 0.3.1-0 module in lib...
+INFO [2027-01-02T02:57:25.246Z] Command - Scripts built successfully.
 ```
 
 `(cd src/frontend && npx ng build)` - exit 0
@@ -296,4 +328,60 @@ INFO [2027-01-02T02:26:37.895Z] Command - Scripts built successfully.
     ../../plugins/workspaces/src/ui/components/list/list.component.ts:88:4:
       88 │     DcfLabelComponent,
          ╵     ~~~~~~~~~~~~~~~~~
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs lines && NODE_OPTIONS=--max-old-space-size=16` - exit 0
+
+```
+  393:28  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  394:21  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  395:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  457:60  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  469:73  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  489:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  490:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  501:29  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  502:26  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+/home/demerson/development/pdm/harness/src/frontend/src/app/transport/session.follower.ts
+   23:33  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+  173:42  warning  Unexpected any. Specify a different type  @typescript-eslint/no-explicit-any
+
+✖ 41 problems (0 errors, 41 warnings)
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs exports` - exit 0
+
+```
+home/index.ts keeps its 32 names from 27af1c326; no private name exported
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs moved` - exit 0
+
+```
+69 moved declarations keep their body, comments and export status
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs layout` - exit 0
+
+```
+layout matches the plan; old file gone; index.ts names the public exports
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs tests` - exit 0
+
+```
+5 harness home tests and tests/unit/structure/child-environment.test.ts changed only in import paths and home file lists
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs cycles` - exit 0
+
+```
+no runtime import cycle in home/; type-only modules use import type
+```
+
+`node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape` - exit 0
+
+```
+diff shape is imports, LONG_FILES, PARITY and the split files only
 ```
