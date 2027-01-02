@@ -209,6 +209,10 @@ describe("Project panel from the side menu", () => {
     expect(
       (panel.querySelector('[data-testid="prompt-studio-project-export-question"]')?.textContent ?? "").trim()
     ).toBe("Include completions in the project file?");
+    expect(
+      panel.querySelector('[data-testid="prompt-studio-project-export-modal"] [data-testid="dialog-dialog"]')
+        ?.className
+    ).toContain("max-w-lg");
     expect(transport["exportProject"]).not.toHaveBeenCalled();
     panel
       .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-export-confirm"] button')!

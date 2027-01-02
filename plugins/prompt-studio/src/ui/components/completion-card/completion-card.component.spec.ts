@@ -263,6 +263,13 @@ describe("DcfHarnessPromptStudioCompletionCardComponent", () => {
       expect(host.querySelector('[data-testid="prompt-studio-completion-output-json"]')).not.toBeNull();
       expect(host.querySelector('[data-testid="prompt-studio-completion-output"]')).toBeNull();
       expect(host.querySelector('[data-testid="prompt-studio-completion-output-markdown"]')).toBeNull();
+      for (const slot of ["pre", "code"] as const) {
+        const element = host.querySelector(
+          `[data-testid="prompt-studio-completion-output-json"] [data-slot="${slot}"]`
+        )!;
+        expect(element.className).toContain("whitespace-pre-wrap");
+        expect(element.className).toContain("break-words");
+      }
     }
   });
 

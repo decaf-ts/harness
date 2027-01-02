@@ -90,6 +90,26 @@ describe("DcfHarnessPromptStudioPreviewComponent", () => {
     expect(writeText).toHaveBeenNthCalledWith(3, "Hello World");
   });
 
+  it("[C48] wraps the system and user text preserving line breaks and breaking long unbroken strings", async () => {
+    fixture.componentRef.setInput("texts", {
+      "sys-v1": "You are helpful, {{name}}.\n" + "x".repeat(400),
+      "user-v1": "Hello {{name}}\n" + "y".repeat(400),
+    });
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host().querySelector('[data-testid="prompt-studio-preview"]')).not.toBeNull();
+    }, 4000);
+    for (const side of ["system", "user"] as const) {
+      const block = host().querySelector(`[data-testid="prompt-studio-preview-${side}-text"]`);
+      expect(block).not.toBeNull();
+      for (const slot of ["pre", "code"] as const) {
+        const element = block!.querySelector(`[data-slot="${slot}"]`)!;
+        expect(element.className).toContain("whitespace-pre-wrap");
+        expect(element.className).toContain("break-words");
+      }
+    }
+  });
+
   it("[C47] composes the same system and user text and SHA-256 hash as Generate", async () => {
     const expected = composePrompt(
       { messages: PROMPT.messages, variables: PROMPT.variables },

@@ -1,7 +1,8 @@
 # Prompt Studio preview (`ngx-decaf-harness-prompt-studio-preview`)
 
 Preview dialog of the prompt: the SHA-256 hash and the composed system and user text, each with a
-copy control.
+copy control. The system and user text wrap long lines, keeping line breaks and breaking long
+unbroken strings, with no sideways scroll.
 
 ## Consumer API
 

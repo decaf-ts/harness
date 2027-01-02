@@ -24,7 +24,7 @@ archive/restore and delete controls, and the frozen fragments trail in Details +
   collapse control carries `aria-expanded`.
 - Output formats: Text draws the output raw in a `<pre>`; Markdown draws it through
   `ngx-decaf-harness-markdown`; an output that parses as a JSON object or array is drawn as a
-  `ngx-decaf-harness-chat-code-block` (`language="json"`) in both formats.
+  `ngx-decaf-harness-chat-code-block` (`language="json"`, wrapping long lines) in both formats.
 - Copy puts the stored output on the clipboard. "Completion prompt" opens
   `ngx-decaf-harness-prompt-studio-prompt-dialog` with the frozen prompt.
 - Minimal mode draws `prompt-studio-completion-minimal` (model, one-line output, status, ago) and
