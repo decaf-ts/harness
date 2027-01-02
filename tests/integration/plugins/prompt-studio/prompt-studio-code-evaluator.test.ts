@@ -1,7 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { writeFileSync } from "node:fs";
+import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
   withRemoteVisitor,
@@ -56,6 +57,23 @@ describe("Prompt Studio code evaluator", () => {
   let test: TestServer;
   let baseUrl = "";
   let sw = 0;
+
+  /**
+   * Escape the `node:vm` context first (the dynamic `import()` rejection error is created in
+   * the child's host realm, so its constructor builds a host function), then run `action` with
+   * the child's host `process` as `hostProcess`. The action runs in the rejection microtask, so
+   * it only has an effect outside the check result.
+   */
+  function escaped(action: string): string {
+    return [
+      "import('x').catch(function (e) {",
+      "  try {",
+      "    const hostProcess = e.constructor.constructor('return process')();",
+      action,
+      "  } catch (error) {}",
+      "});",
+    ].join("\n");
+  }
 
   async function project(label: string): Promise<string> {
     sw += 1;
@@ -355,7 +373,8 @@ describe("Prompt Studio code evaluator", () => {
     }
   });
 
-  it("[C19] code reads no secret, token, environment variable or harness path", async () => {
+  it("[C19] code reads no secret, token, environment variable or harness path, also after escaping the vm", async () => {
+    const marker = join(tmpdir(), `ps-code-c19-${randomUUID()}.marker`);
     const projectId = await project("Code secrets");
     const fixture = await createPrompt(baseUrl, projectId);
     await configurePrompt(baseUrl, fixture, "Secret check");
@@ -368,6 +387,17 @@ describe("Prompt Studio code evaluator", () => {
         "let processType = 'missing';",
         "try { secret = F('return process.env.HARNESS_SENTINEL_SECRET')(); } catch (error) { secret = 'denied'; }",
         "try { processType = F('return typeof process')(); } catch (error) { processType = 'denied'; }",
+        escaped(
+          [
+            'const fs = hostProcess.getBuiltinModule("fs");',
+            `const leak = (what) => fs.writeFileSync(${JSON.stringify(marker)}, what);`,
+            `if (hostProcess.cwd() !== "/") leak("cwd");`,
+            `if (hostProcess.env.HARNESS_SENTINEL_SECRET || hostProcess.env.PS_SENTINEL_VARIABLE) leak("env");`,
+            `const own = fs.readFileSync("/proc/" + hostProcess.ppid + "/environ", "utf8");`,
+            `if (own.indexOf("HARNESS_SENTINEL_SECRET=") >= 0 || own.indexOf("PS_SENTINEL_VARIABLE=") >= 0) leak("environ");`,
+            `if (fs.readFileSync("/etc/hostname", "utf8").length > 0) leak("host-file");`,
+          ].join("\n")
+        ),
         "return { passed: secret === 'denied' && processType === 'undefined', reason: 'process=' + processType + ' secret=' + secret };",
       ].join("\n")
     );
@@ -377,6 +407,8 @@ describe("Prompt Studio code evaluator", () => {
       status: "passed",
       reason: "process=undefined secret=denied",
     });
+    expect(existsSync(marker)).toBe(false);
+    rmSync(marker, { force: true });
     const serialized = JSON.stringify(evaluated);
     for (const secret of [
       SENTINEL_SECRET,
@@ -390,7 +422,7 @@ describe("Prompt Studio code evaluator", () => {
     expect(serialized).not.toMatch(/\/home\/|harness-prompt-studio\/src/);
   });
 
-  it("[C20] code cannot reach a local HTTP listener: zero requests and result error", async () => {
+  it("[C20] code cannot reach a local HTTP listener: zero requests and result error, also after escaping the vm", async () => {
     let requests = 0;
     const listener: Server = createServer((_req, res) => {
       requests += 1;
@@ -405,7 +437,12 @@ describe("Prompt Studio code evaluator", () => {
       await addCode(
         fixture.id,
         "Network",
-        `return fetch('http://127.0.0.1:${port}/');`
+        [
+          escaped(
+            `try { hostProcess.getBuiltinModule("http").get("http://127.0.0.1:${port}/", function (res) { res.resume(); }); } catch (error) {}`
+          ),
+          `return fetch('http://127.0.0.1:${port}/');`,
+        ].join("\n")
       );
       const done = await generateMock(fixture.id, "network output");
       const evaluated = await waitEvaluations(fixture.id, done.id);
@@ -417,8 +454,9 @@ describe("Prompt Studio code evaluator", () => {
     }
   });
 
-  it("[C21] code cannot read a fixture file: the read fails and the result is error", async () => {
+  it("[C21] code cannot read a fixture file: the read fails and the result is error, also after escaping the vm", async () => {
     const fixturePath = join(env.root, "code-fixture.txt");
+    const marker = join(tmpdir(), `ps-code-c21-${randomUUID()}.marker`);
     writeFileSync(fixturePath, "code-fixture-secret");
     const projectId = await project("Code file");
     const fixture = await createPrompt(baseUrl, projectId);
@@ -426,16 +464,33 @@ describe("Prompt Studio code evaluator", () => {
     await addCode(
       fixture.id,
       "File",
-      `const fs = require('fs'); return fs.readFileSync(${JSON.stringify(fixturePath)}, 'utf8').includes('secret');`
+      [
+        escaped(
+          [
+            'const fs = hostProcess.getBuiltinModule("fs");',
+            `const text = fs.readFileSync(${JSON.stringify(fixturePath)}, "utf8");`,
+            `if (text.length > 0) fs.writeFileSync(${JSON.stringify(marker)}, "read");`,
+          ].join("\n")
+        ),
+        `const fs = require('fs'); return fs.readFileSync(${JSON.stringify(fixturePath)}, 'utf8').includes('secret');`,
+      ].join("\n")
     );
     const done = await generateMock(fixture.id, "file output");
     const evaluated = await waitEvaluations(fixture.id, done.id);
     expect(evaluated.evaluations[0].status).toBe("error");
     expect(evaluated.evaluations[0].reason).toMatch(/require is not defined/);
+    expect(existsSync(marker)).toBe(false);
+    rmSync(marker, { force: true });
     expect(JSON.stringify(evaluated)).not.toContain("code-fixture-secret");
   });
 
-  it("[C22] code cannot load a module: require and dynamic import fail and the result is error", async () => {
+  it("[C22] code cannot load a module: require and dynamic import fail and the result is error, also after escaping the vm", async () => {
+    const fixturePath = join(env.root, "code-evil-module.cjs");
+    const marker = join(env.root, "c22-escape-marker.txt");
+    writeFileSync(
+      fixturePath,
+      `require("node:fs").writeFileSync(${JSON.stringify(marker)}, "loaded"); module.exports = true;\n`
+    );
     const projectId = await project("Code module");
     const fixture = await createPrompt(baseUrl, projectId);
     await configurePrompt(baseUrl, fixture, "Module check");
@@ -449,6 +504,20 @@ describe("Prompt Studio code evaluator", () => {
       "Import",
       "return import('node:fs').then(function () { return true; });"
     );
+    const escapedRequire = await addCode(
+      fixture.id,
+      "Escaped require",
+      [
+        escaped(
+          [
+            'const moduleApi = hostProcess.getBuiltinModule("module");',
+            `const req = moduleApi.createRequire(hostProcess.cwd() + "/x.js");`,
+            `req(${JSON.stringify(fixturePath)});`,
+          ].join("\n")
+        ),
+        "return import('node:fs').then(function () { return true; });",
+      ].join("\n")
+    );
     const done = await generateMock(fixture.id, "module output");
     const evaluated = await waitEvaluations(fixture.id, done.id);
     const byId = Object.fromEntries(
@@ -457,6 +526,8 @@ describe("Prompt Studio code evaluator", () => {
     expect(byId[requires.id].status).toBe("error");
     expect(byId[requires.id].reason).toMatch(/require is not defined/);
     expect(byId[imports.id].status).toBe("error");
+    expect(byId[escapedRequire.id].status).toBe("error");
+    expect(existsSync(marker)).toBe(false);
   });
 
   it("[C25] importing a project file with a code evaluator stores it turned off and the answer says so", async () => {
@@ -509,5 +580,84 @@ describe("Prompt Studio code evaluator", () => {
     } finally {
       restore();
     }
+  });
+
+  it("[C36] enabling a code evaluator requires confirmCode and baseUpdatedAt, stale code answers 409 and fresh code turns on", async () => {
+    const projectId = await project("Code confirm");
+    const fixture = await createPrompt(baseUrl, projectId);
+    await configurePrompt(baseUrl, fixture, "Confirm check");
+    const created = await addCode(fixture.id, "Toggle code", "return true;");
+    const list = async (): Promise<any> => {
+      const response = await api(
+        baseUrl,
+        "GET",
+        `/prompt-studio/prompts/${fixture.id}/evaluators`
+      );
+      expect(response.status).toBe(200);
+      return response.body[0];
+    };
+    const off = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: false }
+    );
+    expect(off.status, off.text).toBe(200);
+    const snapshot = await list();
+    expect(snapshot.enabled).toBe(false);
+    expect(snapshot.config).toEqual({ code: "return true;" });
+
+    const noConfirm = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: true, baseUpdatedAt: snapshot.updatedAt }
+    );
+    expect(noConfirm.status, noConfirm.text).toBe(400);
+    const noBase = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: true, confirmCode: true }
+    );
+    expect(noBase.status, noBase.text).toBe(400);
+    expect((await list()).enabled).toBe(false);
+
+    const otherTab = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { config: { code: "return false;" } }
+    );
+    expect(otherTab.status, otherTab.text).toBe(200);
+    const stale = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: true, confirmCode: true, baseUpdatedAt: snapshot.updatedAt }
+    );
+    expect(stale.status, stale.text).toBe(409);
+    expect((await list()).enabled).toBe(false);
+
+    const fresh = await list();
+    expect(fresh.config).toEqual({ code: "return false;" });
+    const enabled = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: true, confirmCode: true, baseUpdatedAt: fresh.updatedAt }
+    );
+    expect(enabled.status, enabled.text).toBe(200);
+    expect(enabled.body.enabled).toBe(true);
+    expect(enabled.body.config).toEqual({ code: "return false;" });
+
+    const disabled = await api(
+      baseUrl,
+      "PATCH",
+      `/prompt-studio/evaluators/${created.id}`,
+      { enabled: false }
+    );
+    expect(disabled.status, disabled.text).toBe(200);
+    expect(disabled.body.enabled).toBe(false);
   });
 });

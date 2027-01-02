@@ -267,6 +267,7 @@ interface EvaluatorPatch {
   name?: string;
   description?: string;
   enabled?: boolean;
+  confirmCode?: boolean;
   config?: PromptStudioEvaluatorConfig;
   baseVersion?: number;
   baseUpdatedAt?: number;
@@ -280,8 +281,10 @@ interface EvaluatorPatch {
  * `baseVersion` refuses a stale tab with `409` when the config version moved, and an optional
  * `baseUpdatedAt` (the row `updatedAt` the edit started from) refuses any stale tab with `409`
  * even when the version number did not move (an unexecuted head or a name, description or
- * enabled change), so a second tab never silently overwrites the first. `updatedAt` always
- * moves forward.
+ * enabled change), so a second tab never silently overwrites the first. Enabling a code
+ * evaluator (`enabled: true`) additionally requires `confirmCode: true` and `baseUpdatedAt`
+ * (`400` without either) so the person confirmed the code they saw; a stale `baseUpdatedAt`
+ * answers `409` and the code is not enabled. `updatedAt` always moves forward.
  * @param {PromptStudioService} studio - the owning service.
  * @param {string} id - the evaluator id.
  * @param {unknown} input - patch body.
@@ -300,7 +303,7 @@ export async function patchEvaluator(
   }
   rejectUnknown(
     input,
-    ["name", "description", "enabled", "config", "baseVersion", "baseUpdatedAt"],
+    ["name", "description", "enabled", "confirmCode", "config", "baseVersion", "baseUpdatedAt"],
     "The evaluator body"
   );
   const patch: EvaluatorPatch = {};
@@ -313,6 +316,12 @@ export async function patchEvaluator(
       throw new PromptStudioValidationError("enabled must be a boolean");
     }
     patch.enabled = input.enabled;
+  }
+  if (input.confirmCode !== undefined) {
+    if (typeof input.confirmCode !== "boolean") {
+      throw new PromptStudioValidationError("confirmCode must be a boolean");
+    }
+    patch.confirmCode = input.confirmCode;
   }
   if (input.baseVersion !== undefined) {
     if (
@@ -356,6 +365,18 @@ export async function patchEvaluator(
       throw new PromptStudioNotFoundError(`Unknown evaluator "${id}"`);
     }
     const head = await studio.latestVersion(id, ...args);
+    if (patch.enabled === true && current.kind === "code") {
+      if (patch.confirmCode !== true) {
+        throw new PromptStudioValidationError(
+          "Enabling a code evaluator requires confirmCode: true"
+        );
+      }
+      if (patch.baseUpdatedAt === undefined) {
+        throw new PromptStudioValidationError(
+          "Enabling a code evaluator requires baseUpdatedAt"
+        );
+      }
+    }
     if (
       patch.baseVersion !== undefined &&
       head &&

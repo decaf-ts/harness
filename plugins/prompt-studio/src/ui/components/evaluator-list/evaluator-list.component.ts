@@ -7,8 +7,10 @@
  * type icon, name, "(vN)", the rule in words and the description; the on/off switch owns the
  * `PATCH /prompt-studio/evaluators/:id { enabled }` and the list reports every change with
  * `changedEvent` so its owner reloads the list and the Evaluators tab count. Turning on an
- * external evaluator asks confirmation with its URL; turning on an imported code evaluator asks
- * confirmation showing its code, and cancelling leaves it off. The evaluator form is
+ * external evaluator asks confirmation with its URL; turning on a code evaluator asks
+ * confirmation showing its code, and cancelling leaves it off; confirming a code evaluator
+ * sends `confirmCode: true` and the confirmed row's `baseUpdatedAt` so the server refuses stale
+ * code with `409` and the list reloads the row for the next confirmation. The evaluator form is
  * hosted by the list in add and edit modes; Edit reloads the stored row before opening the form, so
  * a stale save followed by closing and reopening shows the other tab's values.
  */
@@ -49,6 +51,7 @@ import {
   promptStudioEvaluatorKindKey,
 } from "../../helpers/evaluators";
 import { promptStudioErrorMessage } from "../../helpers/error";
+import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
 import { DcfHarnessEvaluatorFormComponent } from "../evaluator-form/evaluator-form.component";
 import {
@@ -265,18 +268,41 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
     await this.applyToggle(evaluator, enabled);
   }
 
-  /** Sends the new enabled state of one evaluator and shows the stored row. */
+  /**
+   * Sends the new enabled state of one evaluator and shows the stored row. Turning a code
+   * evaluator on sends `confirmCode: true` and the `baseUpdatedAt` of the row whose code was
+   * confirmed; a stale `409` reloads the stored row so the next confirmation shows the other
+   * tab's code, and the switch goes back to the stored state.
+   */
   private async applyToggle(
     evaluator: PromptStudioEvaluatorView,
     enabled: boolean
   ): Promise<void> {
     this.error.set(null);
     try {
-      const stored = await this.transport.patchEvaluator(evaluator.id, { enabled });
+      const body =
+        enabled && evaluator.kind === "code"
+          ? { enabled: true, confirmCode: true, baseUpdatedAt: evaluator.updatedAt }
+          : { enabled };
+      const stored = await this.transport.patchEvaluator(evaluator.id, body);
       const next = stored?.id ? stored : { ...evaluator, enabled };
       this.overrides.update((current) => ({ ...current, [evaluator.id]: next }));
       this.changedEvent.emit();
     } catch (failure) {
+      this.overrides.update((current) => ({ ...current, [evaluator.id]: evaluator }));
+      if (failure instanceof PromptStudioRequestError && failure.status === 409) {
+        try {
+          const rows = await this.transport.listEvaluators(
+            evaluator.promptId || this.promptId()
+          );
+          const fresh = rows.find((row) => row.id === evaluator.id);
+          if (fresh) {
+            this.overrides.update((current) => ({ ...current, [fresh.id]: fresh }));
+          }
+        } catch {
+          // the row the caller has is kept when the reload fails
+        }
+      }
       this.error.set(
         promptStudioErrorMessage(
           failure,

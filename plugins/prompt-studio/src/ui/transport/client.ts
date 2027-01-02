@@ -405,6 +405,7 @@ export class PromptStudioClient {
       name?: string;
       description?: string;
       enabled?: boolean;
+      confirmCode?: boolean;
       config?: Record<string, unknown>;
       baseVersion?: number;
       baseUpdatedAt?: number;

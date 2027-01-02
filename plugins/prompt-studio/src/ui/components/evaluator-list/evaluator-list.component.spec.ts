@@ -358,7 +358,71 @@ describe("DcfHarnessEvaluatorListComponent", () => {
       .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-code-confirm"] button')!
       .click();
     await vi.waitFor(() =>
-      expect(transport["patchEvaluator"]).toHaveBeenCalledWith("ev-code", { enabled: true })
+      expect(transport["patchEvaluator"]).toHaveBeenCalledWith("ev-code", {
+        enabled: true,
+        confirmCode: true,
+        baseUpdatedAt: evaluator.updatedAt,
+      })
+    );
+  });
+
+  it("[C36] a stale code confirmation answers 409, reloads the row and shows the other tab's code before turning on", async () => {
+    const createEvaluator = transport["createEvaluator"] as unknown as (
+      promptId: string,
+      body: Record<string, unknown>
+    ) => Promise<PromptStudioEvaluatorView>;
+    const patchEvaluator = transport["patchEvaluator"] as unknown as (
+      id: string,
+      body: Record<string, unknown>
+    ) => Promise<PromptStudioEvaluatorView>;
+    const created = await createEvaluator("p1", {
+      name: "Toggle code",
+      kind: "code",
+      description: "",
+      config: { code: "return true;" },
+    });
+    const stored = await patchEvaluator(created.id, { enabled: false });
+    fixture.componentRef.setInput("evaluators", [stored]);
+    fixture.detectChanges();
+    const host = fixture.nativeElement as HTMLElement;
+    const toggle = (): HTMLInputElement =>
+      host.querySelector<HTMLInputElement>('[data-testid="prompt-studio-evaluator-toggle"] input')!;
+    expect(toggle().checked).toBe(false);
+    toggle().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluator-code"]')).not.toBeNull();
+    });
+    const otherTab = await patchEvaluator(stored.id, {
+      config: { code: "return false;" },
+    });
+    expect(otherTab.updatedAt).toBeGreaterThan(stored.updatedAt);
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-code-confirm"] button')!
+      .click();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(host.querySelector('[data-testid="prompt-studio-evaluators-error"]')).not.toBeNull();
+    });
+    expect(toggle().checked).toBe(false);
+    toggle().click();
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector('[data-testid="prompt-studio-evaluator-code"]')?.textContent
+      ).toContain("return false;");
+    });
+    host
+      .querySelector<HTMLButtonElement>('[data-testid="prompt-studio-evaluator-code-confirm"] button')!
+      .click();
+    await vi.waitFor(() =>
+      expect(transport["patchEvaluator"]).toHaveBeenCalledWith(stored.id, {
+        enabled: true,
+        confirmCode: true,
+        baseUpdatedAt: otherTab.updatedAt,
+      })
     );
   });
 
