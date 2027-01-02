@@ -82,6 +82,41 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   "Every completion is archived." with a Show archived control when the active list is empty only
   because everything is archived, no-match message plus clear-filters control when filters match
   nothing. Changing a block's active ref clears a highlight on the old ref.
+- Dashboard, exports and project file (spec 6): `src/backend/services/dashboard.ts` (`dashboardView`)
+  owns the project dashboard sums (`PromptStudioService.ensureProject`; archived completions
+  counted, deleted absent; spend only from `priceKnown === true` rows with a currency, never
+  summed across currencies; days zero-filled for the last 30 local days).
+  `PromptExportService` (`harness-prompt-studio-export`, `services/PromptExportService.ts`) owns
+  `GET /prompt-studio/prompts/:id/export`, `GET /prompt-studio/prompts/:id/completions/export`,
+  `GET /prompt-studio/projects/:projectId/export` and `POST /prompt-studio/projects/:projectId/import`.
+  The plugin gateway does not stream `StreamableFile`, so export routes write the response
+  directly (`@Res()` without passthrough, `Content-Disposition: attachment; filename="<name>"`,
+  `Content-Length`, `Cache-Control: no-store`). File names use `promptStudioExportFileName`:
+  characters outside `A-Za-z0-9._-` become `-` one per character, then the local `YYYY-MM-DD`.
+  CSV and XLSX cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'`
+  (`shared/spreadsheet.ts`); XLSX is the minimal sheet XML zipped with the optional `fflate`
+  loaded on demand (`services/xlsx.ts`, `501` when missing; `archiveWriter` on the service is the
+  test seam). Completions export applies filters only with `apply`; at most 10000 selected (`413`
+  asks to filter); `completionId` exports one completion of the prompt (`404` otherwise). The
+  project file is door 1 (`shared/project-file.ts`: `{ format:"prompt-studio", version:1,
+  variables, datasets, prompts }`, completions only with `completions=1`, at most 20 MB, never
+  cost rows/API keys/tokens/provider addresses); import is validated whole before any write
+  (`422` for wrong format/version or any invalid record, `413` over 20 MB, `400` non-object, `404`
+  unknown project), runs in `PromptStudioService.withProjectQueue`, writes every record under
+  fresh ids and remaps block/variant/item/dataset/version/evaluator ids inside messages,
+  fragments, refs and evaluations; kept project variables are returned in `keptVariables`;
+  external evaluators are stored `enabled: false`; imported completions create no cost row.
+  `src/backend/server/bootstrap.ts` parses import bodies up to 21 MB after the attachment-style
+  host/origin/auth pre-check so the service can answer `413` over 20 MB.
+- UI (spec 6): `dashboard`, `export-prompt`, `export-completions` in `src/ui/components`; the
+  workspace draws the dashboard when no prompt is selected, offers "Export prompt" and "Export
+  completions" in the completions actions and hosts both dialogs; Preview hosts the export prompt
+  dialog; completion-card and prompt-dialog emit an export event for one completion; project
+  panel exports (asking whether completions go in) and imports (counts plus kept variables with
+  stored values) through `helpers/project-import.ts` (the file picker is built in script, no
+  native input in templates) and `helpers/download.ts`; model-bar shows an unconfigured stored
+  model as unavailable; evaluator-list asks confirmation showing the URL before turning an
+  external evaluator on.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
   `priceKnown`, `inputPerMillion`, `outputPerMillion`, `currency`) from
   `GET /prompt-studio/models/info` and never renders a key or address field; the picker is

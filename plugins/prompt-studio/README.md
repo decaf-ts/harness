@@ -62,6 +62,34 @@ Components under `src/ui/components/` (each folder has its README and contract s
 - Completion list controls in `workspace`: search, grade filter, block highlight, archive view,
   clear filters, list mode/format kept in `localStorage`, total display, delete confirmations, and
   the rating bar under every variant and item chip (`variant-bar`, `block`).
+- `dashboard` (`...-dashboard`): shown by the workspace when no prompt is selected: totals per
+  currency, completions by model and by provider as two bar charts with legends, input/output
+  tokens and spend per local day for the last 30 days, latest completion, unpriced note; with no
+  prompt in the project it draws the empty view with "New Prompt" and "Import Project".
+- `export-prompt` (`...-export-prompt`): "How to display variables?" (Value/Name) and
+  txt/csv/xlsx/json; opened from Preview and the workspace completions actions.
+- `export-completions` (`...-export-completions`): "Apply search and filters" (disabled with "No
+  search or filters active..."), include info/ratings/model settings/prompts, csv/xlsx/json and
+  the single-completion export from a completion card or its dialog.
+- Project panel: "Export project" asks whether completions go in before downloading; "Import
+  Project" imports a project file, shows its counts and lists kept variables with their stored
+  values. The evaluator list asks confirmation, showing its URL, before turning an external
+  evaluator on; the model bar marks an unconfigured imported model as Unavailable.
+
+## Routes (spec 6)
+
+- `GET /prompt-studio/projects/:projectId/dashboard` - totals, 30 local days, spend series per
+  currency, models, providers, latest completion and unpriced count.
+- `GET /prompt-studio/prompts/:id/export?format=txt|csv|xlsx|json&variables=value|name` - prompt
+  file; XLSX needs the optional `fflate` (`501` when absent).
+- `GET /prompt-studio/prompts/:id/completions/export` - completions CSV/XLSX/JSON with `apply`,
+  include flags and `completionId`; at most 10000 selected (`413` asks to filter).
+- `GET /prompt-studio/projects/:projectId/export?completions=1` - project file (door 1), at most
+  20 MB; completions only when asked; never cost rows, keys, tokens or provider addresses.
+- `POST /prompt-studio/projects/:projectId/import` - validates the whole file before writing
+  (`422` invalid, `413` over 20 MB, `400` non-object, `404` unknown project) and writes every
+  record under new ids; kept project variables listed; external evaluators stored off; imported
+  completions create no cost row.
 
 Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
 helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.

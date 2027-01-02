@@ -135,6 +135,25 @@ Every screen lives in the plugin that owns it (`plugins/<id>/src/ui`, `@decaf-ts
 - New classes and hooks use the `dcf-` prefix. Library components before native elements.
 - **A library component is changed only through variables** (`plugins/core/src/ui/styles/variables.css` or `tokens.css`): never restyle an input, select, checkbox, button, card, menu or `ion-*` element. When no variable serves, the change belongs in the library.
 
+## Prompt Studio dashboard and file dialogs
+
+The Prompt Studio screen (`plugins/prompt-studio/src/ui/components`) owns three components added
+with the dashboard and export/import spec; read each README before changing them:
+
+- `dashboard` (`ngx-decaf-harness-prompt-studio-dashboard`): project totals, completions by model
+  and provider as two bar charts with legends, tokens and spend per local day for 30 days (one
+  series per currency), latest completion, unpriced note, and the empty project view with "New
+  Prompt" and "Import Project".
+- `export-prompt` (`ngx-decaf-harness-prompt-studio-export-prompt`): "How to display variables?"
+  (Value/Name) and txt/csv/xlsx/json; opened from Preview and the workspace completions actions.
+- `export-completions` (`ngx-decaf-harness-prompt-studio-export-completions`): "Apply search and
+  filters" (disabled with "No search or filters active..."), the include flags, csv/xlsx/json and
+  the single-completion export opened from a completion card or its dialog.
+
+The file picker and download of project files and exports go through
+`plugins/prompt-studio/src/ui/helpers/project-import.ts` and `helpers/download.ts`; the picker is
+built in script so no native `<input type="file">` sits in a template.
+
 ## Before reporting done
 
 - No model or interface repeats one of `src/shared`; no component repeats one we have; every new one was told to the owner.
