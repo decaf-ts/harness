@@ -1,11 +1,11 @@
 import { HarnessError } from "../../errors";
+import { LLM_MODEL_CATALOG } from "../../llm/models";
 import type { LlmMessage, SessionEvent } from "../models";
 import { deriveMessageFromEvent } from "../models";
 import {
   BLOCK_OVERHEAD,
   CHARS_PER_TOKEN,
   DEFAULT_CONTEXT_WINDOW,
-  MODEL_CONTEXT_WINDOWS,
   ROLE_OVERHEAD,
 } from "./constants";
 import { asUsage, toPositiveInteger } from "./helpers";
@@ -19,6 +19,17 @@ import type {
   TokenUsageProjection,
 } from "./interfaces";
 import type { TokenMeasurementBaseline } from "./types";
+
+export const MODEL_CONTEXT_WINDOWS: Record<string, number> = {
+  "deepseek-chat": 1_048_576,
+  "deepseek-reasoner": 1_048_576,
+  ...Object.fromEntries(
+    LLM_MODEL_CATALOG.map((model) => [model.id, model.contextWindow])
+  ),
+  "deepseek-v4.1-flash": 1_048_576,
+  "mock-model": 131_072,
+  "gpt-5-mini": 400_000,
+};
 
 /**
  * @description The turn an event belongs to

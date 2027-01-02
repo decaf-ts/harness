@@ -52,10 +52,10 @@ Data: none - code only
 
 | File | Holds | Lines, about |
 | --- | --- | --- |
-| `constants.ts` | `CHARS_PER_TOKEN`, `BLOCK_OVERHEAD`, `ROLE_OVERHEAD`, `DEFAULT_CONTEXT_WINDOW`, `MODEL_CONTEXT_WINDOWS` | 16 |
+| `constants.ts` | `CHARS_PER_TOKEN`, `BLOCK_OVERHEAD`, `ROLE_OVERHEAD`, `DEFAULT_CONTEXT_WINDOW` | 10 |
 | `types.ts` / `interfaces.ts` | the 4 aliases / the token, pressure, statistics, turn and command interfaces | 10 / 195 |
 | `helpers.ts` | `toFiniteNumber`, `toPositiveInteger`, `asUsage`; private today, used by three files; **not exported** by `src/shared/index.ts` | 32 |
-| `tokens.ts` | usage, estimates, context window, `SessionProjectionFold`, `projectSessionEvents`, `eventTurnId` | 435 |
+| `tokens.ts` | `MODEL_CONTEXT_WINDOWS`, usage, estimates, context window, `SessionProjectionFold`, `projectSessionEvents`, `eventTurnId` | 445 |
 | `stats.ts` | `SessionStatsFold`, `projectSessionStats`, `rebuildSessionProjections` | 260 |
 | `turns.ts` | `projectSessionTurns`, `formatTurnDuration` and their helpers | 450 |
 | `commands.ts` | `projectSessionCommands` | 90 |
