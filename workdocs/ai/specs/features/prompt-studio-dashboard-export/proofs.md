@@ -1,9 +1,9 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-dashboard-export proofs
 
-**HEAD**: e451e23c6
+**HEAD**: beb057de9
 **Tree**: clean
 **Shell**: /bin/sh
-**Result**: 76 pass, 2 fail
+**Result**: 77 pass, 1 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -83,7 +83,7 @@
 | Build | `npx tsc -p tsconfig.json --noEmit` | pass |
 | Build | `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | pass |
 | Build | `npm run build:plugins` | pass |
-| Build | `npx eslint src plugins harness-plugin-sdk desktop/server` | **fail** - 121:31  error  Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x0c, \x0e,  |
+| Build | `npx eslint src plugins harness-plugin-sdk desktop/server` | pass |
 | Build | `npx eslint --quiet --config eslint.max-lines.js src plugins harness-plugin-sdk` | pass |
 
 ## Output
@@ -91,21 +91,21 @@
 `Run ps-dashboard` - exit 0
 
 ```
+INFO [2027-01-02T02:44:23.148Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-INFO [2027-01-02T02:34:08.360Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T02:44:23.148Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C4] answers one amount and one day series per currency and never adds two currencies 15ms
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C5] completions with priceKnown false are counted apart and add nothing to spend 14ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C5] completions with priceKnown false are counted apart and add nothing to spend 11ms
  ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C6] answers 404 for an unknown project id 2ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  23:34:05
-   Duration  3.00s (transform 102ms, setup 17ms, import 718ms, tests 2.16s, environment 0ms)
+   Start at  23:44:20
+   Duration  2.42s (transform 82ms, setup 13ms, import 608ms, tests 1.70s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-WARN [2027-01-02T02:34:08.353Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:44:23.142Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export` - exit 0
@@ -113,19 +113,19 @@ WARN [2027-01-02T02:34:08.353Z] TaskEngine<ram>.stop - stop method called when t
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T02:34:16.354Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-02T02:44:29.803Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T02:34:16.355Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T02:44:29.803Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
       Tests  29 passed (29)
-   Start at  23:34:08
-   Duration  7.54s (transform 128ms, setup 16ms, import 814ms, tests 6.61s, environment 0ms)
+   Start at  23:44:23
+   Duration  6.24s (transform 84ms, setup 12ms, import 608ms, tests 5.53s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-WARN [2027-01-02T02:34:16.348Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:44:29.798Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export-unit` - exit 0
@@ -134,7 +134,7 @@ WARN [2027-01-02T02:34:16.348Z] TaskEngine<ram>.stop - stop method called when t
 RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio
 
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C19] the prompt export sheet is minimal XLSX XML zipped with fflate: strings are text cells and numbers numeric cells 5ms
- ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C26] the completions export sheet uses the same minimal writer: strings are text cells and numbers numeric cells 1ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C26] the completions export sheet uses the same minimal writer: strings are text cells and numbers numeric cells 2ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C41] CSV and XLSX cells starting with =, +, -, @, a tab or a carriage return get a leading quote; others stay unchanged 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > escapes XML characters in the sheet parts 0ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [fix 2] XLSX cells drop characters XML 1.0 forbids and cut text at 32767 characters with a visible marker 1ms
@@ -143,14 +143,14 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  7 passed (7)
-   Start at  23:34:16
-   Duration  432ms (transform 114ms, setup 19ms, import 300ms, tests 10ms, environment 0ms)
+   Start at  23:44:30
+   Duration  385ms (transform 94ms, setup 15ms, import 271ms, tests 11ms, environment 0ms)
 ```
 
 `Run ps-project-file` - exit 0
 
 ```
-ERROR [2027-01-02T02:34:21.819Z] - Unhandled error on POST /prompt-studio/projects/93e9d964-b9b7-45a8-8d79-6dfc677cab0f/import | Unhandled error on POST /prompt-studio/projects/93e9d964-b9b7-45a8-8d79-6dfc677cab0f/import - Stack trace:
+ERROR [2027-01-02T02:44:34.742Z] - Unhandled error on POST /prompt-studio/projects/6342b8ac-4a47-4b89-a11b-aa60757e757d/import | Unhandled error on POST /prompt-studio/projects/6342b8ac-4a47-4b89-a11b-aa60757e757d/import - Stack trace:
 Error: [InternalError][500] simulated write failure
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:73:29)
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/server/exception-filter.js:137:27)
@@ -164,7 +164,7 @@ Error: [InternalError][500] simulated write failure
  at next (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:305:5)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-project-file.test.ts > Prompt Studio project file
-WARN [2027-01-02T02:34:22.163Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:44:35.043Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'` - exit 0
@@ -315,8 +315,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  23:40:49
-   Duration  295ms (transform 15ms, setup 15ms, import 135ms, tests 53ms, environment 0ms)
+   Start at  23:51:22
+   Duration  298ms (transform 14ms, setup 13ms, import 138ms, tests 56ms, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tes` - exit 0
@@ -327,8 +327,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  23:40:49
-   Duration  8.37s (transform 169ms, setup 33ms, import 651ms, tests 11.07s, environment 0ms)
+   Start at  23:51:23
+   Duration  7.94s (transform 201ms, setup 39ms, import 635ms, tests 10.40s, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/dashboard/README.md && test -s plugins/prompt-studio/src/ui/co` - exit 0
