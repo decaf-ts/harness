@@ -1,0 +1,110 @@
+# prompt-studio-dashboard-export verification
+
+**Verdict**: FAIL
+**Proofs**: `proofs.md` at 038c4ca1f (later commits are docs only)
+**Verifier**: independent sub-agent (author != verifier)
+
+## Checks
+
+| Check | Test | Holds |
+| --- | --- | --- |
+| C1 | prompt-studio-dashboard.test.ts | yes |
+| C2 | prompt-studio-dashboard.test.ts | yes |
+| C3 | prompt-studio-dashboard.test.ts | yes |
+| C4 | prompt-studio-dashboard.test.ts | yes |
+| C5 | prompt-studio-dashboard.test.ts | yes |
+| C6 | prompt-studio-dashboard.test.ts | yes |
+| C7 | prompt-studio-export.test.ts | yes |
+| C8 | prompt-studio-export.test.ts | yes |
+| C9 | PromptStudioPage.spec.ts [C9] opening Prompt Studio ... shows its dashboard | yes |
+| C10 | dashboard.component.spec.ts | yes |
+| C11 | dashboard.component.spec.ts | yes |
+| C12 | dashboard.component.spec.ts | yes |
+| C13 | dashboard.component.spec.ts | yes |
+| C14 | dashboard.component.spec.ts [C14] | yes - substring only, misses the glued amounts (finding 6) |
+| C15 | dashboard.component.spec.ts | yes |
+| C16 | prompt-studio-export.test.ts | yes |
+| C17 | prompt-studio-export.test.ts | yes |
+| C18 | prompt-studio-export.test.ts | yes |
+| C19 | export.test.ts unit [C19]; route 200 in prompt-studio-export.test.ts [C23] | yes |
+| C20 | prompt-studio-export.test.ts | yes |
+| C21 | prompt-studio-export.test.ts | yes |
+| C22 | prompt-studio-export.test.ts | yes |
+| C23 | prompt-studio-export.test.ts | yes |
+| C24 | prompt-studio-export.test.ts | yes |
+| C25 | prompt-studio-export.test.ts | yes |
+| C26 | export.test.ts unit [C26]; route 200 in prompt-studio-export.test.ts [C26] | yes |
+| C27 | prompt-studio-export.test.ts | yes |
+| C28 | prompt-studio-export.test.ts | yes |
+| C29 | prompt-studio-export.test.ts | yes |
+| C30 | prompt-studio-export.test.ts | yes |
+| C31 | prompt-studio-export.test.ts | yes |
+| C32 | prompt-studio-export.test.ts | yes |
+| C33 | prompt-studio-export.test.ts | yes |
+| C34 | prompt-studio-export.test.ts | yes |
+| C35 | prompt-studio-export.test.ts | yes |
+| C36 | prompt-studio-export.test.ts | yes |
+| C37 | prompt-studio-export.test.ts | yes |
+| C38 | prompt-studio-export.test.ts | yes |
+| C39 | prompt-studio-export.test.ts | yes |
+| C40 | prompt-studio-export.test.ts | yes |
+| C41 | export.test.ts [C41] | yes |
+| C42 | prompt-studio-export.test.ts | yes |
+| C43 | prompt-studio-project-file.test.ts | yes |
+| C44 | prompt-studio-project-file.test.ts | yes |
+| C45 | prompt-studio-project-file.test.ts | yes - fixture evaluator URL has no query string, cannot catch finding 9 |
+| C46 | prompt-studio-project-file.test.ts | yes |
+| C47 | prompt-studio-project-file.test.ts | yes |
+| C48 | prompt-studio-project-file.test.ts | yes |
+| C49 | prompt-studio-project-file.test.ts | yes |
+| C50 | prompt-studio-project-file.test.ts | yes |
+| C51 | prompt-studio-project-file.test.ts | yes |
+| C52 | prompt-studio-project-file.test.ts | yes |
+| C53 | prompt-studio-project-file.test.ts | yes |
+| C54 | prompt-studio-project-file.test.ts | yes |
+| C55 | prompt-studio-project-file.test.ts | yes |
+| C56 | prompt-studio-project-file.test.ts | yes - but fixture refs carry no version ids, unlike real runs (finding 7) |
+| C57 | prompt-studio-project-file.test.ts | yes |
+| C58 | prompt-studio-project-file.test.ts | yes |
+| C59 | none | no - deferred by owner |
+| C60 | export-prompt.component.spec.ts | yes |
+| C61 | export-completions.component.spec.ts | yes |
+| C62 | export-completions.component.spec.ts | yes |
+| C63 | export-completions.component.spec.ts | yes |
+| C64 | project-settings.component.spec.ts | yes |
+| C65 | project-settings.component.spec.ts | yes |
+| C66 | project-settings.component.spec.ts | yes |
+| C67 | model-bar.component.spec.ts [C67] | yes |
+| C68 | evaluator-list.component.spec.ts [C68] | yes |
+| C69 | project-settings.component.spec.ts | no - deferred by owner |
+| C70 | own-texts.test.ts | yes |
+| C71 | plugin-structure / settings-layouts / tags-held tests | yes |
+| C72 | shell proof (test -s, grep) | no - `PARITY.md` already had 17 `prompt-studio` matches at eb3584660, and the skill grep names only `export-prompt` |
+
+## Findings
+
+| Finding | Evidence | Fix | Closed |
+| --- | --- | --- | --- |
+| 1 High: files downloaded from the UI under `npm start` are named `download.csv` / `download.txt`, not after prompt and date (AC 15) | Walked: export prompt, export completions, single completion. `plugins/prompt-studio/src/ui/transport/client.ts:459-462` reads `Content-Disposition`; `src/backend/server/bootstrap.ts:3128` enables CORS without exposing it (UI on :4210, API on :3097). C23/C42/C48 assert the server header only | Expose `Content-Disposition` in CORS; test the name across origins | |
+| 2 High: XLSX can be invalid | Completion output with U+FFFF gives `sheet1.xml` not well-formed (XML parser). Output of 40000 chars is written as one cell, above the Excel limit of 32767 (not opened in Excel). `plugins/prompt-studio/src/shared/spreadsheet.ts:101-111,155` | Strip U+FFFE/U+FFFF and lone surrogates; split or truncate long cells with a notice | |
+| 3 Medium: import is not atomic | `chmod 500` on the completions table, then import: `500`, but dataset, prompt, versions, evaluators and variables stay. `plugins/prompt-studio/src/backend/services/PromptExportService.ts:741-995`. A retry duplicates them | Delete what was written when a write fails | |
+| 4 Medium: a project's own export can be refused on import | Create a prompt with a 200-char name, Duplicate (name is 205), export, import: `422 name must be at most 200 characters`, nothing of the project imports. `plugins/prompt-studio/src/backend/services/PromptStudioService.ts:719` vs `projectFile.ts` `validateFilePrompt` | Truncate in `copyName`; test round trip | |
+| 5 Medium: import accepts values that break the dashboard | `createdAt: 1e300` answers `201`; the dashboard then throws `RangeError: Invalid time value` (`plugins/prompt-studio/src/ui/helpers/format.ts:96-101`) and stays broken. `cost: -100`, `inputTokens: -5000` also accepted (tile shows -5,000). `plugins/prompt-studio/src/backend/services/projectFile.ts:93-110` | Bound times to valid dates; reject negative tokens and cost | |
+| 6 Medium: Total spend with two currencies is unreadable | Shows `R$5.00$23.30`, wrapped as `R$5.00$23` / `.30` at 1280px. `plugins/prompt-studio/src/ui/components/dashboard/dashboard.component.html:113-117` | One line or a gap per currency | |
+| 7 Low: imported completions keep source version ids in `refs` | Fragments get new version ids, `refs` keeps the old ones; `GET .../completions?ref=<new version id>` misses every imported completion. `PromptExportService.ts:912-913` remaps variants and items only | Remap version ids in `refs`; seed C56 with real refs | |
+| 8 Low: CSV in a spreadsheet of a pt-BR locale | No BOM (accents likely garbled) and a field such as `a;=HYPERLINK(1)` is unquoted, so a `;`-separated open would split it into a formula cell (inference, no spreadsheet available). `spreadsheet.ts:84` | Add BOM; quote every text field | |
+| 9 Low: wording and secrets | `1 completions have no known price`. An external evaluator URL with `?token=` is written to the project file (AC 23 keeps the URL; door 1 says no tokens) | Plural form; owner decides on URL query | |
+| 10 Low: imported `queued` / `running` completions stay stuck | Import answers 201; `Delete all` answers `409` until the next restart (`recoverInterrupted` runs once per boot). `projectFile.ts` `validateFileCompletion` | Import them as `interrupted` | |
+| 11 Low: C72 proof does not hold its claim | The `PARITY.md` grep passed before the feature existed; only `export-prompt` is checked in the skill | Grep the new heading and all three names | |
+| 12 Low: small import gaps | `priceKnown: true` with no cost lands in neither spend nor the unpriced count (AC 7). Dangling `datasetId`/`activeId` fall back to the file's id (`PromptExportService.ts:822,829`), so a crafted file with known ids composes another project's item text; `PATCH /prompts/:id` already allows the same. Nesting of about 4400 levels answers `500` instead of `422`, nothing written | Reject priced rows without cost, unknown dataset ids and deep nesting with `422` | |
+
+## Probed and held
+
+- Own examples: 30-day window (day -29 00:00 in the series, day -30 23:59 only in totals); `__proto__` / `constructor` as variable names import, list and are kept on conflict.
+- Dashboard totals matched the stored rows (two currencies, unknown price, archived, deleted, local midnight, UTC-3).
+- Export then import kept datasets, prompts, variants, versions, evaluators and completions, except finding 7. Invalid, oversized (413), non-object and prototype-key files wrote nothing; external evaluator arrives off and asks with the URL.
+- Dark theme legible; dashboard at 390px has no overflow.
+
+## Not checked
+
+- Opening files in Excel or LibreOffice; packaged desktop (same origin); dialogs at 390px; light theme; Portuguese UI; completion dialog export walked by test only; Forge import (deferred); whether the evaluator edit form can enable an imported external evaluator without the confirmation.
