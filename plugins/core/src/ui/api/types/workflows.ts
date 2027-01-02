@@ -547,3 +547,66 @@ export interface BlockPaletteEntry {
   labelKey: string;
   descriptionKey: string;
 }
+
+/**
+ * @description Ordered palette of every available block kind.
+ * @const BLOCK_PALETTE
+ * @category Harness UI
+ * @memberOf module:harness-core/ui/api
+ */
+export const BLOCK_PALETTE: readonly BlockPaletteEntry[] = [
+  {
+    kind: 'trigger',
+    class: 'control',
+    labelKey: 'harness.workflow.palette.trigger.label',
+    descriptionKey: 'harness.workflow.palette.trigger.description',
+  },
+  {
+    kind: 'llm',
+    class: 'llm',
+    labelKey: 'harness.workflow.palette.llm.label',
+    descriptionKey: 'harness.workflow.palette.llm.description',
+  },
+  {
+    kind: 'agent',
+    class: 'llm',
+    labelKey: 'harness.workflow.palette.agent.label',
+    descriptionKey: 'harness.workflow.palette.agent.description',
+  },
+  {
+    kind: 'human',
+    class: 'control',
+    labelKey: 'harness.workflow.palette.human.label',
+    descriptionKey: 'harness.workflow.palette.human.description',
+  },
+  {
+    kind: 'command',
+    class: 'deterministic',
+    labelKey: 'harness.workflow.palette.command.label',
+    descriptionKey: 'harness.workflow.palette.command.description',
+  },
+  {
+    kind: 'branch',
+    class: 'deterministic',
+    labelKey: 'harness.workflow.palette.branch.label',
+    descriptionKey: 'harness.workflow.palette.branch.description',
+  },
+  {
+    kind: 'parallel',
+    class: 'control',
+    labelKey: 'harness.workflow.palette.parallel.label',
+    descriptionKey: 'harness.workflow.palette.parallel.description',
+  },
+  {
+    kind: 'merge',
+    class: 'control',
+    labelKey: 'harness.workflow.palette.merge.label',
+    descriptionKey: 'harness.workflow.palette.merge.description',
+  },
+  {
+    kind: 'notify',
+    class: 'deterministic',
+    labelKey: 'harness.workflow.palette.notify.label',
+    descriptionKey: 'harness.workflow.palette.notify.description',
+  },
+];
