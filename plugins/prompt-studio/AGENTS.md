@@ -294,11 +294,13 @@ the one owner of the sandbox: `run(code, input)` starts a separate child process
 environment, `--no-warnings`, `--no-node-snapshot`, `--jitless`, `--permission --allow-addons
 --allow-fs-read=<real sandbox folder>` (plus `/etc/alpine-release` on Linux). The isolate is the
 security boundary for user code: only JSON strings cross into it, no host objects, `process`,
-`require`, `import`, `fetch`, module loader or file system, `memoryLimit` 60 MB (user
-allocations stop at 64 MB, typed arrays included; the evaluate parameters stay mutable
-bindings), a `maxByteLength` over the 64 MB budget on resizable `ArrayBuffer` or growable
-`SharedArrayBuffer` is rejected inside the isolate before allocation, and the parent kills the
-child after 2 s wall time. `node:vm` is never used.
+`require`, `import`, `fetch`, module loader or file system, `memoryLimit` 60 MB (the isolate
+heap and typed-array allocations stop at 64 MB; the evaluate parameters stay mutable bindings),
+and the parent kills the child after 2 s wall time. Resizable `ArrayBuffer` and growable
+`SharedArrayBuffer` backing stores are not counted by the isolate limit: the 64 MB budget is on
+memory actually used (resident), enforced by the host, so reserved untouched pages cost no RAM
+and are not counted, while a filled allocation past 64 MB is failed by the host checks below.
+`node:vm` is never used.
 
 On Linux the child runs inside Bubblewrap (`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` >
 `SANDBOX_BWRAP__PROGRAM` > `bwrap`) when available: read-only mounts of Node, its libraries, the
@@ -316,12 +318,17 @@ as isolated-vm alone (through `prlimit` on Linux when present). Every path runs 
 resident-memory watchdog (baseline read after the readiness handshake, before the check starts,
 kills past baseline + 64 MB); when that probe fails the run answers `error` without sending the
 go line (or kills the child if it fails mid-run), never silently without the bound. After the
-check the child also reports its host-measured peak resident memory (`process.resourceUsage()
-.maxRSS`, getrusage without `/proc`), which the runner compares with its pre-run baseline and
-rejects past 64 MB, independent of watchdog sampling. Limits: 2 s wall time, 64 MB of memory a
-check may allocate, 1 MB input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or
-`{ passed }` map to `passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot
-start is `error` and never runs in the server process.
+check the child prints its answer and waits for standard input to end; on Linux the parent reads
+the child's high-water resident memory (`VmHWM` in `/proc/<pid>/status`) before letting it exit
+and rejects growth past 64 MB over its pre-run `VmRSS` baseline, independent of watchdog
+sampling; where the host cannot read `VmHWM` the child's own `process.resourceUsage().maxRSS`
+readings before and after the check are compared the same way. A filled resizable or growable
+buffer past 64 MB (resize, grow, transfer/transferToFixedLength, prototype.constructor, accessor
+or Proxy options) fails on both the Bubblewrap+prlimit and the watchdog-only paths. There is no
+in-isolate constructor guard. Limits: 2 s wall time, 64 MB of memory a check may allocate, 1 MB
+input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or `{ passed }` map to
+`passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot start is `error` and
+never runs in the server process.
 
 `isolated-vm@6.2.0` and its only dependency `node-gyp-build@4.8.4` are pinned npm tarballs
 checked by SHA-512 in `backend/install/plans.ts` (`prompt-studio.code-sandbox`, folder

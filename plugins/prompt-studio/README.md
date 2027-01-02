@@ -157,21 +157,26 @@ the reason and never falls back to `node:vm` or the server process.
   isolate and the parent watchdog still confine user code; there is no Bubblewrap filesystem/PID
   namespace and no network namespace, and `GET /prompt-studio/code-sandbox` reports
   `{ bwrap: false, networkIsolated: false }`.
-- **Memory cap in every path.** The isolate `memoryLimit` alone does not count
-  WebAssembly.Memory, resizable `ArrayBuffer` (`maxByteLength` + `resize`) or growable
-  `SharedArrayBuffer` (`grow`). `--jitless` removes WebAssembly; inside the isolate the
-  `ArrayBuffer` and `SharedArrayBuffer` constructors reject a `maxByteLength` over the 64 MB
-  budget before allocating (so the reviewer's 100 MB resizable snippet and 65 MB resize/grow
-  sizes answer `error` on both the Bubblewrap+`prlimit` and the watchdog-only paths regardless of
-  timing); `prlimit --data=120 MB --nofile=64` remains on Linux. After the check the child
-  reports its host-measured peak resident memory (`process.resourceUsage().maxRSS`, getrusage
-  without `/proc`) and the parent fails the run when that peak exceeds its pre-run RSS baseline
-  plus 64 MB, independent of watchdog sampling. The parent also runs a resident-memory watchdog:
-  the child prints a readiness line after preparing the isolate and waits for the parent's go
-  line; the parent reads the child's RSS as the baseline and kills it past 64 MB while the check
-  runs (`/proc/<pid>/status` on Linux, `ps` on macOS/BSD, `powershell` on Windows). When that
-  parent probe fails, the run answers `error` (`could not measure its memory`) and never starts
-  or continues the check without the bound. 40 MB typed arrays pass; 64 MB typed arrays,
+- **Memory cap in every path.** The isolate `memoryLimit` (60 MB) bounds the JavaScript heap and
+  typed-array allocations (user allocations stop at 64 MB); `--jitless` removes WebAssembly. It
+  does not count resizable `ArrayBuffer` (`maxByteLength` + `resize`), growable
+  `SharedArrayBuffer` (`grow`) or transferred backing stores, so the 64 MB budget is on memory
+  actually used (resident), enforced by the host: reserved untouched pages cost no RAM and are
+  not counted. After the check the child prints its answer and waits for standard input to end;
+  on Linux the parent reads the child's high-water resident memory (`VmHWM` in
+  `/proc/<pid>/status`) before letting it exit and fails the run when that peak exceeds its
+  pre-run `VmRSS` baseline by more than 64 MB, independent of watchdog sampling; where the host
+  cannot read `VmHWM` the child's own `process.resourceUsage().maxRSS` readings before and after
+  the check (getrusage without `/proc`) are compared the same way. `prlimit --data=120 MB
+  --nofile=64` remains on Linux. The parent also runs a resident-memory watchdog: the child
+  prints a readiness line after preparing the isolate and waits for the parent's go line; the
+  parent reads the child's RSS as the baseline and kills it past 64 MB while the check runs
+  (`/proc/<pid>/status` on Linux, `ps` on macOS/BSD, `powershell` on Windows). When that parent
+  probe fails, the run answers `error` (`could not measure its memory`) and never starts or
+  continues the check without the bound. There is no in-isolate constructor guard: a filled
+  allocation past 64 MB through resize, grow, transfer/`transferToFixedLength`,
+  `prototype.constructor` or accessor/Proxy options answers `error` on both the
+  Bubblewrap+`prlimit` and the watchdog-only paths. 40 MB typed arrays pass; 64 MB typed arrays,
   64/80 MB `ArrayBuffer`s, resizable and growable fills and WebAssembly attempts answer `error`.
 
 The probe route `GET /prompt-studio/code-sandbox` returns `{ bwrap, networkIsolated }` for the
@@ -186,8 +191,9 @@ without network the install ends `failed` and the code evaluator tests fail with
 error (nothing is skipped or faked). `plugins/prompt-studio/tests/unit/code-evaluator.test.ts`
 covers both sandbox paths, the network-cut fallback and its retry after `activate()`, the
 unproven isolation before the first run, the watchdog-only path, probe failure, the symlinked
-folder, the memory allocation kinds (the reviewer's resizable-buffer snippet and 65 MB sizes on
-both paths), parameter reassignment, the `import('x').catch(...)`
+folder, the memory allocation kinds (the report's resizable/growable bypass shapes filled at
+100 MB and 65 MB failing by the host check with the watchdog blind, on both paths), parameter
+reassignment, the `import('x').catch(...)`
 escape (which fails under `node:vm`), install retry rules and the platform guard; the
 integration suites cover the runner route and completion flow. Not verified: the packed desktop
 `deb` build and run (not run this round and no earlier packed result exists), the AppArmor

@@ -25,6 +25,7 @@ import {
   codeEvaluatorSyntaxError,
   PROMPT_STUDIO_CODE_INPUT_BYTES,
   PROMPT_STUDIO_CODE_REASON_BYTES,
+  type CodeEvaluatorOutcome,
 } from "../../src/backend/services/CodeEvaluatorRunner.js";
 
 const INPUT = {
@@ -136,6 +137,85 @@ function liveSandboxChildren(): number {
     }
   }
   return count;
+}
+
+/**
+ * Code snippets from the review report that allocate a resizable `ArrayBuffer` or growable
+ * `SharedArrayBuffer` and fill the memory at 100 MB and just over the 64 MB budget, through the
+ * constructor shapes the removed isolate guard could not intercept.
+ */
+function filledBufferAttacks(): Array<[string, string]> {
+  const attacks: Array<[string, string]> = [];
+  for (const mb of [100, 65]) {
+    const max = `${mb} * 1024 * 1024`;
+    attacks.push(
+      [
+        `${mb} MB resize`,
+        `const b = new ArrayBuffer(1024, { maxByteLength: ${max} }); b.resize(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB resize via ArrayBuffer.prototype.constructor`,
+        `const C = ArrayBuffer.prototype.constructor; const b = new C(1024, { maxByteLength: ${max} }); b.resize(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB resize via typed array buffer constructor`,
+        `const C = new Uint8Array(1).buffer.constructor; const b = new C(1024, { maxByteLength: ${max} }); b.resize(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB grow`,
+        `const b = new SharedArrayBuffer(1024, { maxByteLength: ${max} }); b.grow(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB grow via SharedArrayBuffer.prototype.constructor`,
+        `const C = SharedArrayBuffer.prototype.constructor; const b = new C(1024, { maxByteLength: ${max} }); b.grow(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB transfer`,
+        `const b = new ArrayBuffer(1024, { maxByteLength: ${max} }); b.resize(${max}); new Uint8Array(b).fill(1); const t = b.transfer(); new Uint8Array(t).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB transferToFixedLength`,
+        `const b = new ArrayBuffer(1024, { maxByteLength: ${max} }); b.resize(${max}); new Uint8Array(b).fill(1); const t = b.transferToFixedLength(); new Uint8Array(t).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB maxByteLength accessor options`,
+        `const options = { get maxByteLength() { return ${max}; } }; const b = new ArrayBuffer(1024, options); b.resize(${max}); new Uint8Array(b).fill(1); return true;`,
+      ],
+      [
+        `${mb} MB Proxy options hiding maxByteLength`,
+        `const options = new Proxy({ maxByteLength: ${max} }, { has: function () { return false; } }); const b = new ArrayBuffer(1024, options); b.resize(${max}); new Uint8Array(b).fill(1); return true;`,
+      ]
+    );
+  }
+  return attacks;
+}
+
+/**
+ * Runs code with the parent watchdog blind (every tick reads the baseline again), so only the
+ * host post-run peak check and `prlimit` can stop the allocation.
+ */
+async function runWithoutWatchdog(
+  service: CodeEvaluatorRunner,
+  code: string
+): Promise<CodeEvaluatorOutcome> {
+  const seams = service as unknown as {
+    residentBytes?: (pid: number) => Promise<number | undefined>;
+  };
+  const real = (
+    Object.getPrototypeOf(service) as {
+      residentBytes(pid: number): Promise<number | undefined>;
+    }
+  ).residentBytes;
+  let baseline: Promise<number | undefined> | undefined;
+  seams.residentBytes = (pid: number) => {
+    if (!baseline) baseline = real.call(service, pid);
+    return baseline;
+  };
+  try {
+    return await service.run(code, INPUT);
+  } finally {
+    delete seams.residentBytes;
+  }
 }
 
 async function settled(): Promise<PromptStudioInstallState> {
@@ -615,7 +695,22 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
   }, 40000);
 
-  it("[C31] the child peak memory stops the resizable-buffer snippet and 65 MB buffers on the watchdog-only path", async () => {
+  it("[C31] every filled resizable/growable bypass fails by the host check on the Bubblewrap+prlimit path", async () => {
+    if (process.platform !== "linux" || !BWRAP_BINARY) return;
+    const service = runner();
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+    expect(service.isolation().bwrap).toBe(true);
+    for (const [label, code] of filledBufferAttacks()) {
+      const started = Date.now();
+      const outcome = await runWithoutWatchdog(service, code);
+      expect(outcome.status, label).toBe("error");
+      expect(outcome.reason, label).toMatch(/64 MB/);
+      expect(Date.now() - started, label).toBeLessThan(5000);
+    }
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+  }, 120000);
+
+  it("[C31] every filled resizable/growable bypass fails by the host peak check on the watchdog-only path", async () => {
     const service = runner();
     const seams = service as unknown as {
       prlimitPath?: () => string | undefined;
@@ -624,23 +719,21 @@ describe("Prompt Studio code evaluator runner", () => {
     seams.prlimitPath = () => undefined;
     seams.sandboxProgram = () => "/nonexistent/watchdog-bwrap";
     try {
-      for (const code of [
-        "const b = new ArrayBuffer(1024, { maxByteLength: 100 * 1024 * 1024 }); b.resize(100 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
-        "const b = new ArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.resize(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
-        "const b = new SharedArrayBuffer(1024, { maxByteLength: 65 * 1024 * 1024 }); b.grow(65 * 1024 * 1024); new Uint8Array(b).fill(1); return true;",
-      ]) {
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+      expect(service.isolation()).toEqual({ bwrap: false, networkIsolated: false });
+      for (const [label, code] of filledBufferAttacks()) {
         const started = Date.now();
-        const outcome = await service.run(code, INPUT);
-        expect(outcome.status, code).toBe("error");
-        expect(outcome.reason, code).toMatch(/64 MB/);
-        expect(Date.now() - started, code).toBeLessThan(5000);
+        const outcome = await runWithoutWatchdog(service, code);
+        expect(outcome.status, label).toBe("error");
+        expect(outcome.reason, label).toMatch(/64 MB/);
+        expect(Date.now() - started, label).toBeLessThan(5000);
       }
       expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
     } finally {
       delete seams.prlimitPath;
       delete seams.sandboxProgram;
     }
-  }, 40000);
+  }, 120000);
 
   it("answers error instead of running when the parent memory probe fails", async () => {
     const service = runner();
@@ -676,6 +769,17 @@ describe("Prompt Studio code evaluator runner", () => {
       expect(midRun.status).toBe("error");
       expect(midRun.reason).toMatch(/could not measure its memory/);
       delete seams.residentBytes;
+
+      if (process.platform === "linux") {
+        const peakSeams = service as unknown as {
+          peakResidentBytes?: (pid: number) => Promise<number | undefined>;
+        };
+        peakSeams.peakResidentBytes = async () => undefined;
+        const noPeak = await service.run("return true;", INPUT);
+        expect(noPeak.status).toBe("error");
+        expect(noPeak.reason).toMatch(/could not measure its memory/);
+        delete peakSeams.peakResidentBytes;
+      }
 
       expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
     } finally {

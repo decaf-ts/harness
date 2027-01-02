@@ -9,9 +9,11 @@
  * one V8 isolate per run: the isolate is the security boundary for user code, with its own heap
  * and no host objects, no `process`, `require`, `import`, `fetch`, module loader or file system.
  * Only a JSON string is passed into the isolate (never an ivm Reference or other host object) and
- * the answer comes back as a JSON string. The isolate is bounded to 64 MB, which counts oversized
- * `ArrayBuffer`s and typed arrays, and each script runs with a 2 s timeout; the parent kills the
- * child after 2 s wall time. On Linux the child runs inside Bubblewrap when the program is
+ * the answer comes back as a JSON string. The isolate heap limit (60 MB) bounds the JavaScript
+ * heap and typed-array allocations so user allocations stop at 64 MB; resizable `ArrayBuffer`
+ * and growable `SharedArrayBuffer` backing stores are not counted by it and are bounded by the
+ * memory actually used (resident), enforced by the host checks below. Each script runs with a
+ * 2 s timeout; the parent kills the child after 2 s wall time. On Linux the child runs inside Bubblewrap when the program is
  * available: read-only mounts of Node, its libraries and the sandbox package folder, a
  * PID/IPC/UTS/cgroup/user namespace view and a network namespace (`--unshare-net`),
  * with `prlimit --data=120 MB --nofile=64` and an unprivileged user namespace. When the network
@@ -22,10 +24,14 @@
  * runs as isolated-vm alone through `prlimit` on Linux. In every path the parent watches the
  * child's resident memory (baseline captured after readiness, before the code starts) and kills
  * it past the 64 MB budget a check may allocate; when that probe fails the run answers `error`
- * instead of running without the parent's bound. The child also reports its host-measured peak
- * resident memory after the check (`process.resourceUsage().maxRSS` against the pre-run RSS),
- * and the run answers `error` when that peak exceeds the 64 MB budget, so resizable
- * `ArrayBuffer`s and growable `SharedArrayBuffer`s are caught regardless of watchdog sampling.
+ * instead of running without the parent's bound. After printing its answer the child waits for
+ * standard input to end, so on Linux the parent reads its high-water resident memory (`VmHWM` in
+ * `/proc/<pid>/status`) before letting it exit and answers `error` when that peak exceeds the
+ * pre-run baseline by more than the 64 MB budget, independent of watchdog sampling; where the
+ * host cannot read `VmHWM` the child's own `process.resourceUsage().maxRSS` readings before and
+ * after the check are compared the same way. Resizable `ArrayBuffer` and growable
+ * `SharedArrayBuffer` pages the isolate limit does not count are caught this way; reserved
+ * untouched pages cost no RAM and are not counted.
  * `isolation()` reports only what a run proved: before the first run it answers
  * `{ bwrap: false, networkIsolated: false }`. Limits of door 1: 2 s wall time, 64 MB of memory
  * a check may allocate, 1 MB input, 4 kB reason. The `isolated-vm@6.2.0` and
@@ -156,26 +162,34 @@ function cutBytes(text: unknown, maxBytes: number): string {
   return out;
 }
 
-/** Turn the child's answer into the runner outcome of door 1. */
+/**
+ * Turn the child's answer into the runner outcome of door 1. `host` carries the parent's
+ * reading of the child's high-water resident memory (`VmHWM`) and the pre-run baseline, when the
+ * host can read it.
+ */
 function classifyResult(
   parsed: unknown,
-  baselineBytes: number | undefined
+  host: { baselineBytes?: number; peakBytes?: number } = {}
 ): CodeEvaluatorOutcome {
   if (!parsed || typeof parsed !== "object") {
     return { status: "error", reason: "The check produced no result" };
   }
   const answer = parsed as Record<string, any>;
   const memory = answer["memory"];
-  const measured =
+  const childMeasured =
     !!memory &&
     typeof memory === "object" &&
+    typeof memory["baselineBytes"] === "number" &&
     typeof memory["peakBytes"] === "number";
-  if (
-    measured &&
-    baselineBytes !== undefined &&
-    memory["peakBytes"] - baselineBytes >
-      PROMPT_STUDIO_CODE_MEMORY_MB * 1024 * 1024
-  ) {
+  const hostMeasured =
+    typeof host.baselineBytes === "number" && typeof host.peakBytes === "number";
+  const budget = PROMPT_STUDIO_CODE_MEMORY_MB * 1024 * 1024;
+  const growth = hostMeasured
+    ? host.peakBytes! - host.baselineBytes!
+    : childMeasured
+      ? memory["peakBytes"] - memory["baselineBytes"]
+      : undefined;
+  if (growth !== undefined && growth > budget) {
     return {
       status: "error",
       reason: `Code execution exceeded the ${PROMPT_STUDIO_CODE_MEMORY_MB} MB memory limit`,
@@ -194,7 +208,7 @@ function classifyResult(
       reason: cutBytes(message, PROMPT_STUDIO_CODE_REASON_BYTES),
     };
   }
-  if (!measured || baselineBytes === undefined) {
+  if (growth === undefined) {
     return {
       status: "error",
       reason: "The code sandbox could not measure its memory",
@@ -381,6 +395,18 @@ function readResidentBytes(pid: number): Promise<number | undefined> {
   });
 }
 
+/** High-water resident memory (VmHWM) of one Linux process in bytes, `undefined` elsewhere. */
+function readPeakResidentBytes(pid: number): Promise<number | undefined> {
+  if (process.platform !== "linux") return Promise.resolve(undefined);
+  try {
+    const status = readFileSync(`/proc/${pid}/status`, "utf8");
+    const match = /^VmHWM:\s+(\d+)/m.exec(status);
+    return Promise.resolve(match ? Number(match[1]) * 1024 : undefined);
+  } catch {
+    return Promise.resolve(undefined);
+  }
+}
+
 /**
  * @description Sandboxed runner of Prompt Studio code evaluators
  * @summary Registered as `harness-code-evaluator-runner`. {@link run} never throws: a check
@@ -491,6 +517,11 @@ export class CodeEvaluatorRunner extends Service {
     return readResidentBytes(pid);
   }
 
+  /** Peak resident memory (VmHWM) of one Linux process in bytes (test seam). */
+  protected peakResidentBytes(pid: number): Promise<number | undefined> {
+    return readPeakResidentBytes(pid);
+  }
+
   private isLinux(): boolean {
     return process.platform === "linux";
   }
@@ -582,8 +613,9 @@ export class CodeEvaluatorRunner extends Service {
    * `{ passed, score?, reason? }`. `true` or `{ passed: true }` is `passed`; `false` or
    * `{ passed: false }` is `failed`; a thrown error, another shape, a passed limit or a sandbox
    * that cannot start is `error`, with a reason cut to at most 4096 bytes. Memory is bounded in
-   * the whole child process (`prlimit --data` on Linux and the resident-memory watchdog), not
-   * only in the isolate. An input whose JSON text is over 1 MB answers `error` without starting
+   * the whole child process (`prlimit --data` on Linux, the resident-memory watchdog and the
+   * child's host-measured peak growth after the run), not only in the isolate. An input whose
+   * JSON text is over 1 MB answers `error` without starting
    * the sandbox. While the sandbox is not installed or its install failed the answer is `error`
    * with the reason; the code never runs in the server process.
    * @param {string} code - body of `function evaluate({ output, variables, sent })`.
@@ -829,6 +861,9 @@ export class CodeEvaluatorRunner extends Service {
       let ready = false;
       let baseline: number | undefined;
       let nodePid: number | undefined;
+      let answerText: string | undefined;
+      let hostPeakBytes: number | undefined;
+      let answerHandled = false;
       let watchdog: ReturnType<typeof setInterval> | undefined;
       let polling = false;
       let probeFailures = 0;
@@ -963,12 +998,44 @@ export class CodeEvaluatorRunner extends Service {
         }, WATCHDOG_INTERVAL_MS);
       };
 
+      /**
+       * The child prints its answer line and waits for standard input to end, so this process
+       * can read its high-water resident memory from `/proc` (`/proc/<pid>/status` `VmHWM`)
+       * before it exits and releases the isolate.
+       */
+      const finishAnswer = async (): Promise<void> => {
+        if (done) return;
+        if (this.isLinux()) {
+          const pid = nodePid;
+          const peak = pid === undefined ? undefined : await this.peakResidentBytes(pid);
+          if (done) return;
+          if (peak === undefined) {
+            if (pid !== undefined && !processEnded(pid)) {
+              this.killChild(child);
+              finishOutcome({
+                status: "error",
+                reason: "The code sandbox could not measure its memory",
+              });
+              return;
+            }
+          } else {
+            hostPeakBytes = peak;
+          }
+        }
+        try {
+          child.stdin?.end();
+        } catch {
+          // stdin was already closed
+        }
+      };
+
       child.on("error", (error) => {
         failStart(error.message);
       });
       child.stdout?.setEncoding("utf8");
       child.stderr?.setEncoding("utf8");
       child.stdout?.on("data", (chunk: string) => {
+        if (done) return;
         stdout += chunk;
         if (!ready && stdout.startsWith(CODE_EVALUATOR_READY)) {
           stdout = stdout.slice(CODE_EVALUATOR_READY.length);
@@ -978,6 +1045,13 @@ export class CodeEvaluatorRunner extends Service {
         if (stdout.length > 65536) {
           this.killChild(child);
           finishOutcome({ status: "error", reason: "The check result is too large" });
+          return;
+        }
+        const newline = stdout.indexOf("\n");
+        if (!answerHandled && newline >= 0) {
+          answerHandled = true;
+          answerText = stdout.slice(0, newline);
+          void finishAnswer();
         }
       });
       child.stderr?.on("data", (chunk: string) => {
@@ -990,10 +1064,15 @@ export class CodeEvaluatorRunner extends Service {
           stdout = stdout.slice(CODE_EVALUATOR_READY.length);
           ready = true;
         }
-        const text = stdout.trim();
+        const text = (answerText ?? stdout).trim();
         if (text) {
           try {
-            finishOutcome(classifyResult(JSON.parse(text), baseline));
+            finishOutcome(
+              classifyResult(JSON.parse(text), {
+                baselineBytes: baseline,
+                peakBytes: hostPeakBytes,
+              })
+            );
           } catch {
             finishOutcome({
               status: "error",
