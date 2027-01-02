@@ -3,7 +3,7 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { EventBus } from "../events/EventBus";
 import { HarnessError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
-import type { LlmToolDefinition } from "../llm/LlmService";
+import type { LlmToolDefinition } from "../llm/interfaces";
 import type { AgentRuleChoice } from "../../../shared/agents";
 
 /**

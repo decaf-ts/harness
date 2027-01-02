@@ -9,7 +9,7 @@ import type {
   ResolvedAgentHierarchyNode,
 } from "../hierarchy/types";
 import type { LlmSelector } from "../llm/LlmSelector";
-import type { LlmChunkHandler } from "../llm/LlmService";
+import type { LlmChunkHandler } from "../llm/types";
 import type { WorkspaceRegistry } from "../workspace/WorkspaceRegistry";
 import type { AgentRuntime } from "../../../shared/agents";
 

@@ -24,7 +24,7 @@ import type { PermissionPresetService } from "../../../src/backend/core/interact
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
-import type { LlmRequest } from "../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../src/backend/core/llm/interfaces";
 import { notifySessionLive } from "../../../src/backend/core/session/liveState";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { AgentConversationsController } from "../../../src/backend/server/controllers/agent-conversations.controller";

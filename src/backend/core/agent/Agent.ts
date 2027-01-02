@@ -1,5 +1,5 @@
 import type { LlmMessage } from "../../../shared/session/models";
-import type { LlmProvider } from "../llm/LlmService";
+import type { LlmProvider } from "../llm/types";
 import { HarnessError } from "../../../shared/errors";
 
 /**

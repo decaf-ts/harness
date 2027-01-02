@@ -6,12 +6,8 @@ import {
   gateOptionsOf,
   isApprovedGateDecision,
 } from "../../../shared/workflowGate";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-  LlmUsage,
-} from "../llm/LlmService";
+import type { LlmChunkHandler } from "../llm/types";
+import type { LlmRequest, LlmResponse, LlmUsage } from "../llm/interfaces";
 import {
   type BlockKind,
   type BranchLabel,

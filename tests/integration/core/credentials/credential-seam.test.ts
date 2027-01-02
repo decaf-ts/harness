@@ -2,10 +2,8 @@ import "reflect-metadata";
 import { inspect } from "node:util";
 import { CredentialResolver } from "@decaf-ts/integrations/secrets";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
-import {
-  LLM_STREAM_CHANNEL,
-  type LlmStreamChunk,
-} from "../../../../src/backend/core/llm/LlmService";
+import { LLM_STREAM_CHANNEL } from "../../../../src/backend/core/llm/constants";
+import { type LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import { LlmCredentialError } from "../../../../src/backend/core/credentials";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";

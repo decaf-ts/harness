@@ -5,11 +5,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AttachmentService } from "../../../../src/backend/core/attachment/AttachmentService";
 import { FsReadTool } from "../../../../src/backend/core/tools/builtin/fs.tool";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import {
   bootSubagentGraph,

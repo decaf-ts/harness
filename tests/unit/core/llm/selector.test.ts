@@ -2,14 +2,9 @@ import "reflect-metadata";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { ChatCompletionsLlmService, registerAdapters } from "../../../support/llm-adapters";
-import {
-  DEFAULT_LLM_TIMEOUT_MS,
-  MOCK_LLM_BASE_URL,
-  MOCK_LLM_MODEL,
-  resolveConfiguredLlmProvider,
-  resolveLlmConfig,
-  type LlmStreamChunk,
-} from "../../../../src/backend/core/llm/LlmService";
+import { DEFAULT_LLM_TIMEOUT_MS, MOCK_LLM_BASE_URL, MOCK_LLM_MODEL } from "../../../../src/backend/core/llm/constants";
+import { resolveConfiguredLlmProvider, resolveLlmConfig } from "../../../../src/backend/core/llm/config";
+import { type LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { LLM_MODEL_CATALOG } from "../../../../src/shared/llm/models";
 import { LLM_PROVIDER_CONTRIBUTION_KIND } from "../../../../src/shared/llm/decorators";

@@ -11,7 +11,7 @@ import { Service } from "@decaf-ts/core";
 import { agentCallNames } from "../../../src/shared/agents";
 import { withRemoteVisitor } from "@decaf-ts/harness-plugin-sdk/shared";
 import { unzipSync } from "fflate";
-import type { LlmRequest } from "../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../src/backend/core/llm/interfaces";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionExportService } from "../../../src/backend/server/services/SessionExportService";
 import { RoomsController } from "../../../src/backend/server/controllers/rooms.controller";

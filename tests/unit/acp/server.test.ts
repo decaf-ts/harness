@@ -7,7 +7,7 @@ import {
   submitReport,
 } from "../core/tools/support";
 import { EventBus } from "../../../src/backend/core/events/EventBus";
-import type { LlmStreamChunk } from "../../../src/backend/core/llm/LlmService";
+import type { LlmStreamChunk } from "../../../src/backend/core/llm/types";
 import type { HarnessSdkRuntime } from "../../../src/backend/sdk/server";
 import {
   JsonRpcLineTransport,

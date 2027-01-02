@@ -10,11 +10,8 @@ import {
   AgentLoopService,
   type LlmServiceLike,
 } from "../../../../src/backend/core/agent/AgentLoopService";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import { AttachmentService } from "../../../../src/backend/core/attachment/AttachmentService";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 

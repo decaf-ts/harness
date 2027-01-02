@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import type { LlmRequest, LlmToolDefinition } from "../llm/LlmService";
+import type { LlmRequest, LlmToolDefinition } from "../llm/interfaces";
 import type { TokenMeterRequestHeader } from "../../../shared/session/projections/interfaces";
 import { withoutProviderReplay } from "../../../shared/session/models";
 import { isSecretName, scrubSensitivePatterns } from "../llm/redaction";

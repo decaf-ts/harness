@@ -23,7 +23,7 @@ import {
 import { WORKFLOW_RUN_CHANNEL } from "../../../../src/backend/core/workflow/events";
 import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
-import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import { waitFor } from "../../../unit/core/tools/support";
 import { afterEach, describe, expect, it, vi } from "vitest";
 

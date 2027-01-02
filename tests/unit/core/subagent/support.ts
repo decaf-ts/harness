@@ -11,11 +11,8 @@ import {
 } from "../../../../src/backend/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import { SubagentService } from "../../../../src/backend/core/subagent/SubagentService";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 
 /**
  * Booted subagent seam graph shared by the unit and restart integration suites.

@@ -35,7 +35,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import WebSocketClient from "ws";
 import type { AgenticRunView } from "../../../src/backend/core/agentic/types";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
-import type { LlmOfflineResponse, LlmRequest } from "../../../src/backend/core/llm/LlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../src/backend/core/llm/interfaces";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { AgentProfileView } from "../../../src/backend/core/studio/types";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";

@@ -7,7 +7,7 @@ import { Service } from "@decaf-ts/core";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import type { TaskService } from "../../../../src/backend/core/task/TaskService";
 import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";

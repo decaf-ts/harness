@@ -11,7 +11,7 @@ import {
 import { NotFoundError } from "@decaf-ts/db-decorators";
 import type { LlmServiceLike } from "../agent/AgentLoopService";
 import type { WorkflowCostSink } from "../workflow/executor";
-import type { LlmRequest, LlmResponse } from "../llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../llm/interfaces";
 import type { LlmSelection } from "../ai/models";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import {

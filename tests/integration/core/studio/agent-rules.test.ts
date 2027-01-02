@@ -3,7 +3,7 @@ import { Service } from "@decaf-ts/core";
 import { AgentRulesService } from "../../../../src/backend/core/agent/AgentRulesService";
 import { AgentProfile, AgentProfileVersion } from "../../../../src/backend/core/studio/models";
 import { ModelService } from "@decaf-ts/core";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import {
   AGENT_ASK_USER_RULE_ID,
   AGENT_ASK_USER_RULE_TEXT,

@@ -3,10 +3,8 @@ import { createServer, type IncomingHttpHeaders, type Server, type ServerRespons
 import type { AddressInfo } from "node:net";
 import { inspect } from "node:util";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
-import {
-  LLM_STREAM_CHANNEL,
-  type LlmStreamChunk,
-} from "../../../../src/backend/core/llm/LlmService";
+import { LLM_STREAM_CHANNEL } from "../../../../src/backend/core/llm/constants";
+import { type LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";

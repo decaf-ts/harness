@@ -46,7 +46,7 @@ export type {
   TrackedConnection,
 } from "../core/account/AccountService";
 export type { LlmSelector } from "../core/llm/LlmSelector";
-export type { LlmStreamChunk } from "../core/llm/LlmService";
+export type { LlmStreamChunk } from "../core/llm/types";
 export type { SessionLogService } from "../core/session/SessionLogService";
 export type { SkillRegistryService } from "../core/skills/SkillRegistryService";
 export type { ToolRegistry } from "../core/tools/ToolRegistry";

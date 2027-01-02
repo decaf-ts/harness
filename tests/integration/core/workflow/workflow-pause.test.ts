@@ -2,7 +2,7 @@ import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { ModelService } from "@decaf-ts/core";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
-import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
 import type {
   WorkflowCostRowLike,

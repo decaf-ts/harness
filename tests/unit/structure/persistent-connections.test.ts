@@ -144,7 +144,7 @@ const OLD_SERVER_STREAMS = [
 /** Server files that name the media type and write no stream of ours. */
 const NOT_OUR_STREAMS = [
   // Reads the stream of an AI provider.
-  "src/backend/core/llm/LlmService.ts",
+  "src/backend/core/llm/ChatCompletionsClient.ts",
   // Keeps a passing event stream alive at the remote entry; it writes no stream of its own.
   "src/backend/server/remote/RemoteEntry.ts",
   // Names the media type to leave event streams uncompressed; it writes no stream of ours.

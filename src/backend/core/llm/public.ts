@@ -7,21 +7,23 @@
  * receives the module at runtime as `BundleContext.llmCore`, so there is one
  * credential resolver and one environment state.
  */
-export {
-  BaseLlmService,
-  buildOpenAiRequestBody,
-  ChatCompletionsClient,
-  LLM_STREAM_CHANNEL,
-  resolveLlmConfig,
-  type LlmChunkHandler,
-  type LlmClient,
-  type LlmClientStreamOptions,
-  type LlmProvider,
-  type LlmRequest,
-  type LlmResponse,
-  type LlmServiceConfig,
-  type LlmStreamChunk,
-} from "./LlmService";
+export { BaseLlmService } from "./LlmService";
+export { buildOpenAiRequestBody } from "./messages";
+export { ChatCompletionsClient } from "./ChatCompletionsClient";
+export { LLM_STREAM_CHANNEL } from "./constants";
+export { resolveLlmConfig } from "./config";
+export type {
+  LlmChunkHandler,
+  LlmProvider,
+  LlmStreamChunk,
+} from "./types";
+export type {
+  LlmClient,
+  LlmClientStreamOptions,
+  LlmRequest,
+  LlmResponse,
+  LlmServiceConfig,
+} from "./interfaces";
 export {
   LlmCallGate,
   type LlmCallCheck,

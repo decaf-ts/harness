@@ -8,8 +8,8 @@ import { chmodSync, existsSync, readFileSync } from "node:fs";
 import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
-import type { LlmOfflineResponse } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
+import type { LlmOfflineResponse } from "../../../../src/backend/core/llm/interfaces";
 import { waitFor, removeDir } from "../../unit/core/tools/support";
 import { request, resetHarnessProcessState, serverUrl } from "./server-support";
 import {

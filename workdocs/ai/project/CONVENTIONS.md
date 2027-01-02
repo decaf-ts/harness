@@ -31,7 +31,7 @@
 - All failures are BaseError subclasses from src/shared/errors.ts; never raw Error, never console.* (AGENTS.md Conventions)
 - decaf service pattern: every public/protected service method takes trailing contextual args and resolves { log, ctx } via logCtx(...); services use core @service(...); @injectable/@inject only for non-service values (AGENTS.md Binding decisions 7-8)
 - Durable session events are append-only; live notifications ride the EventBus; server republishes over SSE (AGENTS.md Conventions)
-- LLM keys: ${credential:...} references resolve per request scope via the secret store and fail closed when unresolved; provider base URLs are redacted in logs (redactUrl) (src/backend/core/llm/LlmService.ts:1641-1686, 1610-1614)
+- LLM keys: ${credential:...} references resolve per request scope via the secret store and fail closed when unresolved; provider base URLs are redacted in logs (redactUrl) (src/backend/core/llm/LlmService.ts; src/backend/core/llm/config.ts)
 
 ### 5. Testing Conventions
 

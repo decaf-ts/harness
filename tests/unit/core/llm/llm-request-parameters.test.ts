@@ -1,10 +1,8 @@
 import "reflect-metadata";
 import { describe, expect, it } from "vitest";
-import {
-  buildOpenAiRequestBody,
-  resolveLlmConfig,
-  type LlmRequest,
-} from "../../../../src/backend/core/llm/LlmService";
+import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/messages";
+import { resolveLlmConfig } from "../../../../src/backend/core/llm/config";
+import { type LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 
 const config = resolveLlmConfig("openai", { model: "gpt-test", apiKey: "key" });
 const messages: LlmRequest["messages"] = [

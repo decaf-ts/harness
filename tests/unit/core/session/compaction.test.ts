@@ -18,11 +18,8 @@ import {
   LlmServiceError,
   HarnessError,
 } from "../../../../src/shared/errors";
-import type {
-  LlmRequest,
-  LlmResponse,
-  LlmStreamChunk,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
+import type { LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { sessionEventTypes } from "../../../../src/shared/session/models";
 import { describe, it, expect, beforeEach, afterEach } from "vitest";

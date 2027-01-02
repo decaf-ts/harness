@@ -1,8 +1,6 @@
 import "reflect-metadata";
-import {
-  resolveLlmConfig,
-  type LlmServiceConfig,
-} from "../../../../src/backend/core/llm/LlmService";
+import { resolveLlmConfig } from "../../../../src/backend/core/llm/config";
+import { type LlmServiceConfig } from "../../../../src/backend/core/llm/interfaces";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import {
   LlmCredentialError,

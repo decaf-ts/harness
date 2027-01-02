@@ -9,10 +9,7 @@ import { HarnessFilesystemAdapter } from "../../../../src/backend/core/persisten
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type {
-  LlmOfflineResponse,
-  LlmRequest,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import type { AgentProfileService } from "../../../../src/backend/core/studio/AgentProfileService";

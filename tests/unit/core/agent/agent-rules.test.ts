@@ -16,7 +16,7 @@ import {
   agentRulesSectionText,
 } from "../../../../src/backend/core/agent/agentRulesSection";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import {
   AGENT_ASK_USER_RULE_ID,

@@ -1,4 +1,4 @@
-import type { LlmToolDefinition } from "../llm/LlmService";
+import type { LlmToolDefinition } from "../llm/interfaces";
 
 /**
  * Precedence tier of an instruction file.

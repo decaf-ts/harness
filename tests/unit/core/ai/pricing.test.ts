@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { ValidationError } from "@decaf-ts/db-decorators";
-import type { LlmUsage } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmUsage } from "../../../../src/backend/core/llm/interfaces";
 import {
   BUILTIN_MODEL_PRICING,
   computeCost,

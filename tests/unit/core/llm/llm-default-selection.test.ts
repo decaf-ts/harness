@@ -6,10 +6,8 @@ import {
   submitReport,
 } from "../tools/support";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
-import {
-  MOCK_LLM_MODEL,
-  resolveConfiguredLlmProvider,
-} from "../../../../src/backend/core/llm/LlmService";
+import { MOCK_LLM_MODEL } from "../../../../src/backend/core/llm/constants";
+import { resolveConfiguredLlmProvider } from "../../../../src/backend/core/llm/config";
 import { Injectables } from "@decaf-ts/injectable-decorators";
 import { describe, beforeAll, afterAll, vi } from "vitest";
 
@@ -272,7 +270,7 @@ describe("LlmSelector: default model selection and fallback", () => {
             "../../../../src/backend/core/llm/LlmSelector"
           );
           const { resolveConfiguredLlmProvider: isolatedResolve } = await import(
-            "../../../../src/backend/core/llm/LlmService"
+            "../../../../src/backend/core/llm/config"
           );
           const selector = new IsolatedSelector();
           report.assertToBe(

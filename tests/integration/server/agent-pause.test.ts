@@ -22,7 +22,7 @@ import { ScheduleService } from "../../../src/backend/core/schedule/ScheduleServ
 import type { GoalService } from "../../../src/backend/core/goal/GoalService";
 import type { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";
-import type { LlmRequest } from "../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../src/backend/core/llm/interfaces";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { SessionEvent } from "../../../src/shared/session/models";

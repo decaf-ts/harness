@@ -7,7 +7,7 @@ import { Service } from "@decaf-ts/core";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import type { AgenticRunView } from "../../../../src/backend/core/agentic/types";
 import {
   AGENTIC_RUN_END_EVENT,

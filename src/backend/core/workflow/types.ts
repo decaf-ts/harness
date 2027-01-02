@@ -1,4 +1,4 @@
-import type { LlmUsage } from "../llm/LlmService";
+import type { LlmUsage } from "../llm/interfaces";
 import type { WorkflowTrigger } from "./triggers";
 
 /**

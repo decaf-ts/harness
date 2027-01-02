@@ -214,7 +214,7 @@ describe("the composer's model reaches the turn", () => {
     ).body;
     expect(listed.find((entry) => entry.id === "deepseek")?.efforts).toEqual(["high", "max"]);
     expect(listed.find((entry) => entry.id === "custom")?.efforts).toBeUndefined();
-    const { buildOpenAiRequestBody } = await import("../../../src/backend/core/llm/LlmService");
+    const { buildOpenAiRequestBody } = await import("../../../src/backend/core/llm/messages");
     expect(
       buildOpenAiRequestBody(
         { provider: "openai", model: "gpt-5" } as never,

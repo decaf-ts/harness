@@ -1,15 +1,11 @@
 import "reflect-metadata";
 import { service, type MaybeContextualArg } from "@decaf-ts/core";
-import {
-  BaseLlmService,
-  MOCK_LLM_MODEL,
-  MockLlmClient,
-  resolveLlmConfig,
-  type LlmClient,
-  type LlmOfflineResponse,
-  type LlmProvider,
-  type LlmServiceConfig,
-} from "./LlmService";
+import { BaseLlmService } from "./LlmService";
+import { MOCK_LLM_MODEL } from "./constants";
+import { MockLlmClient } from "./MockLlmClient";
+import { resolveLlmConfig } from "./config";
+import { type LlmClient, type LlmOfflineResponse, type LlmServiceConfig } from "./interfaces";
+import { type LlmProvider } from "./types";
 import { LlmServiceError } from "../../../shared/errors";
 import { withHarnessContext } from "../context";
 

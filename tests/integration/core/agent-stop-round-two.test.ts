@@ -7,12 +7,8 @@ import { EventBus } from "../../../src/backend/core/events/EventBus";
 import { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { CostService } from "../../../src/backend/core/cost/CostService";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-  LlmUsage,
-} from "../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse, LlmUsage } from "../../../src/backend/core/llm/interfaces";
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { latestTurnState } from "../../../src/backend/core/session/turnTracking";
 import { projectSessionTurns } from "../../../src/shared/session/projections/turns";

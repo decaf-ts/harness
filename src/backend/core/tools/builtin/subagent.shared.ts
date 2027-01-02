@@ -4,7 +4,7 @@ import type {
   LlmServiceLike,
 } from "../../agent/AgentLoopService";
 import { HarnessError } from "../../../../shared/errors";
-import type { LlmResponse } from "../../llm/LlmService";
+import type { LlmResponse } from "../../llm/interfaces";
 import type { SubagentService } from "../../subagent/SubagentService";
 import type {
   SubagentChildRecord,

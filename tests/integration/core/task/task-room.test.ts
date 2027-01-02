@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { Service } from "@decaf-ts/core";
 import { DEFAULT_ENABLED_PLUGINS } from "../../../../src/backend/core/config";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import type { AgentHierarchyService } from "../../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";

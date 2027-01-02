@@ -1,12 +1,9 @@
 import "reflect-metadata";
 import { describe, it, expect } from "vitest";
-import {
-  buildOpenAiRequestBody,
-  parseOpenAiFrame,
-  responseFromStream,
-  type LlmUsage,
-} from "../../../../src/backend/core/llm/LlmService";
-import { resolveLlmConfig } from "../../../../src/backend/core/llm/LlmService";
+import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/messages";
+import { parseOpenAiFrame, responseFromStream } from "../../../../src/backend/core/llm/stream";
+import { type LlmUsage } from "../../../../src/backend/core/llm/interfaces";
+import { resolveLlmConfig } from "../../../../src/backend/core/llm/config";
 
 const config = resolveLlmConfig("openai", { model: "gpt-5", apiKey: "key" });
 

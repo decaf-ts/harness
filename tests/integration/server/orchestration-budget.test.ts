@@ -20,7 +20,7 @@ import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import type { CostService } from "../../../src/backend/core/cost/CostService";
 import type { AgentHierarchyService } from "../../../src/backend/core/hierarchy/AgentHierarchyService";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
-import type { LlmRequest } from "../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../src/backend/core/llm/interfaces";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { ProjectService } from "../../../src/backend/core/project/ProjectService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";

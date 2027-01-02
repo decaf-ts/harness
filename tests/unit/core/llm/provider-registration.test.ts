@@ -1,13 +1,10 @@
 import "reflect-metadata";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
-import {
-  BaseLlmService,
-  ChatCompletionsClient,
-  resolveLlmConfig,
-  type LlmClient,
-  type LlmServiceConfig,
-  type LlmStreamChunk,
-} from "../../../../src/backend/core/llm/LlmService";
+import { BaseLlmService } from "../../../../src/backend/core/llm/LlmService";
+import { ChatCompletionsClient } from "../../../../src/backend/core/llm/ChatCompletionsClient";
+import { resolveLlmConfig } from "../../../../src/backend/core/llm/config";
+import { type LlmClient, type LlmServiceConfig } from "../../../../src/backend/core/llm/interfaces";
+import { type LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import type {
   LlmProviderContribution,

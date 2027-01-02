@@ -25,7 +25,6 @@ const LONG_FILES = [
   "plugins/workspaces/src/ui/services/session-list.store.ts",
   "src/backend/core/agent/AgentLoopService.ts",
   "src/backend/core/agentic/AgenticRunService.ts",
-  "src/backend/core/llm/LlmService.ts",
   "src/backend/core/schedule/ScheduleService.ts",
   "src/backend/core/session/SessionLogService.ts",
   "src/backend/core/studio/AgentProfileService.ts",

@@ -23,7 +23,7 @@ import { bootHarnessFromLib, libService } from "./terminal-server-support";
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmOfflineResponse, LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import { afterAll, describe, expect, it, vi } from "vitest";
 
 const AGENTS = "@decaf-ts/harness-agents";

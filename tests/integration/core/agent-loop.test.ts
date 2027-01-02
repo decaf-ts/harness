@@ -15,13 +15,9 @@ import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
-import {
-  LLM_STREAM_CHANNEL,
-  type LlmChunkHandler,
-  type LlmRequest,
-  type LlmResponse,
-  type LlmStreamChunk,
-} from "../../../src/backend/core/llm/LlmService";
+import { LLM_STREAM_CHANNEL } from "../../../src/backend/core/llm/constants";
+import { type LlmChunkHandler, type LlmStreamChunk } from "../../../src/backend/core/llm/types";
+import { type LlmRequest, type LlmResponse } from "../../../src/backend/core/llm/interfaces";
 import {
   type LlmServiceLike,
 } from "../../../src/backend/core/agent/AgentLoopService";

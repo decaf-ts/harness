@@ -9,7 +9,7 @@ import type {
   AgentTurnOptions,
   LlmServiceLike,
 } from "../agent/AgentLoopService";
-import type { LlmResponse } from "../llm/LlmService";
+import type { LlmResponse } from "../llm/interfaces";
 import type { Session } from "../../../shared/session/models";
 import type { AgentRuntime } from "../../../shared/agents";
 import type { AgentProfileService } from "../studio/AgentProfileService";

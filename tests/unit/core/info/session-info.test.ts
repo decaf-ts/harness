@@ -25,10 +25,7 @@ import { registerContextLoaders } from "../../../../src/backend/core/context/wir
 import { conversationInstructionLoader } from "../../../../src/backend/core/context/instructions";
 import { realTarget } from "../../../../src/backend/core/tools/FileSystemService";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
-import type {
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import {
   HarnessJobService,
   type JobModuleLoader,

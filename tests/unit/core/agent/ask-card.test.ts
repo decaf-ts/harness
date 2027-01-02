@@ -13,7 +13,7 @@ import {
   type LlmServiceLike,
 } from "../../../../src/backend/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import {
   Tool,
   type ToolExecutionContext,

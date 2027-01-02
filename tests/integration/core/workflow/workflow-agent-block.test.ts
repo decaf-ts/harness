@@ -12,7 +12,7 @@ import {
 import type { EventBus } from "../../../../src/backend/core/events/EventBus";
 import type { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import type { AgentProfileView } from "../../../../src/backend/core/studio/types";
 import type { WorkflowService } from "../../../../src/backend/core/workflow/WorkflowService";
 import { AGENTIC_RUN_START_EVENT } from "../../../../src/backend/core/agentic/events";

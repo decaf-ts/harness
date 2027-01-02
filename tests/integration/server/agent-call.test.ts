@@ -5,18 +5,11 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Service, type MaybeContextualArg } from "@decaf-ts/core";
 import { itReportsOnFailure } from "@decaf-ts/for-testing";
-import {
-  BaseLlmService,
-  MockLlmClient,
-  resolveLlmConfig,
-  type LlmChunkHandler,
-  type LlmClient,
-  type LlmClientStreamOptions,
-  type LlmOfflineResponse,
-  type LlmRequest,
-  type LlmResponse,
-  type LlmServiceConfig,
-} from "../../../src/backend/core/llm/LlmService";
+import { BaseLlmService } from "../../../src/backend/core/llm/LlmService";
+import { MockLlmClient } from "../../../src/backend/core/llm/MockLlmClient";
+import { resolveLlmConfig } from "../../../src/backend/core/llm/config";
+import { type LlmChunkHandler } from "../../../src/backend/core/llm/types";
+import { type LlmClient, type LlmClientStreamOptions, type LlmOfflineResponse, type LlmRequest, type LlmResponse, type LlmServiceConfig } from "../../../src/backend/core/llm/interfaces";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
 import type { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
 import type { EventBus } from "../../../src/backend/core/events/EventBus";

@@ -24,7 +24,7 @@ import {
 } from "../agentic/events";
 import type { AgenticRunView } from "../agentic/types";
 import { LLM_FALLBACK_EVENT_TYPE } from "../ai/routing/LlmRoutingService";
-import { LLM_STREAM_CHANNEL } from "../llm/LlmService";
+import { LLM_STREAM_CHANNEL } from "../llm/constants";
 import { coreProviderOwnTools } from "../llm/providerOwnTools";
 import { withHarnessContext } from "../context";
 import {

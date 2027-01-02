@@ -5,21 +5,11 @@ import {
   type ContextualArgs,
   type MaybeContextualArg,
 } from "@decaf-ts/core";
-import {
-  BaseLlmService,
-  MOCK_LLM_BASE_URL,
-  MOCK_LLM_MODEL,
-  findLlmConfig,
-  resolveConfiguredLlmProvider,
-  resolveLlmConfig,
-  sameAddress,
-  type LlmChunkHandler,
-  type LlmClient,
-  type LlmProvider,
-  type LlmRequest,
-  type LlmResponse,
-  type LlmServiceConfig,
-} from "./LlmService";
+import { BaseLlmService } from "./LlmService";
+import { MOCK_LLM_BASE_URL, MOCK_LLM_MODEL } from "./constants";
+import { findLlmConfig, resolveConfiguredLlmProvider, resolveLlmConfig, sameAddress } from "./config";
+import { type LlmChunkHandler, type LlmProvider } from "./types";
+import { type LlmClient, type LlmRequest, type LlmResponse, type LlmServiceConfig } from "./interfaces";
 import { MockLlmService } from "./MockLlmService";
 import { HarnessError, LlmServiceError } from "../../../shared/errors";
 import { REASONING_EFFORTS } from "../../../shared/llm/models";

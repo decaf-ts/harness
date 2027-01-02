@@ -6,7 +6,7 @@
  * ending the turn, and extracts the question sentence for the fallback card when
  * the forced step delivers no valid call.
  */
-import type { LlmFinishReason } from "../llm/LlmService";
+import type { LlmFinishReason } from "../llm/types";
 import { ASK_USER_TOOL_NAME } from "../interaction/tools";
 
 const FENCE = /^\s*(```|~~~)/;

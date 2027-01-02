@@ -14,10 +14,7 @@ import {
   AgentLoopService,
   type LlmServiceLike,
 } from "../../../src/backend/core/agent/AgentLoopService";
-import type {
-  LlmRequest,
-  LlmResponse,
-} from "../../../src/backend/core/llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../../../src/backend/core/llm/interfaces";
 import {
   LLM_FALLBACK_CHANNEL,
   LLM_FALLBACK_EVENT_TYPE,

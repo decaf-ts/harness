@@ -1,4 +1,4 @@
-import type { LlmUsage } from "../llm/LlmService";
+import type { LlmUsage } from "../llm/interfaces";
 import { ValidationError } from "@decaf-ts/db-decorators";
 import type { CostComputation, LlmTokenPrice } from "./models";
 

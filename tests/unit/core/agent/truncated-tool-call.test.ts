@@ -4,7 +4,7 @@ import { Adapter } from "@decaf-ts/core";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
-import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/LlmService";
+import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/messages";
 import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterService";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { Tool, type ToolOutput } from "../../../../src/backend/core/tools/Tool";

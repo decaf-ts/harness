@@ -1,6 +1,6 @@
 import type { MaybeContextualArg } from "@decaf-ts/core";
 import { SESSION_EVENT_CHANNEL } from "../../core/events/EventBus";
-import { LLM_STREAM_CHANNEL } from "../../core/llm/LlmService";
+import { LLM_STREAM_CHANNEL } from "../../core/llm/constants";
 import type { SessionLogService } from "../../core/session/SessionLogService";
 import { withoutProviderReplay } from "../../../shared/session/models";
 import { SESSION_UPDATES } from "../../../shared/session/info";

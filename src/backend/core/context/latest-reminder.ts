@@ -1,4 +1,4 @@
-import type { LlmRequest } from "../llm/LlmService";
+import type { LlmRequest } from "../llm/interfaces";
 import type { LlmMessage } from "../../../shared/session/models";
 import {
   sessionEventTypes,

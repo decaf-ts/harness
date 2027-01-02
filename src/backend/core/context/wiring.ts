@@ -7,7 +7,7 @@ import {
   type SystemPromptService,
 } from "../prompt/SystemPromptService";
 import type { SessionLogService } from "../session/SessionLogService";
-import type { LlmRequest } from "../llm/LlmService";
+import type { LlmRequest } from "../llm/interfaces";
 import {
   FileReferenceLoader,
 } from "./file-references";

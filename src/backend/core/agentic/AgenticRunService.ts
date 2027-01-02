@@ -34,8 +34,8 @@ import {
 } from "../events/EventBus";
 import { HarnessError, SessionNotFoundError } from "../../../shared/errors";
 import type { LlmSelector } from "../llm/LlmSelector";
-import type { LlmRequest, LlmResponse } from "../llm/LlmService";
-import type { LlmChunkHandler } from "../llm/LlmService";
+import type { LlmRequest, LlmResponse } from "../llm/interfaces";
+import type { LlmChunkHandler } from "../llm/types";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent, LlmMessage } from "../../../shared/session/models";
 import { usageTokens } from "../../../shared/session/projections/tokens";
@@ -57,7 +57,7 @@ import {
 } from "../subagent/types";
 import type { ToolRegistry } from "../tools/ToolRegistry";
 import type { PermissionPresetService } from "../interaction/PermissionPresetService";
-import type { LlmUsage } from "../llm/LlmService";
+import type { LlmUsage } from "../llm/interfaces";
 import {
   AgentDelegateTool,
   type AgenticDelegateOutcome,

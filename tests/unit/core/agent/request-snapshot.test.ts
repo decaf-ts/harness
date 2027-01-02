@@ -5,7 +5,7 @@ import {
   REQUEST_SNAPSHOT_MAX_STRING_CHARS,
   buildRequestHeaderPayload,
 } from "../../../../src/backend/core/agent/requestSnapshot";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import { describe, it, expect, vi } from "vitest";
 
 function sha256(value: string): string {

@@ -1,5 +1,6 @@
 import "reflect-metadata";
-import { parseOpenAiFrame, type LlmUsage } from "../../../../src/backend/core/llm/LlmService";
+import { parseOpenAiFrame } from "../../../../src/backend/core/llm/stream";
+import { type LlmUsage } from "../../../../src/backend/core/llm/interfaces";
 import { pressureFromUsage } from "../../../../src/shared/session/projections/tokens";
 import { describe, it, expect } from "vitest";
 

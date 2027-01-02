@@ -16,7 +16,7 @@ import {
   reportObjects,
   setReporter,
 } from "@decaf-ts/for-testing";
-import type { LlmRequest } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmRequest } from "../../../../src/backend/core/llm/interfaces";
 import { afterEach, beforeEach, describe, vi } from "vitest";
 
 const PROVIDER = "deepseek";

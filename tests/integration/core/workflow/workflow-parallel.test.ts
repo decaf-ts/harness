@@ -1,11 +1,8 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import type { LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import { WorkflowRunError } from "../../../../src/backend/core/workflow/errors";
 import type { WorkflowDocument } from "../../../../src/backend/core/workflow/types";
 import { removeDir, tempDir } from "../../../unit/core/tools/support";

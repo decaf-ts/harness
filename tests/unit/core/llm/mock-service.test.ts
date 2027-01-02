@@ -1,6 +1,6 @@
 import "reflect-metadata";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
-import type { LlmStreamChunk } from "../../../../src/backend/core/llm/LlmService";
+import type { LlmStreamChunk } from "../../../../src/backend/core/llm/types";
 import { LlmServiceError } from "../../../../src/shared/errors";
 import { captureRejection } from "../helpers";
 import { describe, it, expect } from "vitest";

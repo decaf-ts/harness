@@ -12,14 +12,10 @@ import { SessionLogService } from "../../../src/backend/core/session/SessionLogS
 import type { LlmMessage } from "../../../src/shared/session/models";
 import { ToolRegistry } from "../../../src/backend/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../src/backend/core/agent/AgentLoopService";
-import {
-  BaseLlmService,
-  MockLlmClient,
-  resolveLlmConfig,
-  type LlmClient,
-  type LlmOfflineResponse,
-  type LlmServiceConfig,
-} from "../../../src/backend/core/llm/LlmService";
+import { BaseLlmService } from "../../../src/backend/core/llm/LlmService";
+import { MockLlmClient } from "../../../src/backend/core/llm/MockLlmClient";
+import { resolveLlmConfig } from "../../../src/backend/core/llm/config";
+import { type LlmClient, type LlmOfflineResponse, type LlmServiceConfig } from "../../../src/backend/core/llm/interfaces";
 import type { LlmModelProviderDescriptor } from "../../../src/backend/core/ai/models";
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { EchoTool } from "./fixtures/echo.tool";

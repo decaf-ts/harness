@@ -57,17 +57,8 @@ import {
   type AgentRuntime,
 } from "../../../shared/agents";
 import { SKILL_TOOL_NAME } from "../tools/builtin/skill.tool";
-import type {
-  LlmChunkHandler,
-  LlmFinishReason,
-  LlmReasoningRequest,
-  LlmRequest,
-  LlmResponse,
-  LlmServiceConfig,
-  LlmStreamChunk,
-  LlmToolCall,
-  LlmUsage,
-} from "../llm/LlmService";
+import type { LlmChunkHandler, LlmFinishReason, LlmStreamChunk } from "../llm/types";
+import type { LlmReasoningRequest, LlmRequest, LlmResponse, LlmServiceConfig, LlmToolCall, LlmUsage } from "../llm/interfaces";
 import type { LlmCredentialScope } from "../credentials";
 import {
   ToolRegistry,

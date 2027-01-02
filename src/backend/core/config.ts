@@ -2,10 +2,9 @@ import "reflect-metadata";
 import { homedir } from "node:os";
 import { isAbsolute, join, resolve } from "node:path";
 import { Environment } from "@decaf-ts/logging";
-import {
-  DEFAULT_LLM_TIMEOUT_MS,
-  type LlmProvider,
-} from "./llm/LlmService";
+import { DEFAULT_LLM_TIMEOUT_MS } from "./llm/constants";
+import { type LlmProvider } from "./llm/types";
+import "./llm/config"; // accumulates `LlmEnvironment` on the shared Environment singleton before this module does
 import { HarnessError } from "../../shared/errors";
 import {
   isToolGuardMode,

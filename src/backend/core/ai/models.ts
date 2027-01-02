@@ -1,4 +1,4 @@
-import type { LlmUsage } from "../llm/LlmService";
+import type { LlmUsage } from "../llm/interfaces";
 
 /**
  * @description Contribution kinds a plugin may expose to the AI surface

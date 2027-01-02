@@ -7,11 +7,8 @@ import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { Tool, type ToolExecutionContext, type ToolOutput } from "../../../../src/backend/core/tools/Tool";
 import { AgentLoopService, type LlmServiceLike } from "../../../../src/backend/core/agent/AgentLoopService";
 import { LlmSelector } from "../../../../src/backend/core/llm/LlmSelector";
-import type {
-  LlmChunkHandler,
-  LlmRequest,
-  LlmResponse,
-} from "../../../../src/backend/core/llm/LlmService";
+import type { LlmChunkHandler } from "../../../../src/backend/core/llm/types";
+import type { LlmRequest, LlmResponse } from "../../../../src/backend/core/llm/interfaces";
 import type { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { GoalService } from "../../../../src/backend/core/goal/GoalService";
 import { GoalRoundDriverService } from "../../../../src/backend/core/goal/GoalRoundDriverService";

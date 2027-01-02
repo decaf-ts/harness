@@ -53,7 +53,7 @@ import {
  */
 export { withHarnessContext } from "../core/context";
 export { endCommandsOnSignal };
-export type { LlmStreamChunk } from "../core/llm/LlmService";
+export type { LlmStreamChunk } from "../core/llm/types";
 
 /**
  * @description Durable event type recording the preset chosen for an SDK session

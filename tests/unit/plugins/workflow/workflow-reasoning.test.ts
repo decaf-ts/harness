@@ -1,10 +1,7 @@
 import "reflect-metadata";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
-import {
-  buildOpenAiRequestBody,
-  type LlmRequest,
-  type LlmServiceConfig,
-} from "../../../../src/backend/core/llm/LlmService";
+import { buildOpenAiRequestBody } from "../../../../src/backend/core/llm/messages";
+import { type LlmRequest, type LlmServiceConfig } from "../../../../src/backend/core/llm/interfaces";
 import {
   WORKFLOW_REASONING_EFFORT_EVENT,
   WorkflowReasoningService,

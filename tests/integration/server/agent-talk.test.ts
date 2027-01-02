@@ -23,12 +23,8 @@ import type { EventBus } from "../../../src/backend/core/events/EventBus";
 import { DEVICE_APPROVAL_WAIT_MESSAGE } from "../../../src/backend/core/interaction/PermissionPresetService";
 import { DEVICE_FULL_SESSION_WRITE_MESSAGE } from "../../../src/backend/core/interaction/device-session-write";
 import type { LlmSelector } from "../../../src/backend/core/llm/LlmSelector";
-import {
-  MockLlmClient,
-  type LlmOfflineResponse,
-  type LlmRequest,
-  type LlmServiceConfig,
-} from "../../../src/backend/core/llm/LlmService";
+import { MockLlmClient } from "../../../src/backend/core/llm/MockLlmClient";
+import { type LlmOfflineResponse, type LlmRequest, type LlmServiceConfig } from "../../../src/backend/core/llm/interfaces";
 import type { MockLlmService } from "../../../src/backend/core/llm/MockLlmService";
 import type { SessionLogService } from "../../../src/backend/core/session/SessionLogService";
 import { SESSION_LIVE_CHANNEL } from "../../../src/backend/core/session/liveState";
