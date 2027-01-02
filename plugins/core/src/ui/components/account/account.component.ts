@@ -31,7 +31,12 @@ import {
   mergeTheme,
 } from "@decaf-ts/for-angular";
 import { harnessErrorMessage } from "../../api/errors";
-import { changeAccountPassword, createAccount, signOutAccount } from "../../handlers/account.handler";
+import {
+  changeAccountPassword,
+  createAccount,
+  generateAccountToken,
+  signOutAccount,
+} from "../../handlers/account.handler";
 import { checkAccountPassword, checkAccountUsername } from "../../helpers/account-rules";
 import { DcfHarnessAuthService } from "../../services/auth.service";
 import { harnessAccountTheme } from "./theme";
@@ -97,6 +102,16 @@ export class DcfHarnessAccountComponent implements OnInit {
   protected readonly username = computed(() => this.answer()?.username ?? "");
   /** Whether a request of the block works. */
   protected readonly busy = signal(false);
+  /** Account token shown once after creating the account or generating a new one. */
+  protected readonly revealedToken = signal<string | null>(null);
+  /** Whether the last copy of the token worked. */
+  protected readonly copied = signal(false);
+  /** Label key of the generate-token button: a new token, or the first one. */
+  protected readonly generateTokenLabel = computed(() =>
+    this.answer()?.accountToken
+      ? "settings.general.account.regenerateToken"
+      : "settings.general.account.generateToken"
+  );
 
   /** Fields of the create-account form. */
   protected readonly createUsername = signal("");
@@ -223,13 +238,54 @@ export class DcfHarnessAccountComponent implements OnInit {
     if (usernameProblem || passwordProblems.password || passwordProblems.confirm) return;
     this.busy.set(true);
     try {
-      await createAccount(this.injector, username, password);
+      const token = await createAccount(this.injector, username, password);
       await this.auth.refresh().catch(() => undefined);
       this.resetCreate();
+      if (token) {
+        this.revealedToken.set(token);
+        this.copied.set(false);
+      }
     } catch (error: unknown) {
       this.applyError(error);
     } finally {
       this.busy.set(false);
+    }
+  }
+
+  /**
+   * @description Generate a new account token: shows it once and asks the state again
+   * @return {Promise<void>} resolves when the request ended.
+   * @method
+   */
+  async generateToken(): Promise<void> {
+    if (this.busy()) return;
+    this.formError.set(null);
+    this.busy.set(true);
+    try {
+      const token = await generateAccountToken(this.injector);
+      this.revealedToken.set(token);
+      this.copied.set(false);
+      await this.auth.refresh().catch(() => undefined);
+    } catch (error: unknown) {
+      this.applyError(error);
+    } finally {
+      this.busy.set(false);
+    }
+  }
+
+  /**
+   * @description Copy the token shown once to the clipboard
+   * @return {Promise<void>} resolves after the copy attempt.
+   * @method
+   */
+  async copyToken(): Promise<void> {
+    const token = this.revealedToken();
+    if (!token) return;
+    try {
+      await navigator.clipboard.writeText(token);
+      this.copied.set(true);
+    } catch {
+      this.copied.set(false);
     }
   }
 

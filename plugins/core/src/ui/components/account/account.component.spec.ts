@@ -18,7 +18,7 @@ import {
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { of, throwError } from "rxjs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import pt from "../../i18n/pt.json";
 import { DcfHarnessAccountComponent } from "./account.component";
@@ -31,11 +31,21 @@ const translations = (catalogue: typeof en) => ({
 interface Api {
   authSession: ReturnType<typeof vi.fn>;
   createAccount: ReturnType<typeof vi.fn>;
+  generateAccountToken: ReturnType<typeof vi.fn>;
   changePassword: ReturnType<typeof vi.fn>;
   logout: ReturnType<typeof vi.fn>;
 }
 
 let fixture: ComponentFixture<DcfHarnessAccountComponent> | undefined;
+let clipboardWrite: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  clipboardWrite = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: clipboardWrite },
+    configurable: true,
+  });
+});
 
 afterEach(() => {
   fixture?.destroy();
@@ -62,7 +72,8 @@ async function open(session: () => HarnessAuthSessionView): Promise<{
 }> {
   const api: Api = {
     authSession: vi.fn(() => of(session())),
-    createAccount: vi.fn(() => of({ username: "owner" })),
+    createAccount: vi.fn(() => of({ username: "owner", token: "created-token-9" })),
+    generateAccountToken: vi.fn(() => of({ token: "generated-token-9" })),
     changePassword: vi.fn(() => of({ username: "owner" })),
     logout: vi.fn(() => of({ signedOut: true })),
   };
@@ -166,6 +177,59 @@ describe("account block [C28]", () => {
     expect(app.token.clear).toHaveBeenCalled();
     expect(find(root, '[data-testid="account-create-form"]')).toBeNull();
     expect(find(root, '[data-testid="account-password-form"]')).not.toBeNull();
+    expect(find(root, '[data-testid="account-token-value"]')?.textContent?.trim()).toBe(
+      "created-token-9"
+    );
+    click(root, "account-token-copy");
+    await until(() => expect(clipboardWrite).toHaveBeenCalledWith("created-token-9"));
+    await until(() =>
+      expect(find(root, '[data-testid="account-token-copied"]')?.textContent?.trim()).toBe("Copied")
+    );
+  });
+
+  it("[C7] offers the token button to a signed-in account and shows a new token once with a copy button", async () => {
+    let session: HarnessAuthSessionView = {
+      admitted: true,
+      account: true,
+      session: true,
+      token: false,
+      limited: false,
+      username: "owner",
+      accountToken: false,
+    };
+    const { root, api } = await open(() => session);
+    await until(() =>
+      expect(find(root, '[data-testid="account-generate-token"]')?.textContent?.trim()).toBe(
+        "Generate token"
+      )
+    );
+    expect(find(root, '[data-testid="account-token-panel"]')).toBeNull();
+
+    api.generateAccountToken.mockReturnValueOnce(of({ token: "first-token-9" }));
+    session = { ...session, accountToken: true };
+    click(root, "account-generate-token");
+    await until(() => expect(api.generateAccountToken).toHaveBeenCalledTimes(1));
+    await until(() =>
+      expect(find(root, '[data-testid="account-token-value"]')?.textContent?.trim()).toBe(
+        "first-token-9"
+      )
+    );
+    await until(() =>
+      expect(find(root, '[data-testid="account-generate-token"]')?.textContent?.trim()).toBe(
+        "Generate new token"
+      )
+    );
+
+    api.generateAccountToken.mockReturnValueOnce(of({ token: "second-token-9" }));
+    click(root, "account-generate-token");
+    await until(() => expect(api.generateAccountToken).toHaveBeenCalledTimes(2));
+    await until(() =>
+      expect(find(root, '[data-testid="account-token-value"]')?.textContent?.trim()).toBe(
+        "second-token-9"
+      )
+    );
+    click(root, "account-token-copy");
+    await until(() => expect(clipboardWrite).toHaveBeenCalledWith("second-token-9"));
   });
 
   it("[C28] changes the password and signs out when an account exists", async () => {
@@ -253,7 +317,10 @@ describe("account block [C28]", () => {
     );
     expect(find(root, '[data-testid="account-create-form"]')).toBeNull();
     expect(find(root, '[data-testid="account-password-form"]')).toBeNull();
+    expect(find(root, '[data-testid="account-generate-token"]')).toBeNull();
+    expect(find(root, '[data-testid="account-token-panel"]')).toBeNull();
     expect(api.createAccount).not.toHaveBeenCalled();
     expect(api.changePassword).not.toHaveBeenCalled();
+    expect(api.generateAccountToken).not.toHaveBeenCalled();
   });
 });

@@ -12,6 +12,13 @@
  * @property {string} exists - Line telling an account already exists.
  * @property {string} field - Field column: label, control, helper and error.
  * @property {string} error - Failure of the step in the danger tone.
+ * @property {string} tokenPanel - Box of the token shown once after creating the account.
+ * @property {string} tokenTitle - Title of the token box.
+ * @property {string} tokenValue - The token value, monospaced and wrapped.
+ * @property {string} tokenHint - Line saying the token is shown only once.
+ * @property {string} tokenActions - Row of the copy button; the kit capitalises every word, so `normal-case!` lives on the button slot.
+ * @property {string} button - `normal-case!` for the button of the box.
+ * @property {string} copied - Confirmation line after copying the token.
  * @interface IOnboardingAccountTheme
  * @memberOf module:harness-core/ui/components/onboarding-account/theme
  */
@@ -21,6 +28,13 @@ export interface IOnboardingAccountTheme {
   readonly exists: string;
   readonly field: string;
   readonly error: string;
+  readonly tokenPanel: string;
+  readonly tokenTitle: string;
+  readonly tokenValue: string;
+  readonly tokenHint: string;
+  readonly tokenActions: string;
+  readonly button: string;
+  readonly copied: string;
 }
 
 /**
@@ -35,4 +49,13 @@ export const onboardingAccountTheme = {
   exists: "m-0 text-sm",
   field: "flex flex-col",
   error: "m-0 text-sm text-[var(--dcf-harness-color-text-danger)]",
+  tokenPanel:
+    "flex flex-col gap-2 rounded-md border border-[var(--dcf-harness-color-border)] bg-[var(--dcf-harness-bg-2)] p-3",
+  tokenTitle: "m-0 text-sm font-medium",
+  tokenValue:
+    "block overflow-x-auto rounded bg-[var(--dcf-harness-alias-code-bg)] px-2 py-1 font-mono text-xs whitespace-pre-wrap break-all",
+  tokenHint: "m-0 text-xs text-[var(--dcf-harness-fg-muted)]",
+  tokenActions: "flex flex-wrap items-center gap-2",
+  button: "normal-case!",
+  copied: "text-xs text-[var(--dcf-harness-fg-muted)]",
 } as const satisfies IOnboardingAccountTheme;

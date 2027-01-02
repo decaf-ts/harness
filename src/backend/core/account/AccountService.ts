@@ -85,6 +85,17 @@ export interface SessionIssue {
 }
 
 /**
+ * @description Account created, with the session of the caller and its one-time token
+ * @interface AccountCreatedIssue
+ * @summary `accountToken` is the value of the account token, answered once; only its
+ * hash is stored.
+ * @category Account
+ */
+export interface AccountCreatedIssue extends SessionIssue {
+  readonly accountToken: string;
+}
+
+/**
  * @description Interface of a connection the account sweep may close
  * @summary Server-sent responses and `/updates` sockets are watched while
  * open; each keeps how it was admitted and how to close itself.
@@ -133,6 +144,19 @@ type ParsedDays =
 
 function sha256(value: string): string {
   return createHash("sha256").update(value, "utf8").digest("hex");
+}
+
+/** New account token: 32 random bytes in base64url, with the hash stored for it. */
+function newAccountToken(): { readonly token: string; readonly tokenHash: string } {
+  const token = randomBytes(32).toString("base64url");
+  return { token, tokenHash: sha256(token) };
+}
+
+function tokenMatches(token: string, tokenHash: string | undefined): boolean {
+  if (typeof tokenHash !== "string" || tokenHash.length === 0) return false;
+  const left = Buffer.from(sha256(token), "utf8");
+  const right = Buffer.from(tokenHash, "utf8");
+  return left.length === right.length && timingSafeEqual(left, right);
 }
 
 function isLoopbackPeer(address: string | undefined): boolean {
@@ -241,6 +265,7 @@ function validAccountRecord(record: unknown): boolean {
     row.salt.length > 0 &&
     typeof row.cookieKey === "string" &&
     row.cookieKey.length > 0 &&
+    (row.tokenHash === undefined || typeof row.tokenHash === "string") &&
     typeof row.generation === "number" &&
     Number.isFinite(row.generation)
   );
@@ -573,16 +598,18 @@ export class AccountService extends Service {
 
   /**
    * @description Create the account once
+   * @summary The account receives a token of 32 random bytes, answered once; only
+   * its hash is stored.
    * @param {{ username: unknown; password: unknown; address?: string; loopback?: boolean }} input - credentials.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
-   * @return {Promise<SessionIssue>} the new account and the caller's session.
+   * @return {Promise<AccountCreatedIssue>} the new account, the caller's session and its token.
    * @throws {HarnessError} 400 invalid credentials, 409 the account exists, 503 unreadable.
    * @method
    */
   async createAccount(
     input: { username: unknown; password: unknown; address?: string },
     ...args: MaybeContextualArg<any>
-  ): Promise<SessionIssue> {
+  ): Promise<AccountCreatedIssue> {
     const username = normalizeUsername(input.username);
     const password = normalizePassword(input.password);
     const { log } = await this.logCtx(args, "createAccount", true);
@@ -594,12 +621,14 @@ export class AccountService extends Service {
       }
       const salt = newSalt();
       const passwordHash = await hashPassword(password, salt);
+      const { token: accountToken, tokenHash } = newAccountToken();
       const now = Date.now();
       const account = new Account({
         id: ACCOUNT_ID,
         username,
         passwordHash,
         salt,
+        tokenHash,
         cookieKey: randomBytes(18).toString("base64url"),
         generation: 1,
         createdAt: now,
@@ -617,7 +646,7 @@ export class AccountService extends Service {
       const issue = await this.issueSession(account, now);
       await this.sweepConnections();
       log.info("Created the account", { address: input.address ?? "unknown" });
-      return issue;
+      return { ...issue, accountToken };
     });
   }
 
@@ -768,6 +797,76 @@ export class AccountService extends Service {
     const issue = await this.exclusive(() => this.issueSession(account, Date.now()));
     log.info("Signed in", { address: input.address ?? "unknown" });
     return issue;
+  }
+
+  /**
+   * @description Verify the account token and sign in
+   * @summary Reserves one attempt for the address, like {@link login}; the token is
+   * compared with the stored `tokenHash` in constant time. A wrong token counts an
+   * attempt and is refused with `401`; the token value is never logged.
+   * @param {{ token: unknown; address?: string; loopback?: boolean }} input - the account token.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<SessionIssue>} the new session of the caller.
+   * @throws {HarnessError} 400 missing token, 401 wrong token, 429 locked out, 503 unreadable.
+   * @method
+   */
+  async loginWithAccountToken(
+    input: { token: unknown; address?: string; loopback?: boolean },
+    ...args: MaybeContextualArg<any>
+  ): Promise<SessionIssue> {
+    if (typeof input.token !== "string") {
+      throw new HarnessError("A token is required", "ValidationError", 400);
+    }
+    const { log } = await this.logCtx(args, "loginWithAccountToken", true);
+    const ticket = this.reserveAttempt(input.address, input.loopback);
+    if (!ticket.allowed) {
+      log.warn("Sign-in refused", { address: input.address ?? "unknown", locked: true });
+      throw new AccountAttemptLimitError(ticket.retryAfter ?? 900);
+    }
+    const state = await this.state(true);
+    if (state.kind === "error") {
+      ticket.release();
+      throw new AccountReadError();
+    }
+    if (state.kind === "none" || !tokenMatches(input.token, state.account.tokenHash)) {
+      log.warn("Sign-in refused", { address: input.address ?? "unknown" });
+      throw new HarnessError("The token is not valid", "AccountTokenError", 401);
+    }
+    ticket.commitSuccess();
+    const issue = await this.exclusive(() => this.issueSession(state.account, Date.now()));
+    log.info("Signed in", { address: input.address ?? "unknown" });
+    return issue;
+  }
+
+  /**
+   * @description Give the account a new token, refusing the previous one
+   * @summary Replaces `tokenHash` with the hash of a new token and answers the value
+   * once. The generation stays as it is, so open sessions stay open.
+   * @param {{ address?: string }} [input] - peer address for the log.
+   * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
+   * @return {Promise<{ token: string }>} the new token value.
+   * @throws {HarnessError} 404 no account, 503 unreadable.
+   * @method
+   */
+  async generateAccountToken(
+    input: { address?: string } = {},
+    ...args: MaybeContextualArg<any>
+  ): Promise<{ token: string }> {
+    const { log } = await this.logCtx(args, "generateAccountToken", true);
+    return this.exclusive(async () => {
+      const state = await this.state(true);
+      if (state.kind === "error") throw new AccountReadError();
+      if (state.kind === "none") {
+        throw new HarnessError("No account exists on this server", "AccountNotFoundError", 404);
+      }
+      const current = state.account;
+      const { token, tokenHash } = newAccountToken();
+      const next = new Account({ ...current, tokenHash, updatedAt: Date.now() });
+      await this.accountRepo().update(next);
+      this.stateCache = { at: Date.now(), state: { kind: "account", account: next } };
+      log.info("Generated a new account token", { address: input.address ?? "unknown" });
+      return { token };
+    });
   }
 
   /**

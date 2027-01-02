@@ -14,6 +14,7 @@ import {
   HARNESS_AUTH_APP,
   type HarnessAuthApp,
   type HarnessAuthSessionView,
+  type HarnessTokenLoginView,
 } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
@@ -51,7 +52,7 @@ const EN = {
 
 interface Setup {
   session: HarnessAuthSessionView;
-  byToken?: (token: string) => HarnessAuthSessionView | Error;
+  tokenLogin?: (token: string) => HarnessTokenLoginView | Error;
   login?: () => unknown;
 }
 
@@ -78,14 +79,15 @@ async function until(check: () => void): Promise<void> {
 async function open(setup: Setup) {
   const session: HarnessAuthSessionView = setup.session;
   const api = {
-    authSession: vi.fn((token?: string) => {
-      if (!token) return of(session);
-      const answer = setup.byToken?.(token) ?? session;
+    authSession: vi.fn((_token?: string) => of(session)),
+    tokenLogin: vi.fn((token: string) => {
+      const answer = setup.tokenLogin?.(token) ?? { kind: "server" as const };
       return answer instanceof Error ? throwError(() => answer) : of(answer);
     }),
     login: vi.fn(setup.login ?? (() => of({ username: "owner" }))),
     logout: vi.fn(() => of({ signedOut: true })),
-    createAccount: vi.fn(() => of({ username: "owner" })),
+    createAccount: vi.fn(() => of({ username: "owner", token: "created-token-9" })),
+    generateAccountToken: vi.fn(() => of({ token: "generated-token-9" })),
     changePassword: vi.fn(() => of({ username: "owner" })),
   };
   const app: HarnessAuthApp = {
@@ -209,10 +211,10 @@ describe("login screen [C24]", () => {
     const T = "right-token-9";
     const { root, api, app } = await open({
       session: { admitted: false, account: true, session: false, token: true },
-      byToken: (token) =>
+      tokenLogin: (token) =>
         token === T
-          ? { admitted: true, account: true, session: false, token: true, username: "owner" }
-          : { admitted: false, account: true, session: false, token: true },
+          ? { kind: "server" }
+          : new HttpErrorResponse({ status: 401 }),
     });
     await until(() =>
       expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
@@ -241,7 +243,7 @@ describe("login screen [C24]", () => {
         "The token is not valid."
       )
     );
-    expect(api.authSession).toHaveBeenCalledWith("wrong-token");
+    expect(api.tokenLogin).toHaveBeenCalledWith("wrong-token");
     expect(app.token.save).not.toHaveBeenCalled();
     expect(app.assign).not.toHaveBeenCalled();
     expect(find(modal(), "input[name=\"token\"]")).not.toBeNull();
@@ -249,6 +251,7 @@ describe("login screen [C24]", () => {
     type(modal(), "token", T);
     submit(modal());
     await until(() => expect(app.token.save).toHaveBeenCalledWith(T));
+    expect(app.token.clear).not.toHaveBeenCalled();
     expect(app.assign).toHaveBeenCalledWith("/home");
 
     fixture!.detectChanges();
@@ -260,6 +263,40 @@ describe("login screen [C24]", () => {
       );
       await until(() => expect(document.activeElement).toBe(opener));
     }
+  });
+
+  it("[C8] opens a session with an account token and keeps a server token as today", async () => {
+    const { root, api, app } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+      tokenLogin: (token) =>
+        token === "account-token-9"
+          ? { kind: "account", username: "owner" }
+          : token === "server-token-9"
+            ? { kind: "server" }
+            : new HttpErrorResponse({ status: 401 }),
+    });
+    await until(() => expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull());
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
+    const modal = () => find(root, '[data-testid="login-token-modal"]')!;
+    await until(() => expect(find(modal(), 'input[name="token"]')).not.toBeNull());
+
+    type(modal(), "token", "account-token-9");
+    submit(modal());
+    await until(() => expect(api.tokenLogin).toHaveBeenCalledWith("account-token-9"));
+    await until(() => expect(app.assign).toHaveBeenCalledWith("/home"));
+    expect(app.token.clear).toHaveBeenCalled();
+    expect(app.token.save).not.toHaveBeenCalled();
+
+    type(modal(), "token", "server-token-9");
+    submit(modal());
+    await until(() => expect(app.token.save).toHaveBeenCalledWith("server-token-9"));
+    expect(app.assign).toHaveBeenCalledTimes(2);
   });
 
   it("opens the token window with the focus on the first field of the token form", async () => {

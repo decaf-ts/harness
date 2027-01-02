@@ -91,7 +91,10 @@ export {
 } from "./handlers/account.handler";
 export type { SignInErrorKind } from "./handlers/account.handler";
 export type {
+  HarnessAccountTokenView,
+  HarnessAuthAccountView,
   HarnessAuthLogoutView,
   HarnessAuthSessionView,
   HarnessAuthUsernameView,
+  HarnessTokenLoginView,
 } from "./api/harness-api.service";

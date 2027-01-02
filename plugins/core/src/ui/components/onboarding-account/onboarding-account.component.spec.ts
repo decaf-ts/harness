@@ -19,7 +19,7 @@ import {
 } from "@decaf-ts/harness-core/ui/shell";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
 import { of } from "rxjs";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import en from "../../i18n/en.json";
 import pt from "../../i18n/pt.json";
 import { DcfHarnessOnboardingAccountService } from "../../onboarding/onboarding-account.service";
@@ -31,6 +31,15 @@ const translations = (catalogue: typeof en) => ({
 });
 
 let fixture: ComponentFixture<DcfHarnessOnboardingAccountComponent> | undefined;
+let clipboardWrite: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  clipboardWrite = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", {
+    value: { writeText: clipboardWrite },
+    configurable: true,
+  });
+});
 
 afterEach(() => {
   fixture?.destroy();
@@ -69,7 +78,7 @@ async function open(session: () => HarnessAuthSessionView): Promise<{
         limited: false,
         username: "owner",
       };
-      return of({ username: "owner" });
+      return of({ username: "owner", token: "onboarding-token-9" });
     }),
     changePassword: vi.fn(() => of({ username: "owner" })),
     logout: vi.fn(() => of({ signedOut: true })),
@@ -161,12 +170,35 @@ describe("account onboarding step [C31]", () => {
 
     type(root, "onboarding-account-password", "correct-horse-9");
     type(root, "onboarding-account-confirm", "correct-horse-9");
-    expect(await service.complete()).toBe(true);
+    expect(await service.complete()).toBe(false);
     expect(api["createAccount"]).toHaveBeenCalledWith("owner", "correct-horse-9");
     expect(app.token.clear).toHaveBeenCalled();
     expect(app.assign).not.toHaveBeenCalledWith("/login");
+    await until(() =>
+      expect(find(root, '[data-testid="onboarding-account-token-panel"]')).not.toBeNull()
+    );
+    expect(find(root, '[data-testid="onboarding-account-token-value"]')?.textContent?.trim()).toBe(
+      "onboarding-token-9"
+    );
+    expect(find(root, '[data-testid="onboarding-account-token-copy"]')).not.toBeNull();
     await until(() => expect(find(root, '[data-testid="onboarding-account-exists"]')).not.toBeNull());
     expect(find(root, '[data-testid="onboarding-account-exists"]')?.textContent).toContain("owner");
+
+    const copy = find<HTMLButtonElement>(
+      root,
+      '[data-testid="onboarding-account-token-copy"] button'
+    ) ?? find<HTMLElement>(root, '[data-testid="onboarding-account-token-copy"]');
+    copy!.click();
+    fixture!.detectChanges();
+    await until(() => expect(clipboardWrite).toHaveBeenCalledWith("onboarding-token-9"));
+    await until(() =>
+      expect(find(root, '[data-testid="onboarding-account-token-copied"]')?.textContent?.trim()).toBe(
+        "Copied"
+      )
+    );
+
+    expect(await service.complete()).toBe(true);
+    expect(api["createAccount"]).toHaveBeenCalledTimes(1);
   });
 
   it("[C31] an existing account is told, creates nothing and lets the person finish", async () => {

@@ -31,7 +31,10 @@ from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
   form is drawn, only while the dialog still holds the focus (moving focus elsewhere first stops
   the watch, and it never outlives the dialog), and a wrong token is told inside the modal
   (`[data-testid="login-token-error"]`) and is not saved. Escape closes the modal and returns
-  focus to the button. A right token is saved and the page loads `/home` (or a safe `returnTo`).
+  focus to the button. The token is checked with `POST /auth/token-login`: an account token
+  (`kind: "account"`) opens a session through the cookie, deletes a saved bearer token and loads
+  the destination; the configured server token (`kind: "server"`) is saved as before; any other
+  token shows the wrong-token text and counts the attempt (a lockout shows the limited text).
 
 ## Tests
 
