@@ -642,7 +642,10 @@ describe("Prompt Studio API", () => {
     expect(deleted.status).toBe(204);
     expect((await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}`)).status).toBe(404);
     expect(await service.latestVersion(fixture.variantId)).toBeUndefined();
-    expect(await service.listEvaluators(fixture.id)).toEqual([]);
+    // Spec 5 C2: an unknown (deleted) prompt now answers 404 from the evaluators route.
+    expect(
+      (await api(baseUrl, "GET", `/prompt-studio/prompts/${fixture.id}/evaluators`)).status
+    ).toBe(404);
     expect(await service.completionsForPrompt(fixture.id)).toEqual([]);
     const rows = costService.rows();
     expect(rows.some((row: any) => row.id === generated.body.id)).toBe(true);
