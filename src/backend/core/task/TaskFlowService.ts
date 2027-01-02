@@ -79,11 +79,8 @@ import type {
   PullRequestFollowService,
   PullRequestReading,
 } from "./pull-request/PullRequestFollowService";
-import type {
-  CheckResult,
-  ChecksView,
-  TaskChecksService,
-} from "./checks/TaskChecksService";
+import type { CheckResult, ChecksView } from "./checks/interfaces";
+import type { TaskChecksService } from "./checks/TaskChecksService";
 import { scrubSensitivePatterns } from "../llm/redaction";
 import type { ToolExecutionContext } from "../tools/Tool";
 import { TaskCycleError, TaskError, TaskNotFoundError, TaskTransitionError } from "./errors";

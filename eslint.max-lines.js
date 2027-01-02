@@ -49,7 +49,6 @@ const LONG_FILES = [
   "src/backend/core/hierarchy/AgentHierarchyService.ts",
   "src/backend/core/task/TaskFlowService.ts",
   "src/backend/core/task/TaskService.ts",
-  "src/backend/core/task/checks/TaskChecksService.ts",
   "src/backend/core/workflow/WorkflowTriggerService.ts",
   "src/backend/core/workflow/executor.ts",
   "src/backend/server/services/BudgetService.ts",
