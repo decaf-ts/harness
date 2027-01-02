@@ -413,7 +413,8 @@
         "externalConfirmAction": "Turn on",
         "codeConfirmTitle": "Turn on code evaluator",
         "codeConfirmText": "Turning on \"{name}\" runs this code in a sandbox when a completion finishes. Review it before turning it on:",
-        "codeConfirmAction": "Turn on"
+        "codeConfirmAction": "Turn on",
+        "codeNetworkNotice": "Network is not isolated: the code sandbox on this machine runs without its own network namespace."
       },
       "dataset": {
         "title": "Dataset",

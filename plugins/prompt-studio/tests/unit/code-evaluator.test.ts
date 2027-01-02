@@ -5,12 +5,17 @@ import {
   readdirSync,
   readFileSync,
   rmSync,
+  symlinkSync,
+  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { ExternalInstallerService } from "../../../../src/backend/core/externals";
-import { CODE_SANDBOX_PLAN_ID } from "../../src/backend/install/plans.js";
+import {
+  CODE_SANDBOX_FOLDER,
+  CODE_SANDBOX_PLAN_ID,
+} from "../../src/backend/install/plans.js";
 import type {
   PromptStudioInstaller,
   PromptStudioInstallState,
@@ -40,6 +45,42 @@ function runner(): CodeEvaluatorRunner {
 function tempDir(label: string): string {
   return mkdtempSync(join(tmpdir(), `ps-code-${label}-`));
 }
+
+/** Bubblewrap binary on this machine (tests for both sandbox paths). */
+const BWRAP_BINARY = ["/usr/bin/bwrap", "/bin/bwrap"].find((path) => existsSync(path));
+
+/**
+ * Code that escapes a `node:vm` context through the dynamic `import()` rejection (the rejection
+ * error comes from the child's host realm) and runs `action` with the child's host `process`.
+ * Under isolated-vm the rejection exposes no host object, so nothing runs.
+ */
+function escaped(action: string): string {
+  return [
+    "import('x').catch(function (e) {",
+    "  try {",
+    "    var hostProcess = e.constructor.constructor('return process')();",
+    action,
+    "  } catch (error) {}",
+    "});",
+    "return true;",
+  ].join("\n");
+}
+
+/** Installer wrapper delegating to the real installer, with optional overrides. */
+function wrappingInstaller(
+  base: PromptStudioInstaller,
+  overrides: Partial<PromptStudioInstaller> = {}
+): PromptStudioInstaller {
+  return {
+    register: () => () => undefined,
+    start: (id) => base.start(id),
+    cancel: async (id) => base.state(id),
+    state: (id) => base.state(id),
+    path: (...segments) => base.path(...segments),
+    ...overrides,
+  };
+}
+
 
 /** Parent pid of a host process, from `/proc/<pid>/status` (`undefined` when it ended). */
 function parentPid(pid: string): string | undefined {
@@ -71,7 +112,11 @@ function liveSandboxChildren(): number {
       const argv = cmdline.split("\0");
       if (
         !argv[0].endsWith("node") ||
-        !argv.some((arg) => /CodeEvaluatorChild\.(?:js|ts)$/.test(arg))
+        !argv.some(
+          (arg) =>
+            /CodeEvaluatorChild\.(?:js|ts|mjs)$/.test(arg) ||
+            arg.includes("__PS_CODE_READY__")
+        )
       ) {
         continue;
       }
@@ -376,6 +421,26 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(outcome.reason).toContain('"env":"denied"');
     expect(outcome.reason).toContain('"fs":"denied"');
     expect(JSON.stringify(outcome)).not.toMatch(/\/home\/|harness-prompt-studio|\/proc\/|\/usr\/bin/);
+    // A `node:vm` context leaks its host process through the `import()` rejection; the isolate
+    // does not, so this fails if the isolate is ever replaced by `node:vm`.
+    const dir = tempDir("escape32");
+    const marker = join(dir, "escape-marker");
+    try {
+      const escape = await runner().run(
+        escaped(
+          [
+            'hostProcess.stdout.write("ESCAPED_IMPORT");',
+            `hostProcess.getBuiltinModule("fs").writeFileSync(${JSON.stringify(marker)}, "escaped");`,
+          ].join(" ")
+        ),
+        INPUT
+      );
+      expect(escape).toEqual({ status: "passed" });
+      expect(JSON.stringify(escape)).not.toContain("ESCAPED_IMPORT");
+      expect(existsSync(marker)).toBe(false);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   }, 15000);
 
   it("[C33] the isolate cannot start processes or workers", async () => {
@@ -390,6 +455,12 @@ describe("Prompt Studio code evaluator runner", () => {
       const outcome = await service.run(code, INPUT);
       expect(outcome.status, code).toBe("error");
     }
+    const escapedSpawn = await service.run(
+      escaped('hostProcess.stdout.write("ESCAPED_SPAWN");'),
+      INPUT
+    );
+    expect(escapedSpawn).toEqual({ status: "passed" });
+    expect(JSON.stringify(escapedSpawn)).not.toContain("ESCAPED_SPAWN");
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
   }, 30000);
 
@@ -468,4 +539,229 @@ describe("Prompt Studio code evaluator runner", () => {
       else process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE = previous;
     }
   }, 40000);
+
+  it("keeps the evaluate parameter bindings mutable and scoped like the function signature", async () => {
+    const service = runner();
+    expect(
+      await service.run("output = output.trim(); return output === 'hi';", {
+        output: "  hi  ",
+        variables: [],
+        sent: [],
+      })
+    ).toEqual({ status: "passed" });
+    expect(
+      await service.run("var output = String(output).trim(); return output === 'hi';", {
+        output: " hi ",
+        variables: [],
+        sent: [],
+      })
+    ).toEqual({ status: "passed" });
+    expect(
+      await service.run(
+        "variables = []; sent = []; return variables.length === 0 && sent.length === 0;",
+        INPUT
+      )
+    ).toEqual({ status: "passed" });
+  }, 15000);
+
+  it("[C31] stops WebAssembly.Memory, resizable and growable SharedArrayBuffer allocations past 64 MB", async () => {
+    const service = runner();
+    const attacks: Array<[string, string]> = [
+      [
+        "wasm",
+        "const m = new WebAssembly.Memory({initial: 1, maximum: 65536}); const grows = []; for (let i = 0; i < 20; i += 1) { try { m.grow(2048); new Uint8Array(m.buffer).fill(1); grows.push(m.buffer.byteLength); } catch (e) { return { passed: true, reason: 'grow error' }; } } return { passed: true, reason: 'grew ' + JSON.stringify(grows) };",
+      ],
+      [
+        "resizable ArrayBuffer",
+        "const b = new ArrayBuffer(1024, { maxByteLength: 1024 * 1024 * 1024 }); for (let i = 0; i < 20; i += 1) { b.resize(200 * 1024 * 1024); new Uint8Array(b).fill(1); } return { passed: true, reason: 'resized ' + b.byteLength };",
+      ],
+      [
+        "growable SharedArrayBuffer",
+        "const b = new SharedArrayBuffer(1024, { maxByteLength: 1024 * 1024 * 1024 }); for (let i = 0; i < 20; i += 1) { b.grow(200 * 1024 * 1024); new Uint8Array(b).fill(1); } return { passed: true, reason: 'grown ' + b.byteLength };",
+      ],
+    ];
+    for (const [label, code] of attacks) {
+      const started = Date.now();
+      const outcome = await service.run(code, INPUT);
+      expect(outcome.status, label).toBe("error");
+      expect(Date.now() - started, label).toBeLessThan(5000);
+    }
+    expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+  }, 40000);
+
+  it("the resident-memory watchdog bounds a child without prlimit or Bubblewrap", async () => {
+    const service = runner();
+    const seams = service as unknown as {
+      prlimitPath?: () => string | undefined;
+      sandboxProgram?: () => string;
+    };
+    seams.prlimitPath = () => undefined;
+    seams.sandboxProgram = () => "/nonexistent/watchdog-bwrap";
+    try {
+      expect(
+        await service.run(
+          "const u = new Uint8Array(40 * 1024 * 1024); u.fill(1); return true;",
+          INPUT
+        )
+      ).toEqual({ status: "passed" });
+      for (const code of [
+        "const b = new ArrayBuffer(1024, { maxByteLength: 1024 * 1024 * 1024 }); for (let i = 0; i < 20; i += 1) { b.resize(200 * 1024 * 1024); new Uint8Array(b).fill(1); } return true;",
+        "const b = new SharedArrayBuffer(1024, { maxByteLength: 1024 * 1024 * 1024 }); for (let i = 0; i < 20; i += 1) { b.grow(200 * 1024 * 1024); new Uint8Array(b).fill(1); } return true;",
+      ]) {
+        const outcome = await service.run(code, INPUT);
+        expect(outcome.status).toBe("error");
+        expect(outcome.reason).toMatch(/64 MB/);
+      }
+      expect(service.isolation()).toEqual({ bwrap: false, networkIsolated: false });
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+    } finally {
+      delete seams.prlimitPath;
+      delete seams.sandboxProgram;
+    }
+  }, 40000);
+
+  it("uses Bubblewrap on Linux when available and falls back to isolated-vm alone when it cannot start", async () => {
+    const service = runner();
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+    try {
+      if (process.platform === "linux" && BWRAP_BINARY) {
+        expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+        expect(service.isolation().bwrap).toBe(true);
+      }
+      process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = "/nonexistent/bwrap-program";
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+      expect(service.isolation()).toEqual({ bwrap: false, networkIsolated: false });
+      const denied = await service.run(
+        "const F = output.constructor.constructor; let type = 'missing'; try { type = F('return typeof process')(); } catch (e) { type = 'denied'; } return { passed: type === 'undefined', reason: type };",
+        INPUT
+      );
+      expect(denied).toEqual({ status: "passed", reason: "undefined" });
+    } finally {
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+    }
+  }, 30000);
+
+  it("retries Bubblewrap without the network namespace when the network cut fails and reports it", async () => {
+    if (process.platform !== "linux" || !BWRAP_BINARY) return;
+    const dir = tempDir("bwrap-nonet");
+    const wrapper = join(dir, "bwrap-no-net.sh");
+    writeFileSync(
+      wrapper,
+      [
+        "#!/bin/sh",
+        'for arg in "$@"; do',
+        '  if [ "$arg" = "--unshare-net" ]; then',
+        '    echo "bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted" >&2',
+        "    exit 1",
+        "  fi",
+        "done",
+        `exec ${JSON.stringify(BWRAP_BINARY)} "$@"`,
+        "",
+      ].join("\n"),
+      { mode: 0o755 }
+    );
+    const service = runner();
+    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+    process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = wrapper;
+    try {
+      expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
+      expect(service.isolation()).toEqual({ bwrap: true, networkIsolated: false });
+    } finally {
+      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it("runs the child with the real sandbox folder path when the configured folder is a symlink", async () => {
+    const dir = tempDir("symlink");
+    const real = installer.path(CODE_SANDBOX_FOLDER);
+    const link = join(dir, "sandbox-link");
+    symlinkSync(real, link, "dir");
+    await detach();
+    const dispose = shared.attach(
+      wrappingInstaller(installer, {
+        state: async () => ({ id: CODE_SANDBOX_PLAN_ID, state: "ready" }),
+        path: (...segments: string[]) =>
+          segments.length === 1 && segments[0] === CODE_SANDBOX_FOLDER
+            ? link
+            : installer.path(...segments),
+      })
+    );
+    try {
+      shared.activate();
+      expect(await shared.run("return true;", INPUT)).toEqual({ status: "passed" });
+    } finally {
+      await dispose();
+      detach = shared.attach(installer);
+      shared.activate();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }, 30000);
+
+  it("does not retry a failed install on every run", async () => {
+    const failedState: PromptStudioInstallState = {
+      id: CODE_SANDBOX_PLAN_ID,
+      state: "failed",
+      code: "network",
+    };
+    let starts = 0;
+    const failed: PromptStudioInstaller = {
+      register: () => () => undefined,
+      start: () => {
+        starts += 1;
+        return failedState;
+      },
+      cancel: async () => failedState,
+      state: async () => failedState,
+      path: (...segments: string[]) => join(home, "externals", ...segments),
+    };
+    await detach();
+    const dispose = shared.attach(failed);
+    try {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(starts).toBe(1);
+      const first = await shared.run("return true;", INPUT);
+      expect(first.status).toBe("error");
+      expect(first.reason).toMatch(/install failed \(network\)/);
+      expect(starts).toBe(1);
+      const second = await shared.run("return true;", INPUT);
+      expect(second.status).toBe("error");
+      expect(starts).toBe(1);
+      shared.activate();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(starts).toBe(2);
+    } finally {
+      await dispose();
+      detach = shared.attach(installer);
+      shared.activate();
+    }
+  });
+
+  it("never starts or retries an install on a platform without a prebuilt binary", async () => {
+    const service = runner();
+    const seams = service as unknown as { platformSupported?: () => boolean };
+    const installerSeams = installer as unknown as {
+      start: (id: string) => PromptStudioInstallState;
+    };
+    const originalStart = installerSeams.start;
+    let starts = 0;
+    seams.platformSupported = () => false;
+    installerSeams.start = (id: string) => {
+      starts += 1;
+      return originalStart.call(installer, id);
+    };
+    try {
+      service.activate();
+      const outcome = await service.run("return true;", INPUT);
+      expect(outcome.status).toBe("error");
+      expect(outcome.reason).toMatch(/not available on this platform/);
+      expect(starts).toBe(0);
+      expect(service.isolation()).toEqual({ bwrap: false, networkIsolated: false });
+    } finally {
+      delete seams.platformSupported;
+      installerSeams.start = originalStart;
+    }
+  });
 });

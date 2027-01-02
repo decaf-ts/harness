@@ -13,6 +13,10 @@ written with the command and output of each trial. The Promptmetheus captures ar
 reference only (AD-206); no check compares a screenshot.
 38 checks in 3 slices · 1 one-way door · S1 answered by owner decision 2027-01-02 (AD-214).
 Fix round after the Verifier (2027-01-02): checks C31-C38 were appended for the findings.
+Review round (2027-01-02): the isolated-vm child is wrapped by Bubblewrap on Linux again
+(filesystem, process and network namespaces when the host allows the cut), with prlimit and a
+resident-memory watchdog; C2-C4, C31-C34 and C38 state what was actually verified and what stayed
+unverified.
 
 ## Checks
 
@@ -21,15 +25,15 @@ Fix round after the Verifier (2027-01-02): checks C31-C38 were appended for the 
 **C1** - The spike record holds one entry each for network, file read, environment and module loading denial and for the endless loop stopped at 2 s and the memory fill stopped at 64 MB, each with the command and its output (AC 1, door 1)
 Proof: `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in network "file read" environment "module loading" "2 s" "64 MB"; do grep -qi "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
 
-**C2** - The spike record holds one entry each for the chosen `isolated-vm` direct-child runner (not the `@decaf-ts/as-graph` `IsolatedVmCodeSandboxEvaluator` class) and the removed `bwrap` runner, with what ran in the development server and the packed desktop status (AC 2)
-Proof: `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in IsolatedVmCodeSandboxEvaluator bwrap "development server" "packed desktop"; do grep -qi "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
+**C2** - The spike record holds one entry each for the chosen `isolated-vm` direct-child runner (not the `@decaf-ts/as-graph` `IsolatedVmCodeSandboxEvaluator` class) and the `bwrap` runner it is wrapped by on Linux, with what ran in the development server and the packed desktop status marked unverified where it was not run (AC 2)
+Proof: `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in IsolatedVmCodeSandboxEvaluator bwrap "development server" "packed desktop" unverified; do grep -qi "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
 
-**C3** - For `isolated-vm` the record states its desktop install (`--omit=optional --ignore-scripts`) status, that the pinned packages load on Node 22 and Node 24, and that the child passes `--no-node-snapshot`, with commands and outputs on each Node version (AC 3)
-Proof: `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in "--omit=optional" "--ignore-scripts" "Node 22" "Node 24" "--no-node-snapshot"; do grep -qi -- "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
+**C3** - For `isolated-vm` the record states its desktop install (`--omit=optional --ignore-scripts`) status (the packed desktop app was not run and is marked unverified), that the pinned packages load on Node 22 and Node 24, and that the child passes `--no-node-snapshot`, with commands and outputs on each Node version (AC 3)
+Proof: `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in "--omit=optional" "--ignore-scripts" "Node 22" "Node 24" "--no-node-snapshot" "packed desktop" unverified; do grep -qi -- "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
 
-**C4** - The chosen sandbox is recorded as a decision in `workdocs/ai/specs/STATE.md`, and `CodeEvaluatorRunner` runs a code evaluator on the running Node version; the record holds a passing result on the server Node 22, the server Node 24 and the packed desktop `deb` (AC 4)
+**C4** - The chosen sandbox is recorded as a decision in `workdocs/ai/specs/STATE.md`, and `CodeEvaluatorRunner` runs a code evaluator on the running Node version; the record holds a passing result on the server Node 22 and the server Node 24, and states that the packed desktop `deb` was not run (unverified) (AC 4)
 Proof: run ps-code-sandbox | ✓ [C4]
-Proof: `test -s workdocs/ai/specs/STATE.md && grep -qi "code evaluator" workdocs/ai/specs/STATE.md && grep -q "isolated-vm" workdocs/ai/specs/STATE.md && for k in "Node 22" "Node 24" "deb"; do grep -qi -- "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
+Proof: `test -s workdocs/ai/specs/STATE.md && grep -qi "code evaluator" workdocs/ai/specs/STATE.md && grep -q "isolated-vm" workdocs/ai/specs/STATE.md && for k in "Node 22" "Node 24" "deb" "not run" unverified; do grep -qi -- "$k" workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md || exit 1; done`
 
 ### S2 - writing and running code checks
 
@@ -113,18 +117,18 @@ Proof: `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/
 **C30** - The evaluator form README and `harness-ui-components` name the code type, and `PARITY.md` records the code evaluator runner (Also part of done)
 Proof: `test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md && grep -qi "code" workdocs/ai/skills/harness-ui-components/SKILL.md && grep -qi "code evaluator" PARITY.md`
 
-**C31** - Code that allocates typed arrays (ArrayBuffers) past 64 MB is stopped with result `error` — isolated-vm's isolate memory limit, typed arrays and `ArrayBuffer`s included, not only the V8 heap: 64 MB, 80 MB and a loop of 100 MB typed arrays answer `error` quickly, a 40 MB one answers `passed`, four parallel fills each answer `error` and the runner keeps working (door 1, AC 9)
+**C31** - Code that allocates typed arrays (ArrayBuffers), WebAssembly.Memory, resizable `ArrayBuffer` or growable `SharedArrayBuffer` past 64 MB is stopped with result `error` — the isolate memory limit covers typed arrays, and `--jitless` removes WebAssembly while `prlimit --data=120 MB` plus the parent's resident-memory watchdog bound the whole child process: 64 MB, 80 MB and a loop of 100 MB typed arrays answer `error` quickly, a 40 MB one answers `passed`, four parallel fills each answer `error`, the three allocation kinds answer `error`, a child without prlimit or Bubblewrap is stopped by the watchdog and the runner keeps working (door 1, AC 9)
 Proof: run ps-code-sandbox | ✓ [C31]
 
-**C32** - The isolate exposes no host process, environment, file system or harness path: constructor escapes to `process.env` or `process.getBuiltinModule("fs")` throw inside the isolate, `typeof process` is `undefined`, and its result and reason carry no path of the harness or `/proc` (AC 10, door 1)
+**C32** - The isolate exposes no host process, environment, file system or harness path: constructor escapes to `process.env` or `process.getBuiltinModule("fs")` throw inside the isolate, `typeof process` is `undefined`, its result and reason carry no path of the harness or `/proc`, and the `import('x').catch(...)` escape exposes no host process (this fails under `node:vm`) (AC 10, door 1)
 Proof: run ps-code-sandbox | ✓ [C32]
 
-**C33** - The isolate cannot start processes or workers: `require`, `process.getBuiltinModule` and worker attempts throw, a fork-bomb loop spawns nothing and the runner keeps working (AC 10, door 1)
+**C33** - The isolate cannot start processes or workers: `require`, `process.getBuiltinModule` and worker attempts throw, a fork-bomb loop spawns nothing, the `import('x').catch(...)` escape exposes no host process (this fails under `node:vm`) and the runner keeps working (AC 10, door 1)
 Proof: run ps-code-sandbox | ✓ [C33]
 
-**C34** - A failed or missing sandbox install never falls back to `node:vm` or the server process: the runner registers the pinned plan through the host installer, uses no `node:vm`, `bwrap` or `prlimit`, and a failed install answers `error` with the reason while an escape attack writes no host marker; the isolate itself (C15, C19-C22, C31-C33) is the security boundary (door 1)
+**C34** - A failed or missing sandbox install never falls back to `node:vm` or the server process: the runner registers the pinned plan through the host installer, uses no `node:vm`, never retries a failed install on every run, never starts an install on a platform without a prebuilt binary, and a failed install answers `error` with the reason while an escape attack writes no host marker; the isolate itself (C15, C19-C22, C31-C33) is the security boundary (door 1)
 Proof: run ps-code-sandbox | ✓ [C34]
-Proof: `! grep -q 'from "node:vm"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && ! grep -qi 'bwrap\|prlimit' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--no-node-snapshot"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--allow-addons"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q 'isolated-vm' plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts`
+Proof: `! grep -q 'from "node:vm"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--no-node-snapshot"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--allow-addons"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q 'isolated-vm' plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts`
 
 **C35** - The concurrency bound holds across `stop()` and `activate()`: a 12-run burst after stop and activate never has more than the configured number of live sandbox processes (door 1)
 Proof: run ps-code-sandbox | ✓ [C35]
@@ -136,8 +140,8 @@ Proof: `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/componen
 **C37** - Cancelling a completion while its code evaluation runs answers `409` (`done`), the evaluation finishes and stores its result, and the server stays up (AC 7)
 Proof: run ps-code-sandbox | ✓ [C37]
 
-**C38** - The runner module header states the `isolated-vm` isolate is the security boundary, the child gets `--no-node-snapshot`, `--permission`, `--allow-addons` and an empty environment, and the child passes only a JSON string into the isolate and runs `isolated-vm` directly (AC 10, door 1)
-Proof: `grep -qi "security boundary" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--no-node-snapshot"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--allow-addons"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "env: {}" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "ExternalCopy" plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts && grep -q 'isolated-vm' plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts`
+**C38** - The runner module header states the `isolated-vm` isolate is the security boundary and never says it is not one; the child gets `--no-node-snapshot`, `--jitless`, `--permission`, `--allow-addons` and an empty environment with the real sandbox folder path; on Linux it runs inside Bubblewrap (network namespace first, retried without it when that cut fails) with read-only mounts of Node, its libraries and the sandbox folder (the child source runs inline through `--input-type=module -e`, stripped of types in the parent when only `.ts` source is present) and `prlimit --data=120 MB --nofile=64`, with a resident-memory watchdog in every path; the child passes only a JSON string into the isolate and runs `isolated-vm` directly (AC 10, door 1)
+Proof: `grep -q "isolate is the security boundary" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && ! grep -qi "NOT a security boundary" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--no-node-snapshot"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--jitless"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--allow-addons"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--unshare-net"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--remount-ro"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "prlimit" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "WATCHDOG_INTERVAL_MS" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "env: {}" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "ExternalCopy" plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts && grep -q 'isolated-vm' plugins/prompt-studio/src/backend/services/CodeEvaluatorChild.ts`
 
 ## Coverage
 

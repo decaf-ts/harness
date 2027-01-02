@@ -101,6 +101,16 @@
     </div>
   }
 
+  @if (codeNetworkNotIsolated()) {
+    <p
+      [class]="resolvedTheme().notice"
+      role="status"
+      data-testid="prompt-studio-code-network-notice"
+    >
+      {{ "harness.promptStudio.evaluators.codeNetworkNotice" | translate }}
+    </p>
+  }
+
   @if (error()) {
     <p [class]="resolvedTheme().error" role="alert" data-testid="prompt-studio-evaluators-error">{{
       error()

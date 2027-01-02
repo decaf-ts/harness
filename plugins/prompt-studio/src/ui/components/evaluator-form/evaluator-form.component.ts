@@ -60,7 +60,10 @@ import type {
   AgentChatModelFavorite,
 } from "@decaf-ts/harness-chat/shared";
 import type { LlmProviderDescriptor } from "@decaf-ts/harness/shared";
-import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
+import type {
+  PromptStudioCodeSandboxView,
+  PromptStudioEvaluatorView,
+} from "../../../shared/contracts";
 import {
   PROMPT_STUDIO_CODE_EVALUATOR_EXAMPLE,
   PROMPT_STUDIO_EVALUATOR_KINDS,
@@ -446,6 +449,12 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
   protected readonly stale = signal<string | null>(null);
   /** Whether a save or delete is in flight. */
   protected readonly saving = signal(false);
+  /** Sandbox isolation reported by the server (network cut and Bubblewrap). */
+  protected readonly codeSandbox = signal<PromptStudioCodeSandboxView | null>(null);
+  /** Whether the code kind is chosen while the sandbox cannot isolate the network. */
+  protected readonly codeNetworkNotIsolated = computed<boolean>(
+    () => this.draft().kind === "code" && this.codeSandbox()?.networkIsolated === false
+  );
   /** Whether the discard confirmation is open. */
   protected readonly discardOpen = signal(false);
   /** Whether the delete confirmation is open. */
@@ -551,6 +560,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
         untracked(() => {
           this.shown.set(true);
           this.load();
+          void this.loadCodeSandbox();
         });
       } else if (!open && this.wasOpen) {
         untracked(() => this.shown.set(false));
@@ -573,6 +583,7 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
         }
       });
     void this.loadProviders();
+    void this.loadCodeSandbox();
   }
 
   private unregisterLeave: (() => void) | null = null;
@@ -584,6 +595,16 @@ export class DcfHarnessEvaluatorFormComponent implements IDecafComponent {
       (event as BeforeUnloadEvent).returnValue = "";
     }
   };
+
+  /** Loads how the server confines a code check, to warn when the network is not isolated. */
+  private async loadCodeSandbox(): Promise<void> {
+    try {
+      const view = await this.transport.codeSandbox();
+      this.codeSandbox.set(view ?? null);
+    } catch {
+      this.codeSandbox.set(null);
+    }
+  }
 
   /** Loads the configured providers for the judge model picker. */
   private async loadProviders(): Promise<void> {

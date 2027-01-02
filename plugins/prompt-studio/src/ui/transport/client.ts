@@ -8,6 +8,7 @@ import type {
   PromptStudioBatchCancelView,
   PromptStudioBatchView,
   PromptStudioCompletionFilters,
+  PromptStudioCodeSandboxView,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
   PromptStudioCompletionsExportQuery,
@@ -371,6 +372,11 @@ export class PromptStudioClient {
     );
   }
 
+  /** How the code evaluator sandbox of this server confines a check. */
+  codeSandbox(): Promise<PromptStudioCodeSandboxView> {
+    return this.request("GET", "/prompt-studio/code-sandbox");
+  }
+
   modelInfo(provider: string, model: string): Promise<PromptStudioModelInfo> {
     return this.request(
       "GET",
@@ -523,6 +529,7 @@ export type PromptStudioTransport = Pick<
   | "deletePromptCompletions"
   | "getVariantVersions"
   | "cancelCompletion"
+  | "codeSandbox"
   | "modelInfo"
   | "listEvaluators"
   | "createEvaluator"

@@ -438,3 +438,11 @@ export interface PromptStudioPromptPatch {
   variables?: PromptStudioVariables;
   revision: number;
 }
+
+/** How the code evaluator sandbox of this server runs a check (network cut and OS confinement). */
+export interface PromptStudioCodeSandboxView {
+  /** Whether the child runs under Bubblewrap (mount and process confinement). */
+  bwrap: boolean;
+  /** Whether the child runs in its own network namespace. */
+  networkIsolated: boolean;
+}

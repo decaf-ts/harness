@@ -19,6 +19,7 @@ import type {
   PromptStudioImportResult,
   PromptStudioBatchView,
   PromptStudioCompletionPage,
+  PromptStudioCodeSandboxView,
   PromptStudioCompletionView,
   PromptStudioDatasetSummary,
   PromptStudioDatasetView,
@@ -36,11 +37,17 @@ import {
   PromptExportService,
   type PromptStudioExportFile,
 } from "./services/PromptExportService.js";
+import { CodeEvaluatorRunner } from "./services/CodeEvaluatorRunner.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
+import { PROMPT_STUDIO_CODE_RUNNER_SERVICE } from "../shared/constants.js";
 
 function studio(): PromptStudioService {
   return Service.get<PromptStudioService>("harness-prompt-studio");
+}
+
+function codeRunner(): CodeEvaluatorRunner {
+  return Service.get<CodeEvaluatorRunner>(PROMPT_STUDIO_CODE_RUNNER_SERVICE);
 }
 
 function runs(): PromptRunService {
@@ -377,6 +384,11 @@ export class PromptStudioController {
   @HttpCode(200)
   cancel(@Param("id") id: string): Promise<PromptStudioCompletionView> {
     return runs().cancel(id);
+  }
+
+  @Get("code-sandbox")
+  codeSandbox(): PromptStudioCodeSandboxView {
+    return codeRunner().isolation();
   }
 
   @Get("models/info")

@@ -159,7 +159,13 @@ The evaluator form's code type (`evaluator-form`, spec `prompt-studio-code-evalu
 function; the evaluator list confirms a code evaluator with
 `ngx-decaf-harness-chat-code-block` (code block from core `ui/common`) before turning it on,
 sends `confirmCode: true` with the confirmed row's `baseUpdatedAt`, and reloads the row after a
-stale `409`.
+stale `409`. Both `evaluator-form` (on the Code field) and `evaluator-list` (when a code
+evaluator is listed) read `transport.codeSandbox()` (`GET /prompt-studio/code-sandbox`, `{ bwrap,
+networkIsolated }`) and show `harness.promptStudio.evaluators.codeNetworkNotice` (en/pt:
+"Network is not isolated..." / "A rede não está isolada...") when `networkIsolated` is false —
+the sandbox fell back to Bubblewrap without the network namespace or to isolated-vm alone; the
+code still runs inside the isolated-vm isolate with no network API. The backend runner and
+sandbox paths are documented in `plugins/prompt-studio/README.md`.
 
 ## Before reporting done
 

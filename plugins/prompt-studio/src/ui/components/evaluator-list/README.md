@@ -57,7 +57,13 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   opens the form with the stored row (falling back to the row it has when the read fails), so
   closing after a stale `409` and clicking Edit again shows the other tab's values, not the old
   row the list received before.
+- **Network notice:** the list calls `transport.codeSandbox()` (`GET /prompt-studio/code-sandbox`)
+  and, when a listed row has kind `code` and the server reports `networkIsolated: false`, shows
+  `harness.promptStudio.evaluators.codeNetworkNotice` (testid
+  `prompt-studio-code-network-notice`, role `status`) saying the network is not isolated for code
+  evaluators on this machine.
 - **Test ids:** `prompt-studio-evaluators`, `prompt-studio-evaluators-empty`,
+  `prompt-studio-code-network-notice`,
   `prompt-studio-evaluator-add`, `prompt-studio-evaluator-row` (`data-kind`,
   `data-evaluator-id`), `prompt-studio-evaluator-icon`, `-name`, `-version`, `-kind`, `-rule`,
   `-description`, `-toggle`, `-edit`, `prompt-studio-evaluators-error`.
@@ -81,6 +87,8 @@ translated rule, description and a toggle that sends `PATCH` enabled) and C26 (a
 evaluator is off; turning it on shows its code, cancel leaves it off and confirm sends
 `PATCH { enabled: true, confirmCode: true, baseUpdatedAt }`). C36 proves that a stale code
 confirmation answers `409`, reloads the row and shows the other tab's code before turning it on.
+The network-not-isolated notice is proven for a code row when `codeSandbox().networkIsolated` is
+false.
 Run it with:
 
 ```bash

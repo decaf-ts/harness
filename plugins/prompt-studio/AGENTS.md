@@ -289,35 +289,52 @@ evaluate function; a prompt keeps at most six evaluators (`409`).
 A `code` evaluator stores `{ code }`, the body of `function evaluate({ output, variables, sent })`
 returning `boolean` or `{ passed, score?, reason? }`. The runner is `CodeEvaluatorRunner`
 (`backend/services/CodeEvaluatorRunner.ts`, service `harness-code-evaluator-runner`, door 1),
-the one owner of the sandbox: `run(code, input)` starts a separate `node` child process with an
-empty environment, `--no-node-snapshot`, `--no-warnings` and, on Node versions that have it,
-`--permission --allow-addons --allow-fs-read=<sandbox folder>` (plus
-`--allow-fs-read=/etc/alpine-release` on Linux, the probe of `node-gyp-build`), and kills the
-child after 2 s wall time. The child (`backend/services/CodeEvaluatorChild.ts`, compiled beside
-the runner) calls `isolated-vm` directly: one V8 isolate per run with `memoryLimit` 60 MB (the
-isolate plus isolated-vm's V8 bookkeeping stops a check's own allocations at the 64 MB door 1
-allows, typed arrays and `ArrayBuffer`s included), the answer and input cross the boundary only as
-a JSON string (never an `ivm` Reference or other host object), and the compiled script runs with a
-2 s timeout. The isolate is the security boundary: no host objects, `process`, `require`,
-`import`, `fetch`, module loader or file system. Limits: 2 s wall time, 64 MB of memory a check
-may allocate, 1 MB input JSON, 4096-byte reason (cut byte-wise); `true`/`false` or `{ passed }`
-map to `passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot start is
-`error` and never runs in the server process. `isolated-vm@6.2.0` and its only dependency
-`node-gyp-build@4.8.4` are pinned npm tarballs checked by SHA-512 in
-`backend/install/plans.ts` (`prompt-studio.code-sandbox`, folder `prompt-studio/code-sandbox`
-inside `externals`). `CodeEvaluatorRunner.attach(ctx.installer)` registers the plan and starts the
-install when the plugin is turned on; nothing is installed while the plugin is off, and while
-the install is not ready or after it failed `run` answers `error` with a clear reason and never
-falls back to `node:vm` or the server process. At most `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE`
-(default 4) sandbox processes run at once, also across `stop()`/`activate()` (each run releases
-the slot it acquired). The bundle calls `activate()` and stops the runner with the plugin or
-server. `codeEvaluatorSyntaxError` parses the wrapped function with `new Function` (no
-execution) and is the one parse check used by the routes (`400`) and the project-file validation
-(`422`). Tests use the real `isolated-vm` installed by the real installer into a temporary
-harness home; without network the install ends `failed` and the code evaluator tests fail with
-that install error (nothing is skipped or faked). A project file import stores a code evaluator with
-`enabled: false`, returns its name in `codeEvaluatorsOff` and the project panel says so; turning
-a code evaluator on in `evaluator-list` first shows a confirmation with its code, and
+the one owner of the sandbox: `run(code, input)` starts a separate child process
+(`backend/services/CodeEvaluatorChild.ts`) that calls `isolated-vm` directly, with an empty
+environment, `--no-warnings`, `--no-node-snapshot`, `--jitless`, `--permission --allow-addons
+--allow-fs-read=<real sandbox folder>` (plus `/etc/alpine-release` on Linux). The isolate is the
+security boundary for user code: only JSON strings cross into it, no host objects, `process`,
+`require`, `import`, `fetch`, module loader or file system, `memoryLimit` 60 MB (user
+allocations stop at 64 MB, typed arrays included; the evaluate parameters stay mutable
+bindings), and the parent kills the child after 2 s wall time. `node:vm` is never used.
+
+On Linux the child runs inside Bubblewrap (`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` >
+`SANDBOX_BWRAP__PROGRAM` > `bwrap`) when available: read-only mounts of Node, its libraries, the
+real sandbox folder, user/pid/ipc/uts/cgroup namespaces, `--unshare-net`
+network namespace attempted first, and `prlimit --data=120 MB --nofile=64`. When the network
+namespace set-up fails (the packaged deb AppArmor rule needs `capability net_admin,` in the
+`decaf-harness-bwrap` program profile; the stacked child profile keeps `deny capability`), the
+runner retries Bubblewrap without the network namespace and `GET /prompt-studio/code-sandbox`
+reports `networkIsolated: false`, which `evaluator-form` and `evaluator-list` show with
+`harness.promptStudio.evaluators.codeNetworkNotice` in English and Portuguese. Where
+Bubblewrap is unavailable or cannot start (other platforms, or a failed start), the child runs
+as isolated-vm alone (through `prlimit` on Linux when present). Every path runs a parent
+resident-memory watchdog (baseline read after the readiness handshake, before the check starts,
+kills past baseline + 64 MB) because the isolate limit alone did not bound
+WebAssembly.Memory, resizable `ArrayBuffer` or growable `SharedArrayBuffer`; `--jitless` also
+removes WebAssembly. Limits: 2 s wall time, 64 MB of memory a check may allocate, 1 MB input
+JSON, 4096-byte reason (cut byte-wise); `true`/`false` or `{ passed }` map to
+`passed`/`failed`; a throw, another shape, a limit or a sandbox that cannot start is `error` and
+never runs in the server process.
+
+`isolated-vm@6.2.0` and its only dependency `node-gyp-build@4.8.4` are pinned npm tarballs
+checked by SHA-512 in `backend/install/plans.ts` (`prompt-studio.code-sandbox`, folder
+`prompt-studio/code-sandbox` inside `externals`). `CodeEvaluatorRunner.attach(ctx.installer)`
+registers the plan and starts the install when the plugin is turned on; nothing is installed
+while the plugin is off, platforms without a prebuilt binary (`linux-x64`, `linux-arm64`,
+`darwin-arm64`, `win32-x64` only) never start an install, a failed install retries only on
+`activate()` and never on every run, and while the install is not ready or after it failed
+`run` answers `error` with a clear reason and never falls back to `node:vm` or the server
+process. At most `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default 4) sandbox processes run at
+once, also across `stop()`/`activate()` (each run releases the slot it acquired). The bundle
+calls `activate()` and stops the runner with the plugin or server. `codeEvaluatorSyntaxError`
+parses the wrapped function with `new Function` (no execution) and is the one parse check used
+by the routes (`400`) and the project-file validation (`422`). Tests use the real `isolated-vm`
+installed by the real installer into a temporary harness home; without network the install ends
+`failed` and the code evaluator tests fail with that install error (nothing is skipped or
+faked). A project file import stores a code evaluator with `enabled: false`, returns its name in
+`codeEvaluatorsOff` and the project panel says so; turning a code evaluator on in
+`evaluator-list` first shows a confirmation with its code, and
 `PATCH /prompt-studio/evaluators/:id { enabled: true }` of a code evaluator requires
 `confirmCode: true` and the confirmed row's `baseUpdatedAt` (`400` without them; stale code
 answers `409` and stays off), which the list sends; a stale `409` reloads the row so the next

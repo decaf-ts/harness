@@ -116,6 +116,36 @@ describe("DcfHarnessEvaluatorListComponent", () => {
     expect(host.querySelector('[data-testid="prompt-studio-evaluator-form-body"]')).not.toBeNull();
   });
 
+  it("warns when a code evaluator is listed while the sandbox cannot isolate the network", async () => {
+    fixture.destroy();
+    transport["codeSandbox"].mockResolvedValue({ bwrap: true, networkIsolated: false });
+    fixture = TestBed.createComponent(DcfHarnessEvaluatorListComponent);
+    fixture.componentRef.setInput("promptId", "p1");
+    fixture.componentRef.setInput("evaluators", [
+      promptStudioEvaluator({
+        id: "ev-code",
+        promptId: "p1",
+        name: "Code check",
+        kind: "code",
+        config: { code: "return true;" },
+      }),
+    ]);
+    fixture.detectChanges();
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          '[data-testid="prompt-studio-code-network-notice"]'
+        )
+      ).not.toBeNull();
+    });
+    expect(
+      (fixture.nativeElement as HTMLElement)
+        .querySelector('[data-testid="prompt-studio-code-network-notice"]')!
+        .textContent
+    ).toContain("Network is not isolated");
+  });
+
   it("[C14] Edit reopens the form after keeping the typed edits from the X and after discarding", async () => {
     const evaluator = promptStudioEvaluator({
       id: "ev-1",

@@ -525,6 +525,15 @@
               [testId]="'prompt-studio-evaluator-field-code'"
               (valueChange)="setField('code', 'code', $event)"
             ></ngx-decaf-harness-text-editor>
+            @if (codeNetworkNotIsolated()) {
+              <p
+                [class]="resolvedTheme().notice"
+                role="status"
+                data-testid="prompt-studio-evaluator-code-network-notice"
+              >
+                {{ "harness.promptStudio.evaluators.codeNetworkNotice" | translate }}
+              </p>
+            }
           </div>
         }
         @case ("external") {

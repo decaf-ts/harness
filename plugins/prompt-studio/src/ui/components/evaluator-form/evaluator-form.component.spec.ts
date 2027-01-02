@@ -219,6 +219,32 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     }
   });
 
+  it("warns on the code field when the server sandbox cannot isolate the network", async () => {
+    transport["codeSandbox"].mockResolvedValue({ bwrap: true, networkIsolated: false });
+    open(null);
+    await pick("kind", "Code");
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(
+        host.querySelector('[data-testid="prompt-studio-evaluator-code-network-notice"]')
+      ).not.toBeNull();
+    });
+    expect(
+      host.querySelector('[data-testid="prompt-studio-evaluator-code-network-notice"]')!
+        .textContent
+    ).toContain("Network is not isolated");
+  });
+
+  it("shows no network notice when the sandbox isolates the network", async () => {
+    open(null);
+    await pick("kind", "Code");
+    await vi.waitFor(() => expect(transport["codeSandbox"]).toHaveBeenCalled());
+    fixture.detectChanges();
+    expect(
+      host.querySelector('[data-testid="prompt-studio-evaluator-code-network-notice"]')
+    ).toBeNull();
+  });
+
   it("[C5] choosing Code shows the shared code editor with the starting example of the evaluate function", async () => {
     open(null);
     await pick("kind", "Code");

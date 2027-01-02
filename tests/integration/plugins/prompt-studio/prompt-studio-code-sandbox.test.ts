@@ -102,6 +102,13 @@ describe("Prompt Studio code evaluator sandbox", () => {
     expect(outcome).toEqual({ status: "passed", score: 1, reason: "ran" });
   });
 
+  it("reports how the code sandbox confines a check", async () => {
+    const response = await api(baseUrl, "GET", "/prompt-studio/code-sandbox");
+    expect(response.status, response.text).toBe(200);
+    expect(typeof response.body.bwrap).toBe("boolean");
+    expect(typeof response.body.networkIsolated).toBe("boolean");
+  });
+
   it("[C24] two completions of the same prompt reaching done at the same time keep their own output, variables and sent", async () => {
     const projectId = await project("Code concurrency");
     const fixture = await createPrompt(baseUrl, projectId);

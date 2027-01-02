@@ -413,7 +413,8 @@
         "externalConfirmAction": "Ativar",
         "codeConfirmTitle": "Ativar avaliador de código",
         "codeConfirmText": "Ativar \"{name}\" executa este código em um sandbox quando uma completion termina. Revise o código antes de ativar:",
-        "codeConfirmAction": "Ativar"
+        "codeConfirmAction": "Ativar",
+        "codeNetworkNotice": "A rede não está isolada: o sandbox de código nesta máquina é executado sem um namespace de rede próprio."
       },
       "dataset": {
         "title": "Dataset",

@@ -15,6 +15,31 @@ export const CODE_SANDBOX_PLAN_ID = "prompt-studio.code-sandbox";
 /** Folder of the sandbox packages inside `externals`. */
 export const CODE_SANDBOX_FOLDER = "prompt-studio/code-sandbox";
 
+/**
+ * Targets with a prebuilt `isolated-vm` binary in the pinned tarball. Any other platform+arch
+ * would need a source build and an install script the installer never runs, so it is refused
+ * before any download is started.
+ */
+export const CODE_SANDBOX_PREBUILT_TARGETS = [
+  "linux-x64",
+  "linux-arm64",
+  "darwin-arm64",
+  "win32-x64",
+] as const;
+
+/**
+ * @description Whether the running platform has a prebuilt `isolated-vm` binary
+ * @param {string} [platform] - Node platform name; defaults to `process.platform`.
+ * @param {string} [arch] - Node architecture; defaults to `process.arch`.
+ * @return {boolean} true when the pinned package carries the binary for this target.
+ */
+export function codeSandboxPlatformSupported(
+  platform: string = process.platform,
+  arch: string = process.arch
+): boolean {
+  return (CODE_SANDBOX_PREBUILT_TARGETS as readonly string[]).includes(`${platform}-${arch}`);
+}
+
 /** A pinned npm archive. */
 export interface CodeSandboxPackage {
   name: string;

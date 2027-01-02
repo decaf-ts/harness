@@ -1,13 +1,18 @@
 /**
  * @module harness-prompt-studio/backend/services/CodeEvaluatorChild
  * @description Child process of the Prompt Studio code evaluator: one isolated-vm isolate per run
- * @summary Reads `{ code, input }` as JSON from standard input, creates a V8 isolate bounded to
- * 64 MB, passes only a JSON string into it and runs the body of `function evaluate({ output,
- * variables, sent })` under a 2 s timeout. The answer is a JSON string printed on standard
- * output (`{ ok: true, value }` or `{ ok: false, error }`). The isolate is the security boundary:
- * it has its own heap, no host objects, no `process`, `require`, `import`, `fetch` or module
- * loader. Started by `CodeEvaluatorRunner` with an empty environment, `--no-node-snapshot` and,
- * when Node allows it, the permission model with addons for the native isolated-vm binary.
+ * @summary Plain JavaScript in a `.ts` file (no type syntax) so the runner can mount it as
+ * `.mjs` inside Bubblewrap and run it under `--jitless`, where Node's TypeScript stripping is
+ * unavailable. Reads one JSON line (`{ code, input }`) from standard input, prints the readiness
+ * marker, waits for the go line, then creates a V8 isolate bounded to 64 MB, passes only a JSON
+ * string into it and runs the body of `function evaluate({ output, variables, sent })` under a
+ * 2 s timeout. The answer is a JSON string printed on standard output (`{ ok: true, value }` or
+ * `{ ok: false, error }`). The isolate is the security boundary for user code: it has its own
+ * heap, no host objects, no `process`, `require`, `import`, `fetch` or module loader. The runner
+ * may wrap this child in Bubblewrap on Linux and under `prlimit`, and watches its resident
+ * memory from the parent. Started with an empty environment, `--no-warnings`,
+ * `--no-node-snapshot`, `--jitless` and, when Node allows it, the permission model with addons
+ * for the native isolated-vm binary.
  */
 import { createRequire } from "node:module";
 import { join } from "node:path";
@@ -16,10 +21,15 @@ const WALL_MS = 2000;
 /**
  * V8 isolate heap limit. isolated-vm adds a few MB of V8 bookkeeping to the limit, so 60 MB
  * here makes a check's own allocations stop at the 64 MB door 1 allows: a 40 MB typed array
- * fits and a 64 MB one fails.
+ * fits and a 64 MB one fails. Resizable/growable buffers and WebAssembly memory are not counted by
+ * this isolate limit; `--jitless` removes WebAssembly and `prlimit --data` plus the runner's RSS
+ * watchdog bound the whole process.
  */
 const MEMORY_MB = 60;
 const LIMIT_MB = 64;
+
+/** Line printed once the isolate is prepared; the runner answers with the go line. */
+const CODE_EVALUATOR_READY = "__PS_CODE_READY__";
 
 /** Script compiled once inside the isolate; it receives the payload only as a JSON string. */
 const ISOLATE_SCRIPT = `
@@ -27,7 +37,7 @@ const ISOLATE_SCRIPT = `
   var out;
   try {
     var payload = JSON.parse(globalThis.__payload__);
-    var evaluate = new Function("__ctx", "const { output, variables, sent } = __ctx;\\n" + payload.code);
+    var evaluate = eval("(function evaluate({ output, variables, sent }) {\\n" + payload.code + "\\n})");
     var value = evaluate(payload.input);
     out = JSON.stringify({ ok: true, value: value });
     if (out.length > 16384) {
@@ -65,65 +75,109 @@ function failure(error: unknown): string {
   return message || "evaluation failed";
 }
 
+/** Prints the answer and ends the child once the output is flushed. */
+function emit(text: string): void {
+  try {
+    process.stdin.destroy();
+  } catch {
+    // stdin was already closed
+  }
+  process.stdout.write(text, () => process.exit(0));
+}
+
+/** Reads the first JSON line from standard input. */
+function readPayloadLine(): Promise<string> {
+  return new Promise<string>((resolve, reject) => {
+    let raw = "";
+    const onData = (chunk: string) => {
+      const newline = chunk.indexOf("\n");
+      if (newline >= 0) {
+        raw += chunk.slice(0, newline);
+        process.stdin.off("data", onData);
+        process.stdin.off("end", onEnd);
+        resolve(raw);
+        return;
+      }
+      raw += chunk;
+      if (raw.length > 4194304) reject(new Error("The check payload is too large"));
+    };
+    const onEnd = () => reject(new Error("The check payload could not be read"));
+    process.stdin.setEncoding("utf8");
+    process.stdin.on("data", onData);
+    process.stdin.on("end", onEnd);
+  });
+}
+
+/** Waits for the go line from the runner, sent only after it measured the baseline memory. */
+function waitGo(): Promise<void> {
+  return new Promise<void>((resolve, reject) => {
+    const onData = () => {
+      process.stdin.off("data", onData);
+      process.stdin.off("end", onGoEnd);
+      resolve();
+    };
+    const onGoEnd = () => reject(new Error("The code sandbox stopped before the run started"));
+    process.stdin.on("data", onData);
+    process.stdin.on("end", onGoEnd);
+  });
+}
+
 async function main(): Promise<void> {
   const sandboxDir = process.argv[2];
-  if (!sandboxDir) {
-    process.stdout.write(answer(new Error("The code sandbox packages are not installed")));
+  let raw: string;
+  try {
+    raw = await readPayloadLine();
+  } catch {
+    process.stdout.write(answer(new Error("The check payload could not be read")));
     return;
   }
-  const require = createRequire(join(sandboxDir, "package.json"));
-  const ivm = require("isolated-vm") as {
+  if (!sandboxDir) {
+    emit(answer(new Error("The code sandbox packages are not installed")));
+    return;
+  }
+  const load = createRequire(join(sandboxDir, "package.json"));
+  // isolated-vm is installed by the plugin into the harness home, not a dependency of the
+  // packed server: loaded through createRequire so it is not a static import of the pack.
+  const ivm = load("isolated-vm") as {
     Isolate: new (options: { memoryLimit: number }) => {
       createContext(): Promise<{ global: { set(name: string, value: unknown): Promise<void> } }>;
       compileScript(source: string, options: { filename: string }): Promise<{
         run(context: unknown, options: { timeout: number; promise: boolean }): Promise<unknown>;
       }>;
-      dispose(): void;
     };
     ExternalCopy: new (value: unknown) => { copyInto(): unknown };
   };
-  let raw = "";
-  process.stdin.setEncoding("utf8");
-  process.stdin.on("data", (chunk: string) => {
-    raw += chunk;
-    if (raw.length > 4194304) process.exit(3);
-  });
-  await new Promise<void>((resolve) => process.stdin.on("end", () => resolve()));
   let payload: { code?: unknown; input?: unknown };
   try {
-    payload = JSON.parse(raw) as { code?: unknown; input?: unknown };
+    payload = JSON.parse(raw);
   } catch {
-    process.stdout.write(answer(new Error("The check payload could not be read")));
+    emit(answer(new Error("The check payload could not be read")));
     return;
   }
   const isolate = new ivm.Isolate({ memoryLimit: MEMORY_MB });
+  const context = await isolate.createContext();
+  const payloadJson = JSON.stringify({
+    code: String(payload.code ?? ""),
+    input: payload.input ?? {},
+  });
+  await context.global.set(
+    "__payload__",
+    new ivm.ExternalCopy(payloadJson).copyInto()
+  );
+  const script = await isolate.compileScript(ISOLATE_SCRIPT, { filename: "evaluate.js" });
+  process.stdout.write(`${CODE_EVALUATOR_READY}\n`);
+  await waitGo();
+  let out: unknown;
   try {
-    const context = await isolate.createContext();
-    const payloadJson = JSON.stringify({
-      code: String(payload.code ?? ""),
-      input: payload.input ?? {},
-    });
-    await context.global.set(
-      "__payload__",
-      new ivm.ExternalCopy(payloadJson).copyInto()
-    );
-    const script = await isolate.compileScript(ISOLATE_SCRIPT, { filename: "evaluate.js" });
-    let out: unknown;
-    try {
-      out = await script.run(context, { timeout: WALL_MS, promise: false });
-    } catch (error) {
-      out = answer(error, failure(error));
-    }
-    process.stdout.write(typeof out === "string" ? out : answer(new Error("The check produced no result")));
-  } finally {
-    try {
-      isolate.dispose();
-    } catch {
-      // the isolate was already disposed
-    }
+    out = await script.run(context, { timeout: WALL_MS, promise: false });
+  } catch (error) {
+    out = answer(error, failure(error));
   }
+  // The child ends right after the answer; disposing the isolate after an OOM fill can crash
+  // Node 22 with SIGSEGV, so the process exit releases it instead.
+  emit(typeof out === "string" ? out : answer(new Error("The check produced no result")));
 }
 
 main().catch((error: unknown) => {
-  process.stdout.write(answer(error));
+  emit(answer(error));
 });

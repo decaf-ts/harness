@@ -103,14 +103,85 @@ helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en
 
 ## Code evaluator sandbox
 
-A `code` evaluator runs in `CodeEvaluatorRunner` (`backend/services/CodeEvaluatorRunner.ts`):
-a child `node` process (`--no-node-snapshot`, `--permission --allow-addons` and an empty
-environment) holds one `isolated-vm` isolate per run, bounded to the 64 MB and 2 s wall time of
-door 1; only JSON strings cross into the isolate. `isolated-vm@6.2.0` and `node-gyp-build@4.8.4`
-are pinned npm tarballs in `backend/install/plans.ts` and are installed into `externals` by the
-host installer when the plugin is turned on (never while it is off). While the install is not
-ready or after it failed, the evaluator answers `error` with the reason and never falls back to
-`node:vm` or the server process.
+A `code` evaluator runs in `CodeEvaluatorRunner` (`backend/services/CodeEvaluatorRunner.ts`),
+door 1 of spec `prompt-studio-code-evaluator`: the body of `function evaluate({ output,
+variables, sent })` runs inside one `isolated-vm` V8 isolate of a separate child process
+(`backend/services/CodeEvaluatorChild.ts`). The isolate is the security boundary for user code:
+only JSON strings cross into it (`ExternalCopy`), it has no host objects, `process`, `require`,
+dynamic `import`, `fetch`, module loader or file system, its heap limit is 60 MB (user
+allocations stop at 64 MB, typed arrays included), the script has a 2 s timeout, the parent kills
+the child after 2 s wall time, and the evaluate parameters stay mutable bindings (`output = ...`,
+`var output = ...`). No `node:vm` is used anywhere.
+
+`isolated-vm@6.2.0` and its only dependency `node-gyp-build@4.8.4` are pinned npm tarballs
+checked by SHA-512 in `backend/install/plans.ts` (`prompt-studio.code-sandbox`, folder
+`prompt-studio/code-sandbox` inside `externals`). They are installed by the host installer
+(`ctx.installer`) when the Prompt Studio plugin is turned on and never while it is off. Only
+the platforms the tarball ships a prebuilt binary for (`linux-x64`, `linux-arm64`,
+`darwin-arm64`, `win32-x64`) start an install; any other platform (`darwin-x64`, `win32-arm64`,
+...) answers `error` with the platform reason and never downloads or builds. A failed install is
+not retried by a run (no download storm); `activate()`, when the plugin is turned on again,
+retries it once. While the install is not ready or after it failed, `run` answers `error` with
+the reason and never falls back to `node:vm` or the server process.
+
+### What runs where, and what each path protects
+
+- **Linux with Bubblewrap available (the normal path).** The child runs inside Bubblewrap
+  (`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`, else `SANDBOX_BWRAP__PROGRAM`, else `bwrap`) with
+  read-only mounts of Node, its libraries (`/lib`, `/lib64`, `/usr/lib`), the real sandbox
+  package folder, `--remount-ro /`, `--clearenv`, `--chdir /`,
+  `--die-with-parent`, `--new-session`; no `/proc` or `/dev` is mounted. Bubblewrap creates
+  user, PID, IPC, UTS and cgroup namespaces and, first, a network namespace (`--unshare-net`).
+  Inside, `prlimit --data=120 MB --nofile=64` bounds the whole Node process. Node itself runs
+  with `--no-warnings --no-node-snapshot --jitless --permission --allow-addons
+  --allow-fs-read=<real sandbox folder>` (plus `/etc/alpine-release` for `node-gyp-build`'s
+  Alpine probe). Because `--allow-fs-read` uses the resolved real path, a symlinked sandbox
+  folder still runs.
+- **Network cut fails on a host.** Bubblewrap's network namespace set-up needs
+  `capability net_admin,` in the `decaf-harness-bwrap` AppArmor program profile of the packaged
+  deb (the stacked `decaf-harness-bwrap-child` profile keeps `deny capability`, so commands inside
+  keep no network-admin power). Without that grant the packaged app fails the set-up with
+  `bwrap: loopback: Failed RTM_NEWADDR: Operation not permitted`. The runner then retries
+  Bubblewrap **without** the network namespace (`--unshare-net` dropped): filesystem and process
+  confinement, `prlimit` and the isolate still hold, the network is **not** isolated at the OS
+  level, and `GET /prompt-studio/code-sandbox` reports `networkIsolated: false`; the evaluator
+  form and evaluator list show the English/Portuguese notice
+  `harness.promptStudio.evaluators.codeNetworkNotice` ("Network is not isolated..." / "A rede não
+  está isolada..."). The AppArmor rule change is a deduction from that deb error and has not
+  been tested against an installed deb.
+- **Bubblewrap unavailable or cannot start (other platforms, or a failed start).** The child runs
+  as isolated-vm alone: directly with the same Node flags (empty environment, `--permission`,
+  `--allow-addons`, real sandbox folder allowed), through `prlimit` on Linux when present. The
+  isolate and the parent watchdog still confine user code; there is no Bubblewrap filesystem/PID
+  namespace and no network namespace, and `GET /prompt-studio/code-sandbox` reports
+  `{ bwrap: false, networkIsolated: false }`.
+- **Memory cap in every path.** The isolate `memoryLimit` alone does not count
+  WebAssembly.Memory, resizable `ArrayBuffer` (`maxByteLength` + `resize`) or growable
+  `SharedArrayBuffer` (`grow`); user code reached 874 MB child RSS and answered `passed` before
+  the review round. Now `--jitless` removes WebAssembly (and keeps the Node baseline small enough
+  for the data limit), `prlimit --data=120 MB --nofile=64` stops resizable/growable buffers and
+  typed arrays on Linux, and the parent runs a resident-memory watchdog in every path: the child
+  prints a readiness line after preparing the isolate and waits for the parent's go line; the
+  parent reads the child's RSS as the baseline and kills it past 64 MB while the check runs
+  (`/proc/<pid>/status` on Linux, `ps` on macOS/BSD, `powershell` on Windows). 40 MB typed
+  arrays pass; 64 MB typed arrays, 64/80 MB `ArrayBuffer`s, resizable and growable 200 MB fills
+  and WebAssembly attempts answer `error`.
+
+The probe route `GET /prompt-studio/code-sandbox` returns `{ bwrap, networkIsolated }` for the
+screen; before the first run it reports what the platform and configured Bubblewrap allow.
+
+### Tests and what is not verified
+
+Tests use the real `isolated-vm` installed by the real installer into a temporary harness home;
+without network the install ends `failed` and the code evaluator tests fail with that install
+error (nothing is skipped or faked). `plugins/prompt-studio/tests/unit/code-evaluator.test.ts`
+covers both sandbox paths, the network-cut fallback, the watchdog-only path, the symlinked
+folder, the three memory allocation kinds, parameter reassignment, the `import('x').catch(...)`
+escape (which fails under `node:vm`), install retry rules and the platform guard; the
+integration suites cover the runner route and completion flow. Not verified: the packed desktop
+`deb` build and run (not run this round and no earlier packed result exists), the AppArmor
+`capability net_admin,` grant in the real package, Node 24.24.0 itself, and the macOS/Windows
+watchdog probes.
 
 ## Backend configuration
 

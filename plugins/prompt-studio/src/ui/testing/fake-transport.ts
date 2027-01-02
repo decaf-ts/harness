@@ -7,6 +7,7 @@ import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { templateVarNames } from "../../shared/template";
 import { setOwnProperty } from "../../shared/own";
 import type {
+  PromptStudioCodeSandboxView,
   PromptStudioCompletionFilters,
   PromptStudioCompletionView,
   PromptStudioDashboardView,
@@ -299,6 +300,7 @@ export interface FakePromptStudioOptions {
   readonly evaluators?: Record<string, PromptStudioEvaluatorView[]>;
   readonly dashboard?: PromptStudioDashboardView | ((projectId: string) => PromptStudioDashboardView);
   readonly importResult?: PromptStudioImportResult;
+  readonly codeSandbox?: PromptStudioCodeSandboxView;
 }
 
 /** Fake transport: records calls and keeps a small in-memory store. */
@@ -845,6 +847,10 @@ export function fakePromptStudioTransport(
       typeof options.dashboard === "function"
         ? options.dashboard(projectId)
         : options.dashboard ?? promptStudioDashboardView()
+    ),
+    codeSandbox: vi.fn(
+      async (): Promise<PromptStudioCodeSandboxView> =>
+        options.codeSandbox ?? { bwrap: true, networkIsolated: true }
     ),
     exportPrompt: vi.fn(
       async (

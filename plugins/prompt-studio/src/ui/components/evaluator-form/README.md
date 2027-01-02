@@ -59,7 +59,11 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   `function evaluate({ output, variables, sent })`; an unparseable body is refused by the server
   with `400` and shown in the form alert). The editor is inside the `fieldCycles` block, so a
   cancelled navigation and Keep editing recreate it with the draft code (typed code is never
-  lost). Switches (case sensitive, negate, exact) carry visible labels.
+  lost). Switches (case sensitive, negate, exact) carry visible labels. On the Code field the
+  form calls `transport.codeSandbox()` (`GET /prompt-studio/code-sandbox`) and, when the server
+  reports `networkIsolated: false`, shows `harness.promptStudio.evaluators.codeNetworkNotice`
+  (testid `prompt-studio-evaluator-code-network-notice`, role `status`), warning that the code
+  sandbox on this machine runs without its own network namespace.
 - **Edit meta:** edit mode shows "Version (vN)" and "EXECUTED" or "NOT EXECUTED" from the stored
   view (`configVersion`, `executed`).
 - **Saving:** the draft config is validated with the shared `validateEvaluatorConfig` before the
@@ -91,7 +95,8 @@ Standard `IDecafComponent` members: `theme`, `className`, `uid`, `locale`, `refr
   `max-op`, `max-value`, `max-unit`, `exact`, `exact-value`, `exact-unit`, `number-value`,
   `pattern`, `requiredKeys`, `provider`, `model`, `rubric`, `criterion-N`, `weight-N`,
   `add-criterion`, `remove-criterion-N`, `threshold`, `expected`, `rootType`, `format`,
-  `currency`, `url`, `timeoutSeconds`), `-save`, `-cancel`, `-delete`, `-discard`,
+  `currency`, `url`, `timeoutSeconds`), `prompt-studio-evaluator-code-network-notice`, `-save`,
+  `-cancel`, `-delete`, `-discard`,
   `-discard-confirm`, `-keep-editing`, `-delete-dialog`, `-delete-confirm`.
 
 ## Gotchas (do not regress)
@@ -113,8 +118,9 @@ saves the typed code), typed code kept after Keep editing and a cancelled naviga
 (version and EXECUTED / NOT EXECUTED), per-bound length units, the Keep
 editing flow from X and Escape and from the discard question's X, the field re-bind after a
 cancelled navigation, translated dialog titles, visible switch labels, the judge model
-picker, the stale `baseUpdatedAt` base reload, the route leave guard and `beforeunload`, and the
-six-evaluator limit `409` message. Run it with:
+picker, the stale `baseUpdatedAt` base reload, the route leave guard and `beforeunload`, the
+six-evaluator limit `409` message, and the code network-not-isolated notice (shown when
+`codeSandbox().networkIsolated` is false, absent otherwise). Run it with:
 
 ```bash
 npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-form/*.spec.ts'

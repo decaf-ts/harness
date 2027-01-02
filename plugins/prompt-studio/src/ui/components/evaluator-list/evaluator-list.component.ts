@@ -44,7 +44,10 @@ import {
   HarnessInnerAriaDirective,
 } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioEvaluatorView } from "../../../shared/contracts";
+import type {
+  PromptStudioCodeSandboxView,
+  PromptStudioEvaluatorView,
+} from "../../../shared/contracts";
 import { evaluatorRule } from "../../../shared/evaluators";
 import {
   promptStudioEvaluatorIcon,
@@ -155,12 +158,29 @@ export class DcfHarnessEvaluatorListComponent implements IDecafComponent {
   protected readonly externalConfirm = signal<PromptStudioEvaluatorView | null>(null);
   /** Code evaluator waiting for the confirmation that shows its code before turning on. */
   protected readonly codeConfirm = signal<PromptStudioEvaluatorView | null>(null);
+  /** Sandbox isolation reported by the server (network cut and Bubblewrap). */
+  protected readonly codeSandbox = signal<PromptStudioCodeSandboxView | null>(null);
+  /** Whether a code evaluator is listed while the sandbox cannot isolate the network. */
+  protected readonly codeNetworkNotIsolated = computed<boolean>(
+    () => this.rows().some((row) => row.kind === "code") && this.codeSandbox()?.networkIsolated === false
+  );
 
   constructor() {
+    void this.loadCodeSandbox();
     effect(() => {
       this.evaluators();
       untracked(() => this.overrides.set({}));
     });
+  }
+
+  /** Loads how the server confines a code check, to warn when the network is not isolated. */
+  private async loadCodeSandbox(): Promise<void> {
+    try {
+      const view = await this.transport.codeSandbox();
+      this.codeSandbox.set(view ?? null);
+    } catch {
+      this.codeSandbox.set(null);
+    }
   }
 
   /** Rows shown: the input with the last toggle answers applied. */
