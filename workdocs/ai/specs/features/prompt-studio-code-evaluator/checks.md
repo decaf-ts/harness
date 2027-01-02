@@ -139,6 +139,9 @@ Proof: run ps-code-sandbox | ✓ [C37]
 **C38** - The runner module header states the `node:vm` context is not a security boundary and Bubblewrap is, and the runner mounts no writable path and runs the child under `prlimit --data`, `--permission` and `--jitless` (AC 10, door 1)
 Proof: `grep -qi "NOT a security boundary" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q "prlimit" plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--remount-ro"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--permission"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts && grep -q '"--jitless"' plugins/prompt-studio/src/backend/services/CodeEvaluatorRunner.ts`
 
+**C39** - The sandboxed node may hold at most 64 descriptors, which keeps the kernel socket buffers that `prlimit --data` does not count small (AC 9, door 1)
+Proof: run ps-code-sandbox | ✓ [C39]
+
 ## Coverage
 
 | Set (size) | Member -> proof | Unproven |

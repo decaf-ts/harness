@@ -414,6 +414,32 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
   }, 30000);
 
+  it("[C39] the sandboxed node may hold at most 64 descriptors, so socket buffers stay bounded", async () => {
+    const service = runner();
+    const running = service.run("while (true) {}", INPUT);
+    const descendsFromHere = (pid: string): boolean => {
+      for (let at: string | undefined = pid; at && at !== "0"; at = parentPid(at)) {
+        if (at === String(process.pid)) return true;
+      }
+      return false;
+    };
+    let limit: string | undefined;
+    for (let tries = 0; tries < 100 && limit !== "64"; tries += 1) {
+      await new Promise((resolve) => setTimeout(resolve, 20));
+      for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
+        try {
+          if (!readFileSync(`/proc/${pid}/cmdline`, "utf8").startsWith("/node\0")) continue;
+          if (!descendsFromHere(pid)) continue;
+          limit = /^Max open files\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/limits`, "utf8"))?.[1];
+        } catch {
+          // the process ended while it was read
+        }
+      }
+    }
+    await running;
+    expect(limit).toBe("64");
+  }, 30000);
+
   it("[C34] the escape attack writes the host marker when the sandbox program is plain node, so the sandbox tests hold the boundary", async () => {
     const dir = tempDir("plain");
     const marker = join(dir, "plain-node-marker");

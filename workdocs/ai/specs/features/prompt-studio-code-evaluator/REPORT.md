@@ -146,3 +146,7 @@ Not available (this harness exposes no token reporting command).
 ### Tokens (fix round)
 
 Not available (this harness exposes no token reporting command).
+
+## Known limit after verification
+
+The 64 MB bound is a ceiling: the usable JavaScript heap is about 30 MB (32 MB heap under 120 MB of `RLIMIT_DATA`). Realistic 1 MB inputs pass; a contrived input that expands into hundreds of thousands of objects answers `error`.

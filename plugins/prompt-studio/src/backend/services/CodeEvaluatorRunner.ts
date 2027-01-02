@@ -356,6 +356,8 @@ export class CodeEvaluatorRunner extends Service {
         "/",
         SANDBOX_RLIMIT_PATH,
         `--data=${dataBytes}`,
+        // `--data` does not count kernel socket buffers; few descriptors keep them small.
+        "--nofile=64",
         "--",
         "/node",
         "--no-warnings",
