@@ -19,6 +19,7 @@ import type {
   PromptStudioPromptExportFormat,
   PromptStudioTableFormat,
   PromptStudioVariablesMode,
+  PromptStudioMessage,
 } from "../../shared/contracts.js";
 import {
   PromptStudioNotFoundError,
@@ -209,6 +210,25 @@ function versionRowsOf(
       ...(typeof row.createdAt === "number" ? { createdAt: row.createdAt } : {}),
       ...(typeof row.updatedAt === "number" ? { updatedAt: row.updatedAt } : {}),
     }));
+}
+
+/**
+ * A data block may still name a deleted item (the editor then shows the first one). The file
+ * names what the editor shows, so the import can keep refusing ids it does not define.
+ */
+function withLiveItems(
+  messages: PromptStudioMessage[],
+  datasets: readonly PromptStudioFileDataset[]
+): PromptStudioMessage[] {
+  for (const message of messages) {
+    for (const block of message.blocks ?? []) {
+      if (block.kind !== "data") continue;
+      const items = datasets.find((dataset) => dataset.id === block.datasetId)?.items;
+      if (!items || items.some((item) => item.id === block.activeId)) continue;
+      block.activeId = items[0]?.id ?? "item-unset";
+    }
+  }
+  return messages;
 }
 
 /**
@@ -729,7 +749,7 @@ export class PromptExportService extends Service {
         ...(prompt.model !== undefined ? { model: prompt.model } : {}),
         params: cloneJson(prompt.params ?? {}),
         variables: cloneJson(prompt.variables ?? {}),
-        messages: cloneJson(prompt.messages ?? []),
+        messages: withLiveItems(cloneJson(prompt.messages ?? []), datasets),
         texts: texts.texts,
         versions: texts.versions,
         variantVersions: texts.variantVersions,

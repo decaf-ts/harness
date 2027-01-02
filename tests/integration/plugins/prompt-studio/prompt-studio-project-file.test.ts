@@ -997,6 +997,27 @@ describe("Prompt Studio project file", () => {
     await expectEmpty(target);
   });
 
+  it("[fix 13] a data block naming a deleted item exports the shown item and imports", async () => {
+    const dataBlock = (value: any): any =>
+      value.prompts[0].messages
+        .flatMap((message: any) => message.blocks)
+        .find((block: any) => block.kind === "data");
+    const source = await project("Stale source fix13");
+    const file = JSON.parse(JSON.stringify(fileWithoutCompletions));
+    expect((await importProject(source, file)).status).toBe(201);
+    const before = JSON.parse((await exportProject(source)).text);
+    const dataset = before.datasets.find((row: any) => row.id === dataBlock(before).datasetId);
+    for (const item of dataset.items) {
+      await fetch(`${baseUrl}/prompt-studio/items/${item.id}`, { method: "DELETE", headers: AUTH });
+    }
+    const added = await addDatasetItem(baseUrl, dataset.id, { text: "after the delete" });
+
+    const exported = JSON.parse((await exportProject(source)).text);
+    expect(dataBlock(exported).activeId).toBe(added.id);
+    const target = await project("Stale target fix13");
+    expect((await importProject(target, exported)).status).toBe(201);
+  });
+
   it("[fix 12] PATCH of a data block refuses a dataset or item of another project", async () => {
     const other = await project("Other project patch");
     const otherDataset = await createDataset(baseUrl, other, { name: "Other" });
