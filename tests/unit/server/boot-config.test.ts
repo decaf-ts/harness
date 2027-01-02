@@ -502,7 +502,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-board",
           "@decaf-ts/harness-projects",
           "@decaf-ts/harness-studio-workflows",
-          "@decaf-ts/harness-prompt-studio",
           "cli-plugin",
         ],
         resolved.enabledPlugins,
@@ -570,7 +569,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-board",
             "@decaf-ts/harness-projects",
             "@decaf-ts/harness-studio-workflows",
-            "@decaf-ts/harness-prompt-studio",
           ],
           unset.enabledPlugins,
           "default plugins present with no env list"
@@ -612,7 +610,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-board",
             "@decaf-ts/harness-projects",
             "@decaf-ts/harness-studio-workflows",
-            "@decaf-ts/harness-prompt-studio",
           ],
           configModule.resolveEnabledPlugins([], []),
           "resolveEnabledPlugins returns the defaults"
@@ -638,7 +635,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-board",
             "@decaf-ts/harness-projects",
             "@decaf-ts/harness-studio-workflows",
-            "@decaf-ts/harness-prompt-studio",
             "my-plugin",
           ],
           withOther.enabledPlugins,
@@ -665,7 +661,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
             "@decaf-ts/harness-board",
             "@decaf-ts/harness-projects",
             "@decaf-ts/harness-studio-workflows",
-            "@decaf-ts/harness-prompt-studio",
           ],
           emptySlot.enabledPlugins,
           "empty template slot yields exactly the defaults"
@@ -705,7 +700,6 @@ describe("harness boot configuration: fail-loud resolution and command-line hand
           "@decaf-ts/harness-board",
           "@decaf-ts/harness-projects",
           "@decaf-ts/harness-studio-workflows",
-          "@decaf-ts/harness-prompt-studio",
         ],
         resolveEnabledPlugins([], []),
         "the default plugins, in order"
