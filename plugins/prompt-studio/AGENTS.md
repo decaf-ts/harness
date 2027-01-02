@@ -224,8 +224,11 @@ provider/model and a blocked external URL; a prompt keeps at most six evaluators
   and EXECUTED/NOT EXECUTED, `baseVersion`/`baseUpdatedAt` on save with `409` reload keeping
   typed text, limit `409` message on create, discard confirmation on unsaved close where only
   the explicit Discard button discards and closing the question any other way keeps editing and
-  cancels a pending navigation, fields re-bound to the draft after a cancelled navigation because
-  the library clears field values on every navigation start, translated dialog titles, visible
+  cancels a pending navigation; the library clears field values on every navigation start, so the
+  workspace provides a Router without `NavigationStart` for its subtree (`services/field-values.ts`,
+  `PROMPT_STUDIO_FIELD_VALUE_ROUTER`) that keeps every Prompt Studio field bound to its state on a
+  cancelled navigation, and the form also re-binds its fields (`fieldCycles`) on cancel and Keep
+  editing; translated dialog titles, visible
   switch labels, `leavePromptStudioGuard` on the route and `beforeunload`). `editor` renders the
   list on tab 2
   and emits `evaluatorsChangedEvent`; `workspace` loads `listEvaluators` on open and on updates.

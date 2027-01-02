@@ -85,6 +85,7 @@ import { setOwnProperty } from "../../../shared/own";
 import { promptStudioErrorMessage } from "../../helpers/error";
 import { PromptStudioRequestError } from "../../transport/client";
 import { PROMPT_STUDIO_TRANSPORT } from "../../transport/token";
+import { PROMPT_STUDIO_FIELD_VALUE_ROUTER } from "../../services/field-values";
 import { DcfHarnessPromptStudioCompletionCardComponent } from "../completion-card/completion-card.component";
 import type {
   PromptStudioCompletionFormat,
@@ -162,6 +163,7 @@ import {
   ],
   templateUrl: "./workspace.component.html",
   styleUrl: "./workspace.component.scss",
+  providers: [PROMPT_STUDIO_FIELD_VALUE_ROUTER],
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class DcfHarnessPromptStudioWorkspaceComponent

@@ -175,6 +175,18 @@ prompt. It is the component `PromptStudioPage` places with `@uislot`, so the sin
   with active filters matching nothing it shows `prompt-studio-no-match` and the clear-filters
   control.
 
+## Fields and navigation
+
+- Form fields keep their bound state across navigations. The library's fields (`ngx-decaf-input`,
+  `ngx-decaf-select`, `ngx-decaf-text-area`, `ngx-decaf-checkbox`) clear their value on
+  `NavigationStart`; the workspace provides the Router wrapper of `services/field-values.ts`
+  (`PROMPT_STUDIO_FIELD_VALUE_ROUTER`, using `SkipSelf`) that omits `NavigationStart` for its whole
+  subtree, so every Prompt Studio field — side menu search, details notes, model bar params, editor,
+  dataset page, dialogs and the evaluator form — stays bound to its draft when a navigation is
+  cancelled (browser Back answered with Keep editing, a guard answering false). Without it the
+  draft survives while the control shows blank, and text typed there replaces the stored text.
+  The wrapper never leaves Prompt Studio; the rest of the application keeps the application Router.
+
 ## Gotchas
 
 - A new prompt has a system message with no blocks (`messages[0].blocks = []`); a person adds a
