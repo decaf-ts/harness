@@ -248,7 +248,7 @@ export class AuthController {
   @Post("token-login")
   async tokenLogin(@Req() request: Request, @Res() response: Response): Promise<void> {
     const body = objectBody(request.body);
-    if (!body || typeof body.token !== "string") {
+    if (!body || typeof body.token !== "string" || body.token.length === 0) {
       sendError(response, 400, "A JSON body with token is required", "Bad Request");
       return;
     }
@@ -407,6 +407,7 @@ export class AuthController {
     const accounts = this.accounts();
     if (!accounts) throw new AccountReadError();
     const state = await accounts.state();
+    if (state.kind === "error") throw new AccountReadError();
     const signedInKey = signedInSessionOf(request as never);
     const admitted = Boolean(
       signedInKey ||

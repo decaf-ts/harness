@@ -59,8 +59,9 @@ New: one optional field of `Account`. One-way constraint: only the hash is store
 | Route | In | Out | Status | Who |
 | --- | --- | --- | --- | --- |
 | `PUT /auth/account` | `username`, `password` | `username`, `token` | `201`, `400`, `401`, `403`, `409` as today | unchanged |
+| `GET /auth/session` | nothing | `admitted`, `account`, `session`, `token`, `limited`; while admitted with an account `username` and `accountToken` (boolean only) | `200`, `503` | anyone; `accountToken` says whether the account has a token, never its value |
 | `POST /auth/token-login` | `token` | `kind` (`account` with `username` and session cookie, or `server`) | `200`, `400`, `401`, `429` | anyone, rate limited like the password sign-in |
-| `POST /auth/account/token` | nothing | `token` | `200`, `401`, `403` | the signed-in person; a limited device gets `403` |
+| `POST /auth/account/token` | nothing | `token` | `200`, `401`, `403`, `503` | the signed-in person; a limited device gets `403` |
 
 ## Landing
 

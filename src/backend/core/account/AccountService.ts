@@ -814,7 +814,7 @@ export class AccountService extends Service {
     input: { token: unknown; address?: string; loopback?: boolean },
     ...args: MaybeContextualArg<any>
   ): Promise<SessionIssue> {
-    if (typeof input.token !== "string") {
+    if (typeof input.token !== "string" || input.token.length === 0) {
       throw new HarnessError("A token is required", "ValidationError", 400);
     }
     const { log } = await this.logCtx(args, "loginWithAccountToken", true);
@@ -828,7 +828,12 @@ export class AccountService extends Service {
       ticket.release();
       throw new AccountReadError();
     }
-    if (state.kind === "none" || !tokenMatches(input.token, state.account.tokenHash)) {
+    if (state.kind === "none") {
+      ticket.release();
+      log.warn("Sign-in refused", { address: input.address ?? "unknown" });
+      throw new HarnessError("The token is not valid", "AccountTokenError", 401);
+    }
+    if (!tokenMatches(input.token, state.account.tokenHash)) {
       log.warn("Sign-in refused", { address: input.address ?? "unknown" });
       throw new HarnessError("The token is not valid", "AccountTokenError", 401);
     }

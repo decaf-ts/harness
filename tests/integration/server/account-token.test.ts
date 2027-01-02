@@ -5,7 +5,7 @@
  */
 import "reflect-metadata";
 import { createHash } from "node:crypto";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import {
   createServer as createHttpServer,
   request as httpRequest,
@@ -24,8 +24,9 @@ import {
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import type { HarnessServer } from "../../../src/backend/server/bootstrap";
 import { AccountService } from "../../../src/backend/core/account/AccountService";
+import { AuthController } from "../../../src/backend/server/auth/auth.controller";
 import { bootHarness, request, resetHarnessProcessState, serverUrl } from "./server-support";
-import { removeDir } from "../../unit/core/tools/support";
+import { removeDir, waitFor } from "../../unit/core/tools/support";
 
 vi.setConfig({ testTimeout: 120_000, hookTimeout: 120_000 });
 
@@ -163,12 +164,13 @@ async function startEntryWrapper(
     res: ServerResponse
   ) => void;
   const http = createHttpServer((req, res) => {
-    if (String(req.headers["x-test-device"] ?? "entry") === "limited") {
+    const device = String(req.headers["x-test-device"] ?? "entry");
+    if (device === "limited" || device === "full") {
       withRemoteVisitor(req.headers as object, {
-        id: "dev-limited",
-        label: "Limited",
+        id: `dev-${device}`,
+        label: device === "limited" ? "Limited" : "Full",
         terminal: false,
-        access: "limited",
+        access: device,
       } as RemoteVisitor);
     }
     markRemoteEntry(req.headers as object);
@@ -294,9 +296,22 @@ describe("account token", () => {
     const limited = await tokenLogin(booted.base, { token: "not-a-token-last-xx" });
     expect(limited.status).toBe(429);
     expect(Number(limited.headers.get("retry-after"))).toBeGreaterThan(0);
+    await close(booted);
 
     const clean = await boot(serverToken);
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const noAccount = await tokenLogin(clean.base, { token: `no-account-token-${attempt}-xx` });
+      expect(noAccount.status).toBe(401);
+      expect(await noAccount.text()).toContain("The token is not valid");
+    }
     await createAccount(clean.base, bearerHeader(serverToken));
+    const passwordOk = await fetch(`${clean.base}/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    });
+    expect(passwordOk.status).toBe(200);
+
     expect((await tokenLogin(clean.base, "{not json")).status).toBe(400);
     expect((await tokenLogin(clean.base, {})).status).toBe(400);
     expect((await tokenLogin(clean.base, { token: 7 })).status).toBe(400);
@@ -306,8 +321,29 @@ describe("account token", () => {
       headers: { "content-type": "application/json" },
     });
     expect(headerOnly.status).toBe(400);
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      expect((await tokenLogin(clean.base, { token: "" })).status).toBe(400);
+    }
+
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      const wrongPassword = await fetch(`${clean.base}/auth/login`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ username: USERNAME, password: `wrong-password-${attempt}` }),
+      });
+      expect(wrongPassword.status).toBe(401);
+    }
+    expect((await tokenLogin(clean.base, { token: "not-a-token-mixed-1" })).status).toBe(401);
+    const overLimit = await tokenLogin(clean.base, { token: "not-a-token-mixed-2" });
+    expect(overLimit.status).toBe(429);
+    expect(Number(overLimit.headers.get("retry-after"))).toBeGreaterThan(0);
+    const lockedPassword = await fetch(`${clean.base}/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    });
+    expect(lockedPassword.status).toBe(429);
     await close(clean);
-    await close(booted);
   });
 
   test("replaces the account token", async () => {
@@ -347,6 +383,7 @@ describe("account token", () => {
     });
     expect(noSession.status).toBe(401);
 
+    const beforeRefusal = ownerRecord(booted.dir).tokenHash;
     const wrapper = await startEntryWrapper(booted.server);
     try {
       const limited = await wrapperRequest(
@@ -360,6 +397,129 @@ describe("account token", () => {
     } finally {
       await wrapper.close();
     }
+    expect(ownerRecord(booted.dir).tokenHash).toBe(beforeRefusal);
+    expect((await tokenLogin(booted.base, { token: fresh.token })).status).toBe(200);
+    expect((await tokenLogin(booted.base, { token: created.token })).status).toBe(401);
+
+    const marked: Record<PropertyKey, unknown> = {};
+    withRemoteVisitor(marked, {
+      id: "dev-limited",
+      label: "Limited",
+      terminal: false,
+      access: "limited",
+    } as RemoteVisitor);
+    let status = 0;
+    let payload: Record<string, unknown> | undefined;
+    const response = {
+      status(code: number) {
+        status = code;
+        return response;
+      },
+      setHeader() {
+        return response;
+      },
+      json(body: unknown) {
+        payload = body as Record<string, unknown>;
+        return response;
+      },
+      end() {
+        return response;
+      },
+    };
+    await new AuthController({} as never).generateAccountToken(
+      { headers: marked } as never,
+      response as never
+    );
+    expect(status).toBe(403);
+    expect(payload?.message).toBe("The account is managed on the computer that runs the harness");
+    expect(ownerRecord(booted.dir).tokenHash).toBe(beforeRefusal);
+    await close(booted);
+  });
+
+  test("answers accountToken in GET /auth/session", async () => {
+    const empty = await boot();
+    const none = await request<Record<string, unknown>>(`${empty.base}/auth/session`);
+    expect(none.status).toBe(200);
+    expect(none.body).toMatchObject({ admitted: true, account: false });
+    expect("accountToken" in none.body).toBe(false);
+    await close(empty);
+
+    const serverToken = "server-token-account-token-f2";
+    const booted = await boot(serverToken);
+    const created = await createAccount(booted.base, bearerHeader(serverToken));
+
+    const anonymous = await request<Record<string, unknown>>(`${booted.base}/auth/session`);
+    expect(anonymous.status).toBe(200);
+    expect(anonymous.body).toMatchObject({ admitted: false, account: true });
+    expect("accountToken" in anonymous.body).toBe(false);
+
+    const signedIn = await request<Record<string, unknown>>(`${booted.base}/auth/session`, {
+      headers: { cookie: created.cookie },
+    });
+    expect(signedIn.status).toBe(200);
+    expect(signedIn.body).toMatchObject({
+      admitted: true,
+      account: true,
+      session: true,
+      username: USERNAME,
+      accountToken: true,
+    });
+    expect(JSON.stringify(signedIn.body)).not.toContain(created.token);
+
+    const wrapper = await startEntryWrapper(booted.server);
+    try {
+      for (const device of ["limited", "full"]) {
+        const answer = await wrapperRequest(wrapper.port, "GET", "/auth/session", {
+          "x-test-device": device,
+        });
+        expect(answer.status).toBe(200);
+        const body = (await answer.json()) as Record<string, unknown>;
+        expect(body).toMatchObject({ admitted: true, account: true, accountToken: true });
+        expect(JSON.stringify(body)).not.toContain(created.token);
+      }
+    } finally {
+      await wrapper.close();
+    }
+    await close(booted);
+
+    const cli = await boot();
+    const service = Service.get<AccountService>("harness-account");
+    await service.setAccount({ username: USERNAME, password: PASSWORD });
+    const login = await fetch(`${cli.base}/auth/login`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ username: USERNAME, password: PASSWORD }),
+    });
+    expect(login.status).toBe(200);
+    const cliSession = await request<Record<string, unknown>>(`${cli.base}/auth/session`, {
+      headers: { cookie: cookieOf(login) },
+    });
+    expect(cliSession.status).toBe(200);
+    expect(cliSession.body).toMatchObject({
+      admitted: true,
+      account: true,
+      username: USERNAME,
+      accountToken: false,
+    });
+    const cliAnonymous = await request<Record<string, unknown>>(`${cli.base}/auth/session`);
+    expect(cliAnonymous.body).toMatchObject({ admitted: false, account: true });
+    expect("accountToken" in cliAnonymous.body).toBe(false);
+    await close(cli);
+  });
+
+  test("answers 503 when the account record cannot be read", async () => {
+    const serverToken = "server-token-account-token-f6";
+    const booted = await boot(serverToken);
+    await createAccount(booted.base, bearerHeader(serverToken));
+    writeFileSync(ownerFile(booted.dir), "{not json", "utf8");
+    const ask = () =>
+      fetch(`${booted.base}/auth/account/token`, {
+        method: "POST",
+        headers: { "content-type": "application/json", ...bearerHeader(serverToken) },
+        body: JSON.stringify({}),
+      });
+    await waitFor(async () => (await ask()).status, (status) => status === 503, 5000, 100);
+    expect((await ask()).status).toBe(503);
     await close(booted);
   });
 
