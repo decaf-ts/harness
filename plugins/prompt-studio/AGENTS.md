@@ -94,20 +94,30 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   `Content-Length`, `Cache-Control: no-store`). File names use `promptStudioExportFileName`:
   characters outside `A-Za-z0-9._-` become `-` one per character, then the local `YYYY-MM-DD`.
   CSV and XLSX cells starting with `=`, `+`, `-`, `@`, tab or CR get a leading `'`
-  (`shared/spreadsheet.ts`); XLSX is the minimal sheet XML zipped with the optional `fflate`
-  loaded on demand (`services/xlsx.ts`, `501` when missing; `archiveWriter` on the service is the
-  test seam). Completions export applies filters only with `apply`; at most 10000 selected (`413`
-  asks to filter); `completionId` exports one completion of the prompt (`404` otherwise). The
-  project file is door 1 (`shared/project-file.ts`: `{ format:"prompt-studio", version:1,
-  variables, datasets, prompts }`, completions only with `completions=1`, at most 20 MB, never
-  cost rows/API keys/tokens/provider addresses); import is validated whole before any write
+  (`shared/spreadsheet.ts`); CSV starts with a UTF-8 BOM and quotes fields holding `;`, XLSX
+  drops characters XML 1.0 forbids and cuts cells at 32767 characters with a trailing `…`; XLSX
+  is the minimal sheet XML zipped with the optional `fflate` loaded on demand
+  (`services/xlsx.ts`, `501` when missing; `archiveWriter` on the service is the test seam).
+  Completions export applies filters only with `apply`; at most 10000 selected (`413` asks to
+  filter); `completionId` exports one completion of the prompt (`404` otherwise). The project
+  file is door 1 (`shared/project-file.ts`: `{ format:"prompt-studio", version:1, variables,
+  datasets, prompts }`, completions only with `completions=1`, at most 20 MB, never cost
+  rows/API keys/tokens/provider addresses; exported external evaluator URLs lose user info,
+  fragment and sensitive query parameters); import is validated whole before any write
   (`422` for wrong format/version or any invalid record, `413` over 20 MB, `400` non-object, `404`
   unknown project), runs in `PromptStudioService.withProjectQueue`, writes every record under
-  fresh ids and remaps block/variant/item/dataset/version/evaluator ids inside messages,
-  fragments, refs and evaluations; kept project variables are returned in `keptVariables`;
-  external evaluators are stored `enabled: false`; imported completions create no cost row.
-  `src/backend/server/bootstrap.ts` parses import bodies up to 21 MB after the attachment-style
-  host/origin/auth pre-check so the service can answer `413` over 20 MB.
+  fresh ids (rolling back every created row and restoring project variables when a write fails)
+  and remaps block/variant/item/dataset/version/evaluator ids inside messages, fragments, refs
+  and evaluations; kept project variables are returned in `keptVariables`; external evaluators
+  are stored `enabled: false`; imported completions create no cost row. Validation rejects days
+  outside the JavaScript date range, negative tokens or cost, a priced completion without cost
+  and currency, and files nested deeper than 64 levels; a completion still `queued`/`running` is
+  imported as `interrupted`; data blocks must name a dataset and items the file defines, and
+  `PATCH /prompt-studio/prompts/:id` refuses a data block naming a dataset or item of another
+  project with `400`; prompt duplication cuts the base name so `<name> copy` stays within 200
+  characters. `src/backend/server/bootstrap.ts` parses import bodies up to 21 MB after the
+  attachment-style host/origin/auth pre-check so the service can answer `413` over 20 MB, and
+  exposes `Content-Disposition` in CORS so cross-origin downloads keep the file name.
 - UI (spec 6): `dashboard`, `export-prompt`, `export-completions` in `src/ui/components`; the
   workspace draws the dashboard when no prompt is selected, offers "Export prompt" and "Export
   completions" in the completions actions and hosts both dialogs; Preview hosts the export prompt
