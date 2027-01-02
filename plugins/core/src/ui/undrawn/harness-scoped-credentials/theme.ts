@@ -7,7 +7,7 @@
  * library palette. The `sourceTone` map is keyed by every rendered effective source, so
  * each source badge paints its own tone.
  */
-import type { BindingScopeType } from '../../api/types';
+import type { BindingScopeType } from "../../api/types/bindings";
 
 /**
  * @description Keys of the `sourceTone` map: the effective source of a credential row.

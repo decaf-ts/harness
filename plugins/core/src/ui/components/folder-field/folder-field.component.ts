@@ -42,7 +42,7 @@ import type {
 import { TranslateService } from "@ngx-translate/core";
 import { HarnessUiApi } from "../../api/harness-api.service";
 import { harnessErrorMessage } from "../../api/errors";
-import type { WorkspacePickerListing } from "../../api/types";
+import type { WorkspacePickerListing } from "../../api/types/workspaces";
 import { folderFieldTheme } from "./theme";
 import type { IFolderFieldTheme } from "./theme";
 

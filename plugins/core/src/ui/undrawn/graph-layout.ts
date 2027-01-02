@@ -1,4 +1,4 @@
-import type { TaskEdgeKind, TaskGraphView, TaskPriority, TaskStatus } from '../api/types';
+import type { TaskEdgeKind, TaskGraphView, TaskPriority, TaskStatus } from "../api/types/tasks";
 
 export type { TaskPriority };
 

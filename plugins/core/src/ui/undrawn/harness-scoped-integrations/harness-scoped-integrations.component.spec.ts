@@ -15,12 +15,7 @@ import { Subject, of, throwError } from 'rxjs';
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 
 import { HarnessScopedIntegrationsComponent } from './harness-scoped-integrations.component';
-import type {
-  BindingScopeSelector,
-  CredentialBindingView,
-  EffectiveIntegrationBinding,
-  IntegrationBindingView,
-} from '../../api/types';
+import type { BindingScopeSelector, CredentialBindingView, EffectiveIntegrationBinding, IntegrationBindingView } from "../../api/types/bindings";
 import {
   createFakeHarnessApi,
   expectNoAxeViolations,

@@ -40,7 +40,7 @@ No inputs select or reorder the entries; the palette always renders all nine.
 
 ## `BLOCK_PALETTE`
 
-`BLOCK_PALETTE` lives in `plugins/core/src/ui/api/types.ts` and is not changed by this component.
+`BLOCK_PALETTE` lives in `plugins/core/src/ui/api/types/constants.ts` and is not changed by this component.
 Each entry is `{ kind, class, labelKey, descriptionKey }`; the rendering order is the declared
 order: `trigger`, `llm`, `agent`, `human`, `command`, `branch`, `parallel`, `merge`, `notify`.
 

@@ -46,7 +46,7 @@ import { HARNESS_PAGE_UPDATES } from "../../../plugins/core/src/ui/api/page-upda
 import { HarnessWorkflowCanvas } from "../../../plugins/studio-workflows/src/ui/components/harness-workflow-canvas/harness-workflow-canvas.component";
 import { DcfHarnessAgentsRunComponent } from "../../../plugins/agents/src/ui/components/run/run.component";
 import { entryFromSessionEvent } from "../../../plugins/agents/src/ui/helpers/run";
-import type { WorkflowView } from "../../../plugins/core/src/ui/api/types";
+import type { WorkflowView } from "../../../plugins/core/src/ui/api/types/workflows";
 import { HarnessPreferencesService } from "../../../plugins/core/src/ui/preferences/harness-preferences.service";
 import { removeDir, waitFor } from "../../unit/core/tools/support";
 import { bootHarness, postJson, request, serverUrl } from "../server/server-support";

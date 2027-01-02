@@ -39,12 +39,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { catchError, forkJoin, of } from "rxjs";
 import { HarnessUiApi } from "../../api/harness-api.service";
 import { harnessErrorMessage } from "../../api/errors";
-import type {
-  BindingScopeType,
-  CredentialBindingView,
-  EffectiveIntegrationBinding,
-  IntegrationBindingView,
-} from "../../api/types";
+import type { BindingScopeType, CredentialBindingView, EffectiveIntegrationBinding, IntegrationBindingView } from "../../api/types/bindings";
 import { MAX_PROVIDER_LENGTH, isValidProvider } from "../scoping-validation";
 import type {
   HarnessScopedIntegrationsSourceTone,

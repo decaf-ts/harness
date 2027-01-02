@@ -35,11 +35,7 @@ import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { catchError, forkJoin, of } from "rxjs";
 import { HarnessUiApi } from "../../api/harness-api.service";
 import { harnessErrorMessage } from "../../api/errors";
-import type {
-  BindingScopeType,
-  CredentialBindingView,
-  EffectiveCredentialBinding,
-} from "../../api/types";
+import type { BindingScopeType, CredentialBindingView, EffectiveCredentialBinding } from "../../api/types/bindings";
 import {
   MAX_CREDENTIAL_KEY_LENGTH,
   MAX_PROVIDER_LENGTH,

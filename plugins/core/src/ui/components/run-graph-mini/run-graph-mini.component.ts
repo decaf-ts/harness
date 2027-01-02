@@ -33,7 +33,7 @@ import { HarnessUiApi } from '../../api/harness-api.service';
 import { harnessErrorMessage } from '../../api/errors';
 import { layoutGraph, subtreeOf } from '../../undrawn/graph-layout';
 import type { GraphLayout } from '../../undrawn/graph-layout';
-import type { TaskGraphView } from '../../api/types';
+import type { TaskGraphView } from "../../api/types/tasks";
 import type { IHarnessRunGraphMiniTheme } from './theme';
 import { harnessRunGraphMiniTheme } from './theme';
 

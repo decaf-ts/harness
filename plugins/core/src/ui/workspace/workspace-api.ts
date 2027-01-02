@@ -15,7 +15,7 @@ import type {
   TerminalQuestionResult,
 } from '@decaf-ts/for-angular/terminal';
 import type { AtFileSettings } from '../mentions/types';
-import type { ProjectView } from '../api/types';
+import type { ProjectView } from "../api/types/projects";
 
 /** One registered workspace as returned by `GET /workspaces`. */
 export interface WorkspaceSummary {

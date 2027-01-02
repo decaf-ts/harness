@@ -79,9 +79,8 @@ function declared(file: string, from: RegExp, member = /["']([\w-]+)["']/g): str
   return names;
 }
 
-const TYPES = "plugins/core/src/ui/api/types.ts";
 const CHAT = "plugins/chat/src";
-const taskStatuses = declared(TYPES, /const TASK_STATUSES/);
+const taskStatuses = declared("plugins/core/src/ui/api/types/constants.ts", /const TASK_STATUSES/);
 const approvalModes = declared("plugins/chat/src/ui/services/workspace-composer.ts", /const WORKSPACE_APPROVAL_MODES/);
 const evalTabs = declared("plugins/evals/src/ui/components/harness-evals/harness-evals.page.ts", /type EvalTab/);
 const commandHarnesses = declared("plugins/commands/src/shared/types.ts", /type CustomCommandHarness/);
@@ -97,12 +96,12 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   ),
   "harness.graph.status": taskStatuses,
   "harness.board.status": taskStatuses,
-  "harness.graph.priority": declared(TYPES, /const TASK_PRIORITIES/),
-  "harness.board.source": declared(TYPES, /type TaskSource/),
-  "harness.credentials.level": declared(TYPES, /type BindingScopeType/),
-  "harness.workflow.class": declared(TYPES, /type BlockClass/),
-  "harness.workflow.badge": declared(TYPES, /type BlockMixBadge/),
-  "harness.workspaces.activity.state": [...declared(TYPES, /type WorkspaceSessionActivityState/), "archived"],
+  "harness.graph.priority": declared("plugins/core/src/ui/api/types/constants.ts", /const TASK_PRIORITIES/),
+  "harness.board.source": declared("plugins/core/src/ui/api/types/tasks.ts", /type TaskSource/),
+  "harness.credentials.level": declared("plugins/core/src/ui/api/types/bindings.ts", /type BindingScopeType/),
+  "harness.workflow.class": declared("plugins/core/src/ui/api/types/workflows.ts", /type BlockClass/),
+  "harness.workflow.badge": declared("plugins/core/src/ui/api/types/workflows.ts", /type BlockMixBadge/),
+  "harness.workspaces.activity.state": [...declared("plugins/core/src/ui/api/types/workspaces.ts", /type WorkspaceSessionActivityState/), "archived"],
   "harness.workspaces.session.tool": declared("plugins/workspaces/src/ui/helpers/workspace-session-model.ts", /state: 'pending' \| 'done'/),
   "harness.ai.runners.healthState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerHealthState/),
   "harness.ai.runners.authState": declared("plugins/core/src/ui/api/cost-types.ts", /type HarnessRunnerAuthState/).map((state) =>

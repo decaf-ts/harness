@@ -58,13 +58,8 @@ export type { WorkflowValidationResponse } from "./api/harness-api.service";
 export type { GraphLayout, GraphLayoutEdge, GraphLayoutNode } from "./undrawn/graph-layout";
 export { HARNESS_PAGE_UPDATES } from "./api/page-updates";
 export type { HarnessPageUpdates } from "./api/page-updates";
-export { BLOCK_KINDS, BLOCK_PALETTE, TASK_PRIORITIES, TASK_STATUSES } from "./api/types";
+export { BLOCK_KINDS, BLOCK_PALETTE, TASK_PRIORITIES, TASK_STATUSES } from "./api/types/constants";
 export type {
-  AddAgentHierarchyNodeRequest,
-  AgentHierarchyNodeInput,
-  AgentHierarchyNodeView,
-  AgentHierarchyValidationIssue,
-  AgentHierarchyView,
   AgenticCancelResult,
   AgenticRunBudget,
   AgenticRunBudgetInput,
@@ -75,13 +70,21 @@ export type {
   AgenticRunView,
   AgenticSessionEvent,
   AgenticSessionMeta,
+  SessionSummary,
+} from "./api/types/agentic";
+export type {
   BindingScopeSelector,
   BindingScopeType,
-  BlockClass,
-  BlockKind,
-  BlockMix,
-  BlockMixBadge,
-  BlockPaletteEntry,
+  CreateCredentialBindingRequest,
+  CreateIntegrationBindingRequest,
+  CredentialBindingView,
+  EffectiveCredentialBinding,
+  EffectiveIntegrationBinding,
+  IntegrationBindingView,
+  UpdateCredentialBindingRequest,
+  UpdateIntegrationBindingRequest,
+} from "./api/types/bindings";
+export type {
   BoardArchiveRequest,
   BoardArchiveResult,
   BoardColumn,
@@ -110,6 +113,8 @@ export type {
   BoardLinksRequest,
   BoardLinksResult,
   BoardView,
+} from "./api/types/board";
+export type {
   BudgetAgentUsage,
   BudgetAlertView,
   BudgetProjectView,
@@ -118,11 +123,8 @@ export type {
   BudgetUpdateRequest,
   BudgetView,
   BudgetsView,
-  CreateAgentHierarchyRequest,
-  CreateCredentialBindingRequest,
-  CreateIntegrationBindingRequest,
-  CreateProjectRequest,
-  CreateTaskRequest,
+} from "./api/types/budgets";
+export type {
   ChecksSource,
   ChecksView,
   CheckRunLog,
@@ -132,20 +134,31 @@ export type {
   ChecksRunAnswer,
   ChecksStopAnswer,
   ChecksSuggestion,
+  WorkspaceCheck,
+  WorkspaceChecksSaveRequest,
+} from "./api/types/checks";
+export type {
+  AddAgentHierarchyNodeRequest,
+  AgentHierarchyNodeInput,
+  AgentHierarchyNodeView,
+  AgentHierarchyValidationIssue,
+  AgentHierarchyView,
+  CreateAgentHierarchyRequest,
+  ReorderAgentHierarchyRequest,
+  ResolvedAgentHierarchy,
+  ResolvedAgentHierarchyNode,
+  UpdateAgentHierarchyNodeRequest,
+  UpdateAgentHierarchyRequest,
+} from "./api/types/hierarchy";
+export type {
+  OrchestrationPage,
+  OrchestrationRow,
+  OrchestrationUsage,
+  OrchestrationUsageTask,
+} from "./api/types/orchestration";
+export type {
+  CreateProjectRequest,
   ChangeRecordView,
-  CostLine,
-  CostProjection,
-  CreateWorkflowRequest,
-  CreateWorkspaceRequest,
-  CredentialBindingView,
-  CycleReport,
-  DecomposeItem,
-  DecomposeRequest,
-  EffectiveCredentialBinding,
-  EffectiveIntegrationBinding,
-  IntegrationBindingView,
-  PlanDiff,
-  PlanTask,
   ProjectApprovalMode,
   ProjectDefaults,
   ProjectDetail,
@@ -159,14 +172,17 @@ export type {
   ProjectsOverview,
   ProjectView,
   ProjectVisibility,
-  ReorderAgentHierarchyRequest,
-  ResolvedAgentHierarchy,
-  ResolvedAgentHierarchyNode,
-  RunWorkflowRequest,
-  SessionDeleteValue,
-  SessionForkValue,
-  SessionRenameValue,
-  SessionSummary,
+  UpdateProjectRequest,
+} from "./api/types/projects";
+export type {
+  CreateTaskRequest,
+  CostLine,
+  CostProjection,
+  CycleReport,
+  DecomposeItem,
+  DecomposeRequest,
+  PlanDiff,
+  PlanTask,
   TaskEdgeKind,
   TaskEvidence,
   TaskEvidenceCheck,
@@ -187,17 +203,17 @@ export type {
   TaskSource,
   TaskStatus,
   TaskThreadPage,
-  OrchestrationPage,
-  OrchestrationRow,
-  OrchestrationUsage,
-  OrchestrationUsageTask,
   TaskView,
-  UpdateAgentHierarchyNodeRequest,
-  UpdateAgentHierarchyRequest,
-  UpdateCredentialBindingRequest,
-  UpdateIntegrationBindingRequest,
-  UpdateProjectRequest,
   UpdateTaskRequest,
+} from "./api/types/tasks";
+export type {
+  BlockClass,
+  BlockKind,
+  BlockMix,
+  BlockMixBadge,
+  BlockPaletteEntry,
+  CreateWorkflowRequest,
+  RunWorkflowRequest,
   UpdateWorkflowRequest,
   WorkflowAverages,
   WorkflowBlock,
@@ -221,12 +237,16 @@ export type {
   WorkflowValidationIssue,
   WorkflowVersionView,
   WorkflowView,
+} from "./api/types/workflows";
+export type {
+  CreateWorkspaceRequest,
+  SessionDeleteValue,
+  SessionForkValue,
+  SessionRenameValue,
   WorkspaceActiveSessionView,
   WorkspaceActivityView,
   WorkspaceArchiveValue,
   WorkspaceBaselineView,
-  WorkspaceCheck,
-  WorkspaceChecksSaveRequest,
   WorkspaceCreateValue,
   WorkspaceDirectoryEntry,
   WorkspaceDirectoryResult,
@@ -241,7 +261,7 @@ export type {
   WorkspaceSessionActivityState,
   WorkspaceUnreadValue,
   WorkspaceView,
-} from "./api/types";
+} from "./api/types/workspaces";
 export {
   MAX_UPLOAD_IMAGE_BYTES,
   MAX_UPLOAD_IMAGE_DIMENSION,

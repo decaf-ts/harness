@@ -12,7 +12,7 @@ import { Subject, of, throwError } from 'rxjs';
 
 import { AngularEngineKeys, NgxMediaService } from '@decaf-ts/for-angular';
 import { RunGraphMini } from './run-graph-mini.component';
-import type { TaskGraphView } from '../../api/types';
+import type { TaskGraphView } from "../../api/types/tasks";
 import type { GraphLayout } from '../../undrawn/graph-layout';
 import {
   createFakeHarnessApi,

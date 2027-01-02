@@ -11,7 +11,6 @@ import tseslint from "typescript-eslint";
 const LONG_FILES = [
   "plugins/browser/src/backend/dom/service.ts",
   "plugins/core/src/ui/api/harness-api.service.ts",
-  "plugins/core/src/ui/api/types.ts",
   "plugins/creator/src/backend/console/CreatorPipelineService.ts",
   "plugins/files/src/ui/components/tab/tab.component.ts",
   "plugins/gen-ui/src/ui/components/node/node.component.ts",

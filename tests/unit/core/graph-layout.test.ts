@@ -1,5 +1,5 @@
 import { computeLayers, layoutGraph } from "../../../plugins/core/src/ui/undrawn/graph-layout";
-import type { TaskGraphView } from "../../../plugins/core/src/ui/api/types";
+import type { TaskGraphView } from "../../../plugins/core/src/ui/api/types/tasks";
 import { describe, expect, it } from "vitest";
 
 function view(

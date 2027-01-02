@@ -3,7 +3,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 
 import { HARNESS_UI_API_BASE, HarnessUiApi } from './harness-api.service';
-import type { BoardIntakeResult } from './types';
+import type { BoardIntakeResult } from "./types/board";
 
 /**
  * SAA-3925 regression coverage for SAA-3923.
