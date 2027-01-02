@@ -197,7 +197,17 @@ export default [
       "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
     ),
     // The top-level block above is stricter; keep it from being overridden.
-    ignores: ["src/shared/*.ts"],
+    ignores: ["src/shared/*.ts", "src/shared/*/*/*.ts"],
+  },
+  {
+    ...boundaryBlock(
+      "src/shared/*/*/*.ts",
+      [
+        { regex: "^(node:|@nestjs/|@angular/)" },
+        { regex: "^\\.\\./\\.\\./\\.\\.(?:/|$)" },
+      ],
+      "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
+    ),
   },
   boundaryBlock(
     "src/backend/core/**/*.ts",

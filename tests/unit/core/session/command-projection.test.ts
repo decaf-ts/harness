@@ -3,7 +3,7 @@ import {
   COMMAND_DONE_EVENT,
   COMMAND_RUN_EVENT,
 } from "../../../../src/shared/commands/types";
-import { projectSessionCommands } from "../../../../src/shared/session/projections";
+import { projectSessionCommands } from "../../../../src/shared/session/projections/commands";
 import type { SessionEvent } from "../../../../src/shared/session/models";
 import { describe, it, expect } from "vitest";
 

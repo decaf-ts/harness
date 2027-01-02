@@ -15,7 +15,7 @@ import type {
 } from "../../../src/backend/core/llm/LlmService";
 import { LlmRoutingService } from "../../../src/backend/core/ai/routing/LlmRoutingService";
 import { latestTurnState } from "../../../src/backend/core/session/turnTracking";
-import { projectSessionTurns } from "../../../src/shared/session/projections";
+import { projectSessionTurns } from "../../../src/shared/session/projections/turns";
 import type { SessionEvent } from "../../../src/shared/session/models";
 
 const PROVIDER = "acme";

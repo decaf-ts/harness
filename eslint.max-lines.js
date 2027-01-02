@@ -39,7 +39,6 @@ const LONG_FILES = [
   "src/backend/server/bootstrap.ts",
   "src/backend/server/services/SessionsApiService.ts",
   "src/frontend/src/app/services/harness-api.client.ts",
-  "src/shared/session/projections.ts",
   // Files that came with the teams branch over the limit when the rule arrived.
   "plugins/board/src/ui/components/harness-board-page/harness-board-page.component.ts",
   "plugins/git/src/backend/services/GitTaskDeliveryService.ts",

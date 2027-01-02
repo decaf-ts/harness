@@ -18,13 +18,15 @@ import {
   type SessionTitleSnapshot,
   type SessionTitleSource,
 } from "./titles";
+import type {
+  SessionPressureProjection,
+  SessionStatsProjection,
+  TokenMeasurement,
+} from "../../../shared/session/projections/interfaces";
 import {
   rebuildSessionProjections,
   projectSessionStats,
-  type SessionPressureProjection,
-  type SessionStatsProjection,
-  type TokenMeasurement,
-} from "../../../shared/session/projections";
+} from "../../../shared/session/projections/stats";
 
 /**
  * @description Whether an event contributes to the current model surface

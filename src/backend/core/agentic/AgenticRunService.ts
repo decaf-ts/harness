@@ -38,7 +38,7 @@ import type { LlmRequest, LlmResponse } from "../llm/LlmService";
 import type { LlmChunkHandler } from "../llm/LlmService";
 import type { SessionLogService } from "../session/SessionLogService";
 import type { SessionEvent, LlmMessage } from "../../../shared/session/models";
-import { usageTokens } from "../../../shared/session/projections";
+import { usageTokens } from "../../../shared/session/projections/tokens";
 import {
   AGENT_DEFAULT_MAX_OUTPUT_TOKENS,
   DEFAULT_AGENTS_SETTINGS,

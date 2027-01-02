@@ -36,7 +36,7 @@ import {
   resolveRequestAttachments as expandAttachmentBlocks,
   type AttachmentTurnCache,
 } from "../attachment/request";
-import { resolveContextWindow } from "../../../shared/session/projections";
+import { resolveContextWindow } from "../../../shared/session/projections/tokens";
 import type { SessionPartialText } from "../../../shared/session/info";
 import { LlmRoutingService } from "../ai/routing/LlmRoutingService";
 import type { LlmSelection } from "../ai/models";

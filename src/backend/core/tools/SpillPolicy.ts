@@ -3,10 +3,8 @@ import { Service, service, type MaybeContextualArg } from "@decaf-ts/core";
 import { withHarnessContext } from "../context";
 import { HarnessError } from "../../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
-import {
-  CHARS_PER_TOKEN,
-  estimateContent,
-} from "../../../shared/session/projections";
+import { CHARS_PER_TOKEN } from "../../../shared/session/projections/constants";
+import { estimateContent } from "../../../shared/session/projections/tokens";
 import type { SessionEvent } from "../../../shared/session/models";
 import type { ToolPostExecutionContext } from "./pipeline";
 import type { ToolResult } from "./Tool";
