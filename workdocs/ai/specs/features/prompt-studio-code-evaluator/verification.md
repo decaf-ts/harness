@@ -1,7 +1,8 @@
 # Prompt Studio code evaluator verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at 1d6ea5c4b (only docs after it)
+**Verdict**: PASS
+**Proofs**: `proofs.md` at 47304b11d (only docs after it)
+**Round**: second attack at 17871977f; verdict of the first round was FAIL
 **Verifier**: independent sub-agent (author != verifier)
 
 Abbreviations: `code` = `tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts`,
@@ -25,14 +26,14 @@ Abbreviations: `code` = `tests/integration/plugins/prompt-studio/prompt-studio-c
 | C12 | `code` `[C12]` | yes |
 | C13 | `code` `[C13]` | yes |
 | C14 | `unit` `[C14]` | yes |
-| C15 | `unit` `[C15]` | no - allocates only V8 heap objects; ArrayBuffer past 64 MB passes |
+| C15 | `unit` `[C15]` | yes - fails with a plain `node` sandbox |
 | C16 | `unit` `[C16]` | yes |
 | C17 | `unit` `[C17]` | yes |
 | C18 | `unit` `[C18]` | yes |
-| C19 | `code` `[C19]` | no - passes with no OS sandbox; probes only the vm context's own `Function` |
-| C20 | `code` `[C20]` | no - passes with no OS sandbox (`fetch is not defined`) |
-| C21 | `code` `[C21]` | no - passes with no OS sandbox (`require is not defined`) |
-| C22 | `code` `[C22]` | no - passes with no OS sandbox; a successful `import()` would also give `error` (a promise) |
+| C19 | `code` `[C19]` | yes - fails with a plain `node` sandbox |
+| C20 | `code` `[C20]` | yes - fails with a plain `node` sandbox |
+| C21 | `code` `[C21]` | yes - fails with a plain `node` sandbox |
+| C22 | `code` `[C22]` | yes - fails with a plain `node` sandbox |
 | C23 | `unit` `[C23]` | yes |
 | C24 | `sandbox` `[C24]` | yes |
 | C25 | `code` `[C25]` | yes |
@@ -41,6 +42,14 @@ Abbreviations: `code` = `tests/integration/plugins/prompt-studio/prompt-studio-c
 | C28 | `tests/unit/structure/own-texts.test.ts` | yes |
 | C29 | structure tests | yes |
 | C30 | grep proof | yes |
+| C31 | `unit` `[C31]` | yes |
+| C32 | `unit` `[C32]` | yes |
+| C33 | `unit` `[C33]` | yes |
+| C34 | `unit` `[C34]` and grep | yes |
+| C35 | `unit` `[C35]` | yes |
+| C36 | `code` and `evaluator-list` `[C36]` | yes |
+| C37 | `sandbox` `[C37]` | yes |
+| C38 | grep proof on the runner | yes - word grep only |
 
 ## Findings
 
@@ -53,21 +62,23 @@ Abbreviations: `code` = `tests/integration/plugins/prompt-studio/prompt-studio-c
 | LOW: host path leaks to the code after the escape (AC 10, "no path of the harness") | `/proc/self/mountinfo` shows the Node bind source, here `/home/<user>/.nvm/versions/node/.../bin/node` (user name; in the desktop app the install path) | copy or bind from a neutral path, or hide `/proc` (drop `--proc`) | 0b073d630 /proc dropped, cwd set to /, node and prlimit bound at fixed paths, empty environment, homedir ENOENT; C32 |
 | LOW: `stop()` then `activate()` exceeds the concurrency bound | `stop()` sets `running = 0` while killed runs still unwind and later release slots; a 12-run burst after it had 8 real sandboxes (bound 4) | do not reset the counter; let each run release its own slot | 0b073d630 slot counter is not reset and each run releases its own slot; a 12-run burst after stop and activate keeps the bound; C35 |
 | LOW: the enable confirmation can approve stale code, and is UI only | `applyToggle` sends only `{ enabled: true }` (no `baseUpdatedAt`), so code changed in another tab after the list loaded is enabled unseen; `PATCH { enabled: true }` needs no confirmation on the server | send `baseUpdatedAt` with the enable | 1f0452f81 PATCH enabling a code evaluator requires confirmCode true and baseUpdatedAt (400 without them, 409 stale and stays off); UI sends both and reloads the row after 409; C36 |
+| MEDIUM: the memory bound does not count kernel socket buffers | after the vm escape, `--permission` on Node 22/24 does not restrict sockets and the sandbox has its own loopback: UDP sockets with unread datagrams held about 5.4 GB of host RAM (`/proc/net/sockstat` 1.27M pages) and TCP about 3 GB, per run, freed at the 2 s kill; capped by the kernel `udp_mem`/`tcp_mem` limits; server stayed healthy. 4-way not run | `prlimit --nofile` small (for example 64), or a cgroup `memory.max` | f59578329 `prlimit --nofile=64` (C39); re-run peak UDP 160 MB, TCP 45 MB per run; 4 in parallel UDP 638 MB, TCP 220 MB |
+| LOW (open): the 64 MB a check may allocate is about 30 MB for JS objects | `--max-old-space-size=32`: 500k small objects answer `exceeded the 64 MB memory limit`; on Node 22 a 750 KB input of 250k empty arrays failed 16 of 20 runs (Node 24 passed 20 of 20). Realistic 1 MB text and JSON inputs passed 100% with 4 in parallel on both | state the real heap budget, or raise heap and `--data` | f59578329 documented as a ceiling in REPORT.md; not changed |
 
 ## Probed and held
 
-No network (loopback to the server refused), no host files beyond `/lib`, `/lib64`, `/usr/lib` and
-the Node binary, empty environment, no orphan processes after timeout, detached spawn or `kill -9`
-of the parent, endless microtask and getter loops cut at 2 s. A 50 MB stdout flood answers "too
-large" with flat parent memory; a host unix socket is `ENOENT` and no abstract socket is visible;
-12 parallel runs had 4 real sandboxes; duplicating a prompt keeps `enabled` as it was. Code can
-forge its own result (`toJSON`), which gives its author nothing new. Real app (port 3097, mock provider,
-temporary home): create a code evaluator, unsaved code asks before Cancel and browser Back and is
-kept, save, turn off/on asks with the code shown, Generate shows `passed`, dark and 390 px with no
-horizontal overflow.
+Round 2, Node 22.17, 22.23 and 24.18: `Uint8Array`, `SharedArrayBuffer`, resizable buffers,
+`Buffer.alloc`/`allocUnsafeSlow` and strings all stop at the limit; `WebAssembly` is absent. After
+the escape: every write and read, spawn, worker, `process.binding`, `dlopen`, `execve`, inspector and
+report are refused; `ppid` is the sandbox's own init; environment is `PWD=/`. Dropping only
+`--unshare-all` fails C20. Without the sandbox program 30 of 41 tests fail; with plain `node` 12
+fail; real sandbox 41 pass. Real app: a bare enable answers `400`; code changed while the
+confirmation is open answers `409`, stays off, and the next confirmation shows the new code (the
+`409` text is technical, minor). Round 1: unix socket, stdout flood, orphans, timeouts,
+concurrency, duplicate, unsaved code kept, dark, 390 px.
 
 ## Not checked
 
-Cancel of a completion during an evaluation (delete only, by the existing test), real fork bomb (not run on the owner's machine), concurrent 4-way memory fill, import through the
-real app (covered by `[C25]`), reload keeping typed code, limited device on the live app, Node 22,
-packed `deb`.
+4-way memory fill through the app, real fork bomb, missing `prlimit` (code read only:
+answers `error`, never runs), live import, reload keeping typed code, live limited device, packed
+`deb`.
