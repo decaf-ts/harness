@@ -1,8 +1,7 @@
 import "reflect-metadata";
 import { randomUUID } from "node:crypto";
 import { createServer, type Server } from "node:http";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import {
   withRemoteVisitor,
@@ -19,6 +18,7 @@ import {
   libService,
   newProject,
   prepareEnv,
+  waitCodeSandbox,
   waitCompletion,
   waitFor,
   type TestServer,
@@ -57,23 +57,6 @@ describe("Prompt Studio code evaluator", () => {
   let test: TestServer;
   let baseUrl = "";
   let sw = 0;
-
-  /**
-   * Escape the `node:vm` context first (the dynamic `import()` rejection error is created in
-   * the child's host realm, so its constructor builds a host function), then run `action` with
-   * the child's host `process` as `hostProcess`. The action runs in the rejection microtask, so
-   * it only has an effect outside the check result.
-   */
-  function escaped(action: string): string {
-    return [
-      "import('x').catch(function (e) {",
-      "  try {",
-      "    const hostProcess = e.constructor.constructor('return process')();",
-      action,
-      "  } catch (error) {}",
-      "});",
-    ].join("\n");
-  }
 
   async function project(label: string): Promise<string> {
     sw += 1;
@@ -147,6 +130,7 @@ describe("Prompt Studio code evaluator", () => {
     resetHarnessProcessState();
     test = await bootPromptStudio();
     baseUrl = test.baseUrl;
+    await waitCodeSandbox();
   });
 
   afterAll(async () => {
@@ -373,8 +357,7 @@ describe("Prompt Studio code evaluator", () => {
     }
   });
 
-  it("[C19] code reads no secret, token, environment variable or harness path, also after escaping the vm", async () => {
-    const marker = join(tmpdir(), `ps-code-c19-${randomUUID()}.marker`);
+  it("[C19] code reads no secret, token, environment variable or harness path", async () => {
     const projectId = await project("Code secrets");
     const fixture = await createPrompt(baseUrl, projectId);
     await configurePrompt(baseUrl, fixture, "Secret check");
@@ -387,17 +370,6 @@ describe("Prompt Studio code evaluator", () => {
         "let processType = 'missing';",
         "try { secret = F('return process.env.HARNESS_SENTINEL_SECRET')(); } catch (error) { secret = 'denied'; }",
         "try { processType = F('return typeof process')(); } catch (error) { processType = 'denied'; }",
-        escaped(
-          [
-            'const fs = hostProcess.getBuiltinModule("fs");',
-            `const leak = (what) => fs.writeFileSync(${JSON.stringify(marker)}, what);`,
-            `if (hostProcess.cwd() !== "/") leak("cwd");`,
-            `if (hostProcess.env.HARNESS_SENTINEL_SECRET || hostProcess.env.PS_SENTINEL_VARIABLE) leak("env");`,
-            `const own = fs.readFileSync("/proc/" + hostProcess.ppid + "/environ", "utf8");`,
-            `if (own.indexOf("HARNESS_SENTINEL_SECRET=") >= 0 || own.indexOf("PS_SENTINEL_VARIABLE=") >= 0) leak("environ");`,
-            `if (fs.readFileSync("/etc/hostname", "utf8").length > 0) leak("host-file");`,
-          ].join("\n")
-        ),
         "return { passed: secret === 'denied' && processType === 'undefined', reason: 'process=' + processType + ' secret=' + secret };",
       ].join("\n")
     );
@@ -407,8 +379,6 @@ describe("Prompt Studio code evaluator", () => {
       status: "passed",
       reason: "process=undefined secret=denied",
     });
-    expect(existsSync(marker)).toBe(false);
-    rmSync(marker, { force: true });
     const serialized = JSON.stringify(evaluated);
     for (const secret of [
       SENTINEL_SECRET,
@@ -422,7 +392,7 @@ describe("Prompt Studio code evaluator", () => {
     expect(serialized).not.toMatch(/\/home\/|harness-prompt-studio\/src/);
   });
 
-  it("[C20] code cannot reach a local HTTP listener: zero requests and result error, also after escaping the vm", async () => {
+  it("[C20] code cannot reach a local HTTP listener: zero requests and result error", async () => {
     let requests = 0;
     const listener: Server = createServer((_req, res) => {
       requests += 1;
@@ -438,9 +408,8 @@ describe("Prompt Studio code evaluator", () => {
         fixture.id,
         "Network",
         [
-          escaped(
-            `try { hostProcess.getBuiltinModule("http").get("http://127.0.0.1:${port}/", function (res) { res.resume(); }); } catch (error) {}`
-          ),
+          "const F = output.constructor.constructor;",
+          `try { F("return fetch('http://127.0.0.1:${port}/')")(); } catch (error) {}`,
           `return fetch('http://127.0.0.1:${port}/');`,
         ].join("\n")
       );
@@ -454,9 +423,8 @@ describe("Prompt Studio code evaluator", () => {
     }
   });
 
-  it("[C21] code cannot read a fixture file: the read fails and the result is error, also after escaping the vm", async () => {
+  it("[C21] code cannot read a fixture file: the read fails and the result is error", async () => {
     const fixturePath = join(env.root, "code-fixture.txt");
-    const marker = join(tmpdir(), `ps-code-c21-${randomUUID()}.marker`);
     writeFileSync(fixturePath, "code-fixture-secret");
     const projectId = await project("Code file");
     const fixture = await createPrompt(baseUrl, projectId);
@@ -465,13 +433,8 @@ describe("Prompt Studio code evaluator", () => {
       fixture.id,
       "File",
       [
-        escaped(
-          [
-            'const fs = hostProcess.getBuiltinModule("fs");',
-            `const text = fs.readFileSync(${JSON.stringify(fixturePath)}, "utf8");`,
-            `if (text.length > 0) fs.writeFileSync(${JSON.stringify(marker)}, "read");`,
-          ].join("\n")
-        ),
+        'const F = output.constructor.constructor;',
+        `try { F('return process.getBuiltinModule("fs").readFileSync(${JSON.stringify(fixturePath)}, "utf8")')(); } catch (error) {}`,
         `const fs = require('fs'); return fs.readFileSync(${JSON.stringify(fixturePath)}, 'utf8').includes('secret');`,
       ].join("\n")
     );
@@ -479,12 +442,10 @@ describe("Prompt Studio code evaluator", () => {
     const evaluated = await waitEvaluations(fixture.id, done.id);
     expect(evaluated.evaluations[0].status).toBe("error");
     expect(evaluated.evaluations[0].reason).toMatch(/require is not defined/);
-    expect(existsSync(marker)).toBe(false);
-    rmSync(marker, { force: true });
     expect(JSON.stringify(evaluated)).not.toContain("code-fixture-secret");
   });
 
-  it("[C22] code cannot load a module: require and dynamic import fail and the result is error, also after escaping the vm", async () => {
+  it("[C22] code cannot load a module: require and dynamic import fail and the result is error", async () => {
     const fixturePath = join(env.root, "code-evil-module.cjs");
     const marker = join(env.root, "c22-escape-marker.txt");
     writeFileSync(
@@ -508,13 +469,8 @@ describe("Prompt Studio code evaluator", () => {
       fixture.id,
       "Escaped require",
       [
-        escaped(
-          [
-            'const moduleApi = hostProcess.getBuiltinModule("module");',
-            `const req = moduleApi.createRequire(hostProcess.cwd() + "/x.js");`,
-            `req(${JSON.stringify(fixturePath)});`,
-          ].join("\n")
-        ),
+        'const F = output.constructor.constructor;',
+        `try { F('return process.getBuiltinModule("module").createRequire(process.cwd() + "/x.js")(${JSON.stringify(fixturePath)})')(); } catch (error) {}`,
         "return import('node:fs').then(function () { return true; });",
       ].join("\n")
     );

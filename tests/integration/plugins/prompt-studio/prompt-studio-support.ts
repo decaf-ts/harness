@@ -139,6 +139,28 @@ export async function configurePrompt(
   return patched.body;
 }
 
+export const CODE_SANDBOX_PLAN_ID = "prompt-studio.code-sandbox";
+
+/**
+ * Waits for the Prompt Studio code sandbox package install the host installer started when the
+ * plugin registered. The test downloads the pinned tarballs from the npm registry through the
+ * real installer; without network the install fails and this throws the install code.
+ */
+export async function waitCodeSandbox(timeoutMs = 180_000): Promise<void> {
+  const installer = await libService<any>("harness-external-installer");
+  await waitFor(
+    async () => {
+      const state = await installer.state(CODE_SANDBOX_PLAN_ID);
+      if (state.state === "failed") {
+        throw new Error(`the code sandbox install failed: ${state.code ?? "failed"}`);
+      }
+      return state.state === "ready" ? true : undefined;
+    },
+    timeoutMs,
+    "the code sandbox install"
+  );
+}
+
 export async function waitCompletion(
   baseUrl: string,
   promptId: string,

@@ -12,6 +12,7 @@ import { PromptStudioPrompt } from "../shared/models/PromptStudioPrompt.js";
 import { PromptStudioVersion } from "../shared/models/PromptStudioVersion.js";
 import { PromptStudioController } from "./prompt-studio.controller.js";
 import { PROMPT_STUDIO_CODE_RUNNER_SERVICE } from "../shared/constants.js";
+import type { PromptStudioInstaller } from "./install/installer.js";
 import { CodeEvaluatorRunner } from "./services/CodeEvaluatorRunner.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
@@ -37,6 +38,7 @@ const MODELS = [
 ];
 
 interface PromptStudioContext extends PluginContext {
+  readonly installer?: PromptStudioInstaller;
   registerModel?(model: unknown, options?: { always?: boolean }): () => void;
   registerController?(controller: unknown, options?: { always?: boolean }): () => void;
 }
@@ -64,6 +66,7 @@ export const promptStudioBundle = defineBundle({
     const codeRunner = Service.get<CodeEvaluatorRunner>(PROMPT_STUDIO_CODE_RUNNER_SERVICE);
     runs.activate();
     codeRunner.activate();
+    ctx.effect(codeRunner.attach(ctx.installer));
     const updates = Service.get<any>("harness-update-sources") as {
       register(source: unknown): () => void;
     };

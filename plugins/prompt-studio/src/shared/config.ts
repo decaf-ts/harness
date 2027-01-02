@@ -3,9 +3,6 @@ import { Environment } from "@decaf-ts/logging";
 /** Completions a server runs at once when the operator sets no value. */
 export const PROMPT_STUDIO_DEFAULT_RUNS_AT_ONCE = 4;
 
-/** Bubblewrap program a code evaluator runs under when neither setting names one. */
-export const PROMPT_STUDIO_DEFAULT_CODE_SANDBOX_PROGRAM = "bwrap";
-
 /** Code evaluator sandbox processes one server runs at once when the operator sets no value. */
 export const PROMPT_STUDIO_DEFAULT_CODE_SANDBOX_AT_ONCE = 4;
 
@@ -13,12 +10,9 @@ export const PROMPT_STUDIO_DEFAULT_CODE_SANDBOX_AT_ONCE = 4;
  * @description Environment shape of the Prompt Studio operator configuration
  * @summary Grouped under `promptStudio`, so nested `PROMPT_STUDIO__...`
  * variables override the defaults: `PROMPT_STUDIO__RUNS_AT_ONCE` is how many
- * completion calls one server runs at once (a whole number of at least 1);
- * `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM` names the sandbox executable (empty
- * falls back to `SANDBOX_BWRAP__PROGRAM`, then `bwrap`) and
+ * completion calls one server runs at once (a whole number of at least 1) and
  * `PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` is how many sandbox processes one
- * server runs at once (a whole number of at least 1). The `sandboxBwrap` group
- * reads the packaged Bubblewrap executable the desktop shell sets.
+ * server runs at once (a whole number of at least 1).
  * @interface PromptStudioEnvironmentShape
  * @category Plugins
  */
@@ -26,14 +20,8 @@ export interface PromptStudioEnvironmentShape {
   promptStudio: {
     /** Completion calls one server runs at once (`PROMPT_STUDIO__RUNS_AT_ONCE`). */
     runsAtOnce: number;
-    /** Sandbox executable of code evaluators (`PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`). */
-    codeSandboxProgram: string;
     /** Code evaluator sandbox processes one server runs at once (`PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE`). */
     codeSandboxAtOnce: number;
-  };
-  sandboxBwrap: {
-    /** Packaged Bubblewrap executable (`SANDBOX_BWRAP__PROGRAM`). */
-    program: string;
   };
 }
 
@@ -49,10 +37,8 @@ export const PromptStudioEnvironment =
   Environment.accumulate<PromptStudioEnvironmentShape>({
     promptStudio: {
       runsAtOnce: PROMPT_STUDIO_DEFAULT_RUNS_AT_ONCE,
-      codeSandboxProgram: "",
       codeSandboxAtOnce: PROMPT_STUDIO_DEFAULT_CODE_SANDBOX_AT_ONCE,
     },
-    sandboxBwrap: { program: "" },
   });
 
 /**
@@ -70,29 +56,6 @@ export function promptStudioRunsAtOnce(
     value >= 1
     ? value
     : PROMPT_STUDIO_DEFAULT_RUNS_AT_ONCE;
-}
-
-
-/**
- * @description Sandbox executable of the Prompt Studio code evaluator
- * @summary An explicit value wins; otherwise `PROMPT_STUDIO__CODE_SANDBOX_PROGRAM`
- * when non-empty, then `SANDBOX_BWRAP__PROGRAM` (set by the desktop shell to
- * its packaged Bubblewrap), falling back to `bwrap`.
- * @param {unknown} [value] - explicit program override, when given.
- * @return {string} the executable name or absolute path to run.
- */
-export function promptStudioCodeSandboxProgram(value?: unknown): string {
-  const explicit = typeof value === "string" ? value.trim() : "";
-  if (explicit.length) return explicit;
-  const configured = PromptStudioEnvironment.promptStudio.codeSandboxProgram;
-  if (typeof configured === "string" && configured.trim().length) {
-    return configured.trim();
-  }
-  const packaged = PromptStudioEnvironment.sandboxBwrap.program;
-  if (typeof packaged === "string" && packaged.trim().length) {
-    return packaged.trim();
-  }
-  return PROMPT_STUDIO_DEFAULT_CODE_SANDBOX_PROGRAM;
 }
 
 /**

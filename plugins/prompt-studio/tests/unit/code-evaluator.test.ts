@@ -1,16 +1,20 @@
 import "reflect-metadata";
 import {
-  chmodSync,
   existsSync,
   mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
-  writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { ExternalInstallerService } from "../../../../src/backend/core/externals";
+import { CODE_SANDBOX_PLAN_ID } from "../../src/backend/install/plans.js";
+import type {
+  PromptStudioInstaller,
+  PromptStudioInstallState,
+} from "../../src/backend/install/installer.js";
 import {
   CodeEvaluatorRunner,
   codeEvaluatorSyntaxError,
@@ -24,30 +28,17 @@ const INPUT = {
   sent: [{ role: "user", text: "hi" }],
 };
 
+const home = mkdtempSync(join(tmpdir(), "ps-code-home-"));
+const installer = new ExternalInstallerService();
+let shared: CodeEvaluatorRunner;
+let detach: () => void | Promise<void> = () => undefined;
+
 function runner(): CodeEvaluatorRunner {
-  return new CodeEvaluatorRunner();
+  return shared;
 }
 
 function tempDir(label: string): string {
   return mkdtempSync(join(tmpdir(), `ps-code-${label}-`));
-}
-
-/**
- * Code that first escapes the `node:vm` context through the dynamic `import()` rejection
- * (the rejection error comes from the child's host realm, its constructor is the host
- * `Function`) and then runs `action` with the child's host `process` as `hostProcess`.
- * The action runs in the rejection microtask, after the check result was computed.
- */
-function escaped(action: string): string {
-  return [
-    "import('x').catch(function (e) {",
-    "  try {",
-    "    const hostProcess = e.constructor.constructor('return process')();",
-    action,
-    "  } catch (error) {}",
-    "});",
-    "return true;",
-  ].join("\n");
 }
 
 /** Parent pid of a host process, from `/proc/<pid>/status` (`undefined` when it ended). */
@@ -62,9 +53,8 @@ function parentPid(pid: string): string | undefined {
 }
 
 /**
- * Live host sandbox node processes (argv[0] is the mounted `/node` binary) that this test
- * process started: the sandbox node's parent is its Bubblewrap process, whose parent is this
- * process. Processes of other test workers are not counted.
+ * Live sandbox child processes this test process started: the node child runs
+ * `CodeEvaluatorChild` and descends from this process.
  */
 function liveSandboxChildren(): number {
   let count = 0;
@@ -80,8 +70,8 @@ function liveSandboxChildren(): number {
       const cmdline = readFileSync(`/proc/${entry}/cmdline`, "utf8");
       const argv = cmdline.split("\0");
       if (
-        argv[0] !== "/node" ||
-        !cmdline.includes("globalThis.__evaluate = function evaluate")
+        !argv[0].endsWith("node") ||
+        !argv.some((arg) => /CodeEvaluatorChild\.(?:js|ts)$/.test(arg))
       ) {
         continue;
       }
@@ -103,7 +93,33 @@ function liveSandboxChildren(): number {
   return count;
 }
 
+async function settled(): Promise<PromptStudioInstallState> {
+  for (let tick = 0; tick < 12_000; tick += 1) {
+    const state = await installer.state(CODE_SANDBOX_PLAN_ID);
+    if (["ready", "failed"].includes(state.state)) return state;
+    await new Promise((resolve) => setTimeout(resolve, 25));
+  }
+  throw new Error("the code sandbox install did not end");
+}
+
 describe("Prompt Studio code evaluator runner", () => {
+  beforeAll(async () => {
+    process.env.HARNESS__HOME = home;
+    shared = new CodeEvaluatorRunner();
+    detach = shared.attach(installer);
+    shared.activate();
+    const state = await settled();
+    if (state.state !== "ready") {
+      throw new Error(`the code sandbox install failed: ${state.code ?? state.state}`);
+    }
+  }, 600_000);
+
+  afterAll(async () => {
+    await detach();
+    shared?.stop();
+    rmSync(home, { recursive: true, force: true });
+  });
+
   it("[C23] run answers passed, failed or error with score and reason of door 1", async () => {
     const service = runner();
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
@@ -131,7 +147,7 @@ describe("Prompt Studio code evaluator runner", () => {
       expect(outcome.status, shape).toBe("error");
       expect(outcome.reason, shape).toBeTruthy();
     }
-  });
+  }, 30000);
 
   it("gives the check its output, frozen variables and sent messages and sees no host capability", async () => {
     const outcome = await runner().run(
@@ -139,12 +155,13 @@ describe("Prompt Studio code evaluator runner", () => {
         "if (typeof process !== 'undefined') return false;",
         "if (typeof require !== 'undefined') return false;",
         "if (typeof fetch !== 'undefined') return false;",
+        "if (typeof Buffer !== 'undefined') return false;",
         "return output === 'hello world' && variables[0].value === '1' && sent[0].role === 'user' && sent[0].text === 'hi';",
       ].join("\n"),
       INPUT
     );
     expect(outcome).toEqual({ status: "passed" });
-  });
+  }, 15000);
 
   it("[C14] stops an endless loop at 2 s wall time and answers error", async () => {
     const started = Date.now();
@@ -185,28 +202,25 @@ describe("Prompt Studio code evaluator runner", () => {
       PROMPT_STUDIO_CODE_REASON_BYTES
     );
     expect(Buffer.byteLength(outcome.reason ?? "", "utf8")).toBeGreaterThan(4000);
-  });
+  }, 15000);
 
-  it("[C18] answers error and never runs the code in the server process when the sandbox fails to start", async () => {
-    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
+  it("[C18] answers error and never runs the code in the server process when the sandbox is unavailable", async () => {
     const flag = "__prompt_studio_code_ran_in_server__";
     delete (globalThis as Record<string, unknown>)[flag];
-    process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = "/nonexistent/bwrap";
+    await detach();
     try {
-      const outcome = await runner().run(
-        `globalThis.${flag} = true; return true;`,
-        INPUT
-      );
+      const outcome = await runner().run(`globalThis.${flag} = true; return true;`, INPUT);
       expect(outcome.status).toBe("error");
-      expect(outcome.reason).toMatch(/sandbox could not start/);
+      expect(outcome.reason).toMatch(/code sandbox.*not available/i);
       expect((globalThis as Record<string, unknown>)[flag]).toBeUndefined();
     } finally {
-      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
-      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
+      detach = shared.attach(installer);
+      shared.activate();
+      expect((await settled()).state).toBe("ready");
     }
   });
 
-  it("hostile code: constructor escapes stay inside the sandbox, prototype pollution does not leak between runs and never-resolving promises answer error", async () => {
+  it("hostile code: constructor escapes stay inside the isolate, prototype pollution does not leak between runs and never-resolving promises answer error", async () => {
     for (const code of [
       "return output.constructor.constructor('return process')() !== undefined;",
       "return output.constructor.constructor('return this.process')() !== undefined;",
@@ -240,7 +254,7 @@ describe("Prompt Studio code evaluator runner", () => {
         INPUT
       )
     ).toEqual({ status: "passed" });
-  }, 20000);
+  }, 30000);
 
   it("hostile code: a non-finite score and a huge score answer error or a finite result", async () => {
     const service = runner();
@@ -256,9 +270,9 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(
       await service.run("return { passed: true, score: 1e300 };", INPUT)
     ).toEqual({ status: "passed", score: 1e300 });
-  });
+  }, 30000);
 
-  it("a crashed sandbox process leaves the runner working", async () => {
+  it("a memory-exhausted isolate leaves the runner working", async () => {
     const service = runner();
     const crashed = await service.run(
       "const rows = []; for (let i = 0; i < 20000000; i += 1) rows.push({ i }); return true;",
@@ -266,7 +280,7 @@ describe("Prompt Studio code evaluator runner", () => {
     );
     expect(crashed.status).toBe("error");
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
-  }, 15000);
+  }, 20000);
 
   it("bounds the sandbox processes and stops them on stop()", async () => {
     const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
@@ -299,7 +313,7 @@ describe("Prompt Studio code evaluator runner", () => {
       if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
       else process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE = previous;
     }
-  }, 20000);
+  }, 30000);
 
   it("parses code as the body of the evaluate function", () => {
     expect(codeEvaluatorSyntaxError("return output.length > 0;")).toBeUndefined();
@@ -307,7 +321,7 @@ describe("Prompt Studio code evaluator runner", () => {
     expect(codeEvaluatorSyntaxError("function evaluate() {}")).toBeUndefined();
   });
 
-  it("[C31] bounds the whole child memory, not only the V8 heap: typed arrays past 64 MB fail and a 40 MB one fits", async () => {
+  it("[C31] bounds the isolate memory, not only the V8 heap: typed arrays past 64 MB fail and a 40 MB one fits", async () => {
     const service = runner();
     expect(
       await service.run(
@@ -325,7 +339,7 @@ describe("Prompt Studio code evaluator runner", () => {
       expect(outcome.status, code).toBe("error");
       expect(Date.now() - started, code).toBeLessThan(5000);
     }
-  }, 30000);
+  }, 40000);
 
   it("[C31] four parallel memory fills each fail and leave the runner working", async () => {
     const service = runner();
@@ -341,139 +355,80 @@ describe("Prompt Studio code evaluator runner", () => {
       "error",
     ]);
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
-  }, 30000);
+  }, 40000);
 
-  it("the dynamic import rejection reaches the child's host process, which the sandbox contains", async () => {
+  it("[C32] the isolate exposes no host process, environment, file or harness path", async () => {
     const outcome = await runner().run(
-      escaped('hostProcess.stdout.write("ESCAPED");'),
+      [
+        "const F = output.constructor.constructor;",
+        "let processType = 'missing';",
+        "try { processType = F('return typeof process')(); } catch (error) { processType = 'denied'; }",
+        "let env = 'access';",
+        "try { env = typeof F('return process.env')(); } catch (error) { env = 'denied'; }",
+        "let fs = 'access';",
+        "try { F('return process.getBuiltinModule(\"fs\").readFileSync(\"/etc/hostname\", \"utf8\")')(); } catch (error) { fs = 'denied'; }",
+        "return { passed: processType === 'undefined' && env === 'denied' && fs === 'denied', reason: JSON.stringify({ processType, env, fs }) };",
+      ].join("\n"),
       INPUT
     );
-    expect(outcome.status).toBe("error");
-    expect(outcome.reason).toContain("ESCAPED");
-  });
+    expect(outcome.status).toBe("passed");
+    expect(outcome.reason).toContain('"processType":"undefined"');
+    expect(outcome.reason).toContain('"env":"denied"');
+    expect(outcome.reason).toContain('"fs":"denied"');
+    expect(JSON.stringify(outcome)).not.toMatch(/\/home\/|harness-prompt-studio|\/proc\/|\/usr\/bin/);
+  }, 15000);
 
-  it("[C32] an escaped process has no host environment, cwd / and no host path or /proc", async () => {
-    const outcome = await runner().run(
-      escaped(
-        [
-          'hostProcess.stdout.write("CWD=" + hostProcess.cwd() + ";ENV=" + JSON.stringify(hostProcess.env) + ";PROC=" + (function () { try { hostProcess.getBuiltinModule("fs").readFileSync("/proc/self/mountinfo", "utf8"); return "read"; } catch (error) { return "denied:" + error.code; } })());',
-        ].join("")
-      ),
-      INPUT
-    );
-    expect(outcome.status).toBe("error");
-    const reason = outcome.reason ?? "";
-    expect(reason).toContain("CWD=/;");
-    expect(reason).toContain('ENV={"PWD":"/"}');
-    expect(reason).toContain("PROC=denied:ERR_ACCESS_DENIED");
-    expect(reason).not.toMatch(/\/home\/|harness-prompt-studio|\/proc\/|\/usr\/bin/);
-    const home = await runner().run(
-      escaped(
-        'try { hostProcess.stdout.write("HOME=" + hostProcess.getBuiltinModule("os").homedir()); } catch (error) { hostProcess.stdout.write("HOME=denied:" + error.code); }'
-      ),
-      INPUT
-    );
-    expect(home.status).toBe("error");
-    expect(home.reason ?? "").toContain("HOME=denied:ERR_SYSTEM_ERROR");
-    expect(home.reason ?? "").not.toMatch(/\/home\/|harness-prompt-studio/);
-  });
-
-  it("[C32] an escaped process finds no writable mount", async () => {
-    const dir = tempDir("readonly");
-    const marker = join(dir, "escaped-marker");
-    try {
-      const outcome = await runner().run(
-        escaped(
-          [
-            `const fs = hostProcess.getBuiltinModule("fs");`,
-            `const targets = [${JSON.stringify(marker)}, "/escape.txt", "/tmp/escape.txt", "/dev/shm/escape.txt", "/dev/escape.txt"];`,
-            "for (const target of targets) { try { fs.writeFileSync(target, 'escaped'); } catch (error) {} }",
-          ].join("\n")
-        ),
-        INPUT
-      );
-      expect(outcome).toEqual({ status: "passed" });
-      expect(existsSync(marker)).toBe(false);
-      expect(readdirSync(dir)).toEqual([]);
-    } finally {
-      rmSync(dir, { recursive: true, force: true });
-    }
-  });
-
-  it("[C33] process creation is refused after the escape: no child process, no worker, no fork bomb", async () => {
+  it("[C33] the isolate cannot start processes or workers", async () => {
     const service = runner();
     const attempts = [
-      'try { const cp = hostProcess.getBuiltinModule("child_process"); const done = cp.spawnSync(hostProcess.execPath, ["-e", "process.exit(0)"]); hostProcess.stdout.write("SPAWNED=" + done.status); } catch (error) {}',
-      'try { const wt = hostProcess.getBuiltinModule("worker_threads"); const worker = new wt.Worker("0", { eval: true }); hostProcess.stdout.write("WORKER"); worker.terminate(); } catch (error) {}',
-      'try { const cp = hostProcess.getBuiltinModule("child_process"); for (let i = 0; i < 50; i += 1) { cp.spawnSync(hostProcess.execPath, ["-e", "process.exit(0)"]); hostProcess.stdout.write("FORKBOMB"); } } catch (error) {}',
+      "const cp = require('child_process'); return cp.spawnSync('true') !== undefined;",
+      "const F = output.constructor.constructor; const cp = F('return process.getBuiltinModule(\"child_process\")')(); return cp.spawnSync('true').status === 0;",
+      "const F = output.constructor.constructor; const wt = F('return require(\"node:worker_threads\")')(); const worker = new wt.Worker('0', { eval: true }); worker.terminate(); return true;",
+      "const F = output.constructor.constructor; for (let i = 0; i < 50; i += 1) F('return process.getBuiltinModule(\"child_process\").spawnSync(\"true\")')(); return true;",
     ];
-    for (const action of attempts) {
-      const outcome = await service.run(escaped(action), INPUT);
-      expect(outcome, action).toEqual({ status: "passed" });
+    for (const code of attempts) {
+      const outcome = await service.run(code, INPUT);
+      expect(outcome.status, code).toBe("error");
     }
     expect(await service.run("return true;", INPUT)).toEqual({ status: "passed" });
   }, 30000);
 
-  it("[C39] the sandboxed node may hold at most 64 descriptors, so socket buffers stay bounded", async () => {
-    const service = runner();
-    const running = service.run("while (true) {}", INPUT);
-    const descendsFromHere = (pid: string): boolean => {
-      for (let at: string | undefined = pid; at && at !== "0"; at = parentPid(at)) {
-        if (at === String(process.pid)) return true;
-      }
-      return false;
+  it("[C34] a failed or missing sandbox install never falls back to the server process", async () => {
+    const dir = tempDir("failed");
+    const marker = join(dir, "failed-install-marker");
+    const failedState: PromptStudioInstallState = {
+      id: CODE_SANDBOX_PLAN_ID,
+      state: "failed",
+      code: "network",
     };
-    let limit: string | undefined;
-    for (let tries = 0; tries < 100 && limit !== "64"; tries += 1) {
-      await new Promise((resolve) => setTimeout(resolve, 20));
-      for (const pid of readdirSync("/proc").filter((name) => /^\d+$/.test(name))) {
-        try {
-          if (!readFileSync(`/proc/${pid}/cmdline`, "utf8").startsWith("/node\0")) continue;
-          if (!descendsFromHere(pid)) continue;
-          limit = /^Max open files\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/limits`, "utf8"))?.[1];
-        } catch {
-          // the process ended while it was read
-        }
-      }
-    }
-    await running;
-    expect(limit).toBe("64");
-  }, 30000);
-
-  it("[C34] the escape attack writes the host marker when the sandbox program is plain node, so the sandbox tests hold the boundary", async () => {
-    const dir = tempDir("plain");
-    const marker = join(dir, "plain-node-marker");
-    const wrapper = join(dir, "plain-node.sh");
-    writeFileSync(
-      wrapper,
-      [
-        "#!/bin/sh",
-        "for arg in \"$@\"; do last=\"$arg\"; done",
-        `exec ${JSON.stringify(process.execPath)} -e "$last"`,
-        "",
-      ].join("\n")
-    );
-    chmodSync(wrapper, 0o755);
-    const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
-    process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = wrapper;
+    const failed: PromptStudioInstaller = {
+      register: () => () => undefined,
+      start: () => failedState,
+      cancel: async () => failedState,
+      state: async () => failedState,
+      path: (...segments: string[]) => join(home, "externals", ...segments),
+    };
+    await detach();
+    const dispose = runner().attach(failed);
     try {
-      const attack = escaped(
-        `hostProcess.getBuiltinModule("fs").writeFileSync(${JSON.stringify(marker)}, "escaped");`
-      );
-      const unsandboxed = await runner().run(attack, INPUT);
-      expect(unsandboxed).toEqual({ status: "passed" });
-      expect(existsSync(marker)).toBe(true);
-      rmSync(marker, { force: true });
-      delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
-      const sandboxed = await runner().run(attack, INPUT);
-      expect(sandboxed).toEqual({ status: "passed" });
+      runner().activate();
+      const attack = [
+        "const F = output.constructor.constructor;",
+        `F('return process.getBuiltinModule("fs").writeFileSync(${JSON.stringify(marker)}, "escaped")')();`,
+        "return true;",
+      ].join("\n");
+      const outcome = await runner().run(attack, INPUT);
+      expect(outcome.status).toBe("error");
+      expect(outcome.reason).toMatch(/install failed \(network\)/);
       expect(existsSync(marker)).toBe(false);
-    } finally {
-      if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM;
-      else process.env.PROMPT_STUDIO__CODE_SANDBOX_PROGRAM = previous;
       rmSync(dir, { recursive: true, force: true });
+    } finally {
+      await dispose();
+      detach = shared.attach(installer);
+      shared.activate();
+      expect((await settled()).state).toBe("ready");
     }
-  }, 20000);
+  });
 
   it("[C35] keeps the concurrency bound across stop() and activate()", async () => {
     const previous = process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
@@ -512,5 +467,5 @@ describe("Prompt Studio code evaluator runner", () => {
       if (previous === undefined) delete process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE;
       else process.env.PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE = previous;
     }
-  }, 30000);
+  }, 40000);
 });

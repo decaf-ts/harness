@@ -12,6 +12,7 @@ import {
   newProject,
   patchPromptBody,
   prepareEnv,
+  waitCodeSandbox,
   waitCompletion,
   waitFor,
   type TestServer,
@@ -83,6 +84,7 @@ describe("Prompt Studio code evaluator sandbox", () => {
     resetHarnessProcessState();
     test = await bootPromptStudio();
     baseUrl = test.baseUrl;
+    await waitCodeSandbox();
   });
 
   afterAll(async () => {

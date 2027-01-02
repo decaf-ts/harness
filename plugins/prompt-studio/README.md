@@ -101,9 +101,21 @@ Components under `src/ui/components/` (each folder has its README and contract s
 Transport: `PromptStudioClient` and `PROMPT_STUDIO_TRANSPORT` in `src/ui/transport/`; formatting
 helpers in `src/ui/helpers/format.ts`. The screen texts live in `src/ui/i18n/{en,pt}.json`.
 
+## Code evaluator sandbox
+
+A `code` evaluator runs in `CodeEvaluatorRunner` (`backend/services/CodeEvaluatorRunner.ts`):
+a child `node` process (`--no-node-snapshot`, `--permission --allow-addons` and an empty
+environment) holds one `isolated-vm` isolate per run, bounded to the 64 MB and 2 s wall time of
+door 1; only JSON strings cross into the isolate. `isolated-vm@6.2.0` and `node-gyp-build@4.8.4`
+are pinned npm tarballs in `backend/install/plans.ts` and are installed into `externals` by the
+host installer when the plugin is turned on (never while it is off). While the install is not
+ready or after it failed, the evaluator answers `error` with the reason and never falls back to
+`node:vm` or the server process.
+
 ## Backend configuration
 
 `PROMPT_STUDIO__RUNS_AT_ONCE` sets how many completion calls one server runs at once (whole
-number of at least 1, default `4`); the rest stay `queued` until a slot frees. Prices come from
-`CostService` only; an answer without usage is stored as unknown cost.
+number of at least 1, default `4`); the rest stay `queued` until a slot frees.
+`PROMPT_STUDIO__CODE_SANDBOX_AT_ONCE` (default `4`) bounds concurrent sandbox child processes.
+Prices come from `CostService` only; an answer without usage is stored as unknown cost.
 
