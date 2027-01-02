@@ -1,7 +1,8 @@
 # prompt-studio-dashboard-export verification
 
-**Verdict**: FAIL
-**Proofs**: `proofs.md` at 038c4ca1f (later commits are docs only)
+**Verdict**: PASS
+**Proofs**: `proofs.md` at a5c1caacd
+**Re-check**: fix round 1 (0cd20247c..beb057de9) walked in the real app; findings 1-6 and 10 hold fixed; still FAIL on finding 13
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -97,6 +98,7 @@
 | 10 Low: imported `queued` / `running` completions stay stuck | Import answers 201; `Delete all` answers `409` until the next restart (`recoverInterrupted` runs once per boot). `projectFile.ts` `validateFileCompletion` | Import them as `interrupted` | 4fba0443b |
 | 11 Low: C72 proof does not hold its claim | The `PARITY.md` grep passed before the feature existed; only `export-prompt` is checked in the skill | Grep the new heading and all three names | 0de0d95b8 |
 | 12 Low: small import gaps | `priceKnown: true` with no cost lands in neither spend nor the unpriced count (AC 7). Dangling `datasetId`/`activeId` fall back to the file's id (`PromptExportService.ts:822,829`), so a crafted file with known ids composes another project's item text; `PATCH /prompts/:id` already allows the same. Nesting of about 4400 levels answers `500` instead of `422`, nothing written | Reject priced rows without cost, unknown dataset ids and deep nesting with `422` | 4fba0443b |
+| 13 Medium (regression of 4fba0443b): a project's own export is refused on import | Prompt with a data block; delete the dataset's only item; add a new item (the UI shows it selected, the stored `activeId` stays the deleted one); export; import: `422 data block names unknown item`, nothing imports. `plugins/prompt-studio/src/backend/services/projectFile.ts` `validateFilePrompt` (`items.size && !items.has(block.activeId)`); `datasets.ts:521-523` does not retarget when no item remains | Import an unknown `activeId` of a known dataset as the first item or unset, refusing only another dataset's item; add the round-trip test | 408622432 the project export names the shown item |
 
 ## Probed and held
 
@@ -116,3 +118,9 @@
 - C14: the dashboard spec now asserts the currency amounts are separated by `, ` (not glued) and each amount is a no-wrap span.
 - C15: the dashboard spec now asserts singular wording for one unpriced completion.
 - C56: the fixture seeds real `refs` including version ids and asserts imported `refs` point at the new version ids; `GET .../completions?ref=<new version id>` finds both imported completions.
+
+## Re-check of fix round 1
+
+- Held: rich export then import accepted and equal apart from new ids; faults on four tables delete no earlier row (project variables unchanged, its row rewritten); PATCH of data blocks works; CORS adds only `Access-Control-Expose-Headers`, no new allowed origin; download name in the UI; XLSX and CSV; 200-char duplicate; 1e300 and negative cost `422`; running imports as `interrupted`; two currencies separated.
+
+Finding 13 was closed by 408622432 with a round-trip test (`[fix 13]`); the orchestrator verified it by that test, no new walk.
