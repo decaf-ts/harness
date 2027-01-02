@@ -1,0 +1,812 @@
+import "reflect-metadata";
+import { randomUUID } from "node:crypto";
+import {
+  PromptStudioCompletion,
+  PromptStudioDataset,
+  PromptStudioItem,
+  PromptStudioVersion,
+} from "@decaf-ts/harness-prompt-studio/shared";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { resetHarnessProcessState } from "../../server/server-support";
+import { removeDir } from "../../../unit/core/tools/support";
+import {
+  addDatasetItem,
+  api,
+  AUTH,
+  bootPromptStudio,
+  createDataset,
+  createPrompt,
+  libService,
+  newProject,
+  patchPromptBody,
+  prepareEnv,
+  promptWithDataBlock,
+  PROVIDERS_PLUGIN,
+  readDataset,
+  readPrompt,
+  type TestServer,
+} from "./prompt-studio-support";
+
+vi.setConfig({ testTimeout: 240_000, hookTimeout: 180_000 });
+
+const env = prepareEnv("harness-ps-project-file-");
+
+function localDay(date: Date = new Date()): string {
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
+    date.getDate()
+  ).padStart(2, "0")}`;
+}
+
+function collectFileIds(file: any): Set<string> {
+  const ids = new Set<string>();
+  const add = (value: unknown): void => {
+    if (typeof value === "string" && value.length) ids.add(value);
+  };
+  const walk = (value: any): void => {
+    if (Array.isArray(value)) {
+      value.forEach(walk);
+      return;
+    }
+    if (!value || typeof value !== "object") return;
+    for (const [key, child] of Object.entries(value)) {
+      if (
+        key === "id" ||
+        key === "blockId" ||
+        key === "refId" ||
+        key === "versionId" ||
+        key === "datasetId" ||
+        key === "activeId" ||
+        key === "evaluatorId" ||
+        key === "promptId" ||
+        key === "batchId"
+      ) {
+        add(child);
+      }
+      if (key === "texts" || key === "versions" || key === "variantVersions") {
+        if (child && typeof child === "object" && !Array.isArray(child)) {
+          for (const name of Object.keys(child)) add(name);
+        }
+      }
+      if (key === "refs" && typeof child === "string") {
+        for (const segment of child.split("|")) add(segment);
+      }
+      walk(child);
+    }
+  };
+  walk(file);
+  return ids;
+}
+
+interface Download {
+  status: number;
+  headers: Headers;
+  bytes: Buffer;
+  text: string;
+}
+
+describe("Prompt Studio project file", () => {
+  let test: TestServer;
+  let baseUrl = "";
+  let sw = 0;
+  let projectId = "";
+  let promptId = "";
+  let textVariantId = "";
+  let dataBlockId = "";
+  let datasetId = "";
+  let itemIds: string[] = [];
+  let textVersionId = "";
+  let itemVersionIds: string[] = [];
+  let evaluatorIds: string[] = [];
+  let completionIds: string[] = [];
+  let fileWithoutCompletions: any;
+  let fileWithCompletions: any;
+  let fileIds: Set<string>;
+
+  async function project(label: string): Promise<string> {
+    sw += 1;
+    return newProject(baseUrl, label, `PSF${sw}${randomUUID().slice(0, 6).toUpperCase()}`);
+  }
+
+  async function download(path: string): Promise<Download> {
+    const response = await fetch(`${baseUrl}${path}`, { headers: { ...AUTH } });
+    const bytes = Buffer.from(await response.arrayBuffer());
+    return { status: response.status, headers: response.headers, bytes, text: bytes.toString("utf8") };
+  }
+
+  async function exportProject(id: string, query = ""): Promise<Download> {
+    return download(`/prompt-studio/projects/${id}/export${query}`);
+  }
+
+  async function importProject(id: string, body: unknown): Promise<any> {
+    return api(baseUrl, "POST", `/prompt-studio/projects/${id}/import`, body);
+  }
+
+  async function versionsOf(ownerId: string): Promise<any[]> {
+    const studio = await libService<any>("harness-prompt-studio");
+    const rows = await studio.select<PromptStudioVersion>(PromptStudioVersion);
+    return (rows as any[])
+      .filter((row) => row.ownerId === ownerId)
+      .sort((left, right) => left.number - right.number);
+  }
+
+  async function expectEmpty(id: string): Promise<void> {
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${id}/prompts`);
+    expect(prompts.status, prompts.text).toBe(200);
+    expect(prompts.body).toEqual([]);
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${id}/datasets`);
+    expect(datasets.status, datasets.text).toBe(200);
+    expect(datasets.body).toEqual([]);
+    const variables = await api(baseUrl, "GET", `/prompt-studio/projects/${id}/variables`);
+    expect(variables.status, variables.text).toBe(200);
+    expect(variables.body).toEqual([]);
+  }
+
+  beforeAll(async () => {
+    resetHarnessProcessState();
+    test = await bootPromptStudio({ plugins: [PROVIDERS_PLUGIN] });
+    baseUrl = test.baseUrl;
+    const provider = await api(baseUrl, "POST", "/providers", {
+      id: "leaky-provider",
+      label: "Leaky",
+      protocol: "openai-completions",
+      baseUrl: "http://127.0.0.1:9/v1",
+      models: [{ id: "leaky-model" }],
+      apiKey: "sk-leaky-secret-key",
+    });
+    expect(provider.status, provider.text).toBe(201);
+    projectId = await newProject(baseUrl, "Project: file/Export", "PSFILE1");
+    const variables = await api(baseUrl, "PUT", `/prompt-studio/projects/${projectId}/variables`, {
+      variables: [
+        { name: "shared", value: "source" },
+        { name: "only_source", value: "yes" },
+      ],
+    });
+    expect(variables.status, variables.text).toBe(200);
+    const dataset = await createDataset(baseUrl, projectId, { name: "Items", prefix: "[", suffix: "]" });
+    datasetId = dataset.id;
+    const first = await addDatasetItem(baseUrl, datasetId, { text: "I1" });
+    const second = await addDatasetItem(baseUrl, datasetId, { text: "I2" });
+    itemIds = [first.id, second.id];
+    const fixture = await promptWithDataBlock(baseUrl, projectId, datasetId, [{ id: first.id }, { id: second.id }], {
+      name: "Main Prompt",
+      text: "Question: {{who}}",
+      provider: "mock",
+      model: "mock-model",
+    });
+    promptId = fixture.id;
+    textVariantId = fixture.textVariantId;
+    dataBlockId = fixture.dataBlockId;
+    await patchPromptBody(baseUrl, promptId, { variables: { who: "World" } });
+    const textEvaluator = await api(baseUrl, "POST", `/prompt-studio/prompts/${promptId}/evaluators`, {
+      name: "Contains ok",
+      kind: "text",
+      config: { negate: false, mode: "contains", caseSensitive: false, text: "ok" },
+    });
+    expect(textEvaluator.status, textEvaluator.text).toBe(201);
+    const externalEvaluator = await api(baseUrl, "POST", `/prompt-studio/prompts/${promptId}/evaluators`, {
+      name: "Remote check",
+      kind: "external",
+      config: { url: "https://example.com/eval", timeoutSeconds: 5 },
+    });
+    expect(externalEvaluator.status, externalEvaluator.text).toBe(201);
+    evaluatorIds = [textEvaluator.body.id, externalEvaluator.body.id];
+    const variantVersions = await versionsOf(textVariantId);
+    textVersionId = variantVersions[variantVersions.length - 1].id;
+    itemVersionIds = [];
+    for (const itemId of itemIds) {
+      const rows = await versionsOf(itemId);
+      itemVersionIds.push(rows[rows.length - 1].id);
+    }
+    const studio = await libService<any>("harness-prompt-studio");
+    const base = Date.now() - 10_000;
+    const rows = [
+      {
+        id: `completion-export-${randomUUID()}`,
+        output: "ok result",
+        rating: "great",
+        createdAt: base,
+        sent: [
+          { role: "system" as const, text: "" },
+          { role: "user" as const, text: "Question: World\n\n[I1]" },
+        ],
+        fragments: [
+          {
+            role: "user" as const,
+            blockId: "text-block",
+            blockName: "Block#text",
+            refId: textVariantId,
+            refName: "Variant 1",
+            versionId: textVersionId,
+            versionNumber: 1,
+            text: "Question: World",
+          },
+          {
+            role: "user" as const,
+            blockId: dataBlockId,
+            blockName: "Block#data",
+            refId: itemIds[0],
+            refName: "Item 1",
+            versionId: itemVersionIds[0],
+            versionNumber: 1,
+            text: "I1",
+          },
+        ],
+        variables: [{ name: "who", scope: "prompt" as const, value: "World" }],
+        refs: `${textVariantId}|${itemIds[0]}`,
+      },
+      {
+        id: `completion-export-${randomUUID()}`,
+        output: "not good",
+        rating: "bad",
+        createdAt: base + 1000,
+        sent: [
+          { role: "system" as const, text: "" },
+          { role: "user" as const, text: "Question: World" },
+        ],
+        fragments: [
+          {
+            role: "user" as const,
+            blockId: "text-block",
+            blockName: "Block#text",
+            refId: textVariantId,
+            refName: "Variant 1",
+            versionId: textVersionId,
+            versionNumber: 1,
+            text: "Question: World",
+          },
+        ],
+        variables: [],
+        refs: textVariantId,
+      },
+    ];
+    for (const row of rows) {
+      completionIds.push(row.id);
+      await studio.createCompletion(
+        new PromptStudioCompletion({
+          id: row.id,
+          projectId,
+          promptId,
+          status: "done",
+          provider: "mock",
+          model: "mock-model",
+          params: { temperature: 0.3 },
+          sent: row.sent,
+          hash: `hash-${row.id}`,
+          fragments: row.fragments,
+          variables: row.variables,
+          refs: row.refs,
+          output: row.output,
+          usage: { inputTokens: 10, outputTokens: 5 },
+          cost: 0.5,
+          currency: "USD",
+          priceKnown: true,
+          durationMs: 100,
+          rating: row.rating as any,
+          evaluations: [],
+          createdAt: row.createdAt,
+          updatedAt: row.createdAt,
+        })
+      );
+    }
+    const plain = await exportProject(projectId);
+    expect(plain.status, plain.text).toBe(200);
+    fileWithoutCompletions = JSON.parse(plain.text);
+    const withCompletions = await exportProject(projectId, "?completions=1");
+    expect(withCompletions.status, withCompletions.text.slice(0, 500)).toBe(200);
+    fileWithCompletions = JSON.parse(withCompletions.text);
+    fileIds = collectFileIds(fileWithCompletions);
+  });
+
+  afterAll(async () => {
+    await test?.close();
+    await removeDir(env.root);
+  });
+
+  it("[C43] project export answers the project file shape with datasets, items, prompts, blocks, variants, versions, texts and evaluators", async () => {
+    const file = fileWithoutCompletions;
+    expect(Object.keys(file).sort()).toEqual([
+      "datasets",
+      "format",
+      "prompts",
+      "variables",
+      "version",
+    ]);
+    expect(file.format).toBe("prompt-studio");
+    expect(file.version).toBe(1);
+    expect(file.variables).toEqual({ shared: "source", only_source: "yes" });
+    expect(file.datasets).toHaveLength(1);
+    const dataset = file.datasets[0];
+    expect(dataset.id).toBe(datasetId);
+    expect(dataset.name).toBe("Items");
+    expect(dataset.prefix).toBe("[");
+    expect(dataset.suffix).toBe("]");
+    expect(dataset.items).toHaveLength(2);
+    expect(dataset.items.map((item: any) => item.id).sort()).toEqual([...itemIds].sort());
+    expect(dataset.items.map((item: any) => item.order)).toEqual([-1, 0]);
+    const itemsByText: Record<string, any> = Object.fromEntries(
+      dataset.items.map((item: any) => [
+        item.versions[item.versions.length - 1].body,
+        item,
+      ])
+    );
+    expect(itemsByText.I1.id).toBe(itemIds[0]);
+    expect(itemsByText.I2.id).toBe(itemIds[1]);
+    expect(file.prompts).toHaveLength(1);
+    const prompt = file.prompts[0];
+    expect(prompt.id).toBe(promptId);
+    expect(prompt.name).toBe("Main Prompt");
+    expect(prompt.provider).toBe("mock");
+    expect(prompt.model).toBe("mock-model");
+    const blocks = prompt.messages.flatMap((message: any) => message.blocks);
+    expect(blocks.map((block: any) => block.kind)).toEqual(["text", "data"]);
+    expect(blocks[0].variants[0].id).toBe(textVariantId);
+    expect(blocks[1].id).toBe(dataBlockId);
+    expect(blocks[1].activeId).toBe(itemIds[0]);
+    expect(prompt.texts[textVariantId]).toBe("Question: {{who}}");
+    const sourceView = await readPrompt(baseUrl, promptId);
+    expect(prompt.versions[textVariantId]).toBe(sourceView.versions[textVariantId]);
+    expect(prompt.variantVersions[textVariantId].length).toBeGreaterThanOrEqual(1);
+    expect(prompt.variantVersions[textVariantId].map((row: any) => row.body)).toContain(
+      "Question: {{who}}"
+    );
+    expect(prompt.evaluators).toHaveLength(2);
+    const textEvaluator = prompt.evaluators.find((row: any) => row.kind === "text");
+    const externalEvaluator = prompt.evaluators.find((row: any) => row.kind === "external");
+    expect(textEvaluator.config).toMatchObject({ text: "ok", mode: "contains" });
+    expect(externalEvaluator.config).toMatchObject({
+      url: "https://example.com/eval",
+      timeoutSeconds: 5,
+    });
+    expect(textEvaluator.versions).toHaveLength(1);
+    expect(JSON.parse(textEvaluator.versions[0].body).text).toBe("ok");
+  });
+
+  it("[C44] project export writes completions only when completions=1", async () => {
+    expect("completions" in fileWithoutCompletions).toBe(false);
+    expect(fileWithCompletions.completions).toHaveLength(2);
+    const first = fileWithCompletions.completions.find((row: any) => row.output === "ok result");
+    expect(first).toBeTruthy();
+    expect(first.id).toBe(completionIds[0]);
+    expect(first.rating).toBe("great");
+    expect(first.sent).toEqual([
+      { role: "system", text: "" },
+      { role: "user", text: "Question: World\n\n[I1]" },
+    ]);
+    expect(first.fragments).toHaveLength(2);
+    expect(first.fragments[0]).toMatchObject({
+      blockId: "text-block",
+      refId: textVariantId,
+      versionId: textVersionId,
+      text: "Question: World",
+    });
+    expect(first.variables).toEqual([{ name: "who", scope: "prompt", value: "World" }]);
+    expect(first.output).toBe("ok result");
+    expect(first.rating).toBe("great");
+    expect("projectId" in first).toBe(false);
+  });
+
+  it("[C45] no project file holds a cost row, an API key, a token or a provider address", async () => {
+    const text = JSON.stringify(fileWithCompletions);
+    expect(text).not.toContain("http://127.0.0.1:9");
+    expect(text).not.toContain("sk-leaky-secret-key");
+    expect(text).not.toContain("prompt-studio-integration-token");
+    const forbiddenKeys = new Set([
+      "apiKey",
+      "baseUrl",
+      "authorization",
+      "token",
+      "costRows",
+      "costs",
+      "headers",
+    ]);
+    const seen: string[] = [];
+    const walk = (value: any): void => {
+      if (Array.isArray(value)) {
+        value.forEach(walk);
+        return;
+      }
+      if (!value || typeof value !== "object") return;
+      for (const [key, child] of Object.entries(value)) {
+        if (forbiddenKeys.has(key)) seen.push(key);
+        walk(child);
+      }
+    };
+    walk(fileWithCompletions);
+    expect(seen).toEqual([]);
+  });
+
+  it("[C46] project export answers 413 when the file would pass 20 MB and sends no partial file", async () => {
+    const hugeProject = await project("Huge export");
+    const studio = await libService<any>("harness-prompt-studio");
+    const now = Date.now();
+    const datasetIdHuge = `dataset-huge-${randomUUID()}`;
+    await studio.repo(PromptStudioDataset).create(
+      new PromptStudioDataset({
+        id: datasetIdHuge,
+        projectId: hugeProject,
+        name: "Huge",
+        prefix: "",
+        suffix: "",
+        createdAt: now,
+        updatedAt: now,
+      })
+    );
+    const body = "x".repeat(200_000);
+    for (let index = 0; index < 110; index += 1) {
+      const itemId = `item-huge-${index}-${randomUUID()}`;
+      await studio.repo(PromptStudioItem).create(
+        new PromptStudioItem({
+          id: itemId,
+          datasetId: datasetIdHuge,
+          order: index,
+          createdAt: now,
+          updatedAt: now,
+        })
+      );
+      await studio.repo(PromptStudioVersion).create(
+        new PromptStudioVersion({
+          id: `version-huge-${index}-${randomUUID()}`,
+          ownerId: itemId,
+          number: 1,
+          body,
+          createdAt: now,
+          updatedAt: now,
+        })
+      );
+    }
+    const response = await download(`/prompt-studio/projects/${hugeProject}/export`);
+    expect(response.status, response.text.slice(0, 200)).toBe(413);
+    expect(response.headers.get("content-disposition")).toBeNull();
+    const error = JSON.parse(response.text);
+    expect(error.status ?? error.statusCode).toBe(413);
+    expect(error.message ?? error.error).toMatch(/20 MB/);
+  });
+
+  it("[C47] project export answers 404 for an unknown project id", async () => {
+    const response = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/projects/unknown-${randomUUID()}/export`
+    );
+    expect(response.status, response.text).toBe(404);
+  });
+
+  it("[C48] project export Content-Disposition names the file with the safe project name and date", async () => {
+    const response = await download(`/prompt-studio/projects/${projectId}/export`);
+    expect(response.status, response.text.slice(0, 200)).toBe(200);
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="Project--file-Export-${localDay()}.json"`
+    );
+  });
+
+  it("[C49] import answers 201 and writes the file under new ids keeping blocks, variants, versions and texts", async () => {
+    const target = await project("Target C49");
+    const response = await importProject(target, fileWithoutCompletions);
+    expect(response.status, response.text).toBe(201);
+    expect(response.body).toEqual({
+      prompts: 1,
+      datasets: 1,
+      items: 2,
+      variables: 2,
+      evaluators: 2,
+      completions: 0,
+      keptVariables: [],
+    });
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.status, prompts.text).toBe(200);
+    expect(prompts.body).toHaveLength(1);
+    const importedId = prompts.body[0].id;
+    expect(fileIds.has(importedId)).toBe(false);
+    const imported = await readPrompt(baseUrl, importedId);
+    expect(imported.name).toBe("Main Prompt");
+    expect(imported.provider).toBe("mock");
+    expect(imported.model).toBe("mock-model");
+    const blocks = imported.messages.flatMap((message: any) => message.blocks);
+    expect(blocks.map((block: any) => block.kind)).toEqual(["text", "data"]);
+    const textBlock = blocks[0];
+    const dataBlock = blocks[1];
+    expect(fileIds.has(textBlock.id)).toBe(false);
+    expect(fileIds.has(dataBlock.id)).toBe(false);
+    expect(textBlock.id).not.toBe("text-block");
+    const newVariantId = textBlock.variants[0].id;
+    expect(fileIds.has(newVariantId)).toBe(false);
+    expect(newVariantId).not.toBe(textVariantId);
+    expect(textBlock.activeId).toBe(newVariantId);
+    expect(imported.texts[newVariantId]).toBe("Question: {{who}}");
+    const sourceView = await readPrompt(baseUrl, promptId);
+    expect(imported.versions[newVariantId]).toBe(sourceView.versions[textVariantId]);
+    const oldRows = await versionsOf(textVariantId);
+    const newRows = await versionsOf(newVariantId);
+    expect(newRows.map((row) => row.body)).toEqual(oldRows.map((row) => row.body));
+    expect(newRows.map((row) => row.number)).toEqual(oldRows.map((row) => row.number));
+    for (const row of newRows) expect(fileIds.has(row.id)).toBe(false);
+    expect(imported.variables).toEqual({ who: "World" });
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/datasets`);
+    expect(datasets.status, datasets.text).toBe(200);
+    expect(datasets.body).toHaveLength(1);
+    expect(datasets.body[0].name).toBe("Items");
+    expect(fileIds.has(datasets.body[0].id)).toBe(false);
+    const dataset = await readDataset(baseUrl, datasets.body[0].id);
+    expect(dataset.items.map((item: any) => item.text).sort()).toEqual(["I1", "I2"]);
+    const newItemIds = dataset.items.map((item: any) => item.id);
+    const newItemByText: Record<string, string> = Object.fromEntries(
+      dataset.items.map((item: any) => [item.text, item.id])
+    );
+    for (const id of newItemIds) expect(fileIds.has(id)).toBe(false);
+    expect(dataBlock.datasetId).toBe(dataset.id);
+    expect(dataBlock.activeId).toBe(newItemByText.I1);
+    for (const item of dataset.items) {
+      const rows = await versionsOf(item.id);
+      expect(rows[rows.length - 1].body).toBe(item.text);
+      for (const row of rows) expect(fileIds.has(row.id)).toBe(false);
+    }
+    const variables = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/variables`);
+    expect(
+      Object.fromEntries(variables.body.map((pair: any) => [pair.name, pair.value]))
+    ).toEqual({ shared: "source", only_source: "yes" });
+    const evaluators = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${importedId}/evaluators`
+    );
+    expect(evaluators.status, evaluators.text).toBe(200);
+    expect(evaluators.body).toHaveLength(2);
+    for (const evaluator of evaluators.body) {
+      expect(fileIds.has(evaluator.id)).toBe(false);
+      expect(fileIds.has(evaluator.versionId)).toBe(false);
+    }
+    const importedText = evaluators.body.find((row: any) => row.kind === "text");
+    expect(importedText.enabled).toBe(true);
+    expect(importedText.config).toMatchObject({ text: "ok", mode: "contains" });
+  });
+
+  it("[C50] import keeps a stored variable with another value and lists the kept name", async () => {
+    const target = await project("Target C50");
+    const stored = await api(baseUrl, "PUT", `/prompt-studio/projects/${target}/variables`, {
+      variables: [
+        { name: "shared", value: "stored" },
+        { name: "keep_same", value: "same" },
+      ],
+    });
+    expect(stored.status, stored.text).toBe(200);
+    const file = JSON.parse(JSON.stringify(fileWithoutCompletions));
+    file.variables = { shared: "source", keep_same: "same", only_source: "yes" };
+    const response = await importProject(target, file);
+    expect(response.status, response.text).toBe(201);
+    expect(response.body.keptVariables).toEqual(["shared"]);
+    expect(response.body.variables).toBe(1);
+    const variables = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/variables`);
+    expect(
+      Object.fromEntries(variables.body.map((pair: any) => [pair.name, pair.value]))
+    ).toEqual({ shared: "stored", keep_same: "same", only_source: "yes" });
+  });
+
+  it("[C51] import answers 422 and writes nothing for a bad format, version or invalid record", async () => {
+    const target = await project("Target C51");
+    const invalidDataset = JSON.parse(JSON.stringify(fileWithoutCompletions));
+    invalidDataset.datasets.push({ ...invalidDataset.datasets[0], id: "dataset-invalid", name: "   " });
+    const invalidPrompt = JSON.parse(JSON.stringify(fileWithoutCompletions));
+    invalidPrompt.prompts.push({ ...invalidPrompt.prompts[0], id: "prompt-invalid", name: "" });
+    const invalidCompletion = JSON.parse(JSON.stringify(fileWithCompletions));
+    invalidCompletion.completions[1].status = "weird";
+    const validPromptAfterDataset = JSON.parse(JSON.stringify(fileWithCompletions));
+    validPromptAfterDataset.datasets = [{ ...validPromptAfterDataset.datasets[0], name: "" }];
+    const cases: unknown[] = [
+      { ...fileWithoutCompletions, format: "other" },
+      { ...fileWithoutCompletions, version: 2 },
+      invalidDataset,
+      invalidPrompt,
+      invalidCompletion,
+      validPromptAfterDataset,
+    ];
+    for (const body of cases) {
+      const response = await importProject(target, body);
+      expect(response.status, response.text).toBe(422);
+      await expectEmpty(target);
+    }
+  });
+
+  it("[C52] import answers 413 and writes nothing for a file over 20 MB", async () => {
+    const target = await project("Target C52");
+    const body = {
+      format: "prompt-studio",
+      version: 1,
+      variables: { big: "x".repeat(21_000_000) },
+      datasets: [],
+      prompts: [],
+    };
+    const response = await importProject(target, body);
+    expect(response.status, response.text.slice(0, 300)).toBe(413);
+    await expectEmpty(target);
+  });
+
+  it("[C53] import answers 400 and writes nothing for a body that is not a JSON object", async () => {
+    const target = await project("Target C53");
+    const missing = await api(baseUrl, "POST", `/prompt-studio/projects/${target}/import`);
+    expect(missing.status, missing.text).toBe(400);
+    const array = await api(baseUrl, "POST", `/prompt-studio/projects/${target}/import`, [1, 2]);
+    expect(array.status, array.text).toBe(400);
+    const malformed = await fetch(`${baseUrl}/prompt-studio/projects/${target}/import`, {
+      method: "POST",
+      headers: { ...AUTH, "content-type": "application/json" },
+      body: "{not json",
+    });
+    expect(malformed.status).toBe(400);
+    await expectEmpty(target);
+  });
+
+  it("[C54] import answers 404 for an unknown project id", async () => {
+    const response = await importProject(`unknown-${randomUUID()}`, fileWithoutCompletions);
+    expect(response.status, response.text).toBe(404);
+  });
+
+  it("[C55] imported prompt naming an unconfigured provider and model keeps them", async () => {
+    const ghostProject = await project("Ghost project");
+    const ghost = await createPrompt(baseUrl, ghostProject, "Ghost Prompt");
+    await patchPromptBody(baseUrl, ghost.id, {
+      provider: "ghost-provider",
+      model: "ghost-model",
+    });
+    const exported = await exportProject(ghostProject);
+    expect(exported.status, exported.text.slice(0, 300)).toBe(200);
+    const file = JSON.parse(exported.text);
+    expect(file.prompts[0].provider).toBe("ghost-provider");
+    expect(file.prompts[0].model).toBe("ghost-model");
+    const target = await project("Target C55");
+    const response = await importProject(target, file);
+    expect(response.status, response.text).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.body).toHaveLength(1);
+    const imported = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${prompts.body[0].id}`
+    );
+    expect(imported.status, imported.text).toBe(200);
+    expect(imported.body.provider).toBe("ghost-provider");
+    expect(imported.body.model).toBe("ghost-model");
+  });
+
+  it("[C56] imported completions keep frozen fields and CostService holds no row with their id", async () => {
+    const target = await project("Target C56");
+    const response = await importProject(target, fileWithCompletions);
+    expect(response.status, response.text.slice(0, 500)).toBe(201);
+    expect(response.body.completions).toBe(2);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.body).toHaveLength(1);
+    const importedPromptId = prompts.body[0].id;
+    const importedPrompt = await readPrompt(baseUrl, importedPromptId);
+    const newVariantId = importedPrompt.messages
+      .flatMap((message: any) => message.blocks)
+      .find((block: any) => block.kind === "text").variants[0].id;
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/datasets`);
+    const importedDataset = await readDataset(baseUrl, datasets.body[0].id);
+    const newItemId = importedDataset.items.find((item: any) => item.text === "I1").id;
+    const newTextVersionId = (await versionsOf(newVariantId)).slice(-1)[0].id;
+    const newItemVersionId = (await versionsOf(newItemId)).slice(-1)[0].id;
+    const list = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${importedPromptId}/completions?limit=100`
+    );
+    expect(list.status, list.text).toBe(200);
+    expect(list.body.rows).toHaveLength(2);
+    const importedIds = list.body.rows.map((row: any) => row.id);
+    for (const id of importedIds) expect(fileIds.has(id)).toBe(false);
+    const ok = list.body.rows.find((row: any) => row.output === "ok result");
+    expect(ok).toBeTruthy();
+    expect(ok.rating).toBe("great");
+    expect(ok.status).toBe("done");
+    expect(ok.params).toEqual({ temperature: 0.3 });
+    expect(ok.sent).toEqual([
+      { role: "system", text: "" },
+      { role: "user", text: "Question: World\n\n[I1]" },
+    ]);
+    expect(ok.variables).toEqual([{ name: "who", scope: "prompt", value: "World" }]);
+    expect(ok.refs).toBe(`${newVariantId}|${newItemId}`);
+    const textFragment = ok.fragments.find((fragment: any) => fragment.refId === newVariantId);
+    const itemFragment = ok.fragments.find((fragment: any) => fragment.refId === newItemId);
+    expect(textFragment).toBeTruthy();
+    expect(itemFragment).toBeTruthy();
+    expect(textFragment.blockId).not.toBe("text-block");
+    expect(itemFragment.blockId).not.toBe(dataBlockId);
+    expect(textFragment.versionId).toBe(newTextVersionId);
+    expect(itemFragment.versionId).toBe(newItemVersionId);
+    const bad = list.body.rows.find((row: any) => row.output === "not good");
+    expect(bad.rating).toBe("bad");
+    expect(bad.refs).toBe(newVariantId);
+    const costService = await libService<any>("harness-cost");
+    const costRows = (costService.rows?.() ?? []).map((row: any) => row.id);
+    for (const id of importedIds) expect(costRows).not.toContain(id);
+  });
+
+  it("[C57] imported external evaluator is stored off with its URL kept", async () => {
+    const target = await project("Target C57");
+    const response = await importProject(target, fileWithoutCompletions);
+    expect(response.status, response.text).toBe(201);
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    const evaluators = await api(
+      baseUrl,
+      "GET",
+      `/prompt-studio/prompts/${prompts.body[0].id}/evaluators`
+    );
+    expect(evaluators.status, evaluators.text).toBe(200);
+    const external = evaluators.body.find((row: any) => row.kind === "external");
+    expect(external).toBeTruthy();
+    expect(external.enabled).toBe(false);
+    expect(external.config).toMatchObject({
+      url: "https://example.com/eval",
+      timeoutSeconds: 5,
+    });
+    const text = evaluators.body.find((row: any) => row.kind === "text");
+    expect(text.enabled).toBe(true);
+  });
+
+  it("[C58] two concurrent imports both answer 201 and share no imported id", async () => {
+    const target = await project("Target C58");
+    const [first, second] = await Promise.all([
+      importProject(target, fileWithCompletions),
+      importProject(target, fileWithCompletions),
+    ]);
+    expect(first.status, first.text.slice(0, 400)).toBe(201);
+    expect(second.status, second.text.slice(0, 400)).toBe(201);
+    for (const result of [first.body, second.body]) {
+      expect(result).toMatchObject({
+        prompts: 1,
+        datasets: 1,
+        items: 2,
+        evaluators: 2,
+        completions: 2,
+      });
+    }
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.body).toHaveLength(2);
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/datasets`);
+    expect(datasets.body).toHaveLength(2);
+    const allIds: string[] = [];
+    const add = (id: string): void => {
+      expect(fileIds.has(id), `shared with file id ${id}`).toBe(false);
+      allIds.push(id);
+    };
+    for (const prompt of prompts.body) {
+      add(prompt.id);
+      const view = await readPrompt(baseUrl, prompt.id);
+      for (const message of view.messages) {
+        for (const block of message.blocks) {
+          add(block.id);
+          for (const variant of block.variants) {
+            add(variant.id);
+            for (const row of await versionsOf(variant.id)) add(row.id);
+          }
+        }
+      }
+      const evaluators = await api(
+        baseUrl,
+        "GET",
+        `/prompt-studio/prompts/${prompt.id}/evaluators`
+      );
+      expect(evaluators.body).toHaveLength(2);
+      for (const evaluator of evaluators.body) {
+        add(evaluator.id);
+        add(evaluator.versionId);
+      }
+      const completions = await api(
+        baseUrl,
+        "GET",
+        `/prompt-studio/prompts/${prompt.id}/completions?limit=100`
+      );
+      expect(completions.body.rows).toHaveLength(2);
+      for (const row of completions.body.rows) add(row.id);
+    }
+    for (const dataset of datasets.body) {
+      add(dataset.id);
+      const view = await readDataset(baseUrl, dataset.id);
+      expect(view.items).toHaveLength(2);
+      for (const item of view.items) {
+        add(item.id);
+        for (const row of await versionsOf(item.id)) add(row.id);
+      }
+    }
+    expect(new Set(allIds).size).toBe(allIds.length);
+  });
+});

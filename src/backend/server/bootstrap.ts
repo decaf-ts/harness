@@ -1009,6 +1009,22 @@ function isAttachmentUploadRequest(req: IncomingMessage): boolean {
   return /^\/attachments\/?$/i.test(path);
 }
 
+/**
+ * @description Whether a request is the Prompt Studio project import route
+ * @summary Only `POST /prompt-studio/projects/<id>/import` gets a larger JSON body limit: a
+ * project file may hold up to 20 MiB and the route answers 413 above that itself. Every other
+ * route keeps the 2 MB limit.
+ * @param {IncomingMessage} req - the incoming request.
+ * @return {boolean} true for the Prompt Studio project import route (with optional trailing slash).
+ * @function isPromptStudioImportRequest
+ * @category Server
+ */
+function isPromptStudioImportRequest(req: IncomingMessage): boolean {
+  if ((req.method ?? "").toUpperCase() !== "POST") return false;
+  const path = (req.url ?? "").split("?", 1)[0];
+  return /^\/prompt-studio\/projects\/[^/]+\/import\/?$/i.test(path);
+}
+
 function badRequest(res: ServerResponse, message: string): void {
   const body = JSON.stringify({
     statusCode: 400,
@@ -3004,7 +3020,7 @@ export async function bootstrapHarnessServer(
   // ingress keeps its raw body so the plugin can bound it and verify the
   // signature over the exact bytes.
   app.use((req: any, res: any, next: (error?: unknown) => void) => {
-    if (!isAttachmentUploadRequest(req)) {
+    if (!isAttachmentUploadRequest(req) && !isPromptStudioImportRequest(req)) {
       next();
       return;
     }
@@ -3024,8 +3040,13 @@ export async function bootstrapHarnessServer(
     type: (req: any) => isAttachmentUploadRequest(req) && jsonParserType(req),
   });
   app.useBodyParser("json", {
+    limit: "21mb",
+    type: (req: any) => isPromptStudioImportRequest(req) && jsonParserType(req),
+  });
+  app.useBodyParser("json", {
     limit: "2mb",
-    type: (req: any) => !isAttachmentUploadRequest(req) && jsonParserType(req),
+    type: (req: any) =>
+      !isAttachmentUploadRequest(req) && !isPromptStudioImportRequest(req) && jsonParserType(req),
   });
   app.useBodyParser("urlencoded", {
     extended: true,

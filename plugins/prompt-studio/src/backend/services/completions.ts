@@ -53,7 +53,7 @@ function isArchived(row: PromptStudioCompletion): boolean {
 }
 
 /** Positive integer query value; absent or empty falls back, anything else answers `400`. */
-function parsePositive(value: unknown, name: string, fallback: number, max?: number): number {
+export function parsePositive(value: unknown, name: string, fallback: number, max?: number): number {
   if (value === undefined || value === null || value === "") return fallback;
   if (typeof value !== "string" || !/^[1-9]\d*$/.test(value)) {
     throw new PromptStudioValidationError(`${name} must be a positive integer`);
@@ -70,7 +70,7 @@ function parsePositive(value: unknown, name: string, fallback: number, max?: num
 }
 
 /** One or more grades from the `rating` query; every value must be one of the four grades. */
-function parseRatings(value: unknown): PromptStudioRating[] {
+export function parseRatings(value: unknown): PromptStudioRating[] {
   if (value === undefined || value === null) return [];
   const raw = Array.isArray(value) ? value : [value];
   const ratings: PromptStudioRating[] = [];
@@ -86,7 +86,7 @@ function parseRatings(value: unknown): PromptStudioRating[] {
 }
 
 /** `archived` view switch: only `true` or `false`; absent selects the active list. */
-function parseArchived(value: unknown): boolean {
+export function parseArchived(value: unknown): boolean {
   if (value === undefined) return false;
   if (value === true || value === "true") return true;
   if (value === false || value === "false") return false;
@@ -94,7 +94,7 @@ function parseArchived(value: unknown): boolean {
 }
 
 /** Optional text query (`search`, `ref`); absent or empty disables the filter. */
-function parseText(value: unknown, name: string): string | undefined {
+export function parseText(value: unknown, name: string): string | undefined {
   if (value === undefined || value === null) return undefined;
   if (typeof value !== "string") {
     throw new PromptStudioValidationError(`${name} must be a string`);

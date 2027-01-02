@@ -39,6 +39,15 @@ export interface PromptStudioVersionLike {
   readonly body?: string | null;
 }
 
+/** How a composed prompt writes the variables inside the text: substituted (`value`) or `{{name}}` left in place (`name`). */
+export type ComposedPromptVariablesMode = "value" | "name";
+
+/** Options altering how a prompt is composed for one reader (the export). */
+export interface ComposePromptOptions {
+  /** `name` leaves every `{{name}}` in the text instead of inserting its value. */
+  readonly variables?: ComposedPromptVariablesMode;
+}
+
 /** Result of composing one prompt. */
 export interface ComposedPrompt {
   sent: PromptStudioSentMessage[];
@@ -169,6 +178,8 @@ export function versionsFromTexts(
  * @param {Map<string, string>} [itemNames] - item name by item id, for data blocks.
  * @param {ReadonlyMap<string, PromptStudioDatasetData>} [datasets] - dataset affix and item ids by
  * dataset id, for data blocks.
+ * @param {ComposePromptOptions} [options] - `variables: "name"` keeps every `{{name}}` in the
+ * text instead of inserting its value (the prompt export with "Name").
  * @return {ComposedPrompt} the frozen fields.
  * @function composePrompt
  */
@@ -177,7 +188,8 @@ export function composePrompt(
   versions: ReadonlyMap<string, PromptStudioVersionLike>,
   projectVariables: PromptStudioVariables,
   itemNames: Map<string, string> = new Map(),
-  datasets: PromptStudioDatasetDataMap = new Map()
+  datasets: PromptStudioDatasetDataMap = new Map(),
+  options: ComposePromptOptions = {}
 ): ComposedPrompt {
   const { values, list: variables } = resolveVariables(
     projectVariables,
@@ -211,7 +223,7 @@ export function composePrompt(
             ? variants[variantIndex].name
             : defaultVariantName(variantIndex < 0 ? 0 : variantIndex);
         template = version.body ?? "";
-        text = substituteTemplate(template, values);
+        text = options.variables === "name" ? template : substituteTemplate(template, values);
       }
       const fragment: PromptStudioFragment = {
         role: message.role,

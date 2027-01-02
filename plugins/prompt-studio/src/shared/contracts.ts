@@ -316,6 +316,114 @@ export interface PromptStudioModelInfo {
   maxTemperature?: number;
 }
 
+/** One amount in one currency; two currencies are never added together. */
+export interface PromptStudioCurrencyAmount {
+  currency: string;
+  cost: number;
+}
+
+/** One local day of the project dashboard: tokens and known spend, one amount per currency. */
+export interface PromptStudioDashboardDay {
+  /** Local calendar day as `YYYY-MM-DD`. */
+  day: string;
+  inputTokens: number;
+  outputTokens: number;
+  /** Known spend of the day; one amount per currency. */
+  spend: PromptStudioCurrencyAmount[];
+}
+
+/** One point of the spend series of one currency. */
+export interface PromptStudioDashboardSpendPoint {
+  day: string;
+  cost: number;
+}
+
+/** Spend per local day of one currency, the last 30 local days. */
+export interface PromptStudioDashboardSpendSeries {
+  currency: string;
+  points: PromptStudioDashboardSpendPoint[];
+}
+
+/** Count of completions grouped by one key (model or provider). */
+export interface PromptStudioDashboardGroup {
+  count: number;
+}
+
+/** Completions of the project grouped by model. */
+export interface PromptStudioDashboardModelGroup extends PromptStudioDashboardGroup {
+  model: string;
+}
+
+/** Completions of the project grouped by provider. */
+export interface PromptStudioDashboardProviderGroup extends PromptStudioDashboardGroup {
+  provider: string;
+}
+
+/** Answer of `GET /prompt-studio/projects/:projectId/dashboard`. */
+export interface PromptStudioDashboardView {
+  totals: {
+    inputTokens: number;
+    outputTokens: number;
+    /** Known spend of every completion of the project, one amount per currency. */
+    spend: PromptStudioCurrencyAmount[];
+    /** Every stored completion of the project, archived ones included. */
+    completions: number;
+  };
+  /** The last 30 local days, oldest first; days without completions carry zeroes. */
+  days: PromptStudioDashboardDay[];
+  /** One spend series per currency of the last 30 local days. */
+  spendSeries: PromptStudioDashboardSpendSeries[];
+  /** Completions grouped by model, highest count first. */
+  models: PromptStudioDashboardModelGroup[];
+  /** Completions grouped by provider, highest count first. */
+  providers: PromptStudioDashboardProviderGroup[];
+  /** Creation time of the newest completion, or `null` when the project has none. */
+  latest: number | null;
+  /** Completions with no known price, not counted in the spend. */
+  unpricedCount: number;
+}
+
+/** Formats a prompt can be exported in. */
+export type PromptStudioPromptExportFormat = "txt" | "csv" | "xlsx" | "json";
+
+/** How variables are written in a composed prompt export: their value or their name in place. */
+export type PromptStudioVariablesMode = "value" | "name";
+
+/** Formats the completions or the project file can be exported in. */
+export type PromptStudioTableFormat = "csv" | "xlsx" | "json";
+
+/** Options of `GET /prompt-studio/prompts/:id/completions/export`. */
+export interface PromptStudioCompletionsExportQuery {
+  format: PromptStudioTableFormat;
+  /** Apply the search, grades, ref and archive view; when false they are ignored. */
+  applyFilters: boolean;
+  includeInfo: boolean;
+  includeRatings: boolean;
+  includeSettings: boolean;
+  includePrompts: boolean;
+  filters?: PromptStudioCompletionFilters;
+  /** When set, exports exactly that completion of the prompt. */
+  completionId?: string;
+}
+
+/** Answer of `POST /prompt-studio/projects/:projectId/import`. */
+export interface PromptStudioImportResult {
+  /** Prompts written under new ids. */
+  prompts: number;
+  /** Datasets written under new ids. */
+  datasets: number;
+  /** Dataset items written under new ids. */
+  items: number;
+  /** Project variables added; a conflicting name keeps the stored value. */
+  variables: number;
+  /** Evaluators written under new ids. */
+  evaluators: number;
+  /** Completions written under new ids; no cost row is created for them. */
+  completions: number;
+  /** Variable names of the file already stored with another value; the stored value was kept. */
+  keptVariables: string[];
+}
+
 /** Request body accepted by `PATCH /prompt-studio/prompts/:id`. */
 export interface PromptStudioPromptPatch {
   name?: string;

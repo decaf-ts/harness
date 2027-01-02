@@ -45,3 +45,10 @@ export class PromptStudioUnprocessableError extends PromptStudioError {
     super(msg, "PromptStudioUnprocessableError", 422);
   }
 }
+
+/** Raised when an optional exporter of Prompt Studio is not available (501). */
+export class PromptStudioUnavailableError extends PromptStudioError {
+  constructor(msg: string | Error | unknown) {
+    super(msg, "PromptStudioUnavailableError", 501);
+  }
+}

@@ -10,10 +10,13 @@ import {
   Post,
   Put,
   Query,
+  Res,
 } from "@nestjs/common";
 import { Service } from "@decaf-ts/core";
 import type {
   PromptStudioBatchCancelView,
+  PromptStudioDashboardView,
+  PromptStudioImportResult,
   PromptStudioBatchView,
   PromptStudioCompletionPage,
   PromptStudioCompletionView,
@@ -28,6 +31,11 @@ import type {
   PromptStudioVariablePair,
   PromptStudioVariantVersion,
 } from "../shared/contracts.js";
+import { dashboardView } from "./services/dashboard.js";
+import {
+  PromptExportService,
+  type PromptStudioExportFile,
+} from "./services/PromptExportService.js";
 import { PromptRunService } from "./services/PromptRunService.js";
 import { PromptStudioService } from "./services/PromptStudioService.js";
 
@@ -37,6 +45,30 @@ function studio(): PromptStudioService {
 
 function runs(): PromptRunService {
   return Service.get<PromptRunService>("harness-prompt-studio-runs");
+}
+
+function exporter(): PromptExportService {
+  return Service.get<PromptExportService>("harness-prompt-studio-export");
+}
+
+/** Response writer of a file download route, written directly (the plugin gateway does not stream). */
+interface PromptStudioFileResponse {
+  setHeader(name: string, value: string | number): void;
+  status(code: number): PromptStudioFileResponse;
+  end(body?: Uint8Array | Buffer): void;
+}
+
+/** Send an exported file with its name and type. */
+function sendFile(
+  response: PromptStudioFileResponse,
+  file: PromptStudioExportFile
+): void {
+  response.setHeader("Content-Type", file.contentType);
+  response.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+  response.setHeader("Content-Length", file.bytes.byteLength);
+  response.setHeader("Cache-Control", "no-store");
+  response.status(200);
+  response.end(Buffer.from(file.bytes));
 }
 
 /**
@@ -50,6 +82,73 @@ function runs(): PromptRunService {
 export class PromptStudioController {
   static readonly description =
     "Prompt Studio prompts, completions, datasets and model information at /prompt-studio.";
+
+  @Get("projects/:projectId/dashboard")
+  dashboard(@Param("projectId") projectId: string): Promise<PromptStudioDashboardView> {
+    return dashboardView(studio(), projectId);
+  }
+
+  @Get("prompts/:id/export")
+  async exportPrompt(
+    @Param("id") id: string,
+    @Query("format") format: unknown,
+    @Query("variables") variables: unknown,
+    @Res() response: PromptStudioFileResponse
+  ): Promise<void> {
+    const file = await exporter().promptExport(id, format, variables);
+    sendFile(response, file);
+  }
+
+  @Get("prompts/:id/completions/export")
+  async exportCompletions(
+    @Param("id") id: string,
+    @Query("format") format: unknown,
+    @Query("apply") apply: unknown,
+    @Query("info") info: unknown,
+    @Query("ratings") ratings: unknown,
+    @Query("settings") settings: unknown,
+    @Query("prompts") prompts: unknown,
+    @Query("search") search: unknown,
+    @Query("rating") rating: unknown,
+    @Query("ref") ref: unknown,
+    @Query("archived") archived: unknown,
+    @Query("completionId") completionId: unknown,
+    @Res() response: PromptStudioFileResponse
+  ): Promise<void> {
+    const file = await exporter().completionsExport(id, {
+      format,
+      apply,
+      info,
+      ratings,
+      settings,
+      prompts,
+      search,
+      rating,
+      ref,
+      archived,
+      completionId,
+    });
+    sendFile(response, file);
+  }
+
+  @Get("projects/:projectId/export")
+  async exportProject(
+    @Param("projectId") projectId: string,
+    @Query("completions") completions: unknown,
+    @Res() response: PromptStudioFileResponse
+  ): Promise<void> {
+    const file = await exporter().projectExport(projectId, completions);
+    sendFile(response, file);
+  }
+
+  @Post("projects/:projectId/import")
+  @HttpCode(201)
+  importProject(
+    @Param("projectId") projectId: string,
+    @Body() body: unknown
+  ): Promise<PromptStudioImportResult> {
+    return exporter().importProject(projectId, body);
+  }
 
   @Get("projects/:projectId/prompts")
   listPrompts(
