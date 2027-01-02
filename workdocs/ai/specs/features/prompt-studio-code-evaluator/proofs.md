@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-code-evaluator proofs
 
-**HEAD**: 0ccb630a2
+**HEAD**: 48e196d78
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 48 pass, 0 fail
@@ -63,19 +63,19 @@
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-code-sandbox.test.ts > Prompt Studio code evaluator sandbox
-INFO [2027-01-02T04:48:52.413Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-02T04:52:44.625Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-code-sandbox.test.ts > Prompt Studio code evaluator sandbox
-INFO [2027-01-02T04:48:52.413Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T04:52:44.625Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  2 passed (2)
       Tests  27 passed (27)
-   Start at  01:48:43
-   Duration  8.92s (transform 65ms, setup 22ms, import 742ms, tests 16.25s, environment 0ms)
+   Start at  01:52:35
+   Duration  8.88s (transform 61ms, setup 20ms, import 733ms, tests 16.18s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-code-sandbox.test.ts > Prompt Studio code evaluator sandbox
-WARN [2027-01-02T04:48:52.408Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T04:52:44.620Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-code` - exit 0
@@ -83,19 +83,19 @@ WARN [2027-01-02T04:48:52.408Z] TaskEngine<ram>.stop - stop method called when t
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator
-INFO [2027-01-02T04:48:56.311Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T04:52:48.528Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator > [C25] importing a project file with a code evaluator stores it turned off and the answer says so 32ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator > [C25] importing a project file with a code evaluator stores it turned off and the answer says so 29ms
  ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator > [C27] the evaluator routes with kind code answer 403 to an admitted limited remote device 8ms
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator > [C36] enabling a code evaluator requires confirmCode and baseUpdatedAt, stale code answers 409 and fresh code turns on 49ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator > [C36] enabling a code evaluator requires confirmCode and baseUpdatedAt, stale code answers 409 and fresh code turns on 53ms
 
  Test Files  1 passed (1)
       Tests  15 passed (15)
-   Start at  01:48:52
-   Duration  3.49s (transform 37ms, setup 14ms, import 558ms, tests 2.83s, environment 0ms)
+   Start at  01:52:45
+   Duration  3.49s (transform 37ms, setup 15ms, import 550ms, tests 2.84s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-code-evaluator.test.ts > Prompt Studio code evaluator
-WARN [2027-01-02T04:48:56.306Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T04:52:48.523Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `test -s workdocs/ai/specs/features/prompt-studio-code-evaluator/spike.md && for k in network "file read" envir` - exit 0
@@ -170,8 +170,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  01:50:19
-   Duration  287ms (transform 14ms, setup 13ms, import 134ms, tests 53ms, environment 0ms)
+   Start at  01:54:07
+   Duration  286ms (transform 15ms, setup 13ms, import 132ms, tests 51ms, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tes` - exit 0
@@ -182,8 +182,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  01:50:19
-   Duration  7.95s (transform 182ms, setup 33ms, import 644ms, tests 10.53s, environment 0ms)
+   Start at  01:54:08
+   Duration  8.06s (transform 169ms, setup 35ms, import 642ms, tests 10.66s, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/evaluator-form/README.md && grep -qi "code" workdocs/ai/skills` - exit 0
