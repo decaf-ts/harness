@@ -99,8 +99,12 @@ export function promptStudioCsv(rows: readonly PromptStudioSpreadsheetRow[]): st
 
 /** XML-escaped text without the control characters XML 1.0 forbids. */
 function xmlText(value: string): string {
-  return String(value ?? "")
-    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g, "")
+  return Array.from(String(value ?? ""))
+    .filter((character) => {
+      const code = character.charCodeAt(0);
+      return code === 0x09 || code === 0x0a || code === 0x0d || code >= 0x20;
+    })
+    .join("")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");

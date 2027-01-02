@@ -30,7 +30,6 @@ import {
   PROMPT_STUDIO_FILE_FORMAT,
   PROMPT_STUDIO_FILE_MAX_BYTES,
   PROMPT_STUDIO_FILE_VERSION,
-  type PromptStudioFileCompletion,
   type PromptStudioFileDataset,
   type PromptStudioFileEvaluator,
   type PromptStudioFilePrompt,
@@ -691,7 +690,8 @@ export class PromptExportService extends Service {
         .sort((left, right) => left.createdAt - right.createdAt || left.id.localeCompare(right.id));
       file.completions = completions.map((row) => {
         const view = studio.completionView(row);
-        const { projectId: _projectId, ...rest } = view;
+        const { projectId, ...rest } = view;
+        void projectId;
         return rest;
       });
     }
