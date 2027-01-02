@@ -44,7 +44,7 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs layout`
 **C8** - The split adds no import cycle at run time: `npm run test:circular` exits 0 with no circular dependency (plan split rules)
 Proof: `npm run test:circular`
 
-**C9** - The lot 1 diff touches only the three split targets, their importers, `eslint.max-lines.js`, `eslint.config.js` (depth-3 `src/shared` boundary rule), `PARITY.md` and the feature artifacts; every changed line outside the split files is an import line, an export line of `src/shared/index.ts` or a removed `LONG_FILES` entry (plan shape; "moving only")
+**C9** - The lot 1 diff touches only the three split targets, their importers, `eslint.max-lines.js`, `eslint.config.js` (`src/shared` boundary rules by depth), `PARITY.md`, the documents naming the removed file (`workdocs/architecture.md`, `workdocs/ai/specs/STATE.md`), the boundary test `tests/unit/structure/import-boundaries.test.ts` (added cases) and the feature artifacts; every changed line outside the split files is an import line, an export line of `src/shared/index.ts` or a removed `LONG_FILES` entry (plan shape; "moving only")
 Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs shape 7ddb08a24`
 
 ## Coverage
@@ -62,6 +62,7 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-lot1.cjs shape 7
 | `LONG_FILES` lines removed (3) | `src/shared/session/projections.ts` C1 · `src/backend/core/task/checks/TaskChecksService.ts` C1 · `src/backend/core/session/SessionQueryService.ts` C1 | - |
 | Landing door 1: no `index.ts`, no re-export file (3 folders) | `projections/` C7 · `checks/` C7 · `query/` C7 | - |
 | test files changed in import paths only (12) | `command-projection.test.ts` C6 · `projection-stats.test.ts` C6 · `projection-turns.test.ts` C6 · `projections.test.ts` C6 · `session-query.test.ts` C6 · `context-window.test.ts` C6 · `turn-activity.test.ts` C6 · `usage-tokens.test.ts` C6 · `session-query-integration.test.ts` C6 · `agent-stop-round-two.test.ts` C6 · `pull-request-support.ts` C6 · `task-checks-flow.test.ts` C6 | - |
+| documents naming the removed file (3) | `PARITY.md` C9 · `workdocs/architecture.md` C9 · `workdocs/ai/specs/STATE.md` C9 | - |
 | area test runs (2) | `unit` C5 · `integration` C5 | - |
 | criteria AC 1-6 (6) | AC 1 C1 · AC 2 C2 · AC 3 C3 · AC 4 C4 · AC 5 C5 · AC 6 C6 | - |
 

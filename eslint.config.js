@@ -183,7 +183,7 @@ export default [
     "src/shared/*.ts",
     [
       { regex: "^(node:|@nestjs/|@angular/)" },
-      { regex: "^\\.\\.(?:/|$)" },
+      { regex: "(?:^|/)\\.\\.(?:/|$)" },
     ],
     "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
   ),
@@ -192,7 +192,7 @@ export default [
       "src/shared/**/*.ts",
       [
         { regex: "^(node:|@nestjs/|@angular/)" },
-        { regex: "^\\.\\./\\.\\.(?:/|$)" },
+        { regex: "(?:^|/)(?:[^/]+/)*\\.\\./(?:[^/]+/)*\\.\\.(?:/|$)" },
       ],
       "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
     ),
@@ -204,7 +204,7 @@ export default [
       "src/shared/*/*/*.ts",
       [
         { regex: "^(node:|@nestjs/|@angular/)" },
-        { regex: "^\\.\\./\\.\\./\\.\\.(?:/|$)" },
+        { regex: "(?:^|/)(?:[^/]+/)*\\.\\./(?:[^/]+/)*\\.\\./(?:[^/]+/)*\\.\\.(?:/|$)" },
       ],
       "src/shared must stay pure: no node:*, @nestjs/*, @angular/*, and no relative import outside src/shared"
     ),
