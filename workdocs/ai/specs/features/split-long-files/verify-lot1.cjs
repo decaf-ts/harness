@@ -27,7 +27,6 @@ const LAYOUT = {
       "BLOCK_OVERHEAD",
       "ROLE_OVERHEAD",
       "DEFAULT_CONTEXT_WINDOW",
-      "MODEL_CONTEXT_WINDOWS",
     ],
     "types.ts": [
       "TokenMeasurementBaseline",
@@ -52,6 +51,7 @@ const LAYOUT = {
     ],
     "helpers.ts": ["toFiniteNumber", "toPositiveInteger", "asUsage"],
     "tokens.ts": [
+      "MODEL_CONTEXT_WINDOWS",
       "eventTurnId",
       "UsageSample",
       "AnchoredUsage",
@@ -216,17 +216,45 @@ function assert(cond, message) {
   }
 }
 
+function childRun(args) {
+  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
+}
+
+function showAt(base, file) {
+  try {
+    return execFileSync("git", ["show", `${base}:${file}`], {
+      cwd: ROOT,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  } catch {
+    return undefined;
+  }
+}
+
 function parse(file, text) {
   return ts.createSourceFile(file, text, ts.ScriptTarget.ES2022, true);
 }
 
+const DECLARATION_KINDS = new Set([
+  ts.SyntaxKind.FunctionDeclaration,
+  ts.SyntaxKind.ClassDeclaration,
+  ts.SyntaxKind.InterfaceDeclaration,
+  ts.SyntaxKind.TypeAliasDeclaration,
+  ts.SyntaxKind.VariableStatement,
+]);
+
 function topLevelDecls(file, text) {
   const sf = parse(file, text);
-  const out = new Map();
+  const nodes = new Map();
+  const statements = [];
   sf.forEachChild((n) => {
+    if (n.kind === ts.SyntaxKind.EndOfFileToken) return;
+    statements.push(n);
+    let name = null;
     if (ts.isVariableStatement(n)) {
       for (const d of n.declarationList.declarations) {
-        if (ts.isIdentifier(d.name)) out.set(d.name.text, n);
+        if (ts.isIdentifier(d.name)) name = d.name.text;
       }
     } else if (
       (ts.isFunctionDeclaration(n) ||
@@ -235,55 +263,154 @@ function topLevelDecls(file, text) {
         ts.isTypeAliasDeclaration(n)) &&
       n.name
     ) {
-      out.set(n.name.text, n);
+      name = n.name.text;
+    }
+    if (!name) return;
+    const ranges = ts.getLeadingCommentRanges(text, n.getFullStart()) || [];
+    const start = ranges.length ? ranges[0].pos : n.getStart(sf);
+    const exported = Boolean(
+      n.modifiers &&
+        n.modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword)
+    );
+    nodes.set(name, { text: text.slice(start, n.getEnd()), exported });
+  });
+  return { sf, names: [...nodes.keys()], nodes, statements };
+}
+
+function sideEffectImports(file, text) {
+  const sf = parse(file, text);
+  const out = [];
+  sf.forEachChild((n) => {
+    if (
+      ts.isImportDeclaration(n) &&
+      !n.importClause &&
+      ts.isStringLiteral(n.moduleSpecifier)
+    ) {
+      out.push(n.moduleSpecifier.text);
     }
   });
-  return { sf, names: [...out.keys()], nodes: out };
+  return out.sort();
+}
+
+function namedImportsByTarget(files) {
+  const map = new Map();
+  for (const file of files) {
+    const text = fs.readFileSync(path.join(ROOT, file), "utf8");
+    const sf = parse(file, text);
+    sf.forEachChild((n) => {
+      if (
+        !ts.isImportDeclaration(n) ||
+        !n.importClause ||
+        !ts.isStringLiteral(n.moduleSpecifier) ||
+        !n.moduleSpecifier.text.startsWith(".")
+      ) {
+        return;
+      }
+      let target = path.posix.normalize(
+        path.posix.join(path.posix.dirname(file), n.moduleSpecifier.text)
+      );
+      if (!target.endsWith(".ts")) target += ".ts";
+      if (!map.has(target)) map.set(target, new Set());
+      const names = map.get(target);
+      const bindings = n.importClause.namedBindings;
+      if (bindings && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) names.add(el.name.text);
+      }
+    });
+  }
+  return map;
 }
 
 function tokenStream(text) {
   const sc = ts.createScanner(
     ts.ScriptTarget.ES2022,
-    true,
+    false,
     ts.LanguageVariant.Standard,
     text
   );
   const out = [];
   let t;
+  let seenCode = false;
   while ((t = sc.scan()) !== ts.SyntaxKind.EndOfFileToken) {
-    if (t === ts.SyntaxKind.ExportKeyword && out.length === 0) continue;
+    if (
+      t === ts.SyntaxKind.WhitespaceTrivia ||
+      t === ts.SyntaxKind.NewLineTrivia
+    ) {
+      continue;
+    }
+    if (
+      t === ts.SyntaxKind.SingleLineCommentTrivia ||
+      t === ts.SyntaxKind.MultiLineCommentTrivia
+    ) {
+      out.push(`C:${sc.getTokenText().replace(/\r\n/g, "\n")}`);
+      continue;
+    }
+    if (!seenCode && t === ts.SyntaxKind.ExportKeyword) continue;
+    seenCode = true;
     out.push(`${t}:${sc.getTokenText()}`);
   }
   return out.join("|");
 }
 
-function childRun(args) {
-  return execFileSync("git", args, { cwd: ROOT, encoding: "utf8" });
-}
-
-function modeExports() {
-  const program = ts.createProgram([path.join(ROOT, "src/shared/index.ts")], {
+function compilerOptions() {
+  return {
     module: ts.ModuleKind.ESNext,
     moduleResolution: ts.ModuleResolutionKind.Bundler,
     target: ts.ScriptTarget.ES2022,
     skipLibCheck: true,
-  });
+  };
+}
+
+function exportsAt(base, entry) {
+  const options = compilerOptions();
+  const host = ts.createCompilerHost(options);
+  const originalRead = host.readFile.bind(host);
+  const originalExists = host.fileExists.bind(host);
+  const originalGet = host.getSourceFile.bind(host);
+  const sharedRoot = path.join(ROOT, "src/shared") + path.sep;
+  const cache = new Map();
+  const readBase = (fileName) => {
+    const resolved = path.resolve(fileName);
+    if (base === "HEAD") return undefined;
+    if (!resolved.startsWith(sharedRoot)) return undefined;
+    const rel = path.relative(ROOT, resolved).split(path.sep).join("/");
+    if (!cache.has(rel)) {
+      const content = showAt(base, rel);
+      cache.set(rel, content === undefined ? null : content);
+    }
+    const content = cache.get(rel);
+    return content === null || content === undefined ? undefined : content;
+  };
+  host.readFile = (f) => readBase(f) ?? originalRead(f);
+  host.fileExists = (f) =>
+    readBase(f) !== undefined ? true : originalExists(f);
+  host.getSourceFile = (f, lv) => {
+    const content = readBase(f);
+    if (content !== undefined) return ts.createSourceFile(f, content, lv, true);
+    return originalGet(f, lv);
+  };
+  const absEntry = path.join(ROOT, entry);
+  const program = ts.createProgram([absEntry], options, host);
   const checker = program.getTypeChecker();
-  const sf = program.getSourceFile(path.join(ROOT, "src/shared/index.ts"));
-  const got = checker
+  const sf = program.getSourceFile(absEntry);
+  return checker
     .getExportsOfModule(checker.getSymbolAtLocation(sf))
     .map((e) => e.getName())
     .sort();
-  const expected = fs
-    .readFileSync(path.join(ROOT, FEATURE, "shared-exports.txt"), "utf8")
-    .trim()
-    .split("\n")
-    .sort();
+}
+
+function modeExports() {
+  const got = exportsAt("HEAD", "src/shared/index.ts");
+  const expected = exportsAt(BASE, "src/shared/index.ts");
+  assert(
+    expected.length > 0,
+    `could not compute exports at ${BASE}`
+  );
   const missing = expected.filter((n) => !got.includes(n));
   const extra = got.filter((n) => !expected.includes(n));
   assert(
     missing.length === 0 && extra.length === 0,
-    `shared exports differ: missing ${JSON.stringify(missing)} extra ${JSON.stringify(extra)}`
+    `shared exports differ from ${BASE}: missing ${JSON.stringify(missing)} extra ${JSON.stringify(extra)}`
   );
   const privateHelpers = ["asUsage", "toFiniteNumber", "toPositiveInteger"].filter(
     (n) => got.includes(n)
@@ -292,7 +419,9 @@ function modeExports() {
     privateHelpers.length === 0,
     `private helpers exported from src/shared/index.ts: ${privateHelpers.join(", ")}`
   );
-  console.log(`shared exports equal (${got.length} names), 3 helpers absent`);
+  console.log(
+    `shared exports equal to ${BASE} (${got.length} names), 3 helpers absent`
+  );
 }
 
 function modeLines() {
@@ -320,15 +449,21 @@ function modeLayout() {
       !fs.existsSync(path.join(ROOT, dir, "index.ts")),
       `index.ts found in ${dir}`
     );
+    const oldStatements = sideEffectImports(old, showAt(BASE, old));
+    const newStatements = [];
     for (const [file, names] of Object.entries(LAYOUT[old])) {
       const full = targetPath(old, file);
       const text = fs.readFileSync(path.join(ROOT, full), "utf8");
       const decls = topLevelDecls(full, text);
-      for (const name of names) {
+      for (const n of decls.statements) {
         assert(
-          decls.nodes.has(name),
-          `${name} is not declared in ${full}`
+          ts.isImportDeclaration(n) || DECLARATION_KINDS.has(n.kind),
+          `${full} has a top-level statement of an unexpected kind: ${ts.SyntaxKind[n.kind]}`
         );
+      }
+      newStatements.push(...sideEffectImports(full, text));
+      for (const name of names) {
+        assert(decls.nodes.has(name), `${name} is not declared in ${full}`);
       }
       assert(
         decls.names.length === names.length,
@@ -339,6 +474,10 @@ function modeLayout() {
         `${full} re-exports another file`
       );
     }
+    assert(
+      JSON.stringify(newStatements.sort()) === JSON.stringify(oldStatements),
+      `${old}: side-effect imports changed (${JSON.stringify(oldStatements)} -> ${JSON.stringify(newStatements.sort())})`
+    );
   }
   const index = fs.readFileSync(path.join(ROOT, "src/shared/index.ts"), "utf8");
   for (const file of ["constants", "types", "interfaces", "tokens", "stats", "turns", "commands"]) {
@@ -355,6 +494,7 @@ function modeLayout() {
 }
 
 function modeMoved() {
+  const importsByTarget = namedImportsByTarget(newFiles());
   let matched = 0;
   for (const old of Object.keys(LAYOUT)) {
     const decls = new Map();
@@ -365,21 +505,34 @@ function modeMoved() {
       for (const name of parsed.names) {
         assert(!decls.has(name), `declaration ${name} appears in more than one file of ${old}`);
         decls.set(name, {
-          text: parsed.nodes.get(name).getText(parsed.sf),
+          text: parsed.nodes.get(name).text,
+          exported: parsed.nodes.get(name).exported,
+          file: target,
         });
       }
     }
-    const oldText = childRun(["show", `${BASE}:${old}`]);
+    const oldText = showAt(BASE, old);
     const parsed = topLevelDecls(old, oldText);
+    const oldExported = new Map();
     for (const name of parsed.names) {
       const next = decls.get(name);
       assert(next, `moved declaration ${name} of ${old} is missing`);
-      const before = tokenStream(parsed.nodes.get(name).getText(parsed.sf));
+      const before = tokenStream(parsed.nodes.get(name).text);
       const after = tokenStream(next.text);
       assert(
         before === after,
-        `body of ${name} changed; first difference at token ${firstDiff(before, after)}`
+        `body or comments of ${name} changed; first difference at token ${firstDiff(before, after)}`
       );
+      oldExported.set(name, parsed.nodes.get(name).exported);
+      if (parsed.nodes.get(name).exported) {
+        assert(next.exported, `moved declaration ${name} lost its export`);
+      } else if (next.exported) {
+        const imported = importsByTarget.get(next.file);
+        assert(
+          imported && imported.has(name),
+          `${name} became exported in ${next.file} without another file importing it`
+        );
+      }
       matched += 1;
     }
     assert(
@@ -387,7 +540,7 @@ function modeMoved() {
       `${old}: ${decls.size} target declarations vs ${parsed.names.length} old`
     );
   }
-  console.log(`${matched} moved declarations have the same body`);
+  console.log(`${matched} moved declarations have the same body, comments and export status`);
 }
 
 function firstDiff(a, b) {
@@ -413,6 +566,7 @@ const EXPECTED_TEST_CHANGES = [
   "tests/unit/core/session/projections.test.ts",
   "tests/unit/core/session/session-query.test.ts",
 ];
+const BOUNDARY_TEST = "tests/unit/structure/import-boundaries.test.ts";
 
 function stripImports(text) {
   return text
@@ -432,11 +586,12 @@ function modeTests() {
     .split("\n")
     .filter(Boolean)
     .sort();
+  const allowed = [...EXPECTED_TEST_CHANGES, BOUNDARY_TEST].sort();
   assert(
-    JSON.stringify(changed) === JSON.stringify(EXPECTED_TEST_CHANGES),
+    JSON.stringify(changed) === JSON.stringify(allowed),
     `changed test files: ${JSON.stringify(changed)}`
   );
-  for (const file of changed) {
+  for (const file of EXPECTED_TEST_CHANGES) {
     const before = childRun(["show", `${BASE}:${file}`]);
     const after = fs.readFileSync(path.join(ROOT, file), "utf8");
     assert(
@@ -448,8 +603,23 @@ function modeTests() {
       `${file} changed its number of cases`
     );
   }
-  console.log(`${changed.length} test files changed only in imports`);
+  const boundaryDiff = childRun(["diff", "-U0", BASE, "HEAD", "--", BOUNDARY_TEST]);
+  for (const line of boundaryDiff.split("\n")) {
+    if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@")) continue;
+    assert(
+      !line.startsWith("-"),
+      `${BOUNDARY_TEST} removed a line: ${line}`
+    );
+  }
+  console.log(
+    `${EXPECTED_TEST_CHANGES.length} test files changed only in imports; ${BOUNDARY_TEST} only added cases`
+  );
 }
+
+const ALLOWED_DOC_CHANGES = new Set([
+  "workdocs/architecture.md",
+  "workdocs/ai/specs/STATE.md",
+]);
 
 const ALLOWED_LINES =
   /^(import\b|\}?\s*from\s+["']|type\s+[A-Za-z_]|[A-Za-z_][\w]*(\s+as\s+[A-Za-z_][\w]*)?,?$|\}\s*;?$)/;
@@ -468,12 +638,13 @@ function modeShape() {
   );
   const added = new Set(newFiles());
   const splitKept = new Set([CHECKS_OLD, QUERY_OLD]);
-  const testFiles = new Set(EXPECTED_TEST_CHANGES);
+  const testFiles = new Set([...EXPECTED_TEST_CHANGES, BOUNDARY_TEST]);
   const featureFiles = (p) => p.startsWith(FEATURE + "/");
   for (const line of status) {
     const [kind, file] = line.split("\t");
     if (kind === "D" || kind === "A") continue;
     if (added.has(file) || splitKept.has(file) || testFiles.has(file) || featureFiles(file)) continue;
+    if (ALLOWED_DOC_CHANGES.has(file)) continue;
     if (file === "eslint.max-lines.js" || file === "eslint.config.js" || file === "PARITY.md") continue;
     if (file === "src/shared/index.ts") {
       const diff = childRun(["diff", "-U0", BASE, "HEAD", "--", file]);
