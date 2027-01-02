@@ -5,13 +5,13 @@ import { itReportsOnFailure } from "@decaf-ts/for-testing";
 import { EventBus } from "../../../../src/backend/core/events/EventBus";
 import { HarnessError } from "../../../../src/shared/errors";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
+import { SessionQueryService } from "../../../../src/backend/core/session/SessionQueryService";
 import {
-  SessionQueryService,
   buildSessionEventSearchDocuments,
   compileSessionTextFilter,
   filterSessionEventDocuments,
-  type SessionEventResultFilter,
-} from "../../../../src/backend/core/session/SessionQueryService";
+} from "../../../../src/backend/core/session/query/helpers";
+import type { SessionEventResultFilter } from "../../../../src/backend/core/session/query/types";
 import { SessionEvent } from "../../../../src/shared/session/models";
 import { SessionTitleService } from "../../../../src/backend/core/session/titles";
 import {

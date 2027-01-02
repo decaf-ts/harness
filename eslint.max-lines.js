@@ -31,7 +31,6 @@ const LONG_FILES = [
   "src/backend/core/llm/LlmService.ts",
   "src/backend/core/schedule/ScheduleService.ts",
   "src/backend/core/session/SessionLogService.ts",
-  "src/backend/core/session/SessionQueryService.ts",
   "src/backend/core/studio/AgentProfileService.ts",
   "src/backend/core/workflow/WorkflowService.ts",
   "src/backend/core/workspace/WorkspaceRegistry.ts",
