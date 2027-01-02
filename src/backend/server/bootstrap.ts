@@ -3125,7 +3125,17 @@ export async function bootstrapHarnessServer(
   // `OPTIONS`. The authenticated request that follows the preflight still
   // passes both auth guards.
   // `credentials` for the listed origins: decaf's event client always sends `include`.
-  app.enableCors(corsOrigins.length ? { origin: corsOrigins, credentials: true } : { origin: false });
+  // `exposedHeaders`: a cross-origin page (the dev UI on another port) may read the download
+  // file name of an export route, which the server sends in `Content-Disposition`.
+  app.enableCors(
+    corsOrigins.length
+      ? {
+          origin: corsOrigins,
+          credentials: true,
+          exposedHeaders: ["Content-Disposition"],
+        }
+      : { origin: false }
+  );
   app.use(restAuthGuard);
   app.use(createStreamAuthGuard(host, authToken));
   // Registered after the CORS, host, and auth middleware but before the Nest

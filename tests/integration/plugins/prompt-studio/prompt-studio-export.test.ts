@@ -21,6 +21,9 @@ vi.setConfig({ testTimeout: 180_000, hookTimeout: 120_000 });
 
 const env = prepareEnv("harness-ps-export-");
 
+/** Origin of the dev UI on another port, listed for CORS so downloads cross origins. */
+const UI_ORIGIN = "http://ui.example:4210";
+
 const LIMITED: RemoteVisitor = {
   id: "device-export-1",
   label: "Phone",
@@ -91,7 +94,7 @@ describe("Prompt Studio export", () => {
       status: response.status,
       headers: response.headers,
       bytes,
-      text: bytes.toString("utf8"),
+      text: bytes.toString("utf8").replace(/^\uFEFF/, ""),
     };
   }
 
@@ -155,6 +158,7 @@ describe("Prompt Studio export", () => {
 
   beforeAll(async () => {
     resetHarnessProcessState();
+    process.env.HARNESS__CORS__ORIGINS = UI_ORIGIN;
     test = await bootPromptStudio();
     baseUrl = test.baseUrl;
     projectId = await newNamedProject("Export project");
@@ -239,6 +243,7 @@ describe("Prompt Studio export", () => {
 
   afterAll(async () => {
     await test?.close();
+    delete process.env.HARNESS__CORS__ORIGINS;
     await removeDir(env.root);
   });
 
@@ -363,6 +368,23 @@ describe("Prompt Studio export", () => {
     }
   });
 
+  it("[fix 1] a cross-origin download exposes Content-Disposition so the UI keeps the file name", async () => {
+    const response = await fetch(
+      `${baseUrl}/prompt-studio/prompts/${fixture.id}/export?format=txt&variables=value`,
+      { headers: { ...AUTH, origin: UI_ORIGIN } }
+    );
+    expect(response.status).toBe(200);
+    expect(response.headers.get("access-control-allow-origin")).toBe(UI_ORIGIN);
+    const exposed = (response.headers.get("access-control-expose-headers") ?? "")
+      .split(",")
+      .map((value) => value.trim().toLowerCase());
+    expect(exposed).toContain("content-disposition");
+    expect(response.headers.get("content-disposition")).toBe(
+      `attachment; filename="My-Prompt--v1-x-${localDay()}.txt"`
+    );
+    await response.arrayBuffer();
+  });
+
   it("[C23] prompt export Content-Disposition names the file with the safe prompt name and date", async () => {
     for (const format of ["txt", "csv", "json"]) {
       const file = await download(
@@ -382,6 +404,14 @@ describe("Prompt Studio export", () => {
     expect(Object.keys(entries)).toContain("xl/worksheets/sheet1.xml");
     const sheet = Buffer.from(entries["xl/worksheets/sheet1.xml"]).toString("utf8");
     expect(sheet).toContain("Hello {{who}}!");
+  });
+
+  it("[fix 8] CSV exports start with a UTF-8 byte-order mark", async () => {
+    const file = await download(
+      `/prompt-studio/prompts/${completionsPrompt.id}/completions/export?format=csv`
+    );
+    expect(file.status, file.text).toBe(200);
+    expect([...file.bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
   });
 
   it("[C24] completions export csv holds the selected completions", async () => {
