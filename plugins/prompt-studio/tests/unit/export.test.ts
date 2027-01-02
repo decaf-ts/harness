@@ -118,6 +118,7 @@ describe("Prompt Studio export units", () => {
   it("[fix 2] XLSX cells drop characters XML 1.0 forbids and cut text at 32767 characters with a visible marker", () => {
     const long = "a".repeat(40_000);
     const sheet = promptStudioWorksheetXml([["bad \uFFFF\uFFFE\u0001\uD800 tail", long]]);
+    // eslint-disable-next-line no-control-regex -- the assertion is about control characters
     expect(sheet).not.toMatch(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\uFFFE\uFFFF\uD800-\uDFFF]/);
     expect(sheet).toContain(">bad  tail<");
     const match =
