@@ -1,6 +1,6 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-evaluators proofs
 
-**HEAD**: 7b7df01fc
+**HEAD**: 1ce8e547e
 **Tree**: clean
 **Shell**: /bin/sh
 **Result**: 64 pass, 0 fail
@@ -79,19 +79,19 @@
 ```
  Test Files  1 passed (1)
       Tests  19 passed (19)
-   Start at  21:15:30
-   Duration  4.46s (transform 40ms, setup 12ms, import 558ms, tests 3.80s, environment 0ms)
+   Start at  21:36:32
+   Duration  4.76s (transform 47ms, setup 14ms, import 600ms, tests 4.05s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators > [C58] evaluation running and finished states publish changed() with no piece on the prompt item
-ERROR [2027-01-02T00:15:34.258Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
+ERROR [2027-01-02T00:36:36.437Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
 NotFoundException: Cannot GET /prompt-studio/completions/
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators > [C58] evaluation running and finished states publish changed() with no piece on the prompt item
-ERROR [2027-01-02T00:15:34.288Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
+ERROR [2027-01-02T00:36:36.468Z] - Unhandled error on GET /prompt-studio/completions/ | Unhandled error on GET /prompt-studio/completions/ - Stack trace:
 NotFoundException: Cannot GET /prompt-studio/completions/
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluators.test.ts > Prompt Studio evaluators
-WARN [2027-01-02T00:15:34.572Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:36.760Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-eval-types` - exit 0
@@ -110,94 +110,94 @@ WARN [2027-01-02T00:15:34.572Z] TaskEngine<ram>.stop - stop method called when t
 
  Test Files  1 passed (1)
       Tests  9 passed (9)
-   Start at  21:15:35
-   Duration  314ms (transform 25ms, setup 13ms, import 209ms, tests 8ms, environment 0ms)
+   Start at  21:36:37
+   Duration  337ms (transform 28ms, setup 14ms, import 220ms, tests 9ms, environment 0ms)
 ```
 
 `Run ps-eval-restart` - exit 0
 
 ```
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-INFO [2027-01-02T00:15:38.304Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T00:36:40.818Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted 1908ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted 2140ms
 
  Test Files  1 passed (1)
       Tests  1 passed (1)
-   Start at  21:15:35
-   Duration  2.61s (transform 69ms, setup 12ms, import 584ms, tests 1.93s, environment 0ms)
+   Start at  21:36:37
+   Duration  2.90s (transform 74ms, setup 14ms, import 624ms, tests 2.17s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-WARN [2027-01-02T00:15:37.959Z] TaskEngine<fs>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:40.397Z] TaskEngine<fs>.stop - stop method called when task engine was not running
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-evaluator-restart.test.ts > Prompt Studio evaluator restart recovery > [C21] a server start sets every evaluation result left running to error with reason interrupted
-WARN [2027-01-02T00:15:38.301Z] TaskEngine<fs>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:40.814Z] TaskEngine<fs>.stop - stop method called when task engine was not running
 ```
 
 `Run eval-seam` - exit 0
 
 ```
 stdout | tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4
-update [2027-01-02T00:15:39.174Z] ram adapter.anonymous - {"model":"EvalRun","operation":"update"}
+create [2027-01-02T00:36:41.721Z] ram adapter.anonymous - {"model":"EvalCaseResult","operation":"create"}
 
 stdout | tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4
-read [2027-01-02T00:15:39.175Z] ram adapter.anonymous - {"model":"EvalRun","operation":"read","id":"a0c3fbd3-b59f-49e0-b29f-246b9b51d08c"}
+update [2027-01-02T00:36:41.722Z] ram adapter.anonymous - {"model":"EvalRun","operation":"update"}
 
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C49] is public, reached by Service.get, and scores exact, contains, regex and schema as 1 passed or 0 failed 24ms
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C26] a regex check uses the core bounded worker and a time out answers status error 51ms
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C27] a schema check passes only when the output parses as a JSON object holding every required key 1ms
- ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4 34ms
+stdout | tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4
+read [2027-01-02T00:36:41.722Z] ram adapter.anonymous - {"model":"EvalRun","operation":"read","id":"5706ba91-3f34-4421-938b-df789f2e7f32"}
+
+ ✓ |main| tests/unit/core/eval/eval-score-output.test.ts > EvalService scoreOutput seam > [C50] grade keeps the weighted average over score, counts an error grader as not passed with error: before the reason and scores the judge as (mean - 1) / 4 36ms
 
  Test Files  1 passed (1)
       Tests  4 passed (4)
-   Start at  21:15:38
-   Duration  440ms (transform 48ms, setup 13ms, import 228ms, tests 111ms, environment 0ms)
+   Start at  21:36:41
+   Duration  442ms (transform 47ms, setup 14ms, import 223ms, tests 115ms, environment 0ms)
 ```
 
 `Run ps-external` - exit 0
 
 ```
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-INFO [2027-01-02T00:15:45.290Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-02T00:36:48.058Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-INFO [2027-01-02T00:15:45.290Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T00:36:48.058Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator > [C39] sends no key, token, cookie or stored header and only the four body fields 137ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator > [C39] sends no key, token, cookie or stored header and only the four body fields 151ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  21:15:39
-   Duration  5.77s (transform 37ms, setup 12ms, import 536ms, tests 5.13s, environment 0ms)
+   Start at  21:36:42
+   Duration  5.97s (transform 39ms, setup 13ms, import 566ms, tests 5.30s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-external.test.ts > Prompt Studio external evaluator
-WARN [2027-01-02T00:15:45.285Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:48.053Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-judge` - exit 0
 
 ```
-ERROR [2027-01-02T00:15:48.746Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
+ERROR [2027-01-02T00:36:51.747Z] ChatCompletionsLlmService.stream - LLM stream failed | LLM stream failed - Stack trace:
 Error: [ConnectionError][503] LLM request failed with status 500: {"error":{"message":"boom"}}
  at ChatCompletionsClient.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:894:23)
  at process.processTicksAndRejections (node:internal/process/task_queues:104:5)
  at async ChatCompletionsLlmService.stream (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/llm/LlmService.js:1389:30)
  at async runJudgeScore (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/eval/judge-score.js:136:20)
- at async runJudge (file:///tmp/harness-ps-judge-fwcRBY/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:349:20)
- at async evaluateEvaluator (file:///tmp/harness-ps-judge-fwcRBY/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:411:24)
- at async runOne (file:///tmp/harness-ps-judge-fwcRBY/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:75:27)
- at async file:///tmp/harness-ps-judge-fwcRBY/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:122:17
+ at async runJudge (file:///tmp/harness-ps-judge-nwT87n/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:349:20)
+ at async evaluateEvaluator (file:///tmp/harness-ps-judge-nwT87n/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluator-types.js:411:24)
+ at async runOne (file:///tmp/harness-ps-judge-nwT87n/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:75:27)
+ at async file:///tmp/harness-ps-judge-nwT87n/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:122:17
  at async Promise.all (index 0)
- at async runCompletionEvaluations (file:///tmp/harness-ps-judge-fwcRBY/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:119:5)
+ at async runCompletionEvaluations (file:///tmp/harness-ps-judge-nwT87n/home/plugins/module-cache/decaf-ts_harness-prompt-studio/a0b1123b2a01ea5d32094ad57d9ad36cad3b26ea92d94fc7bf5beccf6e514117/fs/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/plugins/prompt-studio/dist/backend/services/evaluations.js:119:5)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-judge.test.ts > Prompt Studio LLM judge
-WARN [2027-01-02T00:15:50.503Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:53.535Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run evals-judge` - exit 0
 
 ```
-ERROR [2027-01-02T00:15:53.497Z] - Unhandled error on POST /evals | Unhandled error on POST /evals - Stack trace:
+ERROR [2027-01-02T00:36:56.640Z] - Unhandled error on POST /evals | Unhandled error on POST /evals - Stack trace:
 Error: [EvalError][400] graders[0].kind "custom" is not supported
  at file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/core/eval/EvalService.js:301:19
  at Array.map (<anonymous>)
@@ -211,7 +211,7 @@ Error: [EvalError][400] graders[0].kind "custom" is not supported
  at AsyncResource.runInAsyncScope (node:async_hooks:227:14)
 
 stderr | tests/integration/server/evals-judge.test.ts > Eval service LLM judge grader
-WARN [2027-01-02T00:15:53.507Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T00:36:56.651Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/evaluator-list/*.spec.ts'` - exit 0
@@ -314,8 +314,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  21:18:46
-   Duration  286ms (transform 15ms, setup 13ms, import 135ms, tests 53ms, environment 0ms)
+   Start at  21:39:48
+   Duration  282ms (transform 13ms, setup 12ms, import 130ms, tests 50ms, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/evaluator-list/README.md && test -s plugins/prompt-studio/src/` - exit 0
@@ -332,6 +332,6 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  21:18:47
-   Duration  8.14s (transform 204ms, setup 38ms, import 637ms, tests 10.60s, environment 0ms)
+   Start at  21:39:49
+   Duration  7.97s (transform 193ms, setup 37ms, import 627ms, tests 10.56s, environment 0ms)
 ```
