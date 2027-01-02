@@ -4,7 +4,7 @@ import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   projectSessionStats,
   rebuildSessionProjections,
-} from "../../../../src/shared/session/projections";
+} from "../../../../src/shared/session/projections/stats";
 import {
   installReporter,
   newReport,

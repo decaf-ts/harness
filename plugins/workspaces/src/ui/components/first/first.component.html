@@ -1,0 +1,8 @@
+<div [class]="theme.root" data-testid="workspaces-first">
+  <ngx-decaf-harness-settings-empty title="harness.workspaces.first.title" icon="folder-open" />
+  <ngx-decaf-button color="primary" (clickEvent)="open.set(true)">
+    {{ "harness.workspaces.createTitle" | translate }}
+  </ngx-decaf-button>
+</div>
+
+<ngx-decaf-harness-new-workspace-dialog [(open)]="open" (createdEvent)="onCreated($event)" />

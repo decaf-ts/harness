@@ -123,7 +123,7 @@ describe("checks section of the settings", () => {
     expect(all("button").filter((entry) => text(entry) === "Suggest")).toHaveLength(1);
     expect(all("button").filter((entry) => text(entry) === "Add check")).toHaveLength(1);
     expect(all("button").filter((entry) => entry === refresh)).toHaveLength(1);
-    const cards = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-harness-modal"));
+    const cards = all(".dcf-card:not(.bg-transparent)").filter((card) => !card.closest("ngx-decaf-dialog"));
     expect(cards.length).toBeGreaterThan(1);
     for (const card of cards) {
       for (const part of [title, select, description, suggest, add]) {

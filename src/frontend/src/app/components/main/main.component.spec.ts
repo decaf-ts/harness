@@ -100,6 +100,7 @@ describe('settings form save', () => {
       saveFilesSetting: vi.fn().mockResolvedValue(undefined),
       pluginStatuses: vi.fn().mockResolvedValue([]),
       setPluginEnabled: vi.fn(),
+      hostDirectoryPickAvailable: vi.fn(() => of({ available: false })),
       authSession: vi.fn(() =>
         of({ admitted: true, account: true, session: true, token: false, limited: false, username: 'owner' })
       ),

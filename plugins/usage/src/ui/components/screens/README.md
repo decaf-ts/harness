@@ -37,7 +37,7 @@ so this same component. The layout gives `routed: true`; the tabs read and write
   each limit (`None` when absent), the limits of providers and agents, the projects with a limit (the ones at alert
   first, a click chooses one) and the card Changes read by page with `HarnessUiApi.changes("budget", <subject>, page, 10)`.
   A change of the scope during a read starts the read of the new subject and drops the old answer.
-- The window "Change" (`ngx-decaf-harness-modal`) edits the layer of the scope shown. Save sends one `PUT /ai/budget`
+- The window "Change" (`ngx-decaf-dialog`) edits the layer of the scope shown. Save sends one `PUT /ai/budget`
   with the scope and only the fields that differ from the values read when the window opened; an emptied field is
   `null`; `limit` and `currency` go together when one changed; `providerCaps` and `agentCaps` go whole and only when
   they changed. Numbers are validated with the decimal mark of the language; an invalid field shows

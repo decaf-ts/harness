@@ -338,6 +338,8 @@ export class SkillCatalogPublisher extends Service {
   private readonly digests = new Map<string, string>();
   private disposers: Array<() => void> = [];
   private queue: Promise<void> = Promise.resolve();
+  /** Set by dispose: a queued refresh must not touch services after the plugin stopped. */
+  private disposed = false;
 
   constructor() {
     super();
@@ -351,12 +353,13 @@ export class SkillCatalogPublisher extends Service {
    * ensures the initial catalog is appended before the first request, through
    * the same serialized queue, and never throws into the turn.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {function(): void} a disposer that unsubscribes and clears digests.
+   * @return {function(): void} a disposer that unsubscribes, clears digests and stops queued refreshes.
    * @category Skills
    */
   initialize(...args: MaybeContextualArg<any>): () => void {
     const { log } = this.logCtx(withHarnessContext(args), this.initialize);
     this.dispose();
+    this.disposed = false;
     this.disposers = [
       this.bus.register(
         SKILLS_CHANGE_EVENT,
@@ -406,7 +409,7 @@ export class SkillCatalogPublisher extends Service {
    * event per changed session. A session with no prior digest is seeded
    * silently; a complete empty catalog with no prior catalog event is skipped.
    * @param {...MaybeContextualArg} args - optional decaf context arguments.
-   * @return {Promise<void>} resolves when every active session is processed.
+   * @return {Promise<void>} resolves when every active session is processed, or as soon as the publisher was disposed.
    * @category Skills
    */
   async refreshAll(...args: MaybeContextualArg<any>): Promise<void> {
@@ -414,7 +417,9 @@ export class SkillCatalogPublisher extends Service {
       this.refreshAll
     );
     const base = await this.skills.snapshot(...args);
+    if (this.disposed) return;
     for (const sessionId of this.agents.sessionIds(...args)) {
+      if (this.disposed) return;
       const snapshot = this.snapshotOf(
         base,
         await chosenSkills(sessionId, ...args)
@@ -632,6 +637,7 @@ export class SkillCatalogPublisher extends Service {
   }
 
   private dispose(): void {
+    this.disposed = true;
     for (const dispose of this.disposers.splice(0)) dispose();
     this.digests.clear();
   }

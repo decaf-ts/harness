@@ -18,7 +18,7 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { GenuiI18nService } from "../../services/genui-i18n";
 import { sampleExpr } from "../../../shared/genui/safe-math";
-import type { GenuiNode } from "../../helpers/types";
+import type { GenuiNode } from "../../helpers/types/node";
 import type { IGenuiPlotTheme } from "./theme";
 import { genuiPlotTheme } from "./theme";
 

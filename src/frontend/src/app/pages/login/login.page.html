@@ -1,11 +1,17 @@
 <main [class]="theme.page" data-testid="login-page">
   @if (!admitted()) {
   <section [class]="theme.column" aria-labelledby="login-title">
+    <p [class]="theme.brand" data-testid="login-brand">
+      <img [class]="theme.brandLogo" src="assets/images/decaf-logo-icon.svg" alt="" />
+      <span [class]="theme.brandName">{{ "shell.menuActions.brand" | translate }}</span>
+    </p>
     <header class="flex flex-col gap-1">
       <h1 id="login-title" [class]="theme.title" data-testid="login-title">
         {{ "login.title" | translate }}
       </h1>
-      <p [class]="theme.subtitle">{{ "login.subtitle" | translate }}</p>
+      <p [class]="theme.subtitle" data-testid="login-subtitle">
+        {{ "login.subtitle" | translate }}
+      </p>
     </header>
 
     @if (unreadable()) {
@@ -19,7 +25,7 @@
       <div data-testid="login-sign-in-form">
         <ngx-decaf-renderer
           [model]="signInModel"
-          [handlers]="signInHandlers"
+          [handlers]="handlers"
           (listenEvent)="onSignInEvent($event)"
         />
       </div>
@@ -33,10 +39,11 @@
       </div>
     }
 
-    @if (tokenShown()) {
+    <!-- With an account the button sits in the form, beside Sign in. -->
+    @if (answer() && !passwordShown()) {
       <ngx-decaf-button
         type="button"
-        fill="outline"
+        fill="clear"
         color="default"
         [className]="theme.tokenButton"
         data-testid="login-token-button"
@@ -47,18 +54,20 @@
     }
   </section>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="tokenOpen"
     [title]="'login.tokenTitle' | translate"
     size="small"
     (closeEvent)="onTokenClosed()"
   >
     @if (tokenOpen()) {
+      <!-- The library focuses this anchor, then the page moves focus to the token field once drawn. -->
+      <span data-dialog-autofocus aria-hidden="true"></span>
       <div [class]="theme.modalBody" data-testid="login-token-modal">
         @if (tokenError(); as error) {
           <p [class]="theme.error" role="alert" data-testid="login-token-error">{{ error | translate }}</p>
         }
-        <div data-modal-autofocus data-testid="login-token-form">
+        <div data-testid="login-token-form">
           <ngx-decaf-renderer
             [model]="tokenModel()"
             [handlers]="tokenHandlers"
@@ -67,6 +76,6 @@
         </div>
       </div>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
   }
 </main>

@@ -5,10 +5,10 @@ touching the component internals.
 
 ## What it is
 
-Modal form that registers a folder on disk as a harness workspace. It is drawn in the shared
-`ngx-decaf-harness-modal` (`@decaf-ts/harness-core/ui/common`), which owns the overlay, surface,
+Dialog form that registers a folder on disk as a harness workspace. It is drawn in the library
+dialog `ngx-decaf-dialog` of `@decaf-ts/for-angular`, which owns the overlay, surface,
 title, description, close button, focus trap, Tab order, Escape, backdrop, focus return and the
-`dcfModalFooter` footer. The dialog owns the create flow: path, optional name, optional project,
+`dcfDialogFooter` footer. The dialog owns the create flow: path, optional name, optional project,
 the shared core folder field (`ngx-decaf-harness-folder-field`) with its folder tree and computer
 chooser, and the `POST /workspaces` call. Hosts only open it and react to the result. Exported from
 `@decaf-ts/harness-workspaces/ui`.
@@ -32,21 +32,26 @@ chooser, and the `POST /workspaces` call. Hosts only open it and react to the re
 
 ## API flow
 
-Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). The shared folder
+Reads `HarnessUiApi.projects()` (on each open; a failure leaves only "No project"). Opening preselects Default
+(`id: "default"`, under its present name) when the catalog has it not archived; an archived
+Default or an unreadable catalog leaves "No project". The shared folder
 field reads the host directory routes (`hostDirectoryList`, `hostDirectoryCreate`,
 `hostDirectoryPickAvailable`, `hostDirectoryPick`). When the path is committed (typed and left, or
 chosen from the tree or the chooser) the dialog calls `projectSuggestion(path)`
 (`GET /host/directory/project-suggest`), fills the project select with the suggested project
 unless the person already chose one by hand, and shows under the select why: "Its folder is inside
-{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A late
-answer for an older path is dropped and a failed request changes nothing. The dialog writes through
-`createWorkspace({ path, title?, projectId })`: it always names the project choice, with
-`projectId: null` for "No project", and Create waits for no suggestion. A create failure stays in
-the dialog as `role="alert"` text.
+{name}" or "Same repository owner as {name}" (`role="status"`, read by a screen reader). A
+`default` suggestion selects Default with no reason line. A late answer for an older path is
+dropped; a later folder with no match, a `null` answer or a failed request returns the select to
+Default unless a project was chosen by hand. The dialog writes through `createWorkspace({ path,
+title?, projectId? })`: `projectId` is sent only when the person chose a project by hand (`null`
+for "No project") or a `folder` or `repository` suggestion is shown; otherwise it is omitted and
+the server applies the rule. Create waits for no suggestion. A create failure stays in the dialog
+as `role="alert"` text.
 
 ## Behaviour contracts (do not regress)
 
-- The modal renders the dialog with `ngx-decaf-harness-modal`: title, description, close button
+- The dialog is `ngx-decaf-dialog`: title, description, close button
   and a footer aligned to the end with Cancel (outline) first, then Create Workspace (solid,
   primary). Neither footer button is `disabled` while a request runs; their handlers ignore clicks
   while `creating()` and the submit host carries `aria-busy="true"`; the modal close button and
@@ -62,15 +67,19 @@ the dialog as `role="alert"` text.
   from closing when an inner list is open.
 - The project suggestion fills the select only while the person has not picked a project by hand
   (`handleProjectChange`); after a manual choice no suggestion request is made and the suggestion
-  line is cleared. A later path with no suggestion clears the line and goes back to "No project"
-  when the selection came from a suggestion.
+  line is cleared. A later path with no suggestion (or a failed request) clears the line and goes
+  back to Default when the selection came from a suggestion.
+- Default is preselected from the catalog only when its id is `default` and it is not archived.
+  Create omits `projectId` unless the project was chosen by hand or a `folder`/`repository`
+  suggestion is shown; a `default` suggestion or the early selection omits it so the server
+  applies the rule.
 
 ## Styling
 
 Kit controls are styled by their own props only: `ngx-decaf-button` `color`/`fill`, `ngx-decaf-input`
 and `ngx-decaf-select` with no `className`. `theme.ts` holds only the form column, the field column
 and the error line from the harness tokens (`--dcf-harness-fg`, `--dcf-harness-color-text-danger`).
-The modal owns overlay and surface.
+The library dialog owns overlay and surface.
 
 ## Gotchas
 

@@ -1,10 +1,10 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!state.importing()"
   (openChange)="$event || state.importing.set(null)"
   [title]="'settings.commands.importTitle' | translate"
 >
   <ngx-decaf-button
-    dcfModalActions
+    dcfDialogActions
     type="button"
     color="default"
     fill="clear"
@@ -160,7 +160,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     @if (state.importing(); as open) {
       <ngx-decaf-button
         type="button"
@@ -177,4 +177,4 @@
       </ngx-decaf-button>
     }
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -1,4 +1,4 @@
-import type { CheckResult } from "./checks/TaskChecksService";
+import type { CheckResult } from "./checks/interfaces";
 import type { TaskChange } from "./delivery";
 import type { TaskView } from "./types";
 

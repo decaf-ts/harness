@@ -41,11 +41,11 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import { DcfCronBuilderComponent } from "@decaf-ts/for-angular/cron";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
-  DcfHarnessModalComponent,
   HARNESS_PROVIDERS_API,
   HarnessUiApi,
   harnessErrorMessage,
@@ -110,7 +110,7 @@ function parseLimit(value: unknown): number | undefined {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfCronBuilderComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsRowsComponent,

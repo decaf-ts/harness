@@ -13,7 +13,7 @@ import type {
 import type {
   CheckResult,
   ChecksView,
-} from "../../../../src/backend/core/task/checks/TaskChecksService";
+} from "../../../../src/backend/core/task/checks/interfaces";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import { PullRequestFollowService } from "../../../../src/backend/core/task/pull-request/PullRequestFollowService";
 import type { TaskView } from "../../../../src/backend/core/task/types";

@@ -197,12 +197,6 @@
       },
       "noContext": "Ainda não há leitura de contexto."
     },
-    "modal": {
-      "close": "Fechar",
-      "expand": "Expandir para tela cheia",
-      "collapse": "Sair da tela cheia",
-      "resize": "Redimensionar janela"
-    },
     "pathInput": {
       "browse": "Procurar pastas",
       "loading": "Carregando a pasta...",
@@ -2350,6 +2344,7 @@
         "title": "Sessões ativas"
       },
       "createHint": "Um workspace é uma pasta neste computador a que os agentes podem aceder.",
+      "first": { "title": "Crie seu primeiro workspace para começar" },
       "createTitle": "Criar workspace",
       "created": "Workspace “{title}” criado.",
       "editor": "Editor de arquivos",
@@ -3055,6 +3050,12 @@
     "settingsSaveError": "Não foi possível guardar as definições."
   },
   "component": {
+    "dialog": {
+      "close": "Fechar",
+      "expand": "Expandir para tela cheia",
+      "collapse": "Sair da tela cheia",
+      "resize": "Redimensionar janela"
+    },
     "crud_wizard": {
       "steps": "Passos"
     },

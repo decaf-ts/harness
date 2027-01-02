@@ -86,14 +86,14 @@
   </ngx-decaf-harness-settings-card>
 </div>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="unusedOpen"
   [title]="'harness.git.worktrees.unusedTitle' | translate"
   size="default"
   (closeEvent)="closeUnused()"
   data-testid="worktrees-unused-modal"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     <p [class]="theme.text">{{ "harness.git.worktrees.unusedIntro" | translate }}</p>
     <p [class]="theme.text">{{ "harness.git.worktrees.unusedBranchesStay" | translate }}</p>
     <ul [class]="theme.list" data-testid="worktrees-unused-list">
@@ -103,8 +103,8 @@
         </li>
       }
     </ul>
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -124,4 +124,4 @@
       {{ "harness.git.worktrees.unusedConfirm" | translate: { count: unused().length } }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -66,7 +66,10 @@ import {
 } from './table';
 import { formatMoneyCell, guessMoneySeparators, type GenuiBlockState } from '../../helpers/render-context';
 import { safeHref, safeMediaSrc } from '../../helpers/sanitize';
-import { type GenuiChartDatum, type GenuiComputedRef, type GenuiNode, type GenuiQuizOption, type GenuiTable } from '../../helpers/types';
+import { type GenuiChartDatum, type GenuiTable } from '../../helpers/types/data';
+import { type GenuiComputedRef } from '../../helpers/types/spec';
+import { type GenuiNode } from '../../helpers/types/node';
+import { type GenuiQuizOption } from '../../helpers/types/inputs';
 import { DcfHarnessGenUiDiagramComponent } from '../diagram/diagram.component';
 import { DcfHarnessGenUiFileTreeComponent } from '../file-tree/file-tree.component';
 import { DcfHarnessGenUiIconComponent } from '../icon/icon.component';

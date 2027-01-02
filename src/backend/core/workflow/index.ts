@@ -8,5 +8,6 @@ export * from "./executor";
 export * from "./WorkflowService";
 export * from "./triggers";
 export * from "./WorkflowTriggerService";
+export * from "./trigger-service/interfaces";
 export * from "./cardEvents";
 export * from "./ticketEvents";

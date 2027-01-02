@@ -188,7 +188,7 @@
     }
   }
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="exportOpen()"
     [title]="'harness.promptStudio.exportProject.title' | translate"
     size="small"
@@ -198,7 +198,7 @@
     <p class="m-0 text-sm text-[var(--dcf-harness-fg)]" data-testid="prompt-studio-project-export-question">
       {{ "harness.promptStudio.exportProject.question" | translate }}
     </p>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -226,5 +226,5 @@
         (clickEvent)="exportProject(true)"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 </div>

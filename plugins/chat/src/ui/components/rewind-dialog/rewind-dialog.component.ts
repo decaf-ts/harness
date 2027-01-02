@@ -9,9 +9,11 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from '@decaf-ts/for-angular';
 import type { IDecafComponent } from '@decaf-ts/for-angular';
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from '@decaf-ts/harness-core/ui/common';
+
 import { chatRewindDialogTheme } from './theme';
 import type { IChatRewindDialogTheme } from './theme';
 
@@ -34,8 +36,8 @@ const PREVIEW_LENGTH = 200;
     DcfButtonComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
   ],
   templateUrl: './rewind-dialog.component.html',
   styleUrl: './rewind-dialog.component.scss',

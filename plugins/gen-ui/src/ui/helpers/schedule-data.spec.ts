@@ -14,7 +14,7 @@ import {
   scheduleMinutes,
   validateSchedule,
 } from "../../shared/genui/schedule-data";
-import type { GenuiGantt, GenuiSchedule } from "./types";
+import type { GenuiGantt, GenuiSchedule } from "./types/schedule";
 
 describe("schedule-data time primitives", () => {
   it("detects clock, date and datetime scales and rejects anything else", () => {

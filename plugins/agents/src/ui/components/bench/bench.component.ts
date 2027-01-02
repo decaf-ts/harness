@@ -30,9 +30,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import type { AgentTestBenchResult } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import { reasonOf, textOf } from "../../helpers/values";
@@ -50,7 +51,7 @@ import { harnessAgentsBenchTheme, type IHarnessAgentsBenchTheme } from "./theme"
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfLabelComponent,
     DcfSpinnerComponent,
     DcfTextAreaComponent,

@@ -18,6 +18,6 @@ before a conversation is deleted for good.
   it while the controls were disabled.
 - The focus after the row moves or leaves belongs to the list helper (`rowFocus` of the store); the store
   remembers the row after it when the question opens.
-- The host element is `display: contents`; the modal is drawn by `ngx-decaf-harness-modal`.
+- The host element is `display: contents`; the modal is drawn by `ngx-decaf-dialog`.
 
 Spec: `delete-dialog.component.spec.ts`.

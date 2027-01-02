@@ -1272,18 +1272,17 @@ export class HarnessUiApi {
 
   /**
    * @description Add a folder to a project
-   * @summary Calls `POST /projects/:id/workspaces`; with `move` the folder leaves the project that has it.
+   * @summary Calls `POST /projects/:id/workspaces`; a folder held by another project moves here.
    * @param {string} id - project id.
    * @param {string} workspaceId - workspace id to add.
-   * @param {boolean} [move] - when true, the folder leaves another project that has it.
    * @return {Observable<ProjectView>} the updated project.
    * @method
    * @memberOf HarnessUiApi
    */
-  addProjectWorkspace(id: string, workspaceId: string, move?: boolean): Observable<ProjectView> {
+  addProjectWorkspace(id: string, workspaceId: string): Observable<ProjectView> {
     return this.http.post<ProjectView>(
       this.url(`/projects/${encodeURIComponent(id)}/workspaces`),
-      move === undefined ? { workspaceId } : { workspaceId, move }
+      { workspaceId }
     );
   }
 
@@ -1380,8 +1379,8 @@ export class HarnessUiApi {
   /**
    * @description The project the server suggests for a folder path.
    * @summary Calls `GET /host/directory/project-suggest` with the folder `path`;
-   * answers `{ projectId, reason }` (`reason` `folder` or `repository`), or
-   * `null` when the server suggests no project.
+   * answers `{ projectId, reason }` (`reason` `folder`, `repository` or
+   * `default`), or `null` when Default is archived or missing.
    * @param {string} path - folder path on disk.
    * @return {Observable<ProjectSuggestion | null>} the suggested project, or `null`.
    * @method
@@ -2986,6 +2985,17 @@ export class HarnessUiApi {
   }
 
   /**
+   * @description Sign in with an account token or check a server token
+   * @param {string} token - the typed token.
+   * @return {Observable<HarnessTokenLoginView>} `kind: "account"` with the user name (a session cookie rides the answer) or `kind: "server"` for the configured server token.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  tokenLogin(token: string): Observable<HarnessTokenLoginView> {
+    return this.http.post<HarnessTokenLoginView>(this.url('/auth/token-login'), { token });
+  }
+
+  /**
    * @description Sign out of the session of the request
    * @return {Observable<HarnessAuthLogoutView>} confirmation; the server clears the session cookie.
    * @method
@@ -2999,12 +3009,22 @@ export class HarnessUiApi {
    * @description Create the account once and sign the caller in
    * @param {string} username - user name of the new account.
    * @param {string} password - password of the new account.
-   * @return {Observable<HarnessAuthUsernameView>} the new user name; the session cookie rides the answer.
+   * @return {Observable<HarnessAuthAccountView>} the new user name and its one-time token; the session cookie rides the answer.
    * @method
    * @memberOf HarnessUiApi
    */
-  createAccount(username: string, password: string): Observable<HarnessAuthUsernameView> {
-    return this.http.put<HarnessAuthUsernameView>(this.url('/auth/account'), { username, password });
+  createAccount(username: string, password: string): Observable<HarnessAuthAccountView> {
+    return this.http.put<HarnessAuthAccountView>(this.url('/auth/account'), { username, password });
+  }
+
+  /**
+   * @description Generate a new account token, shown once
+   * @return {Observable<HarnessAccountTokenView>} the new token; the previous one is refused.
+   * @method
+   * @memberOf HarnessUiApi
+   */
+  generateAccountToken(): Observable<HarnessAccountTokenView> {
+    return this.http.post<HarnessAccountTokenView>(this.url('/auth/account/token'), {});
   }
 
   /**
@@ -3037,12 +3057,36 @@ export interface HarnessAuthSessionView {
   readonly limited?: boolean;
   /** User name of the account, while admitted. */
   readonly username?: string;
+  /** Whether the account has a token of its own, while admitted. */
+  readonly accountToken?: boolean;
 }
 
 /** Answer of the routes that sign in with an account. */
 export interface HarnessAuthUsernameView {
   /** User name of the signed-in account. */
   readonly username: string;
+}
+
+/** Answer of account creation: the user name and its one-time account token. */
+export interface HarnessAuthAccountView {
+  /** User name of the new account. */
+  readonly username: string;
+  /** Value of the new account token, shown once. */
+  readonly token: string;
+}
+
+/** Answer of token sign-in: the account, or the configured server token. */
+export interface HarnessTokenLoginView {
+  /** Which token matched. */
+  readonly kind: "account" | "server";
+  /** User name of the account, for `kind: "account"`. */
+  readonly username?: string;
+}
+
+/** Answer of a new account token. */
+export interface HarnessAccountTokenView {
+  /** Value of the new account token, shown once. */
+  readonly token: string;
 }
 
 /** Answer of sign-out. */

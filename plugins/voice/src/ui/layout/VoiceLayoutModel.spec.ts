@@ -92,6 +92,7 @@ beforeEach(() => {
 
 afterEach(() => {
   close();
+  delete (document as unknown as { hidden?: boolean }).hidden;
   vi.unstubAllGlobals();
 });
 
@@ -570,7 +571,7 @@ describe("voice section of the settings", () => {
     const api = await whisper(["tiny", "small"]);
     const trigger = () => button("voice-model-download", id("voice-model-turbo")!);
     for (const shut of [
-      () => button("modal-close").click(),
+      () => button("dialog-close").click(),
       () => void document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })),
       () => dialog()!.parentElement!.click(),
     ]) {

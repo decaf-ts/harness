@@ -96,8 +96,8 @@ describe("Prompt Studio project file", () => {
   let itemIds: string[] = [];
   let textVersionId = "";
   let itemVersionIds: string[] = [];
-  let evaluatorIds: string[] = [];
-  let completionIds: string[] = [];
+  let _evaluatorIds: string[] = [];
+  const completionIds: string[] = [];
   let fileWithoutCompletions: any;
   let fileWithCompletions: any;
   let fileIds: Set<string>;
@@ -189,7 +189,7 @@ describe("Prompt Studio project file", () => {
       config: { url: "https://example.com/eval", timeoutSeconds: 5 },
     });
     expect(externalEvaluator.status, externalEvaluator.text).toBe(201);
-    evaluatorIds = [textEvaluator.body.id, externalEvaluator.body.id];
+    _evaluatorIds = [textEvaluator.body.id, externalEvaluator.body.id];
     const variantVersions = await versionsOf(textVariantId);
     textVersionId = variantVersions[variantVersions.length - 1].id;
     itemVersionIds = [];

@@ -2461,7 +2461,7 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
     Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'hidden' });
     document.dispatchEvent(new Event('visibilitychange'));
     expect(read('ws-1', id)).toContain('typed and not sent');
-    Object.defineProperty(document, 'visibilityState', { configurable: true, value: 'visible' });
+    delete (document as unknown as { visibilityState?: string }).visibilityState;
     document.dispatchEvent(new Event('visibilitychange'));
     const gone = Object.assign(new Error('Session not found'), { code: 404, status: 404 });
     api.getSession.mockRejectedValue(gone);
@@ -2864,6 +2864,25 @@ describe('DcfHarnessConversationService queue, deletion and drafts across reload
     settle([]);
     await new Promise((resolve) => setTimeout(resolve, 1700));
     expect(api.sessionApprovals.mock.calls.length).toBe(calls);
+  });
+
+  it('does not read again once its pane injector is destroyed while a load is on its way', async () => {
+    build('ws-1', null);
+    let session!: (value: never) => void;
+    let events!: (value: never[]) => void;
+    api.getSession.mockImplementationOnce(() => new Promise<never>((resolve) => (session = resolve)));
+    api.history.mockImplementationOnce(() => new Promise<never[]>((resolve) => (events = resolve)));
+    const opening = service.openSession('source', 'Source', 'ws-1');
+    await vi.waitFor(() => expect(events).toBeDefined());
+    const reads = api.getSession.mock.calls.length;
+    const histories = api.history.mock.calls.length;
+    TestBed.inject(DcfHarnessPanesService).focusedInjector().destroy();
+    session(row('source', 'Source') as never);
+    events([]);
+    await opening;
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(api.getSession.mock.calls.length).toBe(reads);
+    expect(api.history.mock.calls.length).toBe(histories);
   });
 
     it('a refused message of a room keeps its text', async () => {

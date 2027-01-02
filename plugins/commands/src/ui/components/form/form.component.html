@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!window()"
   (openChange)="$event || state.form.set(null)"
   [title]="window()?.id ? '/' + window()!.name : ('settings.commands.newTitle' | translate)"
@@ -21,7 +21,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     @if (window()?.id) {
       <ngx-decaf-button
         type="button"
@@ -53,4 +53,4 @@
       {{ "settings.commands.save" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

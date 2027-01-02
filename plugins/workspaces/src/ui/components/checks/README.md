@@ -37,7 +37,7 @@ off.
   Write `.harness/checks.json` (`POST /workspaces/:id/checks/file`) when there is no file, Approve
   (`POST /workspaces/:id/checks/approve-file` with the hash on screen) when the file is not approved; a `409` re-reads
   the view and says the file changed meanwhile.
-- Edit and Add open the same window (`ngx-decaf-harness-modal`): name (`/^[a-z0-9-]{1,40}$/`, unique), command
+- Edit and Add open the same window (`ngx-decaf-dialog`): name (`/^[a-z0-9-]{1,40}$/`, unique), command
   (1..2,000 characters) and minutes (1..60 for a check, 1..120 for the setup); the whole list is saved with
   `PUT /workspaces/:id/checks` and the `updatedAt` on screen. A `409` says the checks changed meanwhile and offers to
   read again; a `400` is mapped to the field its message names. Enter saves. Remove asks with the confirmation
@@ -54,7 +54,7 @@ off.
   answers.
 - A call that answers `401` (Stop included) asks the approval question (`DcfHarnessApprovalService`, question
   `ngx-decaf-harness-approval-question`) and repeats once with the approval; any other failure stays in the card
-  (`checks-action-error`) and the view is not lost. The question is drawn inside its own `ngx-decaf-harness-modal`
+  (`checks-action-error`) and the view is not lost. The question is drawn inside its own `ngx-decaf-dialog`
   (`checks-approval-modal`), opened after the edit or suggestion window, so it sits in the top layer above that
   window. Cancelling it (question Cancel, Escape or the modal close) releases the edit or suggestion window, which
   stays usable with what was typed.

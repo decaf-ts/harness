@@ -3,10 +3,11 @@
  * @summary The shortcuts registry: a changed key works and the old one does not, a conflict is
  * refused with the other action, and a plugin that turns off takes its shortcuts away.
  */
-import { Component } from "@angular/core";
+import { Component, signal } from "@angular/core";
 import { TestBed } from "@angular/core/testing";
 import { provideTranslateService } from "@ngx-translate/core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { DcfDialogComponent } from "@decaf-ts/for-angular";
 import { HARNESS_SHORTCUTS, shortcutDefaults, setActivePlugins } from "@decaf-ts/harness-core/ui/common";
 import type { HarnessPlugin } from "@decaf-ts/harness-core/ui/shell";
 import { provideHarnessPlugins } from "@decaf-ts/harness-core/ui/shell";
@@ -15,6 +16,20 @@ import { detectEnvironment } from "../runtime/shortcuts";
 
 @Component({ selector: "test-shortcuts-host", standalone: true, template: "" })
 class ShortcutsHost {}
+
+@Component({
+  selector: "test-shortcuts-dialog-host",
+  standalone: true,
+  imports: [DcfDialogComponent],
+  template: `
+    <ngx-decaf-dialog [open]="open()" title="Question" (openChange)="open.set($event)">
+      <p>Body</p>
+    </ngx-decaf-dialog>
+  `,
+})
+class ShortcutsDialogHost {
+  readonly open = signal(true);
+}
 
 const press = (init: KeyboardEventInit): KeyboardEvent =>
   new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
@@ -184,6 +199,41 @@ describe("HarnessShortcutsService", () => {
       const result = await service.change("test.one", { code: "KeyC", modifiers: ["control"] });
       expect(result).toMatchObject({ ok: false, status: "conflict", issue: "reserved" });
     });
+  });
+
+  it("blocks a page shortcut while a dialog is open and lets it run after the dialog closes", async () => {
+    TestBed.configureTestingModule({
+      imports: [ShortcutsDialogHost],
+      providers: [provideTranslateService()],
+    });
+    const service = TestBed.inject(HarnessShortcutsService);
+    const run = vi.fn();
+    const dispose = service.register({
+      id: "test.dialog",
+      title: "shortcuts.actions.filesOpen",
+      group: "shortcuts.groups.files",
+      defaults: shortcutDefaults("KeyP", ["primary"]),
+      run,
+    });
+    const fixture = TestBed.createComponent(ShortcutsDialogHost);
+    document.body.appendChild(fixture.nativeElement);
+    try {
+      fixture.detectChanges();
+      await vi.waitFor(() => expect(service.rows().some((row) => row.id === "test.dialog")).toBe(true));
+      expect(document.querySelector('[role="dialog"]')).not.toBeNull();
+      window.dispatchEvent(press({ code: "KeyP", key: "p", ctrlKey: true }));
+      expect(run).not.toHaveBeenCalled();
+
+      fixture.componentInstance.open.set(false);
+      fixture.detectChanges();
+      expect(document.querySelector('[role="dialog"]')).toBeNull();
+      window.dispatchEvent(press({ code: "KeyP", key: "p", ctrlKey: true }));
+      expect(run).toHaveBeenCalledOnce();
+    } finally {
+      fixture.destroy();
+      (fixture.nativeElement as HTMLElement).remove();
+      dispose();
+    }
   });
 
   it("a plugin off takes its shortcuts away and they do nothing", async () => {

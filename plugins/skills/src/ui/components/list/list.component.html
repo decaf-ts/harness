@@ -129,7 +129,7 @@
   (closed)="preview.set(null)"
 />
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="importOpen"
   [title]="'settings.skills.importTitle' | translate"
 >
@@ -290,7 +290,7 @@
       </span>
     }
   </div>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       color="primary"
@@ -302,4 +302,4 @@
       {{ "settings.skills.importToGlobal" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

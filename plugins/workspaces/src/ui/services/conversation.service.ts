@@ -535,6 +535,7 @@ export class DcfHarnessConversationService {
 
   /** Loads the goal of a session, keeping only the current session's answer. */
   async refreshGoal(sessionId: string | null = this.activeSessionId()): Promise<void> {
+    if (this.destroyed) return;
     if (!sessionId) {
       this.resetGoal();
       return;
@@ -2524,8 +2525,10 @@ export class DcfHarnessConversationService {
 
   /** What the session does now, or `null` when the server does not tell. */
   private async sessionNow(sessionId: string): Promise<SessionActivity | null> {
+    if (this.destroyed) return null;
     try {
       const session = await this.workspaces.readSession(sessionId);
+      if (this.destroyed) return null;
       const { running, pendingMessages, title } = session;
       // The tab of a conversation opened by its address takes the title the session answers.
       if (typeof title === 'string' && title && this.workspaces.openTabs().some((tab) => tab.sessionId === sessionId)) {
@@ -2547,6 +2550,7 @@ export class DcfHarnessConversationService {
    * stopped waiting for it, and the turns drawn behind it as interrupted.
    */
   private async look(sessionId: string | null, turn?: { left?: number; gaveUp?: boolean; behind?: readonly number[] }): Promise<void> {
+    if (this.destroyed) return;
     const state: ConversationState = { kind: 'loading', sessionId, shown: true };
     this.conversation.set(state);
     // In this order: a message that is no longer pending has its turn in the log.
@@ -2554,7 +2558,7 @@ export class DcfHarnessConversationService {
     const events = await this.refreshContextReading();
     // The queue may go on now: a mode being written applies to it.
     if (this.permissionWrite) await this.permissionWrite;
-    if (this.current() !== state) return;
+    if (this.destroyed || this.current() !== state) return;
     this.conversation.set(IDLE);
     if (this.chat.running() || this.genuiFollower) return;
     const known = this.turnEvents();
@@ -2669,6 +2673,7 @@ export class DcfHarnessConversationService {
   }
 
   private async refreshContextReading(): Promise<HarnessSessionEvent[]> {
+    if (this.destroyed) return [];
     const sessionId = this.activeSessionId();
     if (!sessionId) {
       this.contextReading.set(null);
@@ -2676,7 +2681,7 @@ export class DcfHarnessConversationService {
     }
     try {
       const events = await this.api.history(sessionId);
-      if (this.activeSessionId() !== sessionId || !Array.isArray(events)) return [];
+      if (this.destroyed || this.activeSessionId() !== sessionId || !Array.isArray(events)) return [];
       this.applyContextReading(sessionId, events);
       return events;
     } catch {
@@ -2725,11 +2730,13 @@ export class DcfHarnessConversationService {
    * `running: false`: the accepted message is still pending settlement.
    */
   private async loadTranscript(sessionId: string): Promise<void> {
+    if (this.destroyed) return;
     // A row being appended was read for the transcript this one replaces.
     this.transcriptSeq += 1;
     const state: ConversationState = { kind: 'loading', sessionId, shown: false };
     this.conversation.set(state);
     const readLog = async (): Promise<HarnessSessionEvent[]> => {
+      if (this.destroyed) return [];
       const events = await this.api.history(sessionId);
       return joinLog(Array.isArray(events) ? events : [], this.turnEvents());
     };
@@ -2738,6 +2745,7 @@ export class DcfHarnessConversationService {
     let failure: unknown;
     try {
       let [session, log] = await Promise.all([this.sessionNow(sessionId), readLog()]);
+      if (this.destroyed) return;
       let cut = cutTurn(log, session);
       const open = openTurnStart(log);
       if (open && (cut || isBehind(open, log))) {

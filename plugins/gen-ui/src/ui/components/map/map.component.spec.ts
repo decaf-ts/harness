@@ -10,7 +10,7 @@ import { TranslateModule } from '@ngx-translate/core';
 import { GenuiAssetLoaderService } from '../../services/genui-asset-loader.service';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { GenuiBlockState } from '../../helpers/render-context';
-import type { GenuiNode } from '../../helpers/types';
+import type { GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiMapComponent } from './map.component';
 import { genuiMapTheme } from './theme';
 

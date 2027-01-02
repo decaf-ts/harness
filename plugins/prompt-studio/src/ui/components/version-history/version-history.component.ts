@@ -26,12 +26,10 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import {
-  DcfHarnessGitArtifactDiffComponent,
-  DcfHarnessModalComponent,
-} from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessGitArtifactDiffComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioVariantVersion } from "../../../shared/contracts";
 import { promptStudioErrorMessage } from "../../helpers/error";
@@ -54,7 +52,7 @@ import {
     CommonModule,
     DcfButtonComponent,
     DcfHarnessGitArtifactDiffComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,

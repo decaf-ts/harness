@@ -12,6 +12,47 @@
       <p [class]="resolvedTheme().status" data-testid="account-signed-in">
         {{ "settings.general.account.signedInAs" | translate: { username: username() } }}
       </p>
+      <div [class]="resolvedTheme().tokenRow" data-testid="account-token-actions">
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          color="default"
+          [className]="resolvedTheme().button"
+          [disabled]="busy()"
+          data-testid="account-generate-token"
+          (clickEvent)="generateToken()"
+        >
+          {{ generateTokenLabel() | translate }}
+        </ngx-decaf-button>
+      </div>
+      @if (revealedToken(); as token) {
+        <div [class]="resolvedTheme().tokenPanel" data-testid="account-token-panel">
+          <p [class]="resolvedTheme().tokenTitle">
+            {{ "settings.general.account.tokenTitle" | translate }}
+          </p>
+          <code [class]="resolvedTheme().tokenValue" data-testid="account-token-value">{{
+            token
+          }}</code>
+          <p [class]="resolvedTheme().tokenHint">
+            {{ "settings.general.account.tokenHint" | translate }}
+          </p>
+          <div [class]="resolvedTheme().actions">
+            <ngx-decaf-button
+              type="button"
+              [className]="resolvedTheme().button"
+              data-testid="account-token-copy"
+              (clickEvent)="copyToken()"
+            >
+              {{ "settings.general.account.copy" | translate }}
+            </ngx-decaf-button>
+            @if (copied()) {
+              <span [class]="resolvedTheme().copied" role="status" data-testid="account-token-copied">
+                {{ "settings.general.account.copied" | translate }}
+              </span>
+            }
+          </div>
+        </div>
+      }
       <div [class]="resolvedTheme().form" data-testid="account-password-form">
         <div [class]="resolvedTheme().field">
           <ngx-decaf-label
@@ -85,15 +126,6 @@
         <div [class]="resolvedTheme().actions">
           <ngx-decaf-button
             type="button"
-            [className]="resolvedTheme().button"
-            [disabled]="busy()"
-            data-testid="account-change-password"
-            (clickEvent)="change()"
-          >
-            {{ "settings.general.account.changePassword" | translate }}
-          </ngx-decaf-button>
-          <ngx-decaf-button
-            type="button"
             fill="clear"
             color="default"
             [className]="resolvedTheme().button"
@@ -102,6 +134,15 @@
             (clickEvent)="signOut()"
           >
             {{ "settings.general.account.signOut" | translate }}
+          </ngx-decaf-button>
+          <ngx-decaf-button
+            type="button"
+            [className]="resolvedTheme().button"
+            [disabled]="busy()"
+            data-testid="account-change-password"
+            (clickEvent)="change()"
+          >
+            {{ "settings.general.account.changePassword" | translate }}
           </ngx-decaf-button>
         </div>
       </div>

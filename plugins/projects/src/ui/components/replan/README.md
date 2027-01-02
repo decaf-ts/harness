@@ -3,7 +3,7 @@
 ## What it is
 
 The window "Plan again" of the graph view: the list of subtasks to change and the
-difference before anything is stored. It draws inside `ngx-decaf-harness-modal`
+difference before anything is stored. It draws inside `ngx-decaf-dialog`
 (`size="large"`) and composes kit fields and `ngx-decaf-harness-settings-card`.
 Class `DcfHarnessProjectsReplanComponent`, exported from
 `@decaf-ts/harness-projects/ui`. Files: `replan.component.ts` (logic only),
@@ -37,7 +37,7 @@ Class `DcfHarnessProjectsReplanComponent`, exported from
   `estimateMinutes`, `acceptance`, `writes`, `kind`) stay on the row and travel
   untouched from the proposal or the present task into the sent `PlanTask[]`.
   Then the kept titles under "Not changed", and
-  "Add task" (`fill="outline" size="small"`). Footer (`dcfModalFooter`, no
+  "Add task" (`fill="outline" size="small"`). Footer (`dcfDialogFooter`, no
   class): Cancel, "See the difference" (`color="primary"`).
 - **Difference.** "See the difference" calls `HarnessUiApi.previewTaskPlan(task.id,
   tasks)` and stores nothing; a refusal shows its reason in the window.

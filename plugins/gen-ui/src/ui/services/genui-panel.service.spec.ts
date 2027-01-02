@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { GenuiPanelService } from './genui-panel.service';
-import type { GenuiNode, GenuiSpec } from '../helpers/types';
+import type { GenuiNode } from '../helpers/types/node';
+import type { GenuiSpec } from '../helpers/types/spec';
 
 function text(value: string): GenuiNode {
   return { type: 'text', content: value };

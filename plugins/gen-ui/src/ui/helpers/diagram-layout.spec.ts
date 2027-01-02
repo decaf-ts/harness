@@ -1,5 +1,5 @@
 import { layoutDiagram } from './diagram-layout';
-import type { GenuiDiagramEdge, GenuiDiagramNode } from './types';
+import type { GenuiDiagramEdge, GenuiDiagramNode } from './types/diagrams';
 
 function boxOf(layout: ReturnType<typeof layoutDiagram>, id: string) {
   const box = layout.boxes.find((entry) => entry.id === id);

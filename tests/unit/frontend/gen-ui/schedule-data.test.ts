@@ -1,6 +1,6 @@
 import "@angular/compiler";
 import { detectTimeScale, formatCompactDuration, formatCompactEventRange, formatShortTimestamp, ganttDurationMinutes, generateAxisTicks, inferGanttAxis, parseTimeValue, rangeBounds, repairSchedule, safeScheduleColor, scheduleMinutes, validateSchedule } from "../../../../plugins/gen-ui/src/shared/genui/schedule-data";
-import type { GenuiGantt, GenuiSchedule } from "../../../../plugins/gen-ui/src/ui/helpers/types";
+import type { GenuiGantt, GenuiSchedule } from "../../../../plugins/gen-ui/src/ui/helpers/types/schedule";
 import { describe, it, expect } from "vitest";
 
 describe("detectTimeScale", () => {

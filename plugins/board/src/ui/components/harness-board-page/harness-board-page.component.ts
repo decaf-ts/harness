@@ -52,6 +52,7 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
@@ -83,7 +84,6 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessMarkdownComponent } from "@decaf-ts/harness-core/ui/markdown";
 import {
-  DcfHarnessModalComponent,
   HARNESS_PAGE_UPDATES,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -236,7 +236,7 @@ function statusOf(error: unknown): number | undefined {
     HarnessDecisionsComponent,
     DcfHarnessMarkdownComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsEmptyComponent,
     DcfHarnessSettingsPreviewComponent,

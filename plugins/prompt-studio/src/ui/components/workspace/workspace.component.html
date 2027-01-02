@@ -402,7 +402,7 @@
     }
   </section>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="!!dataRequest()"
     [title]="'harness.promptStudio.block.selectDatasetTitle' | translate"
     size="small"
@@ -437,7 +437,7 @@
         }
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -456,9 +456,9 @@
         (clickEvent)="datasetDesk.confirmSelect()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="!!deleteCompletionId()"
     [title]="'harness.promptStudio.list.deleteCompletionTitle' | translate"
     size="small"
@@ -470,7 +470,7 @@
         {{ "harness.promptStudio.list.deleteCompletionText" | translate }}
       </p>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -489,9 +489,9 @@
         (clickEvent)="completionDesk.confirmDelete()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="deleteAllOpen()"
     [title]="'harness.promptStudio.list.deleteAllTitle' | translate"
     size="small"
@@ -503,7 +503,7 @@
         {{ "harness.promptStudio.list.deleteAllText" | translate }}
       </p>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -522,5 +522,5 @@
         (clickEvent)="completionDesk.confirmDeleteAll()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 </div>

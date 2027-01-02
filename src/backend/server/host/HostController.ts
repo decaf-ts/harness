@@ -73,8 +73,10 @@ export class HostController {
   /**
    * @description The project the server suggests for a folder
    * @summary `GET /host/directory/project-suggest?path=` answers
-   * `{ projectId, reason }` (`reason` `"folder"` or `"repository"`) or `null`;
-   * same guard as the folder listing routes the folder field uses.
+   * `{ projectId, reason }` (`reason` `"folder"`, `"repository"` or the
+   * `"default"` fallback to the Default project) or `null` when Default is
+   * archived or missing; same guard as the folder listing routes the folder
+   * field uses.
    * @param {string} [path] - folder path on disk.
    */
   @Get("directory/project-suggest")

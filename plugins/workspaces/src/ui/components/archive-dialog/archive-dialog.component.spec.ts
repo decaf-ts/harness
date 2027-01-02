@@ -123,6 +123,23 @@ describe("DcfHarnessWorkspacesArchiveDialogComponent", () => {
     TestBed.resetTestingModule();
   });
 
+  it("puts the focus on Cancel when the question opens", async () => {
+    const fixture = mount();
+    const host = fixture.nativeElement as HTMLElement;
+    document.body.appendChild(host);
+    try {
+      open(fixture);
+      const cancel = find(fixture, "sessions-list-archive-cancel")!.querySelector<HTMLButtonElement>("button")!;
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(cancel);
+      });
+    } finally {
+      fixture.destroy();
+      host.remove();
+    }
+  });
+
   it("stays closed without a request, and open draws the title, the description and the activity lines", () => {
     const fixture = mount();
     expect(fixture.nativeElement.querySelector('[role="dialog"]')).toBeNull();
@@ -137,7 +154,7 @@ describe("DcfHarnessWorkspacesArchiveDialogComponent", () => {
     expect(activity).toContain("harness.sessionsList.archive.confirm.turn");
     expect(activity).toContain("harness.sessionsList.archive.confirm.jobs.one");
     expect(activity).toContain("names=Build tests");
-    expect(find(fixture, "sessions-list-archive-cancel")!.hasAttribute("data-modal-autofocus")).toBe(true);
+    expect(find(fixture, "sessions-list-archive-cancel")!.hasAttribute("data-dialog-autofocus")).toBe(true);
   });
 
   it("cancels without a request and confirms the stop and archive through the store", () => {

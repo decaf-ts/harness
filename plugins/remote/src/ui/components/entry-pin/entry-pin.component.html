@@ -35,7 +35,7 @@
   </ngx-decaf-harness-settings-item>
 
   @if (dialog(); as mode) {
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [open]="true"
       size="small"
       [title]="(mode === 'change' ? 'remote.entryPin.changeTitle' : 'remote.entryPin.setTitle') | translate"
@@ -68,6 +68,6 @@
           </ngx-decaf-button>
         </div>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   }
 </ngx-decaf-harness-settings-card>

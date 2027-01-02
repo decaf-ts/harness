@@ -1,4 +1,4 @@
-import { Injectable, Injector, inject } from "@angular/core";
+import { DestroyRef, Injectable, Injector, inject } from "@angular/core";
 import { Logging } from "@decaf-ts/logging";
 import { isGraphRunTerminalEventType } from "@decaf-ts/as-graph/shared";
 import type { GraphRunEventEnvelope } from "@decaf-ts/as-graph/shared";
@@ -58,7 +58,8 @@ const STOP_LOOK_MS = 250;
  * interrupted.
  * `replay` reads the durable session log, re-streams it and, while the turn has no end, goes on
  * following the conversation from the last durable order; its turns behind and the calls of other
- * turns stay out. `detach` closes every follower and cancels nothing. `cancel` posts the
+ * turns stay out. `detach` closes every follower and cancels nothing; the transport is detached when its
+ * injector is destroyed, and a message sent after that still goes with nobody following it. `cancel` posts the
  * server turn-cancel route, naming the sent message, before aborting the follower and settling the
  * roundtrip locally; a failed server call is logged and the local terminal
  * still settles. `stop` is what the Stop button uses: it posts the same route and goes on reading until the
@@ -70,9 +71,19 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   private readonly injector = inject(Injector);
   private readonly follower = inject(HarnessSessionFollower);
   private readonly log = Logging.for("HarnessAgentChatTransport");
+  private readonly destroyRef = inject(DestroyRef);
   private workspaceService?: DcfHarnessConversationService | null;
   private readonly runs = new Map<string, ActiveHarnessRun>();
   private sequence = 0;
+  private destroyed = false;
+
+  constructor() {
+    // A run left open when its injector goes stops following and asking the session.
+    this.destroyRef.onDestroy(() => {
+      this.destroyed = true;
+      this.detach();
+    });
+  }
 
   /**
    * Upload every staged attachment whose bytes are still in the browser.
@@ -176,13 +187,32 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
       this.finish(runId, active);
       throw error;
     }
-    await this.api.ensureSession(
-      sessionId,
-      titleOf(request.message),
-      workspaceId,
-    );
+    try {
+      await this.api.ensureSession(
+        sessionId,
+        titleOf(request.message),
+        workspaceId,
+      );
+    } catch (error) {
+      this.finish(runId, active);
+      throw error;
+    }
     const descriptor: AgentChatRunDescriptor = { runId };
     if (active.stopping) return descriptor;
+    if (this.destroyed) {
+      // Left while the message was on its way: it still goes, and nobody follows it here.
+      try {
+        await this.api.sendMessage(
+          sessionId,
+          request.message,
+          request.modelSelection,
+          uploaded.map((attachment) => ({ id: attachment.attachmentId ?? "" })),
+        );
+      } finally {
+        this.finish(runId, active);
+      }
+      return descriptor;
+    }
 
     // Durable events and pieces wait until the POST answers with the message id that tells which turn is this one.
     let held: (() => void)[] | null = [];
@@ -582,7 +612,12 @@ export class HarnessAgentChatTransport implements AgentChatTransport {
   /** The conversation of this pane, asked late so it resolves from the pane's own injector. */
   private workspace(): DcfHarnessConversationService | null {
     if (this.workspaceService === undefined) {
-      this.workspaceService = this.injector.get(DcfHarnessConversationService, null);
+      try {
+        this.workspaceService = this.injector.get(DcfHarnessConversationService, null);
+      } catch {
+        // The pane is already gone: the message still goes, with no live frames recorded.
+        this.workspaceService = null;
+      }
     }
     return this.workspaceService;
   }

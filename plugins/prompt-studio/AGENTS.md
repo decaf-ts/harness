@@ -264,7 +264,7 @@ evaluate function; a prompt keeps at most six evaluators (`409`).
   "Version (vN)", rule in words, description, switcher sending `PATCH enabled`, edit, which asks
   the transport for the stored row before opening the form so a stale `409` followed by closing
   and reopening shows the other tab's values) and
-  `evaluator-form` (shared `ngx-decaf-harness-modal`: name, type (13 kinds, Code included;
+  `evaluator-form` (shared `ngx-decaf-dialog`: name, type (13 kinds, Code included;
   choosing Code shows `ngx-decaf-harness-text-editor` with the starting example of
   `function evaluate({ output, variables, sent })`),
   description, only the chosen type's fields with one unit per length bound, judge provider and

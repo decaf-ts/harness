@@ -24,11 +24,17 @@ from `HARNESS_AUTH_APP` (provided in `app.config.ts`).
 - Account present (`account: true`): `[data-testid="login-sign-in-form"]` draws
   `AccountSignInForm` with its submit; wrong or limited errors appear above it
   (`[data-testid="login-error"]`) and keep the user name.
-- Token configured (`token: true`): `[data-testid="login-token-button"]` opens the
-  shared `ngx-decaf-harness-modal` with `AccountTokenForm`; a wrong token is told inside
-  the modal (`[data-testid="login-token-error"]`) and is not saved. Escape closes the
-  modal and returns focus to the button. A right token is saved and the page loads
-  `/home` (or a safe `returnTo`).
+- Brand (`[data-testid="login-brand"]`) over the heading.
+- The token button (`[data-testid="secondary-btn"]` beside Sign in, `[data-testid="login-token-button"]` alone when
+  there is no account) opens the
+  shared `ngx-decaf-dialog` with `AccountTokenForm`; the focus lands on the token field once the
+  form is drawn, only while the dialog still holds the focus (moving focus elsewhere first stops
+  the watch, and it never outlives the dialog), and a wrong token is told inside the modal
+  (`[data-testid="login-token-error"]`) and is not saved. Escape closes the modal and returns
+  focus to the button. The token is checked with `POST /auth/token-login`: an account token
+  (`kind: "account"`) opens a session through the cookie, deletes a saved bearer token and loads
+  the destination; the configured server token (`kind: "server"`) is saved as before; any other
+  token shows the wrong-token text and counts the attempt (a lockout shows the limited text).
 
 ## Tests
 

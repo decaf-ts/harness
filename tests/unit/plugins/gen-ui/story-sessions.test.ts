@@ -3,7 +3,7 @@
  * @summary Every Gen UI block of the story sessions passes the server guard: no errors, no warnings, no repairs, except the one refused on purpose.
  */
 import { extractGenuiFences } from "../../../../plugins/gen-ui/src/backend/fences/feedback";
-import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard";
+import { processGenuiSpec } from "../../../../plugins/gen-ui/src/shared/genui/guard/process";
 import { sessionEvents } from "../../../../src/ui/stories/pages/session-fixture";
 import { SESSIONS } from "../../../../src/ui/stories/pages/sessions";
 import { describe, expect, it } from "vitest";

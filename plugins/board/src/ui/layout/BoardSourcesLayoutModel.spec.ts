@@ -144,7 +144,7 @@ describe("board sources section of the settings", () => {
     expect(find<HTMLElement>('ngx-decaf-select [role="combobox"][aria-label="Project"]')).toBeTruthy();
     expect(find("ngx-decaf-select")!.textContent).toContain("All projects");
     const cards = all(".dcf-card:not(.bg-transparent)").filter(
-      (card) => !card.closest("ngx-decaf-harness-modal")
+      (card) => !card.closest("ngx-decaf-dialog")
     );
     expect(cards.length).toBeGreaterThan(0);
     expect(cards[0].contains(heading)).toBe(false);

@@ -34,10 +34,10 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import { TranslateService } from "@ngx-translate/core";
@@ -71,7 +71,7 @@ import {
     CommonModule,
     DcfButtonComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessPromptStudioAffixTemplatesComponent,
     DcfHarnessTextEditorComponent,
     DcfIconComponent,

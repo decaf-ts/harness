@@ -29,22 +29,22 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import {
-  DcfHarnessModalComponent,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
-import type { ProjectView, ProjectSuggestion, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
+import type { ProjectView, WorkspaceView } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessFolderFieldComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessNewWorkspaceDialogTheme } from "./theme";
 import { harnessNewWorkspaceDialogTheme } from "./theme";
 
 /**
  * @description Harness new-workspace dialog (`ngx-decaf-harness-new-workspace-dialog`).
- * @summary Modal form, drawn in `ngx-decaf-harness-modal`, that registers a real folder on disk as a
+ * @summary Modal form, drawn in `ngx-decaf-dialog`, that registers a real folder on disk as a
  * workspace (`POST /workspaces`), optionally assigns it to a project, and offers the shared folder
  * field of the core (`ngx-decaf-harness-folder-field`) with its server-side folder tree and
  * creation. The host binds `[(open)]`; opening resets the form and loads the project catalog; the
@@ -52,12 +52,15 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
  * creation closes the dialog and emits {@link createdEvent} with the created workspace; a submit
  * without a path keeps the dialog open and shows an inline error tied to the path input; Cancel,
  * Escape and a backdrop click close it and emit {@link closeEvent}. Escape while the project select
- * list is open closes only that one. When the path is committed (typed and left, or chosen from the
- * folder tree or chooser) the dialog asks the server for the project it suggests, fills the project
- * select unless the person already chose one by hand, and shows why under the select. Create always
- * names the project choice in the request (`null` for "No project") and waits for no suggestion.
- * Every visual class comes from {@link harnessNewWorkspaceDialogTheme}; the host palette follows
- * {@link NgxMediaService}.
+ * list is open closes only that one. Opening preselects the Default project (`id: "default"`) when
+ * the catalog has it not archived; an archived Default or an unreadable catalog leaves "No project".
+ * When the path is committed (typed and left, or chosen from the folder tree or chooser) the dialog
+ * asks the server for the project it suggests, fills the project select unless the person already
+ * chose one by hand, and shows why under the select (a `default` suggestion shows Default with no
+ * reason line). Create names `projectId` only when the person chose a project by hand (`null` for
+ * "No project") or a `folder` or `repository` suggestion is shown; otherwise it omits it and the
+ * server applies the rule. Every visual class comes from {@link harnessNewWorkspaceDialogTheme};
+ * the host palette follows {@link NgxMediaService}.
  * @class DcfHarnessNewWorkspaceDialogComponent
  * @category Harness UI
  */
@@ -68,7 +71,7 @@ import { harnessNewWorkspaceDialogTheme } from "./theme";
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,
@@ -130,8 +133,8 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
   readonly creating = signal(false);
   /** Last creation failure, or `null`. */
   readonly createError = signal<string | null>(null);
-  /** Why the suggested project was filled in the select, or `null` when none is shown. */
-  readonly projectSuggestionReason = signal<ProjectSuggestion["reason"] | null>(null);
+  /** Why the suggested project was filled in the select (`folder` or `repository`), or `null` when no reason line is shown. */
+  readonly projectSuggestionReason = signal<"folder" | "repository" | null>(null);
 
   /** Whether the person picked the project by hand; a suggestion never changes it then. */
   private projectChosenByHand = false;
@@ -176,6 +179,12 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
         : "harness.workspaces.field.projectSameOwner";
     return this.translate.instant(key, { name: project.name });
   });
+
+  /** Id of the Default project when the catalog has it not archived, else `""`. */
+  private defaultProjectId(): string {
+    const row = this.projectsCatalog().find((entry) => entry.id === "default");
+    return row && row.archivedAt === undefined ? row.id : "";
+  }
 
   constructor() {
     effect(() => {
@@ -252,9 +261,16 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
       .projects()
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
-        next: (projects) =>
-          this.projectsCatalog.set(Array.isArray(projects) ? projects : []),
-        error: () => this.projectsCatalog.set([]),
+        next: (projects) => {
+          this.projectsCatalog.set(Array.isArray(projects) ? projects : []);
+          if (!this.projectChosenByHand && !this.newProjectId()) {
+            this.newProjectId.set(this.defaultProjectId());
+          }
+        },
+        error: () => {
+          this.projectsCatalog.set([]);
+          if (!this.projectChosenByHand) this.dropProjectSuggestion();
+        },
       });
   }
 
@@ -273,8 +289,10 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
 
   /**
    * @description Create a workspace from the dialog's folder path.
-   * @summary Calls `POST /workspaces` naming the project choice (`projectId`
-   * `null` for "No project"), then closes the dialog and emits
+   * @summary Calls `POST /workspaces` with `projectId` only when the person
+   * chose a project by hand (`null` for "No project") or a `folder` or
+   * `repository` suggestion is shown; otherwise `projectId` is omitted and the
+   * server applies the rule. Then closes the dialog and emits
    * {@link createdEvent}. Validation or request failures stay in the dialog
    * through {@link createError}. Create waits for no suggestion.
    * @returns {void}
@@ -290,12 +308,12 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
     this.creating.set(true);
     this.createError.set(null);
     const title = this.newTitle().trim();
-    const projectId = this.newProjectId();
+    const projectId = this.projectIdForCreate();
     this.api
       .createWorkspace({
         path,
         ...(title ? { title } : {}),
-        projectId: projectId ? projectId : null,
+        ...(projectId !== undefined ? { projectId } : {}),
       })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe({
@@ -361,6 +379,8 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
 
   /**
    * @description Ask the server for the project suggested for a path and apply the answer.
+   * @summary A `default` suggestion selects Default with no reason line; another suggestion is
+   * shown with its reason line. No suggestion or a failed request returns to Default.
    * @param {string} path - trimmed folder path.
    * @returns {void}
    * @private
@@ -379,8 +399,21 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
         next: (suggestion) => {
           if (seq !== this.suggestSeq || this.projectChosenByHand) return;
           if (suggestion?.projectId) {
-            this.newProjectId.set(suggestion.projectId);
-            this.projectSuggestionReason.set(suggestion.reason);
+            if (suggestion.reason === "default") {
+              this.projectSuggestionReason.set(null);
+              const known =
+                this.projectsCatalog().some(
+                  (entry) =>
+                    entry.id === suggestion.projectId &&
+                    entry.archivedAt === undefined
+                ) || this.defaultProjectId() === suggestion.projectId;
+              this.newProjectId.set(
+                known ? suggestion.projectId : this.defaultProjectId()
+              );
+            } else {
+              this.newProjectId.set(suggestion.projectId);
+              this.projectSuggestionReason.set(suggestion.reason);
+            }
           } else {
             this.dropProjectSuggestion();
           }
@@ -392,9 +425,25 @@ export class DcfHarnessNewWorkspaceDialogComponent implements IDecafComponent {
       });
   }
 
-  /** Clears the suggestion line and takes the suggested project out unless one was chosen by hand. */
+  /** Clears the suggestion line and returns the select to Default unless a project was chosen by hand. */
   private dropProjectSuggestion(): void {
     this.projectSuggestionReason.set(null);
-    if (!this.projectChosenByHand) this.newProjectId.set("");
+    if (!this.projectChosenByHand) {
+      this.newProjectId.set(this.defaultProjectId());
+    }
+  }
+
+  /**
+   * `projectId` of the create request: chosen by hand (`null` for "No project"), or a shown
+   * `folder` or `repository` suggestion; `undefined` to omit it and let the server apply the rule.
+   * @returns {string | null | undefined} the request's project choice.
+   * @private
+   */
+  private projectIdForCreate(): string | null | undefined {
+    if (this.projectChosenByHand) return this.newProjectId() || null;
+    if (this.projectSuggestionReason() && this.newProjectId()) {
+      return this.newProjectId();
+    }
+    return undefined;
   }
 }

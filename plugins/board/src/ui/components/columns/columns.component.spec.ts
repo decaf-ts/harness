@@ -282,7 +282,7 @@ describe("DcfHarnessBoardColumnsComponent", () => {
     const create = all("button").find((button) => button.textContent!.trim() === "New column")!;
     const scope = find<HTMLElement>('ngx-decaf-select [role="combobox"][aria-label="Project"]')!;
     const count = all("ngx-decaf-card-description").find((text) => text.textContent!.trim() === "5 columns")!;
-    const card = all(".dcf-card:not(.bg-transparent)").find((frame) => !frame.closest("ngx-decaf-harness-modal"))!;
+    const card = all(".dcf-card:not(.bg-transparent)").find((frame) => !frame.closest("ngx-decaf-dialog"))!;
     for (const part of [title, refresh, create, scope, count, card]) expect(part).toBeTruthy();
     expect(title.textContent).toContain("Board columns");
     expect(refresh.getAttribute("aria-label")).toBe("Read the columns again");

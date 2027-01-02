@@ -7,7 +7,8 @@ import { TestBed } from "@angular/core/testing";
 import type { ComponentFixture } from "@angular/core/testing";
 import { NgxMediaService, NgxRenderingEngine } from "@decaf-ts/for-angular";
 import { GenuiI18nService } from "../../services/genui-i18n";
-import type { GenuiNode, GenuiPlot } from "../../helpers/types";
+import type { GenuiNode } from "../../helpers/types/node";
+import type { GenuiPlot } from "../../helpers/types/data";
 import { DcfHarnessGenUiPlotComponent } from "./plot.component";
 import { genuiPlotTheme } from "./theme";
 

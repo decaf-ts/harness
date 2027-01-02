@@ -41,13 +41,8 @@ import {
   type LinkedInFold,
   type XCharStatus,
 } from "../../helpers/social-text";
-import type {
-  GenuiLinkedInPost,
-  GenuiNode,
-  GenuiSocialAuthor,
-  GenuiXPost,
-  GenuiXPostItem,
-} from "../../helpers/types";
+import type { GenuiLinkedInPost, GenuiSocialAuthor, GenuiXPost, GenuiXPostItem } from "../../helpers/types/social";
+import type { GenuiNode } from "../../helpers/types/node";
 
 interface TextPart {
   kind: "text" | "entity" | "url";

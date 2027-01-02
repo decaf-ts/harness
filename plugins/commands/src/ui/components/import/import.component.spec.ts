@@ -104,8 +104,8 @@ describe("DcfHarnessCommandsImportComponent", () => {
 
   it("C40 selects what can be imported", async () => {
     await mount();
-    expect(byId("modal-controls")!.querySelector('[data-testid="commands-rescan"]')).not.toBeNull();
-    expect(byId("modal-footer")!.querySelectorAll("button")).toHaveLength(1);
+    expect(byId("dialog-controls")!.querySelector('[data-testid="commands-rescan"]')).not.toBeNull();
+    expect(byId("dialog-footer")!.querySelectorAll("button")).toHaveLength(1);
     expect(byId("commands-import-run")).not.toBeNull();
     expect(byId("commands-import-mode")!.querySelector('[role="combobox"]')!.parentElement!.getAttribute("class")).not.toContain("min-h-9");
     await click(toggle("claude-code"));

@@ -58,7 +58,7 @@ describe('orchestration guards', () => {
     expect(urlOf(entry as UrlTree)).toBe('/home');
   });
 
-  it('opens the last workspace, else the first, else Home', async () => {
+  it('opens the last workspace, else the first, else itself', async () => {
     configure(BOARD, { activeWorkspaceId: 'ws-last', workspaces: [{ workspaceId: 'ws-first' }] });
     expect(urlOf((await run(orchestrationEntryGuard)) as UrlTree)).toBe('/orchestration/ws-last');
 
@@ -71,7 +71,7 @@ describe('orchestration guards', () => {
 
     TestBed.resetTestingModule();
     configure(BOARD, { activeWorkspaceId: null, workspaces: [] });
-    expect(urlOf((await run(orchestrationEntryGuard)) as UrlTree)).toBe('/home');
+    expect(await run(orchestrationEntryGuard)).toBe(true);
 
     TestBed.resetTestingModule();
     configure(BOARD, { activeWorkspaceId: null });

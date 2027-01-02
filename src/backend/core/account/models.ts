@@ -15,9 +15,10 @@ export const ACCOUNT_ID = "owner";
 /**
  * @description The account of this installation
  * @summary One row (`owner`): user name, scrypt password hash and salt, the
- * cookie name key, and the generation that ends every session when the password
- * changes. A user name is compared ignoring case; no other field is a secret of
- * the request.
+ * cookie name key, the generation that ends every session when the password
+ * changes, and the optional hash of the account token (`sha256(token)`; the
+ * value itself is never stored). A user name is compared ignoring case; no
+ * other field is a secret of the request.
  * @class Account
  * @extends Model
  * @category Account
@@ -43,6 +44,10 @@ export class Account extends Model {
   @required()
   @prop()
   salt!: string;
+
+  /** `sha256(account token)` in hex; absent until the account gets a token. */
+  @prop()
+  tokenHash?: string;
 
   @required()
   @prop()

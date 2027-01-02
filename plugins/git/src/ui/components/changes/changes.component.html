@@ -247,7 +247,7 @@
     (done)="onCommitOpen(false)"
   />
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="graphOpen()"
     (openChange)="graphOpen.set($event)"
     [title]="'harness.git.selector.graphDialog.title' | translate"
@@ -273,9 +273,9 @@
       (revert)="revertFromGraph($event)"
       (cherryPick)="cherryPickFromGraph($event)"
     />
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="fileModalOpen()"
     (openChange)="onFileModalOpen($event)"
     [title]="fileModalPath()"
@@ -295,7 +295,7 @@
         [hiddenControls]="['path', 'tree']"
       />
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   <ngx-decaf-harness-menu
     [open]="panelOpen()"

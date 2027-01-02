@@ -47,6 +47,7 @@ export type { SessionLiveStates } from "./helpers/workspace-session-notices";
 export { DcfHarnessWorkspacesBottomComponent } from "./components/bottom/bottom.component";
 export { WORKSPACE_BOTTOM_KEY, registerWorkspaceBottomEntry, workspaceBottomEntry } from "./components/bottom/bottom.registry";
 export type { WorkspaceBottomEntry } from "./components/bottom/bottom.registry";
+export { DcfHarnessWorkspacesFirstComponent } from "./components/first/first.component";
 export { DcfHarnessNewWorkspaceDialogComponent } from "./components/harness-new-workspace-dialog/harness-new-workspace-dialog.component";
 export { HarnessWorkspaceApprovalSelectorComponent } from "./components/harness-workspace-approval-selector/harness-workspace-approval-selector.component";
 export { HarnessWorkspaceTopbarHostComponent } from "./components/harness-workspace-topbar-host/harness-workspace-topbar-host.component";

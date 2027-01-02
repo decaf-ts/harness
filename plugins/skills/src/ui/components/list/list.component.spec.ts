@@ -172,7 +172,7 @@ describe("DcfHarnessSkillsListComponent", () => {
     await view.click(view.all("skills-preview")[1]);
 
     expect(view.q("skills-source")?.textContent).toContain("beta BODY");
-    expect(view.q("modal-dialog")?.textContent).toContain("Preview · beta");
+    expect(view.q("dialog-dialog")?.textContent).toContain("Preview · beta");
     await view.click(view.q("skills-source-close"));
     expect(view.q("skills-source")).toBeNull();
   });
@@ -237,10 +237,10 @@ describe("DcfHarnessSkillsListComponent", () => {
   it("toggles the fullscreen preview", async () => {
     const view = await mount();
     await view.click(view.all("skills-preview")[0]);
-    const button = () => view.q("modal-fullscreen")?.querySelector("button");
+    const button = () => view.q("dialog-fullscreen")?.querySelector("button");
 
     expect(button()?.getAttribute("aria-pressed")).toBe("false");
-    await view.click(view.q("modal-fullscreen"));
+    await view.click(view.q("dialog-fullscreen"));
     expect(button()?.getAttribute("aria-pressed")).toBe("true");
   });
 

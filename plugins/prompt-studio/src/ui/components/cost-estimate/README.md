@@ -1,7 +1,7 @@
 # Prompt Studio cost estimate (`ngx-decaf-harness-prompt-studio-cost-estimate`)
 
 Estimated cost per completion of the open prompt: the trigger shows the range and opening it
-shows the breakdown in the shared `ngx-decaf-harness-modal` over a `ngx-decaf-card`.
+shows the breakdown in the shared `ngx-decaf-dialog` over a `ngx-decaf-card`.
 
 ## Consumer API
 

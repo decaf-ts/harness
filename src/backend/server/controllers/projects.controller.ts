@@ -246,17 +246,18 @@ export class ProjectController {
   }
 
   /**
-   * @description Add a folder to the project; `move` takes it from the project that has it.
+   * @description Add a folder to the project; a folder of another project moves here.
+   * @summary Answers `201` with the updated project; a `move` field in the
+   * body is ignored, the move always happens.
    */
   @Post(":id/workspaces")
   addWorkspace(
     @Param("id") id: string,
-    @Body() body: { workspaceId?: string; move?: boolean } = {}
+    @Body() body: { workspaceId?: string } = {}
   ) {
     return projects().addWorkspace(
       id,
       body?.workspaceId as string,
-      { move: body?.move },
       this.context
     );
   }

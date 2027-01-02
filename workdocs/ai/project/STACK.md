@@ -42,7 +42,7 @@ terminal, workflow, workspaces. (Evidence: `ls plugins/`, package.json
 | Tool | Purpose | Evidence |
 |------|---------|----------|
 | Jest (via jest.config.cjs, ESM runner flags) | unit + integration tests | package.json `scripts.test:*`; jest.config.cjs |
-| Playwright | parity UI capture/validate (`tests/parity/ui`) | package.json `scripts.parity:ui:*` |
+| Playwright | desktop window and end-to-end browser tests (`desktop/tests`) | desktop/tests/playwright.config.ts |
 | ESLint + Prettier | lint/format | eslint.config.js, .prettierrc |
 | build-scripts + bin/*.mjs | library build, env patching, dev server | package.json scripts; bin/ |
 | dpdm | circular-import check (`test:circular`) | package.json `scripts.test:circular` |

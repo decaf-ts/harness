@@ -497,13 +497,13 @@
     </ngx-decaf-harness-settings-tabs>
 
     @if (modalOpen() && modalDraft(); as draft) {
-      <ngx-decaf-harness-modal
+      <ngx-decaf-dialog
         [(open)]="modalOpen"
         [title]="'harness.ai.usage.budget.title' | translate"
         size="default"
         data-testid="usage-budget-modal"
       >
-          <ngx-decaf-harness-modal-section>
+          <ngx-decaf-dialog-section>
             <div [ngClass]="resolvedTheme().fields">
               @if (modalSaveError(); as message) {
                 <ngx-decaf-alert
@@ -656,9 +656,9 @@
                 <p [ngClass]="resolvedTheme().notes">{{ "harness.ai.usage.budget.cheaperHint" | translate }}</p>
               </div>
             </div>
-          </ngx-decaf-harness-modal-section>
+          </ngx-decaf-dialog-section>
 
-          <ngx-decaf-harness-modal-section>
+          <ngx-decaf-dialog-section>
             <div [ngClass]="resolvedTheme().fields">
               <p [ngClass]="resolvedTheme().sectionTitle">{{ "harness.ai.usage.budget.providers" | translate }}</p>
               <div [ngClass]="resolvedTheme().capAdd">
@@ -719,9 +719,9 @@
                 </div>
               }
             </div>
-          </ngx-decaf-harness-modal-section>
+          </ngx-decaf-dialog-section>
 
-          <ngx-decaf-harness-modal-section>
+          <ngx-decaf-dialog-section>
             <div [ngClass]="resolvedTheme().fields">
               <p [ngClass]="resolvedTheme().sectionTitle">{{ "harness.ai.usage.budget.agents" | translate }}</p>
               <div [ngClass]="resolvedTheme().capAdd">
@@ -782,9 +782,9 @@
                 </div>
               }
             </div>
-          </ngx-decaf-harness-modal-section>
+          </ngx-decaf-dialog-section>
 
-          <div dcfModalFooter>
+          <div dcfDialogFooter>
             <ngx-decaf-button
               type="button"
               fill="outline"
@@ -806,7 +806,7 @@
               {{ "harness.ai.usage.budget.save" | translate }}
             </ngx-decaf-button>
           </div>
-      </ngx-decaf-harness-modal>
+      </ngx-decaf-dialog>
     }
   }
 </div>

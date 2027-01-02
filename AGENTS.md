@@ -43,7 +43,9 @@ design; update it with every token or menu change.
    and the sign-in forms are decorated models of the core plugin. Every start
    ensures one `harness_projects` row with id `default` (`ProjectService.ensureDefault`):
    the Default project, an ordinary project with no folder (`DEFAULT` or `DEFAULT-2`...
-   as its key); folders with no project stay without one. Rules:
+   as its key). A new folder that matches no other project goes into Default, and the
+   new-workspace window preselects it; "No project" stays a choice, and a folder put in another
+   project moves there. Rules:
    skill `harness-settings`; storage in `harness-plugin`, `references/persistence.md`.
 4. Plugins are npm packages with a `decaf.plugin` manifest, loaded by
    `PluginLoaderService` on top of `integrations-loader`; profile/bundle/patch
@@ -120,7 +122,7 @@ design; update it with every token or menu change.
     never its value) with `admitted`, `account`, `session` and `limited` (whether the caller is an
     admitted remote device with limited access). The login screen lives in the
     application (`src/frontend/src/app/pages/login`, route `/login`): it draws the password form and,
-    only when `token` is true, "Sign in with a token" opening the shared modal with the token form;
+    under the brand, "Sign in with a token" (always, once the server answers) opening the shared modal with the token form;
     both decorated forms, their handlers and the root `DcfHarnessAuthService` live in the core
     plugin (`@decaf-ts/harness-core/ui/shell`), so they draw with every plugin off. A typed token
     is checked with `GET /auth/session` before it is kept; a wrong token is told in the modal and
@@ -356,7 +358,7 @@ src/
       events/    EventBus (five dispatch modes), live observables
       registry/  HarnessRegistry capability locator
       updates/   the sources of updates (`harness-update-sources`): who follows which item, one watch for all pages; an update says changed or carries one piece (`changed(data)`)
-      home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `HARNESS__DEFAULT_HOME` or `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default and never makes the folder read-only; the record folder is the default folder's name without a leading dot, `decaf-harness-dev` beside `decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `harnessHome.ts` resolves it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
+      home/      one owner of the global folder of the harness (`HARNESS__HOME` > stored choice in the OS config folder > `HARNESS__DEFAULT_HOME` or `~/.decaf-harness`; `HARNESS__DEFAULT_HOME` only changes the default and never makes the folder read-only; the record folder is the default folder's name without a leading dot, `decaf-harness-dev` beside `decaf-harness`): `locations.ts` owns the location and the protected places (config folder, folder in use, pending and earlier folders); `start.ts` and the other files of `home/` resolve it at start under one lock beside `home.json` with a live-server lease, copies and verifies the content at the next start into a staging folder named in the record (stream SHA-256, links rewritten into the target, sockets/FIFOs skipped), records ready before the switch, keeps the old folder on any failure, stops on an unusable record or missing folder, allows going back to an earlier folder keeping its old content beside it, and exposes `GET`/`PUT /harness-home` (approval check as a widening)
       account/   the optional account and its login sessions (`AccountService`, `harness-account`): `Account` (`harness_accounts`) and `AccountSession` (`harness_account_sessions`, key `sha256(token)`) through decaf persistence, scrypt passwords, per-address attempt limits, session expiry (`HARNESS__AUTH__SESSION_DAYS` until the stored `GeneralSettings.sessionDays` replaces it through `useSessionDays`, registered by the core bundle), renewal and pruning; marks no request itself, the server's account gate does
       session/   append-only SessionLogService, State Map (stateMap.ts),
                  projection publication (projectionRegistry.ts), provider-owned
@@ -370,13 +372,13 @@ src/
       agent/     Agent model + turn/step loop; AgentRulesService (`harness-agent-rules`) is the one owner of which rules hold (built-in `ask-user` rule and the user's rules pushed by the agents plugin), read by the `harness:agent-rules` prompt section
       skills/    skill registry, filesystem provider, catalog publisher and /name invocation
       schedule/  persisted schedules that survive a restart; one scheduler per data root (lease file)
-      project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages; `ensureDefault()` runs at server start and creates an ordinary empty `default` project named `Default` when none has that id (renamed or archived ones are kept), treating no folder as part of it
+      project/   the projects and their folders (`ProjectService`); a folder is of one project (`projectOf`, `holds`, main `workspaceId` plus `workspaceIds`); a folder put in another project moves there, taken out of every other project with its linked worktrees; a project holds `pinned`, a pause (`pausedAt`, `stoppedTaskIds`), an archive (`archivedAt`), `defaults` and `billingCode`; `stopped` is the one answer on whether work may start there (a paused or archived project starts nothing), enforced through `projectAdmission` before any turn without a task, and by the task flow, agentic runs, workflows and messages; `ensureDefault()` runs at server start and creates an ordinary empty `default` project named `Default` when none has that id (renamed or archived ones are kept); `suggestFor` leaves Default out of the folder and repository rules and ends in Default (`reason: "default"`), which takes a new folder that matches no project
       changes/   `ChangeLogService` (`harness_changes`): who (`person` or `device:<label>`), when and which fields of a project or budget changed; records on create, update, pause, resume, archive and restore (each project of a bulk action too) and dispatches `change/recorded`
       cost/      `CostService` (`harness-cost`): one `CostRow` per model call (`harness_cost_rows`, saved at once and kept bounded in memory) with the try of a task (`attempt`) and the cache money saved; `all` reads every stored and in-process row once each, `groups`/`days`/`page` read by local day; `spentIn` adds the calls of the present local month or day by currency for the limits; the report of `/ai/cost` (names, conversations, agents, statement, next-call estimate) is `CostReportService` in the server
       config.ts  owns the environment shape and the harness home/persistence path rules; `resolveHarnessHome()` returns the folder resolved at start by `core/home`
     plugins/     plugin manifest types (v2), loader v2 entry scan, built-in bundles, contribution catalog
     server/      for-nest module, controllers, SSE bridge (the session stream route and the bridge behind it; the page follows a conversation through the `Session` item of the updates entry), the one entry for what arrives by itself (the updates entry; the old live channel is gone)
-                 (`auth/` is the account door: `account-gate.ts` resolves the session cookie once and marks the request headers with `withSignedIn` (never for a remote-entry request) so every guard reads that mark and asks `accountExists()`; `cookies.ts` reads and writes `harness_session_<cookieKey>`; `auth.controller.ts` mounts `/auth/session`, `/auth/login`, `/auth/logout`, `/auth/account` and `/auth/account/password`; a signed-in session is a human approval credential under the door rule)
+                 (`auth/` is the account door: `account-gate.ts` resolves the session cookie once and marks the request headers with `withSignedIn` (never for a remote-entry request) so every guard reads that mark and asks `accountExists()`; `cookies.ts` reads and writes `harness_session_<cookieKey>`; `auth.controller.ts` mounts `/auth/session` (adds `accountToken`, whether the account has a token), `/auth/login`, `/auth/token-login` (an account token opens a session through `AccountService.loginWithAccountToken`, the configured server token answers `{ kind: "server" }` with no cookie and no attempt, any other token counts an attempt like the password sign-in), `/auth/logout`, `/auth/account` (answers the one-time account token next to `username`; `Account.tokenHash = sha256(token)` is all that is stored), `/auth/account/token` (the signed-in person generates a new token, replacing the previous one; `403` for a limited device) and `/auth/account/password`; a signed-in session is a human approval credential under the door rule)
                  (`remote/` is the remote entry listener `harness-remote-entry`, the visitor the guards read and the default-deny device-route policy; `client.ts` owns the page, the `/api` prefix and the page globals both entries call)
                  (`local/` is `LocalPage`, the desktop app's listener on `127.0.0.1` over the first free port of 17480 to 17489, serving the built page and handing `/api` to the application of the same process)
                  (`updates/`, `/updates`: a screen is told when an item changed, or receives one piece of it, by SSE or WebSocket as the
@@ -635,9 +637,9 @@ installed `0.14.1`); without it npm stops or installs extra copies of `@decaf-ts
   `test:all`) and keeps no package configuration of its own
 - `npm run test:frontend` — Angular specs through `bin/vite-runner.mjs`
   (pass paths to run a subset)
-- `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:ui`
-  / `npm run parity:all` — per-plugin parity + demo gates (SAA-2210 phase 8);
-  `PARITY.md` §4.2 documents the evidence layout, negative proof and CI wiring
+- `npm run parity:transcript` / `npm run parity:contract` / `npm run parity:all`
+  — per-plugin parity + demo gates (SAA-2210 phase 8); `PARITY.md` §4.2
+  documents the evidence layout, negative proof and CI wiring
 - `npm run lint`
 - `npm run clean` — `bin/clean.mjs` removes the logs and temporary folders this
   repository generates from one list (`light`: logs, Playwright, test/coverage

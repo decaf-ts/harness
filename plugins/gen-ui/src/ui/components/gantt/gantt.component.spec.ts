@@ -7,7 +7,7 @@ import { NgxGanttComponent } from '@worktile/gantt';
 import { TranslateModule } from '@ngx-translate/core';
 import { repairSchedule } from '../../../shared/genui/schedule-data';
 import { GenuiBlockState } from '../../helpers/render-context';
-import { type GenuiNode } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
 import { DcfHarnessGenUiNodeComponent } from '../node/node.component';
 import { DcfHarnessGenUiGanttComponent } from './gantt.component';
 

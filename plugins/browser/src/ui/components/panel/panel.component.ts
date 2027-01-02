@@ -28,9 +28,10 @@ import {
   Dynamic,
   NgxMediaService,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import {
@@ -140,7 +141,7 @@ interface IFeedConfig {
     DcfButtonComponent,
     DcfDropdownComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfHarnessBrowserChromeInstallComponent,
   ],

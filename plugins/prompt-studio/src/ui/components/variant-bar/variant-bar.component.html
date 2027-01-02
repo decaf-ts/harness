@@ -79,7 +79,7 @@
     (closeEvent)="menuVariant.set(null)"
   ></ngx-decaf-harness-menu>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="renameOpen()"
     [title]="'harness.promptStudio.variant.renameTitle' | translate"
     size="small"
@@ -97,7 +97,7 @@
         ></ngx-decaf-input>
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -115,7 +115,7 @@
         (clickEvent)="saveRename()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   <ngx-decaf-harness-prompt-studio-version-history
     [open]="historyVariant() !== null"

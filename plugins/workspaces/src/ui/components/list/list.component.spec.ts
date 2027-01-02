@@ -1323,9 +1323,9 @@ describe('HarnessWorkspaceSessionsList', () => {
       expect(activity).toContain('harness.sessionsList.archive.confirm.turn');
       expect(activity).toContain('harness.sessionsList.archive.confirm.jobs.one');
       expect(activity).toContain('names=Build tests');
-      expect(clickable(fixture, 'sessions-list-archive-cancel').hasAttribute('data-modal-autofocus')).toBe(false);
+      expect(clickable(fixture, 'sessions-list-archive-cancel').hasAttribute('data-dialog-autofocus')).toBe(false);
       const cancelHost = byTestId(fixture, 'sessions-list-archive-cancel');
-      expect(cancelHost?.hasAttribute('data-modal-autofocus')).toBe(true);
+      expect(cancelHost?.hasAttribute('data-dialog-autofocus')).toBe(true);
 
       clickTestId(fixture, 'sessions-list-archive-cancel');
       expect(dialogRoot(fixture)).toBeNull();
@@ -2250,7 +2250,7 @@ describe('conversation marks, rename and delete', () => {
       'harness.sessionsList.archive.confirm.turn'
     );
     const cancel = byTestId(fixture, 'sessions-list-delete-cancel')!;
-    expect(cancel.hasAttribute('data-modal-autofocus')).toBe(true);
+    expect(cancel.hasAttribute('data-dialog-autofocus')).toBe(true);
     expect(document.activeElement).toBe(cancel.querySelector('button'));
 
     clickTestId(fixture, 'sessions-list-delete-cancel');

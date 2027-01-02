@@ -258,7 +258,7 @@ and previews update live while a reply streams.
   keeps what was chosen. A timed-out question closes and its tool row reports it in the chat.
 - **Roll back to here / Fork.** Assistant action rows carry both labeled buttons
   (`component.agent.messageActions.rollback`/`.fork`); Roll back is disabled when no later user
-  message exists. Roll back asks first, in the harness modal (`../rewind-dialog`, texts
+  message exists. Roll back asks first, in the dialog (`../rewind-dialog`, texts
   `rewind.confirm.*`): what is kept, the new session, the archived one and that files are
   not restored. The saved part of a stopped reply is unknown here, so one text covers
   every reply: what was saved is kept, the rest is lost. The quote only names the chosen reply. Any other answer than confirm does nothing; a second click

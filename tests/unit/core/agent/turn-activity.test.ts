@@ -8,7 +8,7 @@ import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
 import { AgentLoopService } from "../../../../src/backend/core/agent/AgentLoopService";
 import { MockLlmService } from "../../../../src/backend/core/llm/MockLlmService";
 import { SessionEvent } from "../../../../src/shared/session/models";
-import { projectSessionTurns } from "../../../../src/shared/session/projections";
+import { projectSessionTurns } from "../../../../src/shared/session/projections/turns";
 import { mergeActionTranscript, sessionTranscript } from "../../../../plugins/workspaces/src/ui/helpers/harness-session-transcript";
 import { durableEventFromFrame, mergeTurnEvent, turnTelemetryByMessage } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";
 import type { WorkspaceLiveFrame } from "../../../../plugins/core/src/ui/workspace/workspace-turn-state";

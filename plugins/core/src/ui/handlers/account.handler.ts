@@ -99,8 +99,9 @@ export class SignInHandler extends NgxEventHandler {
 
 /**
  * @description Submit handler of {@link AccountTokenForm}
- * @summary Checks the token with `GET /auth/session`; a right one is kept and loads the destination,
- * a wrong one is told in the modal and is not kept.
+ * @summary Checks the token with `POST /auth/token-login`: an account token opens a session
+ * (the cookie signs the browser in) and a server token is kept in the store and loads the
+ * destination; a wrong one is told in the modal and is not kept.
  * @class SignInTokenHandler
  * @extends NgxEventHandler
  */
@@ -117,17 +118,21 @@ export class SignInTokenHandler extends NgxEventHandler {
       return;
     }
     try {
-      const session = await firstValueFrom(api.authSession(token));
-      if (!session?.admitted) {
+      const result = await firstValueFrom(api.tokenLogin(token));
+      if (result?.kind === "server") {
+        app?.token.save(token);
+      } else if (result?.kind === "account") {
+        app?.token.clear();
+      } else {
         emit(this, instance, ACCOUNT_TOKEN_ERROR_EVENT, { kind: "token" });
         return;
       }
-      app?.token.save(token);
       notifyTokenChanged(host.injector);
       if (app) app.assign(app.destination());
     } catch (error: unknown) {
+      const status = errorStatus(error);
       emit(this, instance, ACCOUNT_TOKEN_ERROR_EVENT, {
-        kind: errorStatus(error) === 503 ? "unreadable" : "token",
+        kind: status === 503 ? "unreadable" : status === 429 ? "limited" : "token",
       });
     }
   }
@@ -168,15 +173,32 @@ export async function signOutAccount(injector: Injector): Promise<void> {
  * @param {Injector} injector - injector holding the API and what the application gave the plugin.
  * @param {string} username - user name of the new account.
  * @param {string} password - password of the new account.
- * @return {Promise<void>} resolves after the account was created and the caller is signed in.
+ * @return {Promise<string | undefined>} the one-time account token answered by the server.
  * @function createAccount
  */
-export async function createAccount(injector: Injector, username: string, password: string): Promise<void> {
+export async function createAccount(
+  injector: Injector,
+  username: string,
+  password: string
+): Promise<string | undefined> {
   const api = injector.get(HarnessUiApi);
   const app = appOf(injector);
-  await firstValueFrom(api.createAccount(username, password));
+  const created = await firstValueFrom(api.createAccount(username, password));
   app?.token.clear();
   notifyTokenChanged(injector);
+  return created?.token;
+}
+
+/**
+ * @description Generates a new account token; the previous one is refused
+ * @param {Injector} injector - injector holding the API.
+ * @return {Promise<string>} the new account token, shown once.
+ * @function generateAccountToken
+ */
+export async function generateAccountToken(injector: Injector): Promise<string> {
+  const api = injector.get(HarnessUiApi);
+  const generated = await firstValueFrom(api.generateAccountToken());
+  return generated.token;
 }
 
 /**

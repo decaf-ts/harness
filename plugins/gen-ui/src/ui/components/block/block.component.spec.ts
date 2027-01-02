@@ -10,7 +10,8 @@ import { GenuiActionService } from '../../services/genui-action.service';
 import { DEFAULT_GENUI_CONFIG, GENUI_CONFIG, provideGenui } from '../../helpers/genui.config';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { collectSecretIds, type GenuiRenderContext } from '../../helpers/render-context';
-import { type GenuiNode, type GenuiSpec } from '../../helpers/types';
+import { type GenuiNode } from '../../helpers/types/node';
+import { type GenuiSpec } from '../../helpers/types/spec';
 import { DcfHarnessGenUiBlockComponent } from './block.component';
 import { genuiBlockTheme } from './theme';
 

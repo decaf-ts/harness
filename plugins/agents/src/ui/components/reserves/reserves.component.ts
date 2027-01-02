@@ -25,9 +25,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
 import { DcfHarnessAgentsRouteComponent, type AgentPair } from "../route/route.component";
@@ -42,7 +43,7 @@ import { harnessAgentsReservesTheme, type IHarnessAgentsReservesTheme } from "./
 @Component({
   selector: "ngx-decaf-harness-agents-reserves",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessAgentsRouteComponent, DcfHarnessModalComponent, DcfTranslatePipe],
+  imports: [DcfButtonComponent, DcfHarnessAgentsRouteComponent, DcfDialogComponent, DcfTranslatePipe],
   templateUrl: "./reserves.component.html",
   styleUrl: "./reserves.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

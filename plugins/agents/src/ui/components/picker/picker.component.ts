@@ -32,6 +32,7 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
@@ -41,7 +42,6 @@ import {
 import type { IHarnessSettingsItemTheme, IHarnessSettingsRowsTheme } from "@decaf-ts/harness-core/ui";
 import {
   DcfHarnessConfirmService,
-  DcfHarnessModalComponent,
   HarnessInnerAriaDirective,
 } from "@decaf-ts/harness-core/ui/common";
 import type { AgentToolsMode } from "@decaf-ts/harness/shared";
@@ -72,7 +72,7 @@ interface PickerRow {
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsRowsComponent,
     DcfInputFieldComponent,

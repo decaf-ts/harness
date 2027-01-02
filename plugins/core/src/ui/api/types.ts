@@ -1372,9 +1372,8 @@ export interface ProjectView {
 
 /**
  * @description The project the server suggests for a folder
- * @summary `reason` is `folder` when the folder is inside a folder of the
- * project, or is that folder; `repository` when exactly one project has a
- * folder whose `origin` remote shares host and owner with the folder's own.
+ * @summary `reason` is `folder` when the folder is inside a folder of the project, or is that folder; `repository` when exactly one project has a folder whose `origin` remote shares host and owner with the folder's own;
+ * `default` when no other project matches (the Default project, `id: "default"`); the route answers `null` only when Default is archived or its row is missing.
  * @interface ProjectSuggestion
  * @category Harness UI
  * @memberOf module:harness-core/ui/api
@@ -1383,7 +1382,7 @@ export interface ProjectSuggestion {
   /** Id of the suggested project. */
   projectId: string;
   /** Why the project is suggested. */
-  reason: 'folder' | 'repository';
+  reason: 'folder' | 'repository' | 'default';
 }
 
 /**

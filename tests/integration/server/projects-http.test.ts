@@ -4,7 +4,7 @@
  * and `DELETE /projects/:id/workspaces/:workspaceId` answer 201, 200, 400, 404, 409 and 401.
  */
 import "reflect-metadata";
-import { mkdirSync, mkdtempSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import {
@@ -51,6 +51,8 @@ describe("harness server integration: the routes of the folders of a project", (
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     });
 
+  const workspacePaths: Record<string, string> = {};
+
   async function newWorkspace(title: string): Promise<string> {
     const path = join(workspaceRoot, title.toLowerCase());
     mkdirSync(path, { recursive: true });
@@ -60,7 +62,14 @@ describe("harness server integration: the routes of the folders of a project", (
       { path, title }
     );
     expect(created.status, created.text).toBe(201);
+    workspacePaths[created.body.workspace.workspaceId] = path;
     return created.body.workspace.workspaceId;
+  }
+
+  async function projectsOf(workspaceId: string): Promise<ProjectView[]> {
+    const answer = await call<ProjectView[]>("GET", `/workspaces/${workspaceId}/projects`);
+    expect(answer.status, answer.text).toBe(200);
+    return answer.body;
   }
 
   beforeAll(async () => {
@@ -143,15 +152,15 @@ describe("harness server integration: the routes of the folders of a project", (
       workspaceId: foreign,
     });
     expect(other.status, other.text).toBe(201);
-    const conflict = await call(
+    const moved = await call<ProjectView>(
       "POST",
       `/projects/${project.id}/workspaces`,
       { workspaceId: foreign }
     );
-    expect(conflict.status, conflict.text).toBe(409);
-    expect(conflict.body.error).toContain(
-      'The folder "Foreign" belongs to the project "Owner"'
-    );
+    expect(moved.status, moved.text).toBe(201);
+    expect(moved.body.workspaceIds).toContain(foreign);
+    const keyInUse = await call("POST", "/projects", { name: "Again", key: "FLD" });
+    expect(keyInUse.status, keyInUse.text).toBe(409);
 
     const unauthPost = await call(
       "POST",
@@ -167,6 +176,104 @@ describe("harness server integration: the routes of the folders of a project", (
       ""
     );
     expect(unauthDelete.status).toBe(401);
+  });
+
+  it("[C6] every route that puts a folder in another project moves it with no 409 and no move field", async () => {
+    const main = await newWorkspace("RouteMain");
+    const extra = await newWorkspace("RouteExtra");
+    const foreign = await newWorkspace("RouteForeign");
+    const w = await newWorkspace("RouteW");
+
+    const owner = await call<ProjectView>("POST", "/projects", {
+      name: "OwnerR",
+      key: "OWNR",
+      workspaceIds: [main, extra],
+    });
+    expect(owner.status, owner.text).toBe(201);
+    const created = await call<ProjectView>("POST", "/projects", {
+      name: "CreatedR",
+      key: "CRTR",
+      workspaceIds: [main],
+    });
+    expect(created.status, created.text).toBe(201);
+    expect(created.body.workspaceIds).toEqual([main]);
+    const ownerAfter = await call<ProjectView>("GET", `/projects/${owner.body.id}`);
+    expect(ownerAfter.body.workspaceId).toBe(extra);
+    expect(ownerAfter.body.workspaceIds).toEqual([extra]);
+    expect((await projectsOf(main)).map((entry) => entry.id)).toEqual([created.body.id]);
+
+    const patched = await call<ProjectView>("PATCH", `/projects/${created.body.id}`, {
+      workspaceId: extra,
+    });
+    expect(patched.status, patched.text).toBe(200);
+    expect(patched.body.workspaceId).toBe(extra);
+    const ownerAgain = await call<ProjectView>("GET", `/projects/${owner.body.id}`);
+    expect(ownerAgain.body.workspaceId).toBeUndefined();
+    expect(ownerAgain.body.workspaceIds).toEqual([]);
+
+    const other = await call<ProjectView>("POST", "/projects", {
+      name: "OtherR",
+      key: "OTHR",
+      workspaceId: foreign,
+    });
+    expect(other.status, other.text).toBe(201);
+    const conflict = await call("PUT", `/projects/${created.body.id}/workspaces`, {
+      workspaceId: foreign,
+    });
+    expect(conflict.status, conflict.text).toBe(409);
+    const empty = await call<ProjectView>("POST", "/projects", {
+      name: "EmptyR",
+      key: "EMPR",
+    });
+    expect(empty.status, empty.text).toBe(201);
+    const assigned = await call<ProjectView>("PUT", `/projects/${empty.body.id}/workspaces`, {
+      workspaceId: foreign,
+    });
+    expect(assigned.status, assigned.text).toBe(200);
+    expect(assigned.body.workspaceId).toBe(foreign);
+    const otherAfter = await call<ProjectView>("GET", `/projects/${other.body.id}`);
+    expect(otherAfter.body.workspaceIds).toEqual([]);
+    expect((await projectsOf(foreign)).map((entry) => entry.id)).toEqual([empty.body.id]);
+
+    const home = await call<ProjectView>("POST", "/projects", {
+      name: "HomeR",
+      key: "HOMR",
+      workspaceId: w,
+    });
+    expect(home.status, home.text).toBe(201);
+    const viaWorkspace = await call<ProjectView>("POST", `/workspaces/${w}/projects`, {
+      projectId: empty.body.id,
+      reassign: true,
+    });
+    expect(viaWorkspace.status, viaWorkspace.text).toBe(201);
+    expect(viaWorkspace.body.workspaceId).toBe(w);
+    const homeAfter = await call<ProjectView>("GET", `/projects/${home.body.id}`);
+    expect(homeAfter.body.workspaceIds).toEqual([]);
+    expect((await projectsOf(w)).map((entry) => entry.id)).toEqual([empty.body.id]);
+
+    const target = await call<ProjectView>("POST", "/projects", {
+      name: "TargetR",
+      key: "TGTR",
+    });
+    expect(target.status, target.text).toBe(201);
+    const added = await call<ProjectView>(
+      "POST",
+      `/projects/${target.body.id}/workspaces`,
+      { workspaceId: w, move: false }
+    );
+    expect(added.status, added.text).toBe(201);
+    expect(added.body.workspaceIds).toEqual([w]);
+    expect((await projectsOf(w)).map((entry) => entry.id)).toEqual([target.body.id]);
+
+    const moved = await call<{ workspace: { workspaceId: string }; created: boolean }>(
+      "POST",
+      "/workspaces",
+      { path: workspacePaths[w], projectId: created.body.id }
+    );
+    expect(moved.status, moved.text).toBe(201);
+    expect(moved.body.created).toBe(false);
+    expect((await projectsOf(w)).map((entry) => entry.id)).toEqual([created.body.id]);
+    expect(existsSync(workspacePaths[w])).toBe(true);
   });
 
   it("stores the defaults of a project, refuses a bad pair with 400 and clears with null", async () => {

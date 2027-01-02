@@ -317,7 +317,7 @@ describe("ProjectService.suggestFor (the rule)", () => {
     });
   });
 
-  it("a folder that is no repository gives no suggestion", async () => {
+  it("[C4] a folder that is no repository gives no suggestion when no Default row exists", async () => {
     const held = gitRepo(folder("repos", "held"), "https://github.com/acme/held.git");
     const plain = folder("plain");
     await unit.projects.create({ name: "Acme", key: "ACM", workspaceId: await registerWorkspace(held) });
@@ -339,5 +339,101 @@ describe("ProjectService.suggestFor (the rule)", () => {
       projectId: project.id,
       reason: "folder",
     });
+  });
+});
+
+describe("ProjectService.suggestFor with the Default project", () => {
+  let unit: ScopingUnit;
+  let root: string;
+
+  beforeEach(async () => {
+    unit = await bootScopingUnit("project-suggest-default");
+    root = realpathSync(mkdtempSync(join(tmpdir(), "harness-suggest-default-")));
+    await unit.projects.ensureDefault();
+  });
+
+  afterEach(async () => {
+    await unit.dispose();
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  function folder(...parts: string[]): string {
+    const path = join(root, ...parts);
+    mkdirSync(path, { recursive: true });
+    return path;
+  }
+
+  function gitRepo(path: string, origin: string): string {
+    mkdirSync(path, { recursive: true });
+    execFileSync("git", ["init", "-q"], { cwd: path });
+    execFileSync("git", ["remote", "add", "origin", origin], { cwd: path });
+    return path;
+  }
+
+  async function registerWorkspace(path: string): Promise<string> {
+    const created = await unit.registry.create({ path });
+    return created.workspace.workspaceId;
+  }
+
+  it("[C1] ends in Default when the folder matches no other project", async () => {
+    const plain = folder("plain");
+    await expect(unit.projects.suggestFor(plain)).resolves.toEqual({
+      projectId: "default",
+      reason: "default",
+    });
+    await expect(unit.projects.suggestFor(join(root, "missing"))).resolves.toEqual({
+      projectId: "default",
+      reason: "default",
+    });
+  });
+
+  it("[C2] leaves Default out of the folder and repository rules", async () => {
+    const defaultFolder = folder("work", "away");
+    await unit.projects.addWorkspace("default", await registerWorkspace(defaultFolder));
+    const inside = folder("work", "away", "sub");
+    await expect(unit.projects.suggestFor(inside)).resolves.toEqual({
+      projectId: "default",
+      reason: "default",
+    });
+
+    const projectFolder = gitRepo(folder("repos", "other"), "https://github.com/acme/other.git");
+    const project = await unit.projects.create({
+      name: "Acme",
+      key: "ACM",
+      workspaceId: await registerWorkspace(projectFolder),
+    });
+    const defaultRepo = gitRepo(folder("repos", "home"), "https://github.com/acme/home.git");
+    await unit.projects.addWorkspace("default", await registerWorkspace(defaultRepo));
+
+    const candidate = gitRepo(folder("repos", "new"), "git@github.com:acme/new.git");
+    await expect(unit.projects.suggestFor(candidate)).resolves.toEqual({
+      projectId: project.id,
+      reason: "repository",
+    });
+    const insideDefaultRepo = folder("repos", "home", "nested");
+    await expect(unit.projects.suggestFor(insideDefaultRepo)).resolves.toEqual({
+      projectId: project.id,
+      reason: "repository",
+    });
+  });
+
+  it("[C3] suggests a renamed or paused Default by its id", async () => {
+    const plain = folder("plain");
+    await unit.projects.update("default", { name: "House" });
+    await expect(unit.projects.suggestFor(plain)).resolves.toEqual({
+      projectId: "default",
+      reason: "default",
+    });
+    await unit.projects.pause("default", []);
+    await expect(unit.projects.suggestFor(plain)).resolves.toEqual({
+      projectId: "default",
+      reason: "default",
+    });
+  });
+
+  it("[C4] gives null when Default is archived", async () => {
+    const plain = folder("plain");
+    await unit.projects.archive("default");
+    await expect(unit.projects.suggestFor(plain)).resolves.toBeNull();
   });
 });

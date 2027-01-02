@@ -2,16 +2,15 @@
  * @module app/pages/login/login.page
  * @description Login screen of the harness client (`/login`).
  * @summary The core plugin serves the two decorated form models, their handlers and the sign-in
- * state; this page mounts them. The account form is drawn first and, under it, the token button
- * only when the server has a token configured. The button opens the shared token modal with the
+ * state; this page mounts them. Under the brand, the account form is drawn with the token button
+ * beside Sign in; with no account the button stands alone. The button opens the shared token modal with the
  * token form; a wrong token is told inside it. With no account the page says the account is
  * created on the computer with `harness account set`; an unreadable account is told as such. An
  * admitted caller is sent on to the requested address instead of being shown the login screen.
  */
-import { ChangeDetectionStrategy, Component, computed, effect, inject, signal } from "@angular/core";
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
-import { DcfButtonComponent, DcfRendererComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfButtonComponent, DcfRendererComponent, DcfDialogComponent } from "@decaf-ts/for-angular";
 import { TranslatePipe } from "@ngx-translate/core";
 import {
   ACCOUNT_SIGN_IN_ERROR_EVENT,
@@ -41,7 +40,7 @@ const SIGN_IN_ERROR_KEYS: Readonly<Record<string, string>> = {
 @Component({
   selector: "app-login-page",
   standalone: true,
-  imports: [DcfButtonComponent, DcfHarnessModalComponent, DcfRendererComponent, TranslatePipe],
+  imports: [DcfButtonComponent, DcfDialogComponent, DcfRendererComponent, TranslatePipe],
   templateUrl: "./login.page.html",
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -50,6 +49,7 @@ export class DcfHarnessLoginPageComponent {
   protected readonly theme: IHarnessLoginTheme = harnessLoginTheme;
   private readonly auth = inject(DcfHarnessAuthService);
   private readonly router = inject(Router);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
 
   /** Sign-in state of the page. */
   protected readonly state = this.auth.state;
@@ -72,9 +72,6 @@ export class DcfHarnessLoginPageComponent {
   /** Whether the server already admits this caller: the screen is left at once. */
   protected readonly admitted = computed(() => this.answer()?.admitted === true);
 
-  /** Whether the token button is shown: the server has a token configured. */
-  protected readonly tokenShown = computed(() => this.answer()?.token === true);
-
   /** Translation key of the account sign-in error, when there is one. */
   protected readonly signInError = signal<string | null>(null);
 
@@ -87,7 +84,7 @@ export class DcfHarnessLoginPageComponent {
   /** The two forms served by the core plugin. */
   protected readonly signInModel = new AccountSignInForm();
   protected readonly tokenModel = signal(new AccountTokenForm());
-  protected readonly signInHandlers = ACCOUNT_SIGN_IN_HANDLERS;
+  protected readonly handlers = { ...ACCOUNT_SIGN_IN_HANDLERS, token: (): void => this.openToken() };
   protected readonly tokenHandlers = ACCOUNT_TOKEN_HANDLERS;
 
   constructor() {
@@ -96,6 +93,64 @@ export class DcfHarnessLoginPageComponent {
       const state = this.state();
       if (state.kind !== "answer" || state.session.admitted !== true) return;
       void this.router.navigateByUrl(signInDestination(this.router.url), { replaceUrl: true });
+    });
+    // The dialog focuses its empty autofocus anchor when it opens, before the renderer has
+    // drawn the token field. Move focus to the field only while the dialog still holds the
+    // focus, once per opening: after the field is focused, focus leaves or 5 s pass, a click
+    // on the dialog itself must keep the focus there.
+    effect((onCleanup) => {
+      if (!this.tokenOpen()) return;
+      const host = this.host.nativeElement;
+      const dialog = (): HTMLElement | null =>
+        host.querySelector<HTMLElement>('[data-testid="dialog-dialog"]');
+      const field = (): HTMLElement | null =>
+        host.querySelector<HTMLElement>('[data-testid="login-token-form"] input:not([disabled])');
+      let observer: MutationObserver | undefined;
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const finish = (): void => {
+        document.removeEventListener("focusin", onFocusIn, true);
+        observer?.disconnect();
+        observer = undefined;
+        if (timer !== undefined) {
+          clearTimeout(timer);
+          timer = undefined;
+        }
+      };
+      const focusField = (): boolean => {
+        const input = field();
+        if (!input) return false;
+        input.focus();
+        return document.activeElement === input;
+      };
+      const startObserving = (): void => {
+        if (observer || !this.tokenOpen() || document.activeElement !== dialog()) return;
+        if (focusField()) {
+          finish();
+          return;
+        }
+        observer = new MutationObserver(() => {
+          if (!this.tokenOpen() || document.activeElement !== dialog()) {
+            finish();
+            return;
+          }
+          if (focusField()) finish();
+        });
+        observer.observe(host, {
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ["disabled"],
+        });
+        // The form is drawn on the next turns; never keep watching for the whole dialog lifetime.
+        timer = setTimeout(finish, 5000);
+      };
+      const onFocusIn = (): void => {
+        if (document.activeElement === dialog()) startObserving();
+        else if (observer) finish();
+      };
+      document.addEventListener("focusin", onFocusIn, true);
+      if (document.activeElement === dialog()) startObserving();
+      onCleanup(finish);
     });
   }
 

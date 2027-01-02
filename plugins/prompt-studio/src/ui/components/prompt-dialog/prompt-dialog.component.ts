@@ -24,13 +24,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import {
-  DcfHarnessChatCodeBlockComponent,
-  DcfHarnessModalComponent,
-} from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessChatCodeBlockComponent } from "@decaf-ts/harness-core/ui/common";
 import type { PromptStudioCompletionView } from "../../../shared/contracts";
 import {
   harnessPromptStudioPromptDialogTheme,
@@ -50,7 +48,7 @@ import {
     CommonModule,
     DcfButtonComponent,
     DcfHarnessChatCodeBlockComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,

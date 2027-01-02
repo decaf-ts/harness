@@ -2106,7 +2106,9 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
     const fixture = mount({ workspaceId: "w1" });
     await flush(fixture);
     const scroll = vi.fn();
-    const originalScroll = HTMLElement.prototype.scrollIntoView;
+    // Restore the own descriptor, not the inherited value: assigning it back leaves a `scrollIntoView`
+    // property of its own on HTMLElement.prototype that hides the one later specs put on Element.prototype.
+    const ownScroll = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
     HTMLElement.prototype.scrollIntoView = scroll;
     try {
       rowButton(fixture, "root.ts")?.click();
@@ -2142,7 +2144,8 @@ describe("HarnessWorkspaceFilesTab file view, layout and keyboard", () => {
         expect(scroll).toHaveBeenCalled();
       });
     } finally {
-      HTMLElement.prototype.scrollIntoView = originalScroll;
+      if (ownScroll) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", ownScroll);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
       fixture.destroy();
     }
 

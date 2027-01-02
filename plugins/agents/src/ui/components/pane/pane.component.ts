@@ -39,6 +39,8 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
@@ -51,8 +53,6 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem, IHarnessSettingsItemTheme } from "@decaf-ts/harness-core/ui";
 import {
-  DcfHarnessModalComponent,
-  DcfHarnessModalSectionComponent,
   HARNESS_WORKSPACE_PAGE,
   HarnessInnerAriaDirective,
   HarnessUiApi,
@@ -125,8 +125,8 @@ type PaneField =
     DcfHarnessAgentsVersionsComponent,
     DcfHarnessFolderFieldComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessApprovalQuestionComponent,
     DcfHarnessSettingsDeleteDialogComponent,
     DcfHarnessSettingsItemComponent,

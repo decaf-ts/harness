@@ -8,7 +8,7 @@ import type { ComponentFixture } from '@angular/core/testing';
 import { TestBed } from '@angular/core/testing';
 import { TranslateModule, TranslateService } from '@ngx-translate/core';
 import { NgxMediaService } from '@decaf-ts/for-angular';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DcfHarnessChatFeedbackDialogComponent } from './feedback-dialog.component';
 import type { HarnessFeedbackDraft } from './feedback-dialog.component';
 
@@ -26,7 +26,7 @@ const EN: Record<string, string> = {
   'harness.commands.feedback.category.resource-cost': 'Resource usage and cost',
   'harness.commands.feedback.category.security-privacy-permission': 'Security, privacy, and permissions',
   'harness.commands.feedback.category.other': 'Other',
-  'harness.modal.close': 'Close',
+  'component.dialog.close': 'Close',
 };
 
 function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnessChatFeedbackDialogComponent> {
@@ -59,6 +59,24 @@ describe('DcfHarnessChatFeedbackDialogComponent', () => {
     translate.setTranslation('en', EN);
     translate.setDefaultLang('en');
     translate.use('en');
+  });
+
+  it('puts the focus on the first category when it opens', async () => {
+    const fixture = TestBed.createComponent(DcfHarnessChatFeedbackDialogComponent);
+    fixture.componentRef.setInput('open', true);
+    const host = root(fixture);
+    document.body.appendChild(host);
+    fixture.detectChanges();
+    try {
+      const first = host.querySelector<HTMLButtonElement>('[data-testid="harness-feedback-category-task-result"]')!;
+      await vi.waitFor(() => {
+        fixture.detectChanges();
+        expect(document.activeElement).toBe(first);
+      });
+    } finally {
+      fixture.destroy();
+      host.remove();
+    }
   });
 
   it('renders the seven categories and an optional description', () => {

@@ -10,8 +10,9 @@ import {
   DcfSelectComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { harnessSettingsRowButtonClass } from "@decaf-ts/harness-core/ui";
 import { USER_SCOPE } from "../../../shared/models/CommandForm.js";
 import type {
@@ -36,7 +37,7 @@ import { harnessCommandsImportTheme, type IHarnessCommandsImportTheme } from "./
   imports: [
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfSelectComponent,
     DcfTranslatePipe,

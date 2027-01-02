@@ -14,7 +14,7 @@ import {
 import { BUDGET_UPDATES } from '@decaf-ts/harness/shared';
 import { agentProfileView, budgetView, createFakeHarnessApi, expectNoAxeViolations } from '@harness/testing/harness-ui-testing';
 import { Subject, of, throwError } from 'rxjs';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flat, setup, texts } from '../../testing/setup';
 import { statementCsv, usageCsv } from '../../helpers/export';
 import { dayOf, lastDays, monthOf } from '../../helpers/period';
@@ -30,9 +30,11 @@ import { UsageHeadingHandler } from '../../handlers/heading.handler';
 import type { UsageAccount } from '../../../shared/accounts';
 import { DcfHarnessUsageScreensComponent } from './screens.component';
 
-const NOW = new Date();
+// A fixed day in the middle of a month: with the real clock the fixture's "another day this month"
+// collapses onto today on the 1st and 2nd, and today's spend would include the older row.
+const NOW = new Date(2027, 4, 15, 12, 0, 0);
 const TODAY = NOW.toISOString();
-const OLD = new Date(NOW.getFullYear(), NOW.getMonth(), Math.max(1, NOW.getDate() - 2), 12).toISOString();
+const OLD = new Date(NOW.getFullYear(), NOW.getMonth(), NOW.getDate() - 2, 12).toISOString();
 const MONTH_START = dayOf(new Date(NOW.getFullYear(), NOW.getMonth(), 1));
 const TODAY_DAY = dayOf(NOW);
 
@@ -147,7 +149,13 @@ interface MountOptions {
 }
 
 describe('DcfHarnessUsageScreensComponent', () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(NOW);
+  });
+
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     vi.unstubAllGlobals();
     UsageHeadingHandler.screens.set([]);

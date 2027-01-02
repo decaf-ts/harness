@@ -76,7 +76,7 @@ When the work is a migration, also follow the Migrate mode of `decaf-angular-com
 Before writing any story for a migrated component, look for one upstream, in this order:
 
 1. the upstream `for-angular` repository, in its stories folder (`<name>.stories.ts`)
-2. a consumer application sample: `src/frontend/src/stories/`
+2. the saaskit frontend sample: `src/frontend/src/stories/`
 
 Both are read-only.
 
@@ -213,10 +213,7 @@ template })` — the template is the story, no class.
   pass the host `Injector`.
 - **A component that moves its host to `<body>`** (storyboard tutorial) is outside `canvasElement`:
   query `canvasElement.ownerDocument.body` in `play`.
-- **No external URLs in stories**: use files from `src/assets`, served at `/assets`. Single
-  exception (owner decision 2026-12-16): `plugins/gen-ui/src/ui/components/map/genui-map.stories.ts` loads a
-  public MapLibre style, because the map cannot show real tiles without it (the engine itself comes from the
-  Gen UI asset route). No other story may add an external URL.
+- **No external URLs in stories**: use files from `src/assets`, served at `/assets`.
 - Stories that render lists or forms need engine wiring, but GLOBAL pieces (environment, i18n,
   dynamic registry) come from `preview.ts` — only story-specific providers (db adapter, seed) go in
   the helper's `providers` argument. Without the adapter/seed `initialize()` breaks and the list

@@ -48,6 +48,8 @@ export class DcfHarnessOnboardingAccountService extends OnboardingStepState {
   readonly confirmError = signal<OnboardingFieldError | null>(null);
   /** Failure of the step that is not tied to one field, or `null`. */
   readonly formError = signal<OnboardingFieldError | null>(null);
+  /** Account token of the account just created, shown once until the next press. */
+  readonly createdToken = signal<string | null>(null);
   /** Whether an account already exists on the server. */
   readonly existing = computed(() => this.auth.session()?.account === true);
   /** User name of the existing account, while admitted. */
@@ -62,6 +64,7 @@ export class DcfHarnessOnboardingAccountService extends OnboardingStepState {
     this.passwordError.set(null);
     this.confirmError.set(null);
     this.formError.set(null);
+    this.createdToken.set(null);
     this.busy.set(false);
   }
 
@@ -107,8 +110,9 @@ export class DcfHarnessOnboardingAccountService extends OnboardingStepState {
    * @description Finish: create the account when one was typed and none exists
    * @summary An existing account finishes with nothing created; empty fields finish without
    * creating; a mismatch or an out-of-bounds value marks its field and takes the focus. A created
-   * account leaves the browser signed in through the session cookie.
-   * @return {Promise<boolean>} `true` when the window may end; `false` to stay with the reason.
+   * account signs the browser in through the session cookie, shows its token once and stays; the
+   * next press finishes.
+   * @return {Promise<boolean>} `true` when the window may end; `false` to stay with the reason or the token.
    * @method
    */
   async complete(): Promise<boolean> {
@@ -122,6 +126,7 @@ export class DcfHarnessOnboardingAccountService extends OnboardingStepState {
     try {
       await this.auth.ensure().catch(() => undefined);
       if (session !== this.session) return false;
+      if (this.createdToken()) return true;
       if (this.existing()) return true;
       const username = this.username().trim();
       const password = this.password();
@@ -137,9 +142,14 @@ export class DcfHarnessOnboardingAccountService extends OnboardingStepState {
         return false;
       }
       try {
-        await createAccount(this.injector, username, password);
+        const token = await createAccount(this.injector, username, password);
         await this.auth.refresh().catch(() => undefined);
-        return session === this.session;
+        if (session !== this.session) return false;
+        if (token) {
+          this.createdToken.set(token);
+          return false;
+        }
+        return true;
       } catch (cause: unknown) {
         if (session !== this.session) return false;
         const status = statusOf(cause);

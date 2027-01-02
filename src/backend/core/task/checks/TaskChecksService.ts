@@ -1,6 +1,5 @@
 import "reflect-metadata";
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync } from "node:fs";
 import { lstat, mkdir, readFile, realpath, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -19,7 +18,6 @@ import { NotFoundError } from "@decaf-ts/db-decorators";
 import { HarnessError } from "../../../../shared/errors";
 import { SESSION_PAGE_MAX } from "../../../../shared/session/page";
 import type { EventBus } from "../../events/EventBus";
-import { scrubSensitivePatterns } from "../../llm/redaction";
 import {
   childEnvironment,
   isolatedEnvironment,
@@ -32,257 +30,43 @@ import {
 } from "../../workspace/WorkspaceRegistry";
 import { TaskError, TaskTransitionError } from "../errors";
 import {
+  CACHE_FOLDER,
+  CHECKS_FILE,
+  CHECKS_FOLDER,
+  DEFAULT_SETUP_MINUTES,
+  KEEP_RUNS,
+  MAX_FILE_BYTES,
+  RUN_PAGE_LIMIT,
+} from "./constants";
+import {
+  bashAvailable,
+  combineOutput,
+  errorOutput,
+  isCancelled,
+  isTimeout,
+  keptLog,
+  messageOf,
+  pageNumber,
+  printedOutput,
+  runView,
+  tailOf,
+} from "./helpers";
+import type {
+  ActiveRun,
+  CheckOutcome,
+  CheckResult,
+  CheckRunView,
+  ChecksFileRead,
+  ChecksView,
+} from "./interfaces";
+import {
   WorkspaceCheckRun,
   WorkspaceChecks,
-  type CheckRunResult,
   type WorkspaceCheck,
 } from "./models";
 import { CHECKS_FILE_VERSION, validateCi } from "./parse";
 import { inferredSetup } from "./setup";
 import { suggestChecks, type CheckSuggestion } from "./suggest";
-
-/** Folder of the repository that holds the checks file. */
-const CHECKS_FOLDER = ".harness";
-/** Name of the checks file inside {@link CHECKS_FOLDER}. */
-const CHECKS_FILE = "checks.json";
-/** Biggest checks file read, in bytes. */
-const MAX_FILE_BYTES = 64 * 1024;
-/** Default time limit of the setup, in minutes. */
-const DEFAULT_SETUP_MINUTES = 30;
-/** Folder under the temporary directory that holds the package manager caches. */
-const CACHE_FOLDER = "harness-checks";
-/** Most characters of what a command printed that a run keeps, the last ones. */
-const MAX_LOG_CHARS = 65536;
-/** Most runs kept for each name in each workspace and place. */
-const KEEP_RUNS = 20;
-/** Runs one page of the history holds when `limit` is absent. */
-const RUN_PAGE_LIMIT = 10;
-
-/**
- * @description Where the checks that run come from
- * @summary `file` when the folder of the repository has `.harness/checks.json`,
- * `stored` when it has none and the workspace row holds checks or a setup, and
- * `none` when there are none.
- * @typedef {('file'|'stored'|'none')} ChecksSource
- * @category Tasks
- */
-export type ChecksSource = "file" | "stored" | "none";
-
-/**
- * @description What runs in the folder of a workspace
- * @summary The effective setup and checks of the winning source, and the state
- * of the `.harness/checks.json` file of the folder when one is there: its
- * SHA-256, whether the person approved that content, and why it cannot be read
- * when it is wrong. `checks` holds the checks of the winning source; the flow
- * runs nothing while `file.approved` is false or `file.error` is set.
- * `ownerWorkspaceId` is the workspace whose stored row answers (the workspace
- * itself, or the main copy when a copy of the repository has no row of its
- * own). `updatedAt` is the time of the stored row. `running` is present only
- * while a person runs the checks of this workspace.
- * @interface ChecksView
- * @category Tasks
- */
-export interface ChecksView {
-  workspaceId: string;
-  ownerWorkspaceId: string;
-  source: ChecksSource;
-  setup?: string;
-  setupMinutes: number;
-  checks: WorkspaceCheck[];
-  /** Time of the stored row that answers, when there is one. */
-  updatedAt?: number;
-  /** The person's run of the checks that is active, when one is. */
-  running?: { names: string[]; current: string };
-  /** The file exists and was not approved, or changed since. */
-  file?: {
-    hash: string;
-    approved: boolean;
-    error?: string;
-    setup?: string;
-    checks: WorkspaceCheck[];
-  };
-}
-
-/**
- * @description What one check left
- * @summary `result` is `pass` when the command exited zero, `timeout` when it
- * passed its limit and `fail` for any other end (a command stopped by the
- * signal is `fail` here, and `stopped` on its kept row). `tail` is the last 20
- * lines, each cut at 500 characters and scrubbed. `seconds` is how long it ran,
- * rounded.
- * @interface CheckResult
- * @category Tasks
- */
-export interface CheckResult {
-  name: string;
-  result: "pass" | "fail" | "timeout";
-  seconds: number;
-  tail: string;
-}
-
-/**
- * @description One kept run of a check, without its log
- * @summary The row of `harness_workspace_check_runs` as the routes answer it:
- * every field but the log and the command's output.
- * @interface CheckRunView
- * @category Tasks
- */
-export interface CheckRunView {
-  id: string;
-  workspaceId: string;
-  place: "workspace" | "task";
-  taskId?: string;
-  name: string;
-  command: string;
-  result: CheckRunResult;
-  startedAt: number;
-  seconds?: number;
-  cut?: boolean;
-}
-
-/** The record of one check command, closed at its end. */
-interface CheckOutcome {
-  name: string;
-  rowResult: CheckRunResult;
-  result: "pass" | "fail" | "timeout";
-  seconds: number;
-  tail: string;
-  log: string;
-  cut: boolean;
-}
-
-/** One run of a person that is active for a workspace. */
-interface ActiveRun {
-  names: string[];
-  pending: WorkspaceCheck[];
-  current?: string;
-  running: boolean;
-  stopped: boolean;
-  controller: AbortController;
-}
-
-interface ChecksFileRead {
-  present: boolean;
-  hash?: string;
-  error?: string;
-  body?: { setup?: string; setupMinutes: number; checks: WorkspaceCheck[] };
-}
-
-function messageOf(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
-}
-
-/** Whether an error is the timeout of a managed process. */
-function isTimeout(error: unknown): boolean {
-  return error instanceof Error && error.name === "ProcessTimeoutError";
-}
-
-/** Whether an error is the cancellation of a managed process by its signal. */
-function isCancelled(error: unknown): boolean {
-  return error instanceof Error && error.name === "ProcessCancelledError";
-}
-
-/** Output captured by a timeout or cancellation error, when it carries one. */
-function errorOutput(error: unknown): {
-  stdout: string;
-  stderr: string;
-  truncated: boolean;
-} {
-  const output = (
-    error as {
-      output?: {
-        stdout?: string;
-        stderr?: string;
-        stdoutTruncated?: boolean;
-        stderrTruncated?: boolean;
-      };
-    }
-  )?.output;
-  if (!output) return { stdout: "", stderr: "", truncated: false };
-  return {
-    stdout: output.stdout ?? "",
-    stderr: output.stderr ?? "",
-    truncated: Boolean(output.stdoutTruncated || output.stderrTruncated),
-  };
-}
-
-function combineOutput(stdout: string, stderr: string): string {
-  return [stdout, stderr].filter((part) => part.length > 0).join("\n");
-}
-
-/** What a command printed: stdout, then stderr after a blank line when both have text. */
-function printedOutput(stdout: string, stderr: string): string {
-  return [stdout, stderr].filter((part) => part.length > 0).join("\n\n");
-}
-
-/**
- * Scrub secrets first, then keep the last {@link MAX_LOG_CHARS} characters, so
- * a cut never leaves half a secret.
- */
-function keptLog(
-  text: string,
-  truncated = false
-): { log: string; cut: boolean } {
-  const scrubbed = scrubSensitivePatterns(text);
-  const cut = truncated || scrubbed.length > MAX_LOG_CHARS;
-  return {
-    log: cut ? scrubbed.slice(-MAX_LOG_CHARS) : scrubbed,
-    cut,
-  };
-}
-
-/** Last 20 lines of a text, each cut at 500 characters and scrubbed. */
-function tailOf(text: string): string {
-  const body = text.replace(/\r\n/g, "\n").replace(/\n$/, "");
-  if (!body.length) return "";
-  const lines = body.split("\n").slice(-20);
-  return scrubSensitivePatterns(
-    lines.map((line) => line.slice(0, 500)).join("\n")
-  );
-}
-
-/** Whether a `bash` program exists where this platform would find it. */
-function bashAvailable(): boolean {
-  if (process.platform !== "win32") return true;
-  const path = process.env.PATH ?? "";
-  return path
-    .split(";")
-    .filter(Boolean)
-    .some((folder) => existsSync(join(folder, "bash.exe")));
-}
-
-/** A whole number from a query value, between 1 and `max`. */
-function pageNumber(
-  value: unknown,
-  name: string,
-  max: number,
-  absent: number
-): number {
-  if (value === undefined || value === "") return absent;
-  const text = String(value);
-  if (!/^\d+$/.test(text)) {
-    throw new TaskError(`"${name}" must be a whole number from 1 to ${max}`);
-  }
-  const number = Number(text);
-  if (Number.isInteger(number) && number >= 1 && number <= max) return number;
-  throw new TaskError(`"${name}" must be a whole number from 1 to ${max}`);
-}
-
-/** The view of a kept run, without its log. */
-function runView(row: WorkspaceCheckRun): CheckRunView {
-  return {
-    id: row.id,
-    workspaceId: row.workspaceId,
-    place: row.place,
-    ...(row.taskId !== undefined ? { taskId: row.taskId } : {}),
-    name: row.name,
-    command: row.command,
-    result: row.result,
-    startedAt: row.startedAt,
-    ...(row.seconds !== undefined ? { seconds: row.seconds } : {}),
-    ...(row.cut !== undefined ? { cut: row.cut } : {}),
-  };
-}
 
 /**
  * @description The checks of a workspace: the row, the file and their commands

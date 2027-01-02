@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="'agents.create.title' | translate"
   (closeEvent)="requestClose()"
@@ -66,7 +66,7 @@
       <p [class]="resolvedTheme().error" role="alert" data-testid="agents-create-error">{{ generalError() }}</p>
     }
   </div>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -88,4 +88,4 @@
       {{ "agents.action.create" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -126,7 +126,7 @@
     (closeEvent)="menu.set(null)"
   />
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="renameOpen()"
     [title]="((renameTarget()?.kind === 'dataset' ? 'harness.promptStudio.dataset.renameTitle' : 'harness.promptStudio.renameTitle') | translate)"
     size="small"
@@ -147,7 +147,7 @@
         }
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -166,9 +166,9 @@
         (clickEvent)="saveRename()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="deleteOpen()"
     [title]="'harness.promptStudio.deleteTitle' | translate: { name: deleteTarget()?.title ?? '' }"
     size="small"
@@ -183,7 +183,7 @@
         }
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -202,9 +202,9 @@
         (clickEvent)="confirmDelete()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="projectPanelOpen"
     [title]="'harness.promptStudio.projectSettings.title' | translate"
     size="default"
@@ -217,5 +217,5 @@
         (savedEvent)="handleProjectSaved($event)"
       ></ngx-decaf-harness-prompt-studio-project-settings>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 </div>

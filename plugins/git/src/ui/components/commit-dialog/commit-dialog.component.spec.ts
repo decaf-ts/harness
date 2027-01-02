@@ -8,11 +8,7 @@ import type { DcfHarnessGitCommitDialogComponent as CommitDialog } from "./commi
 
 type CommitDialogCtor = typeof CommitDialog;
 
-const { toastSuccess } = vi.hoisted(() => ({ toastSuccess: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  getNgxToast: () => ({ success: toastSuccess }),
-}));
+const toastSuccess = vi.fn();
 
 const FILES: GitPanelFile[] = [
   { path: "src/a.ts", letter: "", counts: { additions: 1, deletions: 1 }, xy: "M ", staged: true, signature: ":1:1" },
@@ -44,6 +40,9 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   beforeEach(async () => {
     transport = fakeTransport();
+    // The toast is spied instead of mocking the shared module: the modules of a run are shared
+    // between the spec files of a worker, and a module mock would reach the specs that run later.
+    vi.spyOn(await import("@decaf-ts/for-angular"), "getNgxToast").mockReturnValue({ success: toastSuccess } as never);
     toastSuccess.mockReset();
     await TestBed.configureTestingModule({
       imports: [DcfHarnessGitCommitDialogComponent],
@@ -55,7 +54,10 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
     translate.use("en");
   });
 
-  afterEach(() => fixture?.destroy());
+  afterEach(() => {
+    vi.restoreAllMocks();
+    fixture?.destroy();
+  });
 
   async function mount(inputs: Record<string, unknown> = {}): Promise<void> {
     fixture = TestBed.createComponent(DcfHarnessGitCommitDialogComponent);
@@ -265,7 +267,7 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
       expect(generate.classList.contains(name)).toBe(true);
     }
     expect(generate.querySelector("button")!.className).not.toContain("absolute");
-    const footer = root().querySelector<HTMLElement>('[data-testid="modal-footer"]')!;
+    const footer = root().querySelector<HTMLElement>('[data-testid="dialog-footer"]')!;
     expect(footer).toBeTruthy();
     const actions = Array.from(footer.querySelectorAll<HTMLElement>("ngx-decaf-button")).map((host) =>
       host.getAttribute("data-testid")
@@ -313,8 +315,8 @@ describe("DcfHarnessGitCommitDialogComponent", () => {
 
   it("[GP-C29] draws the framed modal header instead of a headless body", async () => {
     await mount();
-    expect(one("modal-header")?.textContent).toContain("Commit");
-    expect(root().querySelector('[data-testid="git-commit-body"]')?.closest('[data-testid="modal-body"]')).toBeTruthy();
+    expect(one("dialog-header")?.textContent).toContain("Commit");
+    expect(root().querySelector('[data-testid="git-commit-body"]')?.closest('[data-testid="dialog-body"]')).toBeTruthy();
     expect(root().querySelector("h2.sr-only")).toBeNull();
     expect(root().querySelector('[data-testid="git-commit-dialog"] .sr-only')).toBeNull();
   });

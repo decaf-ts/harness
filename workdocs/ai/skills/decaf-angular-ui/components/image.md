@@ -74,6 +74,7 @@ Class `DcfImageComponent` · entry `@decaf-ts/for-angular`.
 | `alt` | `string` | `''` | no |
 | `caption` | `string` | `''` | no |
 | `className` | `string` | `''` | no |
+| `loading` | `'eager' \| 'lazy'` | `'lazy'` | no |
 | `src` | `string` | — | yes |
 | `theme` | `Partial<IImageTheme>` | — | no |
 | `width` | `unknown` | — | no |
@@ -89,6 +90,7 @@ Class `DcfImageGridComponent` · entry `@decaf-ts/for-angular`.
 | `className` | `string` | `''` | no |
 | `columns` | `1 \| 2 \| 3` | `2` | no |
 | `images` | `{ src: string; alt?: string; caption?: string }[]` | — | yes |
+| `loading` | `'eager' \| 'lazy'` | `'lazy'` | no |
 | `theme` | `Partial<IImageGridTheme>` | — | no |
 
 ### `ngx-decaf-responsive-image`

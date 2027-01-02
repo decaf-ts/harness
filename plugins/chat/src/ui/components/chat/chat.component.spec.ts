@@ -613,9 +613,9 @@ describe('DcfHarnessChatComponent with any host', () => {
 
     it.each<[string, () => void]>([
       ['Cancel', () => button('cancel').click()],
-      ['the close button', () => get('modal-close')!.querySelector('button')!.click()],
+      ['the close button', () => get('dialog-close')!.querySelector('button')!.click()],
       ['Escape', () => document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape' }))],
-      ['a click on the mask', () => get('modal-dialog')!.parentElement!.click()],
+      ['a click on the mask', () => get('dialog-dialog')!.parentElement!.click()],
     ])('does nothing when the question closes with %s', async (_name, close) => {
       await ask();
       expect(question()).not.toBeNull();
@@ -642,7 +642,7 @@ describe('DcfHarnessChatComponent with any host', () => {
       expect([button('confirm').disabled, button('cancel').disabled]).toEqual([true, true]);
       expect(get('rewind-dialog-confirm')!.querySelector('ngx-decaf-spinner')).not.toBeNull();
       // It stays open while it runs, so it does not look cancelled, and nothing else is asked.
-      get('modal-close')!.querySelector('button')!.click();
+      get('dialog-close')!.querySelector('button')!.click();
       await chat.flush();
       await ask();
       expect(root().querySelectorAll('[data-testid="rewind-dialog-facts"]')).toHaveLength(1);

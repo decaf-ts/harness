@@ -68,8 +68,8 @@ cd src/frontend && npx ng build  # static bundle -> ../../dist/client2
 | `test:dist` | Runs the full suite against the `lib` and `dist` build targets |
 | `test:circular` | `dpdm` circular-dependency check over `src/index.ts` |
 | `check:deps` / `check:deps:strict` | Dependency-layout gate (also `prestart`). Start mode requires one physical copy of every runtime `@decaf-ts/*` package while allowing this repo's declared workspace links; strict mode requires a zero-symlink registry install |
-| `parity:transcript` / `parity:contract` / `parity:ui` | Per-plugin parity + demo gates over the six parity capability plugins; `parity:ui` chains the Playwright capture/validate with the negative proof and repeat run; evidence under `workdocs/parity/evidence/` |
-| `parity:all` | Runs `parity:transcript`, `parity:contract` and `parity:ui` in one command |
+| `parity:transcript` / `parity:contract` | Per-plugin parity + demo gates over the six parity capability plugins; evidence under `workdocs/parity/evidence/` |
+| `parity:all` | Runs `parity:transcript` and `parity:contract` in one command |
 | `coverage` | Full suite with coverage (`vitest.coverage.config.ts`, Istanbul, thresholds 60/81/79/77; reports under `workdocs/reports`) |
 | `lint` / `lint-fix` | ESLint over the module |
 | `docs` | Generated API documentation (`build-scripts --docs`) |
@@ -593,14 +593,22 @@ A project groups folders (workspaces), conversations, board tasks, keys, integra
 budget and defaults under one owner (`@decaf-ts/harness-projects`, on by default; route `/projects`).
 
 - **Folders.** `workspaceId` is the main folder and `workspaceIds` the others. A folder belongs to
-  one project: `POST /projects/:id/workspaces` refuses a folder of another project with `409`
-  naming it unless `move` is given, and `DELETE /projects/:id/workspaces/:workspaceId` takes it
-  out (the next folder becomes the main one). A conversation's calls are stored with the project
-  of their folder (`ProjectService.projectOf`).
+  one project: putting a folder in another project (`POST /projects/:id/workspaces`,
+  `POST /projects` with `workspaceId`/`workspaceIds`, `PATCH /projects/:id` with `workspaceId`,
+  `PUT /projects/:id/workspaces`, `POST /workspaces/:id/projects` or `POST /workspaces` with
+  `projectId`) moves it there, out of every other project, with no `409` about the folder and no
+  `move` option; its linked worktrees leave with its main checkout, and
+  `DELETE /projects/:id/workspaces/:workspaceId` takes it out (the next folder becomes the main
+  one). A conversation's calls are stored with the project of their folder (`ProjectService.projectOf`).
 - **Default project.** Every server start ensures one project with id `default`, named `Default`
   with no folder and key `DEFAULT` (or `DEFAULT-2`... when `DEFAULT` is taken). It is an ordinary
-  project (rename, folders, pause, archive); a renamed or archived Default is kept across starts,
-  and folders with no project stay without one.
+  project (rename, folders, pause, archive); a renamed or archived Default is kept across starts.
+  The suggestion rule (`GET /host/directory/project-suggest`, and `POST /workspaces` without
+  `projectId`) leaves Default out of its folder and repository rules and ends in the Default project
+  (`{ projectId: "default", reason: "default" }`) while Default is not archived; an
+  archived or missing Default answers `null` and a new folder stays without a project. The
+  new-workspace window preselects Default, and `projectId: null` keeps "No project". Old folders
+  with no project stay without one; nothing is migrated by the product.
 - **Pause, archive and restore.** `POST /projects/:id/{pause,resume,archive,restore}` run through
   `ProjectActionsService`. A paused or archived project starts nothing (`ProjectService.stopped`
   is asked before a turn, a task, an agentic run or a workflow starts); a message in one of its

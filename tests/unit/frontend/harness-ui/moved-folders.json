@@ -6,8 +6,6 @@
   "plugins/core/src/ui/api": "src/ui/harness/ai",
   "plugins/core/src/ui/attachments": "src/ui/harness/attachments",
   "plugins/core/src/ui/components/harness-file-preview": "src/ui/harness/workspaces/harness-file-preview",
-  "plugins/core/src/ui/components/harness-modal": "src/ui/harness/modal/harness-modal",
-  "plugins/core/src/ui/components/harness-modal-section": "src/ui/harness/modal/harness-modal-section",
   "plugins/core/src/ui/components/harness-resize-handle": "src/ui/harness/shell/harness-resize-handle",
   "plugins/core/src/ui/components/harness-theme-mode": "src/ui/harness/theme/harness-theme-mode",
   "plugins/core/src/ui/directives": "src/ui/harness/shell/harness-rail",

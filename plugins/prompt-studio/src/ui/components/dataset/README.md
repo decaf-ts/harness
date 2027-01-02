@@ -73,7 +73,7 @@ create, rename, duplicate, collapse, delete, search and versioned text edits.
 ## Accessibility
 
 - Icon buttons name themselves (`ariaLabel`) and use the kit tooltip (`ngx-decaf-tooltip`, never a
-  native `title`); collapse toggles carry `aria-expanded`; modals are `ngx-decaf-harness-modal`
+  native `title`); collapse toggles carry `aria-expanded`; modals are `ngx-decaf-dialog`
   with a footer and labelled inputs.
 
 ## Test

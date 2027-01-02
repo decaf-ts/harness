@@ -263,7 +263,7 @@
   }
 </section>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!form() && !pending()"
   (closeEvent)="form.set(null)"
   [title]="
@@ -406,7 +406,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -427,9 +427,9 @@
       {{ "settings.hooks.save" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!pending()"
   (closeEvent)="pending.set(null)"
   [title]="
@@ -479,7 +479,7 @@
       ></ngx-decaf-checkbox>
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -505,9 +505,9 @@
       }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!deleting()"
   (closeEvent)="deleting.set(null)"
   [title]="'settings.hooks.manage.deleteConfirm' | translate"
@@ -516,7 +516,7 @@
   <pre [class]="theme.preview" data-testid="hooks-delete-command">{{
     deleting()?.command
   }}</pre>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -536,9 +536,9 @@
       {{ "settings.hooks.manage.delete" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!failure()"
   (closeEvent)="failure.set('')"
   [title]="'settings.hooks.manage.actionErrorTitle' | translate"
@@ -556,4 +556,4 @@
       {{ "settings.hooks.manage.actionResolveHint" | translate }}
     </p>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

@@ -1,4 +1,5 @@
-import type { GenuiSpec, GenuiTab } from './types';
+import type { GenuiSpec } from './types/spec';
+import type { GenuiTab } from './types/layout';
 
 function asTabs(spec: GenuiSpec): GenuiTab[] | null {
   if (spec.items.length !== 1) return null;

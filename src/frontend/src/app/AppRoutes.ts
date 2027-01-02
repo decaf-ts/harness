@@ -103,6 +103,11 @@ export class AppRoutes {
     path: "orchestration",
     pathMatch: "full",
     menu: { label: "menu.orchestration", icon: "ti-sitemap" },
+    model: () =>
+      import("./pages/orchestration/FirstWorkspacePage").then((m) => m.FirstWorkspacePage),
+    isCrud: false,
+    title: "menu.orchestration",
+    page: { fullscreen: true, card: "blank" },
   })
   @uicanactivate(orchestrationEntryGuard)
   orchestrationEntry!: IDcfUiRouteConfig;

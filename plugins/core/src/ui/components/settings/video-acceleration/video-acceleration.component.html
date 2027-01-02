@@ -15,7 +15,7 @@
   }
 </div>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="asking()"
   (openChange)="handleOpenChange($event)"
   [title]="'settings.desktop.videoAcceleration.confirm.title' | translate"
@@ -23,16 +23,16 @@
   [closeDisabled]="busy()"
   data-testid="video-acceleration-confirm"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     <p [class]="resolvedTheme().modalText">
       {{ "settings.desktop.videoAcceleration.confirm.message" | translate }}
     </p>
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
-      data-modal-autofocus
+      data-dialog-autofocus
       data-testid="video-acceleration-cancel"
       [disabled]="busy()"
       (clickEvent)="handleCancel()"
@@ -52,4 +52,4 @@
       {{ "settings.desktop.videoAcceleration.confirm.action" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

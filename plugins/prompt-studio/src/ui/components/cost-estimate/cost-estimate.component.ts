@@ -25,9 +25,9 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { estimateContent } from "@decaf-ts/harness/shared";
 import { TranslateService } from "@ngx-translate/core";
 import type { PromptStudioModelInfo } from "../../../shared/contracts";
@@ -63,7 +63,7 @@ interface IPromptStudioCostEstimate {
     CommonModule,
     DcfButtonComponent,
     DcfCardComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./cost-estimate.component.html",

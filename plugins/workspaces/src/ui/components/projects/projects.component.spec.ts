@@ -14,12 +14,6 @@ import { HarnessUiApi, setActivePlugins } from "@decaf-ts/harness-core/ui/common
 import { createHarnessApi, workspaceView } from "@harness/testing/harness-fixtures";
 import type { HarnessApiMethod } from "@harness/testing/harness-fixtures";
 
-const { presentModalConfirm } = vi.hoisted(() => ({ presentModalConfirm: vi.fn() }));
-vi.mock("@decaf-ts/for-angular", async (original) => ({
-  ...(await original<typeof import("@decaf-ts/for-angular")>()),
-  presentModalConfirm,
-}));
-
 import type { DcfHarnessWorkspacesProjectsComponent as Projects } from "./projects.component";
 import type { ProjectsHeadingHandler as HeadingHandler } from "../../handlers/projects-heading.handler";
 
@@ -28,13 +22,17 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
   let ProjectsHeadingHandler: typeof HeadingHandler;
   let api: Record<HarnessApiMethod, Mock> & { deleteWorkspace: Mock };
   let fixture: ComponentFixture<Projects>;
+  let presentModalConfirm: Mock;
 
   beforeAll(async () => {
     ({ DcfHarnessWorkspacesProjectsComponent } = await import("./projects.component"));
     ({ ProjectsHeadingHandler } = await import("../../handlers/projects-heading.handler"));
   });
 
-  beforeEach(() => {
+  beforeEach(async () => {
+    // The question is spied instead of mocking the shared module: the modules of a run are shared
+    // between the spec files of a worker, and a module mock would reach the specs that run later.
+    presentModalConfirm = vi.spyOn(await import("@decaf-ts/for-angular"), "presentModalConfirm") as unknown as Mock;
     presentModalConfirm.mockReset();
     api = createHarnessApi<Mock>((implementation) => vi.fn(implementation)) as Record<HarnessApiMethod, Mock> & {
       deleteWorkspace: Mock;
@@ -66,6 +64,7 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
   });
 
   afterEach(() => {
+    presentModalConfirm?.mockRestore();
     fixture.destroy();
     setActivePlugins(null);
     TestBed.resetTestingModule();
@@ -164,14 +163,14 @@ describe("DcfHarnessWorkspacesProjectsComponent", () => {
     (fixture.componentInstance as unknown as { openRename(ws: unknown): void }).openRename(ws);
     fixture.detectChanges();
     expect(byTestId("projects-rename-modal")).not.toBeNull();
-    const footer = byTestId("modal-footer")!;
+    const footer = byTestId("dialog-footer")!;
     expect(footer).not.toBeNull();
     expect([...footer.querySelectorAll("button")].map((button) => button.textContent!.trim())).toEqual([
       "settings.cancel",
       "harness.workspaces.projects.renameAction",
     ]);
-    expect(byTestId("projects-rename-cancel")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
-    expect(byTestId("projects-rename-save")!.closest('[data-testid="modal-footer"]')).not.toBeNull();
+    expect(byTestId("projects-rename-cancel")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
+    expect(byTestId("projects-rename-save")!.closest('[data-testid="dialog-footer"]')).not.toBeNull();
     (fixture.componentInstance as unknown as { renameValue: { set(value: string): void } }).renameValue.set("Taken");
     (fixture.componentInstance as unknown as { submitRename(): void }).submitRename();
     await vi.waitFor(() => expect(byTestId("projects-rename-error")?.textContent).toContain("name taken"));

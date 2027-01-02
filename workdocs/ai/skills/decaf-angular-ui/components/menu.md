@@ -8,6 +8,8 @@ components:
         use: ngx-decaf-imenu
       - when: a small action popover is needed
         use: ngx-decaf-dropdown
+      - when: a right-click menu with data rows, submenus or search is needed
+        use: ngx-decaf-context-menu
 ---
 
 # menu

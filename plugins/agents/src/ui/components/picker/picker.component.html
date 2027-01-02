@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="(mode() === 'tools' ? 'agents.tools.title' : 'agents.skills.title') | translate"
   size="large"
@@ -66,7 +66,7 @@
       }
     </div>
   }
-  <div dcfModalFooter [class]="resolvedTheme().footer">
+  <div dcfDialogFooter [class]="resolvedTheme().footer">
     @if (!allTools()) {
       <span [class]="resolvedTheme().count" data-testid="agents-picker-count">
         {{ "agents.picker.count" | translate: { n: ticked().size } }}
@@ -81,4 +81,4 @@
       </ngx-decaf-button>
     </div>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

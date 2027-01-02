@@ -1,14 +1,14 @@
 import "reflect-metadata";
 import { SessionEvent } from "../../../../src/shared/session/models";
+import { DEFAULT_CONTEXT_WINDOW } from "../../../../src/shared/session/projections/constants";
+import type { TokenMeterRequestHeader } from "../../../../src/shared/session/projections/interfaces";
 import {
-  DEFAULT_CONTEXT_WINDOW,
   SessionProjectionFold,
   estimateMessage,
   estimateToolsTokens,
   projectSessionEvents,
   resolveContextWindow,
-  type TokenMeterRequestHeader,
-} from "../../../../src/shared/session/projections";
+} from "../../../../src/shared/session/projections/tokens";
 import { buildRequestHeaderPayload } from "../../../../src/backend/core/agent/requestSnapshot";
 import { describe, it, expect } from "vitest";
 

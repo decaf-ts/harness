@@ -7,7 +7,7 @@ import type { TaskDelivery } from "../../../../src/backend/core/task/delivery";
 import type {
   CheckResult,
   ChecksView,
-} from "../../../../src/backend/core/task/checks/TaskChecksService";
+} from "../../../../src/backend/core/task/checks/interfaces";
 import { TaskFlowService } from "../../../../src/backend/core/task/TaskFlowService";
 import type { TaskView } from "../../../../src/backend/core/task/types";
 import { bootScopingUnit, type ScopingUnit } from "../scoping/support";

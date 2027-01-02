@@ -1,6 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { mergePanelSpecs } from '../helpers/panel';
-import type { GenuiSpec } from '../helpers/types';
+import type { GenuiSpec } from '../helpers/types/spec';
 
 /**
  * @description Holds the session panel spec published by inline fences

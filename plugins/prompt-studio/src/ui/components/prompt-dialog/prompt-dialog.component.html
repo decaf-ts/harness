@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   [title]="'harness.promptStudio.promptDialog.title' | translate"
   size="large"
@@ -146,7 +146,7 @@
       </dl>
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -165,4 +165,4 @@
       (clickEvent)="open.set(false)"
     ></ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

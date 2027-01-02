@@ -8,11 +8,9 @@ import {
   remoteVisitorOf,
   type ApprovalAccessHeaders,
 } from "@decaf-ts/harness-plugin-sdk/shared";
-import {
-  chooseHarnessHome,
-  harnessHomeState,
-  type HarnessHomeState,
-} from "../../core/home/harnessHome";
+import { chooseHarnessHome } from "../../core/home/choose";
+import { harnessHomeState } from "../../core/home/state";
+import type { HarnessHomeState } from "../../../shared/home";
 
 /**
  * @description HTTP surface of the global folder of the harness

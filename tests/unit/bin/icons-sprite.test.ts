@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createRequire } from "node:module";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { describe, expect, it } from "vitest";
@@ -46,6 +46,15 @@ describe("trimmed icon sprite", () => {
       expect([...scanned.missing]).toEqual([]);
       expect([...kept.missing]).toEqual([]);
       const expected = new Set([...scanned.kept, ...kept.kept, ...icons.scanLibrary(libraryRoot, known)]);
+      // The compiled library escapes the quotes of its templates, which the command does not read.
+      const bundles = join(libraryRoot, "fesm2022");
+      for (const file of readdirSync(bundles).filter((name) => name.endsWith(".mjs"))) {
+        for (const [, name] of readFileSync(join(bundles, file), "utf8").matchAll(
+          /<ngx-decaf-icon\b[^>]*?\sname=\\"([a-z0-9-]+)\\"/g,
+        )) {
+          expect(generated, `${name} of ${file}`).toContain(`id="tabler-${name.replace(/^(?:tabler|ti)-/, "")}"`);
+        }
+      }
       const missing = [...expected].filter((id) => !generated.includes(`id="${id}"`));
       expect(missing).toEqual([]);
       expect(Number(written?.[2])).toBe(expected.size);

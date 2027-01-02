@@ -433,7 +433,7 @@ real servers with the plugin allowlisted, and exercise effects end to end; the
 loader and the bundle context are not mocked.
 
 The per-plugin parity/demo gates complement these tests: `npm run
-parity:transcript`, `npm run parity:contract` and `npm run parity:ui` exercise
+parity:transcript` and `npm run parity:contract` exercise
 all six first-party plugins and write per-plugin evidence under
 `workdocs/parity/evidence/` (`PARITY.md` §4.2). Every plugin must keep its
 fixture entry in `tests/parity/fixtures/plugins.json` accurate when it changes

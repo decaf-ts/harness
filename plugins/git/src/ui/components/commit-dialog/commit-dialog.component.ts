@@ -12,8 +12,9 @@ import {
   DcfTextAreaComponent,
   Dynamic,
   getNgxToast,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import type { GitBranchRow, GitPushCode, GitPushState } from "../../../shared/index";
@@ -35,7 +36,7 @@ type Action = "commit" | "commitPush" | "push";
 @Component({
   selector: "ngx-decaf-harness-git-commit-dialog",
   standalone: true,
-  imports: [TranslatePipe, DcfButtonComponent, DcfCheckboxComponent, DcfIconComponent, DcfTooltipDirective, DcfTextAreaComponent, DcfHarnessModalComponent, DcfHarnessMenuComponent],
+  imports: [TranslatePipe, DcfButtonComponent, DcfCheckboxComponent, DcfIconComponent, DcfTooltipDirective, DcfTextAreaComponent, DcfDialogComponent, DcfHarnessMenuComponent],
   templateUrl: "./commit-dialog.component.html",
   styleUrl: "./commit-dialog.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

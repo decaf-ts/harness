@@ -49,10 +49,11 @@ components:
 - Placing `<app-graph-toolbar>` beside the renderer instead of inside it with the `graphFloatingControls` attribute; the renderer only projects `[graphFloatingControls]` content.
 - Forgetting to load `@decaf-ts/for-angular/diagrams/assets/theme/graph-theme.scss` globally, so the `--gx-*` palette and sizing tokens do not resolve.
 - Expecting the renderer to save or run by itself: its outputs are notifications and the host decides whether to persist.
+- Expecting the inspector dock to be the double-click target: double-click / Enter opens the node details dialog (`ngx-decaf-dialog` with `app-graph-node-view`) without opening the dock. The dock opens automatically only for `graphInspection.open` (e.g. the toolbar retry-from-failed action); closing it from the rail keeps the node selected and opening the node again reopens the dock.
 
 ## Accessibility
 
-**Built in:** The palette is a dialog with labelled searchbox and buttons, the validation banner and run-failure banner use `role="alert"` with live regions, the annotations group is labelled, and canvas shortcuts are served by `GraphKeyboardShortcutsService`.
+**Built in:** The palette is a dialog with labelled searchbox and buttons, the validation banner and run-failure banner use `role="alert"` with live regions, the annotations group is labelled, the right inspector dock starts collapsed, opens automatically when a node is opened for dock inspection (e.g. retry from failed; double-click opens the node details dialog), and can be toggled from `app-graph-canvas-rail`'s inspector control, and canvas shortcuts are served by `GraphKeyboardShortcutsService` (blocked while the dialog is open).
 **You must provide:** translated node and port labels in the manifests, the global graph theme stylesheet, and handlers that persist or run and announce the new status.
 
 ## Internal parts
@@ -60,7 +61,10 @@ components:
 - `app-graph-node-template`, `app-graph-boundary-node-template` and `app-graph-ghost-node-template` are `ng-diagram` node templates registered by the renderer, never placed directly.
 - `ngx-decaf-graph-edge-template` is the edge template registered by the renderer; it only mirrors run state onto the edge.
 - `app-graph-logs-widget` is the docked run console the renderer mounts in its template.
-- `app-graph-node-inspection` is the split-view editor the renderer opens on a node; `app-graph-io-viewer` renders its input and output panes.
+- `app-graph-canvas-rail` is the floating right-side canvas rail (add node, search, sticky note, inspector toggle, assistant); the renderer owns the dock open state and palette glue.
+- `app-graph-canvas-dock` is the floating bottom-left Fit/Zoom control group.
+- Opening a workflow keeps the canvas visually hidden (still measurable) until the load-time auto-arrange settles, so only the final arranged and fitted view paints; it always reveals when the arrange aborts, is superseded, fails, or has unmeasured/no nodes. The Arrange button never hides the canvas.
+- `app-graph-node-inspection` is the split-view editor the renderer shows in the inspector dock when a node is opened for dock inspection; `app-graph-node-view` is the three-column node details view the renderer projects inside `ngx-decaf-dialog` on double-click / Enter; `app-graph-io-viewer` renders their input and output panes, and presents an `error` as a non-closable kit danger `ngx-decaf-alert` (error name as header, message as body, full stack as a wrapped, scrollable, selectable preformatted block projected into the alert).
 
 ## API
 
@@ -74,7 +78,9 @@ Class `GraphRendererComponent` · entry `@decaf-ts/for-angular/diagrams`.
 | Input | Type | Default | Required |
 | --- | --- | --- | --- |
 | `availableNodes` | `GraphNodeManifest[]` | `[]` | no |
+| `canRun` | `boolean` | `true` | no |
 | `graphRoot` | `unknown` | — | yes |
+| `isRunning` | `boolean` | `false` | no |
 | `outputs` | `Record<string, unknown> \| null` | `null` | no |
 | `runError` | `string \| null` | `null` | no |
 | `runFailed` | `boolean` | `false` | no |
@@ -89,6 +95,7 @@ Class `GraphRendererComponent` · entry `@decaf-ts/for-angular/diagrams`.
 | `elementsRemovedEvent` | `void` |
 | `nodeDragEndedEvent` | `void` |
 | `retryRunResultEvent` | `void` |
+| `runWorkflowEvent` | `void` |
 
 ### `app-graph-node-template`
 
@@ -144,6 +151,7 @@ Class `GraphNodeInspectionComponent` · entry `@decaf-ts/for-angular/diagrams` �
 
 | Input | Type | Default | Required |
 | --- | --- | --- | --- |
+| `dockExpanded` | `boolean` | `false` | no |
 | `runState` | `GraphInspectionRunState` | `'idle'` | no |
 | `validationIssues` | `GraphRunValidationIssue[]` | `[]` | no |
 | `workflowInputFields` | `WorkflowInputFieldDefinition[]` | `[]` | no |
@@ -153,6 +161,7 @@ Class `GraphNodeInspectionComponent` · entry `@decaf-ts/for-angular/diagrams` �
 
 | Output | Type |
 | --- | --- |
+| `expandEvent` | `void` |
 | `retryEvent` | `void` |
 
 ### `app-graph-io-viewer`

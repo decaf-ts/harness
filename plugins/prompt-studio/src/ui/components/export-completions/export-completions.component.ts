@@ -28,9 +28,9 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type {
   PromptStudioCompletionFilters,
@@ -65,7 +65,7 @@ export const PROMPT_STUDIO_TABLE_FORMATS: readonly PromptStudioTableFormat[] = [
     CommonModule,
     DcfButtonComponent,
     DcfCheckboxComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./export-completions.component.html",

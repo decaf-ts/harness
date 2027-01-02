@@ -3,7 +3,7 @@ import { SessionEvent } from "../../../../src/shared/session/models";
 import {
   formatTurnDuration,
   projectSessionTurns,
-} from "../../../../src/shared/session/projections";
+} from "../../../../src/shared/session/projections/turns";
 import { describe, it, expect } from "vitest";
 
 const SESSION_ID = "turn-projection-session";

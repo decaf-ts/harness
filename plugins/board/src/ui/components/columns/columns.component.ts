@@ -36,6 +36,8 @@ import {
   DcfRendererComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import {
   DcfHarnessMenuComponent,
@@ -48,8 +50,6 @@ import {
 } from "@decaf-ts/harness-core/ui";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui";
 import {
-  DcfHarnessModalComponent,
-  DcfHarnessModalSectionComponent,
   HARNESS_PAGE_UPDATES,
 } from "@decaf-ts/harness-core/ui/common";
 import type { BoardColumn } from "@decaf-ts/harness-core/ui/common";
@@ -90,8 +90,8 @@ interface OpenRowMenu {
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfHarnessMenuComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfHarnessSettingsCardComponent,
     DcfHarnessSettingsItemComponent,
     DcfHarnessSettingsRowsComponent,

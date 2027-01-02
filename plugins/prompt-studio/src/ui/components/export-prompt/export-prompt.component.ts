@@ -25,9 +25,9 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import type {
   PromptStudioPromptExportFormat,
@@ -64,7 +64,7 @@ export const PROMPT_STUDIO_VARIABLES_MODES: readonly PromptStudioVariablesMode[]
 @Component({
   selector: "ngx-decaf-harness-prompt-studio-export-prompt",
   standalone: true,
-  imports: [CommonModule, DcfButtonComponent, DcfHarnessModalComponent, DcfTranslatePipe],
+  imports: [CommonModule, DcfButtonComponent, DcfDialogComponent, DcfTranslatePipe],
   templateUrl: "./export-prompt.component.html",
   styleUrl: "./export-prompt.component.scss",
   changeDetection: ChangeDetectionStrategy.OnPush,

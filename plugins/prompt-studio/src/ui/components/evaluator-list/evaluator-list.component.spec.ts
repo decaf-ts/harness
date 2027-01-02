@@ -150,7 +150,7 @@ describe("DcfHarnessEvaluatorListComponent", () => {
 
     host
       .querySelector<HTMLButtonElement>(
-        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="dialog-close"] button'
       )!
       .click();
     fixture.detectChanges();

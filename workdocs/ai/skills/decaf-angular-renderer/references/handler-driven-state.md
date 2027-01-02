@@ -19,7 +19,7 @@ rendered COMPONENT). `this` inside `render`/`handleClick` is component, never ha
 - **Never name a static `apply`, `call` or `bind`**: `Function.prototype.apply` collides (TS4114 "needs override").
 Kanban handler uses `sync`.
 - **Render hook only fires for components that carry `handlers`/`events` registries.**
-`bindRegistries` writes resolved callbacks into `target.handlers`/`target.events` and `runRenderHooks` reads them back; component without those members (board, badge are not `DcfBaseDirective`) silently never runs its hook. Give such component `readonly handlers = model<Record<string, UIFunctionLike>>({})` and same for `events`.
+`bindRegistries` writes resolved callbacks into `target.handlers`/`target.events` and `runRenderHooks` reads them back; component without those members (board, badge are not `DcfBaseDirective`) silently never runs its hook. Give such component `readonly handlers = model<Record<string, UIFunctionLike>>({})` and same for `events`. A read-only `input()` registry is read too: the engine unwraps any signal in `readCurrent` and reads an unset `input.required()` as `undefined` so hydration can still set it.
 - **Handler can only write what is writable.** `input()` signals are read-only from outside (engine writes
 them once through `ComponentRef.setInput` in `hydrate`); handler holds instance, not `ComponentRef`. Property handler must drive (`items`, `filter`, `readOnly`, `loading`, `error`, `content`) is a `model()`. Template bindings keep working on a `model()`; with alias use `model(false, { alias: 'readonly' })`.
 - **Need a field's `ComponentRef` and control together? Use the field's OWN render hook**, not an ancestor's.

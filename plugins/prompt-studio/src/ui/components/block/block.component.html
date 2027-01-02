@@ -209,7 +209,7 @@
     </div>
   }
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="renameOpen()"
     [title]="'harness.promptStudio.block.renameTitle' | translate"
     size="small"
@@ -227,7 +227,7 @@
         ></ngx-decaf-input>
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -245,9 +245,9 @@
         (clickEvent)="saveRename()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="deleteOpen()"
     [title]="'harness.promptStudio.block.deleteTitle' | translate: { name: blockLabel() }"
     size="small"
@@ -261,7 +261,7 @@
         </p>
       </div>
     }
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -279,5 +279,5 @@
         (clickEvent)="confirmDelete()"
       ></ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 </div>

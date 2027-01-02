@@ -315,14 +315,14 @@
 </div>
 
 @if (!panelMode() && editOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="editOpen"
     [title]="editTitle()"
     size="small"
     (closeEvent)="closeEdit()"
     data-testid="checks-edit"
   >
-    <ngx-decaf-harness-modal-section>
+    <ngx-decaf-dialog-section>
       <div [class]="theme.modalBody" (keydown.enter)="saveEdit()">
         @if (editMode() === "check") {
           <div [class]="theme.field">
@@ -416,8 +416,8 @@
           <p [class]="theme.fieldError" role="alert" data-testid="checks-edit-conflict">{{ conflict }}</p>
         }
       </div>
-    </ngx-decaf-harness-modal-section>
-    <div dcfModalFooter>
+    </ngx-decaf-dialog-section>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -439,18 +439,18 @@
         {{ "harness.workspaces.checks.save" | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }
 
 @if (!panelMode() && suggestOpen()) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="suggestOpen"
     [title]="'harness.workspaces.checks.suggestTitle' | translate"
     size="default"
     (closeEvent)="closeSuggest()"
     data-testid="checks-suggest"
   >
-    <ngx-decaf-harness-modal-section>
+    <ngx-decaf-dialog-section>
       @if (suggestion(); as result) {
         <div [class]="theme.modalBody">
           @if (hasSuggestion(result)) {
@@ -492,8 +492,8 @@
           }
         </div>
       }
-    </ngx-decaf-harness-modal-section>
-    <div dcfModalFooter>
+    </ngx-decaf-dialog-section>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -517,7 +517,7 @@
         </ngx-decaf-button>
       }
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 }
 
 <ngx-decaf-harness-settings-preview
@@ -531,20 +531,20 @@
 ></ngx-decaf-harness-settings-preview>
 
 @if (approval.prompt(); as prompt) {
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [open]="true"
     [title]="'harness.workspaces.checks.approvalTitle' | translate"
     size="small"
     data-testid="checks-approval-modal"
     (closeEvent)="cancelApproval()"
   >
-    <ngx-decaf-harness-modal-section>
+    <ngx-decaf-dialog-section>
       <ngx-decaf-harness-approval-question
         [prompt]="prompt"
         testId="checks-approval"
         (submitEvent)="approval.submit($event)"
         (cancelEvent)="cancelApproval()"
       ></ngx-decaf-harness-approval-question>
-    </ngx-decaf-harness-modal-section>
-  </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog-section>
+  </ngx-decaf-dialog>
 }

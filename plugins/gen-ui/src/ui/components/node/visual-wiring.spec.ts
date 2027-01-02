@@ -7,7 +7,7 @@ import { provideGenui } from '../../helpers/genui.config';
 import { GenuiPanelService } from '../../services/genui-panel.service';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { type GenuiRenderContext } from '../../helpers/render-context';
-import { type GenuiSpec } from '../../helpers/types';
+import { type GenuiSpec } from '../../helpers/types/spec';
 import { DcfHarnessGenUiBlockComponent } from '../block/block.component';
 import { DcfHarnessGenUiPanelDockComponent } from '../panel-dock/panel-dock.component';
 

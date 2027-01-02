@@ -7631,184 +7631,6 @@
     },
     "internal": false
   },
-  "ngx-decaf-harness-modal": {
-    "class": "DcfHarnessModalComponent",
-    "entry": "core",
-    "file": "plugins/core/src/ui/components/harness-modal/harness-modal.component.ts",
-    "inputs": {
-      "backdropBlur": {
-        "type": "boolean",
-        "default": "true",
-        "required": false
-      },
-      "bodySize": {
-        "type": "\"default\" | \"blank\"",
-        "default": "\"default\"",
-        "required": false
-      },
-      "className": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "closeDisabled": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "closeLabel": {
-        "type": "string | undefined",
-        "default": "undefined",
-        "required": false
-      },
-      "closeOnEscape": {
-        "type": "boolean",
-        "default": "true",
-        "required": false
-      },
-      "collapseLabel": {
-        "type": "string | undefined",
-        "default": "undefined",
-        "required": false
-      },
-      "contentClassName": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "description": {
-        "type": "string | undefined",
-        "default": "undefined",
-        "required": false
-      },
-      "enableDarkMode": {
-        "type": "boolean",
-        "default": "true",
-        "required": false
-      },
-      "expandLabel": {
-        "type": "string | undefined",
-        "default": "undefined",
-        "required": false
-      },
-      "fullscreenToggle": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "headless": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "locale": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "maxHeight": {
-        "type": "\"inherit\" | \"auto\"",
-        "default": "\"inherit\"",
-        "required": false
-      },
-      "open": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "refreshing": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "resizable": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "shortcutModal": {
-        "type": "string | undefined",
-        "default": "undefined",
-        "required": false
-      },
-      "size": {
-        "type": "HarnessModalSize",
-        "default": "\"default\"",
-        "required": false
-      },
-      "title": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "titleClassName": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "uid": {
-        "type": "string",
-        "default": "`dcf-harness-modal-${generateRandomValue()}`",
-        "required": false
-      }
-    },
-    "outputs": {
-      "closeEvent": {
-        "type": "void"
-      },
-      "localeChange": {
-        "type": "string"
-      },
-      "openChange": {
-        "type": "boolean"
-      },
-      "refreshingChange": {
-        "type": "boolean"
-      }
-    },
-    "internal": false
-  },
-  "ngx-decaf-harness-modal-section": {
-    "class": "DcfHarnessModalSectionComponent",
-    "entry": "core",
-    "file": "plugins/core/src/ui/components/harness-modal-section/harness-modal-section.component.ts",
-    "inputs": {
-      "className": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "enableDarkMode": {
-        "type": "boolean",
-        "default": "true",
-        "required": false
-      },
-      "locale": {
-        "type": "string",
-        "default": "\"\"",
-        "required": false
-      },
-      "refreshing": {
-        "type": "boolean",
-        "default": "false",
-        "required": false
-      },
-      "uid": {
-        "type": "string",
-        "default": "`dcf-harness-modal-section-${generateRandomValue()}`",
-        "required": false
-      }
-    },
-    "outputs": {
-      "localeChange": {
-        "type": "string"
-      },
-      "refreshingChange": {
-        "type": "boolean"
-      }
-    },
-    "internal": false
-  },
   "ngx-decaf-harness-new-workspace-dialog": {
     "class": "DcfHarnessNewWorkspaceDialogComponent",
     "entry": "workspaces",
@@ -14188,6 +14010,14 @@
         "type": "void"
       }
     },
+    "internal": true
+  },
+  "ngx-decaf-harness-workspaces-first": {
+    "class": "DcfHarnessWorkspacesFirstComponent",
+    "entry": "workspaces",
+    "file": "plugins/workspaces/src/ui/components/first/first.component.ts",
+    "inputs": {},
+    "outputs": {},
     "internal": true
   },
   "ngx-decaf-harness-workspaces-folder": {

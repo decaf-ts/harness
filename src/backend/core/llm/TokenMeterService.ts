@@ -5,14 +5,16 @@ import { asHarnessError, HarnessError } from "../../../shared/errors";
 import { EventBus, SESSION_EVENT_CHANNEL } from "../events/EventBus";
 import type { SessionEvent } from "../../../shared/session/models";
 import { SessionLogService } from "../session/SessionLogService";
+import type {
+  SessionPressureProjection,
+  TokenMeasurement,
+  TokenMeterRequestHeader,
+} from "../../../shared/session/projections/interfaces";
 import {
   SessionProjectionFold,
   estimateMessage as estimateMessageTokens,
   resolveContextWindow,
-  type SessionPressureProjection,
-  type TokenMeasurement,
-  type TokenMeterRequestHeader,
-} from "../../../shared/session/projections";
+} from "../../../shared/session/projections/tokens";
 import type { LlmMessage } from "../../../shared/session/models";
 
 export interface TokenMeterDependencies {

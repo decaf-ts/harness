@@ -16,8 +16,10 @@ import {
   DcfSpinnerComponent,
   DcfTranslatePipe,
   Dynamic,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent, DcfHarnessModalSectionComponent } from "@decaf-ts/harness-core/ui/common";
+
 import { DcfHarnessWorkspacesListStore } from "../../services/session-list.store";
 import type { IHarnessSessionDeleteRequest } from "../../services/session-list.store";
 import { harnessWorkspacesDeleteDialogTheme } from "./theme";
@@ -34,8 +36,8 @@ import type { IHarnessWorkspacesDeleteDialogTheme } from "./theme";
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
   ],
@@ -90,7 +92,7 @@ export class DcfHarnessWorkspacesDeleteDialogComponent {
       this.busyFocus = null;
       return;
     }
-    // On opening the modal puts the focus on Cancel through `data-modal-autofocus`.
+    // On opening the modal puts the focus on Cancel through `data-dialog-autofocus`.
     if (!previous) return;
     if (request !== previous) {
       this.busyFocus = null;

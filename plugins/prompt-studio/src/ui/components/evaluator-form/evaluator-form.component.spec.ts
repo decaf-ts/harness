@@ -425,7 +425,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     type("name", "Changed");
     host
       .querySelector<HTMLButtonElement>(
-        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="dialog-close"] button'
       )!
       .click();
     fixture.detectChanges();
@@ -458,14 +458,14 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     type("name", "Changed");
     host
       .querySelector<HTMLButtonElement>(
-        '[data-testid="prompt-studio-evaluator-form"] [data-testid="modal-close"] button'
+        '[data-testid="prompt-studio-evaluator-form"] [data-testid="dialog-close"] button'
       )!
       .click();
     fixture.detectChanges();
     expect(discardDialog()).not.toBeNull();
     host
       .querySelector<HTMLButtonElement>(
-        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-close"] button'
+        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="dialog-close"] button'
       )!
       .click();
     fixture.detectChanges();
@@ -482,7 +482,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     expect(discardDialog()).not.toBeNull();
     host
       .querySelector<HTMLButtonElement>(
-        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-close"] button'
+        '[data-testid="prompt-studio-evaluator-discard"] [data-testid="dialog-close"] button'
       )!
       .click();
     fixture.detectChanges();
@@ -538,7 +538,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     fixture.detectChanges();
     expect(
       host
-        .querySelector('[data-testid="prompt-studio-evaluator-discard"] [data-testid="modal-header"] h2')
+        .querySelector('[data-testid="prompt-studio-evaluator-discard"] [data-testid="dialog-header"] h2')
         ?.textContent?.trim()
     ).toBe("Discard changes?");
     keepEditing().click();
@@ -551,7 +551,7 @@ describe("DcfHarnessEvaluatorFormComponent", () => {
     fixture.detectChanges();
     expect(
       host
-        .querySelector('[data-testid="prompt-studio-evaluator-delete-dialog"] [data-testid="modal-header"] h2')
+        .querySelector('[data-testid="prompt-studio-evaluator-delete-dialog"] [data-testid="dialog-header"] h2')
         ?.textContent?.trim()
     ).toBe("Delete evaluator");
   });

@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   (openChange)="open.set($event)"
   [title]="'harness.commands.feedback.title' | translate"
@@ -20,7 +20,7 @@
           [attr.aria-pressed]="item === category() ? 'true' : 'false'"
           [disabled]="busy()"
           [attr.data-testid]="'harness-feedback-category-' + item"
-          [attr.data-modal-autofocus]="first ? '' : null"
+          [attr.data-dialog-autofocus]="first ? '' : null"
           (click)="toggleCategory(item)"
         >
           {{ 'harness.commands.feedback.category.' + item | translate }}
@@ -37,7 +37,7 @@
       (inputEvent)="handleDescription($event.value)"
     />
   </div>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       color="primary"
@@ -58,4 +58,4 @@
       }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

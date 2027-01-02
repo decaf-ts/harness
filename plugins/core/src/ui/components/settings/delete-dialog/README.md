@@ -1,7 +1,7 @@
 # delete-dialog
 
 `DcfHarnessSettingsDeleteDialogComponent` (`ngx-decaf-harness-settings-delete-dialog`): the question before an item of a settings
-list is deleted, in `ngx-decaf-harness-modal`. It only asks: the list deletes on `confirmEvent` and closes it.
+list is deleted, in `ngx-decaf-dialog`. It only asks: the list deletes on `confirmEvent` and closes it.
 
 ```html
 <ngx-decaf-harness-settings-delete-dialog

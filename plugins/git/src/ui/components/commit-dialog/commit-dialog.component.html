@@ -1,5 +1,5 @@
 @let t = theme;
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="open()"
   (openChange)="handleOpen($event)"
   (closeEvent)="close()"
@@ -116,7 +116,7 @@
     }
   </div>
 
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       color="default"
@@ -154,7 +154,7 @@
       <span [class]="t.hint" aria-hidden="true">Ctrl+⏎</span>
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
 <ngx-decaf-harness-menu
   [open]="branchOpen()"

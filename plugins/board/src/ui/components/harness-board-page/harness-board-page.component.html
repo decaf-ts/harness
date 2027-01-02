@@ -1402,7 +1402,7 @@
     </div>
   }
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="linksOpen"
     [title]="'harness.board.links.title' | translate"
     size="small"
@@ -1438,7 +1438,7 @@
         <p [class]="theme.routeError" role="alert" data-testid="board-links-error">{{ linksError() }}</p>
       }
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -1460,7 +1460,7 @@
         {{ "harness.board.links.bring" | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   <ngx-decaf-harness-board-new-task
     [(open)]="creating"
@@ -1470,7 +1470,7 @@
     (createdEvent)="onCreated()"
   ></ngx-decaf-harness-board-new-task>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="changesOpen"
     [title]="'harness.board.changes.title' | translate"
     (closeEvent)="closeChanges()"
@@ -1492,7 +1492,7 @@
         (inputEvent)="changesText.set(textOf($event))"
       ></ngx-decaf-text-area>
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -1514,9 +1514,9 @@
         {{ "harness.board.action.send" | translate }}
       </ngx-decaf-button>
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="conversationOpen"
     [title]="'harness.board.action.conversation' | translate"
     size="large"
@@ -1535,9 +1535,9 @@
     } @else if (conversationEntry()) {
       <ngx-decaf-spinner name="crescent" color="primary"></ngx-decaf-spinner>
     }
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
-  <ngx-decaf-harness-modal
+  <ngx-decaf-dialog
     [(open)]="checksOpen"
     [title]="'harness.board.checks.title' | translate"
     size="default"
@@ -1605,7 +1605,7 @@
         }
       }
     </div>
-    <div dcfModalFooter>
+    <div dcfDialogFooter>
       <ngx-decaf-button
         type="button"
         fill="outline"
@@ -1627,7 +1627,7 @@
         </ngx-decaf-button>
       }
     </div>
-  </ngx-decaf-harness-modal>
+  </ngx-decaf-dialog>
 
   <ngx-decaf-harness-settings-preview
     [open]="checkLogOpen()"

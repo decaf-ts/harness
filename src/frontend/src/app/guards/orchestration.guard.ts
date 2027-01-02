@@ -27,8 +27,8 @@ export const orchestrationGuard: CanActivateFn = async () => {
 /**
  * @description Leads the bare orchestration entry to the workspace of the page
  * @summary Waits for the first list of plugins and leads to Home while the board plugin is off, then to the last
- * workspace opened, else the first workspace of the server, else Home.
- * @returns {Promise<true | UrlTree>} the address of `/orchestration/<workspaceId>`, or Home.
+ * workspace opened, else the first workspace of the server; with none the entry itself opens.
+ * @returns {Promise<true | UrlTree>} the address of `/orchestration/<workspaceId>`, `true` with no workspace, or Home.
  */
 export const orchestrationEntryGuard: CanActivateFn = async () => {
   const router = inject(Router);
@@ -43,9 +43,10 @@ export const orchestrationEntryGuard: CanActivateFn = async () => {
       const workspaces = await firstValueFrom(api.workspaces());
       workspaceId = workspaces[0]?.workspaceId ?? null;
     } catch {
-      workspaceId = null;
+      return router.createUrlTree(["/home"]);
     }
   }
-  if (!workspaceId) return router.createUrlTree(["/home"]);
+  // No workspace yet: the entry draws the first-workspace screen.
+  if (!workspaceId) return true;
   return router.createUrlTree(["/orchestration", workspaceId]);
 };

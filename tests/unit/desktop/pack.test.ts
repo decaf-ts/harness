@@ -77,7 +77,7 @@ function fixtureLock(version: string, pluginVersion: string): unknown {
         workspaces: ["harness-plugin-sdk", "plugins/*"],
         dependencies: {
           "@anthropic-ai/claude-agent-sdk": "0.3.358",
-          "@decaf-ts/for-os": "^1.2.0",
+          "@decaf-ts/for-os": "^1.2.1-0",
           "node-pty": "1.2.0-beta.19",
         },
       },

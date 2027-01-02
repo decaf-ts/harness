@@ -6,8 +6,9 @@
  * saying so. The rules live in {@link DcfHarnessOnboardingAccountService}; the window draws the
  * title, the text, the buttons (Finish, Skip) and the status line.
  */
-import { ChangeDetectionStrategy, Component, inject } from "@angular/core";
+import { ChangeDetectionStrategy, Component, inject, signal } from "@angular/core";
 import {
+  DcfButtonComponent,
   DcfFieldErrorComponent,
   DcfInputFieldComponent,
   DcfLabelComponent,
@@ -35,6 +36,7 @@ import type { IOnboardingAccountTheme } from "./theme";
   standalone: true,
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    DcfButtonComponent,
     DcfFieldErrorComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
@@ -48,6 +50,9 @@ export class DcfHarnessOnboardingAccountComponent {
   /** Theme slots of the step content. */
   readonly theme: IOnboardingAccountTheme = onboardingAccountTheme;
   protected readonly service = inject(OnboardingStepScope).get(DcfHarnessOnboardingAccountService);
+
+  /** Whether the last copy of the created token worked. */
+  protected readonly copied = signal(false);
 
   /** Ids of the fields, shared with their labels. */
   readonly usernameId = `dcf-harness-onboarding-account-username-${generateRandomValue()}`;
@@ -86,5 +91,21 @@ export class DcfHarnessOnboardingAccountComponent {
    */
   handleConfirmInput(value: unknown): void {
     this.service.setConfirm((value ?? "").toString());
+  }
+
+  /**
+   * @description Copy the token of the account just created to the clipboard
+   * @return {Promise<void>} resolves after the copy attempt.
+   * @method
+   */
+  async copyToken(): Promise<void> {
+    const token = this.service.createdToken();
+    if (!token) return;
+    try {
+      await navigator.clipboard.writeText(token);
+      this.copied.set(true);
+    } catch {
+      this.copied.set(false);
+    }
   }
 }

@@ -642,8 +642,8 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     await choose("lint", "log");
     await until(() => expect(byId("checks-log")).not.toBeNull());
     expect(byId("checks-log")!.textContent).toBe("line one\nline two\n");
-    expect(text(byId("modal-header"))).toContain("Log of lint");
-    expect(text(byId("modal-header"))).toContain("npm run lint");
+    expect(text(byId("dialog-header"))).toContain("Log of lint");
+    expect(text(byId("dialog-header"))).toContain("npm run lint");
     click(byId("checks-log-close"));
     await until(() => expect(byId("checks-log")).toBeNull());
 
@@ -651,7 +651,7 @@ describe("DcfHarnessWorkspacesChecksComponent", () => {
     await choose("lint", "log");
     await until(() => expect(byId("checks-log")).not.toBeNull());
     expect(byId("checks-log")!.textContent).toBe("tail only");
-    expect(text(byId("modal-header"))).toContain("The beginning was cut: only the last part is kept.");
+    expect(text(byId("dialog-header"))).toContain("The beginning was cut: only the last part is kept.");
     click(byId("checks-log-close"));
     await until(() => expect(byId("checks-log")).toBeNull());
 

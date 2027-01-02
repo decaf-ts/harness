@@ -1,4 +1,30 @@
 <div [class]="theme.content" data-testid="onboarding-account">
+  @if (service.createdToken(); as token) {
+    <div [class]="theme.tokenPanel" data-testid="onboarding-account-token-panel">
+      <p [class]="theme.tokenTitle">{{ "onboarding.account.tokenTitle" | translate }}</p>
+      <code [class]="theme.tokenValue" data-testid="onboarding-account-token-value">{{
+        token
+      }}</code>
+      <p [class]="theme.tokenHint">{{ "onboarding.account.tokenHint" | translate }}</p>
+      <div [class]="theme.tokenActions">
+        <ngx-decaf-button
+          type="button"
+          fill="clear"
+          color="default"
+          [className]="theme.button"
+          data-testid="onboarding-account-token-copy"
+          (clickEvent)="copyToken()"
+        >
+          {{ "onboarding.account.copy" | translate }}
+        </ngx-decaf-button>
+        @if (copied()) {
+          <span [class]="theme.copied" role="status" data-testid="onboarding-account-token-copied">
+            {{ "onboarding.account.copied" | translate }}
+          </span>
+        }
+      </div>
+    </div>
+  }
   @if (service.existing()) {
     <p [class]="theme.exists" data-testid="onboarding-account-exists">
       {{ "onboarding.account.exists" | translate: { username: service.existingUsername() } }}

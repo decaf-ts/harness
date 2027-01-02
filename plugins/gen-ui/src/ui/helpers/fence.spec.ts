@@ -9,7 +9,7 @@ import {
   splitGenuiFences,
   wrapSingleComponentRoot,
 } from './fence';
-import type { GenuiSpec } from './types';
+import type { GenuiSpec } from './types/spec';
 
 const CALLOUT_SPEC: GenuiSpec = {
   items: [{ type: 'callout', tone: 'info', title: 'Heads up', content: 'Pipeline is green.' }],

@@ -252,9 +252,6 @@ export {
 } from "./attachments/image-normalize";
 export type { NormalizeImageOptions } from "./attachments/image-normalize";
 export { HARNESS_MERMAID_RENDERER } from "./components/harness-file-preview/mermaid-renderer.token";
-export { DcfHarnessModalSectionComponent } from "./components/harness-modal-section/harness-modal-section.component";
-export { DcfHarnessModalComponent } from "./components/harness-modal/harness-modal.component";
-export { resetModalLayers } from "./components/harness-modal/modal-layer-stack";
 export { ShellResizeHandleComponent } from "./components/harness-resize-handle/resize-handle.component";
 export { shellResizeBorder, shellResizeHandleTheme } from "./components/harness-resize-handle/theme";
 export type { IShellResizeHandleTheme, ShellResizeEdge } from "./components/harness-resize-handle/theme";

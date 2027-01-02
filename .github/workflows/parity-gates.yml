@@ -1,10 +1,12 @@
 name: harness parity + demo gates
 
-# Phase-8 (SAA-2210) parity/demo CI gate.
+# Phase-8 (SAA-2210) parity/demo CI gate plus the whole screen test suite.
 #
-# Runs the per-plugin transcript-parity, REST/SSE-contract and SAA-2188-grade
-# screenshot gates and uploads one evidence artifact per plugin. The workflow
-# works in two checkout shapes:
+# Ensures the Angular builder exists and builds the Angular client (proving the
+# production client compiles), then runs the per-plugin transcript-parity and
+# REST/SSE-contract gates (evidence uploaded per plugin) and the Angular screen
+# suite (`npm run test:frontend`).
+# The workflow works in two checkout shapes:
 #   * the decaf-ts umbrella (harness/ is a submodule with sibling modules), or
 #   * the standalone harness repo (siblings are cloned/built on demand).
 on:
@@ -35,9 +37,6 @@ jobs:
   parity:
     runs-on: ubuntu-latest
     timeout-minutes: 75
-    env:
-      HARNESS_FIXTURE_PORT: "4280"
-      PARITY_CAPTURE_RUN: "1"
 
     steps:
       - name: Checkout
@@ -61,10 +60,6 @@ jobs:
       - name: Install harness dependencies
         working-directory: ${{ env.HARNESS_DIR }}
         run: npm ci
-
-      - name: Install Playwright Chromium
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: npx playwright install --with-deps chromium
 
       - name: Build plugin packages
         working-directory: ${{ env.HARNESS_DIR }}
@@ -169,29 +164,9 @@ jobs:
         working-directory: ${{ env.HARNESS_DIR }}
         run: npm run parity:contract
 
-      - name: UI capture run 1
+      - name: Screen suite
         working-directory: ${{ env.HARNESS_DIR }}
-        run: PARITY_CAPTURE_RUN=1 npm run parity:ui:capture
-
-      - name: Validate UI capture run 1
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: PARITY_CAPTURE_RUN=1 npm run parity:ui:validate
-
-      - name: UI capture run 2 (repeatability)
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: PARITY_CAPTURE_RUN=2 npm run parity:ui:capture
-
-      - name: Validate UI capture run 2
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: PARITY_CAPTURE_RUN=2 npm run parity:ui:validate
-
-      - name: Negative proof (deliberate regression is caught)
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: npm run parity:ui:negative
-
-      - name: Repeat-run proof (two clean runs agree)
-        working-directory: ${{ env.HARNESS_DIR }}
-        run: npm run parity:ui:repeat
+        run: npm run test:frontend
 
       - name: Upload per-plugin parity evidence
         if: always()

@@ -14,9 +14,7 @@ const LONG_FILES = [
   "plugins/core/src/ui/api/types.ts",
   "plugins/creator/src/backend/console/CreatorPipelineService.ts",
   "plugins/files/src/ui/components/tab/tab.component.ts",
-  "plugins/gen-ui/src/shared/genui/guard.ts",
   "plugins/gen-ui/src/ui/components/node/node.component.ts",
-  "plugins/gen-ui/src/ui/helpers/types.ts",
   // The two git files were written while the rule arrived.
   "plugins/git/src/backend/services/GitRepositoryService.ts",
   "plugins/git/src/ui/components/changes/changes.component.ts",
@@ -27,11 +25,9 @@ const LONG_FILES = [
   "plugins/workspaces/src/ui/services/session-list.store.ts",
   "src/backend/core/agent/AgentLoopService.ts",
   "src/backend/core/agentic/AgenticRunService.ts",
-  "src/backend/core/home/harnessHome.ts",
   "src/backend/core/llm/LlmService.ts",
   "src/backend/core/schedule/ScheduleService.ts",
   "src/backend/core/session/SessionLogService.ts",
-  "src/backend/core/session/SessionQueryService.ts",
   "src/backend/core/studio/AgentProfileService.ts",
   "src/backend/core/workflow/WorkflowService.ts",
   "src/backend/core/workspace/WorkspaceRegistry.ts",
@@ -39,7 +35,6 @@ const LONG_FILES = [
   "src/backend/server/bootstrap.ts",
   "src/backend/server/services/SessionsApiService.ts",
   "src/frontend/src/app/services/harness-api.client.ts",
-  "src/shared/session/projections.ts",
   // Files that came with the teams branch over the limit when the rule arrived.
   "plugins/board/src/ui/components/harness-board-page/harness-board-page.component.ts",
   "plugins/git/src/backend/services/GitTaskDeliveryService.ts",
@@ -50,8 +45,6 @@ const LONG_FILES = [
   "src/backend/core/hierarchy/AgentHierarchyService.ts",
   "src/backend/core/task/TaskFlowService.ts",
   "src/backend/core/task/TaskService.ts",
-  "src/backend/core/task/checks/TaskChecksService.ts",
-  "src/backend/core/workflow/WorkflowTriggerService.ts",
   "src/backend/core/workflow/executor.ts",
   "src/backend/server/services/BudgetService.ts",
 ];

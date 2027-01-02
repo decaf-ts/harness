@@ -248,6 +248,28 @@ describe("DcfHarnessGitBranchComponent", () => {
     await until(() => expect(one("git-branch-popover")).toBeUndefined());
   });
 
+  it("focuses the name field of the create branch and create worktree dialogs", async () => {
+    await mount();
+    document.body.appendChild(root());
+    try {
+      press("git-branch-trigger");
+      press("git-branch-create");
+      await until(() => expect(one("git-create-branch-dialog")).toBeTruthy());
+      const branchInput = one("git-branch-name-input").querySelector("input");
+      await until(() => expect(document.activeElement).toBe(branchInput));
+      press("git-create-branch-cancel");
+      await until(() => expect(one("git-create-branch-dialog")).toBeUndefined());
+
+      press("git-branch-trigger");
+      press("git-branch-worktree-create");
+      await until(() => expect(one("git-create-worktree-dialog")).toBeTruthy());
+      const worktreeInput = one("git-worktree-name-input").querySelector("input");
+      await until(() => expect(document.activeElement).toBe(worktreeInput));
+    } finally {
+      root().remove();
+    }
+  });
+
   it("C34 creates a branch, refuses an invalid name and closes the form on Escape", async () => {
     await mount();
     press("git-branch-trigger");
@@ -384,12 +406,12 @@ describe("DcfHarnessGitBranchComponent", () => {
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
     escape();
     expect(one("git-graph-dialog")).toBeTruthy();
-    press("modal-close");
+    press("dialog-close");
     expect(one("git-graph-dialog")).toBeUndefined();
   });
 
   function scrollGraphToBottom(): void {
-    const body = one("modal-body")!;
+    const body = one("dialog-body")!;
     Object.defineProperty(body, "scrollHeight", { value: 400, configurable: true });
     Object.defineProperty(body, "clientHeight", { value: 200, configurable: true });
     Object.defineProperty(body, "scrollTop", { value: 300, writable: true, configurable: true });
@@ -652,7 +674,7 @@ describe("DcfHarnessGitBranchComponent", () => {
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
     await until(() => expect(all("git-graph-row")).toHaveLength(1));
     expect(one("git-graph-more")).toBeUndefined();
-    expect(one("modal-footer")).toBeUndefined();
+    expect(one("dialog-footer")).toBeUndefined();
     scrollGraphToBottom();
     await until(() => expect(transport.graph).toHaveBeenLastCalledWith("w1", 101));
   });
@@ -710,6 +732,6 @@ describe("DcfHarnessGitBranchComponent", () => {
     await until(() => expect(one("git-graph-dialog")).toBeTruthy());
     await until(() => expect(all("git-graph-row")).toHaveLength(1));
     expect(one("git-graph-more")).toBeUndefined();
-    expect(one("modal-footer")).toBeUndefined();
+    expect(one("dialog-footer")).toBeUndefined();
   });
 });

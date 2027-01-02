@@ -273,7 +273,7 @@ describe('HarnessFilePreviewComponent', () => {
       expect(rows[1]?.style.paddingInlineStart).toBe('calc(1.25rem)');
       expect(rows[2]?.style.paddingInlineStart).toBe('calc(2.75rem)');
       const scroll = vi.fn();
-      Element.prototype.scrollIntoView = scroll;
+      root.querySelector<HTMLElement>('[data-slug="deep"]')!.scrollIntoView = scroll;
       rows[2]!.click();
       await new Promise((resolve) => setTimeout(resolve));
       expect(scroll).toHaveBeenCalledWith({ block: 'start', behavior: 'smooth' });

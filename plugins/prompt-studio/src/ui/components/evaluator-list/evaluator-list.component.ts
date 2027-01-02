@@ -36,11 +36,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
   DcfHarnessChatCodeBlockComponent,
-  DcfHarnessModalComponent,
   HarnessInnerAriaDirective,
 } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
@@ -99,7 +99,7 @@ function toggleValue(event: unknown): boolean {
     DcfCheckboxComponent,
     DcfHarnessChatCodeBlockComponent,
     DcfHarnessEvaluatorFormComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfIconComponent,
     DcfTooltipDirective,
     DcfTranslatePipe,

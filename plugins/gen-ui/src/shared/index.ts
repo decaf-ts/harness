@@ -5,7 +5,23 @@ export * from "./fence-language";
 export * from "./fence-repair";
 export * from "./fence-resolve";
 export * from "./panel-merge";
-export * from "./genui/guard";
+export { GENUI_NODE_TYPES } from "./genui/guard/constants";
+export type { GenuiValidation, GenuiProcessResult } from "./genui/guard/interfaces";
+export { repairGenuiSpec } from "./genui/guard/repair-node";
+export {
+  countGenuiNodes,
+  countDeclaredGenuiNodes,
+  countRenderedNativeGenuiNodes,
+  validateGenuiChartSemantics,
+} from "./genui/guard/count";
+export { validateCanonicalGenuiSpec, validateGenuiSpec } from "./genui/guard/validate";
+export {
+  processGenuiSpec,
+  isIntentionalBudgetCut,
+  isRenderableProcess,
+  heldProgressErrors,
+  partialRepairGenuiSpec,
+} from "./genui/guard/process";
 export * from "./genui/parse-partial";
 export * from "./genui/spec";
 export * from "./genui/runtime/index";

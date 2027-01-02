@@ -1,9 +1,6 @@
 import { Logging } from "@decaf-ts/logging";
-import {
-  isRenderableProcess,
-  processGenuiSpec,
-  type GenuiProcessResult,
-} from "../../shared/genui/guard";
+import { isRenderableProcess, processGenuiSpec } from "../../shared/genui/guard/process";
+import type { GenuiProcessResult } from "../../shared/genui/guard/interfaces";
 import type { GenuiSpec } from "../../shared/genui/spec";
 import { completeFenceJson } from "../../shared/fence-repair";
 import { droppedNodeFailure } from "./genui-diagnostic";

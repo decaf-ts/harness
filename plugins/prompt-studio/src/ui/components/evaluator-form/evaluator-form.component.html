@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="titleText()"
   size="default"
@@ -558,7 +558,7 @@
     }
   </div>
 
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     @if (editing()) {
       <ngx-decaf-button
         type="button"
@@ -590,9 +590,9 @@
       (clickEvent)="handleSave()"
     ></ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="discardOpen"
   [title]="'harness.promptStudio.evaluators.discardTitle' | translate"
   size="small"
@@ -602,7 +602,7 @@
   <p [class]="resolvedTheme().confirm">
     {{ "harness.promptStudio.evaluators.discardText" | translate }}
   </p>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -620,9 +620,9 @@
       (clickEvent)="confirmDiscard()"
     ></ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="deleteOpen"
   [title]="'harness.promptStudio.evaluators.deleteTitle' | translate"
   size="small"
@@ -631,7 +631,7 @@
   <p [class]="resolvedTheme().confirm">
     {{ "harness.promptStudio.evaluators.deleteText" | translate }}
   </p>
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -649,4 +649,4 @@
       (clickEvent)="confirmDelete()"
     ></ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

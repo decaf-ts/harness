@@ -57,15 +57,13 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import { filter } from "rxjs";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
-import {
-  DcfHarnessModalComponent,
-  HarnessInnerAriaDirective,
-} from "@decaf-ts/harness-core/ui/common";
+import { HarnessInnerAriaDirective } from "@decaf-ts/harness-core/ui/common";
 import { HARNESS_UPDATES } from "@decaf-ts/harness-core/ui/shell";
 import { PROMPT_STUDIO_UPDATES } from "../../../shared/constants";
 import type { IPromptStudioVariableChange } from "../variable-popover/variable-popover.component";
@@ -163,7 +161,7 @@ import {
     DcfHarnessPromptStudioDashboardComponent,
     DcfHarnessPromptStudioExportCompletionsComponent,
     DcfHarnessPromptStudioExportPromptComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessPromptStudioDatasetComponent,
     DcfHarnessPromptStudioPreviewComponent,
     HarnessInnerAriaDirective,

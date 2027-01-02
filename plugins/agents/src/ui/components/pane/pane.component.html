@@ -127,14 +127,14 @@
       (confirmEvent)="confirmDelete()"
     />
 
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [(open)]="pauseOpen"
       [title]="'agents.pause.title' | translate"
       [description]="'agents.pause.text' | translate"
       size="small"
       data-testid="agents-pause-modal"
     >
-      <ngx-decaf-harness-modal-section>
+      <ngx-decaf-dialog-section>
         <div [class]="resolvedTheme().field">
           <ngx-decaf-label [for]="uid() + '-pause-reason'" label="agents.pause.reason"></ngx-decaf-label>
           <ngx-decaf-input
@@ -150,8 +150,8 @@
             (keydown.enter)="confirmPause()"
           ></ngx-decaf-input>
         </div>
-      </ngx-decaf-harness-modal-section>
-      <div dcfModalFooter>
+      </ngx-decaf-dialog-section>
+      <div dcfDialogFooter>
         <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-pause-cancel" (clickEvent)="cancelPause()">
           {{ "agents.action.cancel" | translate }}
         </ngx-decaf-button>
@@ -159,7 +159,7 @@
           {{ "agents.pause.action" | translate }}
         </ngx-decaf-button>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   }
 }
 

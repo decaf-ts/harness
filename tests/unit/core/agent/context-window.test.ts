@@ -8,7 +8,7 @@ import { TokenMeterService } from "../../../../src/backend/core/llm/TokenMeterSe
 import { BasicCompactionService } from "../../../../src/backend/core/session/BasicCompactionService";
 import { SessionLogService } from "../../../../src/backend/core/session/SessionLogService";
 import { ToolRegistry } from "../../../../src/backend/core/tools/ToolRegistry";
-import { SessionProjectionFold, resolveContextWindow } from "../../../../src/shared/session/projections";
+import { SessionProjectionFold, resolveContextWindow } from "../../../../src/shared/session/projections/tokens";
 import { ChatCompletionsLlmService } from "../../../support/llm-adapters";
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 

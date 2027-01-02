@@ -24,10 +24,11 @@ components:
 
 - Listening for item clicks with `(actionSelectedEvent)`: it only fires for the top `add` and `search` actions; sidebar items (`overview`, `chat`, `templates`, `insights`, `help`, `settings`) update a local signal and log, emitting nothing.
 - Treating `collapsed` as a model: change it through `collapsedChange`, since the host owns the state.
+- Styling the icons with `ti ti-*` webfont classes: the webfont is not loaded; icons render through the kit `ngx-decaf-icon` with names that exist in `src/assets/icons-sprites.svg`.
 
 ## Accessibility
 
-**Built in:** Every button has an `aria-label` and title, the primary and secondary groups are labelled `<nav>` landmarks, and the expanded/collapsed state changes the visible text.
+**Built in:** Every button has an `aria-label` and title, the primary and secondary groups are labelled `<nav>` landmarks, the expanded/collapsed state changes the visible text, and icons render through the kit `ngx-decaf-icon` (decorative, `aria-hidden`).
 **You must provide:** navigation handling for the sidebar items, translated labels (the current labels are static English), and a visible focus style.
 
 ## API

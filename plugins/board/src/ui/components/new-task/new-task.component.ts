@@ -31,10 +31,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import {
-  DcfHarnessModalComponent,
   HarnessUiApi,
   harnessErrorMessage,
 } from "@decaf-ts/harness-core/ui/common";
@@ -54,7 +54,7 @@ import { harnessBoardNewTaskTheme, type IHarnessBoardNewTaskTheme } from "./them
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfSelectComponent,

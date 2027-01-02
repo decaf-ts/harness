@@ -16,7 +16,12 @@ import { uielement, uimodel } from "@decaf-ts/ui-decorators";
  * @class AccountSignInForm
  * @extends Model
  */
-@uimodel("ngx-decaf-crud-form", { locale: "login", buttons: { clear: false, submit: { label: "submit" } } })
+@uimodel("ngx-decaf-crud-form", { locale: "login", buttons: {
+    clear: false,
+    submit: { label: "submit" },
+    secondary: { event: "token", text: "login.tokenButton", color: "default", fill: "clear" },
+  },
+})
 @model()
 export class AccountSignInForm extends Model {
   constructor(data?: ModelArg<AccountSignInForm>) {

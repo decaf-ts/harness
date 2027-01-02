@@ -22,9 +22,10 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessChatCodeBlockComponent, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessChatCodeBlockComponent } from "@decaf-ts/harness-core/ui/common";
 import type {
   PromptStudioDatasetView,
   PromptStudioPromptView,
@@ -51,7 +52,7 @@ import { harnessPromptStudioPreviewTheme, type IHarnessPromptStudioPreviewTheme 
     CommonModule,
     DcfButtonComponent,
     DcfHarnessChatCodeBlockComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessPromptStudioExportPromptComponent,
     DcfHarnessPromptStudioFingerprintComponent,
     DcfTranslatePipe,

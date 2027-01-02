@@ -7,6 +7,7 @@ import {
   remoteVisitorIsLimited,
   remoteVisitorOf,
   signedInSessionOf,
+  tokensMatch,
 } from "@decaf-ts/harness-plugin-sdk/shared";
 import { HarnessError } from "../../../shared/errors";
 import type { AccountService, SessionIssue } from "../../core/account/AccountService";
@@ -170,11 +171,20 @@ export class AuthController {
       token,
       limited,
     };
-    if (admitted && state.kind === "account") body.username = state.account.username;
+    if (admitted && state.kind === "account") {
+      body.username = state.account.username;
+      body.accountToken = Boolean(state.account.tokenHash);
+    }
     sendJson(response, 200, body);
   }
 
-  private sendSession(response: Response, request: Request, issue: SessionIssue, status: number): void {
+  private sendSession(
+    response: Response,
+    request: Request,
+    issue: SessionIssue,
+    status: number,
+    extra: Record<string, unknown> = {}
+  ): void {
     response.setHeader(
       "Set-Cookie",
       formatSessionCookie(
@@ -184,7 +194,7 @@ export class AuthController {
         isSecureRequest(request as never)
       )
     );
-    sendJson(response, status, { username: issue.username });
+    sendJson(response, status, { username: issue.username, ...extra });
   }
 
   /**
@@ -218,6 +228,48 @@ export class AuthController {
         this.context
       );
       this.sendSession(response, request, issue, 200);
+    } catch (error: unknown) {
+      failure(response, error);
+    }
+  }
+
+  /**
+   * @description Sign in with an account token or tell a server token
+   * @summary A token equal to the configured server token answers `200` `{ kind: "server" }`
+   * with no cookie and no attempt counted. Any other token is checked against the account
+   * token through {@link AccountService.loginWithAccountToken}; a match answers `200`
+   * `{ kind: "account", username }` with the session cookie, a wrong token counts an attempt
+   * and answers `401`, at the password limit `429`. A body without `token` answers `400`.
+   * @param {Request} request - body `{ token }`.
+   * @param {Response} response - `200` with the kind; the session cookie for an account token.
+   * @return {Promise<void>} resolves after the answer.
+   * @method tokenLogin
+   */
+  @Post("token-login")
+  async tokenLogin(@Req() request: Request, @Res() response: Response): Promise<void> {
+    const body = objectBody(request.body);
+    if (!body || typeof body.token !== "string" || body.token.length === 0) {
+      sendError(response, 400, "A JSON body with token is required", "Bad Request");
+      return;
+    }
+    const token = body.token;
+    const door = accountDoorConfig();
+    if (door.token.length > 0 && tokensMatch(token, door.token)) {
+      sendJson(response, 200, { kind: "server" });
+      return;
+    }
+    const accounts = this.accounts();
+    if (!accounts) {
+      sendError(response, 401, "The token is not valid", "Unauthorized");
+      return;
+    }
+    try {
+      const peer = peerOf(request as never);
+      const issue = await accounts.loginWithAccountToken(
+        { token, address: peer.address, loopback: peer.loopback },
+        this.context
+      );
+      this.sendSession(response, request, issue, 200, { kind: "account" });
     } catch (error: unknown) {
       failure(response, error);
     }
@@ -324,7 +376,56 @@ export class AuthController {
         },
         this.context
       );
-      this.sendSession(response, request, issue, 201);
+      this.sendSession(response, request, issue, 201, { token: issue.accountToken });
+    } catch (error: unknown) {
+      failure(response, error);
+    }
+  }
+
+  /**
+   * @description Generate a new account token, shown once
+   * @summary The signed-in person only: a session cookie, the configured bearer token or
+   * an admitted device; a limited device gets `403`. Replaces the previous token and
+   * leaves open sessions open.
+   * @param {Request} request - request of the signed-in person.
+   * @param {Response} response - `200` `{ token }`.
+   * @return {Promise<void>} resolves after the answer.
+   * @method generateAccountToken
+   */
+  @Post("account/token")
+  async generateAccountToken(@Req() request: Request, @Res() response: Response): Promise<void> {
+    const visitor = remoteVisitorOf(request as never);
+    if (remoteVisitorIsLimited(visitor)) {
+      sendError(
+        response,
+        403,
+        "The account is managed on the computer that runs the harness",
+        "Forbidden"
+      );
+      return;
+    }
+    const accounts = this.accounts();
+    if (!accounts) throw new AccountReadError();
+    const state = await accounts.state();
+    if (state.kind === "error") throw new AccountReadError();
+    const signedInKey = signedInSessionOf(request as never);
+    const admitted = Boolean(
+      signedInKey ||
+        hasBearerToken(request as never) ||
+        visitor ||
+        (state.kind === "none" && this.openDoorAdmits(request))
+    );
+    if (!admitted || state.kind !== "account") {
+      sendError(response, 401, "Sign in to generate a new token", "Unauthorized");
+      return;
+    }
+    try {
+      const peer = peerOf(request as never);
+      const generated = await accounts.generateAccountToken(
+        { address: peer.address },
+        this.context
+      );
+      sendJson(response, 200, { token: generated.token });
     } catch (error: unknown) {
       failure(response, error);
     }

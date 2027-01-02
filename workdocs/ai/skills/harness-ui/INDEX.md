@@ -14,8 +14,6 @@ No blocks.
 | --- | --- | --- |
 | `ngx-decaf-harness-approval-question` | `DcfHarnessApprovalQuestionComponent` | [README](../../../../plugins/core/src/ui/components/approval-question/README.md) |
 | `ngx-decaf-harness-menu` | `DcfHarnessMenuComponent` | [README](../../../../plugins/core/src/ui/components/menu/README.md) |
-| `ngx-decaf-harness-modal` | `DcfHarnessModalComponent` | [README](../../../../plugins/core/src/ui/components/harness-modal/README.md) |
-| `ngx-decaf-harness-modal-section` | `DcfHarnessModalSectionComponent` | [README](../../../../plugins/core/src/ui/components/harness-modal-section/README.md) |
 | `ngx-decaf-harness-pin` | `DcfHarnessPinComponent` | [README](../../../../plugins/core/src/ui/components/pin/README.md) |
 | `ngx-decaf-harness-resize-handle` | `ShellResizeHandleComponent` | [README](../../../../plugins/core/src/ui/components/harness-resize-handle/README.md) |
 | `ngx-decaf-harness-settings-card` | `DcfHarnessSettingsCardComponent` | [README](../../../../plugins/core/src/ui/components/settings/card/README.md) |

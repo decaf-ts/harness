@@ -6,7 +6,7 @@ Guide for LLM agents using the add/edit form of a Prompt Studio evaluator.
 
 The modal form that creates an evaluator of a prompt or edits one, with the fields of its kind
 only. It is hosted by `ngx-decaf-harness-evaluator-list` and opened by Add New and the row edit
-action. The modal frame is the shared `ngx-decaf-harness-modal`.
+action. The modal frame is the shared `ngx-decaf-dialog`.
 
 ## Consumer API
 

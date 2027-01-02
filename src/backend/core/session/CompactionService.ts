@@ -20,7 +20,7 @@ import {
   type LlmRole,
   type SessionEvent,
 } from "../../../shared/session/models";
-import { estimateMessage, resolveContextWindow } from "../../../shared/session/projections";
+import { estimateMessage, resolveContextWindow } from "../../../shared/session/projections/tokens";
 
 export interface CompactionConfig {
   enabled?: boolean;

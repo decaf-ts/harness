@@ -1729,7 +1729,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await openMenuWithSlash();
     optionButton('feedback').click();
     await flushAll();
-    expect(root().querySelector('[data-testid="modal-dialog"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="dialog-dialog"]')).not.toBeNull();
     const chips = root().querySelectorAll('[data-testid^="harness-feedback-category-"]');
     expect(chips).toHaveLength(7);
     (
@@ -1746,7 +1746,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     });
     expect(toastSuccess).toHaveBeenCalledWith('Thanks for your feedback');
     await flushAll();
-    expect(root().querySelector('[data-testid="modal-dialog"]')).toBeNull();
+    expect(root().querySelector('[data-testid="dialog-dialog"]')).toBeNull();
     expect(sdkMessages()).toHaveLength(0);
     expect(transport.execute).not.toHaveBeenCalled();
 
@@ -1756,7 +1756,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     await flushAll();
     pressKey('Enter');
     await flushAll();
-    expect(root().querySelector('[data-testid="modal-dialog"]')).not.toBeNull();
+    expect(root().querySelector('[data-testid="dialog-dialog"]')).not.toBeNull();
     (root().querySelector('[data-testid="harness-feedback-submit"] button') as HTMLElement).click();
     await vi.waitFor(() => {
       fixture.detectChanges();
@@ -1764,7 +1764,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     });
     expect(transport.recordFeedback).toHaveBeenLastCalledWith('new-session', {});
     await flushAll();
-    expect(root().querySelector('[data-testid="modal-dialog"]')).toBeNull();
+    expect(root().querySelector('[data-testid="dialog-dialog"]')).toBeNull();
     expect(sdkMessages()).toHaveLength(0);
   });
 
@@ -3108,8 +3108,8 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     });
     const window = root().querySelector<HTMLElement>('[data-testid="workspace-talk-window"]');
     expect(window).not.toBeNull();
-    expect(window!.querySelector('[data-testid="modal-dialog"] h2')?.textContent?.trim()).toBe('Code Reviewer');
-    expect(window!.querySelector('[data-testid="modal-footer"]')).toBeNull();
+    expect(window!.querySelector('[data-testid="dialog-dialog"] h2')?.textContent?.trim()).toBe('Code Reviewer');
+    expect(window!.querySelector('[data-testid="dialog-footer"]')).toBeNull();
     expect(window!.getAttribute('data-kind')).toBe('talk');
     expect(uiApi.task).toHaveBeenCalledExactlyOnceWith('task-1');
   });
@@ -3164,7 +3164,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     conversation.activeSessionId.set('another');
     await vi.waitFor(async () => {
       await flushAll();
-      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="modal-dialog"]')).toBeNull();
+      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="dialog-dialog"]')).toBeNull();
     });
     expect(root().querySelector('[data-testid="test-talk-conversation"]')).toBeNull();
   });
@@ -3178,7 +3178,7 @@ describe('DcfHarnessWorkspacesChatComponent command plane', () => {
     document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
     await vi.waitFor(async () => {
       await flushAll();
-      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="modal-dialog"]')).toBeNull();
+      expect(root().querySelector('[data-testid="workspace-talk-window"] [data-testid="dialog-dialog"]')).toBeNull();
       expect(document.activeElement).toBe(opener);
     });
   });

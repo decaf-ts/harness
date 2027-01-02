@@ -3,7 +3,7 @@
 Tag: `ngx-decaf-harness-chat-feedback-dialog`.
 
 Session feedback dialog opened by a bare `/feedback` (menu pick or typed without text). It is built
-on the shared `DcfHarnessModalComponent` frame and offers the seven fixed feedback categories as
+on the library `ngx-decaf-dialog` (`DcfDialogComponent`) frame and offers the seven fixed feedback categories as
 toggleable chips plus an optional description; every field is optional.
 
 ## Import
@@ -27,7 +27,7 @@ import { DcfHarnessChatFeedbackDialogComponent } from '@decaf-ts/harness-chat/ui
 - The seven chips follow `FEEDBACK_CATEGORIES` in presentation order and carry `aria-pressed`.
 - Submitting emits once; the host is responsible for `POST /sessions/:id/feedback`, the toast and
   closing the dialog on success, and for keeping it open on failure.
-- Chips carry `data-modal-autofocus` on the first category so the modal focuses a sensible control.
+- Chips carry `data-dialog-autofocus` on the first category so the dialog focuses a sensible control.
 
 ## Testids and translation keys
 

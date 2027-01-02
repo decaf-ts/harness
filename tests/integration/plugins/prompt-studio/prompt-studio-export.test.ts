@@ -75,9 +75,9 @@ describe("Prompt Studio export", () => {
   let sw = 0;
   let projectId = "";
   let fixture: { id: string; variantId: string };
-  let promptName = "My Prompt: v1/x";
+  const promptName = "My Prompt: v1/x";
   let completionsPrompt: { id: string; variantId: string };
-  let completionsPromptName = "Grade: prompt/2";
+  const completionsPromptName = "Grade: prompt/2";
   const rows: Record<string, string> = {};
 
   async function newNamedProject(label: string): Promise<string> {

@@ -30,11 +30,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
-import { DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessMenuComponent } from "@decaf-ts/harness-core/ui/menu";
 import type { IHarnessMenuItem } from "@decaf-ts/harness-core/ui/menu";
 import type {
@@ -77,7 +77,7 @@ interface IRowMenu {
     DcfHarnessMenuComponent,
     DcfIconComponent,
     DcfTooltipDirective,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfInputFieldComponent,
     DcfListComponent,
     DcfSearchbarComponent,

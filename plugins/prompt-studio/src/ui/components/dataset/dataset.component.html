@@ -328,7 +328,7 @@
       (closeEvent)="menuOpen.set(false)"
     ></ngx-decaf-harness-menu>
 
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [open]="renameOpen()"
       [title]="'harness.promptStudio.dataset.renameTitle' | translate"
       size="small"
@@ -349,7 +349,7 @@
           }
         </div>
       }
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -368,9 +368,9 @@
           (clickEvent)="saveRename()"
         ></ngx-decaf-button>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
 
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [open]="deleteOpen()"
       [title]="'harness.promptStudio.dataset.deleteTitle' | translate: { name: view.name }"
       size="small"
@@ -387,7 +387,7 @@
           }
         </div>
       }
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -406,9 +406,9 @@
           (clickEvent)="confirmDelete()"
         ></ngx-decaf-button>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
 
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [open]="deleteItemsOpen()"
       [title]="'harness.promptStudio.dataset.deleteAllTitle' | translate"
       size="small"
@@ -425,7 +425,7 @@
           }
         </div>
       }
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -444,9 +444,9 @@
           (clickEvent)="confirmDeleteItems()"
         ></ngx-decaf-button>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
 
-    <ngx-decaf-harness-modal
+    <ngx-decaf-dialog
       [open]="!!renameItemTarget()"
       [title]="'harness.promptStudio.dataset.renameItemTitle' | translate"
       size="small"
@@ -464,7 +464,7 @@
           ></ngx-decaf-input>
         </div>
       }
-      <div dcfModalFooter>
+      <div dcfDialogFooter>
         <ngx-decaf-button
           type="button"
           fill="outline"
@@ -482,6 +482,6 @@
           (clickEvent)="saveRenameItem()"
         ></ngx-decaf-button>
       </div>
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   }
 </div>

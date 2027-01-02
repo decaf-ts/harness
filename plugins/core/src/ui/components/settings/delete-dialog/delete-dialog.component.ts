@@ -10,10 +10,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
+  DcfDialogSectionComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessModalComponent } from "../../harness-modal/harness-modal.component";
-import { DcfHarnessModalSectionComponent } from "../../harness-modal-section/harness-modal-section.component";
+
 import type { IHarnessSettingsDeleteDialogTheme } from "./theme";
 import { harnessSettingsDeleteDialogTheme } from "./theme";
 
@@ -29,8 +30,8 @@ import { harnessSettingsDeleteDialogTheme } from "./theme";
   standalone: true,
   imports: [
     DcfButtonComponent,
-    DcfHarnessModalComponent,
-    DcfHarnessModalSectionComponent,
+    DcfDialogComponent,
+    DcfDialogSectionComponent,
     DcfSpinnerComponent,
     DcfTranslatePipe,
   ],

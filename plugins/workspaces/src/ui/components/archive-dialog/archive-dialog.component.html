@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="store.archiveDialog() !== null"
   (closeEvent)="store.dismissArchiveDialog()"
   [title]="'harness.sessionsList.archive.confirm.title' | translate"
@@ -6,7 +6,7 @@
   [closeOnEscape]="!store.archiveBusy()"
   data-testid="sessions-list-archive-dialog"
 >
-  <ngx-decaf-harness-modal-section>
+  <ngx-decaf-dialog-section>
     @if (store.archiveActivityLines().length) {
       <ul
         [class]="theme.archiveActivity"
@@ -28,12 +28,12 @@
         {{ error }}
       </p>
     }
-  </ngx-decaf-harness-modal-section>
-  <div dcfModalFooter>
+  </ngx-decaf-dialog-section>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
-      data-modal-autofocus
+      data-dialog-autofocus
       data-testid="sessions-list-archive-cancel"
       [disabled]="store.archiveBusy()"
       (clickEvent)="store.dismissArchiveDialog()"
@@ -53,4 +53,4 @@
       {{ 'harness.sessionsList.archive.confirm.action' | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

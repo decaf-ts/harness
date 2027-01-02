@@ -6,7 +6,7 @@ import { of } from 'rxjs';
 import type { Observable } from 'rxjs';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { DcfButtonComponent, NgxMediaService } from '@decaf-ts/for-angular';
+import { DcfButtonComponent, NgxMediaService, DcfDialogComponent } from '@decaf-ts/for-angular';
 
 import type {
   AgentChatMessageAction,
@@ -14,8 +14,7 @@ import type {
   AgentChatMessageVoteChange,
   AgentChatVote,
 } from '../../../shared/types';
-import { DcfHarnessModalComponent } from '@decaf-ts/harness-core/ui/common';
-import { resetModalLayers } from '@decaf-ts/harness-core/ui/common';
+
 import { DcfHarnessChatMessageActionsComponent } from './message-actions.component';
 import { chatMessageActionsTheme } from './theme';
 
@@ -62,11 +61,11 @@ function mount(inputs: Record<string, unknown> = {}): ComponentFixture<DcfHarnes
 
 @Component({
   standalone: true,
-  imports: [DcfHarnessModalComponent, DcfHarnessChatMessageActionsComponent],
+  imports: [DcfDialogComponent, DcfHarnessChatMessageActionsComponent],
   template: `
-    <ngx-decaf-harness-modal [open]="open()" title="Title" (closeEvent)="closed.update((n) => n + 1)">
+    <ngx-decaf-dialog [open]="open()" title="Title" (closeEvent)="closed.update((n) => n + 1)">
       <ngx-decaf-harness-chat-message-actions role="user" [messageActions]="actions" />
-    </ngx-decaf-harness-modal>
+    </ngx-decaf-dialog>
   `,
 })
 class ModalMessageActionsHostComponent {
@@ -633,7 +632,6 @@ describe('DcfHarnessChatMessageActionsComponent', () => {
     });
 
     it('keeps an enclosing modal open when Escape closes the menu', () => {
-      resetModalLayers();
       const showPopover = vi.fn();
       (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
       const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -653,18 +651,16 @@ describe('DcfHarnessChatMessageActionsComponent', () => {
 
         expect(fixture.nativeElement.querySelector("[data-testid='chat-message-actions-menu']")).toBeNull();
         expect(fixture.componentInstance.closed()).toBe(0);
-        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).not.toBeNull();
+        expect(fixture.nativeElement.querySelector("[data-testid='dialog-dialog']")).not.toBeNull();
       } finally {
         fixture.destroy();
         fixture.nativeElement.remove();
         delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
         rects.mockRestore();
-        resetModalLayers();
       }
     });
 
     it('lets a second Escape close the enclosing modal after the menu closes', () => {
-      resetModalLayers();
       const showPopover = vi.fn();
       (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
       const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -686,18 +682,16 @@ describe('DcfHarnessChatMessageActionsComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.closed()).toBe(1);
-        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
+        expect(fixture.nativeElement.querySelector("[data-testid='dialog-dialog']")).toBeNull();
       } finally {
         fixture.destroy();
         fixture.nativeElement.remove();
         delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
         rects.mockRestore();
-        resetModalLayers();
       }
     });
 
     it('lets Escape close the enclosing modal when the menu was never opened', () => {
-      resetModalLayers();
       const showPopover = vi.fn();
       (HTMLElement.prototype as unknown as { showPopover: () => void }).showPopover = showPopover;
       const rects = vi.spyOn(Element.prototype, 'getClientRects').mockReturnValue([{}] as unknown as DOMRectList);
@@ -712,13 +706,12 @@ describe('DcfHarnessChatMessageActionsComponent', () => {
         fixture.detectChanges();
 
         expect(fixture.componentInstance.closed()).toBe(1);
-        expect(fixture.nativeElement.querySelector("[data-testid='modal-dialog']")).toBeNull();
+        expect(fixture.nativeElement.querySelector("[data-testid='dialog-dialog']")).toBeNull();
       } finally {
         fixture.destroy();
         fixture.nativeElement.remove();
         delete (HTMLElement.prototype as unknown as { showPopover?: () => void }).showPopover;
         rects.mockRestore();
-        resetModalLayers();
       }
     });
   });

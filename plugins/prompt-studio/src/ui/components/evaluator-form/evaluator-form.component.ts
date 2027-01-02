@@ -44,13 +44,11 @@ import {
   Dynamic,
   generateRandomValue,
   mergeTheme,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import { TranslateService } from "@ngx-translate/core";
-import {
-  DcfHarnessModalComponent,
-  HARNESS_PROVIDERS_API,
-} from "@decaf-ts/harness-core/ui/common";
+import { HARNESS_PROVIDERS_API } from "@decaf-ts/harness-core/ui/common";
 import { DcfHarnessTextEditorComponent } from "@decaf-ts/harness-core/ui";
 import { DcfHarnessChatModelSelectorComponent } from "@decaf-ts/harness-chat/ui";
 import {
@@ -370,7 +368,7 @@ function draftFromEvaluator(view: PromptStudioEvaluatorView): IPromptStudioEvalu
     DcfButtonComponent,
     DcfCheckboxComponent,
     DcfHarnessChatModelSelectorComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfHarnessTextEditorComponent,
     DcfIconComponent,
     DcfInputFieldComponent,

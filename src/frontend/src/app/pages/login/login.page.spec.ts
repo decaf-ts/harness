@@ -14,6 +14,7 @@ import {
   HARNESS_AUTH_APP,
   type HarnessAuthApp,
   type HarnessAuthSessionView,
+  type HarnessTokenLoginView,
 } from "@decaf-ts/harness-core/ui/shell";
 import { HarnessUiApi } from "@decaf-ts/harness-core/ui/common";
 import { provideTranslateParser, provideTranslateService, TranslateService } from "@ngx-translate/core";
@@ -51,7 +52,7 @@ const EN = {
 
 interface Setup {
   session: HarnessAuthSessionView;
-  byToken?: (token: string) => HarnessAuthSessionView | Error;
+  tokenLogin?: (token: string) => HarnessTokenLoginView | Error;
   login?: () => unknown;
 }
 
@@ -78,14 +79,15 @@ async function until(check: () => void): Promise<void> {
 async function open(setup: Setup) {
   const session: HarnessAuthSessionView = setup.session;
   const api = {
-    authSession: vi.fn((token?: string) => {
-      if (!token) return of(session);
-      const answer = setup.byToken?.(token) ?? session;
+    authSession: vi.fn((_token?: string) => of(session)),
+    tokenLogin: vi.fn((token: string) => {
+      const answer = setup.tokenLogin?.(token) ?? { kind: "server" as const };
       return answer instanceof Error ? throwError(() => answer) : of(answer);
     }),
     login: vi.fn(setup.login ?? (() => of({ username: "owner" }))),
     logout: vi.fn(() => of({ signedOut: true })),
-    createAccount: vi.fn(() => of({ username: "owner" })),
+    createAccount: vi.fn(() => of({ username: "owner", token: "created-token-9" })),
+    generateAccountToken: vi.fn(() => of({ token: "generated-token-9" })),
     changePassword: vi.fn(() => of({ username: "owner" })),
   };
   const app: HarnessAuthApp = {
@@ -193,21 +195,15 @@ describe("login screen [C24]", () => {
     expect(find(form, '[data-testid="submit-btn"]')).not.toBeNull();
   });
 
-  it("[C24] shows the token button only when the server has a token configured", async () => {
-    const without = await open({
+  it("[C24] shows the brand and the token button with or without a configured token", async () => {
+    const { root } = await open({
       session: { admitted: false, account: true, session: false, token: false },
     });
-    expect(find(without.root, '[data-testid="login-token-button"]')).toBeNull();
-
-    fixture?.destroy();
-    fixture = undefined;
-    document.body.replaceChildren();
-    const withToken = await open({
-      session: { admitted: false, account: true, session: false, token: true },
-    });
-    await until(() => expect(find(withToken.root, '[data-testid="login-token-button"]')).not.toBeNull());
-    expect(find(withToken.root, '[data-testid="login-token-button"]')?.textContent).toContain(
-      "Sign in with a token"
+    await until(() => expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull());
+    expect(find(root, '[data-testid="secondary-btn"]')?.textContent).toContain("Sign in with a token");
+    expect(find(root, '[data-testid="login-brand"] img')).not.toBeNull();
+    expect(find(root, '[data-testid="login-subtitle"]')?.textContent?.trim()).toBe(
+      "Use the account of this computer or an access token."
     );
   });
 
@@ -215,17 +211,17 @@ describe("login screen [C24]", () => {
     const T = "right-token-9";
     const { root, api, app } = await open({
       session: { admitted: false, account: true, session: false, token: true },
-      byToken: (token) =>
+      tokenLogin: (token) =>
         token === T
-          ? { admitted: true, account: true, session: false, token: true, username: "owner" }
-          : { admitted: false, account: true, session: false, token: true },
+          ? { kind: "server" }
+          : new HttpErrorResponse({ status: 401 }),
     });
     await until(() =>
-      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
     );
     const opener = (
-      find(root, '[data-testid="login-token-button"] button') ??
-      find(root, '[data-testid="login-token-button"]')
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
     ) as HTMLElement;
     opener.focus();
     opener.click();
@@ -247,7 +243,7 @@ describe("login screen [C24]", () => {
         "The token is not valid."
       )
     );
-    expect(api.authSession).toHaveBeenCalledWith("wrong-token");
+    expect(api.tokenLogin).toHaveBeenCalledWith("wrong-token");
     expect(app.token.save).not.toHaveBeenCalled();
     expect(app.assign).not.toHaveBeenCalled();
     expect(find(modal(), "input[name=\"token\"]")).not.toBeNull();
@@ -255,6 +251,7 @@ describe("login screen [C24]", () => {
     type(modal(), "token", T);
     submit(modal());
     await until(() => expect(app.token.save).toHaveBeenCalledWith(T));
+    expect(app.token.clear).not.toHaveBeenCalled();
     expect(app.assign).toHaveBeenCalledWith("/home");
 
     fixture!.detectChanges();
@@ -268,16 +265,104 @@ describe("login screen [C24]", () => {
     }
   });
 
+  it("[C8] opens a session with an account token and keeps a server token as today", async () => {
+    const { root, api, app } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+      tokenLogin: (token) =>
+        token === "account-token-9"
+          ? { kind: "account", username: "owner" }
+          : token === "server-token-9"
+            ? { kind: "server" }
+            : new HttpErrorResponse({ status: 401 }),
+    });
+    await until(() => expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull());
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
+    const modal = () => find(root, '[data-testid="login-token-modal"]')!;
+    await until(() => expect(find(modal(), 'input[name="token"]')).not.toBeNull());
+
+    type(modal(), "token", "account-token-9");
+    submit(modal());
+    await until(() => expect(api.tokenLogin).toHaveBeenCalledWith("account-token-9"));
+    await until(() => expect(app.assign).toHaveBeenCalledWith("/home"));
+    expect(app.token.clear).toHaveBeenCalled();
+    expect(app.token.save).not.toHaveBeenCalled();
+
+    type(modal(), "token", "server-token-9");
+    submit(modal());
+    await until(() => expect(app.token.save).toHaveBeenCalledWith("server-token-9"));
+    expect(app.assign).toHaveBeenCalledTimes(2);
+  });
+
+  it("opens the token window with the focus on the first field of the token form", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[data-testid="login-token-modal"]')).not.toBeNull());
+    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
+    await until(() =>
+      expect(document.activeElement).toBe(find(root, '[data-testid="login-token-form"] input'))
+    );
+
+    // A click on the dialog background focuses the dialog section: it stays there.
+    const dialog = find(root, '[role="dialog"]')!;
+    dialog.focus();
+    fixture!.detectChanges();
+    expect(document.activeElement).toBe(dialog);
+  });
+
+  it("does not move the focus to the token field when the user moved it before the field was drawn", async () => {
+    const { root } = await open({
+      session: { admitted: false, account: true, session: false, token: true },
+    });
+    await until(() =>
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
+    );
+    const opener = (
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
+    ) as HTMLElement;
+    opener.focus();
+    opener.click();
+    fixture!.detectChanges();
+    await until(() => expect(find(root, '[role="dialog"]')).not.toBeNull());
+    const dialog = find(root, '[role="dialog"]')!;
+    await until(() => expect(document.activeElement).toBe(dialog));
+    expect(find(root, '[data-testid="login-token-form"] input')).toBeNull();
+    const close = find(root, '[data-testid="dialog-close"] button') as HTMLElement;
+    expect(close).not.toBeNull();
+    close.focus();
+    expect(document.activeElement).toBe(close);
+    await until(() => expect(find(root, '[data-testid="login-token-form"] input')).not.toBeNull());
+    fixture!.detectChanges();
+    expect(document.activeElement).toBe(close);
+  });
+
   it("[C24] closes the token modal on Escape and returns focus to the button", async () => {
     const { root } = await open({
       session: { admitted: false, account: true, session: false, token: true },
     });
     await until(() =>
-      expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull()
+      expect(find(root, '[data-testid="secondary-btn"]')).not.toBeNull()
     );
     const opener = (
-      find(root, '[data-testid="login-token-button"] button') ??
-      find(root, '[data-testid="login-token-button"]')
+      find(root, '[data-testid="secondary-btn"] button') ??
+      find(root, '[data-testid="secondary-btn"]')
     ) as HTMLElement;
     opener.focus();
     opener.click();
@@ -302,14 +387,5 @@ describe("login screen [C24]", () => {
     expect(find(root, '[data-testid="login-sign-in-form"]')).toBeNull();
     expect(find(root, "form")).toBeNull();
     expect(find(root, '[data-testid="login-token-button"]')).not.toBeNull();
-  });
-
-  it("[C24] with no account and no token shows the harness account set line and no token button", async () => {
-    const { root } = await open({
-      session: { admitted: false, account: false, session: false, token: false },
-    });
-    await until(() => expect(find(root, '[data-testid="login-account-missing"]')).not.toBeNull());
-    expect(find(root, '[data-testid="login-account-missing"]')!.textContent).toContain("harness account set");
-    expect(find(root, '[data-testid="login-token-button"]')).toBeNull();
   });
 });

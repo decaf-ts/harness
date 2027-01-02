@@ -215,7 +215,7 @@ describe("the tools and skills windows", () => {
 
     // The close button asks; an answer that stays reopens the window.
     discard.mockResolvedValueOnce(false);
-    button("modal-close").click();
+    button("dialog-close").click();
     await until(() => expect(discard).toHaveBeenCalledTimes(1));
     await until(() => expect(byId("agents-picker-row-fs_write")).not.toBeNull());
 

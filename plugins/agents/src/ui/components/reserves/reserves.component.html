@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="'agents.reserves.title' | translate"
   size="default"
@@ -40,7 +40,7 @@
       </section>
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-reserves-cancel" [disabled]="saving()" (clickEvent)="cancel()">
       {{ "agents.action.cancel" | translate }}
     </ngx-decaf-button>
@@ -48,4 +48,4 @@
       {{ "agents.action.save" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

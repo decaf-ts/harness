@@ -26,10 +26,10 @@ afterEach(() => {
 });
 
 it("is a harness modal that shows the name as text, with the first focus on Cancel and Delete last", () => {
-  expect(root.querySelector('ngx-decaf-harness-modal [role="dialog"]')!.getAttribute("aria-label")).toBe("ask");
+  expect(root.querySelector('ngx-decaf-dialog [role="dialog"]')!.getAttribute("aria-label")).toBe("ask");
   expect(root.querySelector('[data-testid="settings-delete-dialog-name"]')!.textContent).toBe("<b>mine</b>");
   expect(document.activeElement).toBe(button("cancel"));
-  const names = [...root.querySelectorAll('[data-testid="modal-footer"] button')].map((item) => item.textContent!.trim());
+  const names = [...root.querySelectorAll('[data-testid="dialog-footer"] button')].map((item) => item.textContent!.trim());
   expect(names).toEqual(["settings.cancel", "yes"]);
   for (const [slot, classes] of Object.entries(harnessSettingsDeleteDialogTheme)) {
     const drawn = [...root.querySelectorAll("*")].some((item) => classes.split(" ").every((name) => item.classList.contains(name)));
@@ -45,7 +45,7 @@ it("emits the answer, and neither answers again nor closes while busy", () => {
   fixture.componentRef.setInput("busy", true);
   fixture.detectChanges();
   button("confirm").click();
-  root.querySelector<HTMLElement>('[data-testid="modal-close"] button')!.click();
+  root.querySelector<HTMLElement>('[data-testid="dialog-close"] button')!.click();
   document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
   expect(confirmed).toHaveBeenCalledTimes(1);
   expect(fixture.componentInstance.open()).toBe(true);

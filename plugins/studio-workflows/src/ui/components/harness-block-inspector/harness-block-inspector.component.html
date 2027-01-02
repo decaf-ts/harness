@@ -358,7 +358,7 @@
       }
 
       @if (eventsOpen()) {
-        <ngx-decaf-harness-modal
+        <ngx-decaf-dialog
           [(open)]="eventsOpen"
           [title]="'harness.workflow.trigger.events.title' | translate"
           size="large"
@@ -425,7 +425,7 @@
               ></ngx-decaf-harness-settings-empty>
             }
           }
-        </ngx-decaf-harness-modal>
+        </ngx-decaf-dialog>
       }
     }
 

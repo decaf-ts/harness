@@ -8,7 +8,7 @@ import { NgxMediaService, NgxRenderingEngine } from '@decaf-ts/for-angular';
 import { TranslateModule } from '@ngx-translate/core';
 import { GENUI_LIMITS } from '../../../shared/genui/runtime/limits';
 import { provideGenui } from '../../helpers/genui.config';
-import type { GenuiFileTreeNode } from '../../helpers/types';
+import type { GenuiFileTreeNode } from '../../helpers/types/data';
 import { DcfHarnessGenUiFenceComponent } from '../fence/fence.component';
 import { DcfHarnessGenUiFileTreeComponent } from './file-tree.component';
 import { genuiFileTreeTheme } from './theme';

@@ -485,7 +485,7 @@
   </ngx-decaf-harness-settings-card>
 </section>
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!pendingRemovalId()"
   (closeEvent)="cancelRemove()"
   [title]="'settings.hooks.removeQuestion' | translate"
@@ -493,7 +493,7 @@
 >
   @if (pendingRemovalId(); as id) {
     <div
-      dcfModalFooter
+      dcfDialogFooter
       [attr.data-testid]="'hooks-remove-confirm-' + id"
     >
       <ngx-decaf-button
@@ -516,4 +516,4 @@
       </ngx-decaf-button>
     </div>
   }
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

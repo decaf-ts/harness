@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="shown"
   [title]="(creating() ? 'agents.rules.editor.new' : 'agents.rules.editor.edit') | translate"
   size="large"
@@ -14,7 +14,7 @@
           [for]="uid() + '-name'"
           [name]="'rule-name'"
           [className]="resolvedTheme().control"
-          data-modal-autofocus
+          data-dialog-autofocus
           data-testid="agents-rule-name"
           autocomplete="off"
           [value]="name()"
@@ -68,7 +68,7 @@
       }
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button type="button" fill="outline" size="small" data-testid="agents-rule-cancel" [disabled]="saving()" (clickEvent)="cancel()">
       {{ "agents.action.cancel" | translate }}
     </ngx-decaf-button>
@@ -76,4 +76,4 @@
       {{ "agents.action.save" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

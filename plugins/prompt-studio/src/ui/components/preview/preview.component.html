@@ -1,4 +1,4 @@
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [(open)]="open"
   [title]="'harness.promptStudio.preview.title' | translate"
   size="large"
@@ -82,7 +82,7 @@
       </section>
     </div>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       color="primary"
@@ -93,7 +93,7 @@
       (clickEvent)="openExport()"
     ></ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>
 
 <ngx-decaf-harness-prompt-studio-export-prompt
   [(open)]="exportOpen"

@@ -90,7 +90,7 @@
   ></ngx-decaf-alert>
 }
 
-<ngx-decaf-harness-modal
+<ngx-decaf-dialog
   [open]="!!window()"
   (openChange)="$event || state.closeForm()"
   [title]="
@@ -101,16 +101,16 @@
   size="small"
 >
   @if (window(); as open) {
-    <ngx-decaf-harness-modal-section>
+    <ngx-decaf-dialog-section>
       <div data-testid="board-column-form">
         <ngx-decaf-renderer [model]="open.model" [globals]="open.globals" [handlers]="handlers" />
         @if (state.formErrors().general; as message) {
           <p [class]="theme.error" role="alert" data-testid="board-column-form-error">{{ message }}</p>
         }
       </div>
-    </ngx-decaf-harness-modal-section>
+    </ngx-decaf-dialog-section>
   }
-  <div dcfModalFooter>
+  <div dcfDialogFooter>
     <ngx-decaf-button
       type="button"
       fill="outline"
@@ -130,4 +130,4 @@
       {{ "harness.board.settings.save" | translate }}
     </ngx-decaf-button>
   </div>
-</ngx-decaf-harness-modal>
+</ngx-decaf-dialog>

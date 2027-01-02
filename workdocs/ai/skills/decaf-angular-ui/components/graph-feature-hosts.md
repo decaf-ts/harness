@@ -46,6 +46,8 @@ Class `GraphCodeEditorHostComponent` Â· entry `@decaf-ts/for-angular/diagrams` Â
 | --- | --- | --- | --- |
 | `ariaLabel` | `string` | `'Code editor'` | no |
 | `code` | `string` | `''` | no |
+| `height` | `string` | `''` | no |
+| `minHeight` | `string` | `''` | no |
 | `mode` | `'formula' \| 'code'` | `'code'` | no |
 | `placeholder` | `string` | `''` | no |
 

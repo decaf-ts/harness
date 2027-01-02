@@ -8,8 +8,9 @@ description, the buttons (Finish, Skip) and the status line; this component draw
 - With no account: the one-line explanation that without an account other computers only get in
   with a token and with one they sign in with it or a token, then user name, password and
   confirmation with their errors. Finish creates the account (`PUT /auth/account`); the session
-  cookie signs the browser in, so no login screen follows. Finish with all three fields empty
-  creates nothing.
+  cookie signs the browser in, so no login screen follows. The server answers the account token
+  once: the step stays and shows it in the token box with a Copy button; the next Finish leaves.
+  Finish with all three fields empty creates nothing.
 - With an existing account: only the line saying an account already exists with its user name;
   nothing is created and Finish lets the person end.
 - A mismatch or an out-of-bounds value marks its field and takes the focus; the server's refusal

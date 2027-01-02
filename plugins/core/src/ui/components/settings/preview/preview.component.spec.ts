@@ -39,13 +39,13 @@ describe("DcfHarnessSettingsPreviewComponent", () => {
     expect(text.textContent).toBe("<b>x</b>");
     expect(root.querySelector("b")).toBeNull();
     expect(root.querySelector("h2")!.textContent!.trim()).toBe("my skill");
-    expect(root.querySelector('[data-testid="modal-description"]')!.textContent!.trim()).toBe("/a/SKILL.md");
+    expect(root.querySelector('[data-testid="dialog-description"]')!.textContent!.trim()).toBe("/a/SKILL.md");
   });
 
   it("C24 closes in three ways", async () => {
     const ways = [
       () => root.querySelector<HTMLElement>('[data-testid="settings-preview-close"] button')!.click(),
-      () => root.querySelector<HTMLElement>('[data-testid="modal-close"] button')!.click(),
+      () => root.querySelector<HTMLElement>('[data-testid="dialog-close"] button')!.click(),
       () => document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true })),
     ];
     for (const close of ways) {

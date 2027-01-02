@@ -71,6 +71,30 @@ describe("src-boundaries import rules", () => {
     expect(
       await restricted(
         "src/shared/probe.ts",
+        'import { HarnessError } from "./a/../../backend/core/errors";'
+      )
+    ).toBe(true);
+    expect(
+      await restricted(
+        "src/shared/session/probe.ts",
+        'import { HarnessError } from "./a/../../../backend/core/errors";'
+      )
+    ).toBe(true);
+    expect(
+      await restricted(
+        "src/shared/session/projections/probe.ts",
+        'import { HarnessError } from "../tokens/../../../backend/core/errors";'
+      )
+    ).toBe(true);
+    expect(
+      await restricted(
+        "src/shared/session/projections/probe.ts",
+        'import { HarnessError } from "./a/../../../../backend/core/errors";'
+      )
+    ).toBe(true);
+    expect(
+      await restricted(
+        "src/shared/probe.ts",
         'import { Model } from "@decaf-ts/decorator-validation";'
       )
     ).toBe(false);
@@ -78,6 +102,18 @@ describe("src-boundaries import rules", () => {
       await restricted(
         "src/shared/session/probe.ts",
         'import { HarnessError } from "../errors";'
+      )
+    ).toBe(false);
+    expect(
+      await restricted(
+        "src/shared/session/projections/probe.ts",
+        'import { HarnessError } from "../../errors";'
+      )
+    ).toBe(false);
+    expect(
+      await restricted(
+        "src/shared/session/projections/probe.ts",
+        'import { LLM_MODEL_CATALOG } from "../../llm/models";'
       )
     ).toBe(false);
   });

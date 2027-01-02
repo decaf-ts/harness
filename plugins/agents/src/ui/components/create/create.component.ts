@@ -28,9 +28,10 @@ import {
   DcfTranslatePipe,
   Dynamic,
   generateRandomValue,
+  DcfDialogComponent,
 } from "@decaf-ts/for-angular";
 import type { IDecafComponent } from "@decaf-ts/for-angular";
-import { DcfHarnessConfirmService, DcfHarnessModalComponent } from "@decaf-ts/harness-core/ui/common";
+import { DcfHarnessConfirmService } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
 import { textOf } from "../../helpers/values";
 import { DcfHarnessAgentsService } from "../../services/agents.service";
@@ -50,7 +51,7 @@ import { harnessAgentsCreateTheme, type IHarnessAgentsCreateTheme } from "./them
     DcfInputFieldComponent,
     DcfLabelComponent,
     DcfTextAreaComponent,
-    DcfHarnessModalComponent,
+    DcfDialogComponent,
     DcfTranslatePipe,
   ],
   templateUrl: "./create.component.html",

@@ -17,7 +17,7 @@ through `HarnessUiApi.createTask`. With a parent it adds a subtask of that card.
 ></ngx-decaf-harness-board-new-task>
 ```
 
-- The window is `ngx-decaf-harness-modal`; its footer (`dcfModalFooter`, the modal's own row, no
+- The window is `ngx-decaf-dialog`; its footer (`dcfDialogFooter`, the modal's own row, no
   class) is aligned to the end, with Cancel (`fill="outline"`) first and Create task (`color="primary"`) last.
 - Fields are the kit pieces `ngx-decaf-label`, `ngx-decaf-input`, `ngx-decaf-text-area` and
   `ngx-decaf-select`, each label linked to its field by a uid-derived id.
