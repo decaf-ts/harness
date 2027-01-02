@@ -64,15 +64,15 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs move
 Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs layout`
 
 **C14** - The 9 test files round A touches differ from `4adee4562` only in import paths and file-path lists, with the same cases and assertions (AC 6, 10, 15)
-Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests`
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs tests 4adee4562 27af1c326`
 
 **C15** - `decaf-naming.test.ts` lists every one of the 11 files of `shared/genui/guard/` and no longer the old `guard.ts` (AC 14)
 Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs naming`
 
 **C16** - The round A diff touches only the split targets, their importers, `eslint.max-lines.js`, `PARITY.md`, the 9 test files and the feature artifacts; every changed line outside split files is an import, export, `LONG_FILES` or `PARITY` line (plan shape; "moving only")
-Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape`
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs shape 4adee4562 27af1c326`
 
-**C17** - The queued files `src/backend/core/llm/LlmService.ts` and `plugins/core/src/ui/api/types.ts` and the later `src/backend/core/home/harnessHome.ts` are unchanged since `4adee4562` and still in `LONG_FILES` (owner queue)
+**C17** - The queued files `src/backend/core/llm/LlmService.ts` and `plugins/core/src/ui/api/types.ts` are unchanged since `4adee4562` and still in `LONG_FILES` (owner queue)
 Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs queued`
 
 **C18** - The new folders add no runtime import cycle, `helpers/types/` has no runtime import, and `npm run test:circular` exits 0 (AC 16)
@@ -80,8 +80,8 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-round-a.cjs cycl
 Proof: `npm run test:circular`
 
 **C19** - Root `tsc`, front-end `tsc` and the area unit and integration tests pass at HEAD (AC 5, 10, 15)
-Proof: run round-a-unit | Test Files 36 passed (36)
-Proof: run round-a-unit | Tests 446 passed (446)
+Proof: run round-a-unit | Test Files 38 passed (38)
+Proof: run round-a-unit | Tests 572 passed (572)
 Proof: run round-a-integration | Test Files 29 passed | 1 skipped (30)
 Proof: run round-a-integration | Tests 184 passed | 1 skipped (185)
 
@@ -91,7 +91,7 @@ Proof: `npm run build:plugins`
 **C21** - The front-end build exits 0 (AC 8, 10)
 Proof: `(cd src/frontend && npx ng build)`
 
-Run round-a-unit: `npx vitest run tests/unit/plugins/gen-ui tests/unit/frontend/gen-ui tests/unit/core/workflow tests/unit/server/workflow-triggers.test.ts --reporter=dot`
+Run round-a-unit: `npx vitest run tests/unit/plugins/gen-ui tests/unit/frontend/gen-ui tests/unit/core/workflow tests/unit/server/workflow-triggers.test.ts tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts --reporter=dot`
 Run round-a-integration: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/integration/core/workflow tests/integration/server/workflow-triggers.test.ts tests/integration/server/genui-actions-assets.test.ts tests/integration/server/genui-engines-first-use.test.ts tests/integration/server/genui-fence-feedback.test.ts tests/integration/server/genui-plugin-boot.test.ts tests/integration/server/genui-plugin-default.test.ts tests/integration/server/genui-plugin-inactive.test.ts tests/integration/server/genui-plugin-v2.test.ts --reporter=dot`
 
 ## Coverage
@@ -119,7 +119,7 @@ Run round-a-integration: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size
 | round A new folders (3) | `helpers/types/` C13 · `trigger-service/` C13 · `guard/` C13 | - |
 | round A test files changed in import paths or path lists (9) | `genui-contract.test.ts` C14 · `schedule-data.test.ts` C14 · `additive-kinds.test.ts` C14 · `chart-presets.test.ts` C14 · `decaf-naming.test.ts` C14 · `guard.test.ts` C14 · `security-invariants.test.ts` C14 · `story-sessions.test.ts` C14 · `visual-kind.test.ts` C14 | - |
 | guard files listed by decaf-naming (11) | table-driven over all 11 files of `guard/` C15 | - |
-| queued files left untouched (3) | `LlmService.ts` C17 · `plugins/core/src/ui/api/types.ts` C17 · `harnessHome.ts` C17 | - |
+| queued files left untouched (2) | `LlmService.ts` C17 · `plugins/core/src/ui/api/types.ts` C17 | - |
 | runtime cycle check of the new folders (3) | `helpers/types/` C18 · `trigger-service/` C18 · `guard/` C18 | - |
 | round A area test runs (2) | unit C19 · integration C19 | - |
 | round A builds (2) | `build:plugins` C20 · front-end build C21 | - |

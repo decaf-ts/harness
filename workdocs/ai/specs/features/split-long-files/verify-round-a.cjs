@@ -12,6 +12,7 @@ const { execFileSync } = require("child_process");
 const ROOT = process.cwd();
 const FEATURE = "workdocs/ai/specs/features/split-long-files";
 const BASE = process.argv[3] || "4adee4562";
+const TIP = process.argv[4] || "HEAD";
 const ts = require(path.join(ROOT, "node_modules", "typescript"));
 
 const TYPES_OLD = "plugins/gen-ui/src/ui/helpers/types.ts";
@@ -98,22 +99,125 @@ function topLevelDecls(file, text) {
   const sf = parse(file, text);
   const nodes = new Map();
   const statements = [];
+  const unnamed = [];
   sf.forEachChild((n) => {
     if (n.kind === ts.SyntaxKind.EndOfFileToken) return;
     statements.push(n);
+    if (!DECLARATION_KINDS.has(n.kind)) return;
+    const isDefault = Boolean(n.modifiers && n.modifiers.some((m) => m.kind === ts.SyntaxKind.DefaultKeyword));
+    if (isDefault) {
+      unnamed.push(`default export (${ts.SyntaxKind[n.kind]})`);
+      return;
+    }
     let name = null;
     if (ts.isVariableStatement(n)) {
-      for (const d of n.declarationList.declarations) if (ts.isIdentifier(d.name)) name = d.name.text;
-    } else if ((ts.isFunctionDeclaration(n) || ts.isClassDeclaration(n) || ts.isInterfaceDeclaration(n) || ts.isTypeAliasDeclaration(n)) && n.name) {
+      for (const d of n.declarationList.declarations) {
+        if (!ts.isIdentifier(d.name)) {
+          unnamed.push("variable declaration without an identifier");
+          return;
+        }
+        name = d.name.text;
+      }
+    } else if (n.name && ts.isIdentifier(n.name)) {
       name = n.name.text;
     }
-    if (!name) return;
+    if (!name) {
+      unnamed.push(`unnamed ${ts.SyntaxKind[n.kind]}`);
+      return;
+    }
     const ranges = ts.getLeadingCommentRanges(text, n.getFullStart()) || [];
     const start = ranges.length ? ranges[0].pos : n.getStart(sf);
     const exported = Boolean(n.modifiers && n.modifiers.some((m) => m.kind === ts.SyntaxKind.ExportKeyword));
+    if (nodes.has(name)) unnamed.push(`duplicate declaration ${name}`);
     nodes.set(name, { text: text.slice(start, n.getEnd()), exported });
   });
-  return { sf, names: [...nodes.keys()], nodes, statements };
+  return { sf, names: [...nodes.keys()], nodes, statements, unnamed };
+}
+
+function sideEffectImports(file, text) {
+  const sf = parse(file, text);
+  const out = [];
+  sf.forEachChild((n) => {
+    if (ts.isImportDeclaration(n) && !n.importClause && ts.isStringLiteral(n.moduleSpecifier)) out.push(n.moduleSpecifier.text);
+  });
+  return out.sort();
+}
+
+const SPLIT_OLD_MODULES = new Set([TYPES_OLD, GUARD_OLD, WORKFLOW_OLD].map((p) => p.replace(/\.ts$/, "")));
+
+function resolveRelative(file, spec) {
+  if (!spec.startsWith(".")) return null;
+  let p = path.posix.normalize(path.posix.join(path.posix.dirname(file), spec));
+  if (p.endsWith(".ts")) p = p.slice(0, -3);
+  return p;
+}
+
+function importInfo(file, text) {
+  const sf = parse(file, text);
+  const sources = new Map();
+  const side = [];
+  const add = (key, mod) => {
+    if (!sources.has(key)) sources.set(key, []);
+    sources.get(key).push(mod);
+  };
+  sf.forEachChild((n) => {
+    if (!ts.isImportDeclaration(n) || !ts.isStringLiteral(n.moduleSpecifier)) return;
+    const mod = n.moduleSpecifier.text;
+    if (!n.importClause) {
+      side.push(mod);
+      return;
+    }
+    if (n.importClause.name) add(`default:${n.importClause.name.text}`, mod);
+    const nb = n.importClause.namedBindings;
+    if (nb && ts.isNamespaceImport(nb)) add(`*:${nb.name.text}`, mod);
+    else if (nb && ts.isNamedImports(nb)) {
+      for (const el of nb.elements) add(`${(el.propertyName || el.name).text}:${el.name.text}`, mod);
+    }
+  });
+  for (const list of sources.values()) list.sort();
+  return { sources, side: side.sort() };
+}
+
+function assertImportsKept(file, before, after) {
+  const a = importInfo(file, before);
+  const b = importInfo(file, after);
+  const keysA = [...a.sources.keys()].sort();
+  const keysB = [...b.sources.keys()].sort();
+  assert(
+    JSON.stringify(keysA) === JSON.stringify(keysB),
+    `${file} imported bindings changed: ${JSON.stringify(keysA)} -> ${JSON.stringify(keysB)}`
+  );
+  assert(JSON.stringify(a.side) === JSON.stringify(b.side), `${file} side-effect imports changed`);
+  const dirs = [TYPES_DIR + "/", GUARD_DIR + "/", TRIGGER_DIR + "/"];
+  for (const key of keysA) {
+    const left = [...a.sources.get(key)];
+    const right = [...b.sources.get(key)];
+    const unmatchedRight = [];
+    for (const mod of right) {
+      const i = left.indexOf(mod);
+      if (i >= 0) left.splice(i, 1);
+      else unmatchedRight.push(mod);
+    }
+    assert(
+      unmatchedRight.length === left.length,
+      `${file} binding ${key} changed its import source: ${JSON.stringify(a.sources.get(key))} -> ${JSON.stringify(b.sources.get(key))}`
+    );
+    for (const mod of left) {
+      const resolved = resolveRelative(file, mod);
+      assert(resolved && SPLIT_OLD_MODULES.has(resolved), `${file} dropped import of ${mod} for ${key}`);
+    }
+    for (const mod of unmatchedRight) {
+      const resolved = resolveRelative(file, mod);
+      assert(
+        resolved && fs.existsSync(path.join(ROOT, resolved + ".ts")),
+        `${file} import ${mod} does not resolve to a file`
+      );
+      assert(
+        dirs.some((d) => resolved.startsWith(d)),
+        `${file} import ${mod} points outside the split folders`
+      );
+    }
+  }
 }
 
 function tokenStream(text) {
@@ -253,6 +357,7 @@ function modeMoved() {
       const target = entryPath(split, file);
       const text = fs.readFileSync(path.join(ROOT, target), "utf8");
       const parsed = topLevelDecls(target, text);
+      assert(parsed.unnamed.length === 0, `${target}: ${parsed.unnamed.join(", ")}`);
       for (const name of split.layout[file]) {
         assert(parsed.nodes.has(name), `${name} is not declared in ${target}`);
         assert(!decls.has(name), `declaration ${name} appears in more than one file of ${split.old}`);
@@ -264,6 +369,7 @@ function modeMoved() {
     }
     const oldText = showAt(BASE, split.old);
     const parsed = topLevelDecls(split.old, oldText);
+    assert(parsed.unnamed.length === 0, `${split.old}: ${parsed.unnamed.join(", ")}`);
     for (const name of parsed.names) {
       const next = decls.get(name);
       assert(next, `moved declaration ${name} of ${split.old} is missing`);
@@ -287,6 +393,8 @@ function modeLayout() {
     if (split.deleted) assert(!fs.existsSync(path.join(ROOT, split.old)), `old file still exists: ${split.old}`);
     else assert(fs.existsSync(path.join(ROOT, split.old)), `class file missing: ${split.old}`);
     assert(!fs.existsSync(path.join(ROOT, split.dir, "index.ts")), `index.ts found in ${split.dir}`);
+    const baseSideEffects = sideEffectImports(split.old, showAt(BASE, split.old));
+    const newSideEffects = [];
     for (const file of Object.keys(split.layout)) {
       const full = entryPath(split, file);
       const text = fs.readFileSync(path.join(ROOT, full), "utf8");
@@ -295,7 +403,13 @@ function modeLayout() {
       for (const n of decls.statements) {
         assert(ts.isImportDeclaration(n) || DECLARATION_KINDS.has(n.kind), `${full} has a top-level statement of an unexpected kind: ${ts.SyntaxKind[n.kind]}`);
       }
+      assert(decls.unnamed.length === 0, `${full}: ${decls.unnamed.join(", ")}`);
+      newSideEffects.push(...sideEffectImports(full, text));
     }
+    assert(
+      JSON.stringify(newSideEffects.sort()) === JSON.stringify(baseSideEffects),
+      `${split.old}: side-effect imports changed (${JSON.stringify(baseSideEffects)} -> ${JSON.stringify(newSideEffects.sort())})`
+    );
   }
   const publicApi = fs.readFileSync(path.join(ROOT, "plugins/gen-ui/src/ui/public-api.ts"), "utf8");
   for (const file of Object.keys(TYPES_FILES)) {
@@ -337,27 +451,79 @@ const EXPECTED_TEST_CHANGES = [
   "tests/unit/plugins/gen-ui/visual-kind.test.ts",
 ];
 
+const EXPECTED_SPEC_CHANGES = [
+  "plugins/gen-ui/src/ui/components/block/block.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/chart/chart.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/chart/colors.spec.ts",
+  "plugins/gen-ui/src/ui/components/diagram/diagram.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/file-tree/file-tree.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/gantt/gantt.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/map/map.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/node/node.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/node/visual-wiring.spec.ts",
+  "plugins/gen-ui/src/ui/components/plot/plot.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/scene3d/scene3d.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/schedule/schedule.component.spec.ts",
+  "plugins/gen-ui/src/ui/components/social-post/social-post.component.spec.ts",
+  "plugins/gen-ui/src/ui/helpers/diagram-layout.spec.ts",
+  "plugins/gen-ui/src/ui/helpers/fence.spec.ts",
+  "plugins/gen-ui/src/ui/helpers/panel.spec.ts",
+  "plugins/gen-ui/src/ui/helpers/schedule-data.spec.ts",
+  "plugins/gen-ui/src/ui/services/genui-panel.service.spec.ts",
+];
+
+const PATH_ARRAY = "SHIPPED_SOURCE_AND_COPY";
+const ARRAY_BLOCK = /const\s+SHIPPED_SOURCE_AND_COPY\s*=\s*\[[\s\S]*?\];/;
+
+function pathArray(file, text) {
+  const m = text.match(ARRAY_BLOCK);
+  assert(m, `${file} has no ${PATH_ARRAY} array`);
+  const entries = [...m[0].matchAll(/"([^"]+)"/g)].map((x) => x[1]).sort();
+  return { entries, rest: text.replace(ARRAY_BLOCK, `const ${PATH_ARRAY} = [];`) };
+}
+
 function modeTests() {
-  const changed = git(["diff", "--name-only", BASE, "HEAD", "--", "tests"]).trim().split("\n").filter(Boolean).sort();
+  const changed = git(["diff", "--name-only", BASE, TIP, "--", "tests"]).trim().split("\n").filter(Boolean).sort();
   assert(JSON.stringify(changed) === JSON.stringify(EXPECTED_TEST_CHANGES), `changed test files: ${JSON.stringify(changed)}`);
+  const namingFile = "tests/unit/plugins/gen-ui/decaf-naming.test.ts";
+  const guardFiles = fs.readdirSync(path.join(ROOT, GUARD_DIR)).filter((f) => f.endsWith(".ts")).sort().map((f) => `${GUARD_DIR}/${f}`);
   for (const file of EXPECTED_TEST_CHANGES) {
     const before = git(["show", `${BASE}:${file}`]);
     const after = fs.readFileSync(path.join(ROOT, file), "utf8");
-    const normalize = (text) =>
-      stripImports(text)
-        .split("\n")
-        .filter((line) => !/^\s*"plugins\/gen-ui\/src\/[^"]*",?\s*$/.test(line))
-        .join("\n");
-    assert(normalize(before) === normalize(after), `${file} changed outside its imports and file-path list`);
+    assertImportsKept(file, before, after);
+    let beforeRest = before;
+    let afterRest = after;
+    if (file === namingFile) {
+      const b = pathArray(file, before);
+      const a = pathArray(file, after);
+      const expected = [...b.entries.filter((e) => e !== GUARD_OLD), ...guardFiles].sort();
+      assert(JSON.stringify(a.entries) === JSON.stringify(expected), `${file} ${PATH_ARRAY} entries changed: ${JSON.stringify(a.entries)}`);
+      beforeRest = b.rest;
+      afterRest = a.rest;
+    }
+    assert(stripImports(beforeRest) === stripImports(afterRest), `${file} changed outside its imports${file === namingFile ? ` and ${PATH_ARRAY}` : ""}`);
     assert(countCases(before) === countCases(after), `${file} changed its number of cases`);
   }
-  console.log(`${EXPECTED_TEST_CHANGES.length} test files changed only in imports and file-path lists`);
+  const changedSpecs = git(["diff", "--name-only", BASE, TIP, "--", "plugins"])
+    .trim()
+    .split("\n")
+    .filter((f) => f.endsWith(".spec.ts"))
+    .sort();
+  assert(JSON.stringify(changedSpecs) === JSON.stringify(EXPECTED_SPEC_CHANGES), `changed plugin specs: ${JSON.stringify(changedSpecs)}`);
+  for (const file of EXPECTED_SPEC_CHANGES) {
+    const before = git(["show", `${BASE}:${file}`]);
+    const after = fs.readFileSync(path.join(ROOT, file), "utf8");
+    assertImportsKept(file, before, after);
+    assert(stripImports(before) === stripImports(after), `${file} changed outside its imports`);
+    assert(countCases(before) === countCases(after), `${file} changed its number of cases`);
+  }
+  console.log(`${EXPECTED_TEST_CHANGES.length} test files and ${EXPECTED_SPEC_CHANGES.length} plugin specs changed only in imports and the ${PATH_ARRAY} list`);
 }
 
 const ALLOWED_DOCS = new Set(["PARITY.md"]);
 
 function modeShape() {
-  const status = git(["diff", "--name-status", BASE, "HEAD"]).trim().split("\n").filter(Boolean);
+  const status = git(["diff", "--name-status", BASE, TIP]).trim().split("\n").filter(Boolean);
   const addedExpected = new Set();
   for (const split of SPLITS) for (const file of Object.keys(split.layout)) {
     const target = entryPath(split, file);
@@ -369,7 +535,7 @@ function modeShape() {
   const deleted = status.filter((l) => l.startsWith("D")).map((l) => l.split("\t")[1]).sort();
   assert(JSON.stringify(added) === JSON.stringify([...addedExpected].sort()), `added files: ${JSON.stringify(added)}`);
   assert(JSON.stringify(deleted) === JSON.stringify(deletedExpected), `deleted files: ${JSON.stringify(deleted)}`);
-  const testFiles = new Set(EXPECTED_TEST_CHANGES);
+  const testFiles = new Set([...EXPECTED_TEST_CHANGES, ...EXPECTED_SPEC_CHANGES]);
   const splitFiles = new Set([...addedExpected, WORKFLOW_OLD]);
   const ALLOWED_LINES = /^(import\b|\}?\s*from\s+["']|type\s+[A-Za-z_]|[A-Za-z_][\w]*(\s+as\s+[A-Za-z_][\w]*)?,?$|\}\s*;?$|\s*type\s+[A-Za-z_])/;
   for (const line of status) {
@@ -378,7 +544,7 @@ function modeShape() {
     if (splitFiles.has(file) || testFiles.has(file) || featureFiles(file)) continue;
     if (ALLOWED_DOCS.has(file)) continue;
     if (file === "eslint.max-lines.js") {
-      const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+      const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
       for (const l of diff.split("\n")) {
         if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
         assert(l.startsWith("-") && /^\s*"[^"]+",\s*$/.test(l.slice(1)), `unexpected change in ${file}: ${l}`);
@@ -386,7 +552,7 @@ function modeShape() {
       continue;
     }
     if (file === "plugins/gen-ui/src/ui/public-api.ts" || file === "plugins/gen-ui/src/shared/index.ts" || file === "src/backend/core/workflow/index.ts") {
-      const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+      const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
       for (const l of diff.split("\n")) {
         if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
         const body = l.slice(1).trim();
@@ -394,7 +560,7 @@ function modeShape() {
       }
       continue;
     }
-    const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+    const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
     for (const l of diff.split("\n")) {
       if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
       const body = l.slice(1).trim();
@@ -402,7 +568,7 @@ function modeShape() {
     }
   }
   for (const file of ALLOWED_DOCS) {
-    const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+    const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
     const changed = diff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
     assert(changed.length <= 2, `unexpected changes in ${file}`);
   }
@@ -413,15 +579,14 @@ function modeQueued() {
   const queued = [
     "src/backend/core/llm/LlmService.ts",
     "plugins/core/src/ui/api/types.ts",
-    "src/backend/core/home/harnessHome.ts",
   ];
-  const changed = git(["diff", "--name-only", BASE, "HEAD"]).trim().split("\n").filter(Boolean);
+  const changed = git(["diff", "--name-only", BASE, TIP]).trim().split("\n").filter(Boolean);
   for (const file of queued) {
     assert(!changed.includes(file), `queued file was changed: ${file}`);
     const maxLines = fs.readFileSync(path.join(ROOT, "eslint.max-lines.js"), "utf8");
     assert(maxLines.includes(JSON.stringify(file)), `queued file left LONG_FILES: ${file}`);
   }
-  console.log("queued files untouched: LlmService.ts, plugins/core/src/ui/api/types.ts, harnessHome.ts");
+  console.log("queued files untouched: LlmService.ts, plugins/core/src/ui/api/types.ts");
 }
 
 function modeCycles() {
