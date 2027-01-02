@@ -10,6 +10,7 @@ const { execFileSync } = require("child_process");
 const ROOT = process.cwd();
 const FEATURE = "workdocs/ai/specs/features/split-long-files";
 const BASE = process.argv[3] || "27af1c326";
+const TIP = process.argv[4] || "HEAD";
 const ts = require(path.join(ROOT, "node_modules", "typescript"));
 
 const OLD = "src/backend/core/home/harnessHome.ts";
@@ -550,7 +551,7 @@ const HOME_TESTS = [
 const CHILD_ENV = "tests/unit/structure/child-environment.test.ts";
 
 function modeTests() {
-  const changed = git(["diff", "--name-only", BASE, "HEAD", "--", "tests"]).trim().split("\n").filter(Boolean).sort();
+  const changed = git(["diff", "--name-only", BASE, TIP, "--", "tests"]).trim().split("\n").filter(Boolean).sort();
   const expected = [...HOME_TESTS, CHILD_ENV].sort();
   assert(JSON.stringify(changed) === JSON.stringify(expected), `changed test files: ${JSON.stringify(changed)}`);
   for (const file of HOME_TESTS) {
@@ -581,7 +582,7 @@ function modeTests() {
 }
 
 function modeShape() {
-  const status = git(["diff", "--name-status", BASE, "HEAD"]).trim().split("\n").filter(Boolean);
+  const status = git(["diff", "--name-status", BASE, TIP]).trim().split("\n").filter(Boolean);
   const featureFiles = (p) => p.startsWith(FEATURE + "/");
   const addedExpected = Object.keys(LAYOUT)
     .filter((f) => f !== "index.ts")
@@ -599,7 +600,7 @@ function modeShape() {
     if (kind === "A" || kind === "D") continue;
     if (splitFiles.has(file) || testFiles.has(file) || featureFiles(file)) continue;
     if (file === "eslint.max-lines.js") {
-      const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+      const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
       for (const l of diff.split("\n")) {
         if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
         assert(l.startsWith("-") && /^\s*"[^"]+",\s*$/.test(l.slice(1)), `unexpected change in ${file}: ${l}`);
@@ -607,12 +608,12 @@ function modeShape() {
       continue;
     }
     if (file === "PARITY.md") {
-      const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+      const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
       const changed = diff.split("\n").filter((l) => /^[+-]/.test(l) && !/^(\+\+\+|---)/.test(l));
       assert(changed.length <= 2 && changed.every((l) => l.includes("home/")), `unexpected change in ${file}`);
       continue;
     }
-    const diff = git(["diff", "-U0", BASE, "HEAD", "--", file]);
+    const diff = git(["diff", "-U0", BASE, TIP, "--", file]);
     for (const l of diff.split("\n")) {
       if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
       const body = l.slice(1).trim();

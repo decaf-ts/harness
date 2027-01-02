@@ -117,7 +117,7 @@ Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs cycles`
 Proof: `npm run test:circular`
 
 **C28** - The lot 3 diff touches only the split target, its importers (import lines and the child-process path text in `folders.test.ts`), `eslint.max-lines.js`, `PARITY.md`, the test files above and the feature artifacts; every changed line outside the split files is an import line, an export line, a home path or a removed `LONG_FILES` entry (plan shape; "moving only")
-Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape`
+Proof: `node workdocs/ai/specs/features/split-long-files/verify-home.cjs shape 27af1c326 586f0f229`
 
 Run home: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size=12288" npx vitest run tests/unit/core/home/harness-home.test.ts tests/unit/core/home/harness-home-fix2.test.ts tests/unit/cli/config-home.test.ts tests/integration/server/folders.test.ts tests/integration/server/sandbox-protected-home.test.ts tests/unit/structure/child-environment.test.ts --reporter=dot`
 
@@ -180,7 +180,7 @@ Run round-a-integration: `NODE_OPTIONS="--preserve-symlinks --max-old-space-size
 
 ## Handoff
 
-- **Settled mid-build:** C6 and C9 proofs pin the lot 1 range tip to `41564b557` (the head lot 1 proofs were recorded at) so they keep proving the lot 1 commits after later `master` commits (access-tokens, round A) touch tests and add files; the claim is unchanged. `WorkflowTriggerService.ts` has 9 top-level helper functions (the plan's prose said 8) and 25 moved declarations, all moved to `trigger-service/helpers.ts`. `helpers/types.ts` declarations the plan's buckets did not name (popover, stat, json, diff, breadcrumb) went to `content.ts`/`layout.ts`/`data.ts` by domain; every file is under 1500 lines.
+- **Settled mid-build:** C6 and C9 proofs pin the lot 1 range tip to `41564b557` (the head lot 1 proofs were recorded at) so they keep proving the lot 1 commits after later `master` commits (access-tokens, round A) touch tests and add files; the claim is unchanged. C28 pins the lot 3 range tip to `586f0f229` (the head the lot 3 checks and proofs were recorded at, as lot 1 and round A did): the later documentation commit `f9a5034e0` points `AGENTS.md`, `README.md` and `.gitignore` at the split home files and is outside the lot 3 shape; the claim is unchanged. `WorkflowTriggerService.ts` has 9 top-level helper functions (the plan's prose said 8) and 25 moved declarations, all moved to `trigger-service/helpers.ts`. `helpers/types.ts` declarations the plan's buckets did not name (popover, stat, json, diff, breadcrumb) went to `content.ts`/`layout.ts`/`data.ts` by domain; every file is under 1500 lines.
 - **Dispatched:** none - implementer only; the orchestrator runs the Verifier
 - **Boundary:** C1-C9 closed at `cc2d9fe95` (lot 1)
 - **Abandoned:** none
