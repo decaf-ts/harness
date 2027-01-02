@@ -127,6 +127,7 @@ const FAMILIES: Readonly<Record<string, readonly string[]>> = {
   "settings.commands.scope": declared("plugins/commands/src/shared/types.ts", /type CustomCommandScope/),
   "settings.hooks.status": declared("plugins/hooks/src/shared/contracts.ts", /type HookSourceStatus/),
   "settings.hooks.errors": declared("plugins/hooks/src/shared/settings.ts", /\| "invalid-boolean"/),
+  "harness.promptStudio.importProject.notice": declared("plugins/prompt-studio/src/shared/contracts.ts", /type PromptStudioImportNoticeCode/, /"([\w-]+)"/g),
   "harness.git.selector.error": declared("plugins/git/src/ui/helpers/error-copy.ts", /const CODE_KEYS/, /: "(\w+)"/g),
   "harness.git.selector.worktree.manager.loss": declared("plugins/git/src/shared/contracts.ts", /type GitRemovalLoss/),
   "harness.ai.providers.address": declared("plugins/providers/src/shared/address.ts", /type ProviderAddressProblem/),

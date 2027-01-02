@@ -25,6 +25,15 @@
           data-testid="prompt-studio-dashboard-import"
           (clickEvent)="openImport()"
         ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.importProject.forge"
+          [disabled]="importBusy()"
+          data-testid="prompt-studio-dashboard-import-forge"
+          (clickEvent)="openImport()"
+        ></ngx-decaf-button>
       </div>
       @if (importError()) {
         <p role="alert" [class]="resolvedTheme().alert" data-testid="prompt-studio-dashboard-import-error">
@@ -43,6 +52,13 @@
               completions: outcome.result.completions
             } }}
           </p>
+          @if (outcome.result.notices?.length) {
+            @for (notice of outcome.result.notices; track $index) {
+              <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-notice">
+                {{ noticeText(notice) }}
+              </p>
+            }
+          }
           @if (outcome.kept.length) {
             <p [class]="resolvedTheme().resultLine" data-testid="prompt-studio-import-kept-title">
               {{ "harness.promptStudio.importProject.keptTitle" | translate }}

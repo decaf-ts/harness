@@ -11,8 +11,9 @@ Each backend test title starts with its check id in brackets (`[C1] ...`); the p
 mark, run with `--reporter=verbose`. The frontend runner takes only include globs, so those proofs
 are judged by exit code. Backend tests boot the real server and speak HTTP to it; no route guard is
 called by hand. The Promptmetheus captures are functional reference only (AD-206); no check
-compares a screenshot. Open: the Forge export sample for AC 24 has not arrived (see C59).
-72 checks in 6 slices · 2 one-way doors · 1 open, of which 1 blocks AC 24.
+compares a screenshot. The Forge export format is proven from a real sample (Forge 0.18.0,
+`exportVersion` 4; see `workdocs/ai/analisys/assets/promptmetheus/forge-export-format.md`).
+72 checks in 6 slices · 2 one-way doors · 0 open.
 
 ## Checks
 

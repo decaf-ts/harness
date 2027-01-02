@@ -197,6 +197,21 @@ describe("Project panel from the side menu", () => {
       { type: "application/json" }
     );
 
+  const forgeFileBody = {
+    info: { createdAt: "2027-01-02T14:38:10.709Z", appVersion: "0.18.0", exportVersion: 4 },
+    data: {
+      prompts: { promptList: [] },
+      variables: { variableList: [] },
+      datasets: { datasetList: [] },
+      outputs: { outputList: [] },
+    },
+  };
+
+  const forgeFile = (): File =>
+    new File([JSON.stringify(forgeFileBody)], "PROMPTMETHEUS_2027-01-02.json", {
+      type: "application/json",
+    });
+
   it("[C64] Export project asks whether completions go in and sends completions=1 only when confirmed", async () => {
     host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
     await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
@@ -302,6 +317,47 @@ describe("Project panel from the side menu", () => {
     expect(keptRow).toContain("stored");
   });
 
+  it("[C69] the project panel offers Import Forge Project beside Import Project and submits a Forge export file", async () => {
+    transport["importProject"].mockResolvedValue({
+      prompts: 2,
+      datasets: 1,
+      items: 2,
+      variables: 0,
+      evaluators: 0,
+      completions: 0,
+      codeEvaluatorsOff: [],
+      keptVariables: ["company_name"],
+      notices: [{ code: "outputsSkipped", count: 2 }],
+    });
+    transport["getProjectVariables"].mockResolvedValue([
+      { name: "company_name", value: "Stored Co" },
+    ]);
+    host().querySelector<HTMLButtonElement>('[data-testid="prompt-studio-project-settings-open"] button')!.click();
+    await until(() => expect(document.body.querySelector('[data-testid="prompt-studio-project-settings"]')).not.toBeNull());
+    const panel = document.body;
+    expect(panel.querySelector('[data-testid="prompt-studio-project-import"]')).not.toBeNull();
+    const forgeButton = panel.querySelector('[data-testid="prompt-studio-project-import-forge"]');
+    expect(forgeButton).not.toBeNull();
+    expect(forgeButton!.textContent ?? "").toContain("Import Forge Project");
+    await chooseFile("prompt-studio-project-import-forge", forgeFile());
+    await until(() =>
+      expect(transport["importProject"]).toHaveBeenCalledWith("default", forgeFileBody)
+    );
+    await until(() =>
+      expect(panel.querySelector('[data-testid="prompt-studio-import-notice"]')).not.toBeNull()
+    );
+    expect(
+      (panel.querySelector('[data-testid="prompt-studio-import-notice"]')?.textContent ?? "").trim()
+    ).toBe("2 outputs from the Forge export were not imported.");
+    const keptRow = (
+      panel.querySelector('[data-testid="prompt-studio-import-kept-company_name"]')?.textContent ?? ""
+    )
+      .replace(/\s+/g, " ")
+      .trim();
+    expect(keptRow).toContain("company_name");
+    expect(keptRow).toContain("Stored Co");
+  });
+
   it("[C65] the empty project view imports a project file and shows the imported counts", async () => {
     fixture.destroy();
     document.body.replaceChildren();
@@ -337,6 +393,9 @@ describe("Project panel from the side menu", () => {
     await until(() =>
       expect(document.body.querySelector('[data-testid="prompt-studio-dashboard-import"]')).not.toBeNull()
     );
+    expect(
+      document.body.querySelector('[data-testid="prompt-studio-dashboard-import-forge"]')
+    ).not.toBeNull();
     await chooseFile("prompt-studio-dashboard-import", projectFile());
     await until(() =>
       expect(transport["importProject"]).toHaveBeenCalledWith("default", {

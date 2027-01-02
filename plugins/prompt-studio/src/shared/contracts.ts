@@ -406,6 +406,28 @@ export interface PromptStudioCompletionsExportQuery {
   completionId?: string;
 }
 
+/** What a Forge project import could not hold, reported to the person instead of dropped. */
+export type PromptStudioImportNoticeCode =
+  | "outputsSkipped"
+  | "datasetDescription"
+  | "inactiveDatasetItem"
+  | "unsupportedVariable"
+  | "unknownVariable"
+  | "conflictingVariable"
+  | "unsupportedOption"
+  | "stopTruncated"
+  | "nameTruncated"
+  | "activeFallback";
+
+/** One notice of an import: what was not held (or changed), with the record name or count. */
+export interface PromptStudioImportNotice {
+  code: PromptStudioImportNoticeCode;
+  /** Name of the record the notice is about. */
+  name?: string;
+  /** How many entries the notice covers. */
+  count?: number;
+}
+
 /** Answer of `POST /prompt-studio/projects/:projectId/import`. */
 export interface PromptStudioImportResult {
   /** Prompts written under new ids. */
@@ -424,6 +446,8 @@ export interface PromptStudioImportResult {
   completions: number;
   /** Variable names of the file already stored with another value; the stored value was kept. */
   keptVariables: string[];
+  /** What a Forge export carried that Prompt Studio cannot hold (absent for a native project file). */
+  notices?: PromptStudioImportNotice[];
 }
 
 /** Request body accepted by `PATCH /prompt-studio/prompts/:id`. */

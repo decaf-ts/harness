@@ -34,7 +34,10 @@ import {
 import type { IDecafComponent } from "@decaf-ts/for-angular";
 import type { ProjectView } from "@decaf-ts/harness-core/ui/common";
 import { TranslateService } from "@ngx-translate/core";
-import type { PromptStudioVariablePair } from "../../../shared/contracts";
+import type {
+  PromptStudioImportNotice,
+  PromptStudioVariablePair,
+} from "../../../shared/contracts";
 import { isTemplateVarName } from "../../../shared/template";
 import { promptStudioDownloadFile } from "../../helpers/download";
 import { promptStudioErrorMessage } from "../../helpers/error";
@@ -42,6 +45,7 @@ import { promptStudioDate } from "../../helpers/format";
 import { promptStudioLanguage } from "../../helpers/language";
 import {
   openPromptStudioProjectPicker,
+  promptStudioImportNoticeText,
   promptStudioImportProjectFile,
   type IPromptStudioImportOutcome,
 } from "../../helpers/project-import";
@@ -216,6 +220,11 @@ export class DcfHarnessPromptStudioProjectSettingsComponent implements IDecafCom
     const project = this.project();
     if (!project || this.disabled() || this.fileBusy()) return;
     openPromptStudioProjectPicker((file) => void this.importFile(file));
+  }
+
+  /** Translated line of one import notice. */
+  protected noticeText(notice: PromptStudioImportNotice): string {
+    return promptStudioImportNoticeText(this.translate, notice);
   }
 
   /** Imports one picked project file, shows its counts and refreshes the stored variables. */

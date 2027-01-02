@@ -611,13 +611,26 @@
       },
       "importProject": {
         "open": "Import Project",
+        "forge": "Import Forge Project",
         "invalidJson": "The file is not valid JSON.",
         "error": "Import failed",
         "resultTitle": "Import result",
         "counts": "Imported {prompts} prompts, {datasets} datasets, {items} items, {variables} variables, {evaluators} evaluators and {completions} completions.",
         "keptTitle": "Variables kept with their stored value:",
         "keptLine": "{name}: {value}",
-        "codeOff": "Code evaluators imported turned off (review their code before turning them on): {names}"
+        "codeOff": "Code evaluators imported turned off (review their code before turning them on): {names}",
+        "notice": {
+          "outputsSkipped": "{count} outputs from the Forge export were not imported.",
+          "datasetDescription": "The description of dataset \"{name}\" was not imported.",
+          "inactiveDatasetItem": "Dataset item \"{name}\" was disabled in Forge and is imported enabled.",
+          "unsupportedVariable": "Variable \"{name}\" has a name Prompt Studio cannot hold; its placeholder stays as text and the variable was not imported.",
+          "unknownVariable": "The text references variable \"{name}\", which the export does not define; the reference was removed.",
+          "conflictingVariable": "Variable \"{name}\" is defined more than once with different values; the first value was kept.",
+          "unsupportedOption": "Prompt option \"{name}\" is not supported and was ignored.",
+          "stopTruncated": "{count} stop sequences beyond the first 4 were not imported.",
+          "nameTruncated": "A name was shortened to \"{name}\" to fit the 200-character limit.",
+          "activeFallback": "The active choice of \"{name}\" was missing in the export; the first option is active."
+        }
       }
     }
   }

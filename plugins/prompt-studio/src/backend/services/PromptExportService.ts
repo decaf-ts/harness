@@ -65,6 +65,7 @@ import {
   parseText,
 } from "./completions.js";
 import { validateProjectFile } from "./projectFile.js";
+import { convertForgeProject, isForgeExport } from "./forgeFile.js";
 import {
   buildPromptStudioXlsx,
   loadPromptArchiveWriter,
@@ -790,16 +791,19 @@ export class PromptExportService extends Service {
   // ----------------------------------------------------------- project import
 
   /**
-   * @description Import a Prompt Studio project file into an open project
+   * @description Import a Prompt Studio project file or a Promptmetheus Forge export into an open project
    * @summary The whole file is validated before anything is written (`400` for a body that is
    * not a JSON object, `413` over 20 MB, `422` for another format or version or one invalid
-   * record, `404` for an unknown project). Every dataset, item, prompt, block, variant, version,
-   * evaluator and completion is written under new ids. A project variable already stored with
-   * another value is kept and its name returned in `keptVariables`; with the same value it is
-   * not listed. An external evaluator is stored with `enabled: false` and its URL in its
-   * config; an imported code evaluator is stored with `enabled: false` too and its name is
-   * returned in `codeEvaluatorsOff`, so the screen tells the person to review its code before
-   * turning it on. Completions keep their frozen fields and create no cost row.
+   * record, `404` for an unknown project). A Forge export (`isForgeExport`) is first converted to
+   * the project file shape by `convertForgeProject`, which reports what Prompt Studio cannot
+   * hold in `notices`, and then follows the same validation and write. Every dataset, item,
+   * prompt, block, variant, version, evaluator and completion is written under new ids. A
+   * project variable already stored with another value is kept and its name returned in
+   * `keptVariables`; with the same value it is not listed. An external evaluator is stored with
+   * `enabled: false` and its URL in its config; an imported code evaluator is stored with
+   * `enabled: false` too and its name is returned in `codeEvaluatorsOff`, so the screen tells
+   * the person to review its code before turning it on. Completions keep their frozen fields and
+   * create no cost row.
    * @param {string} projectId - the core project id.
    * @param {unknown} body - the parsed project file.
    * @param {...MaybeContextualArg<any>} args - trailing decaf contextual arguments.
@@ -826,8 +830,18 @@ export class PromptExportService extends Service {
     }
     const studio = this.studio();
     await studio.ensureProject(projectId, ...args);
-    const file = validateProjectFile(source);
-    return studio.withProjectQueue(projectId, () => this.writeImportedFile(studio, projectId, file));
+    let notices: PromptStudioImportResult["notices"];
+    let nativeSource = source;
+    if (isForgeExport(source)) {
+      const converted = convertForgeProject(source);
+      nativeSource = converted.file as unknown as Record<string, unknown>;
+      if (converted.notices.length) notices = converted.notices;
+    }
+    const file = validateProjectFile(nativeSource);
+    const result = await studio.withProjectQueue(projectId, () =>
+      this.writeImportedFile(studio, projectId, file)
+    );
+    return notices ? { ...result, notices } : result;
   }
 
   /** Write a validated project file into the project; runs inside the project queue and rolls back on failure. */

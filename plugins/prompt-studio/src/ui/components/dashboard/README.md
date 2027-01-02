@@ -33,11 +33,13 @@ prompt it shows the empty view with "New Prompt" and "Import Project".
   completion time. With `unpricedCount > 0` the note `prompt-studio-dashboard-unpriced` says how
   many completions have no known price and are not counted in spend; `unpricedOne` is used for
   exactly one completion.
-- Empty view (`hasPrompts === false`): buttons `prompt-studio-dashboard-new-prompt` and
-  `prompt-studio-dashboard-import`; no charts or totals. Import picks a JSON file through a
-  hidden native input built in script (`helpers/project-import.ts`), validates the text is JSON
-  before sending it, and renders the counts and the kept variable names with their stored values
-  (`prompt-studio-import-result`, `prompt-studio-import-kept-<name>`).
+- Empty view (`hasPrompts === false`): buttons `prompt-studio-dashboard-new-prompt`,
+  `prompt-studio-dashboard-import` and `prompt-studio-dashboard-import-forge` (a Forge export
+  goes through the same picker and import route); no charts or totals. Import picks a JSON file
+  through a hidden native input built in script (`helpers/project-import.ts`), validates the text
+  is JSON before sending it, and renders the counts, the kept variable names with their stored
+  values (`prompt-studio-import-result`, `prompt-studio-import-kept-<name>`) and one
+  `prompt-studio-import-notice` line per import notice (`result.notices`).
 
 ## Gotchas (do not regress)
 

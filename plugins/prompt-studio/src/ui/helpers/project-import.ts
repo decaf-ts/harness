@@ -5,13 +5,38 @@
  * route and reads the stored value of every kept variable, so the project panel and the empty
  * project view report the same counts and kept names.
  */
-import type { PromptStudioImportResult, PromptStudioVariablePair } from "../../shared/contracts";
+import type {
+  PromptStudioImportNotice,
+  PromptStudioImportResult,
+  PromptStudioVariablePair,
+} from "../../shared/contracts";
 import type { PromptStudioTransport } from "../transport/client";
+import type { TranslateService } from "@ngx-translate/core";
 
 /** Result of an import with the stored value of each kept variable. */
 export interface IPromptStudioImportOutcome {
   readonly result: PromptStudioImportResult;
   readonly kept: readonly PromptStudioVariablePair[];
+}
+
+/**
+ * @description Translated line of one import notice
+ * @summary What a Forge import could not hold is answered by code, name and count; the screen
+ * turns it into text under `harness.promptStudio.importProject.notice.<code>` in the active
+ * language.
+ * @param {TranslateService} translate - the screen translator.
+ * @param {PromptStudioImportNotice} notice - the notice answered by the import.
+ * @return {string} the translated notice.
+ * @function promptStudioImportNoticeText
+ */
+export function promptStudioImportNoticeText(
+  translate: TranslateService,
+  notice: PromptStudioImportNotice
+): string {
+  return translate.instant(`harness.promptStudio.importProject.notice.${notice.code}`, {
+    name: notice.name ?? "",
+    count: notice.count ?? 0,
+  });
 }
 
 /** Reads a picked file as text, falling back to `FileReader` when the browser has no `text()`. */

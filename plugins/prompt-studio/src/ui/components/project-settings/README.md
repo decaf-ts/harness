@@ -36,3 +36,7 @@ in its modal, and from the Variables tab link.
   (`prompt-studio-import-code-off`, from `result.codeEvaluatorsOff`); it then refreshes the
   variables and emits `savedEvent`
   with them (C65, C66). A file that is not JSON is refused on the panel before any request.
+- "Import Forge Project" (`prompt-studio-project-import-forge`) sits beside "Import Project" and
+  submits a Promptmetheus Forge export through the same picker and route (the server converts it);
+  its notices (`result.notices`) show as one `prompt-studio-import-notice` line each, translated
+  by `promptStudioImportNoticeText` (C69).

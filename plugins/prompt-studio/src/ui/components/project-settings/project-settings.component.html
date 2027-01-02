@@ -54,6 +54,15 @@
           data-testid="prompt-studio-project-import"
           (clickEvent)="openImport()"
         ></ngx-decaf-button>
+        <ngx-decaf-button
+          type="button"
+          fill="outline"
+          size="small"
+          label="harness.promptStudio.importProject.forge"
+          [disabled]="disabled() || fileBusy()"
+          data-testid="prompt-studio-project-import-forge"
+          (clickEvent)="openImport()"
+        ></ngx-decaf-button>
       </div>
     </section>
 
@@ -170,6 +179,13 @@
               names: outcome.result.codeEvaluatorsOff.join(", ")
             } }}
           </p>
+        }
+        @if (outcome.result.notices?.length) {
+          @for (notice of outcome.result.notices; track $index) {
+            <p [class]="resolvedTheme().label" data-testid="prompt-studio-import-notice">
+              {{ noticeText(notice) }}
+            </p>
+          }
         }
         @if (outcome.kept.length) {
           <p [class]="resolvedTheme().label" data-testid="prompt-studio-import-kept-title">

@@ -611,13 +611,26 @@
       },
       "importProject": {
         "open": "Importar projeto",
+        "forge": "Importar projeto do Forge",
         "invalidJson": "O arquivo não é um JSON válido.",
         "error": "Falha na importação",
         "resultTitle": "Resultado da importação",
         "counts": "Importados {prompts} prompts, {datasets} datasets, {items} itens, {variables} variáveis, {evaluators} avaliadores e {completions} completions.",
         "keptTitle": "Variáveis mantidas com o valor armazenado:",
         "keptLine": "{name}: {value}",
-        "codeOff": "Avaliadores de código importados desativados (revise o código antes de ativá-los): {names}"
+        "codeOff": "Avaliadores de código importados desativados (revise o código antes de ativá-los): {names}",
+        "notice": {
+          "outputsSkipped": "{count} saídas da exportação do Forge não foram importadas.",
+          "datasetDescription": "A descrição do dataset \"{name}\" não foi importada.",
+          "inactiveDatasetItem": "O item \"{name}\" do dataset estava desativado no Forge e é importado ativo.",
+          "unsupportedVariable": "A variável \"{name}\" tem um nome que o Prompt Studio não aceita; o marcador fica como texto e a variável não foi importada.",
+          "unknownVariable": "O texto referencia a variável \"{name}\", que a exportação não define; a referência foi removida.",
+          "conflictingVariable": "A variável \"{name}\" está definida mais de uma vez com valores diferentes; o primeiro valor foi mantido.",
+          "unsupportedOption": "A opção \"{name}\" do prompt não é suportada e foi ignorada.",
+          "stopTruncated": "{count} sequências de parada além das 4 primeiras não foram importadas.",
+          "nameTruncated": "Um nome foi reduzido para \"{name}\" para caber no limite de 200 caracteres.",
+          "activeFallback": "A escolha ativa de \"{name}\" não existia na exportação; a primeira opção está ativa."
+        }
       }
     }
   }

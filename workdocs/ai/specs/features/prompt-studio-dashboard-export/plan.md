@@ -120,7 +120,7 @@ A project moves between installations.
 22. WHEN an imported file carries completions THEN the system SHALL keep their frozen texts and ratings and count no cost row for them
 23. WHEN an imported project holds an external evaluator THEN the system SHALL import it turned off and ask confirmation, showing the URL, before it is turned on
 24. WHEN a person chooses "Import Forge Project" and gives a Forge export file THEN the system SHALL add its prompts, datasets and variables to a project, under the rules of criteria 17 to 20
-    - to prove first: the file format, from a sample export
+    - format proven from a real sample (Forge 0.18.0, `exportVersion` 4): `workdocs/ai/analisys/assets/promptmetheus/forge-export-format.md`
 
 ## Out of scope
 
@@ -140,7 +140,7 @@ A project moves between installations.
 | completions in project file | off by default | they are large and may hold private data | n |
 
 **Open questions:**
-- blocks go-live: please send one sample Forge export file; criterion 24 cannot be built without it.
+- none (the Forge export sample arrived 2027-01-02; criterion 24 built as AC 24).
 
 ## Differences from the source
 

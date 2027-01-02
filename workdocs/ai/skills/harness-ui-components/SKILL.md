@@ -143,7 +143,8 @@ with the dashboard and export/import spec; read each README before changing them
 - `dashboard` (`ngx-decaf-harness-prompt-studio-dashboard`): project totals, completions by model
   and provider as two bar charts with legends, tokens and spend per local day for 30 days (one
   series per currency), latest completion, unpriced note (singular for one), total spend amounts
-  separated by `, `, and the empty project view with "New Prompt" and "Import Project".
+  separated by `, `, and the empty project view with "New Prompt", "Import Project" and
+  "Import Forge Project" (same picker and route; import notices listed).
 - `export-prompt` (`ngx-decaf-harness-prompt-studio-export-prompt`): "How to display variables?"
   (Value/Name) and txt/csv/xlsx/json; opened from Preview and the workspace completions actions.
 - `export-completions` (`ngx-decaf-harness-prompt-studio-export-completions`): "Apply search and
@@ -152,7 +153,10 @@ with the dashboard and export/import spec; read each README before changing them
 
 The file picker and download of project files and exports go through
 `plugins/prompt-studio/src/ui/helpers/project-import.ts` and `helpers/download.ts`; the picker is
-built in script so no native `<input type="file">` sits in a template.
+built in script so no native `<input type="file">` sits in a template. "Import Forge Project"
+(`prompt-studio-project-import-forge` in the project panel, `prompt-studio-dashboard-import-forge`
+in the empty view) submits a Promptmetheus Forge export through that same picker and import
+route; `promptStudioImportNoticeText` translates each import notice code.
 
 The evaluator form's code type (`evaluator-form`, spec `prompt-studio-code-evaluator`) draws
 `ngx-decaf-harness-text-editor` with `path="evaluate.js"` and the starting example of the evaluate

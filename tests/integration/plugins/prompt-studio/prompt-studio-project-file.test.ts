@@ -84,6 +84,246 @@ interface Download {
   text: string;
 }
 
+/** Small synthetic Forge export (exportVersion 4) with the schema of the real format report. */
+function forgeFixture(): any {
+  return {
+    info: { createdAt: "2027-01-02T14:38:10.709Z", appVersion: "0.18.0", exportVersion: 4 },
+    data: {
+      prompts: {
+        promptList: [
+          {
+            id: "forge-prompt-1",
+            name: "Forge Probe One",
+            model: "gpt-4o",
+            options: {
+              maxTokens: 256,
+              temperature: 1,
+              topP: 1,
+              frequencyPenalty: 0,
+              presencePenalty: 0,
+              stopSequences: ["STOP_HERE", "END_MARK"],
+            },
+            systemBlocks: [
+              {
+                id: "forge-sys-block",
+                type: "text",
+                actor: "system",
+                optionSet: {
+                  id: "forge-sys-options",
+                  items: [
+                    {
+                      id: "forge-sys-variant",
+                      version: 1,
+                      name: "1",
+                      content: '<p>You help <variable id="forge-var-company"></variable>.</p>',
+                      tokenCount: 6,
+                      executed: false,
+                      variables: [],
+                    },
+                  ],
+                  itemCounter: 1,
+                },
+                activeOptionId: "forge-sys-variant",
+                expanded: true,
+                active: true,
+              },
+            ],
+            blocks: [
+              {
+                id: "forge-text-block",
+                type: "text",
+                actor: "user",
+                name: "Greeting",
+                optionSet: {
+                  id: "forge-text-options",
+                  items: [
+                    {
+                      id: "forge-variant-1",
+                      version: 1,
+                      name: "1",
+                      content: '<p>Hello <variable id="forge-var-customer"></variable>!</p>',
+                      tokenCount: 4,
+                      executed: false,
+                      variables: ["forge-var-customer"],
+                    },
+                    {
+                      id: "forge-variant-2",
+                      version: 1,
+                      name: "2",
+                      content: '<p>Hi <variable id="forge-var-customer"></variable>!</p>',
+                      tokenCount: 4,
+                      executed: false,
+                      variables: ["forge-var-customer"],
+                    },
+                  ],
+                  itemCounter: 2,
+                },
+                activeOptionId: "forge-variant-2",
+                expanded: true,
+                active: true,
+              },
+              {
+                id: "forge-disabled-block",
+                type: "text",
+                actor: "user",
+                optionSet: {
+                  id: "forge-disabled-options",
+                  items: [
+                    {
+                      id: "forge-disabled-variant",
+                      version: 1,
+                      name: "1",
+                      content: "<p>Internal note: not sent.</p>",
+                      tokenCount: 5,
+                      executed: false,
+                      variables: [],
+                    },
+                  ],
+                  itemCounter: 1,
+                },
+                activeOptionId: "forge-disabled-variant",
+                expanded: true,
+                active: false,
+              },
+              {
+                id: "forge-data-block",
+                type: "data",
+                actor: "user",
+                name: "Customers",
+                optionSet: {
+                  id: "forge-dataset-1",
+                  name: "Customers",
+                  description: "<p>Snapshot copy</p>",
+                  items: [
+                    {
+                      id: "forge-item-1",
+                      version: 1,
+                      content: "<p>row-1 | Ada Lovelace</p>",
+                      tokenCount: 5,
+                      executed: false,
+                      active: true,
+                      expanded: true,
+                    },
+                  ],
+                },
+                activeOptionId: "forge-item-1",
+                expanded: true,
+                active: true,
+              },
+            ],
+            outputs: [],
+            variables: ["forge-var-customer"],
+            totalPromptExecutions: 0,
+            totalTokensGenerated: 0,
+            totalExecutionCost: 0,
+          },
+          {
+            id: "forge-prompt-2",
+            name: "Forge Probe Two",
+            model: "gpt-4o",
+            options: { maxTokens: 256, temperature: 1, topP: 1, frequencyPenalty: 0, presencePenalty: 0 },
+            blocks: [
+              {
+                id: "forge-text-block-2",
+                type: "text",
+                actor: "user",
+                optionSet: {
+                  id: "forge-text-options-2",
+                  items: [
+                    {
+                      id: "forge-variant-3",
+                      version: 1,
+                      name: "1",
+                      content: "<p>Second probe prompt.</p>",
+                      tokenCount: 4,
+                      executed: false,
+                      variables: [],
+                    },
+                  ],
+                  itemCounter: 1,
+                },
+                activeOptionId: "forge-variant-3",
+                expanded: true,
+                active: true,
+              },
+            ],
+            outputs: [],
+            variables: [],
+            totalPromptExecutions: 0,
+            totalTokensGenerated: 0,
+            totalExecutionCost: 0,
+          },
+        ],
+      },
+      variables: {
+        variableList: [
+          {
+            id: "forge-var-customer",
+            prompt: "forge-prompt-1",
+            fragment: "forge-variant-1",
+            name: "customer_name",
+            value: "Ada Lovelace",
+          },
+          { id: "forge-var-company", name: "company_name", value: "Acme Robotics" },
+        ],
+      },
+      datasets: {
+        datasetList: [
+          {
+            id: "forge-dataset-1",
+            name: "Customers",
+            description: "<p>Customer rows from Forge.</p>",
+            prefix: "<p>[</p>",
+            suffix: "<p>]</p>",
+            items: [
+              {
+                id: "forge-item-1",
+                version: 1,
+                content: "<p>row-1 | Ada Lovelace</p>",
+                tokenCount: 5,
+                executed: false,
+                active: true,
+                expanded: true,
+              },
+              {
+                id: "forge-item-2",
+                version: 1,
+                name: "Second",
+                content: "<p>row-2 &amp; friends</p>",
+                tokenCount: 4,
+                executed: false,
+                active: false,
+                expanded: true,
+              },
+            ],
+          },
+        ],
+      },
+      outputs: { outputList: [] },
+    },
+  };
+}
+
+const FORGE_IDS = new Set([
+  "forge-prompt-1",
+  "forge-prompt-2",
+  "forge-dataset-1",
+  "forge-item-1",
+  "forge-item-2",
+  "forge-sys-block",
+  "forge-sys-variant",
+  "forge-text-block",
+  "forge-variant-1",
+  "forge-variant-2",
+  "forge-disabled-block",
+  "forge-disabled-variant",
+  "forge-data-block",
+  "forge-text-block-2",
+  "forge-variant-3",
+  "forge-var-customer",
+  "forge-var-company",
+]);
+
 describe("Prompt Studio project file", () => {
   let test: TestServer;
   let baseUrl = "";
@@ -823,6 +1063,129 @@ describe("Prompt Studio project file", () => {
       }
     }
     expect(new Set(allIds).size).toBe(allIds.length);
+  });
+
+  it("[C59] Import Forge Project adds its prompts, datasets and variables under the rules of criteria 17 to 20", async () => {
+    const target = await project("Target C59");
+    const stored = await api(baseUrl, "PUT", `/prompt-studio/projects/${target}/variables`, {
+      variables: [{ name: "company_name", value: "Stored Co" }],
+    });
+    expect(stored.status, stored.text).toBe(200);
+    const response = await importProject(target, forgeFixture());
+    expect(response.status, response.text.slice(0, 500)).toBe(201);
+    expect(response.body).toMatchObject({
+      prompts: 2,
+      datasets: 1,
+      items: 2,
+      variables: 0,
+      evaluators: 0,
+      completions: 0,
+      keptVariables: ["company_name"],
+    });
+    expect(response.body.notices).toEqual(
+      expect.arrayContaining([
+        { code: "datasetDescription", name: "Customers" },
+        { code: "inactiveDatasetItem", name: "Second" },
+      ])
+    );
+
+    // The kept project variable stays with its stored value; the local one becomes a prompt variable.
+    const variables = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/variables`);
+    expect(variables.status, variables.text).toBe(200);
+    expect(Object.fromEntries(variables.body.map((pair: any) => [pair.name, pair.value]))).toEqual({
+      company_name: "Stored Co",
+    });
+
+    const prompts = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/prompts`);
+    expect(prompts.status, prompts.text).toBe(200);
+    expect(prompts.body.map((row: any) => row.name).sort()).toEqual([
+      "Forge Probe One",
+      "Forge Probe Two",
+    ]);
+    const firstSummary = prompts.body.find((row: any) => row.name === "Forge Probe One");
+    expect(FORGE_IDS.has(firstSummary.id)).toBe(false);
+    const view = await readPrompt(baseUrl, firstSummary.id);
+    expect(view.model).toBe("gpt-4o");
+    expect(view.params).toEqual({
+      maxTokens: 256,
+      temperature: 1,
+      topP: 1,
+      frequencyPenalty: 0,
+      presencePenalty: 0,
+      stop: ["STOP_HERE", "END_MARK"],
+    });
+    expect(view.variables).toEqual({ customer_name: "Ada Lovelace" });
+    expect(view.messages.map((message: any) => message.role)).toEqual(["system", "user"]);
+    const systemBlock = view.messages[0].blocks[0];
+    expect(systemBlock.kind).toBe("text");
+    expect(view.texts[systemBlock.variants[0].id]).toBe("You help {{company_name}}.");
+    expect(FORGE_IDS.has(systemBlock.id)).toBe(false);
+    expect(FORGE_IDS.has(systemBlock.variants[0].id)).toBe(false);
+
+    const userBlocks = view.messages[1].blocks;
+    expect(userBlocks.map((block: any) => block.kind)).toEqual(["text", "text", "data"]);
+    const textBlock = userBlocks[0];
+    expect(textBlock.name).toBe("Greeting");
+    expect(textBlock.muted).toBe(false);
+    expect(textBlock.variants.map((variant: any) => variant.name)).toEqual(["1", "2"]);
+    expect(textBlock.activeId).toBe(textBlock.variants[1].id);
+    expect(view.texts[textBlock.variants[0].id]).toBe("Hello {{customer_name}}!");
+    expect(view.texts[textBlock.variants[1].id]).toBe("Hi {{customer_name}}!");
+    for (const variant of textBlock.variants) expect(FORGE_IDS.has(variant.id)).toBe(false);
+    expect(userBlocks[1].muted).toBe(true);
+    expect(view.texts[userBlocks[1].variants[0].id]).toBe("Internal note: not sent.");
+
+    const datasets = await api(baseUrl, "GET", `/prompt-studio/projects/${target}/datasets`);
+    expect(datasets.status, datasets.text).toBe(200);
+    expect(datasets.body).toHaveLength(1);
+    expect(FORGE_IDS.has(datasets.body[0].id)).toBe(false);
+    const dataset = await readDataset(baseUrl, datasets.body[0].id);
+    expect(dataset).toMatchObject({ name: "Customers", prefix: "[", suffix: "]" });
+    expect(dataset.items.map((item: any) => item.text)).toEqual([
+      "row-1 | Ada Lovelace",
+      "row-2 & friends",
+    ]);
+    for (const item of dataset.items) expect(FORGE_IDS.has(item.id)).toBe(false);
+    const dataBlock = userBlocks[2];
+    expect(dataBlock.datasetId).toBe(dataset.id);
+    expect(dataBlock.activeId).toBe(dataset.items[0].id);
+
+    const secondSummary = prompts.body.find((row: any) => row.name === "Forge Probe Two");
+    const second = await readPrompt(baseUrl, secondSummary.id);
+    expect(FORGE_IDS.has(secondSummary.id)).toBe(false);
+    expect(second.texts[second.messages[1].blocks[0].variants[0].id]).toBe("Second probe prompt.");
+  });
+
+  it("[C59] an invalid Forge export answers 422, writes nothing, and one over 20 MB answers 413", async () => {
+    const target = await project("Target C59 invalid");
+    const cases: Array<[string, (value: any) => void]> = [
+      ["wrong export version", (value) => (value.info.exportVersion = 3)],
+      ["missing prompt list", (value) => delete value.data.prompts.promptList],
+      ["empty text block", (value) => (value.data.prompts.promptList[0].blocks[0].optionSet.items = [])],
+      ["local variable without fragment", (value) => delete value.data.variables.variableList[0].fragment],
+      ["unknown block type", (value) => (value.data.prompts.promptList[0].blocks[1].type = "image")],
+    ];
+    for (const [label, mutate] of cases) {
+      const body = forgeFixture();
+      mutate(body);
+      const response = await importProject(target, body);
+      expect(response.status, `${label}: ${response.text}`).toBe(422);
+      await expectEmpty(target);
+    }
+    const big = {
+      info: { exportVersion: 4, appVersion: "0.18.0", createdAt: "2027-01-02T14:38:10.709Z" },
+      data: {
+        prompts: { promptList: [] },
+        variables: {
+          variableList: [{ id: "v1", name: "big", value: "x".repeat(21_000_000) }],
+        },
+        datasets: { datasetList: [] },
+        outputs: { outputList: [] },
+      },
+    };
+    const tooLarge = await importProject(target, big);
+    expect(tooLarge.status, tooLarge.text.slice(0, 300)).toBe(413);
+    await expectEmpty(target);
   });
 
   it("[fix 3] a failed import write rolls back every row it wrote", async () => {

@@ -67,7 +67,7 @@
 | C56 | prompt-studio-project-file.test.ts | yes - but fixture refs carry no version ids, unlike real runs (finding 7) |
 | C57 | prompt-studio-project-file.test.ts | yes |
 | C58 | prompt-studio-project-file.test.ts | yes |
-| C59 | none | no - deferred by owner |
+| C59 | prompt-studio-project-file.test.ts [C59] + forge-import.test.ts | yes (2027-01-02) |
 | C60 | export-prompt.component.spec.ts | yes |
 | C61 | export-completions.component.spec.ts | yes |
 | C62 | export-completions.component.spec.ts | yes |
@@ -77,7 +77,7 @@
 | C66 | project-settings.component.spec.ts | yes |
 | C67 | model-bar.component.spec.ts [C67] | yes |
 | C68 | evaluator-list.component.spec.ts [C68] | yes |
-| C69 | project-settings.component.spec.ts | no - deferred by owner |
+| C69 | project-settings.component.spec.ts [C69] | yes (2027-01-02) |
 | C70 | own-texts.test.ts | yes |
 | C71 | plugin-structure / settings-layouts / tags-held tests | yes |
 | C72 | shell proof (test -s, grep) | no - `PARITY.md` already had 17 `prompt-studio` matches at eb3584660, and the skill grep names only `export-prompt` |
@@ -109,7 +109,8 @@
 
 ## Not checked
 
-- Opening files in Excel or LibreOffice; packaged desktop (same origin); dialogs at 390px; light theme; Portuguese UI; completion dialog export walked by test only; Forge import (deferred); whether the evaluator edit form can enable an imported external evaluator without the confirmation.
+- Opening files in Excel or LibreOffice; packaged desktop (same origin); dialogs at 390px; light theme; Portuguese UI; completion dialog export walked by test only; whether the evaluator edit form can enable an imported external evaluator without the confirmation.
+- Forge import (AC 24) added 2027-01-02: C59 (`prompt-studio-project-file.test.ts` `[C59]` two tests, `plugins/prompt-studio/tests/unit/forge-import.test.ts` 3 tests) and C69 (`project-settings.component.spec.ts` `[C69]`) pass; the converter ran once against the real sample (`workdocs/ai/analisys/assets/promptmetheus/forge-export-sample.json`, not committed): 3 prompts, 2 datasets, 8 items, 1 project variable (`company_name`), 4 local variables (`target_age`, `max_paragraphs`, `customer_name`, `order_ref`) moved to their prompts, 2 notices (`datasetDescription` for `Razors` and `Forge Export Dataset Probe`), converted file accepted by `validateProjectFile`.
 
 ## Fix round 1 notes
 

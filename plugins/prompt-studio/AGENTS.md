@@ -118,13 +118,31 @@ Prompt Studio (v2 plugin, id `prompt-studio`).
   characters. `src/backend/server/bootstrap.ts` parses import bodies up to 21 MB after the
   attachment-style host/origin/auth pre-check so the service can answer `413` over 20 MB, and
   exposes `Content-Disposition` in CORS so cross-origin downloads keep the file name.
+- Forge project import (spec 6, AC 24): the same import route accepts a Promptmetheus Forge
+  export (`info.exportVersion` 4, `data.prompts.promptList`, `data.variables.variableList`,
+  `data.datasets.datasetList`, `data.outputs.outputList`), recognised by having no `format` and
+  `info` and `data` objects (`isForgeExport`). `services/forgeFile.ts`
+  (`convertForgeProject`, `forgeHtmlToText`) turns it into the native project file before the same
+  whole-file validation and write: HTML content becomes plain text through a regex scanner that
+  never renders or executes it (scripts, styles and comments dropped, block tags to line breaks,
+  tags stripped before entities are decoded), `<variable id>` becomes `{{name}}`, text blocks
+  keep their variants, `active: false` becomes muted, system/user actors become messages, data
+  blocks name their dataset (`optionSet` snapshot) and active item, datasets keep name, prefix,
+  suffix and items, local variables (`prompt` and `fragment` set) become prompt variables and
+  project variables become project variables, model options map to Prompt Studio params (stop
+  sequences capped at 4). Any invalid Forge record answers `422` and writes nothing. What the
+  model cannot hold is answered in `notices` (codes `PromptStudioImportNoticeCode`: outputs,
+  dataset descriptions, inactive dataset items, unsupported/unknown/conflicting variables,
+  unsupported options, extra stop sequences, shortened names, missing active choices).
 - UI (spec 6): `dashboard`, `export-prompt`, `export-completions` in `src/ui/components`; the
   workspace draws the dashboard when no prompt is selected, offers "Export prompt" and "Export
   completions" in the completions actions and hosts both dialogs; Preview hosts the export prompt
   dialog; completion-card and prompt-dialog emit an export event for one completion; project
   panel exports (asking whether completions go in) and imports (counts plus kept variables with
   stored values) through `helpers/project-import.ts` (the file picker is built in script, no
-  native input in templates) and `helpers/download.ts`; model-bar shows an unconfigured stored
+  native input in templates) and `helpers/download.ts`; both the project panel and the empty
+  project view offer "Import Forge Project" beside "Import Project" (same picker and route) and
+  list the import notices through `promptStudioImportNoticeText`; model-bar shows an unconfigured stored
   model as unavailable; evaluator-list asks confirmation showing the URL before turning an
   external evaluator on.
 - The model bar reads model info (`supportedParameters`, `efforts`, `maxTemperature`, `protocol`,
