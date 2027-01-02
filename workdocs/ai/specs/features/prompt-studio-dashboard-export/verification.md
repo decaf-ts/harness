@@ -2,7 +2,7 @@
 
 **Verdict**: PASS
 **Proofs**: `proofs.md` at a5c1caacd
-**Re-check**: fix round 1 (0cd20247c..beb057de9) walked in the real app; findings 1-6 and 10 hold fixed; still FAIL on finding 13
+**Re-check**: fix round 1 (0cd20247c..beb057de9) and 408622432 walked in the real app; findings 1-6, 10 and 13 hold fixed
 **Verifier**: independent sub-agent (author != verifier)
 
 ## Checks
@@ -124,3 +124,4 @@
 - Held: rich export then import accepted and equal apart from new ids; faults on four tables delete no earlier row (project variables unchanged, its row rewritten); PATCH of data blocks works; CORS adds only `Access-Control-Expose-Headers`, no new allowed origin; download name in the UI; XLSX and CSV; 200-char duplicate; 1e300 and negative cost `422`; running imports as `interrupted`; two currencies separated.
 
 Finding 13 was closed by 408622432 with a round-trip test (`[fix 13]`); the orchestrator verified it by that test, no new walk.
+- 408622432 (finding 13), real app, 2027-01-02: only item deleted, new one added, source block still stale; export then import answers `201`, the imported block names the new item, TXT export shows it, a second round trip answers `201`.
