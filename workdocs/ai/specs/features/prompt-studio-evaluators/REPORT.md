@@ -100,3 +100,27 @@ Executed `prompts/prompt-studio-evaluators-fix1.md` against `verification.md` (b
 ## Tokens
 
 Input/output token counts: not available (harness exposes none).
+
+## Round 3 fixes (prompt-studio-evaluators-fix3)
+
+- R6 fixed at one place: `plugins/prompt-studio/src/ui/services/field-values.ts`
+  (`promptStudioFieldValueRouter`, `PROMPT_STUDIO_FIELD_VALUE_ROUTER`, `SkipSelf` on `Router`)
+  registered once in `DcfHarnessPromptStudioWorkspaceComponent.providers`; the library clears
+  every field value on `NavigationStart`, so the Prompt Studio subtree sees a Router whose `events`
+  omit `NavigationStart` and every field (side menu search, details notes, model bar params,
+  editor, datasets, dialogs, evaluator form) stays bound to its draft across a cancelled
+  navigation. New spec `ui/services/field-values.spec.ts` asserts notes and a bound input keep
+  their values on `NavigationStart`/`NavigationCancel` (fails without the provider: `expected '' to
+  be 'Old notes'`) and that the proxy omits only `NavigationStart` and delegates the rest.
+- R7 left as the prompt allows: the dropped history entry is Angular Router's default
+  `canceledNavigationResolution: "replace"` configured app-wide in `provideDecafRoutes`, router
+  behaviour shared by the app, not this branch's guard.
+- Docs: workspace README ("Fields and navigation"), plugin `AGENTS.md`; JSDoc on
+  `promptStudioFieldValueRouter` and `PROMPT_STUDIO_FIELD_VALUE_ROUTER`.
+- Gates: `field-values.spec.ts` 2/2; workspace + details + evaluator-form + PromptStudioPage
+  115/115; frontend tsc clean; eslint clean; structure tests 126/126.
+- Walk (isolated home, API 3096, web 4210, stopped afterwards): notes saved on Details, dirty
+  evaluator form, browser Back, Keep Editing, Discard, Details shows "Keep these notes" and the
+  side menu search keeps its text; editing and saving afterwards stores the new text.
+- Commits: c40e424c5 (verification.md as received), 3b1edeb5d (fix), docs commit with Closed
+  cells. Tokens: not available.
