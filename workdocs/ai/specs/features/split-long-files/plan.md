@@ -131,6 +131,15 @@ With that place for `isRepairableListItem` there is no cycle at run time (checke
 
 It moves the folder of the user's data, so it is the last one and alone in its review. Its tests may change only in their import paths. `home/index.ts` names the public exports. What the file exports again from `locations.ts` is exported by the index from there.
 
+## Queued
+
+The owner asked to queue the splits that get in the way of the Prompt Studio work on branch `DECAF-895-prompt-studio`:
+
+- `src/backend/core/llm/LlmService.ts` (lot 2) - queued, not split now.
+- `plugins/core/src/ui/api/types.ts` (lot 2) - queued, not split now.
+
+`src/backend/core/home/harnessHome.ts` stays a last round.
+
 ## Surface
 
 None - no route changes; the exported names of every package entry stay the same

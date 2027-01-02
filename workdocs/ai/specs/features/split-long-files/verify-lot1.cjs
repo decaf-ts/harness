@@ -10,6 +10,7 @@ const { execFileSync } = require("child_process");
 const ROOT = process.cwd();
 const FEATURE = "workdocs/ai/specs/features/split-long-files";
 const BASE = process.argv[3] || "7ddb08a24";
+const TIP = process.argv[4] || "HEAD";
 const ts = require(path.join(ROOT, "node_modules", "typescript"));
 
 const PROJECTIONS_OLD = "src/shared/session/projections.ts";
@@ -581,7 +582,7 @@ function countCases(text) {
 }
 
 function modeTests() {
-  const changed = childRun(["diff", "--name-only", BASE, "HEAD", "--", "tests"])
+  const changed = childRun(["diff", "--name-only", BASE, TIP, "--", "tests"])
     .trim()
     .split("\n")
     .filter(Boolean)
@@ -603,7 +604,7 @@ function modeTests() {
       `${file} changed its number of cases`
     );
   }
-  const boundaryDiff = childRun(["diff", "-U0", BASE, "HEAD", "--", BOUNDARY_TEST]);
+  const boundaryDiff = childRun(["diff", "-U0", BASE, TIP, "--", BOUNDARY_TEST]);
   for (const line of boundaryDiff.split("\n")) {
     if (line.startsWith("---") || line.startsWith("+++") || line.startsWith("@@")) continue;
     assert(
@@ -625,7 +626,7 @@ const ALLOWED_LINES =
   /^(import\b|\}?\s*from\s+["']|type\s+[A-Za-z_]|[A-Za-z_][\w]*(\s+as\s+[A-Za-z_][\w]*)?,?$|\}\s*;?$)/;
 
 function modeShape() {
-  const status = childRun(["diff", "--name-status", BASE, "HEAD"])
+  const status = childRun(["diff", "--name-status", BASE, TIP])
     .trim()
     .split("\n")
     .filter(Boolean);
@@ -647,7 +648,7 @@ function modeShape() {
     if (ALLOWED_DOC_CHANGES.has(file)) continue;
     if (file === "eslint.max-lines.js" || file === "eslint.config.js" || file === "PARITY.md") continue;
     if (file === "src/shared/index.ts") {
-      const diff = childRun(["diff", "-U0", BASE, "HEAD", "--", file]);
+      const diff = childRun(["diff", "-U0", BASE, TIP, "--", file]);
       for (const l of diff.split("\n")) {
         if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
         const body = l.slice(1).trim();
@@ -658,7 +659,7 @@ function modeShape() {
       }
       continue;
     }
-    const diff = childRun(["diff", "-U0", BASE, "HEAD", "--", file]);
+    const diff = childRun(["diff", "-U0", BASE, TIP, "--", file]);
     for (const l of diff.split("\n")) {
       if (!/^[+-]/.test(l) || /^(\+\+\+|---)/.test(l)) continue;
       const body = l.slice(1).trim();
