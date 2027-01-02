@@ -1,9 +1,9 @@
 # /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/workdocs/ai/specs/features/prompt-studio-dashboard-export proofs
 
-**HEAD**: 038c4ca1f
+**HEAD**: e451e23c6
 **Tree**: clean
 **Shell**: /bin/sh
-**Result**: 77 pass, 1 fail
+**Result**: 76 pass, 2 fail
 
 | Check | Proof | Result |
 | --- | --- | --- |
@@ -83,7 +83,7 @@
 | Build | `npx tsc -p tsconfig.json --noEmit` | pass |
 | Build | `(cd src/frontend && npx tsc -p tsconfig.app.json --noEmit)` | pass |
 | Build | `npm run build:plugins` | pass |
-| Build | `npx eslint src plugins harness-plugin-sdk desktop/server` | pass |
+| Build | `npx eslint src plugins harness-plugin-sdk desktop/server` | **fail** - 121:31  error  Unexpected control character(s) in regular expression: \x00, \x08, \x0b, \x0c, \x0e,  |
 | Build | `npx eslint --quiet --config eslint.max-lines.js src plugins harness-plugin-sdk` | pass |
 
 ## Output
@@ -93,19 +93,19 @@
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-INFO [2027-01-02T01:51:49.486Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T02:34:08.360Z] HarnessServerBootstrap - Harness server stopped
 
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C4] answers one amount and one day series per currency and never adds two currencies 13ms
- ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C5] completions with priceKnown false are counted apart and add nothing to spend 12ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C4] answers one amount and one day series per currency and never adds two currencies 15ms
+ ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C5] completions with priceKnown false are counted apart and add nothing to spend 14ms
  ✓ |main| tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard > [C6] answers 404 for an unknown project id 2ms
 
  Test Files  1 passed (1)
       Tests  6 passed (6)
-   Start at  22:51:46
-   Duration  2.56s (transform 87ms, setup 16ms, import 637ms, tests 1.80s, environment 0ms)
+   Start at  23:34:05
+   Duration  3.00s (transform 102ms, setup 17ms, import 718ms, tests 2.16s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-dashboard.test.ts > Prompt Studio dashboard
-WARN [2027-01-02T01:51:49.481Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:34:08.353Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export` - exit 0
@@ -113,19 +113,19 @@ WARN [2027-01-02T01:51:49.481Z] TaskEngine<ram>.stop - stop method called when t
 ```
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T01:51:56.402Z] MockLlmService.shutdown - Shutting down...
+INFO [2027-01-02T02:34:16.354Z] MockLlmService.shutdown - Shutting down...
 
 stdout | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-INFO [2027-01-02T01:51:56.402Z] HarnessServerBootstrap - Harness server stopped
+INFO [2027-01-02T02:34:16.355Z] HarnessServerBootstrap - Harness server stopped
 
 
  Test Files  1 passed (1)
-      Tests  27 passed (27)
-   Start at  22:51:49
-   Duration  6.49s (transform 87ms, setup 14ms, import 633ms, tests 5.75s, environment 0ms)
+      Tests  29 passed (29)
+   Start at  23:34:08
+   Duration  7.54s (transform 128ms, setup 16ms, import 814ms, tests 6.61s, environment 0ms)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-export.test.ts > Prompt Studio export
-WARN [2027-01-02T01:51:56.397Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:34:16.348Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `Run ps-export-unit` - exit 0
@@ -137,20 +137,22 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C26] the completions export sheet uses the same minimal writer: strings are text cells and numbers numeric cells 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [C41] CSV and XLSX cells starting with =, +, -, @, a tab or a carriage return get a leading quote; others stay unchanged 1ms
  ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > escapes XML characters in the sheet parts 0ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [fix 2] XLSX cells drop characters XML 1.0 forbids and cut text at 32767 characters with a visible marker 1ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [fix 8] CSV starts with a byte-order mark and quotes a field holding a semicolon 0ms
+ ✓ |main| plugins/prompt-studio/tests/unit/export.test.ts > Prompt Studio export units > [fix 9] sanitizeEvaluatorUrl strips credentials, fragment and sensitive query parameters 0ms
 
  Test Files  1 passed (1)
-      Tests  4 passed (4)
-   Start at  22:51:56
-   Duration  179ms (transform 18ms, setup 14ms, import 61ms, tests 9ms, environment 0ms)
+      Tests  7 passed (7)
+   Start at  23:34:16
+   Duration  432ms (transform 114ms, setup 19ms, import 300ms, tests 10ms, environment 0ms)
 ```
 
 `Run ps-project-file` - exit 0
 
 ```
-ERROR [2027-01-02T01:52:00.687Z] - Unhandled error on POST /prompt-studio/projects/13004ea3-a844-46db-8c36-77c7ead3b16f/import | Unhandled error on POST /prompt-studio/projects/13004ea3-a844-46db-8c36-77c7ead3b16f/import - Stack trace:
-Error: [BadRequestError][400] Expected property name or '}' in JSON at position 1 (line 1 column 2)
- at DecafExceptionFilter.constructor (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:30:36)
- at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:62:29)
+ERROR [2027-01-02T02:34:21.819Z] - Unhandled error on POST /prompt-studio/projects/93e9d964-b9b7-45a8-8d79-6dfc677cab0f/import | Unhandled error on POST /prompt-studio/projects/93e9d964-b9b7-45a8-8d79-6dfc677cab0f/import - Stack trace:
+Error: [InternalError][500] simulated write failure
+ at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@decaf-ts/for-nest/lib/esm/factory/exceptions/DecafErrorFilter.js:73:29)
  at HarnessExceptionFilter.catch (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/lib/esm/backend/server/exception-filter.js:137:27)
  at ExceptionsHandler.invokeCustomFilters (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@nestjs/core/exceptions/exceptions-handler.js:28:31)
  at ExceptionsHandler.next (file:///home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/@nestjs/core/exceptions/exceptions-handler.js:9:18)
@@ -159,9 +161,10 @@ Error: [BadRequestError][400] Expected property name or '}' in JSON at position 
  at trimPrefix (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:354:13)
  at /home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:311:9
  at processParams (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:619:12)
+ at next (/home/demerson/development/pdm/harness/.claude/worktrees/prompt-studio/node_modules/router/index.js:305:5)
 
 stderr | tests/integration/plugins/prompt-studio/prompt-studio-project-file.test.ts > Prompt Studio project file
-WARN [2027-01-02T01:52:00.841Z] TaskEngine<ram>.stop - stop method called when task engine was not running
+WARN [2027-01-02T02:34:22.163Z] TaskEngine<ram>.stop - stop method called when task engine was not running
 ```
 
 `npm run test:frontend -- '../../../src/frontend/src/app/pages/prompt-studio/*.spec.ts'` - exit 0
@@ -219,9 +222,9 @@ Not implemented: navigation to another Document
 stderr | ../../plugins/prompt-studio/src/ui/components/export-prompt/export-prompt.component.spec.ts > Export prompt dialog > [C60] the completions actions of the workspace offer Export prompt and open the dialog
 NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
+Could not parse CSS stylesheet
+Could not parse CSS stylesheet
 Not implemented: navigation to another Document
-Could not parse CSS stylesheet
-Could not parse CSS stylesheet
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/export-completions/*.spec.ts'` - exit 0
@@ -238,10 +241,10 @@ Not implemented: navigation to another Document
 stderr | ../../plugins/prompt-studio/src/ui/components/export-completions/export-completions.component.spec.ts > Export completions dialog > [C63] the completion card and its completion dialog open the export for that one completion and send completionId
 NG0956: The configured tracking expression (track by identity) caused re-creation of the entire collection of size 1. This is an expensive operation requiring destruction and subsequent creation of DOM nodes, directives, components etc. Please review the "track expression" and make sure that it uniquely identifies items in a collection. Find more at https://v21.angular.dev/errors/NG0956
 
-Not implemented: navigation to another Document
-Not implemented: navigation to another Document
 Could not parse CSS stylesheet
 Could not parse CSS stylesheet
+Not implemented: navigation to another Document
+Not implemented: navigation to another Document
 ```
 
 `npm run test:frontend -- '../../../plugins/prompt-studio/src/ui/components/project-settings/*.spec.ts'` - exit 0
@@ -312,8 +315,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  1 passed (1)
       Tests  214 passed (214)
-   Start at  22:58:08
-   Duration  353ms (transform 18ms, setup 15ms, import 161ms, tests 64ms, environment 0ms)
+   Start at  23:40:49
+   Duration  295ms (transform 15ms, setup 15ms, import 135ms, tests 53ms, environment 0ms)
 ```
 
 `npx vitest run tests/unit/structure/plugin-structure.test.ts tests/unit/structure/settings-layouts.test.ts tes` - exit 0
@@ -324,8 +327,8 @@ RUN  v4.1.12 /home/demerson/development/pdm/harness/.claude/worktrees/prompt-stu
 
  Test Files  3 passed (3)
       Tests  130 passed (130)
-   Start at  22:58:08
-   Duration  9.39s (transform 229ms, setup 47ms, import 712ms, tests 12.84s, environment 0ms)
+   Start at  23:40:49
+   Duration  8.37s (transform 169ms, setup 33ms, import 651ms, tests 11.07s, environment 0ms)
 ```
 
 `test -s plugins/prompt-studio/src/ui/components/dashboard/README.md && test -s plugins/prompt-studio/src/ui/co` - exit 0
