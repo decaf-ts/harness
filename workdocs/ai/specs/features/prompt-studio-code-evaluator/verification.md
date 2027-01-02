@@ -50,6 +50,7 @@ Abbreviations: `code` = `tests/integration/plugins/prompt-studio/prompt-studio-c
 | C36 | `code` and `evaluator-list` `[C36]` | yes |
 | C37 | `sandbox` `[C37]` | yes |
 | C38 | grep proof on the runner | yes - word grep only |
+| C39 | `unit` `[C39]` reads the live limit of the child; effect measured by the Verifier (UDP 160 MB, TCP 45 MB) | yes - judged with that measurement |
 
 ## Findings
 
